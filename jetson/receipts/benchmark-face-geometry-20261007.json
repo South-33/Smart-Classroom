@@ -1,0 +1,438 @@
+{
+  "date": "2026-10-07",
+  "decision": "Keep the simpler face geometry path. It reduces isolated CPU work with exact outputs preserved; the complete workload shows no established throughput gain.",
+  "run": "jetson/benchmark/output/face-geometry-check",
+  "reference": "jetson/benchmark/output/shared-policy-check",
+  "change": "Use direct slices for the selected eye/nose points and skip a repeated normalization when no learned landmark coefficients are selected. Calibrated paths keep their prior behavior.",
+  "microbenchmark": {
+    "seed": 20261007,
+    "equivalence_cases": 2400,
+    "exact_outputs_equal": true,
+    "scope": "Isolated geometry CPU cost; pilot active, no device throughput claim",
+    "valid_tracks_per_trial": 100,
+    "calls_per_trial": 400,
+    "cpu_ms_per_call": {
+      "original": {
+        "median": 0.25167576,
+        "trials": [
+          0.25358632,
+          0.25168816,
+          0.25192576,
+          0.2504168,
+          0.25166336,
+          0.25148088,
+          0.25101368,
+          0.25590216
+        ]
+      },
+      "candidate": {
+        "median": 0.20988832000000002,
+        "trials": [
+          0.21016943999999999,
+          0.2099184,
+          0.20972543999999999,
+          0.2105616,
+          0.20985824,
+          0.20814936,
+          0.20920976,
+          0.21055832
+        ]
+      }
+    }
+  },
+  "equivalence_method": {
+    "image_shape": [
+      1080,
+      1920,
+      3
+    ],
+    "seed": 20261007,
+    "tracks": 1200,
+    "calibrations": [
+      "three-point default",
+      "7-by-10 synthetic landmark coefficients"
+    ],
+    "cases": "Random positions and spans, mirrored eyes, low confidence, too-small geometry and nonfinite points. Compare rejection reason, bbox, confidence and exact source landmarks, solved landmarks and transform.",
+    "timing": "OpenCV one thread, 100 accepted tracks, 400 calls/trial, eight alternating old/new trials, thread_time_ns, Jetson pilot active."
+  },
+  "coverage_complete": true,
+  "missing_work": [],
+  "services_restored": true,
+  "client_exit_codes": [
+    0,
+    0
+  ],
+  "enrollment": {
+    "requested": 96,
+    "completed": 96,
+    "crop_rejections": 0,
+    "timeouts": 0
+  },
+  "recording_written_pairs": 965,
+  "recording_dropped_pairs": 0,
+  "trace_drops": 0,
+  "client_failure_counters": {
+    "http_status_failures": 9,
+    "http_attendance_failures": 9,
+    "preview_errors_URLError": 154,
+    "preview_errors_TimeoutError": 2
+  },
+  "sampling_gap_ms": {
+    "samples": 2173,
+    "mean": 109.4398629581224,
+    "p50": 100.258499,
+    "p95": 254.3975098,
+    "max": 518.269976
+  },
+  "comparison": {
+    "comparable": true,
+    "reasons": [],
+    "reference": "D:\\Project\\SmartCampus2\\jetson\\benchmark\\output\\shared-policy-check",
+    "candidate": "D:\\Project\\SmartCampus2\\jetson\\benchmark\\output\\face-geometry-check",
+    "changed_inputs": {
+      "source": {
+        "reference_digest": "0f0f7caa6a54bbb9e1bf88150e61108afabddf1eb2e48bc6db65a91217ab5ada",
+        "candidate_digest": "e2530dbe753f199701a94845142ec95be00b370cffee2496d175b1beda72707b",
+        "files": [
+          {
+            "path": "pipeline/production/recognition/pose_face_crop.py",
+            "reference_sha256": "15be75e1d4147af56f4028bfacc931a60793e2872069466408a99d3013249364",
+            "candidate_sha256": "c0dd1653e41a32b03436e980dee597e1842f9111ebaf6d99133052d6a960c43d"
+          }
+        ]
+      }
+    },
+    "candidate_minus_reference": {
+      "normal": {
+        "cpu_percent": -0.18321283592843685,
+        "gpu_percent": -2.569202898550728,
+        "memory_used_mib": 63.93915591032601,
+        "board_power_w": 0.008661956521741843,
+        "processed_fps": {
+          "A": 0.1195652173913011,
+          "B": 0.11231884057971087
+        }
+      },
+      "enrollment_only": {
+        "cpu_percent": -0.05300919380615454,
+        "gpu_percent": -0.4566101694915403,
+        "memory_used_mib": 53.8095074152543,
+        "board_power_w": 0.01256677966101627,
+        "processed_fps": {
+          "A": -0.05593220338982974,
+          "B": -0.05593220338982974
+        }
+      },
+      "recovery": {
+        "cpu_percent": -0.22211709974532567,
+        "gpu_percent": -3.07772974463073,
+        "memory_used_mib": 64.22153879407597,
+        "board_power_w": 0.01120091597123185,
+        "processed_fps": {
+          "A": 0.2673169937097484,
+          "B": 0.2672856677442823
+        }
+      },
+      "enrollment": {
+        "cpu_percent": -0.2824331560187474,
+        "gpu_percent": 4.512256728778468,
+        "memory_used_mib": 59.82454386645986,
+        "board_power_w": -0.014832665631470121,
+        "processed_fps": {
+          "A": 0.18568840579710155,
+          "B": 0.19968944099379016
+        }
+      },
+      "overload": {
+        "cpu_percent": -0.5193673504570668,
+        "gpu_percent": 2.0460564846749527,
+        "memory_used_mib": 65.37246603415588,
+        "board_power_w": -0.0009690277868141806,
+        "processed_fps": {
+          "A": -0.014983405999870136,
+          "B": -0.060258996551050714
+        }
+      },
+      "quiet": {
+        "cpu_percent": -0.09287977200476405,
+        "gpu_percent": 1.5196877176689085,
+        "memory_used_mib": 66.5310615803487,
+        "board_power_w": -0.0589745077780357,
+        "processed_fps": {
+          "A": 0.07699674947759405,
+          "B": 0.07879614580914662
+        }
+      },
+      "busy": {
+        "cpu_percent": 0.40519170548564176,
+        "gpu_percent": 2.5144292682926874,
+        "memory_used_mib": 59.78247459349586,
+        "board_power_w": 0.04021341463414885,
+        "processed_fps": {
+          "A": 0.06988617886178794,
+          "B": 0.07988617886178773
+        }
+      }
+    }
+  },
+  "phases": {
+    "quiet": {
+      "processed_fps": {
+        "A": {
+          "samples": 292,
+          "mean": 29.238013698630137,
+          "p50": 30.0,
+          "p95": 30.5,
+          "max": 30.5
+        },
+        "B": {
+          "samples": 292,
+          "mean": 29.248287671232877,
+          "p50": 30.0,
+          "p95": 30.5,
+          "max": 30.5
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 292,
+          "mean": 29.95767123287671,
+          "p50": 29.96,
+          "p95": 29.99,
+          "max": 29.99
+        },
+        "B": {
+          "samples": 292,
+          "mean": 30.007842465753427,
+          "p50": 30.01,
+          "p95": 30.04,
+          "max": 30.04
+        }
+      },
+      "passage_inferences": 594
+    },
+    "normal": {
+      "processed_fps": {
+        "A": {
+          "samples": 276,
+          "mean": 17.842391304347824,
+          "p50": 17.5,
+          "p95": 23.5,
+          "max": 29.0
+        },
+        "B": {
+          "samples": 276,
+          "mean": 17.85144927536232,
+          "p50": 17.5,
+          "p95": 23.5,
+          "max": 29.0
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 276,
+          "mean": 29.956195652173914,
+          "p50": 29.96,
+          "p95": 29.98,
+          "max": 29.98
+        },
+        "B": {
+          "samples": 276,
+          "mean": 30.007173913043484,
+          "p50": 30.0,
+          "p95": 30.06,
+          "max": 30.06
+        }
+      },
+      "passage_inferences": 472
+    },
+    "enrollment_only": {
+      "processed_fps": {
+        "A": {
+          "samples": 295,
+          "mean": 29.076271186440678,
+          "p50": 29.5,
+          "p95": 30.5,
+          "max": 30.5
+        },
+        "B": {
+          "samples": 295,
+          "mean": 29.086440677966102,
+          "p50": 29.5,
+          "p95": 30.5,
+          "max": 30.5
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 295,
+          "mean": 29.95976271186441,
+          "p50": 29.96,
+          "p95": 30.02,
+          "max": 30.02
+        },
+        "B": {
+          "samples": 295,
+          "mean": 30.007559322033895,
+          "p50": 30.01,
+          "p95": 30.1,
+          "max": 30.1
+        }
+      },
+      "passage_inferences": 589
+    },
+    "enrollment": {
+      "processed_fps": {
+        "A": {
+          "samples": 280,
+          "mean": 17.8125,
+          "p50": 17.0,
+          "p95": 22.0,
+          "max": 30.0
+        },
+        "B": {
+          "samples": 280,
+          "mean": 17.84642857142857,
+          "p50": 17.5,
+          "p95": 22.0,
+          "max": 30.0
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 280,
+          "mean": 29.961392857142858,
+          "p50": 29.96,
+          "p95": 30.02,
+          "max": 30.02
+        },
+        "B": {
+          "samples": 280,
+          "mean": 30.006928571428567,
+          "p50": 30.0,
+          "p95": 30.04,
+          "max": 30.04
+        }
+      },
+      "passage_inferences": 484
+    },
+    "busy": {
+      "processed_fps": {
+        "A": {
+          "samples": 250,
+          "mean": 11.202,
+          "p50": 11.0,
+          "p95": 13.0,
+          "max": 17.0
+        },
+        "B": {
+          "samples": 250,
+          "mean": 11.212,
+          "p50": 11.0,
+          "p95": 13.0,
+          "max": 17.0
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 250,
+          "mean": 29.951800000000002,
+          "p50": 29.96,
+          "p95": 30.03,
+          "max": 30.03
+        },
+        "B": {
+          "samples": 250,
+          "mean": 30.0044,
+          "p50": 30.0,
+          "p95": 30.07,
+          "max": 30.07
+        }
+      },
+      "passage_inferences": 331
+    },
+    "overload": {
+      "processed_fps": {
+        "A": {
+          "samples": 242,
+          "mean": 6.0578512396694215,
+          "p50": 6.0,
+          "p95": 8.424999999999983,
+          "max": 10.5
+        },
+        "B": {
+          "samples": 242,
+          "mean": 6.0578512396694215,
+          "p50": 6.0,
+          "p95": 8.424999999999983,
+          "max": 10.5
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 242,
+          "mean": 29.95785123966942,
+          "p50": 29.96,
+          "p95": 30.02,
+          "max": 30.03
+        },
+        "B": {
+          "samples": 242,
+          "mean": 30.01900826446281,
+          "p50": 30.01,
+          "p95": 30.22,
+          "max": 30.22
+        }
+      },
+      "passage_inferences": 171
+    },
+    "recovery": {
+      "processed_fps": {
+        "A": {
+          "samples": 283,
+          "mean": 18.11660777385159,
+          "p50": 19.5,
+          "p95": 20.5,
+          "max": 20.5
+        },
+        "B": {
+          "samples": 283,
+          "mean": 18.125441696113075,
+          "p50": 19.5,
+          "p95": 20.5,
+          "max": 20.5
+        }
+      },
+      "capture_fps": {
+        "A": {
+          "samples": 283,
+          "mean": 29.95187279151944,
+          "p50": 29.96,
+          "p95": 29.98,
+          "max": 30.03
+        },
+        "B": {
+          "samples": 283,
+          "mean": 30.005017667844523,
+          "p50": 30.01,
+          "p95": 30.055999999999997,
+          "max": 30.06
+        }
+      },
+      "passage_inferences": 487
+    }
+  },
+  "evidence": {
+    "laptop_files_verified": 64,
+    "collection_manifest_sha256": "fb0bf031aec940aefd408ea1347ef7a4101c85fb1f0de3a5c5b95f8329df3616",
+    "result_sha256": "a1c474ae1517a73e7894b5042bab62b080df6263574d45a9785cbd95c6c315ff",
+    "device_duplicate_media_released": true,
+    "complete_laptop_media_retained": true
+  },
+  "limits": [
+    "One full candidate run; small FPS differences do not establish a throughput improvement.",
+    "Client failure counters remain visible. Both runs have nine status and attendance failures; candidate also has two preview timeouts. Every requested viewer delivered frames and both clients exited cleanly.",
+    "Synthetic workload measures compute and scheduling, not recognition or Passage accuracy. Existing benchmark scope omissions remain.",
+    "The loaded 30-FPS target remains unmet."
+  ]
+}

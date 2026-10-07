@@ -80,7 +80,7 @@ Brief landmark caching follows the selected config. The engine admits enrollment
 
 - **Current:** pose landmarks locate native face pixels and produce an aligned 112x112 crop. Native eye spacing, landmark confidence, frontal geometry and valid alignment decide whether a live crop is usable. A resized crop cannot create missing detail.
 - **Why:** use one geometry path for live recognition and guided enrollment. Blur, brightness, contrast and clipping are measurements, not extra identity rejection rules.
-- **Measured cost:** the device benchmark traces crop calls, rejection counts and CPU time. Do not infer this cost from the pose model's time.
+- **Measured cost:** [face geometry evidence](../jetson/receipts/benchmark-face-geometry-20261007.json) preserves 2,400 exact-output comparisons. Removing repeated point copies and normalization reduced isolated Jetson CPU time from about 0.252 to 0.210 ms/call. The complete workload finished all requested work; small FPS differences do not establish a throughput gain. The benchmark traces crop calls, rejection counts and CPU time separately from pose inference.
 - **Other attempts:** SCRFD, hybrid recovery and separate scene face detectors are retired. Existing embedding namespace strings retain their old spelling so saved vectors remain readable; those strings do not select a detector.
 - **Next:** inspect source crop size and rejection reasons before changing thresholds.
 

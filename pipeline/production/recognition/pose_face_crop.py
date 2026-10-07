@@ -209,12 +209,11 @@ def _normalize_eye_nose(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | N
     """Normalize already-selected [left eye, right eye, nose] points."""
     if points.ndim != 2 or points.shape[0] < 3 or points.shape[1] < 2:
         return None
-    selected = np.asarray([0, 1, 2], dtype=np.int64)
     if points.shape[1] >= 3:
-        confidence = points[selected, 2].copy()
+        confidence = points[:3, 2].copy()
     else:
         confidence = np.ones(3, dtype=np.float32)
-    coordinates = points[selected, :2].copy()
+    coordinates = points[:3, :2].copy()
     if not np.isfinite(coordinates).all() or not np.isfinite(confidence).all():
         return None
     # Mirrored input or an occasional left/right pose swap should not make the
@@ -233,11 +232,7 @@ def _ordered_pose_eye_nose(keypoints: object) -> tuple[np.ndarray, np.ndarray] |
         return None
     if points.ndim != 2 or points.shape[0] <= POSE_RIGHT_EYE or points.shape[1] < 2:
         return None
-    selected = np.asarray(
-        [POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_NOSE],
-        dtype=np.int64,
-    )
-    return _normalize_eye_nose(points[selected])
+    return _normalize_eye_nose(points[[POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_NOSE]])
 
 
 def align_from_three_points(
@@ -313,6 +308,8 @@ def _solve_calibrated_pose(
     calibration: PoseFaceCalibration,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Return the alignment transform and five landmarks without touching pixels."""
+    if calibration.landmark_coefficients is None:
+        return _solve_three_point_landmarks(source_landmarks, calibration)
     ordered = _normalize_eye_nose(np.asarray(source_landmarks, dtype=np.float32))
     if ordered is None:
         return None
