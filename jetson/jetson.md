@@ -94,6 +94,8 @@ journalctl --user -u smartcampus-recorder.service -n 100 --no-pager
 
 Deployment builds the artifacts selected by `pipeline/production/config.json`. Stage builders own their model formats. Paths are relative to the config folder. Rebuild device artifacts when their manifests are stale. Do not edit manifests to hide a mismatch.
 
+Full deployment saves its file manifest in `jetson/deploy/output/source_manifest.json`. The alignment command checks those exact bytes. A narrow sync clears that manifest because it no longer describes the complete device state.
+
 Inspect installed manifests with:
 
 ```bash

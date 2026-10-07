@@ -22,7 +22,7 @@ from typing import Any, Mapping
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = ROOT_DIR / "output" / "deploy" / "source_manifest.json"
+DEFAULT_MANIFEST = ROOT_DIR / "jetson" / "deploy" / "output" / "source_manifest.json"
 MANIFEST_KIND = "smartcampus_jetson_source_payload"
 
 

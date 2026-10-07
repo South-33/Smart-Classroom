@@ -547,10 +547,10 @@ try {
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
     $deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }
     $receiptCommand = if ($RecordDeploymentManifest) {
-        "mkdir -p '$RemotePath/output/deploy'; mv '$remoteDeploymentManifest' '$RemotePath/output/deploy/source_manifest.json';"
+        "mkdir -p '$RemotePath/jetson/deploy/output'; mv '$remoteDeploymentManifest' '$RemotePath/jetson/deploy/output/source_manifest.json';"
     }
     else {
-        "rm -f '$RemotePath/output/deploy/source_manifest.json' '$remoteDeploymentManifest';"
+        "rm -f '$RemotePath/jetson/deploy/output/source_manifest.json' '$remoteDeploymentManifest';"
     }
     $remoteCommand = "set -e; mkdir -p '$RemotePath'; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a $deleteFlag $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; $receiptCommand echo synced '$RemotePath'"
     Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", $remoteCommand) "Jetson sync apply failed"
