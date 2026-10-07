@@ -115,3 +115,25 @@ def test_pose_candidate_cannot_create_a_track() -> None:
         detector_shape=(384, 640),
         original_shape=(1080, 1920),
     ) == {}
+
+
+def test_ambiguous_pose_matches_keep_confidence_and_track_id_tie_order() -> None:
+    points = np.zeros((2, 17, 3), dtype=np.float32)
+    points[0, :, 0] = 10
+    points[1, :, 0] = 20
+    detections = PoseFrameDetections(
+        boxes=np.asarray([(0, 0, 100, 200)] * 2, dtype=np.float32),
+        confidences=np.asarray([.9, .8], dtype=np.float32),
+        keypoints=points,
+    )
+    matched = match_pose_to_tracks(
+        detections, {7: (0, 0, 100, 200), 9: (0, 0, 100, 200)},
+        detector_shape=(200, 100), original_shape=(200, 100),
+    )
+    assert matched[9][0][0] == 10
+    assert matched[7][0][0] == 20
+    detections.boxes[:] = 0
+    assert match_pose_to_tracks(
+        detections, {7: (0, 0, 0, 0)},
+        detector_shape=(200, 100), original_shape=(200, 100),
+    ) == {}

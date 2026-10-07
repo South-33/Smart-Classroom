@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import time
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -57,22 +57,6 @@ def decode_end2end_pose_rows(
     )
 
 
-def _iou(left: Sequence[float], right: Sequence[float]) -> float:
-    x1 = max(float(left[0]), float(right[0]))
-    y1 = max(float(left[1]), float(right[1]))
-    x2 = min(float(left[2]), float(right[2]))
-    y2 = min(float(left[3]), float(right[3]))
-    intersection = max(0.0, x2 - x1) * max(0.0, y2 - y1)
-    left_area = max(0.0, float(left[2]) - float(left[0])) * max(
-        0.0, float(left[3]) - float(left[1])
-    )
-    right_area = max(0.0, float(right[2]) - float(right[0])) * max(
-        0.0, float(right[3]) - float(right[1])
-    )
-    union = left_area + right_area - intersection
-    return intersection / union if union > 0.0 else 0.0
-
-
 def match_pose_to_tracks(
     detections: PoseFrameDetections,
     track_boxes: dict[int, tuple[float, float, float, float]],
@@ -101,16 +85,27 @@ def match_pose_to_tracks(
         original_shape,
     )
 
+    # Compute overlaps once, then keep the same scalar score and greedy order.
+    pose_boxes = np.asarray(restored_boxes, dtype=np.float64)
+    tracks = np.asarray(list(track_boxes.values()), dtype=np.float64)
+    intersection_size = np.maximum(0.0, np.minimum(tracks[:, None, 2:], pose_boxes[None, :, 2:])
+                                   - np.maximum(tracks[:, None, :2], pose_boxes[None, :, :2]))
+    intersection = intersection_size[:, :, 0] * intersection_size[:, :, 1]
+    track_size = np.maximum(0.0, tracks[:, 2:] - tracks[:, :2])
+    pose_size = np.maximum(0.0, pose_boxes[:, 2:] - pose_boxes[:, :2])
+    union = (track_size[:, 0] * track_size[:, 1])[:, None] + (pose_size[:, 0] * pose_size[:, 1])[None, :] - intersection
+    overlaps = np.divide(intersection, union, out=np.zeros_like(intersection), where=union > 0.0)
+
     pairs: list[tuple[float, float, int, int]] = []
-    for track_id, track_box in track_boxes.items():
+    for track_index, (track_id, track_box) in enumerate(track_boxes.items()):
         track_cx = (float(track_box[0]) + float(track_box[2])) * 0.5
         track_cy = (float(track_box[1]) + float(track_box[3])) * 0.5
         track_w = max(1.0, float(track_box[2]) - float(track_box[0]))
         track_h = max(1.0, float(track_box[3]) - float(track_box[1]))
-        for candidate_index, pose_box in enumerate(restored_boxes):
-            overlap = _iou(track_box, pose_box)
-            if overlap < float(min_iou):
-                continue
+        for candidate_index in np.flatnonzero(~(overlaps[track_index] < float(min_iou))):
+            candidate_index = int(candidate_index)
+            pose_box = restored_boxes[candidate_index]
+            overlap = float(overlaps[track_index, candidate_index])
             pose_cx = (float(pose_box[0]) + float(pose_box[2])) * 0.5
             pose_cy = (float(pose_box[1]) + float(pose_box[3])) * 0.5
             center_distance = (

@@ -1,0 +1,243 @@
+{
+  "date": "2026-10-07",
+  "question": "Can one box-overlap calculation remove crowded-scene Python work while keeping pose matches unchanged?",
+  "accepted": true,
+  "change": "Compute float64 overlap matrix once; retain scalar score, confidence/tie ordering and greedy one-to-one assignment. No flag, scheduler change or new dependency.",
+  "reference": "jetson/benchmark/output/fixed-scenario-repeat01",
+  "candidate": "jetson/benchmark/output/pose-matching-check",
+  "source_changes": {
+    "reference_digest": "c1c96cbb9831a8bff05d8db7e674f30e261f4f6c06b3c386c88f4cc9f218236c",
+    "candidate_digest": "607c306c673e7adf9c17dc66bf66d4a4ce9e8c8881be798ef70b54f487dc38d3",
+    "files": [
+      {
+        "path": "jetson/benchmark/report.py",
+        "reference_sha256": "4058dc189b0b56bd29bf7b819c11dbb390a1050e6179dccb2884a833bfbfb03a",
+        "candidate_sha256": "d26c482ae5eb0f1e498c139271835035903a7d1426a9c6ab19c5ad6afa31228e"
+      },
+      {
+        "path": "pipeline/production/pose/yolo_pose_frame.py",
+        "reference_sha256": "05c2e44f47e468805563245b5aff9ab12772d1081d80d965f5fdcec731a79a1a",
+        "candidate_sha256": "2f045b70f52a02c17422ce572615eac7dd880f2af673a4a0eb8d70ee537919ec"
+      }
+    ]
+  },
+  "equivalence": {
+    "cases": 1800,
+    "seed": 20261007,
+    "population_sizes": [
+      0,
+      1,
+      4,
+      12,
+      30,
+      50
+    ],
+    "iou_thresholds": [
+      0,
+      0.15,
+      1
+    ],
+    "comparison": "Exact complete output equality, including randomized and inverted/degenerate boxes. Permanent behavior check also covers ambiguous ties and empty-area boxes."
+  },
+  "isolated_device_trial": {
+    "scope": "Pose matching only; pilot stayed active. Not appliance capacity.",
+    "alternating_order_repeats": 8,
+    "calls_per_timing": 150,
+    "median_ms": {
+      "4_people": {
+        "reference": 0.2295110966466988,
+        "candidate": 0.28890644665807486
+      },
+      "12_people": {
+        "reference": 0.9694254199954836,
+        "candidate": 0.6473414733773097
+      },
+      "30_people": {
+        "reference": 4.502059286654306,
+        "candidate": 1.5044270299646691
+      }
+    },
+    "input": "float32 boxes on six columns: x=(index%6)*90,y=(index//6)*65,width65,height135; tracks use boxes*3; confidence1; seeded random 17x3 keypoints; detector shape384x640, native1080x1920."
+  },
+  "coverage_complete": true,
+  "missing_work": [],
+  "enrollment_requested": 96,
+  "enrollment_completed": 96,
+  "written_pairs": 954,
+  "dropped_pairs": 0,
+  "services_restored": true,
+  "client_exit_codes": [
+    0,
+    0
+  ],
+  "report_reader_sha256": "6f334e7ba5f5f86d87afcb0b6b7d43750c48e193e1ec5b6142c1b1bbc864ac0b",
+  "result_sha256": "faf7ccf24d2ca47b9cf18bab923ad0cc07750f5e47f395a92a558e4b7c878564",
+  "artifact_digest": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+  "preservation": {
+    "files_sha256_verified": 63,
+    "synthetic_videos": 16,
+    "video_bytes": 360225076
+  },
+  "limits": [
+    "One complete candidate compared with two stable complete reference runs; no statistical confidence claim.",
+    "Normal-scene processing stayed within the reference range; this change is useful mainly for crowded scenes.",
+    "Loaded 30 FPS remains unmet.",
+    "Only production matcher and postprocessing reader changed; models, scenario, production settings and service settings remained unchanged."
+  ],
+  "phases": {
+    "quiet": {
+      "processed_fps": {
+        "A": 29.291379310344826,
+        "B": 29.310344827586206
+      },
+      "reference_processed_fps": {
+        "A": 29.149484536082475,
+        "B": 29.192439862542955
+      },
+      "capture_fps": {
+        "A": 29.95910344827586,
+        "B": 30.007379310344824
+      },
+      "tracking_and_pose_thread_cpu_ms": 3.7303673832199546,
+      "reference_tracking_and_pose_thread_cpu_ms": 3.756646086560364,
+      "passage_inferences": 594,
+      "frame_age_p95_ms": {
+        "A": 49.86,
+        "B": 50.87
+      },
+      "written_pair_fps": 1.9666666666666666
+    },
+    "normal": {
+      "processed_fps": {
+        "A": 17.844202898550726,
+        "B": 17.86231884057971
+      },
+      "reference_processed_fps": {
+        "A": 17.74548736462094,
+        "B": 17.767148014440433
+      },
+      "capture_fps": {
+        "A": 29.95456521739131,
+        "B": 30.00608695652174
+      },
+      "tracking_and_pose_thread_cpu_ms": 12.137145748549322,
+      "reference_tracking_and_pose_thread_cpu_ms": 12.033770500970874,
+      "passage_inferences": 474,
+      "frame_age_p95_ms": {
+        "A": 81.071,
+        "B": 72.061
+      },
+      "written_pair_fps": 2.0
+    },
+    "enrollment_only": {
+      "processed_fps": {
+        "A": 29.10726643598616,
+        "B": 29.12629757785467
+      },
+      "reference_processed_fps": {
+        "A": 29.141156462585034,
+        "B": 29.168367346938776
+      },
+      "capture_fps": {
+        "A": 29.9560553633218,
+        "B": 30.00726643598616
+      },
+      "tracking_and_pose_thread_cpu_ms": 3.7135911535836175,
+      "reference_tracking_and_pose_thread_cpu_ms": 3.748405576309795,
+      "passage_inferences": 593,
+      "frame_age_p95_ms": {
+        "A": 53.249,
+        "B": 49.801
+      },
+      "written_pair_fps": 2.0
+    },
+    "enrollment": {
+      "processed_fps": {
+        "A": 17.632727272727273,
+        "B": 17.64181818181818
+      },
+      "reference_processed_fps": {
+        "A": 17.767025089605735,
+        "B": 17.77777777777778
+      },
+      "capture_fps": {
+        "A": 29.952909090909095,
+        "B": 30.00381818181818
+      },
+      "tracking_and_pose_thread_cpu_ms": 12.182997123772102,
+      "reference_tracking_and_pose_thread_cpu_ms": 11.985645526418788,
+      "passage_inferences": 466,
+      "frame_age_p95_ms": {
+        "A": 87.03720000000003,
+        "B": 80.34040000000002
+      },
+      "written_pair_fps": 2.0
+    },
+    "busy": {
+      "processed_fps": {
+        "A": 11.02788844621514,
+        "B": 11.041832669322709
+      },
+      "reference_processed_fps": {
+        "A": 10.827380952380953,
+        "B": 10.886904761904763
+      },
+      "capture_fps": {
+        "A": 29.958247011952192,
+        "B": 30.00848605577689
+      },
+      "tracking_and_pose_thread_cpu_ms": 20.85616483018868,
+      "reference_tracking_and_pose_thread_cpu_ms": 21.619235047619046,
+      "passage_inferences": 320,
+      "frame_age_p95_ms": {
+        "A": 89.565,
+        "B": 89.477
+      },
+      "written_pair_fps": 10.033333333333333
+    },
+    "overload": {
+      "processed_fps": {
+        "A": 6.006048387096774,
+        "B": 6.068548387096774
+      },
+      "reference_processed_fps": {
+        "A": 5.736,
+        "B": 5.736
+      },
+      "capture_fps": {
+        "A": 29.95838709677419,
+        "B": 30.00354838709677
+      },
+      "tracking_and_pose_thread_cpu_ms": 39.91216527058823,
+      "reference_tracking_and_pose_thread_cpu_ms": 45.75468899378882,
+      "passage_inferences": 171,
+      "frame_age_p95_ms": {
+        "A": 247.74,
+        "B": 225.084
+      },
+      "written_pair_fps": 5.633333333333334
+    },
+    "recovery": {
+      "processed_fps": {
+        "A": 18.290035587188612,
+        "B": 18.316725978647685
+      },
+      "reference_processed_fps": {
+        "A": 18.169642857142858,
+        "B": 18.207142857142856
+      },
+      "capture_fps": {
+        "A": 29.957153024911037,
+        "B": 30.005622775800713
+      },
+      "tracking_and_pose_thread_cpu_ms": 10.472402384201077,
+      "reference_tracking_and_pose_thread_cpu_ms": 10.301770053859963,
+      "passage_inferences": 486,
+      "frame_age_p95_ms": {
+        "A": 94.368,
+        "B": 86.059
+      },
+      "written_pair_fps": 6.833333333333333
+    }
+  }
+}

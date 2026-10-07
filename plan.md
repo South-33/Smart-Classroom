@@ -18,8 +18,8 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 
 ## Current work
 
-- Full local verification passed on 2026-10-07: Python, backend types, both UI builds and the native shell. Later benchmark checks passed: 19 tests. The latest pose trial's existing behavior checks also passed: 11 tests.
-- The last full deploy passed at `ab4755c`. Full source sync/alignment passed at `ce56696`, with 508/508 files matched. Subsequent local changes must be synced before device use. The pilot still uses the original pose matcher while its replacement is tested locally.
+- Full local verification passed on 2026-10-07: Python, backend types, both UI builds and the native shell. Later benchmark checks passed: 19 tests. Pose and tracking checks passed: 33 tests. Eight terminal checks passed after removing one color-only assertion.
+- The last full deploy passed at `ab4755c`. Full source sync/alignment passed at `ce56696`, with 508/508 files matched. The pose matcher and report reader were then selectively synced and their measured source hashes matched. The pilot now uses the accepted pose matcher. Complete source alignment must be refreshed after committing the current changes.
 - `fixed-scenario-reference03` and `fixed-scenario-repeat01` both completed the default scenario. Each completed 96/96 enrollment images, had no recording or trace drops, stopped both clients cleanly and restored all five services. Actual Passage inference counts advanced in every phase.
 - Both runs used the same production, model, config, scenario and installed client settings. Only `jetson/benchmark/report.py` changed between their source records. This postprocessing change separated physical capture from prepared frames. Read both runs with the current reader; do not treat the first run's old summary label as physical capture.
 - The largest phase mean processed-rate difference was 2.01%. This pair is now the engineering reference for this declared workload. It is not a confidence interval or proof of loaded 30 FPS. See `jetson/receipts/benchmark-repeat-20261007.json` and `benchmark-fixed-scenario-20261007.json`.
@@ -28,7 +28,10 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - Unused historical model alternatives were preserved on the laptop at `pipeline/production/output/human_stack/models`: all 71 files passed SHA-256. Removing only their unused device model/archive copies reclaimed about 341 MB. Selected production models are untouched. Device receipt: `jetson/deploy/output/retired-model-offload-20261007.json`.
 - Latest health passed after the repeat: all five services active, zero automatic restarts, about 30 quiet processed FPS per camera, fresh recorder and telemetry. Inside vision is unavailable due to low light. Do not describe unavailable vision as an empty room.
 
-**Next action:** finish the pose-matching trial. `pipeline/production/pose/experiment/pose-matching/` contains the candidate, device measurement script and result. The candidate is also in the local production matcher, but has not been accepted or deployed. All 1,800 randomized equivalence cases passed. Isolated Jetson matching fell from about 4.5 to 1.5 ms for 30 people; four-person matching rose from 0.23 to 0.29 ms. Measure the same complete fixed workload before accepting it. Keep score, greedy tie order and tracker authority unchanged. If the full result does not earn the change, restore the original matcher. Save useful evidence, then remove the trial code and its `/tmp/smartcampus-pose-matching` device copy.
+- The pose-matching trial is accepted. Its complete default run, `pose-matching-check`, finished 96/96 enrollment images and 954 recorded pairs with no drops, clean clients and restored services. All 63 laptop files passed SHA-256. Device synthetic videos were removed after verification; traces remain compressed. See `jetson/receipts/benchmark-pose-matching-20261007.json`. Local/device trial code and empty trial folders are removed.
+- The report now checks actual Passage inference progress in each phase, using existing saved status. Submission counts alone cannot establish model execution. Both reference runs and the candidate pass that check.
+
+**Next action:** commit the accepted pose change and stronger Passage report check, then refresh full source alignment and health. Next, finish per-viewer delivery measurements and preview settings through the existing runner. Keep normal processing and camera freshness as the primary limits. The busy and overload scenes still fall far below 30 FPS; do not treat this small accepted CPU improvement as completion of runtime tuning.
 
 ## Worker and manager review
 
@@ -37,7 +40,7 @@ A worker needs a useful action, clear inputs and trustworthy results. A manager 
 | Worker needs | Simplest way to provide it | Current action |
 | --- | --- | --- |
 | Change a model once | One production selection and its stage builder; no approved-name list | Complete; preserve compatible model changes |
-| Try an idea safely | An owner-local trial using production calls and existing inputs | Use for the pose trial; remove it when finished |
+| Try an idea safely | An owner-local trial using production calls and existing inputs | Pose trial integrated and removed; use the same rule for the next trial |
 | Measure the whole device | One runner calls production and real clients | Fixed repeat complete; improve delivered-preview evidence |
 | Explain a comparison | Saved settings, hashes, actual work and time graphs | Comparison now names changed source/model files |
 | Change preview or recording behavior once | One selected policy shared by startup and benchmark | Remaining: consolidate preview rate/quality and device recording overrides |
@@ -56,7 +59,7 @@ Do not call an approach ideal because it looks tidy. Keep it when it removes rep
 - [x] Reproduce installed recorder and dashboard client CPU, memory and scheduling controls. Separate engine service controls remain an explicit omission.
 - [x] Verify real killed-controller recovery and warmup after both cameras deliver fresh processed frames. Do not reset the phase clock after a later stall.
 - [x] Repeat the unchanged fixed scenario and preserve its complete evidence.
-- [ ] Finish the pose-matching trial described above.
+- [x] Finish the pose-matching trial. One overlap calculation replaced repeated scalar pair calculations. All 1,800 equivalence cases passed; overload gained about 5% in the complete workload, while normal rate stayed within the reference range. No new flag or dependency.
 - [ ] Use CPU/stage evidence to reduce tracking, face geometry, exposure or preparation work. Keep behavior and source-frame geometry. Do not copy the pipeline loop into another runner.
 
 Useful prior receipts under `jetson/receipts`: `benchmark-cpu-20261007.json`, `benchmark-pose-reuse-20261007.json`, `benchmark-tracing-overhead-20261007.json`, `benchmark-client-policy-20261007.json`, `benchmark-recovery-20261007.json`, `benchmark-startup-20261007.json`.
