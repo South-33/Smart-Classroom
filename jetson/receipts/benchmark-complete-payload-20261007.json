@@ -1,0 +1,240 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Verify complete local workload after full source deployment and enrollment fairness change",
+  "run": "jetson/benchmark/output/complete-payload-check",
+  "deployed_commit": "ab4755cf80a9",
+  "deployed_files_verified": 503,
+  "scenario": {
+    "version": 2,
+    "seed": 20261007,
+    "warmup_seconds": 10.0,
+    "phase_seconds": 20.0,
+    "sample_ms": 100,
+    "phases": [
+      {
+        "name": "quiet",
+        "people": 0,
+        "faces": 0,
+        "enrollment_images": 0,
+        "viewers": 1
+      },
+      {
+        "name": "normal",
+        "people": 4,
+        "faces": 2,
+        "enrollment_images": 0,
+        "viewers": 1
+      },
+      {
+        "name": "enrollment_only",
+        "people": 0,
+        "faces": 0,
+        "enrollment_images": 8,
+        "viewers": 1
+      },
+      {
+        "name": "enrollment",
+        "people": 4,
+        "faces": 2,
+        "enrollment_images": 8,
+        "viewers": 1
+      },
+      {
+        "name": "busy",
+        "people": 12,
+        "faces": 6,
+        "enrollment_images": 8,
+        "viewers": 3
+      },
+      {
+        "name": "overload",
+        "people": 30,
+        "faces": 20,
+        "enrollment_images": 12,
+        "viewers": 3
+      },
+      {
+        "name": "recovery",
+        "people": 2,
+        "faces": 1,
+        "enrollment_images": 0,
+        "viewers": 1
+      }
+    ]
+  },
+  "coverage_complete": true,
+  "missing_work": [],
+  "client_exit_codes": [
+    0,
+    0
+  ],
+  "errors": [],
+  "services_restored": true,
+  "counts": {
+    "enrollment_requested": 60,
+    "enrollment_completed": 60,
+    "http_status": 143,
+    "http_attendance": 143,
+    "enrollment_timeouts": 0,
+    "enrollment_crop_rejections": 0,
+    "trace_drops": 0
+  },
+  "sampling_gap_ms": {
+    "samples": 1444,
+    "mean": 109.12115000554014,
+    "p50": 100.29975350000001,
+    "p95": 249.86658404999991,
+    "max": 485.720388
+  },
+  "recording_written_pairs": 677,
+  "recording_dropped_pairs": 0,
+  "phase_results": {
+    "quiet": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true
+      },
+      "processed_fps": {
+        "A": 29.122448979591837,
+        "B": 29.147959183673468
+      },
+      "recording_written_fps": 2.0,
+      "recording_stop_reasons": []
+    },
+    "normal": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true,
+        "pose": true,
+        "face_id": true,
+        "pad": true
+      },
+      "processed_fps": {
+        "A": 17.97554347826087,
+        "B": 17.98641304347826
+      },
+      "recording_written_fps": 2.0,
+      "recording_stop_reasons": []
+    },
+    "enrollment_only": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true,
+        "enrollment": true
+      },
+      "processed_fps": {
+        "A": 28.79381443298969,
+        "B": 28.822164948453608
+      },
+      "recording_written_fps": 2.0,
+      "recording_stop_reasons": []
+    },
+    "enrollment": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true,
+        "pose": true,
+        "face_id": true,
+        "pad": true,
+        "enrollment": true
+      },
+      "processed_fps": {
+        "A": 18.048128342245988,
+        "B": 18.048128342245988
+      },
+      "recording_written_fps": 2.0,
+      "recording_stop_reasons": []
+    },
+    "busy": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true,
+        "pose": true,
+        "face_id": true,
+        "pad": true,
+        "enrollment": true
+      },
+      "processed_fps": {
+        "A": 11.203488372093023,
+        "B": 11.218023255813954
+      },
+      "recording_written_fps": 10.2,
+      "recording_stop_reasons": []
+    },
+    "overload": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true,
+        "pose": true,
+        "face_id": true,
+        "pad": true,
+        "enrollment": true
+      },
+      "processed_fps": {
+        "A": 5.813253012048193,
+        "B": 5.873493975903615
+      },
+      "recording_written_fps": 5.3,
+      "recording_stop_reasons": []
+    },
+    "recovery": {
+      "coverage": {
+        "detector": true,
+        "camera_A": true,
+        "camera_B": true,
+        "engine_owner": true,
+        "recording": true,
+        "pose": true,
+        "face_id": true,
+        "pad": true
+      },
+      "processed_fps": {
+        "A": 17.599462365591396,
+        "B": 17.615591397849464
+      },
+      "recording_written_fps": 9.4,
+      "recording_stop_reasons": []
+    }
+  },
+  "provenance_digest_sha256": "e2051cc420cdffddd59951b4ce50e73ea9c8d0a905a8fc078cca137a7546e65d",
+  "omitted": [
+    "external cloud download/claim/watch transport",
+    "physical classroom actuator commands",
+    "external Wi-Fi/Tailscale delivery",
+    "on-demand physical screen streaming",
+    "camera exposure command I/O",
+    "engine systemd cgroup resource controls; benchmark controller and engine share one process"
+  ],
+  "added_costs": [
+    "seeded native-frame generation",
+    "controlled model-output construction",
+    "stage tracing",
+    "resource sampling",
+    "loopback viewer clients"
+  ],
+  "limits": [
+    "20-second phases and 10-second warmup; diagnostic only, not the fixed-duration baseline",
+    "Complete coverage means required work executed, not that the device met 30 processed FPS per camera",
+    "Mean rates include phase transitions; overlapping stages are not additive"
+  ],
+  "result_sha256": "5667b29074ef0553d7742c604fc3e6f23e4c8a3ed044b522e6ebb8dafa7b6924",
+  "summary_sha256": "b18aeea43da87128f21b70a6610ebcabadbd3556c74ed6d9cb21d46b1e91453a"
+}

@@ -204,9 +204,9 @@ The runner pauses the pilot and restores its previous service state. It uses the
 
 The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default/device-override source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
 
-The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. It preserves client process priorities but currently excludes their systemd resource limits. These limits appear in the report. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
+The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. Recorder and dashboard server clients use the installed systemd CPU, memory and scheduling controls. Their settings stay in the run record. The engine shares the controller process and does not reproduce its separate systemd controls. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
 
-Older `profile` and `capacity` commands remain until this runner replaces their useful work. Do not add their isolated costs together and call the result a device measurement.
+The old `profile` and `capacity` commands are removed. Recorded-video inference remains available through `dev.ps1 validate replay`; exact detector-row tracker comparisons stay with `pipeline/production/tracking/benchmark`. Neither establishes full-device capacity.
 
 ### Other checks
 

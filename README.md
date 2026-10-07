@@ -74,9 +74,10 @@ For focused work, use these entry points; each domain owns its detailed command 
 | Jetson operations | `.\dev.ps1 jetson help` |
 
 Completed work lives on `main`; temporary agent worktrees are integrated and removed.
-`output/` contains ignored datasets, recordings, models
-and experiment results; preserve evidence needed to reproduce a result. Generated
-caches/build output can be removed with `.\dev.ps1 clean`.
+Each owner keeps its ignored generated files in `output/` and durable inputs in
+`data/`. Recordings live under `pipeline/production/recording/data`. Preserve
+evidence needed to reproduce a result. Generated caches and build output can be
+removed with `.\dev.ps1 clean`.
 
 ## More detail
 

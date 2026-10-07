@@ -103,8 +103,8 @@ A face identity has one local owner. An enrollment revision clears stale match e
 
 - **Current:** guided enrollment prepares images and finishes crop geometry on its worker. The engine services its one pending GPU request between camera batches using resident pose and AdaFace models. Requests can finish across smaller calls. Identity templates save through the existing registry.
 - **Why:** reuse models and preparation rather than opening a second GPU process. Keep CPU-only preparation off the camera inference thread.
-- **Measured cost:** the [full-device check](../jetson/receipts/full-device-benchmark-20261007.json) completed 32 enrollment images. Three eight-image requests finished during the enrollment-only phase; a fourth finished during recovery. Combined live-face phases still blocked enrollment. Do not count a requested enrollment as completed work.
-- **Other attempts:** the benchmark found missing pose startup costs and a CPU reserve that stayed at its busy-scene value. Those causes are corrected; further enrollment progress needs device evidence.
+- **Measured cost:** the [complete-payload check](../jetson/receipts/benchmark-complete-payload-20261007.json) completed all 60 requested images and covered enrollment during combined face phases. It used 20-second phases; processed FPS remained about 18 normal, 11.2 busy and 5.8 overload per camera. This establishes execution coverage, not the 30-FPS target or a fixed baseline.
+- **Other attempts:** earlier runs found missing pose startup costs, a CPU reserve that stayed at its busy-scene value and enrollment blocked by continuous live faces. Startup costs, reserve updates and one-item fairness now address those causes. Short phases can still end before enrollment finishes; preserve that result rather than counting a later completion in the earlier phase.
 - **Next:** measure whether live-face work leaves useful enrollment capacity without losing camera freshness.
 
 After 0.5 seconds without progress, enrollment gets one item before pending live faces when no camera frame is waiting. Each completed item restarts the delay. This can exceed the predicted next deadline; waiting cameras still take priority. The device benchmark must check completed enrollment and camera freshness together.
@@ -126,7 +126,7 @@ Names stay out of model features. An anonymous crossing does not identify a stud
 - **Why:** keep current occupancy, historical identity and anonymous crossings distinct. Unavailable vision is unknown, not an empty room.
 - **Measured cost:** the benchmark runs real local journal writes and API queries with isolated synthetic identities. It does not measure cloud transport.
 - **Other attempts:** archived shadow predictions remain research evidence and do not enter attendance totals. Historical named `entered` journal records remain supported.
-- **Next:** finish shared recording settings and move the archive path with all readers, writers and deployment protection.
+- **Next:** keep journal and recording evidence consistent when changing retention, corrections or site-day queries. Those rules belong to attendance and recording; dashboard routes call their resolved queries.
 
 Journal observations take precedence. Recording evidence can fill missing facts but cannot replace a journal timestamp for the same fact. Dashboard clients display that resolved stream rather than applying another merge rule. A person recognized while leaving may have entered earlier; a late sighting cannot establish that arrival time. Missing retained footage remains unknown.
 
@@ -136,7 +136,7 @@ Journal observations take precedence. Recording evidence can fill missing facts 
 - **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.
 - **Measured cost:** [recording evidence](../jetson/receipts/recording-review-20261002.json) records encoder cost and recovery behavior. The device benchmark must report actual written pairs, gaps, dropped pairs and stop reasons. Selected FPS is a target, not proof of written FPS.
 - **Other attempts:** changing MP4 fragmentation improved recoverability, not encoder CPU cost. Throughput alone was removed as a recorder stop signal because stopping recording did not relieve the observed person-heavy slowdown.
-- **Next:** finish shared recording settings and move the archive path with all readers, writers and deployment protection.
+- **Next:** measure effective recording policy and written-frame gaps with the full workload before selecting rate changes. Finish device override consolidation only after measuring their current values.
 
 High-rate acquisition begins when person boxes touch the bottom 5% of both views within two source seconds. Either camera can touch first. The engine remembers every processed contact; slow status polling must not reconstruct it. Height, pose and tracker recovery add no trigger rules. This is candidate acquisition, not proof of a crossing. Passage predicts crossings separately.
 

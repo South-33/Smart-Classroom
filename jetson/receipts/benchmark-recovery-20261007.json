@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Recover a real Jetson benchmark after controller SIGKILL",
+  "run": "jetson/benchmark/output/interrupted-client-check",
+  "controller_start_ticks": 8751814,
+  "clients_before": {
+    "smartcampus-benchmark-recorder-1162dbda2747.service": "active",
+    "smartcampus-benchmark-remote-1162dbda2747.service": "active"
+  },
+  "clients_after": {
+    "smartcampus-benchmark-recorder-1162dbda2747.service": "inactive",
+    "smartcampus-benchmark-remote-1162dbda2747.service": "inactive"
+  },
+  "pilot_after": {
+    "smartcampus-engine.service": "active",
+    "smartcampus-recorder.service": "active",
+    "smartcampus-remote.service": "active",
+    "smartcampus-terminal.service": "active",
+    "smartcampus-telemetry.service": "active"
+  },
+  "services_restored": true,
+  "limits": [
+    "Recovery check only; interrupted run is not performance evidence"
+  ]
+}
