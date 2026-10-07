@@ -257,6 +257,7 @@ def test_report_rejects_camera_stall_and_another_engine(tmp_path):
     (root/"result.json").write_text(json.dumps(result))
     resources = [{"wall_ns":index,"phase":"normal","cpu_percent":10,"gpu_percent":20,
                   "memory":{"memory_used_bytes":1},"status_run_id":owner,
+                  "passage":{"inference_total":index,"worker":{"lag_ms":{"current_2s":7}}},
                   "streams":{"A":{"processed":{"current_2s":rate}, "capture_health":{
                       "capture":{"current_2s":15},
                       "capture_freshness":{"current_delivered_fps":30,"current_unique_fps":29.5}}},
@@ -272,6 +273,14 @@ def test_report_rejects_camera_stall_and_another_engine(tmp_path):
     assert summary["phases"]["normal"]["unique_frame_fps"]["A"]["mean"] == 29.5
     assert summary["phases"]["normal"]["prepared_fps"]["A"]["mean"] == 15
     assert summary["phases"]["normal"]["capture_fps"]["B"]["mean"] is None
+    assert summary["phases"]["normal"]["coverage"]["passage"]
+    assert summary["phases"]["normal"]["passage_inferences"] == 1
+    for row in resources:
+        row["passage"]["inference_total"] = 1
+    with gzip.open(root/"resources.jsonl.gz", "wt", encoding="utf-8") as handle:
+        handle.write("\n".join(map(json.dumps,resources)))
+    summary,_,_ = summarize(root)
+    assert not summary["phases"]["normal"]["coverage"]["passage"]
 
 
 def test_new_run_requires_recovery_of_interrupted_service_state(tmp_path,monkeypatch):

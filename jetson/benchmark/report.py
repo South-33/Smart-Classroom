@@ -87,6 +87,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
         checks = {"detector":bool(timing.get("detector",{}).get("items"))}
+        passage = [row.get("passage") or {} for row in phase]
+        inferences = [row["inference_total"] for row in passage if row.get("inference_total") is not None]
+        inference_count = max(inferences)-min(inferences) if inferences else None
+        # Submission alone does not prove that the worker ran its model.
+        checks["passage"] = inference_count is not None and inference_count > 0
         for slot in ("A","B"):
             # A few frames at phase start must not hide a later camera failure.
             checks[f"camera_{slot}"] = bool(phase) and all(
@@ -110,6 +115,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if not value:
                 missing.append(f"{name}: {key} did not complete")
         phases[name] = {"requested":definition,"coverage":checks,
+            "passage_inferences":inference_count,
+            "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
             "gpu_percent":stats(row["gpu_percent"] for row in phase),
             "board_power_w":stats(row.get("power",{}).get("board_power_w") for row in phase),
