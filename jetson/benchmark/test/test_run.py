@@ -256,12 +256,19 @@ def test_report_rejects_camera_stall_and_another_engine(tmp_path):
     (root/"result.json").write_text(json.dumps(result))
     resources = [{"wall_ns":index,"phase":"normal","cpu_percent":10,"gpu_percent":20,
                   "memory":{"memory_used_bytes":1},"status_run_id":owner,
-                  "streams":{"A":{"processed":{"current_2s":rate}},"B":{"processed":{"current_2s":30}}}}
+                  "streams":{"A":{"processed":{"current_2s":rate}, "capture_health":{
+                      "capture":{"current_2s":15},
+                      "capture_freshness":{"current_delivered_fps":30,"current_unique_fps":29.5}}},
+                      "B":{"processed":{"current_2s":30}}}}
                  for index,owner,rate in ((1,"benchmark",30),(2,"pilot",0))]
     (root/"resources.jsonl").write_text("\n".join(map(json.dumps,resources)))
     summary,_,_ = summarize(root)
     assert not summary["phases"]["normal"]["coverage"]["camera_A"]
     assert not summary["phases"]["normal"]["coverage"]["engine_owner"]
+    assert summary["phases"]["normal"]["capture_fps"]["A"]["mean"] == 30
+    assert summary["phases"]["normal"]["unique_frame_fps"]["A"]["mean"] == 29.5
+    assert summary["phases"]["normal"]["prepared_fps"]["A"]["mean"] == 15
+    assert summary["phases"]["normal"]["capture_fps"]["B"]["mean"] is None
 
 
 def test_new_run_requires_recovery_of_interrupted_service_state(tmp_path,monkeypatch):

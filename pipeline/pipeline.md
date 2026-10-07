@@ -38,6 +38,7 @@ Target 30 FPS on each camera. Use the newest complete pair and bounded queues. D
 - **Current:** capture holds one native frame and one detector letterbox. The installed 1080p images become a 384x640 canvas. Detector conversion writes into a reusable GPU input buffer. Pose borrows that same tensor; it does not upload, recolor, normalize or resize it again.
 - **Why:** one preparation path removes repeated work and keeps detector and pose geometry consistent.
 - **Measured cost:** measure CPU preparation, GPU conversion and model execution separately where possible. Conversion queued before detector execution can appear in its inference wall time.
+- **Rates:** keep physical camera delivery, unique source images, prepared frames and processed frames separate. The capture worker's `capture.current_2s` counts frames after input preparation; physical delivery comes from `capture_freshness.current_delivered_fps`.
 - **Other attempts:** the smaller 608-size trial regressed overlap behavior. Its isolated speed gain did not justify changing production geometry.
 - **Next:** compare geometry changes with representative source frames and the full device workload.
 
