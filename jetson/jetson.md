@@ -213,8 +213,6 @@ Common commands:
 ```powershell
 .\dev.ps1 test
 .\dev.ps1 jetson readiness
-.\dev.ps1 jetson profile
-.\dev.ps1 jetson capacity
 .\dev.ps1 jetson soak
 .\dev.ps1 jetson verify-restarts
 ```
