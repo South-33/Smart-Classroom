@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from ui.dashboard.terminal.layout import (
     attendance_canvas,
@@ -10,29 +11,20 @@ from ui.dashboard.terminal.layout import (
 )
 
 
-
-
-def test_attendance_signature_ignores_unrelated_status_fields() -> None:
+def test_attendance_redraw_follows_visible_presence_only() -> None:
     status = {
         "health": {"uptime_seconds": 1},
-        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
-    }
-    changed = {**status, "health": {"uptime_seconds": 2}}
-
-    assert attendance_signature(status) == attendance_signature(changed)
-
-
-def test_attendance_signature_does_not_redraw_for_hidden_confidence_changes() -> None:
-    status = {
         "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
         "streams": {"A": {"tracks": [{"label": "Alice", "decision_score": 0.91}]}}
     }
     changed = {
-        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
+        **status,
+        "health": {"uptime_seconds": 2},
         "streams": {"A": {"tracks": [{"label": "Alice", "decision_score": 0.63}]}}
     }
-
     assert attendance_signature(status) == attendance_signature(changed)
+    changed["presence"] = {**status["presence"], "named": ["Bob"]}
+    assert attendance_signature(status) != attendance_signature(changed)
 
 
 def test_inside_count_uses_shared_presence_snapshot() -> None:
@@ -54,51 +46,27 @@ def test_inside_count_uses_shared_presence_snapshot() -> None:
     assert attendance_signature(status)[0] == 3
 
 
-def test_live_presence_does_not_merge_retired_passage_occupancy() -> None:
+@pytest.mark.parametrize("presence, expected", [
+    ({"available": True, "total": 2, "named": ["Alice"], "anonymous": 1},
+     (2, ("Alice",), 1, True)),
+    ({"available": True, "total": 0, "named": [], "anonymous": 0},
+     (0, (), 0, True)),
+    (None, (0, (), 0, False)),
+])
+def test_attendance_uses_current_presence_even_with_stale_other_data(presence, expected) -> None:
     status = {
-        "presence": {"available": True, "total": 1, "named": ["Alice"], "anonymous": 0},
         "passage": {
             "occupancy": {
                 "total": 4,
-                "named": ["Alice", "Bob", "Carol", "Dara"],
+                "named": ["Alice", "Bob"],
+                "anonymous": 2,
             }
         },
     }
-
-    assert inside_count(status) == 1
-    assert attendance_signature(status) == (1, ("Alice",), 0, True)
-
-
-def test_missing_live_presence_is_unavailable_not_retired_passage_fallback() -> None:
-    status = {
-        "passage": {
-            "occupancy": {
-                "total": 4,
-                "named": ["Alice", "Bob", "Carol", "Dara"],
-            }
-        }
-    }
-
-    assert inside_count(status) == 0
-    assert attendance_signature(status) == (0, (), 0, False)
-
-
-def test_attendance_uses_shared_live_presence_snapshot() -> None:
-    status = {
-        "presence": {"available": True, "total": 2, "named": ["Alice"], "anonymous": 1},
-    }
-
-    assert attendance_signature(status) == (2, ("Alice",), 1, True)
-
-
-def test_stale_anonymous_ledger_does_not_keep_empty_room_occupied() -> None:
-    status = {
-        "presence": {"available": True, "total": 0, "named": [], "anonymous": 0},
-        "passage": {"occupancy": {"total": 1, "anonymous": 1, "named": []}},
-    }
-
-    assert inside_count(status) == 0
-    assert attendance_signature(status) == (0, (), 0, True)
+    if presence is not None:
+        status["presence"] = presence
+    assert inside_count(status) == expected[0]
+    assert attendance_signature(status) == expected
 
 
 def test_attendance_canvas_renders_names_without_profile_images() -> None:

@@ -99,7 +99,7 @@ The user renewed this requirement: assess the whole repo from the worker's needs
 ### 4. Finish owner cleanup and integrated checks
 
 - [ ] Review remaining owner notes, commands, settings and tests. Remove unused callers and repeated defaults. Keep each decision with one owner.
-- [ ] Continue the test review by owner. The old config/default/retired-field checks and six later weak/repeated checks are removed. Useful affected behavior checks passed. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.
+- [ ] Continue the test review by owner. The old config/default/retired-field checks and seven later weak/repeated checks are removed. Terminal attendance now checks redraw, current presence and unavailable evidence with shared cases; exposure reuse/fallback checks share one setup. All 135 affected backend/runtime/terminal checks passed, with one existing skip. Keep embedding order, source geometry and recovery checks. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.
 - [ ] Run checks relevant to the final changes. Run broad integration checks when shared interfaces or packaging change.
 - [ ] Complete final deployment, compare actual deployed files, check live health and restore intended services.
 - [ ] Commit and push useful results. Remove the plan only after all remaining work is complete and current decisions live with their owners.

@@ -19,7 +19,6 @@ from pipeline.production.recognition.backend_ids import (
 )
 from pipeline.production.recognition.adaface_embedder import (
     AdaFaceEmbedder,
-    _embedding_batch_limit,
     _prepare_adaface_input,
 )
 from pipeline.production import backends as factory
@@ -64,13 +63,6 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
     )
     assert ADAFACE_MS1MV2_BACKEND_ID != LEGACY_ADAFACE_MS1MV2_BACKEND_ID
     assert ADAFACE_WEBFACE12M_BACKEND_ID != LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID
-
-
-def test_jetson_adaface_default_batch_limit_is_four(monkeypatch) -> None:
-    monkeypatch.delenv("SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE", raising=False)
-    monkeypatch.setattr("pipeline.production.recognition.adaface_embedder.is_jetson", lambda: True)
-
-    assert _embedding_batch_limit(torch.device("cuda")) == 4
 
 
 def test_create_face_embedder_requires_existing_tensorrt_engine_on_jetson(
