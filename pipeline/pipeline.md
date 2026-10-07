@@ -190,7 +190,7 @@ Status JSON construction, percentile calculation, and Jetson memory/power/therma
 YOLO person boxes feed TrackTrack. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
 
 Production constructs `BatchedPersonTracker` (TrackTrack only) and `PoseEnricher`.
-Offline association comparisons and RTMPose live under `pipeline/experiments/vision/`,
+Offline association comparisons and RTMPose live under `pipeline/production/tracking/benchmark/`,
 outside the installed production package. They reuse detector preparation/decoding;
 the live factory never imports or selects those implementations.
 

@@ -222,7 +222,7 @@ class BatchedPersonTracker:
         if str(self._tracker_cfg.tracker_type).strip().lower() != "tracktrack":
             raise ValueError(
                 "Production tracking requires TrackTrack; "
-                "use pipeline/experiments/vision for comparisons"
+                "use pipeline/production/tracking/benchmark for comparisons"
             )
         if bool(getattr(self._tracker_cfg, "with_reid", False)):
             raise ValueError("Production TrackTrack must keep body ReID disabled")

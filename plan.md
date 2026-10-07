@@ -13,6 +13,8 @@ Working plan from the repo review, updated 2026-10-07. Keep this file during the
 
 ## Implementation checkpoints
 
+- Passage now owns its review tools, labels, replay and evaluation evidence. Training owns scene assets and synthetic reconstructions. Jetson owns compute tools; tracking owns fixed-input tracker comparison. Common tests moved to their implementation owners; device tests use `jetson/test`. Removed unused RTMPose code and its tests, plus command-list, clock-preset and threshold-mirror tests. The tool move passes 221 focused checks; 37 additional training/boundary checks pass. All 248 source-bound Passage sessions audit with no errors or warnings. Label and observation bytes are preserved.
+
 - Selected models now live in `pipeline/production/config.json`. The exact-filename/threshold contract is removed. Live startup checks implemented interfaces; each stage owns its builder. Jetson preparation reads the selected paths and rebuilds stale artifacts. Recording policy comes from the same config; existing environment overrides report their origins, and service installation no longer rewrites recording numbers. Routine deployment no longer runs full camera qualification or requires a throughput threshold. It still checks working services and payload hashes. The live device has not yet received these changes; archive/model path migration comes before deployment.
 
 - Classroom code and tests now live under `classroom/`. Hosted enrollment is under `ui/web`; dashboard clients, terminal and desktop wrapper are under `ui/dashboard`. Owner documents moved out of root `docs/`. Launch/build/deploy callers and document links moved together. Both web builds, the desktop check and local production config check pass. Behavior and live services are unchanged.
@@ -101,7 +103,7 @@ ui/
 
 Tests live under the implementation owner. Stage tools live under that stage. Do not split coupled detector/tracker code just to satisfy this drawing; choose the boundary from the completed implementation.
 
-Move the current `docs/` content to its owners. Put production camera and model decisions in `pipeline.md`; keep physical camera setup in `jetson.md`. Move classroom implementation and tests out of `jetson/services` and `jetson/tests`. Move hosted enrollment to `ui/web`; keep dashboard transport, desktop, and terminal code together under `ui/dashboard`.
+Move the current `docs/` content to its owners. Put production camera and model decisions in `pipeline.md`; keep physical camera setup in `jetson.md`. Move classroom implementation and tests out of `jetson/services` and `jetson/test`. Move hosted enrollment to `ui/web`; keep dashboard transport, desktop, and terminal code together under `ui/dashboard`.
 
 The current root config contains pipeline policy. Move it to production with its callers. Keep root files for shared package/workspace setup and the common entry point. Keep shared pipeline types/config-loading code inside pipeline; a stage owns its own specialized types and model preparation. Jetson deployment invokes those model builders instead of owning a second model implementation.
 

@@ -247,7 +247,7 @@ function Invoke-CurrentPassageReviewPlanner {
             $remoteSpec
         ) "Could not stage the current Passage benchmark for remote review planning"
         Invoke-CurrentRemotePython `
-            "pipeline/validation/video_agent_harness.py" `
+            "pipeline/passage/review/recordings.py" `
             ($Arguments + @("--benchmark-manifest", $remoteTemp)) `
             -CaptureOutput:$CaptureOutput
     }
@@ -605,7 +605,7 @@ trap - EXIT
         [void]$videoArgs.Add("--output-dir")
         [void]$videoArgs.Add($remoteTransport)
         try {
-            Invoke-CurrentRemotePython "pipeline/validation/video_review_harness.py" (@("prepare") + $videoArgs.ToArray())
+            Invoke-CurrentRemotePython "pipeline/passage/review/package.py" (@("prepare") + $videoArgs.ToArray())
             Sync-JetsonVideoReviewPackage -RemoteRelative $remoteTransport -SessionId $sessionId
         }
         finally {
@@ -669,7 +669,7 @@ trap - EXIT
                 $localPackage = Join-Path $repoRoot.Path "output\passage\video_reviews\$sessionId\package.json"
                 $needsClaim = -not (Test-Path -LiteralPath $localPackage -PathType Leaf)
                 if ($needsClaim) {
-                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
+                    Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("init-review", "--session", "output/automatic_recordings/$sessionId", "--review-root", "output/passage/reviews", "--claim-owner", $owner) -OutputFile "/dev/null"
                 }
                 try {
                     & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath passage-video prepare --session $sessionId --full-source --selection-integrity candidate_blind_navigation *> $null
@@ -677,7 +677,7 @@ trap - EXIT
                 }
                 catch {
                     if ($needsClaim) {
-                        Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("release-claims", "--review-root", "output/passage/reviews", "--owner", $owner) -OutputFile "/dev/null"
+                        Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("release-claims", "--review-root", "output/passage/reviews", "--owner", $owner) -OutputFile "/dev/null"
                     }
                     throw
                 }
@@ -830,7 +830,7 @@ trap - EXIT
             }
             catch {
                 try {
-                    Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @(
+                    Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @(
                         "release-claims",
                         "--review-root", "output/passage/reviews",
                         "--owner", $owner
@@ -926,7 +926,7 @@ trap - EXIT
             if ($timebase -eq "session") { $mapArgs += "--source-time" }
             $normalized = Invoke-LocalPassageVideoCache $mapArgs | Out-String
             $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($normalized))
-            $staged = Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("save-sessions", "--payload-base64", $encoded) -CaptureOutput | Out-String | ConvertFrom-Json
+            $staged = Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("save-sessions", "--payload-base64", $encoded) -CaptureOutput | Out-String | ConvertFrom-Json
             . $PSScriptRoot\jetson_env.ps1
             Assert-JetsonClientTools -NeedsScp
             if ([string]$staged.archive -notmatch '^/tmp/smartcampus-review-[A-Za-z0-9_]+\.tar\.gz$') { throw "Unexpected review archive path." }
@@ -948,7 +948,7 @@ trap - EXIT
                 }
                 $finishPayload = @{ sessions = @($wired.sessions); archive = $staged.archive } | ConvertTo-Json -Depth 10 -Compress
                 $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($finishPayload))
-                $finished = Invoke-CurrentRemotePython "pipeline/validation/video_agent_harness.py" @("finish-sessions", "--payload-base64", $encoded) -CaptureOutput | Out-String | ConvertFrom-Json
+                $finished = Invoke-CurrentRemotePython "pipeline/passage/review/recordings.py" @("finish-sessions", "--payload-base64", $encoded) -CaptureOutput | Out-String | ConvertFrom-Json
                 foreach ($row in $finished.sessions) {
                     $statePath = Join-Path $repoRoot.Path "output\passage\jetson_reviews\$($row.session_id)\review.json"
                     [IO.File]::WriteAllText($statePath, ($row.state | ConvertTo-Json -Depth 60), [Text.UTF8Encoding]::new($false))
@@ -1864,10 +1864,10 @@ rm -f "$backup" "$schedule_backup"
         Invoke-CurrentRemotePython "jetson/services/soak.py" $ForwardArgs
     }
     "profile" {
-        Invoke-CurrentRemotePython "pipeline/validation/run_workload_profile.py" $ForwardArgs
+        Invoke-CurrentRemotePython "jetson/benchmark/recorded.py" $ForwardArgs
     }
     "capacity" {
-        Invoke-CurrentRemotePython "pipeline/validation/measure_pipeline_capacity.py" $ForwardArgs
+        Invoke-CurrentRemotePython "jetson/benchmark/stages.py" $ForwardArgs
     }
     "verify-restarts" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/verify_restart_isolation.sh" }

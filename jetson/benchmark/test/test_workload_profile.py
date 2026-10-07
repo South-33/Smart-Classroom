@@ -1,0 +1,963 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+
+import jetson.benchmark.recorded as PROFILE
+
+MODULE_PATH = Path(PROFILE.__file__)
+
+
+
+
+def test_nvpmodel_guard_temporarily_selects_maxn_super_and_restores(
+    tmp_path: Path, monkeypatch
+) -> None:
+    helper = tmp_path / "smartcampus-jetson-performance"
+    helper.write_text("stub", encoding="utf-8")
+    monkeypatch.setattr(PROFILE, "_performance_helper", lambda: helper)
+    state = {"mode_id": 0}
+    calls: list[int] = []
+
+    def fake_query() -> dict[str, object]:
+        mode_id = int(state["mode_id"])
+        return {
+            "mode_id": mode_id,
+            "label": (
+                "MODE_15W"
+                if mode_id == 0
+                else ("MODE_25W" if mode_id == 1 else "MAXN_SUPER")
+            ),
+            "raw": "",
+        }
+
+    def fake_set(mode_id: int) -> dict[str, object]:
+        calls.append(int(mode_id))
+        state["mode_id"] = int(mode_id)
+        return {"mode_id": int(mode_id), "raw": ""}
+
+    monkeypatch.setattr(PROFILE, "_query_nvpmodel", fake_query)
+    monkeypatch.setattr(PROFILE, "_set_nvpmodel_mode", fake_set)
+
+    with PROFILE._NvpmodelGuard(profile="maxn-super") as guard:
+        assert state["mode_id"] == 2
+        assert guard.active["label"] == "MAXN_SUPER"
+
+    assert state["mode_id"] == 0
+    assert calls == [2, 0]
+    assert guard.changed is True
+    assert guard.restored is True
+    assert guard.after["mode_id"] == 0
+
+
+def test_manifest_resolves_repo_relative_inputs(tmp_path: Path) -> None:
+    video_a = tmp_path / "a.mp4"
+    video_b = tmp_path / "b.mp4"
+    video_a.write_bytes(b"a")
+    video_b.write_bytes(b"b")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "workloads": [
+                    {
+                        "name": "easy",
+                        "scene_class": "easy",
+                        "video_a": str(video_a),
+                        "video_b": str(video_b),
+                        "requirements": {
+                            "min_peak_tracks_per_stream": 2,
+                            "min_pipeline_pairs_per_second": 29.4,
+                        },
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    workloads = PROFILE.load_manifest(manifest)
+
+    assert workloads[0]["name"] == "easy"
+    assert workloads[0]["video_a"] == video_a.resolve()
+    assert workloads[0]["requirements"] == {
+        "min_peak_tracks_per_stream": 2.0,
+        "min_pipeline_pairs_per_second": 29.4,
+    }
+
+
+def test_manifest_accepts_utf8_bom_from_windows_tools(tmp_path: Path) -> None:
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "workloads": [
+                    {
+                        "name": "portable",
+                        "scene_class": "unlabelled",
+                        "video_a": str(video),
+                        "video_b": str(video),
+                        "requirements": {},
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8-sig",
+    )
+
+    workloads = PROFILE.load_manifest(manifest)
+
+    assert workloads[0]["name"] == "portable"
+
+
+def test_manifest_rejects_retired_passage_fields(tmp_path: Path) -> None:
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    truth = tmp_path / "truth.json"
+    truth.write_text("{}", encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "workloads": [
+                    {
+                        "name": "spent",
+                        "scene_class": "hard",
+                        "video_a": str(video),
+                        "video_b": str(video),
+                        "passage_ground_truth": str(truth),
+                        "requirements": {},
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="unsupported field.*passage_ground_truth"):
+        PROFILE.load_manifest(manifest)
+
+
+def test_manifest_rejects_unknown_requirement(tmp_path: Path) -> None:
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "workloads": [
+                    {
+                        "name": "crowd",
+                        "scene_class": "hard",
+                        "video_a": str(video),
+                        "video_b": str(video),
+                        "requirements": {"make_it_fast": 1},
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    try:
+        PROFILE.load_manifest(manifest)
+    except ValueError as exc:
+        assert "unknown requirement" in str(exc)
+    else:
+        raise AssertionError("unknown workload gates must fail closed")
+
+
+
+
+def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
+    comparison = PROFILE._comparison(
+        [
+            {
+                "scene_class": "hard",
+                "face_path": "pose",
+                "run_index": 1,
+                "exit_code": 0,
+                "report": {
+                    "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+                    "model_batch_contract": {
+                        "contract_ok": True,
+                        "adapter_name": "offline-replay",
+                        "stream_order": ["A", "B"],
+                    },
+                                "passage": {"enabled": False},
+                    "pipeline_pairs_per_second": 10.0,
+                    "replay_pairs_per_second_including_read": 9.0,
+                    "cycle_ms": {"p95_ms": 100.0},
+                    "full_pair_ms_including_replay_read": {"p95_ms": 110.0},
+                    "profile": {
+                        "telemetry_summary": {
+                            "gpu_temp_c": {"max": 60.0},
+                            "board_power_w": {"max": 9.0},
+                            "process_rss_mib": {"max": 3000.0},
+                            "process_pss_mib": {"max": 2500.0},
+                        }
+                    },
+                },
+            }
+        ]
+    )
+
+    assert comparison["hard::pose"]["pipeline_pairs_per_second"]["median"] == 10.0
+    assert comparison["hard::pose"]["max_gpu_temp_c"]["max"] == 60.0
+    assert comparison["hard::pose"]["max_board_power_w"]["max"] == 9.0
+    assert comparison["hard::pose"]["max_process_pss_mib"]["max"] == 2500.0
+    assert comparison["hard::pose"]["execution_contract_ok"] is True
+
+
+def test_comparison_rejects_missing_adapter_contract_metadata() -> None:
+    comparison = PROFILE._comparison(
+        [
+            {
+                "scene_class": "hard",
+                "face_path": "pose",
+                "run_index": 1,
+                "exit_code": 0,
+                "report": {
+                    "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+                    "pipeline_pairs_per_second": 10.0,
+                },
+            }
+        ]
+    )
+
+    assert comparison["hard::pose"]["execution_contract_ok"] is False
+
+
+def test_trace_summary_preserves_failed_run_terminal_evidence(tmp_path: Path) -> None:
+    trace = tmp_path / "run.pairs.jsonl"
+    trace.write_text(
+        json.dumps(
+            {
+                "record_type": "run_end",
+                "completed_normally": False,
+                "error": "RuntimeException: out of memory",
+                "telemetry_samples": [
+                    {
+                        "elapsed_s": 1.0,
+                        "memory": {
+                            "process_rss_bytes": 4000 * 1024**2,
+                            "memory_available_bytes": 1500 * 1024**2,
+                        },
+                    }
+                ],
+                "tegrastats": {"lines": ["RAM 1/2GB"]},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    summary = PROFILE._trace_summary(trace)
+
+    assert summary["terminal"]["completed_normally"] is False
+    assert summary["terminal"]["error"] == "RuntimeException: out of memory"
+    assert summary["terminal"]["telemetry_sample_count"] == 1
+    assert summary["terminal"]["telemetry"]["process_rss_mib_max"] == 4000.0
+    assert summary["terminal"]["telemetry"]["memory_available_mib_min"] == 1500.0
+
+
+def test_trace_summary_reads_streamed_telemetry_records(tmp_path: Path) -> None:
+    trace = tmp_path / "streamed.pairs.jsonl"
+    trace.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "record_type": "telemetry",
+                        "sample": {
+                            "sample_index": 4,
+                            "elapsed_s": 0.5,
+                            "memory": {
+                                "process_rss_bytes": 3500 * 1024**2,
+                                "memory_available_bytes": 1800 * 1024**2,
+                            },
+                            "gpu_utilization_pct": 72.0,
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "record_type": "run_end",
+                        "completed_normally": True,
+                        "telemetry_sample_count": 1,
+                        "tegrastats": {"lines": []},
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    summary = PROFILE._trace_summary(trace)
+
+    assert summary["terminal"]["telemetry_sample_count"] == 1
+    assert summary["terminal"]["telemetry"]["process_rss_mib_max"] == 3500.0
+    assert summary["terminal"]["telemetry"]["gpu_utilization_pct_max"] == 72.0
+
+
+def test_trace_summary_measures_crowd_and_overlap_coverage(tmp_path: Path) -> None:
+    trace_path = tmp_path / "crowd.pairs.jsonl"
+    records = [
+        {
+            "record_type": "pair",
+            "phase": "timed",
+            "pair_index": 1,
+            "face_batch_size": 3,
+            "streams": [
+                {
+                    "tracks": [
+                        {"bbox": [0, 0, 100, 100]},
+                        {"bbox": [20, 0, 120, 100]},
+                    ]
+                },
+                {"tracks": [{"bbox": [0, 0, 50, 50]}]},
+            ],
+        },
+        {
+            "record_type": "pair",
+            "phase": "timed",
+            "pair_index": 2,
+            "face_batch_size": 1,
+            "streams": [{"tracks": []}, {"tracks": []}],
+        },
+    ]
+    trace_path.write_text(
+        "\n".join(json.dumps(record) for record in records) + "\n",
+        encoding="utf-8",
+    )
+
+    summary = PROFILE._trace_summary(trace_path)
+
+    assert summary["coverage"]["timed_pair_count"] == 2
+    assert summary["coverage"]["peak_tracks_per_stream"] == 2
+    assert summary["coverage"]["peak_face_batch_size"] == 3
+    assert summary["coverage"]["face_candidate_pair_count"] == 2
+    assert summary["coverage"]["overlap_pairs_iou_0_25"] == 1
+    assert summary["coverage"]["overlap_pairs_iou_0_50"] == 1
+    assert summary["coverage"]["maximum_person_box_iou"] == 0.666667
+
+
+def test_pose_flicker_summary_counts_bounded_gaps_on_any_visible_track() -> None:
+    def pair(index: int, time_ms: float, pose: bool | None):
+        tracks = []
+        if pose is not None:
+            tracks.append(
+                {
+                    "track_id": 7,
+                    "pose_keypoints": [[10.0, 10.0, 0.9]] if pose else None,
+                }
+            )
+        return {
+            "record_type": "pair",
+            "phase": "timed",
+            "pair_index": index,
+            "capture_positions": [{"time_ms": time_ms}],
+            "model_batch_input": {"frame_specs": [{"shape": [540, 960, 3]}]},
+            "streams": [{"tracks": tracks}],
+        }
+
+    records = [
+        pair(1, 0.0, True),
+        pair(2, 66.667, False),
+        pair(3, 133.333, False),
+        pair(4, 200.0, True),
+        pair(5, 266.667, None),  # tracker absence breaks the halo/flicker run
+        pair(6, 333.333, False),
+        pair(7, 400.0, True),
+        pair(8, 466.667, False),
+        pair(9, 533.333, True),
+    ]
+
+    summary = PROFILE._pose_flicker_summary(records)
+
+    assert summary["bounded_gap_count"] == 2
+    assert summary["max_gap_ms"] == 200.0
+    assert summary["max_missing_pair_count"] == 2
+    assert summary["largest_gaps"] == [
+        {
+            "stream_index": 0,
+            "track_id": 7,
+            "missing_pair_count": 2,
+            "gap_ms": 200.0,
+            "before_pair_index": 1,
+            "after_pair_index": 4,
+        },
+        {
+            "stream_index": 0,
+            "track_id": 7,
+            "missing_pair_count": 1,
+            "gap_ms": 133.333,
+            "before_pair_index": 7,
+            "after_pair_index": 9,
+        },
+    ]
+
+
+def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None:
+    trace_path = tmp_path / "tail.pairs.jsonl"
+    trace_path.write_text(
+        json.dumps(
+            {
+                "record_type": "pair",
+                "phase": "timed",
+                "pair_index": 17,
+                "full_pair_ms": 41.25,
+                "pipeline_ms": 36.5,
+                "read_ms_by_stream": [2.0, 3.0],
+                "stage_sum_ms": 31.0,
+                "unattributed_pipeline_ms": 5.5,
+                "recognition_prepare_ms": 1.5,
+                "tracker_call_ms": 28.0,
+                "predict_breakdown_ms": {
+                    "preprocess": 12.0,
+                    "inference": 8.0,
+                    "postprocess": 4.0,
+                },
+                "pose_decode_ms": 0.3,
+                "tracking_ms": 1.7,
+                "tracking_ms_by_stream": [0.8, 0.9],
+                "adaface_embed_ms": 0.4,
+                "matching_ms": 0.1,
+                "face_batch_size": 1,
+                "forensic_trace": {
+                    "detector": {
+                        "segments": [
+                            {
+                                "from": "preprocess_end",
+                                "to": "inference_end",
+                                "wall_ms": 8.0,
+                                "process_cpu_ms": 4.0,
+                                "thread_cpu_ms": 3.2,
+                                "native_thread_id": 88,
+                                "cpu_core_start": 5,
+                                "cpu_core_end": 5,
+                                "cpu_migrated": False,
+                            }
+                        ]
+                    }
+                },
+                "streams": [{"tracks": []}, {"tracks": []}],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    summary = PROFILE._trace_summary(trace_path)
+    slowest = summary["slowest_pairs"][0]
+
+    assert slowest["pair_index"] == 17
+    assert slowest["read_ms_by_stream"] == [2.0, 3.0]
+    assert slowest["stage_sum_ms"] == 31.0
+    assert slowest["unattributed_pipeline_ms"] == 5.5
+    assert slowest["predict_breakdown_ms"]["inference"] == 8.0
+    assert slowest["tracking_ms_by_stream"] == [0.8, 0.9]
+    assert slowest["face_candidate_ms_by_stream"] == [None, None]
+    assert slowest["quality_ms_by_stream"] == [None, None]
+    assert slowest["face_checks_by_stream"] == [None, None]
+    assert slowest["candidate_count_by_stream"] == [None, None]
+    assert summary["slowest_pipeline_pairs"][0]["pair_index"] == 17
+    detector_cpu = summary["stage_cpu"]["detector:preprocess_end->inference_end"]
+    assert detector_cpu["wall_ms"]["median"] == 8.0
+    assert detector_cpu["process_cpu_ms"]["median"] == 4.0
+    assert detector_cpu["mean_process_cpu_per_wall"] == 0.5
+    assert detector_cpu["mean_thread_cpu_per_wall"] == 0.4
+    assert detector_cpu["cpu_core_counts"] == {"5": 1}
+    assert detector_cpu["native_thread_counts"] == {"88": 1}
+
+
+def test_qualification_fails_when_scene_coverage_is_missing() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "pipeline_pairs_per_second": 40.0,
+        "cycle_ms": {"p95_ms": 28.0},
+        "identity_outcomes": {
+            "target_candidate_frames_by_stream": [12, 0],
+            "target_accepted_frames_by_stream": [10, 0],
+            "target_accepted_track_counts_by_stream": [2, 0],
+        },
+    }
+
+    qualification = PROFILE._qualification(
+        requirements={
+            "min_peak_tracks_per_stream": 4,
+            "min_overlap_pairs_iou_0_50": 10,
+            "min_pipeline_pairs_per_second": 29.4,
+            "min_target_accepted_frames": 10,
+            "min_target_accepted_tracks": 2,
+        },
+        exit_code=0,
+        report=report,
+        trace={
+            "coverage": {
+                "peak_tracks_per_stream": 1,
+                "overlap_pairs_iou_0_50": 0,
+            }
+        },
+    )
+
+    assert qualification["passed"] is False
+    assert qualification["checks"]["min_peak_tracks_per_stream"]["passed"] is False
+    assert qualification["checks"]["min_pipeline_pairs_per_second"]["passed"] is True
+    assert qualification["checks"]["min_target_accepted_frames"]["passed"] is True
+
+
+def test_successful_execution_without_requirements_is_unqualified() -> None:
+    qualification = PROFILE._qualification(
+        requirements={},
+        exit_code=0,
+        report={
+            "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+            "model_batch_contract": {
+                "contract_ok": True,
+                "adapter_name": "offline-replay",
+                "stream_order": ["A", "B"],
+            },
+                "passage": {"enabled": False},
+        },
+        trace={},
+    )
+
+    assert qualification["execution_passed"] is True
+    assert qualification["requirements_configured"] is False
+    assert qualification["requirements_passed"] is False
+    assert qualification["status"] == "unqualified"
+    assert qualification["passed"] is False
+
+
+def test_qualification_fails_closed_for_missing_and_non_finite_metrics() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "pipeline_pairs_per_second": float("nan"),
+        "cycle_ms": {"p95_ms": float("inf")},
+    }
+
+    qualification = PROFILE._qualification(
+        requirements={
+            "min_timed_pairs": 500,
+            "min_pipeline_pairs_per_second": 29.4,
+            "max_cycle_p95_ms": 33.5,
+        },
+        exit_code=0,
+        report=report,
+        trace={"coverage": {}},
+    )
+
+    assert qualification["status"] == "failed"
+    assert qualification["checks"]["min_timed_pairs"]["actual"] is None
+    assert qualification["checks"]["min_pipeline_pairs_per_second"]["actual"] is None
+    assert qualification["checks"]["max_cycle_p95_ms"]["actual"] is None
+    assert qualification["passed"] is False
+
+
+def test_enforced_qualification_exits_nonzero_for_unqualified_result() -> None:
+    result = {
+        "qualification": {"status": "unqualified", "passed": False},
+        "gpu_clock_sensitivity": {"status": "not_requested"},
+    }
+
+    assert PROFILE._should_exit_nonzero(
+        result,
+        enforce_gates=True,
+        gpu_profile_count=1,
+    ) is True
+    assert PROFILE._should_exit_nonzero(
+        result,
+        enforce_gates=False,
+        gpu_profile_count=1,
+    ) is False
+
+
+def test_console_summary_keeps_full_pair_evidence_out_of_terminal(tmp_path: Path) -> None:
+    summary = PROFILE._console_summary(
+        {
+            "qualification": {"passed": True},
+            "service": {"restored_and_verified": True},
+            "comparison": {"hard::pose": {"runs": 1}},
+            "runs": [
+                {
+                    "workload": "hard",
+                    "effective_face_path": "pose",
+                    "run_index": 1,
+                    "exit_code": 0,
+                    "duration_seconds": 12.0,
+                    "trace": {
+                        "coverage": {"peak_tracks_per_stream": 2},
+                        "slowest_pairs": [{"streams": [{"tracks": ["large"]}]}],
+                    },
+                    "qualification": {
+                        "passed": True,
+                        "checks": {"process_succeeded": {"passed": True}},
+                    },
+                }
+            ],
+        },
+        tmp_path / "full.json",
+    )
+
+    assert summary["runs"][0]["coverage"] == {"peak_tracks_per_stream": 2}
+    assert "slowest_pairs" not in summary["runs"][0]
+    assert summary["full_report"].endswith("full.json")
+
+
+def _gpu_report(
+    profile: str,
+    *,
+    cycle_mean: float = 100.0,
+    cycle_p95: float = 120.0,
+    throughput: float = 10.0,
+    timed_pairs: int = 3,
+) -> dict[str, object]:
+    clock = 408 if profile == "balanced" else 510
+    timed_snapshot = {
+        "gpu_clock_mhz": clock,
+        "emc_clock_mhz": 3199,
+        "emc_locked": True,
+        "cpu_governors": {"policy0": "performance"},
+        "cpu_max_mhz": {"policy0": 1497.6},
+    }
+    return {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "completed_normally": True,
+        "detector_model": "yolo.pt",
+        "detector_task": "pose",
+        "face_path": "pose",
+        "workload": {"scene_name": "crowd", "scene_class": "hard"},
+        "input_videos": [{"sha256": "a"}, {"sha256": "b"}],
+        "warmup_pairs": 1,
+        "timed_pairs": timed_pairs,
+        "sample_every": [1, 1],
+        "requested_sample_fps": 30.0,
+        "effective_sample_fps": 30.0,
+        "tracker_frame_rates": [30.0, 30.0],
+        "frame_accounting": {
+            "read_frames_by_stream": [timed_pairs + 1, timed_pairs + 1],
+            "processed_pairs": timed_pairs + 1,
+            "warmup_pairs": 1,
+            "timed_pairs": timed_pairs,
+            "sample_every_by_stream": [1, 1],
+        },
+        "cycle_ms": {"count": timed_pairs, "mean_ms": cycle_mean, "p95_ms": cycle_p95},
+        "pipeline_pairs_per_second": throughput,
+        "gpu_profile": {
+            "requested_profile": profile,
+            "requested_clock_mhz": clock,
+            "actual_profile": profile,
+            "actual_clock_mhz": clock,
+            "clock_mhz_at_timed_start": clock,
+            "clock_mhz_at_timed_end": clock,
+            "reached_before_timed": True,
+            "reached_at_timed_end": True,
+            "timed_interval_verified": True,
+            "verification_required": True,
+            "emc_clock_mhz": 3199,
+            "emc_locked": True,
+            "cpu_governors": {"policy0": "performance"},
+            "cpu_max_mhz": {"policy0": 1728.0},
+            "emc_locked_at_timed_start": True,
+            "emc_locked_at_timed_end": True,
+            "timed_start": timed_snapshot,
+            "timed_end": dict(timed_snapshot),
+        },
+        "run_metadata": {
+            "config_sha256": "config",
+            "git_commit": "commit",
+            "benchmark_source_sha256": "benchmark",
+            "production_adapter_source_sha256": "adapter",
+            "shared_execution_module_sha256": "shared",
+            "runtime_provenance": {
+                "schema_version": 1,
+                "complete": True,
+                "combined_digest_sha256": "combined",
+                "source": {"digest_sha256": "source"},
+                "artifacts": {"digest_sha256": "artifacts"},
+            },
+        },
+    }
+
+
+def test_gpu_clock_sensitivity_reports_delta_for_aligned_full_runs() -> None:
+    balanced = _gpu_report("balanced", cycle_mean=120.0, cycle_p95=150.0, throughput=8.0)
+    boosted = _gpu_report("boosted", cycle_mean=100.0, cycle_p95=125.0, throughput=10.0)
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "available"
+    assert evidence["label"] == "gpu-clock-sensitivity"
+    assert evidence["throughput_delta_pct"] == 25.0
+    assert evidence["cycle_mean_delta_ms"] == -20.0
+
+
+def test_gpu_clock_sensitivity_accepts_matching_synced_trees_without_git_metadata() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    balanced["run_metadata"]["git_commit"] = None
+    boosted["run_metadata"]["git_commit"] = None
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "available"
+
+
+def test_gpu_clock_sensitivity_refuses_missing_runtime_provenance() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    balanced["run_metadata"].pop("runtime_provenance")
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert evidence["runtime_provenance"]["status"] == "unsupported"
+    assert any("runtime provenance" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_refuses_different_runtime_provenance() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    boosted["run_metadata"]["runtime_provenance"] = {
+        "schema_version": 1,
+        "complete": True,
+        "combined_digest_sha256": "different",
+        "source": {"digest_sha256": "source"},
+        "artifacts": {"digest_sha256": "different-artifacts"},
+    }
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert evidence["runtime_provenance"]["status"] == "different"
+    assert evidence["runtime_provenance"]["differences"] == ["artifacts"]
+
+
+def test_gpu_profile_order_counterbalances_adjacent_pairs() -> None:
+    assert PROFILE._gpu_profile_order(["balanced", "boosted"], 1) == [
+        "balanced",
+        "boosted",
+    ]
+    assert PROFILE._gpu_profile_order(["balanced", "boosted"], 2) == [
+        "boosted",
+        "balanced",
+    ]
+    assert PROFILE._gpu_profile_order(["boosted"], 2) == ["boosted"]
+
+
+def test_gpu_clock_sensitivity_fails_closed_on_unequal_sampling_counts() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted", timed_pairs=2)
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert any("sampling timed_pairs" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_fails_closed_when_profile_not_reached() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    boosted["gpu_profile"]["reached_before_timed"] = False
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert any("before timed inference" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_fails_closed_when_terminal_clock_drops() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    boosted["gpu_profile"]["clock_mhz_at_timed_end"] = 408
+    boosted["gpu_profile"]["reached_at_timed_end"] = False
+    boosted["gpu_profile"]["timed_interval_verified"] = False
+    boosted["gpu_profile"]["timed_end"]["gpu_clock_mhz"] = 408
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert any("timed end" in item or "reached_at_timed_end" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_aggregate_requires_every_pair() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    records = [
+        {
+            "workload": "crowd",
+            "effective_face_path": "pose",
+            "run_index": 1,
+            "gpu_profile": "balanced",
+            "report": balanced,
+        },
+        {
+            "workload": "crowd",
+            "effective_face_path": "pose",
+            "run_index": 1,
+            "gpu_profile": "boosted",
+            "report": boosted,
+        },
+        {
+            "workload": "crowd",
+            "effective_face_path": "pose",
+            "run_index": 2,
+            "gpu_profile": "balanced",
+            "report": balanced,
+        },
+    ]
+
+    result = PROFILE._gpu_clock_sensitivity(
+        records,
+        requested_profiles=["balanced", "boosted"],
+        expected_pairs=[
+            ("crowd", 1, "pose"),
+            ("crowd", 2, "pose"),
+            ("crowd", 3, "pose"),
+        ],
+    )
+
+    assert result["status"] == "unavailable"
+    assert result["available_pair_count"] == 1
+    assert result["expected_pair_count"] == 3
+    missing_pair = result["pairs"][1]
+    assert missing_pair["evidence"]["missing_profiles"] == ["boosted"]
+    assert result["pairs"][2]["evidence"]["missing_profiles"] == [
+        "balanced",
+        "boosted",
+    ]
+
+
+def test_gpu_clock_sensitivity_exposes_missing_replay_report() -> None:
+    result = PROFILE._gpu_clock_sensitivity(
+        [
+            {
+                "workload": "crowd",
+                "effective_face_path": "pose",
+                "run_index": 1,
+                "gpu_profile": "balanced",
+                "report": _gpu_report("balanced"),
+            },
+            {
+                "workload": "crowd",
+                "effective_face_path": "pose",
+                "run_index": 1,
+                "gpu_profile": "boosted",
+                "report": None,
+            },
+        ],
+        requested_profiles=["balanced", "boosted"],
+    )
+
+    assert result["status"] == "unavailable"
+    assert result["pairs"][0]["evidence"]["missing_reports"] == ["boosted"]
+
+
+def test_gpu_clock_sensitivity_aggregate_exposes_invalid_pair() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    invalid_boosted = _gpu_report("boosted", timed_pairs=2)
+    records = [
+        {
+            "workload": "crowd",
+            "effective_face_path": "pose",
+            "run_index": run_index,
+            "gpu_profile": profile,
+            "report": report,
+        }
+        for run_index, profile, report in (
+            (1, "balanced", balanced),
+            (1, "boosted", boosted),
+            (2, "balanced", balanced),
+            (2, "boosted", invalid_boosted),
+        )
+    ]
+
+    result = PROFILE._gpu_clock_sensitivity(
+        records,
+        requested_profiles=["balanced", "boosted"],
+    )
+
+    assert result["status"] == "unavailable"
+    assert result["available_pair_count"] == 1
+    assert result["pairs"][1]["evidence"]["status"] == "unavailable"
+    assert any("sampling timed_pairs" in item for item in result["pairs"][1]["evidence"]["mismatches"])
+
+
+def test_execution_contract_accepts_current_optional_features() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "passage": {"enabled": False},
+    }
+
+    assert PROFILE._execution_contract_ok(report) is True
+
+
+def test_execution_contract_rejects_enabled_passage() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+        "passage": {"enabled": True},
+    }
+    assert PROFILE._execution_contract_ok(report) is False
+
+
+def test_execution_contract_requires_explicit_passage_status() -> None:
+    report = {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": {
+            "contract_ok": True,
+            "adapter_name": "offline-replay",
+            "stream_order": ["A", "B"],
+        },
+    }
+
+    assert PROFILE._execution_contract_ok(report) is False
+    report["passage"] = {"enabled": False}
+    assert PROFILE._execution_contract_ok(report) is True
+
+
+def test_offline_profile_refuses_active_validation_audit() -> None:
+    with pytest.raises(RuntimeError, match="validation audit is active"):
+        PROFILE._assert_recorder_allows_engine_outage(
+            {"validation_audit_active": True, "validation_audit_current_time_in_scope": True}
+        )
+
+
+def test_offline_profile_refuses_audit_collection_window_even_between_captures() -> None:
+    with pytest.raises(RuntimeError, match="collection window"):
+        PROFILE._assert_recorder_allows_engine_outage(
+            {"validation_audit_active": False, "validation_audit_current_time_in_scope": True}
+        )
+
+
+def test_offline_profile_allows_engine_outage_outside_audit_window() -> None:
+    PROFILE._assert_recorder_allows_engine_outage(
+        {"validation_audit_active": False, "validation_audit_current_time_in_scope": False}
+    )

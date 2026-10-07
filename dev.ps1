@@ -30,13 +30,13 @@ $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src
 # their subcommands, so adding a Passage action does not require editing here.
 $validationCommands = [ordered]@{
     "passage" = @{ Args = @("-m", "pipeline.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
-    "video" = @{ Args = @("pipeline/validation/video_agent_harness.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
-    "replay" = @{ Args = @("pipeline/validation/run_production_replay.py"); Summary = "Replay recorded video through production inference" }
-    "profile" = @{ Args = @("pipeline/validation/run_workload_profile.py"); Summary = "Run a named workload regression profile" }
-    "capacity" = @{ Args = @("pipeline/validation/measure_pipeline_capacity.py"); Summary = "Measure synthetic pipeline capacity" }
+    "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
+    "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
+    "profile" = @{ Args = @("jetson/benchmark/recorded.py"); Summary = "Run a named workload regression profile" }
+    "capacity" = @{ Args = @("jetson/benchmark/stages.py"); Summary = "Measure synthetic pipeline capacity" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
-    "record" = @{ Args = @("pipeline/production/cameras/validation/record_dual_camera_dataset.py"); Summary = "Record synchronized doorway cameras" }
-    "inspect" = @{ Args = @("pipeline/validation/inspect_production_replay.py"); Summary = "Build the synchronized replay viewer" }
+    "record" = @{ Args = @("pipeline/production/cameras/record.py"); Summary = "Record synchronized doorway cameras" }
+    "inspect" = @{ Args = @("pipeline/passage/review/replay.py"); Summary = "Build the synchronized replay viewer" }
 }
 
 function Show-Help {
@@ -51,7 +51,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"
     Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/dashboard/client/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
-    Write-Host "      Example: .\dev.ps1 test pipeline/tests/test_production_replay.py -q"
+    Write-Host "      Example: .\dev.ps1 test pipeline/passage/benchmark/test/test_production_replay.py -q"
     Write-Host "  .\dev.ps1 verify              Check Python, both web frontends, and the native shell"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
@@ -204,7 +204,7 @@ function Invoke-PythonTests {
         $_ -match '^pipeline[\/].+\.py(?:::.*)?$'
     }).Count -gt 0
     if ($hasBroadPipelineTarget -and $hasSpecificPipelineTest) {
-        throw "Do not combine the broad 'pipeline' pytest target with a specific pipeline test. For one file use: .\dev.ps1 test pipeline/tests/<test_file>.py -q"
+        throw "Do not combine the broad 'pipeline' pytest target with a specific pipeline test. For one file use: .\dev.ps1 test pipeline/production/test/<test_file>.py -q"
     }
 
     Write-Host "Checking Python static analysis and tests..."
@@ -266,9 +266,9 @@ function Invoke-PythonTests {
     ).Count -gt 0
     if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
         $testOwners = @(
-            "pipeline/tests", "pipeline/passage/test", "pipeline/production/test",
-            "pipeline/experiments/vision", "ui/dashboard/test", "ui/dashboard/server/test",
-            "jetson/tests", "classroom/test"
+            "pipeline/passage/test", "pipeline/passage/review/test", "pipeline/passage/benchmark/test",
+            "pipeline/production/test", "pipeline/production/tracking/benchmark/test",
+            "ui/dashboard/test", "ui/dashboard/server/test", "jetson/test", "jetson/benchmark/test", "classroom/test"
         )
         $testOwners += Get-ChildItem -LiteralPath (Join-Path $repoRoot "pipeline/production") -Directory |
             ForEach-Object { Join-Path $_.FullName "test" } |

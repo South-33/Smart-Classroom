@@ -219,12 +219,12 @@ def test_short_gap_entry_counterfactual_is_runtime_observation_equivalent():
     from pipeline.passage.training.worlds import truth_for_crowded_world
 
     positive_spec = json.loads(
-        Path("pipeline/validation/reconstructions/p034_short_gap_entry_positive_control.json")
+        Path("pipeline/passage/training/reconstructions/p034_short_gap_entry_positive_control.json")
         .read_text(encoding="utf-8")
     )
     negative_spec = json.loads(
         Path(
-            "pipeline/validation/reconstructions/"
+            "pipeline/passage/training/reconstructions/"
             "p034_short_gap_entry_observation_matched_negative.json"
         ).read_text(encoding="utf-8")
     )

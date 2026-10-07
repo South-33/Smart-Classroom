@@ -90,7 +90,7 @@ def source_bindings(
     return {
         path.relative_to(root).as_posix(): sha256_file(path)
         for path in sorted(paths | {
-            path for path in (root / "pipeline/validation/scenes").glob("*/scene.json")
+            path for path in (root / "pipeline/passage/training/scenes").glob("*/scene.json")
             if path.is_file()
         })
     }

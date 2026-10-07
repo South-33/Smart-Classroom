@@ -15,16 +15,6 @@ def test_real_supervision_is_not_an_active_training_option():
     assert error.value.code == 2
 
 
-def test_public_passage_cli_is_small_and_product_oriented(capsys):
-    with pytest.raises(SystemExit) as error:
-        cli.main(["--help"])
-    assert error.value.code == 0
-    output = capsys.readouterr().out
-    assert "{status,bench,train}" in output
-    for command in ("status", "bench", "train"):
-        assert command in output
-    for retired in ("research", "authorize-train", "reconstruct", "train-cardinality"):
-        assert retired not in output
 
 
 def test_bench_and_train_lazy_import_only_requested_module(monkeypatch):

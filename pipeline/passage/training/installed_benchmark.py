@@ -28,7 +28,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _ALLOWED_SPLITS = {"development", "heldout", "diagnostic"}
 _CURRENT_REAL_MANIFEST = (
     _REPO_ROOT
-    / "pipeline/validation/ground_truth/passage_current_real_benchmark.json"
+    / "pipeline/passage/review/labels/passage_current_real_benchmark.json"
 )
 
 

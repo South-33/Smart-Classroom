@@ -18,7 +18,7 @@ from pipeline.passage.training.resource_policy import (
 )
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "validation" / "ground_truth" / "passage_current_real_benchmark.json"
+_CURRENT_MANIFEST = _REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / "passage_current_real_benchmark.json"
 
 COMMANDS = {
     "status": (None, "Show the configured model and reviewed-real benchmark inventory"),

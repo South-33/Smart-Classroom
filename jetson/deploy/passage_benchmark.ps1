@@ -112,7 +112,7 @@ try {
             --exclude="*/__pycache__" `
             pipeline/production `
             pipeline/passage `
-            pipeline/validation/reconstructions `
+            pipeline/passage/training/reconstructions `
             $preparedRelative `
             pipeline/production/config.json `
             dev.ps1 `

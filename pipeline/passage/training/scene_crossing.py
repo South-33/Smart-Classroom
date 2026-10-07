@@ -105,7 +105,7 @@ EXAMPLE_CACHE_SCHEMA_VERSION = 8
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _TRAIN_SOURCE_PATH = "pipeline/passage/training/train.py"
 _EXAMPLE_CACHE_SOURCE_PATHS = (
-    "pipeline/validation/scenes/classroom/scene.json",
+    "pipeline/passage/training/scenes/classroom/scene.json",
     "pipeline/passage/training/crowd_motion.py",
     "pipeline/passage/training/crowded_worlds.py",
     "pipeline/passage/training/curriculum.py",

@@ -33,7 +33,7 @@ INSIDE_EFFECTIVE_YAW_DEG = 30.0
 INSIDE_EFFECTIVE_PITCH_DEG = 10.0
 INSIDE_EFFECTIVE_HFOV_DEG = 120.0
 NOMINAL_MOUNT_HEIGHT_M = 1.60
-CLASSROOM_REFERENCE = Path(__file__).resolve().parents[3] / "pipeline/validation/scenes/classroom/scene.json"
+CLASSROOM_REFERENCE = Path(__file__).resolve().parents[3] / "pipeline/passage/training/scenes/classroom/scene.json"
 
 
 def reference_classroom(

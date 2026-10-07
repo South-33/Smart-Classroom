@@ -52,13 +52,14 @@ namespaces = false
 
 [tool.pytest.ini_options]
 testpaths = [
-  "pipeline/experiments/vision",
-  "pipeline/tests",
   "pipeline/production",
   "pipeline/passage/test",
+  "pipeline/passage/review/test",
+  "pipeline/passage/benchmark/test",
   "ui/dashboard/test",
   "ui/dashboard/server/test",
-  "jetson/tests",
+  "jetson/test",
+  "jetson/benchmark/test",
   "classroom/test",
 ]
 pythonpath = ["."]

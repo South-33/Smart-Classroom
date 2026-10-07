@@ -1,0 +1,121 @@
+"""Developer command discovery must work before a local environment exists."""
+
+from pathlib import Path
+import base64
+import json
+import shutil
+import subprocess
+
+import pytest
+
+
+POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
+pytestmark = pytest.mark.skipif(POWERSHELL is None, reason="PowerShell is not installed")
+
+
+@pytest.mark.parametrize("arguments", [[], ["--help"], ["help"], ["unknown-command"]])
+def test_validation_discovery_needs_no_environment_and_starts_no_workload(tmp_path, arguments):
+    checkout = tmp_path / "checkout with spaces"
+    checkout.mkdir()
+    script = checkout / "dev.ps1"
+    shutil.copyfile(Path(__file__).resolve().parents[4] / "dev.ps1", script)
+    result = subprocess.run(
+        [POWERSHELL, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(script), "validate", *arguments],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    output = result.stdout + result.stderr
+    assert "Missing repo environment" not in output
+    if arguments == ["unknown-command"]:
+        assert result.returncode != 0
+        assert "Unknown validation command" in output
+        assert "validate --help" in output
+    else:
+        assert result.returncode == 0, output
+        assert "passage" in output
+        assert "profile" in output
+        assert "No workload runs without an explicit command" in output
+    assert not (checkout / ".venv").exists()
+    assert not (checkout / "output").exists()
+
+
+def _review_checkout(tmp_path: Path, stubs: str) -> Path:
+    root = Path(__file__).resolve().parents[4]
+    checkout = tmp_path / "checkout with spaces"
+    deploy = checkout / "jetson" / "deploy"
+    deploy.mkdir(parents=True)
+    shutil.copyfile(root / "dev.ps1", checkout / "dev.ps1")
+    source = (root / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8-sig")
+    (deploy / "jetson.ps1").write_text(source.replace("switch ($Action) {", stubs + "\nswitch ($Action) {"), encoding="utf-8")
+    return checkout
+
+
+def test_inline_review_save_preserves_watched_media_and_revision(tmp_path):
+    checkout = _review_checkout(tmp_path, r'''
+function Invoke-LocalPassageVideoCache {
+    param([string[]]$Arguments)
+    $payloadIndex = [Array]::IndexOf($Arguments, '--decisions-base64')
+    Write-Host ('PAYLOAD=' + $Arguments[$payloadIndex + 1])
+    throw 'STOP_BEFORE_STORAGE'
+}
+''')
+    payload = {"media": "review.mp4", "reviewed_media": ["review.mp4", "review-2.mp4"],
+               "replace": True, "decisions": [{"truth": "exit", "start_frame": 10, "end_frame": 20,
+                   "tracks": [{"ref": "T1", "start_frame": 5, "end_frame": 12},
+                              {"ref": "T2", "start_frame": 15, "end_frame": 25}], "notes": "person's return"}]}
+    encoded = base64.b64encode(json.dumps(payload).encode()).decode()
+    command = f"$json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')); "
+    command += "& ./dev.ps1 jetson passage-review save --session 20260925_102213_7df76f77 --decisions-json $json"
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", command],
+                            cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert "STOP_BEFORE_STORAGE" in result.stderr
+    line = next(line for line in result.stdout.splitlines() if line.startswith("PAYLOAD="))
+    actual = json.loads(base64.b64decode(line.removeprefix("PAYLOAD=")))
+    assert actual == {"sessions": [{**payload, "session_id": "20260925_102213_7df76f77"}]}
+    assert not (checkout / "output").exists()
+
+
+def test_review_pull_reuses_a_full_buffer_without_starting_downloads(tmp_path):
+    checkout = _review_checkout(tmp_path, r'''
+function Assert-JetsonReviewClockHealthy {}
+function powershell { throw 'UNEXPECTED_DOWNLOAD' }
+function Invoke-LocalPassageVideoCache { return 'Watch and save inline.' }
+''')
+    for number in (1, 2):
+        session_id = f"20260925_10221{number}_abcd1234"
+        package = checkout / "output/passage/video_reviews" / session_id
+        package.mkdir(parents=True)
+        (package / "package.json").write_text(json.dumps({"session_id": session_id,
+            "clips": [{"path": "review.mp4", "duration_seconds": 12, "source_start_frame": 5, "source_end_frame": 6}],
+            "timing": {"source_clock": "source-clock.json"}, "review_contract": {}, "neighbor_sessions": []}))
+        (package / "source-clock.json").write_text(json.dumps([
+            {"frame": 5, "recorded_at": "2026-09-25T10:22:13.500+07:00"},
+            {"frame": 6, "recorded_at": "2026-09-25T10:22:15.900+07:00"},
+        ]))
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+                             "& ./dev.ps1 jetson passage-review pull --date 2026-09-25 --count 2"],
+                            cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)
+    assert output["prepared_count"] == 0
+    assert len(output["ready"]) == 2
+    ready = output["ready"][0]
+    assert ready["reviewed_media"] == ["review.mp4"]
+    clip = ready["clips"][0]
+    assert Path(clip["video"]).is_absolute()
+    assert clip["bounds"] == {"start_frame": 5, "end_frame": 6}
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+        f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
+        cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == ready
+
+    # Listing review media does not need the internal normalization sidecar.
+    (Path(ready["session_dir"]) / "source-clock.json").unlink()
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+        f"& ./dev.ps1 jetson passage-review inspect --session {ready['session_id']}"],
+        cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["clips"][0]["bounds"] == {"start_frame": 5, "end_frame": 6}
