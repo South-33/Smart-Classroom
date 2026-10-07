@@ -339,6 +339,17 @@ class Scene:
         self.lock = threading.Lock()
         self.enrollment_frames: set[int] = set()
 
+    def start_when_ready(self, status: dict, run_id: str, now: float) -> None:
+        if self.started is not None or status.get("engine_run_id") != run_id:
+            return
+        streams = status.get("streams", {})
+        for slot in ("A", "B"):
+            stream = streams.get(slot, {})
+            age = stream.get("capture_health", {}).get("latest_frame_age_ms")
+            if stream.get("processed", {}).get("current_2s", 0) <= 0 or age is None or age >= 1000:
+                return
+        self.started = now + self.definition["warmup_seconds"]
+
     def phase(self) -> dict:
         if self.started is None or time.monotonic() < self.started:
             return {**self.definition["phases"][min(1, len(self.definition["phases"])-1)], "name": "warmup"}
@@ -640,7 +651,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             if failed:
                 raise RuntimeError(f"Appliance client exited early: {failed}. Read recorder.log and remote.log.")
             if scene.started is None and now-started_at > 180:
-                raise TimeoutError("Production initialization did not finish within 180 seconds")
+                raise TimeoutError("Production initialization and fresh frames from both cameras did not arrive within 180 seconds")
             phase = scene.phase()
             wanted = phase["viewers"] * 2
             while len(viewers) > wanted:
@@ -661,6 +672,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             except (OSError,ValueError):
                 gpu = None
             status = read_status(ipc_dir=engine.ipc_dir,max_age_seconds=5) or {}
+            scene.start_when_ready(status, engine.run_id, now)
+            phase = scene.phase()
             if scene.started is not None and now >= scene.started and status.get("engine_run_id") != engine.run_id:
                 raise RuntimeError("Engine status is missing or belongs to another run. Check camera and service ownership.")
             if now-slow_at >= 1:
@@ -814,7 +827,6 @@ def run(config: Path, root: Path, definition: dict) -> dict:
                     )
                 client_units.append(unit)
                 children.append(child)
-            scene.started = time.monotonic()+definition["warmup_seconds"]
 
         def _shutdown(self):
             # End benchmark consumers before production tears down their IPC.

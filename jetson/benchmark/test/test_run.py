@@ -14,6 +14,32 @@ from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
 
+def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():
+    scene = benchmark.Scene({"seed": 1, "warmup_seconds": 20}, SimpleNamespace())
+    status = {"engine_run_id": "pilot", "streams": {"A": {
+        "processed": {"current_2s": 30}, "capture_health": {"latest_frame_age_ms": 10},
+    }}}
+    scene.start_when_ready(status, "benchmark", 0)
+    assert scene.started is None
+    status["engine_run_id"] = "benchmark"
+    scene.start_when_ready(status, "benchmark", 10)
+    assert scene.started is None
+    status["streams"]["B"] = {
+        "processed": {"current_2s": 30}, "capture_health": {"latest_frame_age_ms": None},
+    }
+    scene.start_when_ready(status, "benchmark", 20)
+    assert scene.started is None
+    status["streams"]["B"]["capture_health"]["latest_frame_age_ms"] = 1500
+    scene.start_when_ready(status, "benchmark", 30)
+    assert scene.started is None
+    status["streams"]["B"]["capture_health"]["latest_frame_age_ms"] = 0
+    scene.start_when_ready(status, "benchmark", 40)
+    assert scene.started == 60
+    status["streams"]["B"]["processed"]["current_2s"] = 0
+    scene.start_when_ready(status, "benchmark", 80)
+    assert scene.started == 60
+
+
 def test_synthetic_enrollment_reaches_real_crop(tmp_path):
     trace = benchmark.Trace(tmp_path)
     try:
