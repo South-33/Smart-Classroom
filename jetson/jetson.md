@@ -202,6 +202,8 @@ The runner pauses the pilot and restores its previous service state. It uses the
 
 `benchmark/scenarios.json` owns the workload. Each run saves settings, source and model hashes, service state, stage times and resource samples. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance. The first full-load baseline remains pending.
 
+The [first complete fixed run](receipts/benchmark-fixed-scenario-20261007.json) covered every task, including 96 enrollment images and 943 recorded pairs with no drops. It still needs an unchanged repeat. Physical cameras delivered about 30 FPS; processing averaged about 17.9 normal, 11.1 busy and 5.7 overload per camera. These are measurements of the declared synthetic workload and its limits, not proof of the loaded 30-FPS target.
+
 Warmup starts after both cameras publish fresh processed frames for this engine. Initialization still has a 180-second limit. Once measurement starts, a stalled camera fails coverage; readiness must not move the phase clock afterward.
 
 The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default/device-override source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
