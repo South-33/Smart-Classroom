@@ -34,6 +34,196 @@
     "Existing evidence priority, active-session and valid-review protection remain. Recent audits yield only below the hard floor."
   ],
   "deployment": {
-    "state": "not yet checked"
+    "state": "passed",
+    "commit": "83187b0",
+    "aligned_files": 521,
+    "live": {
+      "reserve_bytes": 25769803776,
+      "working_bytes": 3221225472,
+      "free_bytes_after_refill": 29000478720,
+      "reported_free_bytes": 29000900608,
+      "mode": "background",
+      "fps": 2,
+      "writer_drops": 0,
+      "last_error": null,
+      "deleted_count_by_normal_retention": 197,
+      "cleanup_duration_seconds": 3.863
+    },
+    "health": "Five services active; zero automatic restarts; about 30 quiet processed FPS per camera. Inside vision unavailable in low light."
+  },
+  "complete_device_check": {
+    "run": "recording-space-check",
+    "reference": "face-geometry-check",
+    "coverage_complete": true,
+    "missing_work": [],
+    "services_restored": true,
+    "enrollment_completed": 96,
+    "enrollment_requested": 96,
+    "enrollment_crop_rejections": 0,
+    "written_pairs": 953,
+    "recording_dropped_pairs": 0,
+    "trace_drops": 0,
+    "client_exit_codes": [
+      0,
+      0
+    ],
+    "failure_counts": {
+      "http_status_failures": 9,
+      "http_attendance_failures": 9,
+      "preview_errors_URLError": 154
+    },
+    "processed_fps": {
+      "quiet": {
+        "A": 29.20344827586207,
+        "B": 29.22586206896552
+      },
+      "normal": {
+        "A": 17.87184115523466,
+        "B": 17.87184115523466
+      },
+      "enrollment_only": {
+        "A": 29.05344827586207,
+        "B": 29.08103448275862
+      },
+      "enrollment": {
+        "A": 17.8003663003663,
+        "B": 17.847985347985347
+      },
+      "busy": {
+        "A": 11.134920634920634,
+        "B": 11.134920634920634
+      },
+      "overload": {
+        "A": 6.065737051792829,
+        "B": 6.123505976095617
+      },
+      "recovery": {
+        "A": 18.02296819787986,
+        "B": 18.058303886925795
+      }
+    },
+    "passage_inferences": {
+      "quiet": 592,
+      "normal": 478,
+      "enrollment_only": 594,
+      "enrollment": 477,
+      "busy": 322,
+      "overload": 173,
+      "recovery": 496
+    },
+    "comparison_comparable": true,
+    "changed_source_files": [
+      {
+        "path": "jetson/benchmark/__main__.py",
+        "reference_sha256": "7a694742a2115bb56a1f5dc1bfe48421b64dd513145a2508f25a191b63b0c80e",
+        "candidate_sha256": "6d3dd7c889e7f87a149eabefc8f9b517bb06772bfa274f9f8f5265e5735e6d3b"
+      },
+      {
+        "path": "jetson/benchmark/collect.py",
+        "reference_sha256": null,
+        "candidate_sha256": "47cb82e49b3e4d66c03a7cc60941405b5c247300fbacb775b5afecf06c315ff6"
+      },
+      {
+        "path": "jetson/benchmark/run.py",
+        "reference_sha256": "f1728cabe5425d7f9695bdd42d43cd2d207ef593ebdf8186f9bf6eff806524a8",
+        "candidate_sha256": "e33de28f2b1a37a605af69f90332a9a361d91c6112e2590583246804536f8990"
+      },
+      {
+        "path": "pipeline/passage/review/package.py",
+        "reference_sha256": "ebaedcea0b7fead2ac475972b4aa1072021c7211c1e6c98866847fc6203a40d0",
+        "candidate_sha256": "c2812dfae8d1b2fefc5ba8aa3cd038c411b4f5a6cb5a897af87e9704aabc5857"
+      },
+      {
+        "path": "pipeline/production/config.json",
+        "reference_sha256": "669aa47d6fef2cf11e73b7b663e8610088101fc9a4437af885229ced5a80ed9d",
+        "candidate_sha256": "9168d13a96f17ce9fc37600ae0ca885ed3a1a786d8faf34ade1bf936f3d5268c"
+      },
+      {
+        "path": "pipeline/production/recording/policy.py",
+        "reference_sha256": "29482d15f0d5be09c3f838b186bd3b8c0365b3d2812aeffe2c5aad636b4a7f5a",
+        "candidate_sha256": "9d249eda611ac2725db9816005dc092bebe1ef6caedb2eb5a1d2f13a883366cc"
+      },
+      {
+        "path": "pipeline/production/recording/recorder.py",
+        "reference_sha256": "674fb7decf702919b52262a5805a03e3b6e613598d477e287a419a8394d3fe72",
+        "candidate_sha256": "7cddcb6690fd8dcca22f7d41580ac013f31844bc93c2338c4a32c1771bae936c"
+      }
+    ],
+    "phase_deltas": {
+      "overload": {
+        "cpu_percent": 0.448234151508224,
+        "gpu_percent": -0.23565243159593408,
+        "memory_used_mib": 121.44005737123825,
+        "board_power_w": 0.005329780053342503,
+        "processed_fps": {
+          "A": 0.007885812123407554,
+          "B": 0.0656547364261959
+        }
+      },
+      "enrollment": {
+        "cpu_percent": 0.07238362899116879,
+        "gpu_percent": -0.4611538461538416,
+        "memory_used_mib": 117.10027901785679,
+        "board_power_w": -0.002103012820514394,
+        "processed_fps": {
+          "A": -0.0121336996337007,
+          "B": 0.001556776556775219
+        }
+      },
+      "normal": {
+        "cpu_percent": -0.2041310728418182,
+        "gpu_percent": -0.07370376183748562,
+        "memory_used_mib": 128.82387693013243,
+        "board_power_w": -0.02747786715847944,
+        "processed_fps": {
+          "A": 0.029449850886834383,
+          "B": 0.020391879872338592
+        }
+      },
+      "busy": {
+        "cpu_percent": -0.6334239121913896,
+        "gpu_percent": 0.2604158730158801,
+        "memory_used_mib": 124.71651103670638,
+        "board_power_w": -0.0026273809523829073,
+        "processed_fps": {
+          "A": -0.06707936507936552,
+          "B": -0.0770793650793653
+        }
+      },
+      "enrollment_only": {
+        "cpu_percent": -0.2390679782569194,
+        "gpu_percent": 2.9492518994739996,
+        "memory_used_mib": 132.2987945645823,
+        "board_power_w": -0.044547621274107385,
+        "processed_fps": {
+          "A": -0.022822910578607747,
+          "B": -0.00540619520748109
+        }
+      },
+      "recovery": {
+        "cpu_percent": 0.3937748498273095,
+        "gpu_percent": 4.026148409893985,
+        "memory_used_mib": 132.75049690812693,
+        "board_power_w": 0.014791519434625755,
+        "processed_fps": {
+          "A": -0.09363957597173211,
+          "B": -0.06713780918727963
+        }
+      },
+      "quiet": {
+        "cpu_percent": 0.07328974512761732,
+        "gpu_percent": -3.652510628247512,
+        "memory_used_mib": 124.09867340650135,
+        "board_power_w": 0.014827862541331172,
+        "processed_fps": {
+          "A": -0.03456542276806829,
+          "B": -0.022425602267357903
+        }
+      }
+    },
+    "collected_files": 63,
+    "collection_sha256_verified": true,
+    "duplicate_device_media_released": true,
+    "conclusion": "Complete work and restored services; small processing-rate differences do not establish a throughput gain. Loaded 30 FPS remains unmet."
   }
 }

@@ -23,6 +23,8 @@ For a narrow change, use the owner-specific path instead of a full deploy:
 
 These selective deploys verify remote hashes and restart only the owning service. Use them when preserving the rest of the live appliance matters.
 
+Recorder deployment accepts runtime Python files directly under `pipeline/production/recording`, including its policy reader. It follows the owner folder rather than a second filename list. Use normal `deploy` when changing the shared production config.
+
 For read-only investigation:
 
 ```powershell

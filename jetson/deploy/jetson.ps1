@@ -1124,20 +1124,20 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
             throw "Usage: .\dev.ps1 jetson recorder-deploy pipeline/production/recording/recorder.py [other recorder runtime .py paths]"
         }
-        $allowedRecorderFiles = @(
-            "pipeline/production/recording/recorder.py",
-            "pipeline/production/recording/writer.py",
-            "pipeline/production/recording/ipc.py",
-            "pipeline/production/recording/timing.py",
-            "pipeline/production/recording/status.py"
-        )
+        $repoPrefix = $repoRoot.Path.TrimEnd("\") + "\"
         $requested = @(
-            $ForwardArgs |
-                ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("./") } |
-                Where-Object { $_ } |
-                Select-Object -Unique
-        )
-        $unexpected = @($requested | Where-Object { $_ -notin $allowedRecorderFiles })
+            foreach ($argument in $ForwardArgs) {
+                $absolute = [IO.Path]::GetFullPath((Join-Path $repoRoot.Path ([string]$argument)))
+                if (-not $absolute.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+                    -not (Test-Path -LiteralPath $absolute -PathType Leaf)) {
+                    throw "Recorder deploy needs an existing file inside this repo: $argument"
+                }
+                $absolute.Substring($repoPrefix.Length).Replace("\", "/")
+            }
+        ) | Select-Object -Unique
+        # Direct runtime modules belong to recording. Tests, trials and data
+        # are subfolders; shared production settings use the full deploy.
+        $unexpected = @($requested | Where-Object { $_ -notmatch '^pipeline/production/recording/[^/]+\.py$' })
         if ($unexpected.Count) {
             throw "Recorder deploy accepts only recorder-owned runtime files. Refusing: $($unexpected -join ', ')"
         }
@@ -1148,10 +1148,17 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
         }
 
         $quotedCompilePaths = @($requested | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $sourceHashChecks = @(
+            foreach ($relative in $requested) {
+                $sha256 = (Get-FileHash -LiteralPath (Join-Path $repoRoot.Path $relative) -Algorithm SHA256).Hash.ToLowerInvariant()
+                "printf '%s  %s\n' $sha256 $(Quote-BashArgument $relative) | sha256sum -c -"
+            }
+        ) -join "`n"
         $remoteDeploy = @'
 set -euo pipefail
 schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
 echo '[2/3] Checking recorder source and preserving runtime invariants'
+__SOURCE_HASH_CHECKS__
 .venv/bin/python -m py_compile __COMPILE_PATHS__
 engine_pid_before=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
 engine_restarts_before=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
@@ -1219,6 +1226,7 @@ fi
 echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_before->$recorder_restarts_after schedule_sha256=$schedule_sha_after"
 '@
         $remoteDeploy = $remoteDeploy.Replace("__COMPILE_PATHS__", $quotedCompilePaths)
+        $remoteDeploy = $remoteDeploy.Replace("__SOURCE_HASH_CHECKS__", $sourceHashChecks)
         Invoke-TimedStep "Recorder restart" {
             Invoke-HelperDirect "jetson_exec.ps1" @{ Command = $remoteDeploy }
         }
