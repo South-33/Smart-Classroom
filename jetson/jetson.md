@@ -110,7 +110,7 @@ step then builds current engines under the selected stage paths.
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `output/automatic_recordings`, and one free-space reserve, `SMARTCAMPUS_RECORDING_RESERVE_GIB` (default 24 GiB). Behavior settings live in `~/.config/smartcampus/recorder.env`; [engineering](../pipeline/pipeline.md#recording-and-telemetry) owns pre-roll, timing, protection and retention semantics. The Jetson has one NVMe filesystem, so separate mount selection or per-class storage quotas add no useful boundary. The reserve leaves operating/deployment headroom; the former 64 GiB reserve unnecessarily expired footage while leaving that space unused. Explicit device overrides survive installation.
+The recorder uses one root, `output/automatic_recordings`, and one free-space reserve (24 GiB by default). Behavior settings come from `pipeline/production/config.json`. Existing overrides in `~/.config/smartcampus/recorder.env` remain supported and their source is reported. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space. Explicit device overrides survive installation.
 
 Check recorder state with:
 
@@ -183,6 +183,28 @@ After detector inference completes, same-frame pose GPU work overlaps TrackTrack
 Do not add a new live model owner to solve an enrollment problem.
 
 ## Validation
+
+### Device benchmark
+
+```powershell
+.\dev.ps1 jetson benchmark run
+.\dev.ps1 jetson benchmark run --phase-seconds 8 --warmup-seconds 5
+.\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
+.\dev.ps1 benchmark compare <reference-run> <candidate-run>
+.\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
+```
+
+The runner pauses the pilot and restores its previous service state. It uses the production engine, real cameras, selected models, local recorder and dashboard server, terminal and telemetry. Seeded moving images replace camera pixels after real capture and decode. Actual models run before controlled boxes, landmarks and PAD results set the scene demand. Identity, attendance and recordings use isolated files.
+
+`benchmark/scenarios.json` owns the workload. Each run saves settings, source and model hashes, service state, stage times and resource samples. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance. The first full-load baseline remains pending.
+
+The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
+
+The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. It preserves client process priorities but currently excludes their systemd resource limits. These limits appear in the report. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
+
+Older `profile` and `capacity` commands remain until this runner replaces their useful work. Do not add their isolated costs together and call the result a device measurement.
+
+### Other checks
 
 Choose checks for the changed behavior. Ordinary deployment already checks hardware, live health and payload alignment; benchmarking and soak tests are for changes that need performance evidence.
 

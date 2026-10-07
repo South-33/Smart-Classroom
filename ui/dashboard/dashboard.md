@@ -1,0 +1,41 @@
+# Dashboard
+
+The dashboard shows the existing Jetson UI. Its redesign is later work. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
+
+## What runs
+
+One React/Vite app runs in the browser. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
+
+The laptop can open that same URL in the small Tauri wrapper under `desktop`. It owns no API, authentication, camera transport, state or frontend assets. The installed `smartcampus` command opens that window.
+
+The engine owns cameras and models. The dashboard reads IPC and owner APIs. Attendance history comes from the resolved server query; the browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
+
+## Streaming
+
+Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. The normal default is 15 FPS. A device override can select 30 FPS. Neither changes camera capture FPS.
+
+Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
+
+A stream reconnects after five seconds without a complete frame. A stalled GET expires after ten seconds. Mark the last image as reconnecting so an old frame does not appear live. Compare delivered gaps with engine frame counters before blaming inference.
+
+Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.
+
+The terminal disables X11 blanking at startup. The appliance session also disables dimming and idle suspension. Screen viewing does not keep the display awake.
+
+## Live overlays
+
+Live switches change the shared Jetson preview. Show immediate switch feedback and undo it if the request fails. Recording-viewer overlays are independent display choices.
+
+Diagnostics shows the source frame, admitted detector count, active/lost numeric IDs and two recent ID transitions for twelve seconds. Cyan corners mark detector candidates; one solid white box marks a physical track. Pose draws landmarks only. Track badges show `ID n | Name`, or identity state when names are hidden.
+
+An admitted count of zero means no candidate survived confidence and overlap filtering. It does not prove that the model emitted no rows. A positive count requires inspecting which bodies the rows describe. Transition messages describe published previews; a short change between previews can be missed.
+
+The badge separates detector confidence, the latest face similarity/margin/source frame, PAD result/source frame and queue stage. Crop rejection describes the current attempt, even when an earlier crop is queued. A poor later attempt does not erase a confirmed name on the same track. Its score is not confidence in the retained name.
+
+Missing old association details mean the tracker did not expose them. Do not turn missing evidence into confidence. Diagnostics reruns no models and creates no separate frame log.
+
+State stays bounded: one queued preview per camera, two transition messages per camera and the latest active/lost IDs. Drawing caches expire retired IDs after 15 source frames. Turning Diagnostics off clears history; closing the renderer releases images and caches. Diagnostics is off after engine restart and can be enabled through `preview.overlay.set` or the UI switch.
+
+## Changes and checks
+
+Keep the existing appearance and behavior during the repo overhaul. Use normal package tools for frontend work. Check shared transport changes with the client/server behavior tests. Measure streaming under the complete Jetson workload before selecting rate, size, quality or codec changes.

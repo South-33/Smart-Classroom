@@ -1,435 +1,182 @@
-# Engineering notes
+# Pipeline
 
-This file owns the shared runtime architecture. Domain workflows live in their owning documents. Retain receipts for reusable benchmark measurements; Git history owns retired experiments and one-off checks.
+This document owns the live pipeline and its engineering decisions. [Passage](passage/passage.md) owns model development and review. [Jetson](../jetson/jetson.md) owns deployment, services and device measurements. [Dashboard](../ui/dashboard/dashboard.md) owns its UI, API and transport behavior.
 
-## Sources of truth
+## Selected settings
 
-Use one owner for each kind of decision:
+`production/config.json` selects the models, camera settings, recognition rules and recording policy. Read it through `production/config.py`. Paths are relative to the config folder. Model builders, startup and benchmarks use the same selection. A compatible model change does not need a second list of approved names.
 
-| Concern | Source of truth |
-| --- | --- |
-| Selected models and application settings | `pipeline/production/config.json` |
-| Supported interfaces and typed settings | `pipeline/production/config.py` |
-| Jetson software boundary | `jetson/runtime-contract.json` |
-| Jetson operation and recovery | `jetson/jetson.md` |
-| Camera/exposure behavior | `pipeline/production/cameras/cameras.md` |
-| Passage work | `pipeline/passage/passage.md` |
-
-Read selected settings through the config loader. Model preparation, runtime and benchmarks use this loader. Compatible model names and tunable values do not need a second policy check.
-
-`operator` and `kiosk` are retired UI product names. `pipeline/production/config.json` is the selected production policy. TensorRT engines are device build products. Paths in the config are relative to its folder.
+Stage builders own TensorRT artifacts and their build manifests. `jetson/deploy/prepare_models.py` calls those builders. A stale manifest causes a rebuild. Source weights are inputs; device engines are build products.
 
 ## Production flow
 
 ```text
-Inside camera  ---\
-                  +-> prepared 384x640 camera tensor
-Outside camera ---/             |
-                                +-> YOLO26n detect -> TrackTrack
-                                |
-                                +-> YOLO26n-pose on the same GPU tensor
-                                             |
-                                             +-> face/PAD opportunities -> AdaFace
+Inside and outside cameras
+  -> capture and decode
+  -> one prepared camera tensor
+  -> person detection
+  -> tracking on CPU + same-frame pose on GPU
+  -> face crops -> PAD -> identity
+  -> Passage, presence and attendance
+  -> preview, recording and status
 ```
 
-The engine owns cameras, live inference, tracking state, recognition state, and the live status snapshot. The recorder, dashboard service, terminal UI, and telemetry are clients. They must not open cameras or load a second copy of the live models.
-
-Pose receives whole-camera tensors, never person-crop tiles or mosaics. Its boxes
-only associate landmarks to existing detector/TrackTrack tracks; they never replace
-those boxes or create IDs. Face/PAD crops are extracted afterward from landmarks.
-
-### Dashboard boundary
-
-The dashboard is one React/Vite browser-compatible app served from the existing
-Jetson remote service. Starlette owns routing/static files and Uvicorn owns the
-HTTP server. The Jetson does not run Node, Rust/Tauri, a second frontend
-process, or cross-origin API plumbing.
-
-Operator laptops may wrap that same URL in `ui/dashboard/desktop`, a deliberately thin
-Tauri window. The shell owns no API calls, auth, camera transport, application
-state, or frontend assets. It exists only so `smartcampus` behaves as a native
-application instead of opening the user's browser.
-
-Live camera previews stay encode-once on the Jetson. Each slot is JPEG-encoded
-at the configured preview rate (15 FPS by default) and the same encoded frames can be streamed to multiple viewers.
-Browsers parse the existing framed HTTP byte stream with Fetch/ReadableStream,
-so adding a viewer increases network/socket work but does not add another model
-owner or JPEG encoder. Status remains a cheap serial 1 Hz request and hidden
-pages stop their page-specific polling.
-
-The viewer reconnects when a stream delivers no complete frame for five seconds;
-stalled GET requests expire after ten seconds so polling can resume. The last image
-is marked as reconnecting rather than silently appearing live. Compare delivered
-frame gaps with engine frame counters before attributing a freeze to inference.
-
-All live overlay switches change the same shared Jetson preview, with immediate
-local switch feedback and rollback if the request fails. They are not per-viewer
-renderers; recorded-footage overlays are independent viewer choices.
-
-The live Diagnostics overlay shows source frame, admitted YOLO candidate count,
-active/lost numeric IDs and two recent ID transitions for twelve seconds.
-Disappearance history retains the admitted YOLO count from that observed frame;
-zero means no person candidate survived detector confidence filtering and NMS,
-not necessarily zero model outputs. A positive count requires checking matching
-and which person the candidates represent. These
-are transitions observed in published previews, not proof of physical identity;
-short transitions between previews can be missed. Cyan corners and `YOLO %` mark
-detector candidates; one solid white box marks each TrackTrack track. Pose only draws
-landmarks. Each track badge shows `ID n | Name`, or its identity state when Names
-is disabled. Badge color indicates recognition state, not another box owner.
-The badge separates YOLO confidence, the last face attempt's similarity/gap/source frame,
-PAD result/score/source frame and face queue stage. Legacy association-detail fields
-remain optional evidence and are blank when the active tracker does not expose them. Crop
-rejections describe the current crop attempt, independently of queued earlier crops.
-A poor later face attempt does not erase an already confirmed name on the same
-tracker ID; its score is not confidence in that retained identity.
-Absent association evidence means the tracker did not expose that legacy diagnostic;
-it must not be interpreted as confidence. Disabling Diagnostics hides the candidate layer. It decorates previews only,
-is off after engine restart, and can be enabled through `preview.overlay.set` or
-the dashboard switch. The remote preview FPS override can be set to 30 for this
-inspection; the normal default remains 15. Neither changes camera capture FPS.
-Diagnostics rerun no models and write no separate frame log. State is bounded:
-one queued preview per camera, two recent transition messages per camera, and
-only the latest active/lost ID sets. Drawing caches expire retired IDs after 15
-source frames; switching Diagnostics off clears its history. Close releases
-cached images and history. Normal recording retention still governs sidecars.
-
-LCD reads the physical X11 display in the remote service, on demand. One worker
-captures and encodes each screen image for all viewers; it never runs inference
-or rebuilds the terminal UI. Closing LCD stops capture after its short demand lease.
-The [device check](../jetson/receipts/lcd-stream-20261005.json) records readability,
-capture cost and simultaneous camera/LCD delivery.
-The fullscreen terminal disables X11 blanking at startup; the appliance session
-also disables desktop dimming and idle suspension. Screen capture is a reader,
-not a mechanism for keeping the physical display awake.
-
-## Active rule register
-
-This is the index of production decisions, not another configuration. The linked
-owner supplies the executable values; change this register and that owner's reason
-when changing a policy. Experiments do not select live behavior.
-
-| Rule | Why it exists | Owner / diagnostic evidence |
-| --- | --- | --- |
-| One engine owns cameras and GPU models; clients borrow published frames | Avoid duplicate work and competing camera/model state | `engine.py`, IPC contracts; health stages and run ID |
-| Newest complete pairs, bounded queues, stale-camera cutoff | Keep inference current instead of processing a growing backlog | `scheduler.py`, engine config; frame age, camera state, capture counters |
-| Inside darkness gate before resize/inference | Avoid processing sensor noise and recording unusable inside pixels | [Cameras](production/cameras/cameras.md#capture-behavior); frame `detector_signal` and availability reason |
-| One prepared GPU tensor for detector and pose | Avoid a second upload/resize/normalization | Production contract and `backends.py`; model batch manifest |
-| Detector finishes, then same-frame pose GPU work overlaps TrackTrack CPU association; both join before recognition/publication | Use independent CPU/GPU resources without adding a frame of latency or changing identity order | `topdown_pose.py`, `ultralytics_batched.py`; `batch_model_overlap_ms`, paired replay parity |
-| Detector person-confidence admission and overlap suppression before tracking | Keep low-score recovery evidence while removing duplicate detector rows | `ultralytics_batched.py`, model config; saved detector rows and source hash |
-| TrackTrack high/low-score association plus track-aware initialization | Preserve physical IDs through close walking/crossing while avoiding duplicate new IDs | `tracktrack.yaml`; active/lost IDs and fixed-input tracker benchmark |
-| Relaxed lost-track rebind disabled; finite 45-frame lost-track buffer | Prefer a short missing observation over confidently rebinding a stale ID to the wrong body | `tracktrack.yaml`; crossing/dropout regression and real overlap review |
-| Only currently matched tracks are published; lost IDs remain recoverable until timeout | Avoid drawing stale boxes as observed people while allowing ordinary short gaps to recover the same ID | TrackTrack active/lost state; disappearance/recovery frame and detector count |
-| Pose matches landmarks onto existing tracks and briefly caches them | Provide crop geometry through short pose flicker without owning continuity | `topdown_pose.py`, `yolo_pose_frame.py`; pose confidence/missingness. Pose boxes are internal matching geometry, never new tracks or displayed boxes |
-| Native eye spacing, pose confidence, frontal geometry and valid alignment admit a crop | A resized crop cannot create missing face detail or reliable profile alignment | `pose_face_crop.py`, recognition config; face rejection reason, native crop/eye measurements |
-| Blur, luma, clipping and contrast are measurements, not face-ID vetoes | Let PAD/AdaFace assess geometrically valid crops | Crop quality metrics in frame evidence |
-| Every selected face crop gets PAD before ID, including confirmed-name rechecks; strong spoof blocks only that crop | No cached live bypass or sticky spoof ban; inconclusive scores still permit matching, unavailable crops wait for a new opportunity | Anti-spoof contract; PAD checks, scores and source frame |
-| Camera work has priority; PAD/AdaFace/enrollment use measured remaining GPU time | A good face can be brief, but recognition must not make capture stale | `engine.py`, `inference_batch.py`; pending queues, admitted batches, stage timings |
-| Unknown tracks try new valid crops; known tracks use sparse face rechecks | Acquire identity promptly without repeatedly processing the same known face | Face config; face checks and source match frame |
-| Score threshold, runner-up separation and repeated strong matches confirm identity | Avoid accepting a single weak/ambiguous face match | `recognition.py`, face config; candidate scores/margin and decision reason |
-| Confirmed names follow the same TrackTrack ID, including its lost state | Looking away or weak face samples do not prove another body | Recognition state and recorded tracker lifecycle; retirement or contradictory strong face evidence can revoke localization |
-| A face identity has one local owner; enrollment revision clears old evidence | Avoid simultaneous hard claims and stale enrollment decisions | `recognition.py`; localized-elsewhere / enrollment revision. This does not improve TrackTrack's association |
-| Passage consumes anonymous observations in its own bounded worker | Avoid adding another vision model or blocking camera inference | [Passage](passage/passage.md#runtime-decision-rules); model hash, queue/lag/drop and settlement reasons |
-| Presence comes from usable inside vision; attendance from accepted face observations | Unavailable vision is not an empty room; outside recognition is not classroom entry | `presence.py`, `attendance.py`, server history resolver; unavailable reason and event provenance |
-| Paired bottom contact within two source seconds starts high-rate event acquisition | Capture likely doorway activity cheaply, without calling it a confirmed crossing | `doorway.py`, recorder; paired-contact timestamps, trigger reasons and post-roll |
-| Background/event rates, file rotation, pre/post-roll and disk retention tiers | Bound recovery loss and protect useful evidence without duplicate storage quotas | [Recording and telemetry](#recording-and-telemetry); manifests and recorder health/retention status |
-| Review filters metadata; unknown/gapped coverage remains reviewable; source frames bind labels | Skip obvious inactivity without inventing truth or losing boundary context | [Recording review](passage/passage.md#recording-review); filter reasons, review coverage and benchmark audit |
-| Camera-specific metering, shutter/gain bounds and settling | Balance usable exposure, motion smear and stable feedback | [Exposure policy](production/cameras/cameras.md#exposure-policy); luma, decision, limits, applied/firmware controls |
-| Preview box smoothing is presentation-only and bypassed during Diagnostics/pose display | Reduce display jitter without feeding changed geometry to any model | Preview config and `preview_publish.py`; compare raw boxes in Diagnostics |
-| Memory/thermal/capture faults can suspend recording; queues/caches remain bounded | Protect the appliance rather than exhausting resources to preserve footage | Resource config, recorder protection and telemetry; explicit health/suspension reason |
-| Preview is encode-once; LCD capture is demand-driven; stalled streams reconnect | Multiple viewers must not steal frames or freeze inference | [Dashboard boundary](#dashboard-boundary); encoder delivery, reconnect state and journals |
-| Appliance display does not idle-blank; Wi-Fi proactive roaming is disabled | Keep the fixed screen awake and avoid observed driver-induced network stalls | [Jetson service ownership](../jetson/jetson.md#service-ownership); X11 state and NetworkManager journal |
-
-### Following a failure
-
-| Question | Read first |
-| --- | --- |
-| Did capture or the network freeze? | Source frame advance, capture freshness/restarts and preview delivery; then engine/remote and NetworkManager journals |
-| Did YOLO miss, or TrackTrack lose/change an ID? | Diagnostics cyan YOLO corners versus white tracked boxes and numeric ID transitions; saved `detections` and `tracker_lifecycle` on the same source frames |
-| Why was a face not processed or accepted? | Native face geometry, `face_rejection_reason`, PAD checks/scores, candidate scores and `decision_reason` |
-| Why did Passage emit or withhold an event? | Frozen model/profile hash, support decisions/edges and queue drops; then source-bound replay |
-| Why is attendance absent? | Accepted face observation, inside/outside role, journal and recording provenance; do not infer identity from anonymous Passage |
-| Why is footage absent? | Recording availability, trigger reasons, health suspension, retention deletions and exact timing coverage |
-
-`samples.jsonl` retains decisions for saved source frames, not every 30 FPS live
-frame. Background is 2 FPS, so a short detector gap may be absent from saved
-samples. Health history is sampled too. Do not claim a cause from missing evidence.
-Use live Diagnostics or a source-bound replay when those samples cannot settle it.
-The existing service journals own errors and lifecycle changes; recordings own
-person evidence, and bounded health JSONL owns system evidence. Do not add a
-parallel identity ledger or rerun models just to manufacture diagnostics.
-
-## Hot-path rules
-
-### Always process fresh camera pairs
-
-Process the newest camera pair with bounded queues. Do not wait across ticks to fill a batch. Optional work yields before camera freshness does. Keep BLAS/OMP at one thread unless Jetson evidence supports a change.
-
-### Detector and pose share one production geometry
-
-Both YOLO TensorRT engines use FP16 and the canonical 640 export size. Detection supports B1/B2; pose supports B1–B4 so ready enrollment images can join the two live cameras. The installed 1080p cameras are prepared to a 384x640 stride-aligned canvas at runtime.
-
-Pose receives the detector's already-prepared GPU tensor. It must not upload, recolor, normalize, or resize the camera image again on the production path.
-
-The detector builder, readiness check, CUDA graph capture and pose runner read selected geometry from the config. Model builders live beside their stage. `jetson/deploy/prepare_models.py` calls them with the selected source and engine paths. A stale build manifest triggers a rebuild; filenames do not enforce model selection.
-
-The smaller 608 experiment regressed overlap behavior; changing production geometry needs representative evidence rather than an isolated throughput win.
-
-### Keep frame ownership single-pass
-
-Each camera capture owns one full-resolution source frame and one detector letterbox. Detector input conversion writes directly into the fixed CUDA-graph input buffer. Pose borrows that prepared GPU tensor when its B1/B2 shape matches, so it does not repeat camera upload or normalization.
-
-After inference, preview takes the already-resized detector content instead of copying the 1080p source. Recording keeps the full-resolution lease only for its worker, where the requested 960x540 frame is produced into a reusable buffer. Preview and recording workers also reuse their resize storage, and small TensorRT outputs reuse CPU buffers.
-
-Detector batch size follows the camera batch and is normally B2. Pose camera work may be B0, B1, or B2; ready enrollment images can grow that same forward to B3/B4. The engine admits only work that fits the next nominal camera deadline using measured device timings and the observed camera processing tail. Waiting camera frames or pending live recognition take priority. A queued request may finish across smaller forwards without waiting to fill a batch. Pose health shows the actual combined batch size; compare timings only when workloads match.
-
-Status JSON construction, percentile calculation, and Jetson memory/power/thermal/clock probes stay outside the inference loop. Slow resource probes are cached because they do not need the 2 Hz status cadence.
-
-### TrackTrack owns physical track continuity
-
-YOLO person boxes feed TrackTrack. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
-
-Production constructs `BatchedPersonTracker` (TrackTrack only) and `PoseEnricher`.
-Offline tracker comparisons live under `pipeline/production/tracking/benchmark/`.
-They reuse detector preparation and decoding;
-the live factory never imports or selects those implementations.
-
-TrackTrack replaced the customized SFSORT path on 2026-10-06 after a fixed-input
-bake-off on SmartCampus recordings. YOLO26n detections were cached once and the same
-rows were replayed through each candidate. The stress set covers close walking,
-crossings and sustained overlap; reviewed no-passage controls cover ordinary and idle
-footage. SFSORT reproduced a symmetric-crossing raw-ID swap. TrackTrack preserved
-physical IDs in the controlled crossing/dropout regression and was safer in inspected
-real overlap cases by preferring a missing observation to attaching an established ID
-to an ambiguous body. This is application evidence, not a generic best-MOT claim.
-
-Production is tuned on Ultralytics 8.4.173 with high/low/new thresholds
-0.25/0.05/0.30, match threshold 0.675 and a 45-frame buffer. The final sweep used
-cached rows from the exact production TensorRT detector. Compared with 0.625,
-0.675 slightly increased stress-set observation coverage while reducing the
-fragmentation/churn proxy, with no control-set ghost tracks. Fixed cameras keep GMC
-off. The optional relaxed lost-track rebind remains off because wrong-person
-avoidance is more important than raw observation coverage.
-
-The final exact-engine receipt covers 2,316 frames: 13 stress clips and 10 reviewed
-controls. At 0.675, the stress fragmentation/churn proxy was 9 versus 15 at 0.625;
-control ghost outputs were zero and tracker p95 was about 1.54 ms on the benchmark
-laptop. This proxy is not labeled IDF1 and does not replace manual crossing review;
-the controlled crossing/dropout regression remains the hard no-swap check.
-
-Body ReID also remains off. On the Orin Nano, the FP16 TensorRT nano ReID encoder
-cost about 7/10.5/16.8/30.8 ms for 1/2/4/8 simultaneous people. On the real
-SmartCampus stress clips, always-on appearance matching produced only a modest proxy
-gain: the summed excess-ID proxy moved from 9 to 7 and high-overlap duplicate-track
-frames from 105 to 85, while coverage stayed essentially flat. That is not labeled
-proof of fewer wrong-person swaps, and it does not justify paying the encoder cost
-every frame. If future labeled failures justify appearance, test a bounded
-ambiguity-triggered path separately rather than turning ReID on globally.
-
-The prepared end-to-end detector applies the configured overlap filter to person
-rows before tracking. Low-confidence recovery rows can otherwise contain duplicate
-boxes that falsely make one body's association look contested.
-The deployed YOLO26 detector uses the NMS-free one-to-one head. `nms: false` is an
-explicit production/export contract, not an Ultralytics default: omitting it on
-8.4.173 exports the raw one-to-many head and bypasses the compact detector fast path.
-The engine manifest and readiness check enforce this contract. NMS-free does not
-guarantee perfect detections:
-small false person boxes can survive high-IoU duplicate suppression. Scores from
-0.05 to 0.25 can recover existing tracks but cannot start new ones; new tracks must
-clear 0.30. A nested box
-alone cannot distinguish a duplicate from another overlapping person. Compare
-detector heads on representative source-bound footage before changing the export;
-the [Ultralytics guide](https://docs.ultralytics.com/guides/end2end-detection)
-explains head selection, and loading options cannot rebuild an exported graph.
-
-After the 8.4.173 upgrade exposed this default change, rebuilding with the explicit
-contract restored the live detector to roughly 7 ms p50 total on the Orin Nano
-(about 1 ms preparation, 5.2 ms TensorRT inference and 0.7 ms postprocess) while both
-cameras held 30 FPS. Treat the compact output shape and manifest check as part of the
-performance contract, not just an export detail.
-
-Recognition retains evidence for the same ID while TrackTrack marks it temporarily lost,
-and retires it when TrackTrack expires it. Missing faces and turning away do not clear
-a confirmed name. Recognition does not veto TrackTrack continuity or filter its output
-boxes again.
-A genuine ID swap carries the attached name to the wrong body. A later contradictory
-face can revoke it, but another usable face may never appear. Preventing swaps is
-the tracker's job; recognition retention does not establish crowded tracking quality.
-
-Live recognition and guided enrollment share the pose runner and face crop geometry. Enrollment uses validated browser MediaPipe metadata for head-angle labels: inferred mouth points in a three-landmark crop cannot independently verify those angles. Enrollment disables the live frontal-only gate because its capture sweep includes profiles.
-
-### Attendance and presence
-
-`status.presence` is the engine's current inside-room snapshot. Attendance owns persisted known-person history, and recording sidecars own exact-frame evidence. Clients consume those owners rather than deriving competing ledgers. Unavailable inside vision means unavailable presence, not an empty room. Passage is an anonymous crossing detector, not a second occupancy source.
-
-Named attendance currently comes from accepted face observations. The engine writes
-`seen_inside` / `seen_outside`; the attendance roster counts `seen_inside` and historical
-named `entered` records. An outside sighting alone does not establish classroom entry.
-Passage events are anonymous; named attendance requires accepted face observations.
-A crossing event alone does not identify a person.
-
-Source-timed recording summaries own historical movement counts. Group trigger flags
-must not gate their events. Outside-only sightings appear in the roster and timeline,
-but do not count as classroom attendance. Archived shadow predictions remain research
-evidence and do not enter attendance totals.
-
-Attendance history has one resolved event stream. Journal observations are primary;
-recording-derived evidence may fill gaps but must not replace a journal timestamp for
-the same fact. The remote server owns that precedence and exact-footage enrichment.
-Dashboard clients render the returned events instead of maintaining a second merge
-policy in the browser.
-
-When investigating a late first-seen time, trace the exact recording through person
-detection, face opportunity/quality, PAD, identity acceptance, crossing evidence and the
-attendance consumer. A person recognized inside while leaving may have entered earlier;
-the late sighting alone cannot establish when. Check retained coverage before treating
-an absent recorded arrival as a missed event.
-
-Future named crossing attribution belongs after the anonymous classifier and must use
-unambiguous existing face-backed local evidence. Keep names out of model features. Do
-not assign a scene-level crossing to the nearest known person by time, silently add
-cross-camera identity, or mark hallway passers-by present to improve attendance recall.
-
-### Recognition uses slack
-
-PAD and AdaFace are not allowed to make the detector wait for stale frames. Live recognition and enrollment share measured AdaFace admission; live uses up to B2 and enrollment up to B4, reducing batches to fit camera slack. [The current 612 MHz B1-B4 measurement](../jetson/receipts/adaface-batching-20261007.json) records the production-clock throughput/latency tradeoff; startup warmup measures the device budget. Do not replace that budget with a fixed admission delay: a passing face can disappear before it gets enough recognition attempts.
-
-Unidentified tracks keep trying from each new valid pose crop; accepted identities
-are rechecked at a lower rate. Pose confidence, eye spacing in native source pixels
-and alignment geometry determine face eligibility, rather than person-box bottom contact
-or estimated distance. The 112-pixel aligned input does not imply 112 native pixels.
-Once geometry produces a crop, lighting, blur, contrast and clipping are diagnostic
-measurements, not another admission policy. They are computed once with the crop;
-PAD then AdaFace reuse that source evidence. Guided enrollment ranks valid samples
-for its templates but has no photometric rejection floor.
-Every selected face crop gets its own PAD check before AdaFace, including periodic
-confirmed-name rechecks. A strong spoof result blocks only that crop; the next crop
-is checked independently. There is no cached live bypass, retry interval or hit
-counter. Inconclusive scores allow identity matching; missing PAD pixels skip that
-crop without classifying the person as fake. PAD accuracy still needs labeled truth.
-SCRFD, hybrid recovery, scene detectors and PAD shadow modes are retired, including
-their replay routes and standalone cache/migration/calibration helpers. Persisted
-embedding namespace strings retain their old spelling so existing enrollment vectors
-remain accessible; those names do not select a detector.
-Cleared faces get the next available recognition slot before another PAD sample;
-repeated ambiguous PAD results must not starve an already-cleared face.
-PAD and AdaFace use the same measured batch admission; a fixed PAD allowance is
-not a device timing measurement. Smaller ready batches can use shorter camera slack.
-Both stages get a B1 progress attempt after 0.5 seconds without service when no
-camera frame is waiting. It may overrun the predicted next deadline; this prevents
-a timing spike from permanently stranding a crop. Queued camera frames still win.
-
-Recordings preserve native face boxes and their source-frame age, decision reasons,
-candidate margins, face check counts and crop/identity decision reasons from the exact
-frame. Inspect those before changing identity thresholds; visible face geometry alone
-does not prove accepted identity.
-The [October 5 device check](../jetson/receipts/attendance-recognition-20261005.json)
-records the restored historical counts and pixel-size sampling, with its accuracy limits.
-
-Convex engine subscriptions must use the async Python iterator. The synchronous iterator holds the GIL while waiting and freezes inference.
-
-### One GPU owner
-
-The production engine owns live GPU models. Add another GPU process or a larger batch only when a full-device measurement shows a useful improvement.
-
-## Timing semantics
-
-The dashboard metrics are wall-time accounting buckets, not CUDA kernel profiler numbers.
-
-`yolo_inference_ms` starts after the CPU-side detector input-prep call returns. Input conversion is queued on CUDA, then TensorRT is launched asynchronously inside the captured CUDA graph. The graph runner waits for its private stream before returning, so some queued GPU conversion time lands in the YOLO inference wall bucket.
-
-`pose_inference_ms` reuses the detector's prepared GPU tensor and waits for the pose result. It does not pay the detector upload/color/layout/normalization work again.
-
-That means YOLO and pose inference-wall values are useful for pipeline accounting, but they are not directly comparable as pure TensorRT kernel times. They are also only comparable to each other when the batch sizes match. Use Nsight or CUDA events around the engine execution if a kernel-only comparison is needed.
-
-For normal diagnostics, keep these boundaries:
-
-- `batch_cycle_ms`: scheduler wait plus dispatched engine work.
-- `batch_total_ms`: dispatched work through frame-lease release.
-- named model substages plus an explicit residual must add back to their parent wall time.
-
-Do not add extra `torch.cuda.synchronize()` calls just to make dashboard numbers look cleaner. Diagnostic synchronization can change the workload being measured.
-
-## Camera and memory rules
-
-Camera capture runs outside the inference thread. The engine consumes the newest complete pair.
-
-Keep bounded queues and bounded caches. The 8 GiB Jetson has enough memory for the qualified stack, but repeated model owners, large retained tensors, or service restart churn can cause transient allocation failures even when steady-state memory looks acceptable.
-
-Capture and recording writers must not block inference/capture. Ring exhaustion is a fault, not normal queueing. Recorder protection responds to engine-down, ring pressure, memory and thermal faults; throughput alone is not a protection signal.
+One engine owns cameras, models and live state. The recorder, dashboard, terminal and telemetry read its published frames or status. They do not open cameras or load another live model.
+
+Target 30 FPS on each camera. Use the newest complete pair and bounded queues. Do not wait to fill a batch. Optional work yields to waiting camera frames. Keep BLAS/OMP at one thread unless Jetson evidence supports a change.
+
+## Cameras and exposure
+
+- **Current:** two physical cameras capture and decode outside the inference thread. Inside darkness checks run before resize and inference. Exposure uses each camera's own metering, shutter/gain bounds and settling rules. See [Cameras](production/cameras/cameras.md).
+- **Why:** fresh frames matter more than a growing backlog. Very dark inside pixels do not give usable person evidence. Unavailable vision means unknown presence, not an empty room.
+- **Measured cost:** quiet live health checks have shown about 30.5 captured FPS per camera. This does not establish processed FPS under full load. Use the device benchmark for capture rate, decode load, frame age and exposure cost.
+- **Other attempts:** camera-specific tests and measurements stay in the camera document. Do not copy them here.
+- **Next:** keep capture and processed rates separate in every performance report.
+
+## Input preparation and frame ownership
+
+- **Current:** capture holds one native frame and one detector letterbox. The installed 1080p images become a 384x640 canvas. Detector conversion writes into a reusable GPU input buffer. Pose borrows that same tensor; it does not upload, recolor, normalize or resize it again.
+- **Why:** one preparation path removes repeated work and keeps detector and pose geometry consistent.
+- **Measured cost:** measure CPU preparation, GPU conversion and model execution separately where possible. Conversion queued before detector execution can appear in its inference wall time.
+- **Other attempts:** the smaller 608-size trial regressed overlap behavior. Its isolated speed gain did not justify changing production geometry.
+- **Next:** compare geometry changes with representative source frames and the full device workload.
+
+Preview uses the already-resized detector content. Recording keeps the native-frame lease until its worker produces the requested recording image. Workers reuse resize storage; small TensorRT outputs reuse CPU buffers. Release frame leases on success and failure. Ring exhaustion is a fault.
+
+## Detection
+
+- **Current:** YOLO26n detection uses FP16 TensorRT and one or two camera images per call. Person rows pass the selected confidence and overlap filter before tracking. Native rows are `[x1,y1,x2,y2,confidence,class_id]`.
+- **Why:** retain the selected detector while measuring the complete workload. A compact output avoids decoding the larger raw prediction head.
+- **Measured cost:** after the Ultralytics 8.4.173 export fix, an earlier quiet Jetson check measured about 7 ms median total: about 1 ms preparation, 5.2 ms inference and 0.7 ms postprocess. This is historical quiet-load evidence, not the new full-load baseline.
+- **Other attempts:** omitting `nms: false` selected raw output after the dependency update. Both detection and pose builders now pass it explicitly. Loading options cannot change an already-exported head.
+- **Next:** compare another detector only with the same source frames, workload and artifact records.
+
+Compact output does not guarantee correct detection. Overlap filtering can remove duplicate rows, but a nested box alone does not prove whether two boxes describe one person or overlapping people. Use exact source-frame outputs to investigate misses or duplicate tracks.
+
+## Tracking
+
+- **Current:** TrackTrack owns physical track continuity. Only matched tracks are published. Lost tracks can recover until their configured timeout. Pose attaches landmarks; recognition attaches names. Neither creates another tracking system.
+- **Why:** the fixed-input comparison favored missing an ambiguous observation over attaching an established ID to the wrong body. The selected thresholds live in `production/tracking/tracktrack.yaml`.
+- **Measured cost:** the earlier exact-detector comparison covered 2,316 frames from 13 stress clips and 10 reviewed controls. The stress fragmentation/churn proxy was 9 at match threshold 0.675 versus 15 at 0.625. Controls had no ghost outputs. Tracker p95 was about 1.54 ms on the laptop. This is not Jetson cost or labeled IDF1.
+- **Other attempts:** customized SFSORT reproduced a raw-ID swap during a symmetric crossing. Always-on body ReID reduced the excess-ID proxy from 9 to 7 and high-overlap duplicate frames from 105 to 85, with little coverage change. Its Jetson encoder cost was about 7/10.5/16.8/30.8 ms for 1/2/4/8 people. That evidence did not justify its continuous cost. Relaxed lost-track rebind remains off.
+- **Next:** use labeled failures before adding an appearance model. A bounded trial during ambiguous association would be more useful than enabling it for every frame.
+
+Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `production/tracking/benchmark`; the live factory does not import them. Replay identical detector rows when comparing trackers.
+
+A confirmed name follows its physical track ID, including short lost states. Missing faces or turning away do not clear it. A real ID swap can carry a name to the wrong person; later face evidence may correct it, but that evidence may never appear. Recognition retention does not prove tracking accuracy.
+
+## Pose
+
+- **Current:** YOLO26n-pose uses FP16 TensorRT on whole-camera tensors. Pose boxes associate landmarks with existing tracks. They do not replace detector boxes, create IDs or appear as another person box. Ready enrollment images can share a call, up to four total images.
+- **Why:** sharing the detector tensor removes another camera preparation path. After detection, pose GPU work overlaps same-frame TrackTrack CPU work. Both finish before recognition and publication; no extra frame of delay is added.
+- **Measured cost:** [same-frame overlap evidence](../jetson/receipts/same-frame-tracker-pose-overlap-20261007.json) records the accepted overlap. Current device startup measures pose batch costs. The full-load benchmark baseline is still pending.
+- **Other attempts:** omitting the compact-head export option disabled CUDA graphs and left startup batch costs empty. The selected engine was rebuilt. A supported path without CUDA graphs now also measures startup costs, so enrollment does not depend on graph support alone.
+- **Next:** verify live and enrollment progress together under the full workload.
+
+Brief landmark caching follows the selected config. The engine admits enrollment images using measured pose cost and a recent CPU reserve. Empty scenes still update that reserve; an old busy-scene estimate must not block future work indefinitely.
+
+## Face crops
+
+- **Current:** pose landmarks locate native face pixels and produce an aligned 112x112 crop. Native eye spacing, landmark confidence, frontal geometry and valid alignment decide whether a live crop is usable. A resized crop cannot create missing detail.
+- **Why:** use one geometry path for live recognition and guided enrollment. Blur, brightness, contrast and clipping are measurements, not extra identity rejection rules.
+- **Measured cost:** the device benchmark traces crop calls, rejection counts and CPU time. Do not infer this cost from the pose model's time.
+- **Other attempts:** SCRFD, hybrid recovery and separate scene face detectors are retired. Existing embedding namespace strings retain their old spelling so saved vectors remain readable; those strings do not select a detector.
+- **Next:** inspect source crop size and rejection reasons before changing thresholds.
+
+Enrollment permits its profile capture sweep and uses validated browser MediaPipe metadata for head-angle labels. Inferred mouth points from a three-landmark crop cannot independently validate those angles. Enrollment ranks valid samples without a lighting or blur rejection floor.
+
+## PAD and identity
+
+- **Current:** MiniFASNetV2 PAD checks each selected crop before AdaFace identity matching, including known-name rechecks. Strong spoof evidence blocks that crop only. Inconclusive results permit matching; unavailable pixels wait for another crop. Threshold, runner-up separation and repeated strong matches confirm identity.
+- **Why:** each decision must refer to its own source crop. A prior live result does not clear every future crop. Known tracks use sparse rechecks; unknown tracks keep trying new usable crops.
+- **Measured cost:** [AdaFace batch measurements](../jetson/receipts/adaface-batching-20261007.json) compare one to four faces at 612 MHz. Startup measures the device budget. [Attendance and recognition evidence](../jetson/receipts/attendance-recognition-20261005.json) records historical pixel sampling and its accuracy limits. PAD accuracy still needs labeled truth.
+- **Other attempts:** PAD shadow routes and separate calibration/cache helpers are retired. Fixed time allowances cannot replace measured device costs.
+- **Next:** use the full workload to check completed recognition work and queue age, including after a timing spike.
+
+Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. PAD and live identity can try one item after 0.5 seconds without service if no camera frame is waiting. This can exceed the predicted next deadline; it prevents a timing spike from permanently blocking a crop. Queued camera frames still win.
+
+A face identity has one local owner. An enrollment revision clears stale match evidence. This rule does not improve physical tracking. Record candidate scores, margins, PAD scores, crop source frames and decision reasons; a visible face alone does not prove accepted identity.
+
+## Enrollment
+
+- **Current:** guided enrollment prepares images and finishes crop geometry on its worker. The engine services its one pending GPU request between camera batches using resident pose and AdaFace models. Requests can finish across smaller calls. Identity templates save through the existing registry.
+- **Why:** reuse models and preparation rather than opening a second GPU process. Keep CPU-only preparation off the camera inference thread.
+- **Measured cost:** the [full-device check](../jetson/receipts/full-device-benchmark-20261007.json) completed 32 enrollment images. Three eight-image requests finished during the enrollment-only phase; a fourth finished during recovery. Combined live-face phases still blocked enrollment. Do not count a requested enrollment as completed work.
+- **Other attempts:** the benchmark found missing pose startup costs and a CPU reserve that stayed at its busy-scene value. Those causes are corrected; further enrollment progress needs device evidence.
+- **Next:** measure whether live-face work leaves useful enrollment capacity without losing camera freshness.
+
+When no camera frame or live face work is waiting, enrollment uses the existing 0.5-second one-item progress rule. Each completed item restarts the delay. This prevents one slow call from blocking the queue indefinitely; it can exceed the predicted next deadline. It does not give enrollment priority over waiting cameras or live faces.
+
+Convex subscriptions use the async Python iterator. Its synchronous iterator can hold the GIL while waiting and stop inference. Local synthetic enrollment does not measure cloud download, claims or subscription transport.
+
+## Passage
+
+- **Current:** Passage consumes anonymous observations in a bounded worker and emits crossing predictions. It adds no camera or vision model owner.
+- **Why:** crossing classification has its own training and review needs; it must not block current camera work.
+- **Measured cost:** its worker status reports lag, queue drops and model identity. The device benchmark measures its simultaneous load. Accuracy replay is a separate job.
+- **Other attempts / next:** see [Passage](passage/passage.md) for model decisions, tested alternatives and open questions. Train and calibrate on synthetic data only; real recordings are review and evaluation evidence.
+
+Names stay out of model features. An anonymous crossing does not identify a student. Do not assign a crossing to the nearest known person by time or silently add cross-camera identity.
+
+## Attendance and presence
+
+- **Current:** `status.presence` describes usable inside vision now. The attendance journal preserves accepted named observations. Recording sidecars preserve exact-frame evidence. Inside observations count for attendance; outside-only sightings remain visible without proving entry.
+- **Why:** keep current occupancy, historical identity and anonymous crossings distinct. Unavailable vision is unknown, not an empty room.
+- **Measured cost:** the benchmark runs real local journal writes and API queries with isolated synthetic identities. It does not measure cloud transport.
+- **Other attempts:** archived shadow predictions remain research evidence and do not enter attendance totals. Historical named `entered` journal records remain supported.
+- **Next:** give attendance one query owner for event precedence and footage links, then check site-day handling and manual-correction persistence.
+
+Journal observations take precedence. Recording evidence can fill missing facts but cannot replace a journal timestamp for the same fact. Dashboard clients display that resolved stream rather than applying another merge rule. A person recognized while leaving may have entered earlier; a late sighting cannot establish that arrival time. Missing retained footage remains unknown.
 
 ## Recording and telemetry
 
-Recording uses the engine's recording IPC. Metadata travels with the exact frame and must not be reconstructed from the slower `status.json` stream.
+- **Current:** a separate recorder reads paired recording IPC, encodes one MPEG-4 video per camera and saves exact-frame metadata. The production config selects its policy; existing device overrides remain visible with their source.
+- **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.
+- **Measured cost:** [recording evidence](../jetson/receipts/recording-review-20261002.json) records encoder cost and recovery behavior. The device benchmark must report actual written pairs, gaps, dropped pairs and stop reasons. Selected FPS is a target, not proof of written FPS.
+- **Other attempts:** changing MP4 fragmentation improved recoverability, not encoder CPU cost. Throughput alone was removed as a recorder stop signal because stopping recording did not relieve the observed person-heavy slowdown.
+- **Next:** finish timing-index reuse, attendance query ownership and the archive path move together with all readers.
 
-High-rate recording is candidate acquisition, not a confirmed crossing. It starts
-when person boxes reach the bottom 5% of both views within two source seconds,
-in either order, and retains post-roll. The engine remembers contacts from every
-processed frame using capture monotonic time; slow status polling must not miss
-a brief contact or reconstruct its timing. Height, horizontal position, pose and
-tracker recovery do not add recording conditions. Review shares the same geometry.
-Passage supplies entry/exit predictions separately. Pre-roll is existing 2 FPS
-background footage; 15 FPS acquisition begins after paired contact, so it cannot
-retroactively recover higher-rate approach frames.
+High-rate acquisition begins when person boxes touch the bottom 5% of both views within two source seconds. Either camera can touch first. The engine remembers every processed contact; slow status polling must not reconstruct it. Height, pose and tracker recovery add no trigger rules. This is candidate acquisition, not proof of a crossing. Passage predicts crossings separately.
 
-The Jetson is also the authority for recorded wall time. Attendance events carry one epoch timestamp, while saved footage maps that timestamp to media through `timing.coverage_started_at`, source-indexed coverage intervals, and `timing.jsonl`. Cross-surface navigation is strict: Attendance links to footage only when that exact timestamp is still retained. Missing 14:16 footage must stay unavailable rather than opening a nearby 14:18 clip.
+Background recording is normally 2 FPS in 30-second files. Events use 15 FPS in 60-second files with post-roll. Two preceding background files can become event context; their earlier pixels remain 2 FPS. Inside darkness uses a cached placeholder for pairing while outside footage continues.
 
-The host clock is disciplined by the operating system, not by SmartCampus. Keep the Jetson timezone at `Asia/Phnom_Penh` and systemd NTP enabled/synchronized; do not add a second application cron or clock-correction loop. Recording timestamps use the Jetson clock plus monotonic/source timing so NTP corrections do not rewrite media order.
+The archive remains `output/automatic_recordings` until all readers, writers and deployment protection move together. Each session contains:
 
-`samples.jsonl` is evidence, not a second clock. It preserves the saved per-frame detector/tracker/pose/identity state used by review overlays and offline validation. Media alignment comes from the timing index; clients must not reconstruct wall time from encoded frame number when source timing exists.
+- `manifest.json`: session summary, selected settings and source/model records.
+- `timing.jsonl`: wall time, source time and media frame alignment.
+- `samples.jsonl`: saved detector, tracker, pose, PAD and identity observations.
+- Paired camera videos: pixels.
 
-Record the outputs already computed, without rerunning a model for diagnostics.
-Native detector rows are `[x1,y1,x2,y2,confidence,class_id]` before tracking. The one
-track list preserves every TrackTrack output sent to Passage and adds face evidence
-where it exists. No consumer applies another duplicate-box filter after TrackTrack. Detection
-coordinate conversion and JSON serialization belong to the recording worker and
-run only for requested frames.
+Do not add another recording database or reconstruct time from filenames when source timing exists. Do not copy current settings into old missing metadata. Attendance persists independently of footage deletion. Catalog and calendar caches are derived data.
 
-Face evidence retains candidate/runner-up scores, crop size, eye spacing, blur,
-brightness, clipping, contrast, entropy and PAD scores. `match_frame_index` locates
-the crop that produced the match; `face_age_frames` locates the latest materialized
-crop. The session's `inference`
-metadata binds the configuration hash, runtime source hash, actual tracker settings,
-perception implementation hashes, model routes, and each TensorRT artifact plus its
-builder-manifest hash and payload. It also records the effective face, pose-crop and
-PAD policies once. It contains no enrollment vectors or credentials.
-Older missing fields stay unknown; current policy must not be substituted for them.
+Fragmented MP4 commits about one second at a time. Interrupted-session recovery keeps only the prefix present in both videos, samples and timing. A final unfinished fragment can be lost. Exact frame review uses the timing index; approximate encoded-video seeking must not replace it silently.
 
-Recording review uses source-indexed still-frame requests because the UI needs exact
-wall-clock seeking, paired-camera alignment, and overlays from saved evidence. The day
-catalog has a compact review view plus revision checks so paused polling does not resend
-unchanged catalogs. Do not replace this with approximate encoded-video seeking unless
-the replacement preserves the same exact source-timing contract.
+The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
 
-Automatic recordings have one production root: `output/automatic_recordings`. Each session directory is self-contained: `manifest.json` is the session/catalog summary, `timing.jsonl` owns exact wall/source/media alignment, `samples.jsonl` owns saved model/tracker/identity evidence, and the paired camera media files own pixels. Keep those roles separate; do not add a second recording database or reconstruct timing from filenames/frame numbers. Run provenance in the manifest includes the effective config hash, perception-source hashes, tracker policy, and the builder-owned detector/pose TensorRT sidecar manifests so export-profile changes are auditable without duplicating their schema.
+One free-space reserve controls retention. Under pressure, remove old background, ordinary context, recent background, ordinary events, recognized event groups, then Passage groups. Oldest goes first within a tier. Event context follows its group priority. The 48-hour background target is best effort. Without pressure, keep coverage. Active recordings and review leases are protected; research audits retain their selected minimum window except in a true low-space emergency.
 
-The recorder appends the already-prepared 960x540 BGR frames to one MPEG-4 encoder per camera. Fragmented MP4 commits approximately one second at a time; JSONL stores metadata, never pixels. On interrupted recording, recovery retains only the prefix present in both videos, samples and timing. An unfinished fragment can be lost. This improves recoverability, not encoder CPU cost; the [Jetson receipt](../jetson/receipts/recording-review-20261002.json) records both measurements.
+Memory, temperature, engine failure and camera-ring pressure can suspend recording. Queues and caches stay bounded on the 8 GiB Jetson. Telemetry stores bounded system health, run/config IDs and source frame counters. It stores no people, identities, events or pixels. Sampled health is not exact-frame evidence.
 
-Background records continuously at 2 FPS and remains available until storage pressure requires deletion. Physical files remain short: 30 seconds for background, 60 seconds for events. They bound recovery and allow selective retention; the dashboard presents continuous coverage periods on one day timeline. Rotation jitter joins adjacent files, while indexed gaps, interruptions and deleted coverage split periods. Inside low light skips raw inside pixels and inference; a cached placeholder preserves A/B timing while outside footage continues. The live preview and recorder card show this decision from the engine's signal gate. The two preceding background chunks can be promoted to event context, and event footage includes post-roll.
+## Dashboard boundary
 
-One disk reserve owns retention. Under pressure delete background older than 48
-hours, ordinary context, recent background, ordinary events, recognized event groups,
-then Passage groups. Oldest wins within each tier, and event-group priority includes
-its context. The 48-hour background target is best effort, not a second quota or a
-reason to exhaust the disk. Without pressure, keep all available coverage. Recognized
-event priority comes from accepted observations already in the recording summary;
-it creates no new identity or attendance claim. Active recordings and review leases
-are protected. Independent validation audits retain their configured minimum window
-except during a true low-space emergency.
+The dashboard reads engine IPC and resolved attendance/recording APIs. Preview is JPEG-encoded once per camera; multiple viewers reuse those bytes. Screen capture runs only on demand. See [Dashboard](../ui/dashboard/dashboard.md) for transport, overlays, reconnect behavior and the desktop wrapper.
 
-Telemetry is health history only. Engine run/configuration IDs and observed source
-frame indices link its sampled timings, queues, Passage worker lag/drops and exposure
-decisions to recordings. Keep it free of people, identities, events and pixels.
-Its status age matters: health samples are not exact-frame inference evidence.
+Measure delivered preview rate and gaps while the pipeline runs. Loopback clients measure local encoding and socket work, not external network delivery.
+
+## Timing semantics
+
+Dashboard and benchmark elapsed times include waiting. They are not pure CUDA kernel times. Detector timing can include previously queued conversion; pose borrows the prepared tensor. Compare batch sizes and workload before comparing models.
+
+- `batch_cycle_ms`: scheduler wait plus dispatched work.
+- `batch_total_ms`: dispatched work through frame-lease release.
+- `batch_model_overlap_ms`: CPU/GPU overlap; overlapping stage times cannot be added to total elapsed time.
+
+Use CUDA events or NVIDIA profilers for a kernel-only question. Do not add device-wide synchronization just to make a dashboard number look cleaner. Resource probes, JSON construction and percentiles stay outside the inference loop; slow memory, power, clock and temperature probes are cached.
 
 ## Validation rules
 
-Use the smallest check that answers the question. Run broader integration checks when shared interfaces change. A performance claim needs a matching Jetson measurement; ordinary deployment does not require a benchmark score.
+Use the smallest useful check. Test behavior, buffer release, geometry, retained evidence and service recovery. Broaden checks when a shared interface changes. Ordinary deployment does not require a benchmark score.
 
-For detector/tracker changes, replay identical detector rows when possible so model variance does not decide the comparison. A screen recording can locate a visible problem but cannot prove what YOLO emitted.
+A Jetson performance claim needs matching Jetson evidence. The new full-load baseline is pending. Report requested and completed work, capture and processed FPS, freshness, memory, power, recording health and measurement limits. Isolated costs cannot be summed and called a complete device workload.
 
-For performance work, compare representative live or recorded workloads and watch tails, camera freshness, memory, power, and recorder health. An isolated microbenchmark is evidence, not a promotion decision.
-
-Call a metric recall, false-positive rate, or ID-switch rate only when the required ground truth exists.
-
-Retained recording sources are local and ignored. Check source availability before using an old dataset; a historical filename in a document does not establish retained footage or crossing truth. Update the owning decision when representative evidence changes it.
+Use source-frame model outputs to investigate detection or identity. A screen recording can locate a visible fault but cannot prove detector output. Call a metric recall, false-positive rate or ID-switch rate only when the needed labels exist. Check that historical footage still exists before using an old dataset.

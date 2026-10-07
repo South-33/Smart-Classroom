@@ -1,0 +1,1537 @@
+{
+  "date": "2026-10-07",
+  "device": "Jetson Orin Nano",
+  "accepted_baseline": false,
+  "scope": "full-device synthetic scene",
+  "omitted": [
+    "external cloud download/claim/watch transport",
+    "physical classroom actuator commands",
+    "external Wi-Fi/Tailscale delivery",
+    "on-demand physical screen streaming",
+    "camera exposure command I/O",
+    "systemd client cgroup resource limits; process nice priorities are preserved"
+  ],
+  "added_costs": [
+    "seeded native-frame generation",
+    "stage tracing",
+    "resource sampling",
+    "loopback viewer clients"
+  ],
+  "findings": [
+    "Compact pose export supplies startup batch costs and real enrollment crops.",
+    "Empty camera batches now reduce an old busy-scene CPU reserve.",
+    "A bounded one-item progress attempt completes enrollment when no camera frame or live face work is waiting.",
+    "Combined live faces still prevent enrollment completion in requested phases.",
+    "Processed camera rates remain below 30 FPS with people and faces; these runs do not prove the target."
+  ],
+  "runs": [
+    {
+      "run": "jetson/benchmark/output/full-workload-check",
+      "coverage_complete": false,
+      "missing_work": [
+        "enrollment_only: enrollment did not complete",
+        "enrollment: enrollment did not complete",
+        "busy: enrollment did not complete",
+        "overload: enrollment did not complete"
+      ],
+      "services_restored": true,
+      "sampling_gap_ms": {
+        "samples": 2188,
+        "mean": 108.53144523857405,
+        "p50": 100.329789,
+        "p95": 252.37266635000006,
+        "max": 498.931568
+      },
+      "scenario_sha256": "c0d5ef826f16c4dd87d5646a9da3895a70e3d57f2693c29053bbbc170307b668",
+      "source_digest": "9bc8b442f57753b5ca6b585ce96ee564894287b63b9332d2bd16fac9223dcc41",
+      "artifact_digest": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+      "software": {
+        "python": "3.10.12",
+        "l4t": "# R36 (release), REVISION: 5.2, GCID: 46426093, BOARD: generic, EABI: aarch64, DATE: Thu Jul 16 18:56:22 UTC 2026\n# KERNEL_VARIANT: oot\nTARGET_USERSPACE_LIB_DIR=nvidia\nTARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia",
+        "ultralytics": "8.4.173",
+        "numpy": "1.26.4",
+        "torch": "2.8.0",
+        "tensorrt": "10.3.0",
+        "onnxruntime": null,
+        "starlette": "1.7.0",
+        "uvicorn": "0.54.0"
+      },
+      "service_settings": {
+        "engine": {
+          "environment": {
+            "SMARTCAMPUS_JETSON_GPU_PROFILE": "turbo",
+            "SMARTCAMPUS_JETSON_CPU_MAX_KHZ": "1497600",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_JETSON_PERFORMANCE": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "garbage_collection_threshold:0.80,max_split_size_mb:128"
+          },
+          "nice": 0,
+          "source": "running process"
+        },
+        "recorder": {
+          "environment": {
+            "SMARTCAMPUS_RECORDING_RESERVE_GIB": "24",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE": "1",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES": "420",
+            "SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS": "10",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_FPS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS": "08:00-11:00,14:00-17:00",
+            "SMARTCAMPUS_RECORDING_ENABLED": "1",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS": "30",
+            "SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS": "60",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT": "270",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS": "1,2,3,4,5",
+            "SMARTCAMPUS_RECORDING_EVENT_FPS": "15",
+            "SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS": "300",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH": "480",
+            "SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS": "5"
+          },
+          "nice": 19,
+          "source": "running process"
+        },
+        "remote": {
+          "environment": {
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_REMOTE_JPEG_QUALITY": "72",
+            "SMARTCAMPUS_REMOTE_PREVIEW_FPS": "30"
+          },
+          "nice": 15,
+          "source": "running process"
+        }
+      },
+      "counts": {
+        "http_status_failures": 9,
+        "http_attendance_failures": 9,
+        "preview_errors_URLError": 149,
+        "attendance_events": 26,
+        "input_prepare": 8172,
+        "detector": 8169,
+        "enrollment_capacity": 7574,
+        "tracking_cpu": 4839,
+        "pose": 4659,
+        "tracking_and_pose": 8169,
+        "face_crop": 28920,
+        "passage_submit": 4085,
+        "exposure_decision": 8169,
+        "exposure_commands": 62,
+        "preview_resize": 8169,
+        "preview_overlay": 8169,
+        "preview_ipc": 8169,
+        "gpu_capacity": 9598,
+        "recording_resize": 2076,
+        "recording_ipc": 2076,
+        "pad": 312,
+        "face_id": 314,
+        "preview_frames_A": 4991,
+        "preview_bytes": 922684713,
+        "preview_frames_B": 4990,
+        "http_status": 220,
+        "http_attendance": 220,
+        "enrollment_requested": 8,
+        "enrollment_prepare": 8,
+        "enrollment_crop": 8,
+        "enrollment_crop_rejections": 0,
+        "enrollment_timeouts": 1,
+        "completed_runs": 1
+      },
+      "final_batch_costs": {
+        "pose_seconds": {
+          "1": 0.011218193265941225,
+          "2": 0.015915388008579612,
+          "3": 0.012272485997527838,
+          "4": 0.01437887099746149
+        },
+        "embedding_seconds": {
+          "1": 0.02704923199780751,
+          "2": 0.02567221800563857,
+          "3": 0.02087279100669548,
+          "4": 0.022984809998888522
+        }
+      },
+      "enrollment_requests": [
+        {
+          "stage": "enrollment_request",
+          "phase": "enrollment_only",
+          "finished_phase": "recovery",
+          "requested": 8,
+          "timed_out": true,
+          "interrupted": false,
+          "completed_embeddings": 4,
+          "start": {
+            "wall_ns": 72125439439028,
+            "process_cpu_ns": 93977411168,
+            "thread_cpu_ns": 41594592
+          },
+          "end": {
+            "wall_ns": 72252023343882,
+            "process_cpu_ns": 228515001280,
+            "thread_cpu_ns": 195219008
+          },
+          "count": 0
+        }
+      ],
+      "phases": {
+        "quiet": {
+          "requested": {
+            "name": "quiet",
+            "people": 0,
+            "faces": 0,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 292,
+              "mean": 29.294520547945204,
+              "p50": 30.0,
+              "p95": 30.5,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 292,
+              "mean": 29.318493150684933,
+              "p50": 30.0,
+              "p95": 30.5,
+              "max": 30.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 292,
+              "mean": 29.10445205479452,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 292,
+              "mean": 29.102739726027398,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 31.0
+            }
+          },
+          "cpu_percent": {
+            "samples": 292,
+            "mean": 51.26230059207948,
+            "p50": 50.0,
+            "p95": 62.78406355320173,
+            "max": 80.3030303030303
+          },
+          "gpu_percent": {
+            "samples": 292,
+            "mean": 44.97979452054795,
+            "p50": 45.849999999999994,
+            "p95": 78.21499999999999,
+            "max": 89.6
+          },
+          "board_power_w": {
+            "samples": 292,
+            "mean": 9.120604452054794,
+            "p50": 9.1264,
+            "p95": 9.2305,
+            "max": 9.2701
+          },
+          "memory_used_mib": {
+            "samples": 292,
+            "mean": 3621.7778119648974,
+            "p50": 3621.1953125,
+            "p95": 3630.8025390625,
+            "max": 3632.26953125
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "normal": {
+          "requested": {
+            "name": "normal",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 280,
+              "mean": 17.426785714285714,
+              "p50": 17.0,
+              "p95": 22.5,
+              "max": 29.5
+            },
+            "B": {
+              "samples": 280,
+              "mean": 17.426785714285714,
+              "p50": 17.0,
+              "p95": 22.5,
+              "max": 29.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 280,
+              "mean": 17.4625,
+              "p50": 17.0,
+              "p95": 22.5,
+              "max": 30.0
+            },
+            "B": {
+              "samples": 280,
+              "mean": 17.439285714285713,
+              "p50": 17.0,
+              "p95": 22.5,
+              "max": 30.0
+            }
+          },
+          "cpu_percent": {
+            "samples": 280,
+            "mean": 47.28618904279972,
+            "p50": 46.230158730158735,
+            "p95": 57.377049180327866,
+            "max": 73.77049180327869
+          },
+          "gpu_percent": {
+            "samples": 280,
+            "mean": 40.880714285714284,
+            "p50": 41.1,
+            "p95": 87.05000000000001,
+            "max": 96.8
+          },
+          "board_power_w": {
+            "samples": 280,
+            "mean": 9.038038214285715,
+            "p50": 9.047,
+            "p95": 9.1513,
+            "max": 9.1513
+          },
+          "memory_used_mib": {
+            "samples": 280,
+            "mean": 3635.4716238839287,
+            "p50": 3636.77734375,
+            "p95": 3640.526171875,
+            "max": 3642.078125
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "enrollment_only": {
+          "requested": {
+            "name": "enrollment_only",
+            "people": 0,
+            "faces": 0,
+            "enrollment_images": 8,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 294,
+              "mean": 29.124149659863946,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 294,
+              "mean": 29.151360544217688,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 30.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 294,
+              "mean": 28.867346938775512,
+              "p50": 29.5,
+              "p95": 30.0,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 294,
+              "mean": 28.90986394557823,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 30.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 294,
+            "mean": 51.73404470750788,
+            "p50": 50.80666146239916,
+            "p95": 61.82655502392344,
+            "max": 81.03448275862068
+          },
+          "gpu_percent": {
+            "samples": 294,
+            "mean": 45.949999999999996,
+            "p50": 46.05,
+            "p95": 77.81499999999997,
+            "max": 92.1
+          },
+          "board_power_w": {
+            "samples": 294,
+            "mean": 9.15817755102041,
+            "p50": 9.1513,
+            "p95": 9.2701,
+            "max": 9.2701
+          },
+          "memory_used_mib": {
+            "samples": 294,
+            "mean": 3649.2272268282313,
+            "p50": 3650.259765625,
+            "p95": 3656.9609375,
+            "max": 3658.2265625
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "enrollment": {
+          "requested": {
+            "name": "enrollment",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 8,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 278,
+              "mean": 17.194244604316548,
+              "p50": 16.5,
+              "p95": 20.949999999999932,
+              "max": 29.0
+            },
+            "B": {
+              "samples": 278,
+              "mean": 17.217625899280577,
+              "p50": 16.5,
+              "p95": 20.949999999999932,
+              "max": 29.0
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 278,
+              "mean": 17.296762589928058,
+              "p50": 17.0,
+              "p95": 20.874999999999943,
+              "max": 29.0
+            },
+            "B": {
+              "samples": 278,
+              "mean": 17.257194244604317,
+              "p50": 16.5,
+              "p95": 20.874999999999943,
+              "max": 29.0
+            }
+          },
+          "cpu_percent": {
+            "samples": 278,
+            "mean": 47.115017290238754,
+            "p50": 45.83217560433454,
+            "p95": 56.96862634256642,
+            "max": 72.1311475409836
+          },
+          "gpu_percent": {
+            "samples": 278,
+            "mean": 41.13345323741007,
+            "p50": 38.9,
+            "p95": 87.89499999999997,
+            "max": 98.0
+          },
+          "board_power_w": {
+            "samples": 278,
+            "mean": 9.068505035971224,
+            "p50": 9.0721,
+            "p95": 9.1909,
+            "max": 9.2305
+          },
+          "memory_used_mib": {
+            "samples": 278,
+            "mean": 3656.571759779676,
+            "p50": 3656.486328125,
+            "p95": 3665.7154296875,
+            "max": 3668.50390625
+          },
+          "recording_written_fps": 1.9666666666666666,
+          "recording_written_pairs": 59,
+          "recording_stop_reasons": []
+        },
+        "busy": {
+          "requested": {
+            "name": "busy",
+            "people": 12,
+            "faces": 6,
+            "enrollment_images": 8,
+            "viewers": 3
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 252,
+              "mean": 10.470238095238095,
+              "p50": 10.5,
+              "p95": 13.0,
+              "max": 16.5
+            },
+            "B": {
+              "samples": 252,
+              "mean": 10.488095238095237,
+              "p50": 10.5,
+              "p95": 13.0,
+              "max": 16.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 252,
+              "mean": 10.626984126984127,
+              "p50": 10.5,
+              "p95": 13.0,
+              "max": 16.5
+            },
+            "B": {
+              "samples": 252,
+              "mean": 10.619047619047619,
+              "p50": 10.5,
+              "p95": 13.0,
+              "max": 16.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 252,
+            "mean": 54.93290924017565,
+            "p50": 54.385964912280706,
+            "p95": 63.33333333333333,
+            "max": 79.66101694915254
+          },
+          "gpu_percent": {
+            "samples": 252,
+            "mean": 36.273809523809526,
+            "p50": 37.75,
+            "p95": 82.4,
+            "max": 96.0
+          },
+          "board_power_w": {
+            "samples": 252,
+            "mean": 8.701868253968254,
+            "p50": 8.6899,
+            "p95": 8.866464999999998,
+            "max": 9.0324
+          },
+          "memory_used_mib": {
+            "samples": 252,
+            "mean": 3669.7699187748017,
+            "p50": 3670.298828125,
+            "p95": 3679.30078125,
+            "max": 3681.53125
+          },
+          "recording_written_fps": 9.866666666666667,
+          "recording_written_pairs": 296,
+          "recording_stop_reasons": []
+        },
+        "overload": {
+          "requested": {
+            "name": "overload",
+            "people": 30,
+            "faces": 20,
+            "enrollment_images": 12,
+            "viewers": 3
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 256,
+              "mean": 5.30078125,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.0
+            },
+            "B": {
+              "samples": 256,
+              "mean": 5.30859375,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.0
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 256,
+              "mean": 5.416015625,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.5
+            },
+            "B": {
+              "samples": 256,
+              "mean": 5.396484375,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 256,
+            "mean": 46.38540706549883,
+            "p50": 46.908117557085106,
+            "p95": 56.785714285714285,
+            "max": 59.64912280701755
+          },
+          "gpu_percent": {
+            "samples": 256,
+            "mean": 16.251953125,
+            "p50": 0.0,
+            "p95": 66.725,
+            "max": 92.0
+          },
+          "board_power_w": {
+            "samples": 256,
+            "mean": 7.992295703125,
+            "p50": 7.9885,
+            "p95": 8.1344,
+            "max": 8.6502
+          },
+          "memory_used_mib": {
+            "samples": 256,
+            "mean": 3674.7470092773438,
+            "p50": 3674.634765625,
+            "p95": 3679.34375,
+            "max": 3682.15234375
+          },
+          "recording_written_fps": 4.933333333333334,
+          "recording_written_pairs": 148,
+          "recording_stop_reasons": []
+        },
+        "recovery": {
+          "requested": {
+            "name": "recovery",
+            "people": 2,
+            "faces": 1,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 281,
+              "mean": 17.412811387900355,
+              "p50": 18.0,
+              "p95": 19.0,
+              "max": 19.0
+            },
+            "B": {
+              "samples": 281,
+              "mean": 17.42170818505338,
+              "p50": 18.0,
+              "p95": 19.0,
+              "max": 19.0
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 281,
+              "mean": 17.508896797153024,
+              "p50": 18.5,
+              "p95": 19.0,
+              "max": 19.5
+            },
+            "B": {
+              "samples": 281,
+              "mean": 17.526690391459073,
+              "p50": 18.5,
+              "p95": 19.0,
+              "max": 19.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 281,
+            "mean": 52.02857036107597,
+            "p50": 51.72413793103448,
+            "p95": 64.91228070175438,
+            "max": 73.84615384615385
+          },
+          "gpu_percent": {
+            "samples": 281,
+            "mean": 43.78932384341637,
+            "p50": 45.2,
+            "p95": 86.2,
+            "max": 98.1
+          },
+          "board_power_w": {
+            "samples": 281,
+            "mean": 9.28739537366548,
+            "p50": 9.2701,
+            "p95": 9.5078,
+            "max": 9.5475
+          },
+          "memory_used_mib": {
+            "samples": 281,
+            "mean": 3663.790355315836,
+            "p50": 3665.21875,
+            "p95": 3668.14453125,
+            "max": 3676.48046875
+          },
+          "recording_written_fps": 6.6,
+          "recording_written_pairs": 198,
+          "recording_stop_reasons": []
+        }
+      }
+    },
+    {
+      "run": "jetson/benchmark/output/full-workload-progress-check",
+      "coverage_complete": false,
+      "missing_work": [
+        "enrollment: enrollment did not complete",
+        "busy: enrollment did not complete",
+        "overload: enrollment did not complete"
+      ],
+      "services_restored": true,
+      "sampling_gap_ms": {
+        "samples": 2176,
+        "mean": 109.13277587086397,
+        "p50": 100.4280825,
+        "p95": 254.1154775,
+        "max": 454.413734
+      },
+      "scenario_sha256": "c0d5ef826f16c4dd87d5646a9da3895a70e3d57f2693c29053bbbc170307b668",
+      "source_digest": "c89fd002e11c32683fe8f9592277bbec4a52f31ead624dd75d8f204f96753208",
+      "artifact_digest": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+      "software": {
+        "python": "3.10.12",
+        "l4t": "# R36 (release), REVISION: 5.2, GCID: 46426093, BOARD: generic, EABI: aarch64, DATE: Thu Jul 16 18:56:22 UTC 2026\n# KERNEL_VARIANT: oot\nTARGET_USERSPACE_LIB_DIR=nvidia\nTARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia",
+        "ultralytics": "8.4.173",
+        "numpy": "1.26.4",
+        "torch": "2.8.0",
+        "tensorrt": "10.3.0",
+        "onnxruntime": null,
+        "starlette": "1.7.0",
+        "uvicorn": "0.54.0"
+      },
+      "service_settings": {
+        "engine": {
+          "environment": {
+            "SMARTCAMPUS_JETSON_GPU_PROFILE": "turbo",
+            "SMARTCAMPUS_JETSON_CPU_MAX_KHZ": "1497600",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_JETSON_PERFORMANCE": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "garbage_collection_threshold:0.80,max_split_size_mb:128"
+          },
+          "nice": 0,
+          "source": "running process"
+        },
+        "recorder": {
+          "environment": {
+            "SMARTCAMPUS_RECORDING_RESERVE_GIB": "24",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_REQUIRE_PASSAGE_INPUT_USABLE": "1",
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES": "420",
+            "SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS": "10",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_FPS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_INTERVAL_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS": "08:00-11:00,14:00-17:00",
+            "SMARTCAMPUS_RECORDING_ENABLED": "1",
+            "SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS": "30",
+            "SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS": "60",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_JITTER_SECONDS": "0",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT": "270",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS": "1,2,3,4,5",
+            "SMARTCAMPUS_RECORDING_EVENT_FPS": "15",
+            "SMARTCAMPUS_RECORDING_PRE_ROLL_CHUNKS": "2",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_DURATION_SECONDS": "300",
+            "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH": "480",
+            "SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS": "5"
+          },
+          "nice": 19,
+          "source": "running process"
+        },
+        "remote": {
+          "environment": {
+            "MALLOC_ARENA_MAX": "2",
+            "SMARTCAMPUS_REMOTE_JPEG_QUALITY": "72",
+            "SMARTCAMPUS_REMOTE_PREVIEW_FPS": "30"
+          },
+          "nice": 15,
+          "source": "running process"
+        }
+      },
+      "counts": {
+        "http_status_failures": 9,
+        "http_attendance_failures": 9,
+        "preview_errors_URLError": 148,
+        "attendance_events": 26,
+        "input_prepare": 8184,
+        "detector": 8180,
+        "enrollment_capacity": 7651,
+        "tracking_cpu": 4874,
+        "pose": 4718,
+        "tracking_and_pose": 8180,
+        "face_crop": 26526,
+        "passage_submit": 4090,
+        "exposure_decision": 8180,
+        "exposure_commands": 62,
+        "preview_resize": 8180,
+        "preview_overlay": 8180,
+        "preview_ipc": 8180,
+        "gpu_capacity": 9738,
+        "recording_resize": 2042,
+        "recording_ipc": 2042,
+        "pad": 296,
+        "face_id": 307,
+        "preview_frames_A": 4989,
+        "preview_bytes": 923655279,
+        "preview_frames_B": 4987,
+        "http_status": 219,
+        "http_attendance": 219,
+        "enrollment_requested": 32,
+        "enrollment_prepare": 32,
+        "enrollment_crop": 32,
+        "enrollment_crop_rejections": 0,
+        "enrollment_completed": 32,
+        "completed_runs": 1,
+        "preview_errors_TimeoutError": 2
+      },
+      "final_batch_costs": {
+        "pose_seconds": {
+          "1": 0.013688513013900956,
+          "2": 0.01351115709694568,
+          "3": 0.011225283989915624,
+          "4": 0.014246909995563328
+        },
+        "embedding_seconds": {
+          "1": 0.02233175684951253,
+          "2": 0.027847492005093955,
+          "3": 0.02092324300610926,
+          "4": 0.022728083000401966
+        }
+      },
+      "enrollment_requests": [
+        {
+          "stage": "enrollment_request",
+          "phase": "enrollment_only",
+          "finished_phase": "enrollment_only",
+          "requested": 8,
+          "timed_out": false,
+          "interrupted": false,
+          "completed_embeddings": 8,
+          "start": {
+            "wall_ns": 72597422880731,
+            "process_cpu_ns": 93979316576,
+            "thread_cpu_ns": 40001696
+          },
+          "end": {
+            "wall_ns": 72602011534453,
+            "process_cpu_ns": 98852138144,
+            "thread_cpu_ns": 207493024
+          },
+          "count": 8
+        },
+        {
+          "stage": "enrollment_request",
+          "phase": "enrollment_only",
+          "finished_phase": "enrollment_only",
+          "requested": 8,
+          "timed_out": false,
+          "interrupted": false,
+          "completed_embeddings": 8,
+          "start": {
+            "wall_ns": 72604012237211,
+            "process_cpu_ns": 100898570560,
+            "thread_cpu_ns": 207703744
+          },
+          "end": {
+            "wall_ns": 72609408962182,
+            "process_cpu_ns": 106577645184,
+            "thread_cpu_ns": 368762304
+          },
+          "count": 8
+        },
+        {
+          "stage": "enrollment_request",
+          "phase": "enrollment_only",
+          "finished_phase": "enrollment_only",
+          "requested": 8,
+          "timed_out": false,
+          "interrupted": false,
+          "completed_embeddings": 8,
+          "start": {
+            "wall_ns": 72611409198919,
+            "process_cpu_ns": 108662811104,
+            "thread_cpu_ns": 368935872
+          },
+          "end": {
+            "wall_ns": 72620157902920,
+            "process_cpu_ns": 117976667904,
+            "thread_cpu_ns": 526787616
+          },
+          "count": 8
+        },
+        {
+          "stage": "enrollment_request",
+          "phase": "enrollment_only",
+          "finished_phase": "recovery",
+          "requested": 8,
+          "timed_out": false,
+          "interrupted": false,
+          "completed_embeddings": 8,
+          "start": {
+            "wall_ns": 72622158670195,
+            "process_cpu_ns": 120087462240,
+            "thread_cpu_ns": 526945440
+          },
+          "end": {
+            "wall_ns": 72731934049629,
+            "process_cpu_ns": 238148144000,
+            "thread_cpu_ns": 694271840
+          },
+          "count": 8
+        }
+      ],
+      "phases": {
+        "quiet": {
+          "requested": {
+            "name": "quiet",
+            "people": 0,
+            "faces": 0,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 292,
+              "mean": 29.17294520547945,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 292,
+              "mean": 29.19178082191781,
+              "p50": 29.5,
+              "p95": 30.5,
+              "max": 30.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 292,
+              "mean": 28.934931506849313,
+              "p50": 29.5,
+              "p95": 30.0,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 292,
+              "mean": 28.924657534246574,
+              "p50": 29.5,
+              "p95": 30.0,
+              "max": 30.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 292,
+            "mean": 51.445547793825746,
+            "p50": 50.0,
+            "p95": 62.71186440677966,
+            "max": 78.33333333333333
+          },
+          "gpu_percent": {
+            "samples": 292,
+            "mean": 46.8054794520548,
+            "p50": 45.9,
+            "p95": 81.14999999999999,
+            "max": 93.9
+          },
+          "board_power_w": {
+            "samples": 292,
+            "mean": 9.127056164383562,
+            "p50": 9.1513,
+            "p95": 9.2305,
+            "max": 9.2701
+          },
+          "memory_used_mib": {
+            "samples": 292,
+            "mean": 3625.3016106592468,
+            "p50": 3627.14453125,
+            "p95": 3630.21484375,
+            "max": 3631.59765625
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "normal": {
+          "requested": {
+            "name": "normal",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 278,
+              "mean": 17.345323741007196,
+              "p50": 17.0,
+              "p95": 20.674999999999898,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 278,
+              "mean": 17.35431654676259,
+              "p50": 17.0,
+              "p95": 20.674999999999898,
+              "max": 30.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 278,
+              "mean": 17.447841726618705,
+              "p50": 17.0,
+              "p95": 21.09999999999991,
+              "max": 30.0
+            },
+            "B": {
+              "samples": 278,
+              "mean": 17.442446043165468,
+              "p50": 17.0,
+              "p95": 21.09999999999991,
+              "max": 30.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 278,
+            "mean": 47.3314074655143,
+            "p50": 45.96669268800416,
+            "p95": 57.377049180327866,
+            "max": 74.60317460317461
+          },
+          "gpu_percent": {
+            "samples": 278,
+            "mean": 41.97589928057554,
+            "p50": 42.45,
+            "p95": 86.8,
+            "max": 95.2
+          },
+          "board_power_w": {
+            "samples": 278,
+            "mean": 9.075522661870503,
+            "p50": 9.0721,
+            "p95": 9.1909,
+            "max": 9.1909
+          },
+          "memory_used_mib": {
+            "samples": 278,
+            "mean": 3628.423083408273,
+            "p50": 3629.810546875,
+            "p95": 3634.5783203125,
+            "max": 3635.85546875
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "enrollment_only": {
+          "requested": {
+            "name": "enrollment_only",
+            "people": 0,
+            "faces": 0,
+            "enrollment_images": 8,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "enrollment": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 294,
+              "mean": 28.874149659863946,
+              "p50": 29.5,
+              "p95": 30.174999999999983,
+              "max": 30.5
+            },
+            "B": {
+              "samples": 294,
+              "mean": 28.874149659863946,
+              "p50": 29.5,
+              "p95": 30.174999999999983,
+              "max": 30.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 294,
+              "mean": 28.663265306122447,
+              "p50": 29.5,
+              "p95": 30.0,
+              "max": 30.0
+            },
+            "B": {
+              "samples": 294,
+              "mean": 28.67687074829932,
+              "p50": 29.5,
+              "p95": 30.0,
+              "max": 30.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 294,
+            "mean": 52.031119687638366,
+            "p50": 50.877192982456144,
+            "p95": 63.38888888888888,
+            "max": 80.28169014084507
+          },
+          "gpu_percent": {
+            "samples": 294,
+            "mean": 45.87482993197278,
+            "p50": 46.05,
+            "p95": 82.03999999999999,
+            "max": 93.2
+          },
+          "board_power_w": {
+            "samples": 294,
+            "mean": 9.188446938775511,
+            "p50": 9.1909,
+            "p95": 9.3098,
+            "max": 9.389
+          },
+          "memory_used_mib": {
+            "samples": 294,
+            "mean": 3662.619672087585,
+            "p50": 3667.591796875,
+            "p95": 3673.2908203125,
+            "max": 3677.15625
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "enrollment": {
+          "requested": {
+            "name": "enrollment",
+            "people": 4,
+            "faces": 2,
+            "enrollment_images": 8,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 278,
+              "mean": 17.54136690647482,
+              "p50": 17.0,
+              "p95": 21.0,
+              "max": 29.5
+            },
+            "B": {
+              "samples": 278,
+              "mean": 17.550359712230215,
+              "p50": 17.0,
+              "p95": 21.0,
+              "max": 29.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 278,
+              "mean": 17.309352517985612,
+              "p50": 17.0,
+              "p95": 21.0,
+              "max": 29.0
+            },
+            "B": {
+              "samples": 278,
+              "mean": 17.3705035971223,
+              "p50": 17.0,
+              "p95": 20.5,
+              "max": 29.0
+            }
+          },
+          "cpu_percent": {
+            "samples": 278,
+            "mean": 47.70545693659762,
+            "p50": 46.75666199158485,
+            "p95": 56.4516129032258,
+            "max": 76.19047619047619
+          },
+          "gpu_percent": {
+            "samples": 278,
+            "mean": 40.00647482014388,
+            "p50": 39.75,
+            "p95": 88.30499999999999,
+            "max": 97.4
+          },
+          "board_power_w": {
+            "samples": 278,
+            "mean": 9.076403956834534,
+            "p50": 9.0794,
+            "p95": 9.1909,
+            "max": 9.1909
+          },
+          "memory_used_mib": {
+            "samples": 278,
+            "mean": 3671.7741260116904,
+            "p50": 3673.0859375,
+            "p95": 3677.0875,
+            "max": 3678.06640625
+          },
+          "recording_written_fps": 2.0,
+          "recording_written_pairs": 60,
+          "recording_stop_reasons": []
+        },
+        "busy": {
+          "requested": {
+            "name": "busy",
+            "people": 12,
+            "faces": 6,
+            "enrollment_images": 8,
+            "viewers": 3
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 247,
+              "mean": 10.585020242914979,
+              "p50": 10.5,
+              "p95": 13.899999999999977,
+              "max": 17.0
+            },
+            "B": {
+              "samples": 247,
+              "mean": 10.605263157894736,
+              "p50": 10.5,
+              "p95": 13.899999999999977,
+              "max": 17.0
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 247,
+              "mean": 10.597165991902834,
+              "p50": 10.5,
+              "p95": 13.899999999999977,
+              "max": 17.5
+            },
+            "B": {
+              "samples": 247,
+              "mean": 10.625506072874494,
+              "p50": 10.5,
+              "p95": 13.899999999999977,
+              "max": 17.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 247,
+            "mean": 55.009762487136825,
+            "p50": 54.83870967741935,
+            "p95": 62.64830508474576,
+            "max": 77.19298245614034
+          },
+          "gpu_percent": {
+            "samples": 247,
+            "mean": 38.856680161943316,
+            "p50": 45.0,
+            "p95": 84.94,
+            "max": 96.3
+          },
+          "board_power_w": {
+            "samples": 247,
+            "mean": 8.70405263157895,
+            "p50": 8.6899,
+            "p95": 8.8486,
+            "max": 9.047
+          },
+          "memory_used_mib": {
+            "samples": 247,
+            "mean": 3681.212518977733,
+            "p50": 3681.8671875,
+            "p95": 3685.966015625,
+            "max": 3687.890625
+          },
+          "recording_written_fps": 9.866666666666667,
+          "recording_written_pairs": 296,
+          "recording_stop_reasons": []
+        },
+        "overload": {
+          "requested": {
+            "name": "overload",
+            "people": 30,
+            "faces": 20,
+            "enrollment_images": 12,
+            "viewers": 3
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true,
+            "enrollment": false
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 251,
+              "mean": 5.3107569721115535,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.5
+            },
+            "B": {
+              "samples": 251,
+              "mean": 5.320717131474104,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.5
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 251,
+              "mean": 5.384462151394422,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.5
+            },
+            "B": {
+              "samples": 251,
+              "mean": 5.394422310756972,
+              "p50": 5.0,
+              "p95": 7.5,
+              "max": 10.5
+            }
+          },
+          "cpu_percent": {
+            "samples": 251,
+            "mean": 46.6002182737498,
+            "p50": 47.26027397260274,
+            "p95": 55.64663023679417,
+            "max": 59.01639344262295
+          },
+          "gpu_percent": {
+            "samples": 251,
+            "mean": 16.586055776892433,
+            "p50": 0.0,
+            "p95": 71.2,
+            "max": 95.1
+          },
+          "board_power_w": {
+            "samples": 251,
+            "mean": 8.01057689243028,
+            "p50": 7.9885,
+            "p95": 8.2138,
+            "max": 8.6502
+          },
+          "memory_used_mib": {
+            "samples": 251,
+            "mean": 3685.4117280876494,
+            "p50": 3684.96484375,
+            "p95": 3690.4296875,
+            "max": 3692.921875
+          },
+          "recording_written_fps": 4.933333333333334,
+          "recording_written_pairs": 148,
+          "recording_stop_reasons": []
+        },
+        "recovery": {
+          "requested": {
+            "name": "recovery",
+            "people": 2,
+            "faces": 1,
+            "enrollment_images": 0,
+            "viewers": 1
+          },
+          "coverage": {
+            "detector": true,
+            "camera_A": true,
+            "camera_B": true,
+            "engine_owner": true,
+            "recording": true,
+            "pose": true,
+            "face_id": true,
+            "pad": true
+          },
+          "processed_fps": {
+            "A": {
+              "samples": 281,
+              "mean": 17.839857651245552,
+              "p50": 18.5,
+              "p95": 20.0,
+              "max": 20.0
+            },
+            "B": {
+              "samples": 281,
+              "mean": 17.8576512455516,
+              "p50": 18.5,
+              "p95": 20.0,
+              "max": 20.0
+            }
+          },
+          "capture_fps": {
+            "A": {
+              "samples": 281,
+              "mean": 17.58896797153025,
+              "p50": 18.5,
+              "p95": 19.5,
+              "max": 20.0
+            },
+            "B": {
+              "samples": 281,
+              "mean": 17.628113879003557,
+              "p50": 18.5,
+              "p95": 19.5,
+              "max": 20.0
+            }
+          },
+          "cpu_percent": {
+            "samples": 281,
+            "mean": 52.94516896275714,
+            "p50": 50.90909090909091,
+            "p95": 67.24137931034483,
+            "max": 77.41935483870968
+          },
+          "gpu_percent": {
+            "samples": 281,
+            "mean": 45.387544483985764,
+            "p50": 46.0,
+            "p95": 91.1,
+            "max": 96.1
+          },
+          "board_power_w": {
+            "samples": 281,
+            "mean": 9.322239145907474,
+            "p50": 9.2701,
+            "p95": 9.6267,
+            "max": 9.6663
+          },
+          "memory_used_mib": {
+            "samples": 281,
+            "mean": 3681.1614629670817,
+            "p50": 3682.7421875,
+            "p95": 3685.04296875,
+            "max": 3689.51953125
+          },
+          "recording_written_fps": 6.9,
+          "recording_written_pairs": 207,
+          "recording_stop_reasons": []
+        }
+      }
+    }
+  ]
+}

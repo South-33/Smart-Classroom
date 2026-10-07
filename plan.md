@@ -2,6 +2,44 @@
 
 Updated 2026-10-07. This is our one working plan. Keep it until the overhaul is complete. Then put current decisions in their owner documents and remove this file.
 
+## Start here when taking over
+
+Continue the implementation. Do not start a new planning pass. The user has authorized the overhaul, useful deletions, Jetson restarts, benchmark pauses, commits and pushes. Use plain language, about 80% ASD-STE100. Ask in chat only when a missing decision changes behavior or scope.
+
+1. Read `AGENTS.md`. Check the directory, branch, status and worktrees. Keep this checkout on `main` and preserve unrelated changes.
+2. Read **Current state** and **Next work** below. Read the affected owner document before editing its code.
+3. Inspect current files and recent Git commits. Another agent may have finished a listed task after this note was written. Use measurements and deployed file hashes, not assumptions from a commit name.
+4. Continue the first unfinished task. Finish a useful change, check it, update this plan and its owner, then commit and push. Continue to the next task when the result is ready.
+5. Before stopping, restore services, remove your disposable trials, and record the exact remaining problem here. Keep useful measurements and all durable recordings, labels and observations.
+
+Do not add another plan or handoff document. This file is the shared handoff. Do not redesign the dashboard or implement new classroom behavior during this pass.
+
+### Evidence and commands
+
+- `jetson/receipts/full-device-benchmark-20261007.json` holds two full scenario checks and their limits. Neither is an accepted baseline.
+- The latest saved run is `jetson/benchmark/output/full-workload-progress-check`. The laptop copy includes timing, stage traces, source/model records and synthetic videos; all 64 copied files passed their SHA-256 check. Generated runs are ignored and do not arrive through Git. Check local and Jetson availability before using one.
+- The latest run completed 32 enrollment images: three eight-image requests finished in the enrollment-only phase; another finished in recovery. Enrollment did not finish within the combined live-face phases.
+- Processed FPS was about 29 per camera when empty, 17 with four people/two faces per camera, 10.6 in busy, and 5.3 in overload. Recording wrote pairs throughout. This does not meet the 30-FPS target under load.
+- The benchmark copies actual clock/preview/recording settings and client process priorities. It still omits client systemd resource limits, physical exposure-command I/O, cloud transport, physical classroom commands and external network delivery. Do not describe those as measured.
+- A benchmark exits with code 2 for incomplete coverage. The SSH helper reports this as an error even when the scenario finished and services restored. Read `summary.json`, `result.json` and `services.json` before deciding what failed.
+- All five services restored after the latest run. `dev.ps1 verify` passed. Later edits also need their relevant checks. The last full deployment matched 497 files; subsequent narrow updates do not establish current full alignment from that earlier count.
+- Final engine-only deployment verified both changed source files and preserved the recorder process and audit schedule. A later health check passed with all five services active, no service restarts, and about 30 processed FPS per camera in the quiet live scene. This does not replace the loaded scenario results.
+- The current runner adds separate spans for constructing controlled model outputs. The saved full run predates those new spans, so measure that overhead in the next run before attributing every slowdown to production.
+
+```powershell
+git status --short
+git log -6 --oneline
+.\dev.ps1 benchmark report jetson/benchmark/output/full-workload-progress-check
+.\dev.ps1 jetson benchmark run
+.\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
+.\dev.ps1 jetson health
+.\dev.ps1 test <changed-owner-tests> -q
+```
+
+`dev.ps1 jetson benchmark run` executes files already on the Jetson. Sync changed files first. Use `dev.ps1 jetson sync -Only 'path1,path2'` for a narrow trial. A full deployment checks its complete payload. Reports use saved measurements and do not run models again.
+
+Disk space is close to the selected recording reserve. The runner checks it before pausing services. Copy useful synthetic runs to the laptop, verify the copy, then remove only your disposable synthetic videos from the Jetson. Keep their measurements. Do not lower the reserve or remove real footage to make a benchmark pass.
+
 ## Current state
 
 The main folder moves are complete. The Jetson runs the new paths. The benchmark is still in progress. Do not call the overhaul complete or claim that both cameras meet 30 FPS under full load yet.
@@ -16,15 +54,19 @@ Completed:
 - Removed the extra checks that fixed model filenames and settings. A compatible model change uses the selected config.
 - Recording settings come from the production config. Existing device overrides are still read and their source is reported. Installation no longer rewrites recording numbers.
 - Removed unused tools, unused RTMPose code, repeated SSH commands, and tests that only checked source text, selected defaults or layout.
+- Engine-only deployment accepts runtime files by owner folder. It no longer needs a second filename list updated whenever a module or Passage model changes.
 - Fixed the first deployment after the moves. The selected model sources were compared byte for byte before removing their duplicate old copies.
 - The integrated project check passed. The last full deploy matched all 497 expected files. All five Jetson services were active. A health snapshot showed about 30.5 FPS per camera. This was a quiet live check, not a full-load benchmark.
 - All 248 saved Passage sessions passed the source and label audit after their tools moved. Saved labels and observations remain intact.
+- Fixed Vercel's frozen install by keeping every workspace package file in its build input. The Git deployment for `d8cec91` completed with status READY.
 
 In progress:
 
 - One benchmark runner that uses the production engine and real clients.
 - Time graphs, executed-work counts, saved-run comparison and recovery after an interrupted benchmark.
-- The first short Jetson run restored the pilot services. It exposed incomplete preview, recording and enrollment work. It is a failed coverage check, not a performance baseline.
+- Jetson checks confirmed service restoration, recording, preview and about 100 ms median sampling. The service order, inherited clock settings and compact pose export are corrected. Reports use actual saved recording timing and retain every stage call for time graphs.
+- Fixed a busy-scene CPU reserve that did not recover when pose stopped running. A bounded one-item progress rule now lets enrollment finish when no camera frame or live face work is waiting. Combined face phases still block enrollment and miss the processed-FPS target. These runs are not accepted baselines.
+- Pipeline notes now describe each active stage with its current implementation, reason, measured evidence, other attempts and next question. Detailed dashboard behavior lives with `ui/dashboard`.
 - Review the remaining recording and attendance code, settings, tests and output paths.
 
 ## Decisions we have made
@@ -161,6 +203,8 @@ Before moving root `output`, `tmp` or identity data:
 
 Use the actual production engine, selected models, queues, preparation and scheduling. Use the real recorder, dashboard server, preview encoding, terminal and telemetry. Run local attendance writes and enrollment requests through their normal code.
 
+Read the pilot's actual clock, recording and preview settings before pausing it. Keep the client process priorities. Save their values and sources with each run. Check the engine ID throughout the measured phases so another engine cannot silently replace benchmark status. Current recorder and dashboard workers do not reproduce their systemd resource limits; state that limit in the report.
+
 Keep physical camera capture and decode active where possible. After capture, use repeatable synthetic scene content. Run the models before supplying controlled boxes and landmarks. Count the work that actually completes.
 
 Black or flat frames can skip the darkness checks and make compression too cheap. Use moving texture. Record its extra cost. Synthetic load measures compute cost; it does not measure recognition accuracy.
@@ -168,6 +212,8 @@ Black or flat frames can skip the darkness checks and make compression too cheap
 Use isolated identity, attendance and recording files. Do not write synthetic students into the pilot data or operate classroom hardware.
 
 Name every cost that is replaced, omitted or added. Local streaming does not measure Wi-Fi or Tailscale delivery. Local enrollment compute does not measure remote download or cloud subscriptions. Do not add isolated costs together and call that a complete device measurement.
+
+Synthetic lighting must not change real camera shutter or gain. Run the production exposure calculations, but simulate their device command responses. Keep physical capture and decode. State that actual exposure-command I/O is excluded.
 
 ### Scenario sequence
 
@@ -177,6 +223,7 @@ Start with 20 seconds of warmup. Then run each phase for 30 seconds:
 | --- | ---: | ---: | ---: | ---: |
 | Quiet | 0 | 0 | 0 | 1 |
 | Normal | 4 | 2 | 0 | 1 |
+| Enrollment only | 0 | 0 | 8 | 1 |
 | Enrollment | 4 | 2 | 8 | 1 |
 | Busy | 12 | 6 | 8 | 3 |
 | Overload | 30 | 20 | 12 | 3 |
@@ -203,6 +250,8 @@ Report:
 Show the timeline and phase results. An average alone hides stalls. GPU load is a device total; it does not prove an exact GPU percentage for each stage. Overlapping stage times cannot be added to get total device time.
 
 A report must identify missing work, unknown measurements and incomplete runs. It must not call a run complete because the process exited normally. A killed run keeps enough state for one recovery command.
+
+Check the recorder's selected free-space reserve before pausing the pilot. Read written frame rates from the saved timing index; the recorder's selected rate is a target. Refuse a new run when an earlier interrupted run still needs recovery. An enrollment request that finishes in a later phase does not prove that the earlier phase could sustain it.
 
 After a valid full-load baseline, test secondary settings through the same runner. Vary one useful setting at a time, then check the combined choice. Compare preview rate, size, JPEG quality, recording load and enrollment progress while the full pipeline runs. Choose limits from the measured tradeoff.
 
@@ -279,15 +328,50 @@ Do not split files just to match a drawing. Separate code only where it removes 
 
 Preserve the meaning of visible now, observed inside earlier, outside-only observation, confirmed crossing, manual identity and unknown coverage. A Passage event does not identify a student. A face observation does not prove an earlier arrival. Old recordings with missing facts remain unknown; today's config must not fill those gaps.
 
-## Remaining order of work
+## Next work
 
-1. Fix the benchmark coverage gaps and confirm pilot recovery.
-2. Save a repeatable Jetson baseline with useful completed work and time graphs.
-3. Compare secondary settings under that full load. Choose changes from evidence.
-4. Combine old benchmark commands and remove code and tests that the new runner replaces.
-5. Finish recording and attendance simplification, data paths and owner notes.
-6. Check integrated code and deployed files. Restore intended services. Commit and push the completed changes.
-7. Remove temporary code and output. Retire this plan only when its remaining work is complete.
+### 1. Complete benchmark evidence and address the measured limits
+
+- [ ] Separate camera work, tracing/generator overhead and secondary work using the saved stage spans and process costs. Investigate why normal scenes are below 30 processed FPS while capture remains near 30.
+- [ ] Check enrollment progress with live faces. Keep waiting cameras first. Do not force extra work in the benchmark, hide unfinished requests or loosen the report just to get a passing result.
+- [ ] Reproduce relevant client systemd resource settings, or retain the explicit limitation until evidence shows which settings matter.
+- [ ] Repeat the fixed scenario and retain source/model/config records. Check completed work, freshness, recording, preview and service restoration. Select a baseline only when its workload and limits are honest and repeatable.
+
+Start in `jetson/benchmark/run.py`, `report.py` and the saved run. Read `pipeline/pipeline.md` before changing `engine.py`, `gpu_queue.py` or a stage. The benchmark must use production code. A runtime problem is not a reason to copy its loop into the benchmark.
+
+### 2. Choose secondary rates from evidence
+
+- [ ] Run full-pipeline trials for one to three viewers, preview rate, size and JPEG quality. Save delivered rate/gaps, bytes, CPU/GPU load and camera freshness.
+- [ ] Measure recording and enrollment tradeoffs in that same workload. Secondary work may reduce its frame rate; it must remain useful.
+- [ ] Select useful settings in the production config. Remove unnecessary device override chains after accounting for their effective values and consumers.
+
+Use the existing runner and report reader. Add a small setting-trial command only if it removes repeated work. Do not create another benchmark engine or a planner that adds isolated costs.
+
+### 3. Remove the old benchmark machinery
+
+- [ ] Inventory useful work still provided by `jetson/benchmark/recorded.py`, `stages.py`, their profiles, tests and `dev.ps1` commands.
+- [ ] Preserve distinct recorded-input or model diagnosis needs through existing owners. Remove duplicate inference loops, the summed-cost planner, fixed-default checks and replaced public commands.
+- [ ] Keep a few useful behavior checks for measurement honesty, recovery and shared interfaces. Do not retain tests just because the old files had them.
+
+Finish after the replacement preserves useful work. Remove retired active code; Git keeps its history. Do not create a legacy or archive folder.
+
+### 4. Finish recording, attendance and data ownership
+
+- [ ] Reuse one parsed timing index for lookup. Start in `pipeline/production/recording/timing.py` and its callers; retain exact source-time/frame behavior.
+- [ ] Put attendance evidence rules and footage resolution behind one attendance query owner. Start in `ui/dashboard/server/server.py` and `pipeline/production/attendance/store.py`.
+- [ ] Reproduce the manual-correction/finalization race before choosing a change. If confirmed, keep one durable correction in the journal and apply it at read time. Audit existing conflicts first.
+- [ ] Make Python, SQLite and browser site-day behavior agree, including a client in another timezone.
+- [ ] Move the recording archive and remaining root data/output with all readers, writers, saved references and deployment exclusions. Verify labels and protected data after the move.
+- [ ] Simplify changed-owner tests and update short notes. Keep dashboard behavior and attendance meaning.
+
+This is substantial implementation work. Read **Recording and attendance work** above for agreed decisions. Do not add a metadata service, another database, another config chain or copied correction files.
+
+### 5. Finish the integrated overhaul
+
+- [ ] Review remaining owner notes and obsolete commands/settings. Keep each decision with one owner.
+- [ ] Run relevant integration checks and a final deployment/file check. Restore intended services and remove only your temporary work.
+- [ ] Commit and push coherent results. Update this file after each completed work item.
+- [ ] Remove this plan only when remaining work is complete and current decisions are in their owners.
 
 Keep Python unless profiling shows a clear benefit from C++ or Rust. Compare the total runtime benefit with build and interface cost. Do not choose a language change from guesswork.
 

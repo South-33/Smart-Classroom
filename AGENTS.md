@@ -21,6 +21,7 @@ This is the project's AGENTS.md
 | Cameras or exposure | [pipeline/production/cameras/cameras.md](pipeline/production/cameras/cameras.md) |
 | Jetson deployment, operations or recovery | [jetson/jetson.md](jetson/jetson.md) |
 | Classroom devices or automation | [classroom/classroom.md](classroom/classroom.md) |
+| Dashboard UI, API or streaming | [ui/dashboard/dashboard.md](ui/dashboard/dashboard.md) |
 
 Read both owners when work crosses domains. Update the owner when a decision changes; retain receipts only for reusable measurements needed to compare or reproduce a result. One-off checks belong in Git history; current inventories belong in status/audit commands. Keep `README.md` public-facing and this file limited to actionable working memory.
 
