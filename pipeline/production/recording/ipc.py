@@ -4,13 +4,14 @@ import json
 import mmap
 import os
 import struct
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
 import numpy as np
+
+from pipeline.production.ipc_paths import default_ipc_dir
 
 
 MAGIC = b"SCRI"
@@ -44,10 +45,7 @@ _HEADER = struct.Struct("<4sHHQIIIIIIQQQI")
 
 
 def default_recording_ipc_dir() -> Path:
-    shm = Path("/dev/shm")
-    if shm.is_dir() and os.access(shm, os.W_OK):
-        return shm / "smartcampus"
-    return Path(tempfile.gettempdir()) / "smartcampus-ipc"
+    return default_ipc_dir()
 
 
 @dataclass(frozen=True)

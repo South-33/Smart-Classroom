@@ -7,10 +7,11 @@ import os
 from pathlib import Path
 import signal
 import sys
-import tempfile
 import threading
 import time
 from typing import Any
+
+from pipeline.production.ipc_paths import default_ipc_dir
 
 
 TELEMETRY_SCHEMA_VERSION = 1
@@ -22,10 +23,7 @@ DEFAULT_BACKUP_COUNT = 8
 
 
 def default_status_path() -> Path:
-    shared_memory = Path("/dev/shm")
-    if shared_memory.is_dir():
-        return shared_memory / "pipeline" / "production" / "status.json"
-    return Path(tempfile.gettempdir()) / "smartcampus-ipc" / "status.json"
+    return default_ipc_dir() / "status.json"
 
 
 def default_output_path() -> Path:

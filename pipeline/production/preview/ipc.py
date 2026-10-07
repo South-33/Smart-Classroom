@@ -4,13 +4,14 @@ import json
 import mmap
 import os
 import struct
-import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from pipeline.production.ipc_paths import default_ipc_dir
 
 
 MAGIC = b"SCPI"
@@ -51,13 +52,6 @@ def _previous_published_at_ns(path: Path) -> int:
     ):
         return 0
     return published_at_ns
-
-
-def default_ipc_dir() -> Path:
-    shm = Path("/dev/shm")
-    if shm.is_dir() and os.access(shm, os.W_OK):
-        return shm / "smartcampus"
-    return Path(tempfile.gettempdir()) / "smartcampus-ipc"
 
 
 @dataclass(frozen=True)
