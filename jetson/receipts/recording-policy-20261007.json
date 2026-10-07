@@ -1,0 +1,89 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Remove the second recording policy source while preserving the live selection",
+  "commit": "cc2717f",
+  "behavior_unchanged": true,
+  "audit_counters_unchanged": true,
+  "audit_active": false,
+  "retired_environment_not_loaded": true,
+  "launcher_uses_no_recorder_env": true,
+  "settings": {
+    "root": "/home/jetsonnum/SmartCampus2/pipeline/production/recording/data",
+    "background_fps": 2.0,
+    "event_fps": 15.0,
+    "degraded_event_fps": 5.0,
+    "background_chunk_seconds": 30.0,
+    "pre_roll_chunks": 2,
+    "event_chunk_seconds": 60.0,
+    "event_post_roll_seconds": 10.0,
+    "validation_audit_interval_seconds": 0.0,
+    "validation_audit_duration_seconds": 300.0,
+    "validation_audit_jitter_seconds": 0.0,
+    "validation_audit_min_retention_seconds": 604800,
+    "validation_audit_require_passage_input_usable": true,
+    "validation_audit_output_width": 480,
+    "validation_audit_output_height": 270,
+    "validation_audit_local_utc_offset_minutes": 420,
+    "validation_audit_weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "validation_audit_local_windows": [
+      "08:00-11:00",
+      "14:00-17:00"
+    ],
+    "status_poll_seconds": 0.25,
+    "retention_check_seconds": 1800.0,
+    "health_suspend_seconds": 30.0,
+    "temperature_degrade_c": 65.0,
+    "temperature_suspend_c": 70.0,
+    "recording_reserve_bytes": 25769803776,
+    "enabled": true,
+    "origins": {
+      "validation_audit_require_passage_input_usable": "config",
+      "validation_audit_output_height": "config",
+      "validation_audit_weekdays": "config",
+      "temperature_suspend_c": "default",
+      "enabled": "default",
+      "validation_audit_min_retention_seconds": "default",
+      "degraded_event_fps": "config",
+      "recording_reserve_bytes": "config",
+      "validation_audit_interval_seconds": "config",
+      "temperature_degrade_c": "default",
+      "status_poll_seconds": "default",
+      "root": "default",
+      "health_suspend_seconds": "default",
+      "validation_audit_jitter_seconds": "config",
+      "background_chunk_seconds": "config",
+      "background_fps": "config",
+      "validation_audit_local_utc_offset_minutes": "config",
+      "retention_check_seconds": "default",
+      "event_fps": "config",
+      "event_post_roll_seconds": "config",
+      "validation_audit_duration_seconds": "config",
+      "validation_audit_output_width": "config",
+      "pre_roll_chunks": "config",
+      "event_chunk_seconds": "config",
+      "validation_audit_local_windows": "config"
+    }
+  },
+  "saved_schedule_sha256": "944991a5ee9663adae896d429888b8904bfe3e842c867d94d3930ea864c3d088",
+  "retired_commands": [
+    "recorder-audit-policy",
+    "recorder-audit-from-policy"
+  ],
+  "local_checks": {
+    "recording_and_benchmark_tests": 164,
+    "powershell_parse": "passed"
+  },
+  "limits": [
+    "Research collection remains paused. Starting it needs a declared policy bound to selected settings and current collector source.",
+    "The default whole workload passed with complete work and restored services."
+  ],
+  "whole_workload_receipt": "jetson/receipts/benchmark-shared-policy-20261007.json",
+  "retired_recorder_env_removed": true,
+  "old_recorder_env_sha256": "a30359d18f4ed8460bd5d1ee30d133ca33e4ebf7dde31dc838ddbf04ea1b543d"
+}

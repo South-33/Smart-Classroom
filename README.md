@@ -12,7 +12,7 @@ Outside camera ---/
 
 ## What it does
 
-- Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
+- Captures two 1080p camera streams at 30 FPS. Processing targets 30 FPS per camera; loaded performance remains below that target.
 - Uses TrackTrack for ordinary same-camera physical continuity, tuned to prefer a brief missing observation over rebinding an established ID to the wrong body.
 - Runs Passage from the existing TrackTrack + pose stack without identity features or a second perception system.
 - Runs YOLO26n, TrackTrack, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.

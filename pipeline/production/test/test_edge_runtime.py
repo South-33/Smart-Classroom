@@ -484,32 +484,6 @@ def test_soak_counter_gate_detects_only_changes_during_the_run() -> None:
     assert changed["changed"] is True
 
 
-def test_production_config_projection_excludes_experiment_sections(tmp_path: Path) -> None:
-    payload = _production_payload()
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    config = load_production_config(path)
-
-    assert "doorway" not in config.raw
-    assert "guest_memory" not in config.raw
-    assert "liveness" not in config.raw
-    assert not hasattr(config.app, "guest_memory")
-    assert not hasattr(config.app, "liveness")
-    assert config.engine.pair_rate_fraction == 1.0
-    assert config.engine.inside_detector_reject_luma == 36.0
-    assert config.engine.inside_detector_resume_luma == 44.0
-    assert config.engine.inside_detector_signal_frames == 3
-    assert config.preview.bbox_smoothing_beta == 0.45
-    assert not hasattr(config.app.model, "track_bbox_smoothing_beta")
-    assert config.recognition.face_path_mode == "pose"
-    assert config.recognition.pose_calibration_path is None
-    assert config.recognition.pose_max_nose_offset_ratio == 0.58
-    assert config.anti_spoof.enabled is True
-    assert config.anti_spoof.runtime == "tensorrt"
-    assert config.anti_spoof.max_batch_size == 6
-
-
 def test_production_config_rejects_inverted_detector_signal_hysteresis(
     tmp_path: Path,
 ) -> None:

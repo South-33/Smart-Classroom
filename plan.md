@@ -2,7 +2,7 @@
 
 Updated 2026-10-07. This is our one working plan. Continue it until the overhaul is complete. Then keep current decisions in the owner documents and remove this file.
 
-Rough progress: **80%**. Most folder, tool and saved-data work is complete. The fixed benchmark now has a complete repeat. Loaded 30-FPS tuning, secondary-setting trials and final cleanup remain. This is an engineering estimate, not a test score.
+Rough progress: **82%**. Most folder, tool and saved-data work is complete. The fixed benchmark now has a complete repeat. Loaded 30-FPS tuning, secondary-setting trials and final cleanup remain. This is an engineering estimate, not a test score.
 
 ## Start here
 
@@ -23,7 +23,7 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - `fixed-scenario-reference03` and `fixed-scenario-repeat01` both completed the default scenario. Each completed 96/96 enrollment images, had no recording or trace drops, stopped both clients cleanly and restored all five services. Actual Passage inference counts advanced in every phase.
 - Both runs used the same production, model, config, scenario and installed client settings. Only `jetson/benchmark/report.py` changed between their source records. This postprocessing change separated physical capture from prepared frames. Read both runs with the current reader; do not treat the first run's old summary label as physical capture.
 - The largest phase mean processed-rate difference was 2.01%. This pair is now the engineering reference for this declared workload. It is not a confidence interval or proof of loaded 30 FPS. See `jetson/receipts/benchmark-repeat-20261007.json` and `benchmark-fixed-scenario-20261007.json`.
-- Mean processed FPS per camera: about 29 quiet, 17.7â€“17.9 normal, 10.8â€“11.1 busy and 5.7 overload. Physical cameras deliver about 30 FPS. The loaded target remains unmet. GPU load falls as crowded-scene CPU work grows.
+- Mean processed FPS per camera: about 29 quiet, 17.7ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ17.9 normal, 10.8ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ11.1 busy and 5.7 overload. Physical cameras deliver about 30 FPS. The loaded target remains unmet. GPU load falls as crowded-scene CPU work grows.
 - Complete laptop copies of both runs passed SHA-256 checks: 63 files each. Their synthetic device videos were removed only after verification. Closed device traces were gzip-compressed with decompressed SHA-256 checks: 58 files reclaimed about 835 MB. Reports can read plain or compressed traces. Device summaries and recovery state remain plain files; complete videos remain on the laptop.
 - Unused historical model alternatives were preserved on the laptop at `pipeline/production/output/human_stack/models`: all 71 files passed SHA-256. Removing only their unused device model/archive copies reclaimed about 341 MB. Selected production models are untouched. Device receipt: `jetson/deploy/output/retired-model-offload-20261007.json`.
 - Latest health passed after the repeat: all five services active, zero automatic restarts, about 30 quiet processed FPS per camera, fresh recorder and telemetry. Inside vision is unavailable due to low light. Do not describe unavailable vision as an empty room.
@@ -34,9 +34,9 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - `viewer-delivery-check` verified per-viewer frame counts, FPS, bytes, phase-boundary gaps and source age using the existing trace. It completed every required task with 60/60 enrollment images, 670 recorded pairs, zero trace/recording drops and clean restored clients. All 51 laptop files passed SHA-256; synthetic device videos were removed after verification and traces are compressed. See `jetson/receipts/benchmark-viewer-delivery-20261007.json`. It used 20-second phases and 10-second warmup, so it is a diagnostic, not the fixed reference.
 - Preview rate and JPEG quality now join size in the local production config. Server startup and benchmark clients use the same reader. Selected values stay at the device's existing 30 FPS / JPEG 72. Two old CLI flags and two device preview variables are removed; installation clears only those retired keys. Full local verification, deployment and the live API check passed. `preview-policy-check` used 20-second phases: all 60 enrollment images completed, but the busy request crossed into overload. Coverage correctly fails that phase; this is not a complete capacity run. Every required viewer delivered frames and all services were restored. All 45 laptop files passed SHA-256; 10 synthetic device videos were removed after verification and closed traces were compressed. See `jetson/receipts/benchmark-preview-policy-20261007.json`. Use the default 30-second phases for the next complete check.
 
-- Recording policy consolidation is implemented locally. All 26 behavior values match the live recorder, including its nine old audit overrides and paused interval. Startup and the benchmark now read only the production config; two unused audit mutation commands are removed (about 500 lines). Research schedules, counters and saved contracts remain. All 164 recording/benchmark checks passed. Live migration is pending.
+- Recording policy consolidation is implemented locally. All 26 behavior values match the live recorder, including its nine old audit overrides and paused interval. Startup and the benchmark now read only the production config; two unused audit mutation commands are removed (about 500 lines). Research schedules, counters and saved contracts remain. All 164 recording/benchmark checks passed. Deployment passed at `cc2717f`: 512/512 files. The running recorder preserves every behavior value and saved audit counter; its process and launcher load no retired environment; the unused file is removed. See `jetson/receipts/recording-policy-20261007.json`. The default whole-workload check passed: `shared-policy-check`, 96/96 enrollment images, 952 recording pairs, no drops, every viewer and Passage phase completed, clean clients and restored services. All 63 laptop files passed SHA-256; synthetic device videos were removed and traces/sidecars compressed. See `jetson/receipts/benchmark-shared-policy-20261007.json`.
 
-**Next action:** commit recording policy consolidation, deploy it, verify the live policy is unchanged and the retired environment is not loaded. Run the default 30-second workload to check both consolidated readers together. Then use CPU/stage evidence for loaded-throughput tuning and secondary-setting trials. Keep the incomplete short check as evidence; do not change the fixed scenario to conceal it.
+**Next action:** finish the owner-local face-geometry trial in `pipeline/production/recognition/experiment/face-geometry`. It removes redundant point copies/normalization; 2,400 exact-output comparisons passed on Jetson and isolated geometry CPU cost fell from about 0.252 to 0.210 ms/call. Production is unchanged. Use `shared-policy-check` as the current-policy reference for a complete candidate workload before accepting code. Preserve enough disk space above the 24-GiB reserve first; verified laptop raw copies may replace duplicate synthetic device evidence, never real recordings. Then run secondary-setting trials and finish owner cleanup.
 
 ## Worker and manager review
 
@@ -48,7 +48,7 @@ A worker needs a useful action, clear inputs and trustworthy results. A manager 
 | Try an idea safely | An owner-local trial using production calls and existing inputs | Pose trial integrated and removed; use the same rule for the next trial |
 | Measure the whole device | One runner calls production and real clients | Fixed repeat and per-viewer delivery check complete |
 | Explain a comparison | Saved settings, hashes, actual work and time graphs | Comparison now names changed source/model files |
-| Change preview or recording behavior once | One selected policy shared by startup and benchmark | Preview reader verified live; recording reader consolidated locally, migration next |
+| Change preview or recording behavior once | One selected policy shared by startup and benchmark | Both readers verified live and complete workload passed |
 | Find recording or attendance evidence | One timing reader and one attendance owner | Complete; preserve unknown/missing evidence |
 | Work in one area | Code, tests, data, generated files and notes with that owner | Main moves complete; review remaining commands and notes |
 | Finish or hand off work | Useful commit, cleanup and this current plan | Update after each useful result |
@@ -77,14 +77,14 @@ Profiling adds work. Nested CPU spans and overlapping stage times cannot be adde
 - [ ] Run the whole pipeline with one to three viewers. Vary preview rate, size and JPEG quality one useful setting at a time, then check the combined choice.
 - [ ] Measure recording and enrollment tradeoffs with that same workload. Secondary work can reduce its rate, but must remain useful.
 - [x] Deploy and verify the shared preview policy. Startup and benchmark read rate, JPEG quality and size from production config. Live API and installed launcher checks passed; prior selected values are preserved.
-- [ ] Deploy and verify consolidated recording policy. All nine old device audit values are now selected in config and all 26 behavior values match the running recorder. The old environment reader and its two unused mutation commands are removed locally. Verify the installed launcher, live settings, persisted schedule and whole workload before closing this step. Research collection still needs declared settings/source provenance; ordinary deployment does not.
+- [x] Deploy and verify consolidated recording policy. All nine old device audit values are now selected in config and all 26 behavior values match the running recorder. The old environment reader and its two unused mutation commands are removed. Installed launcher, live settings and saved audit counters passed verification at `cc2717f`; the default whole workload passed with complete work and restored services. Research collection still needs declared settings/source provenance; ordinary deployment does not.
 
 Use the existing run/report/compare commands. Add a setting-trial command only if it removes repeated work. Do not build another benchmark engine, generic plugin system or planner that sums isolated costs.
 
 ### 3. Finish owner cleanup and integrated checks
 
 - [ ] Review remaining owner notes, commands, settings and tests. Remove unused callers and repeated defaults. Keep each decision with one owner.
-- [ ] Keep tests that catch useful failures. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.
+- [ ] Keep tests that catch useful failures. The old default-value/retired-field config test is removed; 102 runtime/entrypoint checks passed with one existing skip. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.
 - [ ] Run checks relevant to the final changes. Run broad integration checks when shared interfaces or packaging change.
 - [ ] Complete final deployment, compare actual deployed files, check live health and restore intended services.
 - [ ] Commit and push useful results. Remove the plan only after all remaining work is complete and current decisions live with their owners.
@@ -171,7 +171,7 @@ The recorder's free-space reserve stays at 24 GiB. Check space before pausing. A
 .\dev.ps1 test <changed-owner-tests> -q
 ```
 
-Runs use deployed files. Sync changes first. Generated runs are ignored and do not arrive through Git. Laptop copies contain complete videos; device copies now retain compressed traces and summaries. Check availability before comparing. Short runs check the runner; they are not a capacity baseline.
+Runs use deployed files. Sync changes first. Generated runs are ignored and do not arrive through Git. Laptop copies contain complete videos and raw traces. Older reference/diagnostic device traces were offloaded after decompressed and laptop hashes matched; their device summaries remain. `shared-policy-check` still retains compressed device traces/sidecars. Check availability before comparing. Short runs check the runner; they are not a capacity baseline.
 
 ## Recording, attendance, documents and checks
 
