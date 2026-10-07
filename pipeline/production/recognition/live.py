@@ -98,6 +98,7 @@ class RecognitionSnapshot:
     association_margin: float | None = None
     association_reciprocal: bool | None = None
     association_ambiguous: bool = False
+    current_pose_face_bbox: tuple[int, int, int, int] | None = None
     face_work_status: str = "needs_crop"
     pad_frame_index: int | None = None
 
@@ -197,6 +198,9 @@ class PreparedRecognition:
     face_path_metrics: dict[str, float] = field(default_factory=dict)
     match_ms: float = 0.0
     face_attempts: int = 0
+    current_pose_face_bboxes: dict[int, tuple[int, int, int, int]] = field(
+        default_factory=dict
+    )
 
 
 def _area(box: tuple[int, int, int, int]) -> int:
@@ -480,6 +484,7 @@ class RecognitionPipeline:
             "pose_candidates": 0.0,
             "anti_spoof_prepare_ms": 0.0,
         }
+        current_pose_face_bboxes: dict[int, tuple[int, int, int, int]] = {}
 
         def record_face_path_call() -> None:
             selected_path = str(
@@ -559,6 +564,7 @@ class RecognitionPipeline:
                     continue
                 state.last_face_rejection = None
                 face_path_metrics["pose_candidates"] += 1.0
+                current_pose_face_bboxes[track.track_id] = opportunity.bbox
                 anti_spoof_crop = None
                 anti_spoof_priority = 0.0
                 if self.anti_spoof_policy.enabled:
@@ -618,6 +624,7 @@ class RecognitionPipeline:
                 quality_ms=0.0,
                 face_path_metrics=face_path_metrics,
                 face_attempts=0,
+                current_pose_face_bboxes=current_pose_face_bboxes,
             )
 
         ordered_tracks = list(tracks)
@@ -1120,6 +1127,7 @@ class RecognitionPipeline:
             association_margin=track.association_margin,
             association_reciprocal=track.association_reciprocal,
             association_ambiguous=track_association_is_ambiguous(track, minimum_margin=0.0),
+            current_pose_face_bbox=prepared.current_pose_face_bboxes.get(track.track_id),
         )
 
     def close(self) -> None:

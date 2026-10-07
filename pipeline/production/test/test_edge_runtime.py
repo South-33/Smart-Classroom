@@ -126,6 +126,41 @@ def test_inside_exposure_refreshes_metering_face_from_current_pose(monkeypatch) 
     assert refreshed[0].metering_face_bbox == (70, 35, 130, 105)
 
 
+def test_inside_exposure_reuses_current_recognition_pose_face(monkeypatch) -> None:
+    frame = np.zeros((200, 300, 3), dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(40, 20, 180, 190),
+        pose_keypoints=((80.0, 60.0, 0.9),),
+        pose_direction="FRONT",
+        metering_face_bbox=(20, 20, 40, 40),
+        current_pose_face_bbox=(70, 35, 130, 105),
+    )
+    stream = SimpleNamespace(
+        profile=SimpleNamespace(role="inside_cam"),
+        recognition_face_embedder=SimpleNamespace(
+            calibration=SimpleNamespace(for_stream=lambda _index: object()),
+            face_config=object(),
+            stream_index=0,
+        ),
+    )
+
+    def unexpected_geometry(*_args, **_kwargs):
+        raise AssertionError("current recognition geometry must be reused")
+
+    monkeypatch.setattr(
+        "pipeline.production.engine.pose_face_geometry",
+        unexpected_geometry,
+    )
+    monkeypatch.setattr(
+        "pipeline.production.engine.replace",
+        lambda item, **changes: SimpleNamespace(**(vars(item) | changes)),
+    )
+
+    refreshed = _refresh_pose_metering_faces(stream, frame, [snapshot])
+
+    assert refreshed[0].metering_face_bbox == (70, 35, 130, 105)
+
+
 def test_exposure_resyncs_once_per_capture_state() -> None:
     synced: list[None] = []
     stream = SimpleNamespace(

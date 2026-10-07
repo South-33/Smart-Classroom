@@ -187,6 +187,17 @@ def _refresh_pose_metering_faces(
         ):
             refreshed.append(snapshot)
             continue
+        current_pose_face_bbox = getattr(snapshot, "current_pose_face_bbox", None)
+        if current_pose_face_bbox is not None:
+            refreshed.append(
+                replace(
+                    snapshot,
+                    metering_face_bbox=tuple(
+                        int(value) for value in current_pose_face_bbox
+                    ),
+                )
+            )
+            continue
         geometry, _rejection = pose_face_geometry(
             snapshot,
             frame.shape,

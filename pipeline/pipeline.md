@@ -27,9 +27,9 @@ Target 30 FPS on each camera. Use the newest complete pair and bounded queues. D
 
 ## Cameras and exposure
 
-- **Current:** two physical cameras capture and decode outside the inference thread. Inside darkness checks run before resize and inference. Exposure uses each camera's own metering, shutter/gain bounds and settling rules. See [Cameras](production/cameras/cameras.md).
+- **Current:** two physical cameras capture and decode outside the inference thread. Inside darkness checks run before resize and inference. Exposure uses each camera's own metering, shutter/gain bounds and settling rules. When recognition has already solved the current Camera A pose face, exposure reuses that bbox; skipped recognition work keeps the existing exposure-side geometry fallback. See [Cameras](production/cameras/cameras.md).
 - **Why:** fresh frames matter more than a growing backlog. Very dark inside pixels do not give usable person evidence. Unavailable vision means unknown presence, not an empty room.
-- **Measured cost:** quiet live health checks have shown about 30.5 captured FPS per camera. This does not establish processed FPS under full load. Use the device benchmark for capture rate, decode load, frame age and exposure cost.
+- **Measured cost:** quiet live health checks have shown about 30.5 captured FPS per camera. This does not establish processed FPS under full load. The [pose-face reuse check](../jetson/receipts/benchmark-pose-reuse-20261007.json) reduced profiled pose-face geometry from 12 to 10 calls per tracking batch and inference-thread CPU from about 39.8 to 38.3 ms per tracking batch. Its short unprofiled run moved normal processed rate only from about 18.1 to 18.4 FPS per camera and is not an accepted capacity comparison because coverage was incomplete and source changed. Use the device benchmark for capture rate, decode load, frame age and exposure cost.
 - **Other attempts:** camera-specific tests and measurements stay in the camera document. Do not copy them here.
 - **Next:** keep capture and processed rates separate in every performance report.
 

@@ -1,0 +1,105 @@
+{
+  "date": "2026-10-07",
+  "scope": "Jetson normal-scene check after reusing same-frame pose face geometry for inside exposure, plus live client cgroup inspection",
+  "device": "pilot Jetson",
+  "change": {
+    "behavior": "When recognition already produced a usable pose-derived face bbox for the current frame, inside exposure reuses that bbox instead of solving the same pose face geometry again. Tracks without a current recognition bbox keep the existing exposure fallback.",
+    "public_payload_changed": false,
+    "exposure_policy_changed": false
+  },
+  "unprofiled_check": {
+    "reference": {
+      "path": "jetson/benchmark/output/overhead-check",
+      "normal_processed_fps": {
+        "A": 18.075,
+        "B": 18.111
+      }
+    },
+    "candidate": {
+      "path": "jetson/benchmark/output/pose-reuse-check",
+      "normal_processed_fps": {
+        "A": 18.363,
+        "B": 18.381
+      },
+      "normal_cpu_percent": 47.41,
+      "normal_gpu_percent": 37.96,
+      "services_restored": true,
+      "coverage_complete": false,
+      "missing_work": [
+        "enrollment: enrollment did not complete",
+        "busy: enrollment did not complete",
+        "overload: enrollment did not complete"
+      ],
+      "scenario_sha256": "f9d1a7a84b66f9ad71461ecf9cd963e2385e2e704938a357dbaac818a2cbf15e"
+    },
+    "comparison_limit": "The report comparison is not accepted as a capacity comparison because coverage is incomplete and the source digest changed. The small FPS increase is directional only."
+  },
+  "guarded_cpu_profile": {
+    "timer": "time.thread_time on ProductionEngine._run_inference",
+    "reference": {
+      "path": "jetson/benchmark/output/cpu-loop-file-check",
+      "normal_processed_fps": {
+        "A": 12.979,
+        "B": 13.017
+      },
+      "profile_total_cpu_seconds": 17.87,
+      "tracking_batches": 449,
+      "profile_cpu_ms_per_tracking_batch": 39.8,
+      "pose_face_geometry_calls": 5388,
+      "pose_face_geometry_calls_per_tracking_batch": 12.0,
+      "estimate_affine_partial_2d_calls": 2694,
+      "estimate_affine_calls_per_tracking_batch": 6.0,
+      "normalize_eye_nose_calls": 10776,
+      "normalize_eye_nose_calls_per_tracking_batch": 24.0,
+      "harvest_pose_face_calls": 3592,
+      "harvest_calls_per_tracking_batch": 8.0
+    },
+    "candidate": {
+      "path": "jetson/benchmark/output/pose-reuse-cpu-check",
+      "normal_processed_fps": {
+        "A": 13.334,
+        "B": 13.349
+      },
+      "profile_total_cpu_seconds": 17.554,
+      "tracking_batches": 458,
+      "profile_cpu_ms_per_tracking_batch": 38.328,
+      "pose_face_geometry_calls": 4580,
+      "pose_face_geometry_calls_per_tracking_batch": 10.0,
+      "estimate_affine_partial_2d_calls": 1832,
+      "estimate_affine_calls_per_tracking_batch": 4.0,
+      "normalize_eye_nose_calls": 8244,
+      "normalize_eye_nose_calls_per_tracking_batch": 18.0,
+      "harvest_pose_face_calls": 3664,
+      "harvest_calls_per_tracking_batch": 8.0,
+      "services_restored": true,
+      "coverage_complete": true,
+      "scenario_sha256": "fe3b1c8f2c8fc0bef2bc9354589e5296c1dfb9fb50e9164be32578130fdeea4f"
+    },
+    "interpretation": "The candidate kept eight recognition harvests per tracking batch while reducing pose-face geometry from 12 to 10 calls, affine solves from 6 to 4, and eye/nose normalization from 24 to 18. Profiled inference-thread CPU per tracking batch fell about 3.7%. The profiler adds cost and its FPS is not production throughput."
+  },
+  "client_cgroup_check": {
+    "live_recorder": {
+      "cpu_quota_per_second": "500ms",
+      "cpu_weight": 1,
+      "memory_max_bytes": 335544320,
+      "tasks_max": 32,
+      "nice": 19
+    },
+    "live_remote": {
+      "cpu_quota_per_second": "1s",
+      "cpu_weight": 2,
+      "memory_max_bytes": 268435456,
+      "nice": 15
+    },
+    "benchmark_peak_one_core_percent": {
+      "recorder_pid_215551": 18.79,
+      "remote_pid_215552": 39.22
+    },
+    "decision": "Keep the benchmark limitation explicit. The direct recorder and remote workers do not reproduce these cgroups, but neither approached its live CPU quota in this saved run. CPU weight can still affect contention, so do not claim exact systemd-equivalent client scheduling."
+  },
+  "storage_and_recovery": {
+    "pose_reuse_video_copy": "10 synthetic MP4 files copied to the laptop and verified against Jetson SHA-256 values before remote deletion",
+    "recording_reserve_bytes": 25769803776,
+    "services_after_profile": "health PASS; all five services active; no service restarts"
+  }
+}
