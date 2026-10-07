@@ -1,0 +1,528 @@
+{
+  "duration_seconds": 60.014,
+  "startup_grace_seconds": 20.0,
+  "sample_count": 12,
+  "missing_or_stale_status_samples": 0,
+  "non_running_status_samples": 0,
+  "missing_or_stale_status_samples_after_grace": 0,
+  "non_running_status_samples_after_grace": 0,
+  "service_pid_changes": {
+    "telemetry": 0,
+    "engine": 0,
+    "recorder": 0,
+    "remote": 0,
+    "terminal": 0
+  },
+  "service_pid_stable": {
+    "telemetry": true,
+    "engine": true,
+    "recorder": true,
+    "remote": true,
+    "terminal": true
+  },
+  "service_restart_counters": {
+    "telemetry": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "engine": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "recorder": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "remote": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "terminal": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    }
+  },
+  "camera_reader_restart_counters": {
+    "A": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "B": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    }
+  },
+  "camera_reconnect_counters": {
+    "A": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "B": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    }
+  },
+  "camera_connection_states": {
+    "A": [
+      "connected"
+    ],
+    "B": [
+      "connected"
+    ]
+  },
+  "ring_no_free_slot_counters": {
+    "A": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    },
+    "B": {
+      "start": 0,
+      "end": 0,
+      "minimum": 0,
+      "maximum": 0,
+      "changed": false
+    }
+  },
+  "optional_features": {
+    "passage_enabled_observed": true,
+    "passage_expectation": "enabled",
+    "passage_modes_observed": [
+      "retirement_residual"
+    ],
+    "passage_shadow_worker_required": true
+  },
+  "fps": {
+    "A": {
+      "min": 29.5,
+      "median": 30.0,
+      "max": 30.5,
+      "last": 30.0
+    },
+    "B": {
+      "min": 29.5,
+      "median": 30.0,
+      "max": 30.5,
+      "last": 30.0
+    }
+  },
+  "combined_fps": {
+    "min": 59.0,
+    "median": 60.0,
+    "max": 61.0,
+    "last": 60.0
+  },
+  "pair_rate": {
+    "min": 29.833,
+    "median": 29.933,
+    "max": 29.967,
+    "last": 29.833
+  },
+  "process_cpu_over_soak": {
+    "note": "Interval CPU use, 100% equals one core. Processes must exist at both endpoints; capture children are separate rows.",
+    "top_processes": [
+      {
+        "pid": 1917904,
+        "process": "python",
+        "cpu_percent_one_core": 51.77
+      },
+      {
+        "pid": 1917938,
+        "process": "python",
+        "cpu_percent_one_core": 43.06
+      },
+      {
+        "pid": 1917937,
+        "process": "python",
+        "cpu_percent_one_core": 24.61
+      },
+      {
+        "pid": 1662452,
+        "process": "python",
+        "cpu_percent_one_core": 16.8
+      },
+      {
+        "pid": 1139,
+        "process": "Xorg",
+        "cpu_percent_one_core": 13.99
+      },
+      {
+        "pid": 1326,
+        "process": "gnome-shell",
+        "cpu_percent_one_core": 4.63
+      },
+      {
+        "pid": 1912448,
+        "process": "kworker/u13:0-uvcvideo",
+        "cpu_percent_one_core": 1.77
+      },
+      {
+        "pid": 1917730,
+        "process": "kworker/u13:3-uvcvideo",
+        "cpu_percent_one_core": 1.73
+      },
+      {
+        "pid": 1899440,
+        "process": "kworker/u13:1-uvcvideo",
+        "cpu_percent_one_core": 1.65
+      },
+      {
+        "pid": 1909482,
+        "process": "kworker/u13:4-uvcvideo",
+        "cpu_percent_one_core": 1.52
+      },
+      {
+        "pid": 1914978,
+        "process": "kworker/u13:2-uvcvideo",
+        "cpu_percent_one_core": 1.43
+      },
+      {
+        "pid": 274,
+        "process": "irq/199-gk20a_s",
+        "cpu_percent_one_core": 1.17
+      },
+      {
+        "pid": 824,
+        "process": "nvgpu_channel_p",
+        "cpu_percent_one_core": 0.75
+      },
+      {
+        "pid": 1698597,
+        "process": "python",
+        "cpu_percent_one_core": 0.63
+      },
+      {
+        "pid": 1701779,
+        "process": "python",
+        "cpu_percent_one_core": 0.43
+      },
+      {
+        "pid": 1038,
+        "process": "systemd",
+        "cpu_percent_one_core": 0.38
+      },
+      {
+        "pid": 318,
+        "process": "systemd-udevd",
+        "cpu_percent_one_core": 0.22
+      },
+      {
+        "pid": 1914631,
+        "process": "kworker/0:2-events",
+        "cpu_percent_one_core": 0.2
+      },
+      {
+        "pid": 1918148,
+        "process": "python",
+        "cpu_percent_one_core": 0.18
+      },
+      {
+        "pid": 1141,
+        "process": "nvidia-modeset/",
+        "cpu_percent_one_core": 0.17
+      }
+    ],
+    "service_pids": {
+      "telemetry": 718454,
+      "engine": 1917904,
+      "recorder": 1698597,
+      "remote": 1701779,
+      "terminal": 1662452
+    }
+  },
+  "timing_windows_after_grace": {
+    "note": "Summaries of rolling 30-second percentiles, not pooled frame percentiles.",
+    "inference_input_samples": {
+      "A": {
+        "usable": 8,
+        "suppressed": 0
+      },
+      "B": {
+        "usable": 8,
+        "suppressed": 0
+      }
+    },
+    "scene_load_p50_30s": {
+      "detection_count": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "last": 0.0
+      },
+      "tracker_active_count": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "last": 0.0
+      },
+      "pose_fresh_count": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "last": 0.0
+      }
+    },
+    "camera_prepare_ms": {
+      "A": {
+        "p50_30s": {
+          "min": 4.355,
+          "median": 4.362,
+          "max": 4.376,
+          "last": 4.36
+        },
+        "p95_30s": {
+          "min": 5.629,
+          "median": 6.151,
+          "max": 6.464,
+          "last": 6.303
+        }
+      },
+      "B": {
+        "p50_30s": {
+          "min": 4.364,
+          "median": 4.371,
+          "max": 4.373,
+          "last": 4.364
+        },
+        "p95_30s": {
+          "min": 5.245,
+          "median": 5.481,
+          "max": 5.544,
+          "last": 5.245
+        }
+      }
+    },
+    "batch_total_ms": {
+      "p50_30s": {
+        "min": 10.473,
+        "median": 10.52,
+        "max": 10.651,
+        "last": 10.51
+      },
+      "p95_30s": {
+        "min": 15.015,
+        "median": 15.192,
+        "max": 15.376,
+        "last": 15.376
+      }
+    },
+    "passage_ms": {
+      "p50_30s": {
+        "min": 0.082,
+        "median": 0.083,
+        "max": 0.084,
+        "last": 0.083
+      },
+      "p95_30s": {
+        "min": 0.107,
+        "median": 0.111,
+        "max": 0.119,
+        "last": 0.119
+      }
+    },
+    "passage_shadow_worker": {
+      "sample_count": 8,
+      "states": [
+        "running"
+      ],
+      "errors": [],
+      "dropped_batches": {
+        "start": 0,
+        "end": 0,
+        "minimum": 0,
+        "maximum": 0,
+        "changed": false
+      },
+      "queue_depth": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "last": 0.0
+      },
+      "queue_capacity": {
+        "min": 8.0,
+        "median": 8.0,
+        "max": 8.0,
+        "last": 8.0
+      },
+      "submitted_batches": {
+        "start": 2987,
+        "end": 4047,
+        "minimum": 2987,
+        "maximum": 4047,
+        "changed": true
+      },
+      "processed_batches": {
+        "start": 2987,
+        "end": 4047,
+        "minimum": 2987,
+        "maximum": 4047,
+        "changed": true
+      },
+      "compute_ms": {
+        "p50_30s": {
+          "min": 0.24,
+          "median": 0.243,
+          "max": 0.245,
+          "last": 0.244
+        },
+        "p95_30s": {
+          "min": 0.332,
+          "median": 0.352,
+          "max": 0.37,
+          "last": 0.37
+        }
+      },
+      "lag_ms": {
+        "p50_30s": {
+          "min": 0.808,
+          "median": 0.814,
+          "max": 0.821,
+          "last": 0.817
+        },
+        "p95_30s": {
+          "min": 1.128,
+          "median": 1.189,
+          "max": 1.312,
+          "last": 1.312
+        }
+      }
+    }
+  },
+  "target_pair_fps": 30.0,
+  "max_unchanged_preview_samples": {
+    "A": 0,
+    "B": 0
+  },
+  "service_memory_mib": {
+    "telemetry": {
+      "min": 22.789,
+      "median": 22.793,
+      "max": 22.797,
+      "last": 22.797,
+      "growth_mib": 0.008
+    },
+    "engine": {
+      "min": 2575.836,
+      "median": 2575.887,
+      "max": 2576.086,
+      "last": 2575.887,
+      "growth_mib": -0.199
+    },
+    "recorder": {
+      "min": 235.098,
+      "median": 235.098,
+      "max": 235.344,
+      "last": 235.344,
+      "growth_mib": 0.246
+    },
+    "remote": {
+      "min": 95.367,
+      "median": 95.367,
+      "max": 95.371,
+      "last": 95.371,
+      "growth_mib": 0.004
+    },
+    "terminal": {
+      "min": 89.793,
+      "median": 89.797,
+      "max": 90.047,
+      "last": 89.797,
+      "growth_mib": 0.0
+    }
+  },
+  "service_memory_growth_limits_mib": {
+    "telemetry": 32.0,
+    "engine": 256.0,
+    "recorder": 64.0,
+    "remote": 96.0,
+    "terminal": 128.0
+  },
+  "available_memory_mib": {
+    "min": 2515.707,
+    "median": 2516.691,
+    "max": 2519.934,
+    "last": 2515.895
+  },
+  "stable_comparison": {
+    "initial_window_seconds": [
+      20.0,
+      32.0
+    ],
+    "final_window_seconds": [
+      48.0,
+      60.0
+    ],
+    "initial_combined_fps_median": 60.0,
+    "final_combined_fps_median": 60.5,
+    "final_pair_rate_median": 29.833,
+    "detector_timing_metric": "yolo_call_ms (legacy yolo_ms fallback)",
+    "initial_detector_call_p50_ms": 8.092,
+    "final_detector_call_p50_ms": 7.918,
+    "rss_growth_after_stabilization_mib": 0.0,
+    "max_temperature_c": 57.6,
+    "max_board_power_w": 10.758,
+    "oc3_start": 0,
+    "oc3_end": 0
+  },
+  "runtime_failure_logs": [],
+  "journal_query_error": null,
+  "gates": {
+    "all_service_pids_stable": true,
+    "no_service_restart_increment": true,
+    "status_healthy": true,
+    "both_cameras_progressing": true,
+    "no_camera_reader_restart_increment": true,
+    "no_camera_reconnect_increment": true,
+    "both_cameras_remained_connected": true,
+    "no_ring_exhaustion_increment": true,
+    "journal_query_succeeded": true,
+    "no_runtime_failure_log": true,
+    "no_oc3_increment": true,
+    "rss_growth_within_256_mib": true,
+    "all_service_memory_growth_bounded": true,
+    "detector_call_p50_within_15_percent": true,
+    "normalized_fps_at_least_90_percent": true,
+    "pair_rate_at_least_95_percent_of_target": true,
+    "paired_batching_at_least_99_percent": true,
+    "temperature_below_70c": true,
+    "board_power_at_most_25w": true,
+    "available_memory_at_least_512_mib": true,
+    "memory_pressure_normal": true,
+    "adaface_tensorrt_active": true,
+    "yolo_tensorrt_active": true,
+    "passage_state_matches_expectation": true,
+    "passage_timing_observed_when_required": true,
+    "passage_shadow_worker_healthy_when_required": true
+  },
+  "passed": true
+}

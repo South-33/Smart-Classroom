@@ -23,6 +23,8 @@ from pipeline.passage.training.runtime_tape import (
 from pipeline.passage.training.source_binding import sha256_file
 
 CAMERA_ROLES = {"A": "inside", "B": "outside"}
+_PASSAGE_ROOT = Path(__file__).resolve().parents[1]
+_REPLAY_OUTPUT_ROOT = _PASSAGE_ROOT / "review" / "output" / "replays"
 REPLAY_DETECTOR_SHAPE = (
     DEFAULT_TOPDOWN_POSE_INPUT[1],
     DEFAULT_TOPDOWN_POSE_INPUT[0],
@@ -693,7 +695,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        help="trace directory; with --session defaults to output/passage/replays/<session-id>",
+        help="trace directory; with --session defaults under pipeline/passage/review/output/replays",
     )
     args = parser.parse_args(argv)
     if args.session is not None:
@@ -703,7 +705,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         source_only_session_id = args.source_only_session_id or (
             None if args.ground_truth is not None else session_id
         )
-        output = args.output or Path("output/passage/replays") / session_id
+        output = args.output or _REPLAY_OUTPUT_ROOT / session_id
     else:
         if args.inside_video is None or args.outside_video is None:
             parser.error("use --session or provide both --inside-video and --outside-video")

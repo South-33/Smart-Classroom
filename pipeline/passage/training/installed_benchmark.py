@@ -25,6 +25,7 @@ from pipeline.passage.training.source_binding import sha256_file
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_BENCHMARK_OUTPUT_ROOT = _REPO_ROOT / "pipeline/passage/benchmark/output"
 _ALLOWED_SPLITS = {"development", "heldout", "diagnostic"}
 _CURRENT_REAL_MANIFEST = (
     _REPO_ROOT
@@ -672,7 +673,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--report",
         type=Path,
-        help="output report; defaults under output/passage",
+        help="output report; defaults under pipeline/passage/benchmark/output",
     )
     args = parser.parse_args(argv)
 
@@ -692,8 +693,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("benchmark scoring requires --scene-crossing-model; use --audit for provenance only")
     if args.report is None:
         args.report = (
-            _REPO_ROOT
-            / "output/passage"
+            _BENCHMARK_OUTPUT_ROOT
             / f"{selected_model.stem}-current-real-benchmark.json"
         )
     result = benchmark_installed_scene_crossing_suite(

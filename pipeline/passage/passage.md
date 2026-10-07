@@ -237,7 +237,9 @@ those inputs. Identity candidates and enrollment vectors remain excluded.
 
 Aggregate claims require candidate predictions hidden before truth, candidate-blind selection provenance and at least 10 FPS source footage. Lower-rate or uncertain-provenance cases remain useful diagnostics without aggregate metrics. Audit checks binding, not the visual correctness of a label. A reviewer's same-person grouping is truth evidence, never an extra runtime identity input.
 
-Keep current weights and useful synthetic mechanisms. Remove rejected outputs after recording their lesson; Git history owns retired results. Temporary probes belong under `output/passage/scratch/` and should be cleaned when finished.
+Keep current weights and useful synthetic mechanisms. Remove rejected outputs after recording their lesson; Git history owns retired results. Temporary probes belong under the changed owner's `output/tmp` directory and should be cleaned when finished.
+
+Generated Passage data stays with its owner. Training caches and synthetic source tapes live under `training/output`; benchmark reports, device results and retained legacy experiment evidence live under `benchmark/output`; canonical reviewed observations live under `review/data` and disposable review media under `review/output`. Historical receipts may name the old root-output paths because those strings are provenance, not active storage contracts.
 
 ## Pilot operation
 

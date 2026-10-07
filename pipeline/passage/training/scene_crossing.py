@@ -103,6 +103,7 @@ SUPERVISION_POLICIES = (
 DEFAULT_SUPERVISION_POLICY = SUPERVISION_PHYSICAL_TRUTH
 EXAMPLE_CACHE_SCHEMA_VERSION = 8
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_TRAINING_OUTPUT_ROOT = Path(__file__).resolve().parent / "output"
 _TRAIN_SOURCE_PATH = "pipeline/passage/training/train.py"
 _EXAMPLE_CACHE_SOURCE_PATHS = (
     "pipeline/passage/training/scenes/classroom/scene.json",
@@ -234,7 +235,7 @@ def _apply_source_fps_domain_randomization(
 
 def _example_cache_path(binding: Mapping[str, Any]) -> Path:
     key = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
-    return _REPO_ROOT / "output" / "passage" / "scene-crossing-datasets" / f"{key}.pt"
+    return _TRAINING_OUTPUT_ROOT / "scene-crossing-datasets" / f"{key}.pt"
 
 
 def _example_to_cache(example: SceneCrossingExample) -> dict[str, Any]:

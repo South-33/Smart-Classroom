@@ -12,7 +12,7 @@ Use it when you want Jetson evidence without changing the live pilot. Its output
 off-path benchmark evidence, not a live-service result.
 
 .EXAMPLE
-.\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model pipeline/passage/scene_crossing_p048_lived_in_goal_worlds.pt --scale 0.02
+.\dev.ps1 jetson passage-benchmark -Output pipeline/passage/benchmark/output/jetson/candidate.json --scene-crossing-model pipeline/passage/scene_crossing_p048_lived_in_goal_worlds.pt --scale 0.02
 #>
 param(
     [string]$Output,
@@ -33,7 +33,7 @@ if ($EvaluationArgs -contains "--report") {
 }
 if ($EvaluationArgs.Count -eq 1 -and $EvaluationArgs[0] -in @("help", "--help", "-h")) {
     Write-Host "Jetson off-path Passage benchmark"
-    Write-Host "  .\\dev.ps1 jetson passage-benchmark -Output output/passage/jetson/candidate.json --scene-crossing-model <model> [synthetic evaluator args]"
+    Write-Host "  .\\dev.ps1 jetson passage-benchmark -Output pipeline/passage/benchmark/output/jetson/candidate.json --scene-crossing-model <model> [synthetic evaluator args]"
     Write-Host "  Internally stages pipeline.passage.training.synthetic_runtime_evaluation; it is not a separate public Passage command."
     Write-Host "  Current source is staged under /tmp; live checkout and services are untouched."
     return
@@ -70,7 +70,7 @@ if (-not $modelRelative.StartsWith("pipeline/", [StringComparison]::OrdinalIgnor
 
 if (-not $Output) {
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-    $Output = "output/passage/jetson/current-runtime-$stamp.json"
+    $Output = "pipeline/passage/benchmark/output/jetson/current-runtime-$stamp.json"
 }
 $outputPath = if ([IO.Path]::IsPathRooted($Output)) {
     [IO.Path]::GetFullPath($Output)
@@ -94,7 +94,7 @@ $remoteArchive = "/tmp/smartcampus-passage-current-$id.tar.gz"
 $remoteStage = "/tmp/smartcampus-passage-current-$id"
 $remoteReport = "/tmp/smartcampus-passage-current-$id.json"
 $remoteTarget = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)"
-$preparedRelative = "output/passage/jetson/prepared-$id.json.gz"
+$preparedRelative = "pipeline/passage/benchmark/output/jetson/prepared-$id.json.gz"
 $preparedPath = Join-Path $repoRoot $preparedRelative
 
 try {
