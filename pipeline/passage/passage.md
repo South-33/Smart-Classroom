@@ -186,10 +186,10 @@ For a review/labeling request, follow this loop. Inventory and completion come f
 
 1. Check `.\dev.ps1 jetson passage-review status` once. Use the requested day, otherwise the oldest pending day. `inspect` lists ready cached footage; use it first.
 2. Keep `.\dev.ps1 jetson passage-review pull --date YYYY-MM-DD --count 6 --watch` running in a background terminal. It refills the buffer as saves retire packages, so reviewing does not wait for each download. It exits when the day is complete and the local buffer is empty; a full buffer waits for reviews.
-3. Open the returned MP4 directly, even if the viewing tool presents sampled frames. Watch, resolve unclear crossings, then save ready sessions together using the example below.
+3. Use the returned video, image pages, or both. Video shows motion; images help compare exact frames and close details. Resolve unclear crossings, then save ready sessions together using the example below.
 4. Finish one day at a time, commit/push completed labels to `main`, and report coverage. Continue only within the requested scope; stop the background pull when finished.
 
-Pull produces one video per recording, joining retained windows in a single encode. Video is the usual starting point; agents may mix it with `inspect --session ID --format image` for comparison, close inspection or image-only tools. Images are separate chronological paired frames, 12 per page; open them in order and follow the returned next-page command.
+One package owns each review's source frames, media and saved labels. Pull and inspect return the same instructions for video and images; they are views of one task. The video packet includes the image command, and image pages include the video path. Pull joins retained windows in one encode. `inspect --session ID --format image` returns chronological paired frames, 12 per page; open them in order and follow the returned next-page command. Switching views does not create another label set or require another download.
 
 Use `refine --session ID --start S --end E --inspection-fps 8` to replay an unclear section. S/E are player seconds in the chosen media; `--media` selects another clip/refinement. Video and image inspection accept density `1|4|8`, excerpts and normalized `--crop X Y WIDTH HEIGHT` zoom. Four source frames/sec is the default for a 1 FPS video consumer, not a measured accuracy optimum; slowdown cannot recover missing source frames. Run `passage-review --help` for command options.
 

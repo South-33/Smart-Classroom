@@ -21,6 +21,7 @@ from pipeline.passage.review.package import (
     package_inventory,
     prepare_review_video,
     refine_review_video,
+    review_item,
     retire_package,
     stage_agent_workspace,
 )
@@ -737,10 +738,13 @@ def test_image_pages_preserve_source_clock_and_final_frame(tmp_path: Path, sourc
     }))
     directory = tmp_path / "package"
     package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
+    task = review_item(directory)
     offset, images = 0, []
     while True:
         page = inspect_images(directory, offset=offset, frames=12)
         assert page["media"] == package["video"]["path"]
+        assert page["video"] == task["video"]
+        assert page["label_hint"] == task["label_hint"]
         assert len(page["images"]) <= 12
         images.extend(page["images"])
         mapped = map_saved_session(directory, {"media": page["media"], "decisions": [{

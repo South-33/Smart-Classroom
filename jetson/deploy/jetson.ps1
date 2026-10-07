@@ -171,25 +171,7 @@ function Invoke-LocalPassageVideoCache {
 
 function Get-PassageReviewItem {
     param([string]$PackagePath)
-    $directory = Split-Path -Parent $PackagePath
-    $package = Get-Content -LiteralPath $PackagePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $clips = @($package.clips | ForEach-Object {
-        $bounds = @{ start_frame = $_.source_start_frame; end_frame = $_.source_end_frame }
-        @{ media = $_.path; video = Join-Path $directory $_.path;
-           duration_seconds = $_.duration_seconds; bounds = $bounds }
-    })
-    return [pscustomobject]@{
-        session_id = $package.session_id
-        media_type = 'video'
-        session_dir = $directory
-        video = $clips[0].video
-        clips = $clips
-        watch_all_clips = $true
-        reviewed_media = @($clips | ForEach-Object { $_.media })
-        boundary_context_required = [bool]$package.review_contract.boundary_context_required
-        neighbor_sessions = @($package.neighbor_sessions)
-        label_hint = 'Watch the video; F is the original source-frame number. Optional tracks use {ref,start_frame,end_frame} for the portions belonging to that person. Save owns normalization. For images: inspect --session ID --format image.'
-    }
+    return (Invoke-LocalPassageVideoCache @("inspect", "--package", $PackagePath) | Out-String | ConvertFrom-Json)
 }
 
 function Invoke-LocalPassageReviewTool {

@@ -43,6 +43,16 @@ VIDEO_FILENAME = "review.mp4"
 PACKAGE_SCHEMA_VERSION = 14
 REFINEMENT_SCHEMA_VERSION = 2
 REVIEW_TIMEZONE = timezone(timedelta(hours=7))
+REVIEW_HINT = (
+    "Left is outside; right is inside. Use video for motion and images for exact-frame checks. "
+    "You can use both for the same review. Pixels decide crossing truth; metadata and model "
+    "predictions do not. F is the original source-frame number. Save crossings with direction "
+    "and integer start_frame/end_frame. Keep the media name. Optional tracks use "
+    "{ref,start_frame,end_frame} only for portions visibly belonging to that person. "
+    "Use refine or image zoom for unclear spans. Fetch neighboring footage or defer clipped "
+    "events. Mark a whole clip no_crossing only after inspecting every clip or image page. "
+    "Save handles time mapping and keeps labels before clearing disposable review media."
+)
 
 
 def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
@@ -1089,6 +1099,24 @@ def inspect_tracks(package_path: Path, *, media: str | None, start: float, end: 
             "note": "IDs are camera-local tracker fragments, not cross-camera identity. Pixels decide crossings; saved metadata describes the runtime input."}
 
 
+def review_item(package_path: Path) -> dict[str, Any]:
+    """One review task, with video and image views over the same source frames."""
+    package_file, package = _load_package(package_path)
+    clips = [{"media": clip["path"], "video": str(package_file.parent / clip["path"]),
+              "duration_seconds": clip["duration_seconds"],
+              "bounds": {"start_frame": clip.get("source_start_frame"),
+                         "end_frame": clip.get("source_end_frame")}}
+             for clip in package.get("clips") or [package["video"]]]
+    return {
+        "session_id": package["session_id"], "media_type": "video",
+        "session_dir": str(package_file.parent), "video": clips[0]["video"], "clips": clips,
+        "watch_all_clips": True, "reviewed_media": [clip["media"] for clip in clips],
+        "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
+        "neighbor_sessions": package.get("neighbor_sessions", []), "label_hint": REVIEW_HINT,
+        "image_command": f".\\dev.ps1 jetson passage-review inspect --session {package['session_id']} --format image",
+    }
+
+
 def inspect_images(
     package_path: Path, *, media: str | None = None, start: float = 0.0,
     end: float | None = None, inspection_fps: float = 4.0,
@@ -1162,9 +1190,10 @@ def inspect_images(
     if command and crop is not None:
         command += " --crop " + " ".join(f"{value:g}" for value in crop)
     return {"session_id": package["session_id"], "media_type": "image", "media": media,
+            "video": str(package_file.parent / media),
             "images": images, "bounds": bounds, "inspection_fps": inspection_fps,
             "offset": offset, "total_images": len(indices), "next": command,
-            "label_hint": "Open these images in order. F is the original source-frame number; optional tracks use {ref,start_frame,end_frame} for that person's portions. Keep media above. Whole-clip absence requires every page; metadata is not truth."}
+            "label_hint": REVIEW_HINT}
 
 
 def package_inventory(root: Path) -> dict[str, Any]:
@@ -1375,7 +1404,7 @@ def main() -> None:
     p.add_argument("--video-end", type=float)
     p.add_argument("--media")
 
-    p = sub.add_parser("inspect", help="view paired image pages or inspect saved observations")
+    p = sub.add_parser("inspect", help="Open one review task, view image pages or inspect saved observations")
     p.add_argument("--package", type=Path, required=True)
     p.add_argument("--media")
     p.add_argument("--format", choices=("image",))
@@ -1459,6 +1488,8 @@ def main() -> None:
             result = inspect_images(args.package, media=args.media, start=args.start or 0.0,
                                     end=args.end, inspection_fps=args.inspection_fps,
                                     offset=args.offset, frames=args.frames, crop=args.crop)
+        elif args.start is None and args.end is None and args.media is None:
+            result = review_item(args.package)
         else:
             if args.start is None or args.end is None:
                 parser.error("saved observation inspection needs --start and --end; image inspection uses --format image")

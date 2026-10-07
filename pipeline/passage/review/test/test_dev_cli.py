@@ -5,6 +5,7 @@ import base64
 import json
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -78,16 +79,23 @@ function Invoke-LocalPassageVideoCache {
 
 
 def test_review_pull_reuses_a_full_buffer_without_starting_downloads(tmp_path):
-    checkout = _review_checkout(tmp_path, r'''
-function Assert-JetsonReviewClockHealthy {}
-function powershell { throw 'UNEXPECTED_DOWNLOAD' }
-function Invoke-LocalPassageVideoCache { return 'Watch and save inline.' }
+    root = Path(__file__).resolve().parents[4]
+    python = str(Path(sys.executable)).replace("'", "''")
+    tool = str(root / "pipeline/passage/review/package.py").replace("'", "''")
+    checkout = _review_checkout(tmp_path, rf'''
+function Assert-JetsonReviewClockHealthy {{}}
+function powershell {{ throw 'UNEXPECTED_DOWNLOAD' }}
+function Invoke-LocalPassageVideoCache {{
+    param([string[]]$Arguments)
+    & '{python}' '{tool}' @Arguments
+}}
 ''')
     for number in (1, 2):
         session_id = f"20260925_10221{number}_abcd1234"
         package = checkout / "pipeline/passage/review/output/video_reviews" / session_id
         package.mkdir(parents=True)
         (package / "package.json").write_text(json.dumps({"session_id": session_id,
+            "kind": "passage_video_native_review_package",
             "clips": [{"path": "review.mp4", "duration_seconds": 12, "source_start_frame": 5, "source_end_frame": 6}],
             "timing": {"source_clock": "source-clock.json"}, "review_contract": {}, "neighbor_sessions": []}))
         (package / "source-clock.json").write_text(json.dumps([
