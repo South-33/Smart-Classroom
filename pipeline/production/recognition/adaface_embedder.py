@@ -3,7 +3,6 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import logging
-import os
 from pathlib import Path
 import threading
 import time
@@ -48,18 +47,7 @@ DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / DEFAULT_ADAFA
 ADAFACE_INPUT_COLOR_SPACE = "RGB"
 # Four aligned crops fit the measured Jetson budget.
 JETSON_ADAFACE_MAX_BATCH_SIZE = 4
-ADAFACE_MAX_BATCH_ENV = "SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE"
 logger = logging.getLogger(__name__)
-
-
-def _embedding_batch_limit(device: torch.device) -> int | None:
-    configured = os.environ.get(ADAFACE_MAX_BATCH_ENV)
-    if configured is not None:
-        value = int(configured)
-        return None if value <= 0 else value
-    if device.type == "cuda" and is_jetson():
-        return JETSON_ADAFACE_MAX_BATCH_SIZE
-    return None
 
 
 def _prepare_adaface_input(cpu_batch: torch.Tensor) -> torch.Tensor:
@@ -84,7 +72,11 @@ class AdaFaceEmbedder:
     ) -> None:
         self.face_config = face_config
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-        self.max_embedding_batch_size = _embedding_batch_limit(self.device)
+        self.max_embedding_batch_size = (
+            JETSON_ADAFACE_MAX_BATCH_SIZE
+            if self.device.type == "cuda" and is_jetson()
+            else None
+        )
         self._owns_model = shared_embedding_source is None
         if shared_embedding_source is None:
             self.model_path = self._ensure_model_file(model_path)

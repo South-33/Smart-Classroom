@@ -94,7 +94,7 @@ Enrollment permits its profile capture sweep and uses validated browser MediaPip
 - **Other attempts:** PAD shadow routes and separate calibration/cache helpers are retired. Fixed time allowances cannot replace measured device costs.
 - **Next:** use the full workload to check completed recognition work and queue age, including after a timing spike.
 
-Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. PAD and live identity can try one item after 0.5 seconds without service if no camera frame is waiting. This can exceed the predicted next deadline; it prevents a timing spike from permanently blocking a crop. Queued camera frames still win.
+Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. The AdaFace owner sets the measured four-crop Jetson limit. PAD and live identity can try one item after 0.5 seconds without service if no camera frame is waiting. This can exceed the predicted next deadline; it prevents a timing spike from permanently blocking a crop. Queued camera frames still win.
 
 Enrollment uses that same one-item rule when its request has made no progress for 0.5 seconds. In that case it gets one slot before pending live faces, provided no camera frame is waiting. Successful work restarts the delay. Continuous face work must not block an enrollment request forever.
 
