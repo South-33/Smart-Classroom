@@ -643,7 +643,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     previous_processes = _process_cpu_snapshot()
     previous_at = time.monotonic()
     next_sample = previous_at
-    slow_at = 0.0
+    slow_at = previous_at
     clocks, thermal, power, process_cpu = {}, {}, {}, []
     started_at = previous_at
     cpu_path = Path("/proc/stat")
@@ -683,10 +683,11 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 raise RuntimeError("Engine status is missing or belongs to another run. Check camera and service ownership.")
             if now-slow_at >= 1:
                 processes = _process_cpu_snapshot()
-                process_cpu = _process_cpu_delta(previous_processes, processes, now-previous_at)
-                previous_processes, previous_at = processes, now
+                processes_at = time.monotonic()
+                process_cpu = _process_cpu_delta(previous_processes, processes, processes_at-previous_at)
+                previous_processes, previous_at = processes, processes_at
                 clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
-                slow_at = now
+                slow_at = processes_at
             recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
             row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],"cpu_percent":cpu,"gpu_percent":gpu,
                 "memory":system_memory_snapshot(),"clocks":clocks,"thermal":thermal,"power":power,

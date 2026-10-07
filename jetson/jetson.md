@@ -209,6 +209,8 @@ The runner pauses the pilot and restores its previous service state. It uses the
 
 `benchmark/scenarios.json` owns the workload. Each run saves settings, source and model hashes, service state, stage times and resource samples. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance.
 
+Device load uses about 100-ms samples. Process CPU uses about one-second intervals; 100% means one CPU core. The first process result stays unknown until an interval is measured. Older runs can overstate the first warmup process sample because its interval was too short. Keep those raw files, but exclude that sample from process cost claims.
+
 The [fixed run](receipts/benchmark-fixed-scenario-20261007.json) and its [repeat](receipts/benchmark-repeat-20261007.json) completed 96 enrollment images each, with no recording drops. Phase mean processed rates differed by at most 2.01%; these two runs establish the current engineering reference for the declared workload. Physical cameras delivered about 30 FPS; processing averaged about 17.7–17.9 normal, 10.8–11.1 busy and 5.7 overload per camera. This is not proof of the loaded 30-FPS target or a confidence interval.
 
 Warmup starts after both cameras publish fresh processed frames for this engine. Initialization still has a 180-second limit. Once measurement starts, a stalled camera fails coverage; readiness must not move the phase clock afterward.

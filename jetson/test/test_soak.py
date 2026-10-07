@@ -1,15 +1,11 @@
-import importlib.util
-from pathlib import Path
 import time
 
 import numpy as np
 
+from jetson.services import soak as module
+
 
 def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):
-    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
-    spec = importlib.util.spec_from_file_location("jetson_soak", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     monkeypatch.setattr(module.os, "sysconf", lambda _: 100, raising=False)
     before = {10: ("engine", 1000, 1), 11: ("reused_pid", 900, 2)}
     after = {10: ("engine", 1150, 1), 11: ("replacement", 1000, 3), 12: ("new", 500, 4)}
@@ -19,11 +15,6 @@ def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):
 
 
 def test_boolean_expectation_gate_supports_passage_expectations():
-    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
-    spec = importlib.util.spec_from_file_location("jetson_soak_expectation", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
     assert module._boolean_expectation_gate([True, True], "enabled") is True
     assert module._boolean_expectation_gate([True, False], "enabled") is False
     assert module._boolean_expectation_gate([False, False], "disabled") is True
@@ -33,11 +24,6 @@ def test_boolean_expectation_gate_supports_passage_expectations():
 
 
 def test_passage_worker_gate_requires_lossless_progressing_evidence():
-    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
-    spec = importlib.util.spec_from_file_location("jetson_soak_worker_gate", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
     kwargs = {
         "required": True,
         "enabled_samples": [True, True],
@@ -72,10 +58,6 @@ def test_passage_worker_gate_requires_lossless_progressing_evidence():
 def test_stress_recorder_encodes_owned_readonly_ipc_snapshots(tmp_path, monkeypatch):
     from pipeline.production.recording.ipc import RecordingStreamWriter
 
-    path = Path(__file__).resolve().parents[1] / "services" / "soak.py"
-    spec = importlib.util.spec_from_file_location("jetson_soak_recording", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     monkeypatch.setattr(module.os, "setpriority", lambda *_: None, raising=False)
     monkeypatch.setattr(module.os, "PRIO_PROCESS", 0, raising=False)
     writers = [RecordingStreamWriter(slot, ipc_dir=tmp_path, max_width=64, max_height=48) for slot in ("A", "B")]
