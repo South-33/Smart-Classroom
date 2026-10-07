@@ -1137,7 +1137,10 @@ def day_plan(
             if isinstance(row, Mapping) and row.get("session_id")
         }
     review_root = (review_root or DEFAULT_REVIEW_ROOT).resolve()
-    navigation_cache_root = review_root.parent / "review_cache"
+    navigation_cache_root = (
+        REVIEW_OUTPUT_ROOT if review_root == DEFAULT_REVIEW_ROOT.resolve()
+        else review_root.parent
+    ) / "review_cache"
 
     sessions: list[dict[str, Any]] = []
     candidates: list[dict[str, Any]] = []

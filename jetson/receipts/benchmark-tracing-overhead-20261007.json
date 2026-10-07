@@ -1,0 +1,120 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Measure benchmark stage-tracing overhead before tuning the production runtime.",
+  "method": {
+    "device": "pilot Jetson",
+    "benchmark_run_py_sha256": "32bf4fb180399f9c6f10cd17678f463edf2066364672a2f447200cb347b1a9b5",
+    "diagnostic_script_sha256": "bb79de54e8574931b0f24a9d07d0ff088e289ec237184170693551c2caf38528",
+    "scenario": {
+      "seed": 20261007,
+      "warmup_seconds": 10.0,
+      "phase_seconds": 20.0,
+      "sample_ms": 100,
+      "phases": [
+        {
+          "name": "quiet",
+          "people": 0,
+          "faces": 0,
+          "enrollment_images": 0,
+          "viewers": 1
+        },
+        {
+          "name": "normal",
+          "people": 4,
+          "faces": 2,
+          "enrollment_images": 0,
+          "viewers": 1
+        }
+      ]
+    },
+    "constant_work": [
+      "Production engine, camera capture and decode",
+      "Seeded native-frame generation",
+      "Controlled detector, pose and PAD semantic outputs",
+      "Real tracker, face geometry, PAD and face-ID compute",
+      "Recorder and remote client processes",
+      "Resource sampling and loopback viewer requests"
+    ],
+    "difference": "The untraced run removed only benchmark stage timing markers, per-stage event writes and stage wrapper bookkeeping. Semantic replacement adapters still ran.",
+    "summary_files": {
+      "traced_sha256": "2b2324091a8d06da62f1517411c7b19c8460eed10cfc7a3b7315d9e093f89909",
+      "untraced_sha256": "1621dc892654507d9ddd201b955fab04087ee047399328f58796cbe932195c73"
+    }
+  },
+  "results": {
+    "traced": {
+      "processed_fps": {
+        "A": 17.813513513513513,
+        "B": 17.813513513513513
+      },
+      "capture_fps": {
+        "A": 29.955567567567567,
+        "B": 30.006054054054054
+      },
+      "cpu_percent": 48.59892598689862,
+      "gpu_percent": 41.01567567567567,
+      "batch_total_ms": 37.030427027027024,
+      "batch_model_ms": 32.00946486486487,
+      "services_restored": true
+    },
+    "untraced": {
+      "processed_fps": {
+        "A": 19.410526315789475,
+        "B": 19.41842105263158
+      },
+      "capture_fps": {
+        "A": 29.95668421052632,
+        "B": 30.001684210526314
+      },
+      "cpu_percent": 48.53598552087962,
+      "gpu_percent": 44.67631578947368,
+      "batch_total_ms": 34.59143684210526,
+      "batch_model_ms": 29.790657894736842,
+      "services_restored": true
+    },
+    "difference": {
+      "processed_fps_gain_per_camera": 1.6009601706970145,
+      "processed_fps_gain_percent_vs_traced": 8.98733520191011,
+      "tracing_penalty_percent_vs_untraced": 8.246219788070017,
+      "batch_total_ms_reduction": 2.438990184921764,
+      "batch_total_ms_reduction_percent": 6.58644898461917
+    }
+  },
+  "installed_client_resource_controls": {
+    "note": "Read from the installed user units after the tracing comparison. These controls were not reproduced by the two diagnostic runs.",
+    "recorder": {
+      "MemoryHigh": "256M",
+      "MemoryMax": "320M",
+      "MemorySwapMax": "0",
+      "TasksMax": "32",
+      "CPUQuota": "50%",
+      "CPUWeight": "1",
+      "IOWeight": "1",
+      "Nice": "19",
+      "CPUSchedulingPolicy": "idle",
+      "IOSchedulingClass": "idle",
+      "OOMScoreAdjust": "900"
+    },
+    "remote": {
+      "MemoryHigh": "192M",
+      "MemoryMax": "256M",
+      "CPUQuota": "100%",
+      "CPUWeight": "2",
+      "IOWeight": "1",
+      "Nice": "15",
+      "OOMScoreAdjust": "700"
+    }
+  },
+  "conclusion": [
+    "Detailed stage tracing is a material benchmark cost and lowers normal-scene processed rate by about 1.6 FPS per camera in this short comparison.",
+    "Tracing is not the main cause of the throughput limit. With benchmark stage tracing removed, capture remains near 30 FPS per camera while processed rate remains about 19.4 FPS per camera.",
+    "Do not tune production as if every traced millisecond is production cost. Use traced runs to locate work and low-overhead runs to judge throughput changes."
+  ],
+  "limits": [
+    "This is a short two-phase diagnostic, not the fixed-scenario baseline.",
+    "The two runs omit enrollment, busy and overload phases.",
+    "The installed recorder and remote systemd resource controls were not reproduced in these two runs.",
+    "External cloud transport, physical classroom commands, external network delivery and physical exposure-command I/O remain outside this benchmark scope.",
+    "Run-to-run thermal and scheduling variation can affect small differences. The result is large enough to treat stage tracing as material, but it does not replace a repeated fixed-scenario comparison."
+  ]
+}
