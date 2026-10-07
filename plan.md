@@ -19,10 +19,12 @@ Do not add another plan or handoff document. This file is the shared handoff. Do
 ### Current work to resume
 
 - Full local verification passed on 2026-10-07, including Python, backend types, both UI builds and the native shell.
-- Complete Jetson source deployment passed at `ab4755c`: 503/503 payload files matched. All five services run with zero restarts. Quiet processed FPS was 30 per camera; inside vision was unavailable due to low light, which remains explicit. The later complete-payload diagnostic verified attendance requests; the earlier mixed-source `service-policy-check02` remains historical evidence only.
+- Complete deployment passed at `ab4755c`; the latest full source sync/alignment passed at `ce56696`: 508/508 files matched. Final health passed with all five services active, zero automatic restarts and about 30.5 quiet processed FPS per camera. Inside vision remains unavailable due to low light; keep that explicit. The current report reader is deployed. The earlier mixed-source `service-policy-check02` is historical evidence only.
 - Real interrupted-run recovery and fresh-camera warmup passed on the device. `fixed-scenario-reference03` completed the default scenario with full coverage: 96/96 enrollment images, 943 written frame pairs, zero recording/trace drops, clean client exits and all services restored. All 63 copied files passed SHA-256; complete synthetic videos stay on the laptop and their verified device copies were removed. See `jetson/receipts/benchmark-fixed-scenario-20261007.json`. Repeat before accepting a reference. Failed `reference01` had a camera-B startup delay; `reference02` was stopped for disk headroom.
 - Device and laptop root `output` are absent. Historical device files now live with their owners; the move kept real footage and saved evidence. Six old Passage research links already lack retained footage; do not invent that coverage. Move and compression receipts stay under device `jetson/deploy/output`. After verifying decompressed hashes, 144 additional historical text files freed about 612 MB. Real footage, current reviews and selected models remain intact; keep the recording reserve.
 - Commit each useful result and update this section before stopping. A source commit alone does not prove which files or service processes are deployed.
+
+Next action: make room for a second fixed run without touching real footage or lowering the reserve. Keep `reference03` on the laptop as the provisional comparison source. Repeat with the same measured production, model, config and scenario bytes, check workload coverage and freshness, then use the result to choose the next CPU/preparation trial. Do not restart planning or redesign the dashboard.
 
 ### Evidence and commands
 
