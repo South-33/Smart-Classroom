@@ -1,6 +1,7 @@
 import type { AttendanceEvent, SmartCampusStatus } from "../types";
 import { elapsedBetween, number, record, text } from "./data";
 import { liveRoomPresence } from "./presence";
+import { siteDayKey } from "./siteTime";
 
 type AttendanceState =
   | "inside"
@@ -60,20 +61,8 @@ function isRecordingEvidence(event: AttendanceEvent): boolean {
 
 
 
-export function localDayKey(epochSeconds: number): string {
-  const date = new Date(epochSeconds * 1000);
-  if (!Number.isFinite(date.getTime())) return "";
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-
-
-
-
-
-
 export function eventsForDay(events: AttendanceEvent[], day: string): AttendanceEvent[] {
-  return events.filter((event) => localDayKey(number(event.occurred_at)) === day);
+  return events.filter((event) => siteDayKey(number(event.occurred_at)) === day);
 }
 
 function attendanceGroups(

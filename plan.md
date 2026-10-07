@@ -327,7 +327,7 @@ Remaining work:
 - Done: `attendance/store.py:read_attendance_day` owns evidence rules and footage links. The HTTP route calls it.
 - Done: reproduced the manual-correction/finalization race. Recorder finalization could overwrite an operator label stored in an active manifest. Manual passage identity now has one durable row per event in the attendance journal and is applied when recording, attendance and calendar evidence is read. New edits are not copied into video manifests.
 - Done: audited the current Jetson archive before the change; it had no manifests with `manual_identity_labels`, so there were no existing repeated corrections to reconcile.
-- Use one site-day definition in Python, SQLite and the browser. Check a client in a different timezone.
+- Done: attendance and recording day boundaries now use the campus `Asia/Phnom_Penh` day explicitly. Python uses UTC+07:00, SQLite calendar grouping uses the same fixed offset, and the browser uses the IANA site timezone instead of the viewer timezone. The boundary check includes a Los Angeles client still on the previous date.
 - Keep optional research recording separate from ordinary deployment. Reuse the writer and frame input rather than adding another recording service.
 
 Do not split files just to match a drawing. Separate code only where it removes repeated work or prevents a real failure. Do not add a metadata server, another catalog database or another config chain.
@@ -366,7 +366,7 @@ Git keeps retired code. New model-specific investigations belong in the changed 
 - [x] Reuse one parsed timing index for sample lookup. Review backfill, attendance recovery and viewer caching use `pipeline/production/recording/timing.py`; exact source-time/frame behavior is preserved. Checked with 143 recording tests.
 - [x] Put attendance evidence rules and footage resolution behind one attendance query owner. `ui/dashboard/server/server.py` calls `pipeline/production/attendance/store.py:read_attendance_day`. Checked with 24 attendance and remote-server tests.
 - [x] Reproduced and fixed the manual-correction/finalization race. One journal correction keyed by passage event survives recorder finalization and footage deletion for confirmed passages; unconfirmed labels remain review-only. The current Jetson archive had no existing correction manifests. Recording, attendance and remote-server checks pass: 162 tests.
-- [ ] Make Python, SQLite and browser site-day behavior agree, including a client in another timezone.
+- [x] Python, SQLite and browser site-day behavior now agree on `Asia/Phnom_Penh`. A cross-timezone test verifies the browser selects the campus day while a Los Angeles client is still on the previous date. Recording, attendance and remote-server checks pass: 163 tests; dashboard typecheck and all 64 tests pass.
 - [ ] Move the recording archive and remaining root data/output with all readers, writers, saved references and deployment exclusions. Verify labels and protected data after the move.
 - [ ] Simplify changed-owner tests and update short notes. Keep dashboard behavior and attendance meaning.
 

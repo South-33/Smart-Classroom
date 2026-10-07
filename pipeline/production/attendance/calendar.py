@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from datetime import datetime
 import hashlib
 import json
 from contextlib import closing
@@ -11,7 +10,11 @@ import sqlite3
 import threading
 from typing import Any
 
-from pipeline.production.recording.library import RecordingLibrary, CATALOG_SEMANTICS_VERSION
+from pipeline.production.recording.library import (
+    CATALOG_SEMANTICS_VERSION,
+    SITE_UTC_OFFSET_HOURS,
+    RecordingLibrary,
+)
 from pipeline.production.recording.writer import load_manifest
 
 
@@ -53,8 +56,10 @@ class AttendanceCalendar:
                 return cached[1]
 
         year, month_number = map(int, month.split("-"))
-        start = datetime(year, month_number, 1).timestamp()
-        end = datetime(year + (month_number == 12), month_number % 12 + 1, 1).timestamp()
+        next_year = year + (month_number == 12)
+        next_month = month_number % 12 + 1
+        start, _unused = self.library.day_bounds(f"{year:04d}-{month_number:02d}-01")
+        end, _unused = self.library.day_bounds(f"{next_year:04d}-{next_month:02d}-01")
         labels: dict[str, set[str]] = {}
         errors: list[str] = []
         # An indexed SQL projection replaces downloading an entire month's
@@ -63,10 +68,10 @@ class AttendanceCalendar:
             try:
                 with closing(sqlite3.connect(f"{self.journal_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as db:
                     rows = db.execute(
-                        "SELECT DISTINCT date(occurred_at, 'unixepoch', 'localtime'), TRIM(identity_label) "
+                        "SELECT DISTINCT date(occurred_at, 'unixepoch', ?), TRIM(identity_label) "
                         "FROM attendance_events WHERE occurred_at >= ? AND occurred_at < ? "
                         "AND kind IN ('entered', 'seen_inside') AND TRIM(identity_label) != ''",
-                        (start, end),
+                        (f"{SITE_UTC_OFFSET_HOURS:+d} hours", start, end),
                     )
                     for day, label in rows:
                         labels.setdefault(day, set()).add(label)

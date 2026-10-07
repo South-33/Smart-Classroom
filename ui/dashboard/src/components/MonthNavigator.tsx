@@ -1,15 +1,10 @@
+import { siteDayValue } from "../lib/siteTime";
+
 function parseLocalDay(value: string): Date | null {
   const [year, month, day] = value.split("-").map(Number);
   if (!year || !month || !day) return null;
   const date = new Date(year, month - 1, day);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-export function localDayValue(date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 export function formatDayValue(value: string): string {
@@ -22,7 +17,7 @@ export function formatDayValue(value: string): string {
   }).format(date);
 }
 
-export function monthValue(value = localDayValue()): string {
+export function monthValue(value = siteDayValue()): string {
   return value.slice(0, 7);
 }
 

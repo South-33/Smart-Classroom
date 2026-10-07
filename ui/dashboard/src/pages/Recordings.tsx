@@ -8,7 +8,8 @@ import {
 } from "../api";
 import { CameraPreview } from "../components/CameraPreview";
 import { Segmented } from "../components/Controls";
-import { formatDayValue, localDayValue } from "../components/MonthNavigator";
+import { formatDayValue } from "../components/MonthNavigator";
+import { siteDayValue } from "../lib/siteTime";
 import {
   buildCoveragePeriods,
   buildPassageTimelineEvents,
@@ -259,7 +260,7 @@ export function RecordingsPage({
   openRequest?: RecordingOpenRequest | null;
   previewHost?: HTMLElement | null;
 }) {
-  const [date, setDate] = useState(localDayValue);
+  const [date, setDate] = useState(siteDayValue);
   const [mode, setMode] = useState<RecordingMode>("all");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
@@ -399,7 +400,7 @@ export function RecordingsPage({
     const stop = startSerialPoll(async () => {
       failed = !(await loadCatalog(false, !initial));
       initial = false;
-    }, () => failed ? 2000 : date === localDayValue() ? 5000 : 30000);
+    }, () => failed ? 2000 : date === siteDayValue() ? 5000 : 30000);
     return () => {
       stop();
       catalogRequest.current += 1;
@@ -583,7 +584,7 @@ export function RecordingsPage({
 
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
-    const requestDate = localDayValue(new Date(openRequest.atMs));
+    const requestDate = siteDayValue(new Date(openRequest.atMs));
     setMode("all");
     setPlaying(false);
     seekingRef.current = false;
@@ -799,7 +800,7 @@ export function RecordingsPage({
   const sliderValue = timelineStartMs && positionMs
     ? Math.max(0, Math.min(timelineDurationSeconds, (positionMs - timelineStartMs) / 1000))
     : 0;
-  const currentRecorder = date === localDayValue() && payload?.date === date ? payload.recorder ?? null : null;
+  const currentRecorder = date === siteDayValue() && payload?.date === date ? payload.recorder ?? null : null;
   const recorderReason = recorderHealthReason(currentRecorder?.health_reasons?.[0]);
   const recorderStatus = currentRecorder?.recording
     ? currentRecorder.mode === "event" ? "Recording event now" : "Recording now"
@@ -910,7 +911,7 @@ export function RecordingsPage({
       <div className="page recordings-page recordings-dashboard">
       <header className="recordings-dashboard-head">
         <div className="recordings-date-row">
-          <input type="date" max={localDayValue()} value={date} aria-label="Recording date" onChange={(event) => changeDate(event.target.value)} />
+          <input type="date" max={siteDayValue()} value={date} aria-label="Recording date" onChange={(event) => changeDate(event.target.value)} />
           {recorderStatus ? <span className={`recordings-recorder-state ${recorderTone}`} title={currentRecorder?.last_error ?? undefined}><i aria-hidden="true" />{recorderStatus}</span> : null}
         </div>
 

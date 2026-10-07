@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import sqlite3
 import time
 
+from pipeline.production.attendance.calendar import AttendanceCalendar
 from pipeline.production.attendance.store import (
     AttendanceStore,
     merge_attendance_evidence,
@@ -137,6 +139,44 @@ def test_unconfirmed_manual_correction_does_not_invent_attendance(tmp_path) -> N
     )
 
     assert payload["events"] == []
+
+
+def test_site_day_is_phnom_penh_for_python_and_sqlite_calendar(tmp_path) -> None:
+    start, end = RecordingLibrary.day_bounds("2026-10-08")
+    assert start == datetime(2026, 10, 7, 17, 0, tzinfo=timezone.utc).timestamp()
+    assert end == datetime(2026, 10, 8, 17, 0, tzinfo=timezone.utc).timestamp()
+
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="site-day")
+    before_midnight = datetime(2026, 10, 7, 16, 59, tzinfo=timezone.utc).timestamp()
+    after_midnight = datetime(2026, 10, 7, 17, 1, tzinfo=timezone.utc).timestamp()
+    with sqlite3.connect(path) as database:
+        database.executemany(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id,
+                identity_label, camera_role, track_id, confidence, certainty,
+                passage_event_id, detail
+            ) VALUES (?, ?, NULL, 'seen_inside', ?, ?, 'inside', 1, 0.9, 'observed', NULL, '')
+            """,
+            (
+                ("before-midnight", before_midnight, "known:Alice", "Alice"),
+                ("after-midnight", after_midnight, "known:Bob", "Bob"),
+            ),
+        )
+        database.commit()
+    recordings_root = tmp_path / "recordings"
+    recordings_root.mkdir()
+    calendar = AttendanceCalendar(
+        RecordingLibrary(root=recordings_root),
+        path,
+        tmp_path / "calendar-cache",
+    )
+
+    payload = calendar.month("2026-10")
+    days = {item["date"]: item["labels"] for item in payload["days"]}
+    assert days["2026-10-07"] == ["Alice"]
+    assert days["2026-10-08"] == ["Bob"]
 
 
 def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) -> None:

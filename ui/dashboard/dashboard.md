@@ -10,6 +10,8 @@ The laptop can open that same URL in the small Tauri wrapper under `desktop`. It
 
 The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.production.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
+Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the browser's local timezone. A remote viewer therefore sees the same day boundary as the Jetson.
+
 ## Streaming
 
 Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. The normal default is 15 FPS. A device override can select 30 FPS. Neither changes camera capture FPS.

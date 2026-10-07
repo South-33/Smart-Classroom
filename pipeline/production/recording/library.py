@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import math
@@ -33,6 +33,12 @@ CATALOG_CACHE_SIZE = 4
 ATTENDANCE_CACHE_SIZE = 14
 DAY_SNAPSHOT_CACHE_SIZE = 14
 TIMING_CACHE_SIZE = 8
+SITE_TIME_ZONE_NAME = "Asia/Phnom_Penh"
+SITE_UTC_OFFSET_HOURS = 7
+SITE_TIME_ZONE = timezone(
+    timedelta(hours=SITE_UTC_OFFSET_HOURS),
+    name=SITE_TIME_ZONE_NAME,
+)
 SESSION_CACHE_SIZE = 12
 CATALOG_SEMANTICS_VERSION = 3
 
@@ -164,8 +170,10 @@ class RecordingLibrary:
                 duration = self._coverage_duration(manifest)
                 if started_at is None or duration <= 0.0:
                     continue
-                start_day = datetime.fromtimestamp(started_at).date()
-                end_day = datetime.fromtimestamp(max(started_at, started_at + duration - 0.001)).date()
+                start_day = datetime.fromisoformat(self.site_day(started_at)).date()
+                end_day = datetime.fromisoformat(
+                    self.site_day(max(started_at, started_at + duration - 0.001))
+                ).date()
                 current = start_day
                 while current <= end_day:
                     days.add(current.isoformat())
@@ -176,9 +184,13 @@ class RecordingLibrary:
 
     @staticmethod
     def day_bounds(day: str) -> tuple[float, float]:
-        start = datetime.strptime(day, "%Y-%m-%d").astimezone()
-        end = (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=1)).astimezone()
+        start = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=SITE_TIME_ZONE)
+        end = start + timedelta(days=1)
         return start.timestamp(), end.timestamp()
+
+    @staticmethod
+    def site_day(epoch_seconds: float) -> str:
+        return datetime.fromtimestamp(float(epoch_seconds), tz=SITE_TIME_ZONE).date().isoformat()
 
     @staticmethod
     def _day_manifest_paths(root: Path, day: str) -> list[Path]:
@@ -2093,7 +2105,7 @@ class RecordingLibrary:
         merged["identity_labeled_at"] = (
             None
             if corrected_at is None
-            else datetime.fromtimestamp(corrected_at).astimezone().isoformat(timespec="seconds")
+            else datetime.fromtimestamp(corrected_at, tz=SITE_TIME_ZONE).isoformat(timespec="seconds")
         )
         return merged
 

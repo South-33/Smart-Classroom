@@ -554,7 +554,10 @@ class RemoteServer:
     async def _attendance_calendar(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
-        month = str(request.query_params.get("month") or time.strftime("%Y-%m"))
+        month = str(
+            request.query_params.get("month")
+            or self.recordings.site_day(time.time())[:7]
+        )
         try:
             payload = await run_in_threadpool(self.attendance_calendar.month, month)
         except ValueError as exc:
@@ -564,7 +567,10 @@ class RemoteServer:
     async def _attendance(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
-        day = str(request.query_params.get("date") or time.strftime("%Y-%m-%d")).strip()
+        day = str(
+            request.query_params.get("date")
+            or self.recordings.site_day(time.time())
+        ).strip()
         try:
             payload = await read_attendance_day(
                 day, path=self.attendance_path, recordings=self.recordings,
@@ -576,7 +582,10 @@ class RemoteServer:
     async def _recordings(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
-        day = str(request.query_params.get("date") or time.strftime("%Y-%m-%d"))
+        day = str(
+            request.query_params.get("date")
+            or self.recordings.site_day(time.time())
+        )
         requested_revision = str(request.query_params.get("revision") or "").strip()
         include_days = str(request.query_params.get("include_days") or "true").lower() != "false"
         try:
@@ -822,7 +831,7 @@ class RemoteServer:
             return self._json({"error": str(exc)}, status_code=400)
 
     def _warm_recording_metadata(self) -> None:
-        day = time.strftime("%Y-%m-%d")
+        day = self.recordings.site_day(time.time())
         month = day[:7]
         try:
             self.recordings.list_day(day, include_days=False)

@@ -9,10 +9,10 @@ import {
   attendanceTimelineMoments,
   deriveAttendanceSubjects,
   eventsForDay,
-  localDayKey,
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
 import type { IdentityRole } from "../lib/identityRoles";
+import { siteDayKey } from "../lib/siteTime";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
@@ -147,14 +147,14 @@ export function AttendancePage({
     recording?: { sessionId?: string | null; atSeconds?: number | null },
   ) => void;
 }) {
-  const initialMonth = monthValue(localDayKey(Date.now() / 1000));
+  const initialMonth = monthValue(siteDayKey(Date.now() / 1000));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
+  const [selectedDay, setSelectedDay] = useState(() => siteDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
   const day = useRemoteQuery(
     `/api/v1/attendance?date=${encodeURIComponent(selectedDay)}`, fetchDay,
-    { active, intervalMs: selectedDay === localDayKey(Date.now() / 1000) ? 5000 : 30000, cacheSize: 6 },
+    { active, intervalMs: selectedDay === siteDayKey(Date.now() / 1000) ? 5000 : 30000, cacheSize: 6 },
   );
   const calendar = useRemoteQuery(
     `/api/v1/attendance/calendar?month=${selectedMonth}`, fetchCalendar,
@@ -188,7 +188,7 @@ export function AttendancePage({
     setExpandedTimelineMoment(null);
   }, [selectedDay, selectedId]);
 
-  const today = localDayKey(Date.now() / 1000);
+  const today = siteDayKey(Date.now() / 1000);
   const dayLoading = day.loading;
   const calendarLoading = calendar.loading;
   const dayEvidenceAvailable = !(historySupported === false && recordingEvidenceAvailable === false);
@@ -247,7 +247,7 @@ export function AttendancePage({
       if (event.kind !== "entered" && event.kind !== "seen_inside") continue;
       const label = String(event.identity_label ?? "").trim();
       if (!label) continue;
-      add(localDayKey(number(event.occurred_at)), label);
+      add(siteDayKey(number(event.occurred_at)), label);
     }
     return new Map([...labelsByDay].map(([day, labels]) => [day, labels.size]));
   }, [events, overviewDays, selectedMonth, studentLabels]);

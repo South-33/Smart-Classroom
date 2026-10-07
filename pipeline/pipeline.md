@@ -124,7 +124,7 @@ Names stay out of model features. An anonymous crossing does not identify a stud
 - **Why:** keep current occupancy, historical identity and anonymous crossings distinct. Unavailable vision is unknown, not an empty room.
 - **Measured cost:** the benchmark runs real local journal writes and API queries with isolated synthetic identities. It does not measure cloud transport.
 - **Other attempts:** archived shadow predictions remain research evidence and do not enter attendance totals. Historical named `entered` journal records remain supported.
-- **Next:** make Python, SQLite and browser site-day handling use the same local-day rule.
+- **Next:** finish shared recording settings and move the archive path with all readers, writers and deployment protection.
 
 Journal observations take precedence. Recording evidence can fill missing facts but cannot replace a journal timestamp for the same fact. Dashboard clients display that resolved stream rather than applying another merge rule. A person recognized while leaving may have entered earlier; a late sighting cannot establish that arrival time. Missing retained footage remains unknown.
 
@@ -153,7 +153,7 @@ Fragmented MP4 commits about one second at a time. Interrupted-session recovery 
 
 `recording/timing.py` owns parsed timing and sample lookup. Review backfill and attendance recovery build one sample-time lookup per file, then use it for each saved sample. The viewer caches that index using file size and modification time. Seeking still uses the nearest source observation, with encoded order breaking ties and unsaved video tails excluded.
 
-The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
+The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Attendance and recording day boundaries are explicitly the campus day at UTC+07:00, so Python, SQLite queries and browsers in other timezones resolve the same date. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
 
 `attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence, adds exact footage links and applies journal precedence. The dashboard route calls it. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
 
