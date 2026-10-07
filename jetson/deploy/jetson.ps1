@@ -456,6 +456,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
     Write-Host "  .\dev.ps1 jetson benchmark run ...  Measure production with timed scenarios; report, compare and recover read saved runs"
+    Write-Host "  .\dev.ps1 jetson benchmark collect <run>  Copy and verify saved evidence before freeing duplicate device media"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, pull, shell, exec, script, and readiness"
@@ -1341,6 +1342,11 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
         Invoke-CurrentRemotePython "jetson/services/soak.py" $ForwardArgs
     }
     "benchmark" {
+        if ($ForwardArgs.Count -gt 0 -and $ForwardArgs[0] -eq "collect") {
+            if ($ForwardArgs.Count -ne 2) { throw "Usage: .\dev.ps1 jetson benchmark collect <run>" }
+            & (Join-Path $repoRoot "jetson/benchmark/collect.ps1") -Run $ForwardArgs[1]
+            break
+        }
         $arguments = if ($ForwardArgs.Count) { $ForwardArgs } else { @("--help") }
         $quoted = @($arguments | ForEach-Object { Quote-BashArgument $_ })
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python -m jetson.benchmark $($quoted -join ' ')" }

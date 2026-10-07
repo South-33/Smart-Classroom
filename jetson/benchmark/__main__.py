@@ -25,7 +25,10 @@ def main() -> int:
         from .run import worker
         worker(sys.argv[2],Path(sys.argv[3]),Path(sys.argv[4]),Path(sys.argv[5]),int(sys.argv[6]))
         return 0
-    parser = argparse.ArgumentParser(description="Measure the real device with timed synthetic demand. Run pauses the pilot; report reads saved data.")
+    parser = argparse.ArgumentParser(
+        description="Measure the real device with timed synthetic demand. Run pauses the pilot; report reads saved data.",
+        epilog="On the laptop: dev.ps1 jetson benchmark collect <run> copies and verifies a closed run before freeing duplicate device media.",
+    )
     commands = parser.add_subparsers(dest="action", required=True)
     run = commands.add_parser("run", help="Pause, measure and restore the Jetson pilot")
     run.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)

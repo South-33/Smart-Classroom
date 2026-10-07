@@ -195,6 +195,7 @@ Do not add a new live model owner to solve an enrollment problem.
 ```powershell
 .\dev.ps1 jetson benchmark run
 .\dev.ps1 jetson benchmark run --phase-seconds 8 --warmup-seconds 5
+.\dev.ps1 jetson benchmark collect <saved-run>
 .\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
 .\dev.ps1 benchmark compare <reference-run> <candidate-run>
 .\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
@@ -216,7 +217,9 @@ Reports distinguish physical camera delivery, unique source images, prepared fra
 
 New runs trace deliveries for each viewer and camera through the existing writer. Reports show delivered FPS, bytes/bandwidth, source age and gaps including phase boundaries. Each requested client must receive frames. Old runs keep these measurements unknown. Delivery points are events, not stage CPU/GPU costs. The [viewer check](receipts/benchmark-viewer-delivery-20261007.json) verified one and three viewers with all requested work complete; its 20-second phases are a diagnostic.
 
-Complete reference videos and measurements are preserved on the laptop. Verified synthetic device videos may be removed; closed resource/stage traces may be gzip-compressed after checking their decompressed hashes. The report reader accepts either form and comparisons name changed source/model files. Device-only copies without their videos cannot establish retained recording coverage.
+Use `benchmark collect` after a run restores its services. It copies the complete synthetic run to `jetson/benchmark/output` on the laptop, verifies every file with SHA-256, then removes only duplicate device videos and raw traces. Device summaries and the collection receipt remain. A failed copy or check retains device evidence; run the same command to retry. Real recordings are outside this command's scope. Read reports and compare runs on the laptop after collection; a device summary without its evidence cannot establish retained recording coverage.
+
+Older closed traces may be gzip-compressed. The report reader accepts either form and comparisons name changed source/model files. Historical laptop copies retain complete videos and measurements.
 
 The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. Recorder and dashboard server clients use the installed systemd CPU, memory and scheduling controls. Their settings stay in the run record. The engine shares the controller process and does not reproduce its separate systemd controls. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
 

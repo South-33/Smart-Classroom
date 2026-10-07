@@ -26,7 +26,9 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - Complete laptop reference/candidate files remain under `jetson/benchmark/output`. Older duplicate device traces were offloaded only after laptop and decompressed hashes matched; device summaries remain. Real recordings are untouched. Seventy-one old model alternatives remain preserved on the laptop. Four selected model sources are also verified there; only identical retired device copies were removed.
 - Latest health passed: all five services active, zero automatic restarts, about 30 quiet processed FPS per camera. Inside vision is unavailable in low light; this is not an empty room. Loaded 30 FPS remains unmet.
 
-**Next action:** finish checking and committing `jetson benchmark collect`. Its real `face-geometry-check` transfer verified all 64 files before removing duplicate device media; retry verified the laptop copy again. Then use that complete run for a one-change preview-rate trial through the existing runner. Keep the scenario unchanged, compare delivered frames/bandwidth and full-pipeline work, and retain enough disk space above the 24-GiB recording reserve. Do not lower the reserve or remove real footage.
+**In progress:** complete default `preview-rate-15-check` is running on the Jetson. It selects `jetson/benchmark/experiment/preview-rate/config.json`; the loader verified that only resolved preview FPS differs (15 versus 30). Paths are absolute because the trial config moved; selected models and live config are unchanged. Compare against `face-geometry-check`. Do not start another Jetson mutation while it runs.
+
+**Next action:** read the run's summary and service state, collect its complete files with `jetson benchmark collect`, then compare actual pipeline and viewer delivery. The collect tool already verified all 64 files of `face-geometry-check`; retry verified the laptop copy again. Full local verification passed: Python, backend types, both UI tests/builds and the native shell. The collection command is checked with failed-copy protection and interrupted-release recovery tests. Keep the new rate only if the complete workload and useful delivery justify it. Remove the trial config after the decision. Three byte-identical retired AdaFace copies were removed only after their laptop copy passed SHA-256; about 747 MiB was reclaimed. The selected model, real footage and 24-GiB reserve are unchanged.
 
 ## Worker and manager review
 
@@ -37,6 +39,7 @@ A worker needs a useful action, clear inputs and trustworthy results. A manager 
 | Change a model once | One production selection and its stage builder; no approved-name list | Complete; preserve compatible model changes |
 | Try an idea safely | An owner-local trial using production calls and existing inputs | Pose and face trials accepted; remove trial code after keeping evidence |
 | Measure the whole device | One runner calls production and real clients | Fixed repeat and per-viewer delivery check complete |
+| Keep benchmark evidence and free device space | One collect command copies, verifies every file, then releases duplicate synthetic media | Complete; real run and retry passed |
 | Explain a comparison | Saved settings, hashes, actual work and time graphs | Comparison now names changed source/model files |
 | Change preview or recording behavior once | One selected policy shared by startup and benchmark | Both readers verified live and complete workload passed |
 | Find recording or attendance evidence | One timing reader and one attendance owner | Complete; preserve unknown/missing evidence |
@@ -154,6 +157,7 @@ The recorder's free-space reserve stays at 24 GiB. Check space before pausing. A
 
 ```powershell
 .\dev.ps1 jetson benchmark run --output jetson/benchmark/output/<new-run>
+.\dev.ps1 jetson benchmark collect <new-run>
 .\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
 .\dev.ps1 benchmark compare <reference-run> <candidate-run>
 .\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>

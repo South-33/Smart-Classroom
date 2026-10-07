@@ -1,0 +1,98 @@
+"""Save a closed synthetic run before releasing its duplicate device media."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+OUTPUT = Path(__file__).resolve().parent / "output"
+
+
+def file_sha(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def closed_run(name: str) -> Path:
+    root = (OUTPUT / name).resolve()
+    if root.parent != OUTPUT.resolve() or root.name.startswith("."):
+        raise ValueError("Collect one run directly under jetson/benchmark/output")
+    if json.loads((root / "services.json").read_text())["restored"] is not True:
+        raise ValueError("Restore the run's services before collecting its files")
+    if json.loads((root / "result.json").read_text())["scope"] != "full-device synthetic scene":
+        raise ValueError("Collect only isolated synthetic benchmark files")
+    return root
+
+
+def save(path: Path, payload: dict) -> None:
+    pending = path.with_suffix(".json.tmp")
+    pending.write_text(json.dumps(payload, indent=2) + "\n")
+    pending.replace(path)
+
+
+def snapshot(name: str) -> dict:
+    root = closed_run(name)
+    path = root / "collection.json"
+    if path.is_symlink():
+        raise ValueError("Benchmark collection cannot follow links")
+    if path.exists():
+        return json.loads(path.read_text())
+    files = {}
+    for item in sorted(root.rglob("*")):
+        if item.is_symlink():
+            raise ValueError("Benchmark collection cannot follow links")
+        if item.is_file() and item != path.with_suffix(".json.tmp"):
+            files[item.relative_to(root).as_posix()] = file_sha(item)
+    payload = {"files": files, "sha256": hashlib.sha256(
+        json.dumps(files, sort_keys=True).encode()).hexdigest(), "released": False}
+    save(path, payload)
+    return payload
+
+
+def release(name: str, expected_sha: str) -> dict:
+    root = closed_run(name)
+    path = root / "collection.json"
+    if path.is_symlink():
+        raise ValueError("Benchmark collection cannot follow links")
+    saved = json.loads(path.read_text())
+    digest = hashlib.sha256(json.dumps(saved["files"], sort_keys=True).encode()).hexdigest()
+    if expected_sha != saved["sha256"] or expected_sha != digest:
+        raise ValueError("Collection receipt does not match the verified laptop copy")
+    if saved["released"]:
+        return saved
+    removable = []
+    for name, expected in saved["files"].items():
+        item = (root / name).resolve()
+        if root not in item.parents or item != root / name:
+            raise ValueError("Collection file is outside its run")
+        disposable = item.name.endswith((".mp4", ".jsonl", ".jsonl.gz"))
+        if not item.exists() and saved.get("release_started") and disposable:
+            continue  # Resume after an interrupted release of a verified copy.
+        if file_sha(item) != expected:
+            raise ValueError(f"Saved run changed before collection: {name}")
+        if disposable:
+            removable.append(item)
+    saved["release_started"] = True
+    save(path, saved)
+    for item in removable:
+        item.unlink()
+    saved["released"] = True
+    save(path, saved)
+    return saved
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Internal device half of benchmark collect")
+    parser.add_argument("action", choices=("snapshot", "release"))
+    parser.add_argument("run")
+    parser.add_argument("sha256", nargs="?")
+    args = parser.parse_args()
+    print(json.dumps(snapshot(args.run) if args.action == "snapshot" else release(args.run, args.sha256)))
+
+
+if __name__ == "__main__":
+    main()
