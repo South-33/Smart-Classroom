@@ -190,8 +190,8 @@ Status JSON construction, percentile calculation, and Jetson memory/power/therma
 YOLO person boxes feed TrackTrack. Pose decorates existing tracks with keypoints. Recognition may attach identity state, but identity logic must not silently become a second tracker.
 
 Production constructs `BatchedPersonTracker` (TrackTrack only) and `PoseEnricher`.
-Offline association comparisons and RTMPose live under `pipeline/production/tracking/benchmark/`,
-outside the installed production package. They reuse detector preparation/decoding;
+Offline tracker comparisons live under `pipeline/production/tracking/benchmark/`.
+They reuse detector preparation and decoding;
 the live factory never imports or selects those implementations.
 
 TrackTrack replaced the customized SFSORT path on 2026-10-06 after a fixed-input
@@ -330,7 +330,7 @@ Convex engine subscriptions must use the async Python iterator. The synchronous 
 
 ### One GPU owner
 
-Live model execution is serialized through the production engine. Avoid adding parallel model owners, background CUDA processes, or larger temporal batches unless a whole-system qualification shows a real win.
+The production engine owns live GPU models. Add another GPU process or a larger batch only when a full-device measurement shows a useful improvement.
 
 ## Timing semantics
 
@@ -424,7 +424,7 @@ Its status age matters: health samples are not exact-frame inference evidence.
 
 ## Validation rules
 
-Use the smallest test that answers the question, then run the whole-system gate before calling a runtime change qualified.
+Use the smallest check that answers the question. Run broader integration checks when shared interfaces change. A performance claim needs a matching Jetson measurement; ordinary deployment does not require a benchmark score.
 
 For detector/tracker changes, replay identical detector rows when possible so model variance does not decide the comparison. A screen recording can locate a visible problem but cannot prove what YOLO emitted.
 
