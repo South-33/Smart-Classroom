@@ -68,6 +68,18 @@ class LowPriorityGpuQueue:
             raise request.error
         return request.result
 
+    def has_overdue_pending(self, max_defer_seconds: float) -> bool:
+        """Return whether one queued request has gone too long without progress."""
+        with self._condition:
+            request = self._pending
+            return bool(
+                not self._closed
+                and request is not None
+                and not request.in_flight
+                and time.monotonic() - request.last_progress_at
+                >= max(0.0, float(max_defer_seconds))
+            )
+
     def claim_batch(self, method: str, capacity: int, *, max_defer_seconds: float | None = None) -> tuple[GpuRequest, list[Any]] | None:
         """Claim only the ready portion that fits this camera deadline."""
         with self._condition:

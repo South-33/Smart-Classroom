@@ -17,6 +17,7 @@ from pipeline.production.config import load_production_config
 from pipeline.production.control_ipc import ControlServer, send_control_request
 from pipeline.production.engine import (
     CaptureWorker,
+    FACE_GPU_MAX_DEFER_SECONDS,
     ProductionEngine,
     _camera_role,
     _engine_manifest_evidence,
@@ -702,6 +703,104 @@ def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
     engine._service_anti_spoof = lambda *, batch_size: batches.append(batch_size) or True
     assert engine._service_one_slack_unit() is not camera_waiting
     assert batches == ([] if camera_waiting else [1])
+
+
+@pytest.mark.parametrize("method", ["pose", "embed_detections_batch"])
+def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str) -> None:
+    from pipeline.production.gpu_queue import GpuRequest
+
+    engine = ProductionEngine(
+        config_path=Path("pipeline/production/config.json"),
+        registry_path=Path("registry.json"),
+    )
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda _minimum: False,
+        has_waiting_frame=lambda: False,
+    )
+    engine.streams = {
+        "A": SimpleNamespace(
+            recognition=SimpleNamespace(
+                pending_anti_spoof_count=lambda: 1,
+                approved_face_count=lambda: 1,
+            )
+        )
+    }
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004})
+    engine.tracker = SimpleNamespace(
+        pose=SimpleNamespace(
+            batch_seconds={1: .040},
+            enrollment_prepare_seconds=.001,
+            prepare_mixed_input=lambda *_args: None,
+            infer_frames=lambda items, **_kwargs: (
+                [value * 2 for value in items],
+                0.0,
+                0.0,
+                0.0,
+            ),
+        )
+    )
+    engine.face_embedder = SimpleNamespace(
+        batch_seconds={1: .040},
+        embed_detections_batch=lambda items: [value * 2 for value in items],
+    )
+    request = GpuRequest(
+        method,
+        ([1, 2],),
+        time.monotonic() + 10,
+        last_progress_at=time.monotonic() - 1,
+    )
+    engine.gpu_queue._pending = request
+    engine._service_recognition_gpu = lambda **_kwargs: pytest.fail(
+        "overdue enrollment gets one item first"
+    )
+    engine._service_anti_spoof = lambda **_kwargs: pytest.fail(
+        "overdue enrollment gets one item first"
+    )
+
+    assert engine._service_one_slack_unit() is True
+    assert request.batch_outputs == [2]
+    assert request.batch_offset == 1
+    assert not engine.gpu_queue.has_overdue_pending(FACE_GPU_MAX_DEFER_SECONDS)
+
+
+def test_overdue_enrollment_never_runs_over_waiting_camera() -> None:
+    from pipeline.production.gpu_queue import GpuRequest
+
+    engine = ProductionEngine(
+        config_path=Path("pipeline/production/config.json"),
+        registry_path=Path("registry.json"),
+    )
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda _minimum: False,
+        has_waiting_frame=lambda: True,
+    )
+    engine.streams = {
+        "A": SimpleNamespace(
+            recognition=SimpleNamespace(
+                pending_anti_spoof_count=lambda: 1,
+                approved_face_count=lambda: 0,
+            )
+        )
+    }
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .040})
+    engine._last_anti_spoof_service_at = 0.0
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .040})
+    request = GpuRequest(
+        "embed_detections_batch",
+        ([1, 2],),
+        time.monotonic() + 10,
+        last_progress_at=time.monotonic() - 1,
+    )
+    engine.gpu_queue._pending = request
+    engine._service_enrollment_gpu = lambda **_kwargs: pytest.fail(
+        "waiting camera must keep priority"
+    )
+    engine._service_anti_spoof = lambda **_kwargs: pytest.fail(
+        "waiting camera must keep priority"
+    )
+
+    assert engine._service_one_slack_unit() is False
+    assert request.batch_offset == 0
 
 
 def test_face_presence_records_attendance_directly() -> None:

@@ -95,6 +95,8 @@ Enrollment permits its profile capture sweep and uses validated browser MediaPip
 
 Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. PAD and live identity can try one item after 0.5 seconds without service if no camera frame is waiting. This can exceed the predicted next deadline; it prevents a timing spike from permanently blocking a crop. Queued camera frames still win.
 
+Enrollment uses that same one-item rule when its request has made no progress for 0.5 seconds. In that case it gets one slot before pending live faces, provided no camera frame is waiting. Successful work restarts the delay. Continuous face work must not block an enrollment request forever.
+
 A face identity has one local owner. An enrollment revision clears stale match evidence. This rule does not improve physical tracking. Record candidate scores, margins, PAD scores, crop source frames and decision reasons; a visible face alone does not prove accepted identity.
 
 ## Enrollment

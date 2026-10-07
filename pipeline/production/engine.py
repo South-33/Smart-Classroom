@@ -1411,6 +1411,12 @@ class ProductionEngine:
     def _service_one_slack_unit(self) -> bool:
         """Run at most one bounded ancillary model unit before rechecking capture."""
         assert self.scheduler is not None
+        if (
+            self.gpu_queue.has_overdue_pending(FACE_GPU_MAX_DEFER_SECONDS)
+            and not self.scheduler.has_waiting_frame()
+            and self._service_enrollment_gpu(force_progress_only=True)
+        ):
+            return True
         recognition_count = sum(
             stream.recognition.approved_face_count()
             for stream in self.streams.values()
@@ -1571,17 +1577,24 @@ class ProductionEngine:
                 confidence=confidence,
             )
 
-    def _service_enrollment_gpu(self) -> bool:
+    def _service_enrollment_gpu(self, *, force_progress_only: bool = False) -> bool:
         if self.face_embedder is None:
             return False
         started = time.perf_counter()
         method = self.gpu_queue.process_one(
             self.face_embedder,
             pose_runner=self.tracker.pose,
-            pose_capacity=self._enrollment_pose_capacity(0),
-            embedding_capacity=self._gpu_batch_capacity(self.face_embedder),
-            # Live recognition uses the same bounded progress rule. Camera
-            # frames and pending live faces still take priority in the caller.
+            pose_capacity=(
+                0 if force_progress_only else self._enrollment_pose_capacity(0)
+            ),
+            embedding_capacity=(
+                0
+                if force_progress_only
+                else self._gpu_batch_capacity(self.face_embedder)
+            ),
+            # Camera frames always take priority. Live faces keep normal
+            # priority; force_progress_only is used only after this request
+            # has made no progress for the bounded defer interval.
             max_defer_seconds=(
                 FACE_GPU_MAX_DEFER_SECONDS if not self.scheduler.has_waiting_frame() else None
             ),
