@@ -164,6 +164,8 @@ Manual passage identity corrections also belong to the attendance journal. The r
 
 One free-space reserve controls retention. Under pressure, remove old background, ordinary context, recent background, ordinary events, recognized event groups, then Passage groups. Oldest goes first within a tier. Event context follows its group priority. The 48-hour background target is best effort. Without pressure, keep coverage. Active recordings and review leases are protected; research audits retain their selected minimum window except in a true low-space emergency.
 
+The [storage measurement](../jetson/receipts/recording-storage-20261008.json) found about 165 GiB of closed recordings, 93% video. Retained background from the prior 24 hours occupied about 22 GiB. Historical background averaged about 20.8 MiB per recorded minute and events 83.3 MiB/minute; these mixed-scene retained figures are not a live write-rate guarantee. Measure encoder cost and useful visual detail before reducing coverage or adding quotas. Metadata-only cleanup cannot address the main cost. Keep enough working space above the reserve for a complete benchmark; duplicate cleanup is temporary relief.
+
 Memory, temperature, engine failure and camera-ring pressure can suspend recording. Queues and caches stay bounded on the 8 GiB Jetson. Telemetry stores bounded system health, run/config IDs and source frame counters. It stores no people, identities, events or pixels. Sampled health is not exact-frame evidence.
 
 ## Dashboard boundary

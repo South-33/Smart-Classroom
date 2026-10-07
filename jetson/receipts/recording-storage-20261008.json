@@ -1,0 +1,68 @@
+{
+  "measured_at_utc": "2026-10-07T17:03:14.734490+00:00",
+  "root": "pipeline/production/recording/data",
+  "groups": {
+    "background": {
+      "sessions": 8041,
+      "bytes": 86126805502,
+      "recorded_seconds": 236617.10899999968,
+      "pairs": 471758,
+      "metadata_bytes": 1967230670,
+      "video_bytes": 84159574832,
+      "recent_24h_bytes": 24082824622,
+      "mib_per_recorded_minute": 20.82780641902966,
+      "written_pairs_per_recorded_second": 1.993761152749105
+    },
+    "context": {
+      "sessions": 1294,
+      "bytes": 4329067597,
+      "recorded_seconds": 47568.88,
+      "pairs": 95370,
+      "metadata_bytes": 617962773,
+      "video_bytes": 3711104824,
+      "recent_24h_bytes": 7020479,
+      "mib_per_recorded_minute": 5.207422055653304,
+      "written_pairs_per_recorded_second": 2.004882183477938
+    },
+    "event": {
+      "sessions": 1920,
+      "bytes": 81401303469,
+      "recorded_seconds": 55894.75700000002,
+      "pairs": 828496,
+      "metadata_bytes": 5603585516,
+      "video_bytes": 75797717953,
+      "recent_24h_bytes": 5537715,
+      "mib_per_recorded_minute": 83.33196522211512,
+      "written_pairs_per_recorded_second": 14.822427799444583
+    },
+    "audit": {
+      "sessions": 98,
+      "bytes": 5657141389,
+      "recorded_seconds": 29414.10499999999,
+      "pairs": 437362,
+      "metadata_bytes": 4076779334,
+      "video_bytes": 1580362055,
+      "recent_24h_bytes": 0,
+      "mib_per_recorded_minute": 11.005068038551057,
+      "written_pairs_per_recorded_second": 14.869124863734598
+    }
+  },
+  "active_sessions_excluded": 1,
+  "unclassified_sessions": 0,
+  "valid_review_leases": 0,
+  "sessions_with_passage_evidence": 277,
+  "sessions_with_known_presence": 206,
+  "free_bytes": 25931472896,
+  "reserve_bytes": 25769803776,
+  "limits": [
+    "One retained-archive snapshot; older deletions make recent retained bytes a lower bound, not live write rate.",
+    "Logical file bytes include video and sidecars. Aggregate duration/FPS describe mixed historical settings and scenes.",
+    "No media, metadata, labels or leases changed. No names or session identifiers saved."
+  ],
+  "method": "Read existing recording manifests with iter_recordings, classify through the current retention owner, count file bytes, and inspect lease expiry without deleting markers. Exclude active sessions; aggregate paired samples and recorded duration. No frame decoding, model execution or new catalog.",
+  "total_closed_bytes": 177514317957,
+  "total_video_bytes": 165248759664,
+  "total_metadata_bytes": 12265558293,
+  "video_fraction": 0.9309038367487003,
+  "decision": "Measure video encoding/storage cost before reducing useful coverage or adding retention quotas. Background video is the largest ongoing storage cost; metadata-only cleanup cannot solve it."
+}

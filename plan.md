@@ -1,8 +1,8 @@
 # Repo overhaul plan
 
-Updated 2026-10-07. This is our one working plan. Continue it until the overhaul is complete. Then keep current decisions in the owner documents and remove this file.
+Updated 2026-10-08. This is our one working plan. Continue it until the overhaul is complete. Then keep current decisions in the owner documents and remove this file.
 
-Rough progress: **83%**. Most folder, tool and saved-data work is complete. The fixed benchmark now has a complete repeat. Loaded 30-FPS tuning, secondary-setting trials and final cleanup remain. This is an engineering estimate, not a test score.
+Rough progress: **85%**. Most folder, tool and saved-data work is complete. The fixed benchmark now has a complete repeat. Loaded 30-FPS tuning, secondary-setting trials and final cleanup remain. This is an engineering estimate, not a test score.
 
 ## Start here
 
@@ -26,9 +26,13 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - Complete laptop reference/candidate files remain under `jetson/benchmark/output`. Older duplicate device traces were offloaded only after laptop and decompressed hashes matched; device summaries remain. Real recordings are untouched. Seventy-one old model alternatives remain preserved on the laptop. Four selected model sources are also verified there; only identical retired device copies were removed.
 - Latest health passed: all five services active, zero automatic restarts, about 30 quiet processed FPS per camera. Inside vision is unavailable in low light; this is not an empty room. Loaded 30 FPS remains unmet.
 
-**In progress:** complete default `preview-rate-15-check` is running on the Jetson. It selects `jetson/benchmark/experiment/preview-rate/config.json`; the loader verified that only resolved preview FPS differs (15 versus 30). Paths are absolute because the trial config moved; selected models and live config are unchanged. Compare against `face-geometry-check`. Do not start another Jetson mutation while it runs.
+- Preview rate and quality trials both passed the complete default workload, each with 96/96 enrollment images, every requested viewer and Passage phase, no recording/trace drops, and restored services. All 63 files of each run passed SHA-256 on the laptop before duplicate device media were released. Both trial configs are removed. Keep live preview at 30 FPS / JPEG 72: neither trial establishes a loaded processing gain. The 15-FPS cap saves quiet CPU/bandwidth; JPEG 50 saves about 35% synthetic bandwidth. Real-frame readability and external delivery remain separate questions. See `jetson/receipts/benchmark-preview-rate-20261007.json` and `benchmark-preview-quality-20261008.json`.
+- Passage video and images now share one review task, source clock, labels and instructions in the Passage owner. The Windows front door calls its packet builder. Video packets provide the image command; image pages provide the video path. All 36 relevant review/CLI checks passed. Six weak tests were removed; 103 runtime/tracker/telemetry checks and 76 automatic-recording checks passed, with one existing skip. Full local verification passed before these later targeted edits.
+- Read-only archive measurement found about 165 GiB of closed recordings, 93% video. Retained background from the last 24 hours occupies about 22 GiB. Historical background averages about 20.8 MiB per recorded minute, events 83.3 MiB/minute. These are retained mixed-scene measurements, not a current live write-rate guarantee. See `jetson/receipts/recording-storage-20261008.json`. Recording settings and real evidence were not changed by this measurement.
 
-**Next action:** read the run's summary and service state, collect its complete files with `jetson benchmark collect`, then compare actual pipeline and viewer delivery. The collect tool already verified all 64 files of `face-geometry-check`; retry verified the laptop copy again. Full local verification passed: Python, backend types, both UI tests/builds and the native shell. The collection command is checked with failed-copy protection and interrupted-release recovery tests. Keep the new rate only if the complete workload and useful delivery justify it. Remove the trial config after the decision. Three byte-identical retired AdaFace copies were removed only after their laptop copy passed SHA-256; about 747 MiB was reclaimed. The selected model, real footage and 24-GiB reserve are unchanged.
+**Next action:** finish the current checkpoint and source alignment, then measure recording encoding cost and fidelity before changing retention. Use representative existing background/event clips read-only. Compare the current encoder with one existing software alternative on Jetson; preserve frame/timing geometry and quantify CPU, bytes, gaps and readable detail. Keep a proposed encoder only after checking it through the whole workload. Do not add a permanent codec flag for a rejected trial. The remaining storage issue is real: current retention stops at the 24-GiB floor, leaving too little space above the same floor for benchmark recording. Compare working headroom against measured recording growth and benchmark footprint; do not solve it with repeated manual cleanup, another quota system or silent deletion of review evidence.
+
+GitHub returned an internal server error on the latest push attempts. Local commits are safe; retry after the checkpoint. Verify `main` against `origin/main` before describing the latest changes as pushed.
 
 ## Worker and manager review
 
@@ -74,7 +78,18 @@ Profiling adds work. Nested CPU spans and overlapping stage times cannot be adde
 
 Use the existing run/report/compare commands. Add a setting-trial command only if it removes repeated work. Do not build another benchmark engine, generic plugin system or planner that sums isolated costs.
 
-### 3. Finish owner cleanup and integrated checks
+### 3. Review recording choices and storage use
+
+The user renewed this requirement: assess the whole repo from the worker's needs, then provide those needs through the simplest owner tools. Recording allocation and both Passage review views are included.
+
+- [x] Measure retained archive cost by background/event/audit and useful evidence. The first read-only snapshot is saved; exact live write rate still needs time-based counters. Use existing manifests, recorder status, timing and review state; do not add another catalog database.
+- [ ] Review what to acquire: low-rate context, high-rate candidate interactions, model failures and independent negative controls. Keep acquisition independent of model predictions so missed crossings remain reviewable. Keep source geometry, frame clocks, paired pixels and anonymous observations; metadata alone cannot establish visual truth.
+- [ ] Choose retention from evidence value: active/reviewed/labeled evidence, passage interactions, named observations and recent context have different uses. Protect active sessions and valid review claims. Do not silently delete durable truth or change existing real-footage retention during a benchmark.
+- [ ] Reserve space for ordinary operations and a complete benchmark. The current policy stops cleanup at the 24-GiB floor; that leaves little room above the same floor used by benchmark recording. Measure recording growth and benchmark footprint before changing the policy. Removing duplicate models is temporary relief, not a storage design.
+- [x] One collect command now preserves complete benchmark evidence on the laptop before releasing duplicate synthetic device media. No benchmark data belongs in the real archive.
+- [x] Keep image and video review in one task with shared source frames, instructions and save rules. The owner implementation and real front-door packet builder passed 36 relevant checks.
+
+### 4. Finish owner cleanup and integrated checks
 
 - [ ] Review remaining owner notes, commands, settings and tests. Remove unused callers and repeated defaults. Keep each decision with one owner.
 - [ ] Keep tests that catch useful failures. The old default-value/retired-field config test is removed; 102 runtime/entrypoint checks passed with one existing skip. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.

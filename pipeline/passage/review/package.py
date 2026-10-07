@@ -46,8 +46,8 @@ REVIEW_TIMEZONE = timezone(timedelta(hours=7))
 REVIEW_HINT = (
     "Left is outside; right is inside. Use video for motion and images for exact-frame checks. "
     "You can use both for the same review. Pixels decide crossing truth; metadata and model "
-    "predictions do not. F is the original source-frame number. Save crossings with direction "
-    "and integer start_frame/end_frame. Keep the media name. Optional tracks use "
+    "predictions do not. F is the original source-frame number. Save crossings with truth "
+    "set to entry or exit and integer start_frame/end_frame. Keep the media name. Optional tracks use "
     "{ref,start_frame,end_frame} only for portions visibly belonging to that person. "
     "Use refine or image zoom for unclear spans. Fetch neighboring footage or defer clipped "
     "events. Mark a whole clip no_crossing only after inspecting every clip or image page. "
@@ -1110,7 +1110,7 @@ def review_item(package_path: Path) -> dict[str, Any]:
     return {
         "session_id": package["session_id"], "media_type": "video",
         "session_dir": str(package_file.parent), "video": clips[0]["video"], "clips": clips,
-        "watch_all_clips": True, "reviewed_media": [clip["media"] for clip in clips],
+        "inspect_all_clips": True, "reviewed_media": [clip["media"] for clip in clips],
         "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
         "neighbor_sessions": package.get("neighbor_sessions", []), "label_hint": REVIEW_HINT,
         "image_command": f".\\dev.ps1 jetson passage-review inspect --session {package['session_id']} --format image",

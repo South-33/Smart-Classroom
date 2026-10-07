@@ -217,6 +217,8 @@ Reports distinguish physical camera delivery, unique source images, prepared fra
 
 New runs trace deliveries for each viewer and camera through the existing writer. Reports show delivered FPS, bytes/bandwidth, source age and gaps including phase boundaries. Each requested client must receive frames. Old runs keep these measurements unknown. Delivery points are events, not stage CPU/GPU costs. The [viewer check](receipts/benchmark-viewer-delivery-20261007.json) verified one and three viewers with all requested work complete; its 20-second phases are a diagnostic.
 
+Complete [preview-rate](receipts/benchmark-preview-rate-20261007.json) and [JPEG-quality](receipts/benchmark-preview-quality-20261008.json) trials passed. A 15-FPS cap reduced quiet CPU/bandwidth, and JPEG 50 reduced synthetic bandwidth about 35%. Neither established a loaded processing gain. Keep 30 FPS / JPEG 72 until real-frame readability and external delivery support a change; loopback bandwidth alone is insufficient.
+
 Use `benchmark collect` after a run restores its services. It copies the complete synthetic run to `jetson/benchmark/output` on the laptop, verifies every file with SHA-256, then removes only duplicate device videos and raw traces. Device summaries and the collection receipt remain. A failed copy or check retains device evidence; run the same command to retry. Real recordings are outside this command's scope. Read reports and compare runs on the laptop after collection; a device summary without its evidence cannot establish retained recording coverage.
 
 Older closed traces may be gzip-compressed. The report reader accepts either form and comparisons name changed source/model files. Historical laptop copies retain complete videos and measurements.
