@@ -1,0 +1,320 @@
+{
+  "date": "2026-10-08",
+  "decision": "Keep the current MPEG-4 Q3 encoder pending useful-detail and whole-workload evidence. H.264 CRF28 is a candidate, not an accepted replacement.",
+  "scope": "Isolated Jetson encoding CPU and file size; pilot active. No full-device throughput claim.",
+  "reference_sources": [
+    {
+      "case": "background",
+      "path": "pipeline/production/recording/data/20261005_195935_7a7a0fb2",
+      "files": {
+        "samples.jsonl": "e98436b6e81600659ce1a4ed66a2d094cef9046a1394f06feae5063e74b5a455",
+        "timing.jsonl": "60802a32d4ca441bd8e9c7b8196614e3c80f4e99a8754030820edf1c99903bfe",
+        "camera_b.mp4": "b4e2aeb95d3e2d3b5c5e52d235c4a363cc4b4d9a9ce20b4da469394d4d487dda",
+        "manifest.json": "5ec80d20b7fe6fb7fd61dd3fa3d0a4766fd42655e6259dee1307eb7d96734783",
+        "recording.complete": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "camera_a.mp4": "f49594ef66d04e6913e0fa4360645cd8e493a1820a1d25e6ff2e697816ca22ef"
+      }
+    },
+    {
+      "case": "event",
+      "path": "pipeline/production/recording/data/20260923_083353_8a514ddc",
+      "files": {
+        "timing.jsonl": "3db6c5de00cf71f2731b10b2035003943138b2d5b419e2ab27630d7996311e26",
+        "samples.jsonl.gz": "7290a026804c4e47e75833a40909241eb06d29b6b582352368990d291b2d2988",
+        "camera_b.mp4": "e67c1aa5709e3f349cac28aa799bb195cf1380ffa0aafccfcb78c4d58f6b7e41",
+        "manifest.json": "8805526c7cc32196b7d323bd58209b90a5c15debd04dccc906fbe2baa6c5bfd1",
+        "recording.complete": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "camera_a.mp4": "90a57eb9f7a9bf9fc95efb774f2440e1da0f94af4ae107464708b103ee54a417"
+      }
+    }
+  ],
+  "method": "Both cameras of two preserved real sessions at 960x540: largest retained background outside file and highest recorded-people event excluding audit clips. Re-encode 48 consecutive middle frames with the production fragmented writer, changing only encoder options. Two reversed-order trials; child CPU includes startup. Decode checks exact frame count.",
+  "measurements": {
+    "background_a": {
+      "size": [
+        960,
+        540
+      ],
+      "fps": 2.0,
+      "frames_per_trial": 48,
+      "decoded_frame_count_preserved": true,
+      "variants": {
+        "h264_crf23": {
+          "cpu_ms_per_frame": [
+            14.362896,
+            14.350104
+          ],
+          "bytes_per_frame": [
+            8117.708333,
+            8117.708333
+          ],
+          "psnr_db": [
+            56.661157,
+            56.661157
+          ]
+        },
+        "h264_crf28": {
+          "cpu_ms_per_frame": [
+            14.181833,
+            14.420833
+          ],
+          "bytes_per_frame": [
+            6704.354167,
+            6704.354167
+          ],
+          "psnr_db": [
+            55.774139,
+            55.774139
+          ]
+        },
+        "mpeg4_q3": {
+          "cpu_ms_per_frame": [
+            15.580854,
+            16.07325
+          ],
+          "bytes_per_frame": [
+            8985.708333,
+            8985.708333
+          ],
+          "psnr_db": [
+            57.868066,
+            57.868066
+          ]
+        },
+        "mpeg4_q5": {
+          "cpu_ms_per_frame": [
+            15.383437,
+            16.315521
+          ],
+          "bytes_per_frame": [
+            7467.708333,
+            7467.708333
+          ],
+          "psnr_db": [
+            50.629007,
+            50.629007
+          ]
+        }
+      }
+    },
+    "background_b": {
+      "size": [
+        960,
+        540
+      ],
+      "fps": 2.0,
+      "frames_per_trial": 48,
+      "decoded_frame_count_preserved": true,
+      "variants": {
+        "h264_crf23": {
+          "cpu_ms_per_frame": [
+            28.406188,
+            28.764208
+          ],
+          "bytes_per_frame": [
+            367207.666667,
+            367207.666667
+          ],
+          "psnr_db": [
+            34.768205,
+            34.768205
+          ]
+        },
+        "h264_crf28": {
+          "cpu_ms_per_frame": [
+            26.918729,
+            26.718417
+          ],
+          "bytes_per_frame": [
+            272072.958333,
+            272072.958333
+          ],
+          "psnr_db": [
+            31.34689,
+            31.34689
+          ]
+        },
+        "mpeg4_q3": {
+          "cpu_ms_per_frame": [
+            41.342125,
+            41.213896
+          ],
+          "bytes_per_frame": [
+            329087.625,
+            329087.625
+          ],
+          "psnr_db": [
+            36.624453,
+            36.624453
+          ]
+        },
+        "mpeg4_q5": {
+          "cpu_ms_per_frame": [
+            37.269771,
+            37.729312
+          ],
+          "bytes_per_frame": [
+            217410.8125,
+            217410.8125
+          ],
+          "psnr_db": [
+            29.41828,
+            29.41828
+          ]
+        }
+      }
+    },
+    "event_a": {
+      "size": [
+        960,
+        540
+      ],
+      "fps": 15.0,
+      "frames_per_trial": 48,
+      "decoded_frame_count_preserved": true,
+      "variants": {
+        "h264_crf23": {
+          "cpu_ms_per_frame": [
+            16.032688,
+            16.767125
+          ],
+          "bytes_per_frame": [
+            12693.708333,
+            12693.708333
+          ],
+          "psnr_db": [
+            38.027728,
+            38.027728
+          ]
+        },
+        "h264_crf28": {
+          "cpu_ms_per_frame": [
+            15.35775,
+            15.628542
+          ],
+          "bytes_per_frame": [
+            6862.0625,
+            6862.0625
+          ],
+          "psnr_db": [
+            37.062279,
+            37.062279
+          ]
+        },
+        "mpeg4_q3": {
+          "cpu_ms_per_frame": [
+            19.399708,
+            19.564146
+          ],
+          "bytes_per_frame": [
+            7904.8125,
+            7904.8125
+          ],
+          "psnr_db": [
+            38.23065,
+            38.23065
+          ]
+        },
+        "mpeg4_q5": {
+          "cpu_ms_per_frame": [
+            18.999625,
+            19.643271
+          ],
+          "bytes_per_frame": [
+            4644.125,
+            4644.125
+          ],
+          "psnr_db": [
+            36.198081,
+            36.198081
+          ]
+        }
+      }
+    },
+    "event_b": {
+      "size": [
+        960,
+        540
+      ],
+      "fps": 15.0,
+      "frames_per_trial": 48,
+      "decoded_frame_count_preserved": true,
+      "variants": {
+        "h264_crf23": {
+          "cpu_ms_per_frame": [
+            15.99875,
+            16.61475
+          ],
+          "bytes_per_frame": [
+            14332.083333,
+            14332.083333
+          ],
+          "psnr_db": [
+            38.66616,
+            38.66616
+          ]
+        },
+        "h264_crf28": {
+          "cpu_ms_per_frame": [
+            15.719333,
+            14.789
+          ],
+          "bytes_per_frame": [
+            8006.5625,
+            8006.5625
+          ],
+          "psnr_db": [
+            37.355877,
+            37.355877
+          ]
+        },
+        "mpeg4_q3": {
+          "cpu_ms_per_frame": [
+            17.115188,
+            16.826104
+          ],
+          "bytes_per_frame": [
+            7006.520833,
+            7006.520833
+          ],
+          "psnr_db": [
+            38.628712,
+            38.628712
+          ]
+        },
+        "mpeg4_q5": {
+          "cpu_ms_per_frame": [
+            19.454208,
+            20.026667
+          ],
+          "bytes_per_frame": [
+            5417.0625,
+            5417.0625
+          ],
+          "psnr_db": [
+            34.245097,
+            34.245097
+          ]
+        }
+      }
+    }
+  },
+  "interpretation": [
+    "Noisy outside background: H.264 CRF28 uses about 26.8 versus 41.3 CPU ms/frame and 272 versus 329 kB/frame, with lower pixel PSNR.",
+    "Current-size event pair: H.264 CRF28 uses about 30.7 versus 36.5 CPU ms/pair; combined bytes are about equal, and pixel PSNR is lower.",
+    "MPEG-4 Q5 reduces size but does not consistently reduce CPU and has greater pixel loss.",
+    "One inspected middle frame showed a populated classroom; the outside frame was bright and empty. This inspection does not judge encoded useful detail or crossing accuracy."
+  ],
+  "excluded_initial_evidence": "The first selected event was a historical 480x270 audit clip. Its raw measurements remain in the owner output, but it does not support current-size event claims.",
+  "raw_measurements": [
+    "pipeline/production/recording/output/codec-check-20261008/measurement.json",
+    "pipeline/production/recording/output/codec-current-event-20261008/measurement.json"
+  ],
+  "limits": [
+    "Pilot active; isolated child CPU and file size only. No loaded processing gain established.",
+    "Already-compressed footage is re-encoded. Whole-image PSNR is not native sensor fidelity, small-face quality or crossing accuracy.",
+    "Two short source excerpts; wider temporal coverage and quality inspection are needed.",
+    "A new encoder must pass interrupted-write/pair recovery and the complete device workload before acceptance.",
+    "Reference source files are SHA-256 verified on the laptop, under the same recording owner. No real device footage or selected settings changed."
+  ]
+}

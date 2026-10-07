@@ -166,6 +166,10 @@ One free-space reserve controls retention. Under pressure, remove old background
 
 The [storage measurement](../jetson/receipts/recording-storage-20261008.json) found about 165 GiB of closed recordings, 93% video. Retained background from the prior 24 hours occupied about 22 GiB. Historical background averaged about 20.8 MiB per recorded minute and events 83.3 MiB/minute; these mixed-scene retained figures are not a live write-rate guarantee. Measure encoder cost and useful visual detail before reducing coverage or adding quotas. Metadata-only cleanup cannot address the main cost. Keep enough working space above the reserve for a complete benchmark; duplicate cleanup is temporary relief.
 
+[Codec trials](../jetson/receipts/recording-codec-20261008.json) use the production fragmented writer. H.264 ultrafast CRF28 reduced isolated current-size event encoding CPU about 16%, with about equal paired bytes and lower pixel PSNR. It remains a candidate: re-encoded samples do not prove native quality, recovery or full-workload gains. MPEG-4 Q3 remains selected. Two complete source sessions are SHA-256 verified on the laptop under `recording/data`; the receipt owns their hashes. Preserve these reference inputs.
+
+`source_frame_sizes` describes observation geometry. Read actual encoded dimensions from the video. `saved_video_size: null` means the writer did no extra resize after recording IPC; it does not claim native camera resolution.
+
 Memory, temperature, engine failure and camera-ring pressure can suspend recording. Queues and caches stay bounded on the 8 GiB Jetson. Telemetry stores bounded system health, run/config IDs and source frame counters. It stores no people, identities, events or pixels. Sampled health is not exact-frame evidence.
 
 ## Dashboard boundary

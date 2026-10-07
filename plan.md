@@ -2,7 +2,7 @@
 
 Updated 2026-10-08. This is our one working plan. Continue it until the overhaul is complete. Then keep current decisions in the owner documents and remove this file.
 
-Rough progress: **85%**. Most folder, tool and saved-data work is complete. The fixed benchmark now has a complete repeat. Loaded 30-FPS tuning, secondary-setting trials and final cleanup remain. This is an engineering estimate, not a test score.
+Rough progress: **85%**. Most folder, tool and saved-data work is complete. The fixed benchmark has a complete repeat, and preview trials are measured. Loaded 30-FPS tuning, recording/storage decisions and final cleanup remain. This is an engineering estimate, not a test score.
 
 ## Start here
 
@@ -30,9 +30,14 @@ Do not add a second plan or handoff document. Do not redesign the dashboard or a
 - Passage video and images now share one review task, source clock, labels and instructions in the Passage owner. The Windows front door calls its packet builder. Video packets provide the image command; image pages provide the video path. All 36 relevant review/CLI checks passed. Six weak tests were removed; 103 runtime/tracker/telemetry checks and 76 automatic-recording checks passed, with one existing skip. Full local verification passed before these later targeted edits.
 - Read-only archive measurement found about 165 GiB of closed recordings, 93% video. Retained background from the last 24 hours occupies about 22 GiB. Historical background averages about 20.8 MiB per recorded minute, events 83.3 MiB/minute. These are retained mixed-scene measurements, not a current live write-rate guarantee. See `jetson/receipts/recording-storage-20261008.json`. Recording settings and real evidence were not changed by this measurement.
 
-**Next action:** finish the current checkpoint and source alignment, then measure recording encoding cost and fidelity before changing retention. Use representative existing background/event clips read-only. Compare the current encoder with one existing software alternative on Jetson; preserve frame/timing geometry and quantify CPU, bytes, gaps and readable detail. Keep a proposed encoder only after checking it through the whole workload. Do not add a permanent codec flag for a rejected trial. The remaining storage issue is real: current retention stops at the 24-GiB floor, leaving too little space above the same floor for benchmark recording. Compare working headroom against measured recording growth and benchmark footprint; do not solve it with repeated manual cleanup, another quota system or silent deletion of review evidence.
+- Recording codec trials are complete; trial code and frame images are removed. MPEG-4 Q3 remains selected. H.264 ultrafast CRF28 reduced isolated noisy-background encoder CPU/bytes and current-size event CPU by about 16%, but event paired bytes were about equal and pixel PSNR was lower. MPEG-4 Q5 saves bytes with greater pixel error and no consistent CPU gain. The first 480x270 event/audit sample is excluded from current-size claims. See `jetson/receipts/recording-codec-20261008.json`. These are re-encoding tests with the pilot active, not native sensor quality or complete device throughput.
+- Two complete 960x540 reference sessions now have stable laptop copies under `pipeline/production/recording/data`; all 12 files passed SHA-256 and match the measured source video hashes. Exact paths and file hashes are in the codec receipt. These are durable data. The two raw measurement files remain under the recording owner's `output`; source videos, timing, samples and manifests are preserved. Real device recordings and policy are unchanged.
 
-GitHub returned an internal server error on the latest push attempts. Local commits are safe; retry after the checkpoint. Verify `main` against `origin/main` before describing the latest changes as pushed.
+**Next action:** review useful detail and recovery for the H.264 CRF28 candidate using the preserved reference sessions. Use the production writer boundary and one owner-local trial, without adding a permanent codec selector. Check people, doorway movement and small-face detail; whole-image PSNR alone is insufficient. Test interrupted fragments and paired prefix recovery, then run the unchanged complete device scenario only if the candidate is worth keeping. Keep a production change only when its measured cost and retained evidence justify it.
+
+**Storage work still open:** choose working headroom and retention from measured write rate and benchmark footprint. Current retention stops at the 24-GiB floor; a complete benchmark also needs about 0.5 GiB above that floor. The archive fills that margin again. Measure a recent time window, including an event-rate burst, before choosing a cleanup target. Keep acquisition independent of Passage predictions, retain recent low-rate context and candidate interactions, and protect durable review evidence. Do not lower the reserve, add another catalog/quota system, or remove real footage merely to make a benchmark fit. Image/video review and attendance must keep their existing source-frame and missing-evidence rules.
+
+GitHub recovered. All checkpoints through `e665655` are pushed. That complete payload aligned 519/519 device files; health passed with five active services, zero restarts and about 30.5 quiet processed FPS per camera. Later codec evidence and plan edits do not change production code or selected settings. The other detached worktree remains untouched.
 
 ## Worker and manager review
 
@@ -41,7 +46,7 @@ A worker needs a useful action, clear inputs and trustworthy results. A manager 
 | Worker needs | Simplest way to provide it | Current action |
 | --- | --- | --- |
 | Change a model once | One production selection and its stage builder; no approved-name list | Complete; preserve compatible model changes |
-| Try an idea safely | An owner-local trial using production calls and existing inputs | Pose and face trials accepted; remove trial code after keeping evidence |
+| Try an idea safely | An owner-local trial using production calls and existing inputs | Accepted pose/face code integrated; completed trial code removed |
 | Measure the whole device | One runner calls production and real clients | Fixed repeat and per-viewer delivery check complete |
 | Keep benchmark evidence and free device space | One collect command copies, verifies every file, then releases duplicate synthetic media | Complete; real run and retry passed |
 | Explain a comparison | Saved settings, hashes, actual work and time graphs | Comparison now names changed source/model files |
@@ -92,7 +97,7 @@ The user renewed this requirement: assess the whole repo from the worker's needs
 ### 4. Finish owner cleanup and integrated checks
 
 - [ ] Review remaining owner notes, commands, settings and tests. Remove unused callers and repeated defaults. Keep each decision with one owner.
-- [ ] Keep tests that catch useful failures. The old default-value/retired-field config test is removed; 102 runtime/entrypoint checks passed with one existing skip. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.
+- [ ] Continue the test review by owner. The old config/default/retired-field checks and six later weak/repeated checks are removed. Useful affected behavior checks passed. Remove layout, filename, source-text, selected-default and retired-behavior assertions. Combine cases for one rule. Do not replace clear small checks with a large mocked end-to-end test.
 - [ ] Run checks relevant to the final changes. Run broad integration checks when shared interfaces or packaging change.
 - [ ] Complete final deployment, compare actual deployed files, check live health and restore intended services.
 - [ ] Commit and push useful results. Remove the plan only after all remaining work is complete and current decisions live with their owners.
