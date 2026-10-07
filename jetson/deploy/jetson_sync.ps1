@@ -180,15 +180,18 @@ function Test-SyncExcluded {
     if (-not $WithTests -and ($path -match '(^|/)tests?(/|$)' -or $path -match '(^|/)test_[^/]+\.py$')) {
         return $true
     }
-    # Deploy the browser build and Python service/terminal clients. Frontend
-    # sources and laptop-only wrappers stay on the development machine.
-    if (
-        $dirPath.StartsWith("ui/dashboard/") -and
-        -not $dirPath.StartsWith("ui/dashboard/dist/") -and
-        -not $dirPath.StartsWith("ui/dashboard/terminal/") -and
-        -not $dirPath.StartsWith("ui/dashboard/server/")
-    ) {
-        return $true
+    # Deploy the browser build plus the Python dashboard package roots needed by
+    # the remote server and physical terminal. Keep the parent directory and
+    # __init__.py so traversal/imports work; exclude unrelated dashboard source.
+    if ($dirPath.StartsWith("ui/dashboard/")) {
+        $dashboardRuntimePath = (
+            $path -eq "ui/dashboard" -or
+            $path -eq "ui/dashboard/__init__.py" -or
+            $dirPath.StartsWith("ui/dashboard/dist/") -or
+            $dirPath.StartsWith("ui/dashboard/terminal/") -or
+            $dirPath.StartsWith("ui/dashboard/server/")
+        )
+        if (-not $dashboardRuntimePath) { return $true }
     }
 
     $alwaysExcludedPrefixes = @(
@@ -415,6 +418,28 @@ function Quote-ForRemoteShell {
 Push-Location $repoRoot
 try {
     $plan = Get-SyncPlan
+    if (-not $Only -or $Only.Count -eq 0) {
+        $plannedPaths = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase
+        )
+        foreach ($file in $plan.Files) {
+            [void]$plannedPaths.Add((Convert-ToSyncPath $file.Path))
+        }
+        $requiredRuntimePaths = @(
+            "ui/dashboard/__init__.py",
+            "ui/dashboard/server/server.py",
+            "ui/dashboard/terminal/app.py"
+        )
+        $missingRuntimePaths = @(
+            $requiredRuntimePaths | Where-Object { -not $plannedPaths.Contains($_) }
+        )
+        if ($missingRuntimePaths.Count -gt 0) {
+            throw (
+                "Jetson sync payload is missing required dashboard runtime source: {0}" -f
+                ($missingRuntimePaths -join ", ")
+            )
+        }
+    }
     Write-Host ("Jetson sync target : {0}@{1}:{2}" -f $User, $HostName, $RemotePath)
     Write-Host ("Payload estimate   : {0} across {1} files" -f (Format-Bytes $plan.TotalBytes), $plan.Files.Count)
     if ($Only -and $Only.Count -gt 0) {

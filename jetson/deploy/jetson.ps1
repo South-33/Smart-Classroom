@@ -569,13 +569,13 @@ trap restore_engine EXIT
 echo '[3/$phaseCount] Refreshing project metadata'
 .venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
-echo '[4/$phaseCount] Preparing device-local runtime artifacts from pipeline/production/config.json'
+echo '[4/$phaseCount] Refreshing systemd service launchers'
+bash jetson/deploy/install_services.sh --engine-only --defer-restarts
+echo '[5/$phaseCount] Preparing device-local runtime artifacts from pipeline/production/config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.
 # The outer deploy owns the engine stop/start, so prepare_models does not bounce
 # the service between CUDA-heavy deployment phases.
 bash jetson/deploy/prepare_models.sh
-echo '[5/$phaseCount] Refreshing systemd service launchers'
-bash jetson/deploy/install_services.sh --engine-only --defer-restarts
 # Telemetry is CPU-only and should be current before the production engine is
 # restarted. Recorder/remote/terminal wait until the engine is proven healthy.
 systemctl --user restart smartcampus-telemetry.service
