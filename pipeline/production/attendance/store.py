@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from bisect import bisect_left, insort
+from contextlib import closing
 import hashlib
 import itertools
 import json
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from pipeline.production.recording.library import RecordingLibrary
 
 
-ATTENDANCE_SCHEMA_VERSION = 2
+ATTENDANCE_SCHEMA_VERSION = 3
 PRESENCE_HEARTBEAT_MS = 60_000.0
 TRACK_CHANGE_MIN_INTERVAL_MS = 10_000.0
 
@@ -195,7 +196,7 @@ class AttendanceStore:
                 self._pending.clear()
                 self._pending_deletes.clear()
             try:
-                with self._connect() as database:
+                with closing(self._connect()) as database:
                     if rebase_run:
                         database.execute(
                             """
@@ -272,7 +273,7 @@ class AttendanceStore:
                 previous_presence = self._last_presence.pop(old, None)
                 if previous_presence is not None:
                     self._last_presence[new] = previous_presence
-            with self._connect() as database:
+            with closing(self._connect()) as database:
                 cursor = database.execute(
                     """
                     UPDATE attendance_events
@@ -281,8 +282,18 @@ class AttendanceStore:
                     """,
                     (new_subject, new, old_subject),
                 )
+                correction_cursor = database.execute(
+                    """
+                    UPDATE attendance_corrections
+                    SET identity_label = ?
+                    WHERE identity_label = ?
+                    """,
+                    (new, old),
+                )
                 database.commit()
-                return max(0, int(cursor.rowcount or 0))
+                return max(0, int(cursor.rowcount or 0)) + max(
+                    0, int(correction_cursor.rowcount or 0)
+                )
 
     def _queue_locked(self, payload: dict[str, Any]) -> None:
         event_id = str(payload["event_id"])
@@ -300,7 +311,7 @@ class AttendanceStore:
         return database
 
     def _ensure_database(self) -> None:
-        with self._connect() as database:
+        with closing(self._connect()) as database:
             database.execute("PRAGMA journal_mode=WAL")
             database.execute("PRAGMA synchronous=NORMAL")
             database.execute(
@@ -335,6 +346,24 @@ class AttendanceStore:
                 "CREATE INDEX IF NOT EXISTS idx_attendance_subject "
                 "ON attendance_events(subject_id, occurred_at DESC)"
             )
+            database.execute(
+                """
+                CREATE TABLE IF NOT EXISTS attendance_corrections (
+                    passage_event_id TEXT PRIMARY KEY,
+                    identity_label TEXT NOT NULL,
+                    corrected_at REAL NOT NULL,
+                    occurred_at REAL,
+                    direction TEXT,
+                    status TEXT,
+                    camera_role TEXT,
+                    confidence REAL
+                )
+                """
+            )
+            database.execute(
+                "CREATE INDEX IF NOT EXISTS idx_attendance_correction_time "
+                "ON attendance_corrections(occurred_at)"
+            )
             # Anonymous movement used to be stored as attendance. Attendance
             # now belongs only to accepted identities, so remove legacy rows
             # rather than carrying meaningless unknown visits forever.
@@ -344,6 +373,106 @@ class AttendanceStore:
             )
             database.execute(f"PRAGMA user_version={ATTENDANCE_SCHEMA_VERSION}")
             database.commit()
+
+
+def set_manual_passage_correction(
+    *,
+    path: Path,
+    passage_event_id: str,
+    identity_label: str | None,
+    occurred_at: float | None,
+    direction: str | None,
+    status: str | None,
+    camera_role: str | None,
+    confidence: float | None,
+) -> dict[str, Any] | None:
+    """Store one operator identity correction for a passage event."""
+
+    event_id = str(passage_event_id or "").strip()
+    if not event_id:
+        raise ValueError("passage event id is required")
+    label = None if identity_label is None else str(identity_label).strip()
+    if label == "":
+        label = None
+    target = Path(path)
+    AttendanceStore(target)
+    with closing(sqlite3.connect(target, timeout=2.0)) as database:
+        if label is None:
+            database.execute(
+                "DELETE FROM attendance_corrections WHERE passage_event_id = ?",
+                (event_id,),
+            )
+            database.commit()
+            return None
+        corrected_at = time.time()
+        database.execute(
+            """
+            INSERT INTO attendance_corrections (
+                passage_event_id, identity_label, corrected_at, occurred_at,
+                direction, status, camera_role, confidence
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(passage_event_id) DO UPDATE SET
+                identity_label=excluded.identity_label,
+                corrected_at=excluded.corrected_at,
+                occurred_at=excluded.occurred_at,
+                direction=excluded.direction,
+                status=excluded.status,
+                camera_role=excluded.camera_role,
+                confidence=excluded.confidence
+            """,
+            (
+                event_id,
+                label,
+                corrected_at,
+                occurred_at,
+                None if direction is None else str(direction),
+                None if status is None else str(status),
+                None if camera_role is None else str(camera_role),
+                None if confidence is None else float(confidence),
+            ),
+        )
+        database.commit()
+    return {
+        "passage_event_id": event_id,
+        "identity_label": label,
+        "corrected_at": corrected_at,
+        "occurred_at": occurred_at,
+        "direction": direction,
+        "status": status,
+        "camera_role": camera_role,
+        "confidence": confidence,
+    }
+
+
+def read_manual_passage_corrections(
+    *,
+    path: Path,
+) -> dict[str, dict[str, Any]]:
+    """Read operator passage corrections keyed by the stable passage ID."""
+
+    target = Path(path)
+    if not target.exists():
+        return {}
+    try:
+        with closing(sqlite3.connect(target, timeout=2.0)) as database:
+            database.row_factory = sqlite3.Row
+            rows = database.execute(
+                """
+                SELECT passage_event_id, identity_label, corrected_at, occurred_at,
+                       direction, status, camera_role, confidence
+                FROM attendance_corrections
+                ORDER BY passage_event_id
+                """
+            ).fetchall()
+    except sqlite3.OperationalError as exc:
+        if "no such table" in str(exc).casefold():
+            return {}
+        raise
+    return {
+        str(row["passage_event_id"]): dict(row)
+        for row in rows
+        if str(row["passage_event_id"] or "").strip()
+    }
 
 
 def read_attendance_events(
@@ -424,6 +553,62 @@ def read_attendance_events(
     }
 
 
+def _apply_manual_correction(
+    event: Mapping[str, Any],
+    corrections: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    merged = dict(event)
+    passage_id = str(merged.get("passage_event_id") or "").strip()
+    raw = corrections.get(passage_id)
+    correction = raw if isinstance(raw, Mapping) else {}
+    label = str(correction.get("identity_label") or "").strip()
+    if not label:
+        return merged
+    merged["identity_label"] = label
+    merged["subject_id"] = f"known:{label}"
+    merged["certainty"] = "manual"
+    merged["identity_source"] = "manual"
+    merged["historical_source"] = "recording_manual"
+    merged["detail"] = "Operator-labeled passage identity"
+    return merged
+
+
+def _manual_correction_attendance_event(
+    passage_id: str,
+    correction: Mapping[str, Any],
+    *,
+    start_epoch: float,
+    end_epoch: float,
+) -> dict[str, Any] | None:
+    if str(correction.get("status") or "").casefold() != "confirmed":
+        return None
+    direction = str(correction.get("direction") or "").casefold()
+    if direction not in {"entry", "exit"}:
+        return None
+    occurred_at = _event_time(correction)
+    if occurred_at is None or not (start_epoch <= occurred_at < end_epoch):
+        return None
+    label = str(correction.get("identity_label") or "").strip()
+    if not label:
+        return None
+    return {
+        "event_id": f"manual:{passage_id}",
+        "occurred_at": occurred_at,
+        "monotonic_ms": None,
+        "kind": "entered" if direction == "entry" else "exited",
+        "subject_id": f"known:{label}",
+        "identity_label": label,
+        "camera_role": correction.get("camera_role"),
+        "track_id": None,
+        "confidence": correction.get("confidence"),
+        "certainty": "manual",
+        "passage_event_id": passage_id,
+        "detail": "Operator-labeled passage identity",
+        "identity_source": "manual",
+        "historical_source": "recording_manual",
+    }
+
+
 async def read_attendance_day(
     day: str, *, path: Path, recordings: RecordingLibrary,
 ) -> dict[str, Any]:
@@ -464,17 +649,38 @@ async def read_attendance_day(
     journal_available = bool(journal.get("available", True))
     journal_complete = journal_available and bool(journal.get("complete", True))
     recording_available = bool(recording.get("available", False))
+    corrections = (
+        await asyncio.to_thread(read_manual_passage_corrections, path=path)
+        if journal_available
+        else {}
+    )
     recording_events = [
-        event
+        _apply_manual_correction(event, corrections)
         for key in ("events", "presence_events")
         for event in (recording.get(key) if isinstance(recording.get(key), list) else [])
         if isinstance(event, dict)
     ]
     journal_events = [
-        event
+        _apply_manual_correction(event, corrections)
         for event in (journal.get("events") if isinstance(journal.get("events"), list) else [])
         if isinstance(event, dict)
     ]
+    represented_passages = {
+        str(event.get("passage_event_id") or "").strip()
+        for event in (*journal_events, *recording_events)
+        if str(event.get("passage_event_id") or "").strip()
+    }
+    for passage_id, correction in corrections.items():
+        if passage_id in represented_passages:
+            continue
+        event = _manual_correction_attendance_event(
+            passage_id,
+            correction,
+            start_epoch=start_epoch,
+            end_epoch=end_epoch,
+        )
+        if event is not None:
+            journal_events.append(event)
     events = merge_attendance_evidence(journal_events, recording_events)
     available = journal_available or recording_available
     errors = [

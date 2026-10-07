@@ -99,10 +99,16 @@ class AttendanceCalendar:
     def _recording_labels(self, root: Path, month: str) -> dict[str, set[str]]:
         root_key = hashlib.sha256(str(root).encode()).hexdigest()[:16]
         cache_file = self.cache_dir / f"{root_key}-{month}.json"
+        corrections, correction_revision = self.library._manual_identity_state(
+            self.journal_path
+        )
         previous: dict[str, Any] = {}
         try:
             stored = json.loads(cache_file.read_text(encoding="utf-8"))
-            if stored.get("version") == CATALOG_SEMANTICS_VERSION:
+            if (
+                stored.get("version") == CATALOG_SEMANTICS_VERSION
+                and stored.get("correction_revision") == correction_revision
+            ):
                 previous = stored["manifests"]
                 if not isinstance(previous, dict):
                     previous = {}
@@ -139,7 +145,10 @@ class AttendanceCalendar:
                 cached = {
                     "signature": signature,
                     "date": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}",
-                    "labels": self.library.inside_identity_labels(manifest),
+                    "labels": self.library.inside_identity_labels(
+                        manifest,
+                        manual_corrections=corrections,
+                    ),
                 }
             current[path.parent.name] = cached
             labels.setdefault(cached["date"], set()).update(cached["labels"])
@@ -148,7 +157,17 @@ class AttendanceCalendar:
             try:
                 self.cache_dir.mkdir(parents=True, exist_ok=True)
                 temporary = cache_file.with_suffix(".tmp")
-                temporary.write_text(json.dumps({"version": CATALOG_SEMANTICS_VERSION, "manifests": current}, separators=(",", ":")), encoding="utf-8")
+                temporary.write_text(
+                    json.dumps(
+                        {
+                            "version": CATALOG_SEMANTICS_VERSION,
+                            "correction_revision": correction_revision,
+                            "manifests": current,
+                        },
+                        separators=(",", ":"),
+                    ),
+                    encoding="utf-8",
+                )
                 temporary.replace(cache_file)
                 for old in sorted(self.cache_dir.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True)[24:]:
                     old.unlink(missing_ok=True)

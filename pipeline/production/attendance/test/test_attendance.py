@@ -9,6 +9,7 @@ from pipeline.production.attendance.store import (
     merge_attendance_evidence,
     read_attendance_events,
     read_attendance_day,
+    set_manual_passage_correction,
 )
 from pipeline.production.recording.library import RecordingLibrary
 
@@ -80,6 +81,62 @@ def test_day_query_keeps_journal_without_footage_and_reports_unavailable_sources
     assert payload["available"] and payload["recording_available"]
     assert not payload["journal_available"] and not payload["journal_complete"]
     assert "error" not in payload
+
+
+def test_confirmed_manual_correction_survives_footage_deletion(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    now = time.time()
+    set_manual_passage_correction(
+        path=path,
+        passage_event_id="passage-1",
+        identity_label="Bob",
+        occurred_at=now,
+        direction="entry",
+        status="confirmed",
+        camera_role="inside_cam",
+        confidence=0.91,
+    )
+    recordings = RecordingLibrary(root=tmp_path / "missing-archive")
+
+    payload = asyncio.run(
+        read_attendance_day(
+            time.strftime("%Y-%m-%d", time.localtime(now)),
+            path=path,
+            recordings=recordings,
+        )
+    )
+
+    assert len(payload["events"]) == 1
+    assert payload["events"][0]["passage_event_id"] == "passage-1"
+    assert payload["events"][0]["identity_label"] == "Bob"
+    assert payload["events"][0]["certainty"] == "manual"
+    assert payload["events"][0]["historical_source"] == "recording_manual"
+
+
+def test_unconfirmed_manual_correction_does_not_invent_attendance(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    now = time.time()
+    set_manual_passage_correction(
+        path=path,
+        passage_event_id="passage-review",
+        identity_label="Bob",
+        occurred_at=now,
+        direction="entry",
+        status="review",
+        camera_role="inside_cam",
+        confidence=0.61,
+    )
+    recordings = RecordingLibrary(root=tmp_path / "missing-archive")
+
+    payload = asyncio.run(
+        read_attendance_day(
+            time.strftime("%Y-%m-%d", time.localtime(now)),
+            path=path,
+            recordings=recordings,
+        )
+    )
+
+    assert payload["events"] == []
 
 
 def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) -> None:
@@ -216,9 +273,13 @@ def test_attendance_schema_adds_track_id_to_existing_database(tmp_path) -> None:
 
     with sqlite3.connect(path) as database:
         columns = {row[1] for row in database.execute("PRAGMA table_info(attendance_events)")}
+        correction_columns = {
+            row[1] for row in database.execute("PRAGMA table_info(attendance_corrections)")
+        }
         version = database.execute("PRAGMA user_version").fetchone()[0]
     assert "track_id" in columns
-    assert version == 2
+    assert "passage_event_id" in correction_columns
+    assert version == 3
     assert read_attendance_events(path=path)["events"][0]["track_id"] == 42
 
 

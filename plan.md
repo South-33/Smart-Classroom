@@ -325,8 +325,8 @@ Remaining work:
 - Move saved data only after its readers and deployment protection are ready.
 - Done: review backfill and attendance recovery reuse a parsed timing index instead of scanning all rows for every sample.
 - Done: `attendance/store.py:read_attendance_day` owns evidence rules and footage links. The HTTP route calls it.
-- Reproduce the possible manual-correction/finalization race. If confirmed, keep one durable correction per event in the attendance journal and apply it when reading. Do not copy new edits into several video manifests.
-- Check existing repeated corrections for conflicts before moving them.
+- Done: reproduced the manual-correction/finalization race. Recorder finalization could overwrite an operator label stored in an active manifest. Manual passage identity now has one durable row per event in the attendance journal and is applied when recording, attendance and calendar evidence is read. New edits are not copied into video manifests.
+- Done: audited the current Jetson archive before the change; it had no manifests with `manual_identity_labels`, so there were no existing repeated corrections to reconcile.
 - Use one site-day definition in Python, SQLite and the browser. Check a client in a different timezone.
 - Keep optional research recording separate from ordinary deployment. Reuse the writer and frame input rather than adding another recording service.
 
@@ -365,7 +365,7 @@ Git keeps retired code. New model-specific investigations belong in the changed 
 
 - [x] Reuse one parsed timing index for sample lookup. Review backfill, attendance recovery and viewer caching use `pipeline/production/recording/timing.py`; exact source-time/frame behavior is preserved. Checked with 143 recording tests.
 - [x] Put attendance evidence rules and footage resolution behind one attendance query owner. `ui/dashboard/server/server.py` calls `pipeline/production/attendance/store.py:read_attendance_day`. Checked with 24 attendance and remote-server tests.
-- [ ] Reproduce the manual-correction/finalization race before choosing a change. If confirmed, keep one durable correction in the journal and apply it at read time. Audit existing conflicts first.
+- [x] Reproduced and fixed the manual-correction/finalization race. One journal correction keyed by passage event survives recorder finalization and footage deletion for confirmed passages; unconfirmed labels remain review-only. The current Jetson archive had no existing correction manifests. Recording, attendance and remote-server checks pass: 162 tests.
 - [ ] Make Python, SQLite and browser site-day behavior agree, including a client in another timezone.
 - [ ] Move the recording archive and remaining root data/output with all readers, writers, saved references and deployment exclusions. Verify labels and protected data after the move.
 - [ ] Simplify changed-owner tests and update short notes. Keep dashboard behavior and attendance meaning.

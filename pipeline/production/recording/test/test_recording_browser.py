@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from pipeline.production.recording.library import RecordingLibrary
+from pipeline.production.recording.writer import DualPreviewRecorder
 
 
 def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
@@ -1161,6 +1162,7 @@ def test_recording_paths_cannot_escape_library(tmp_path) -> None:
 def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) -> None:
     first = _make_recording(tmp_path, "20260825_120000_first")
     second = _make_recording(tmp_path, "20260825_120100_second")
+    attendance_path = tmp_path / "attendance.sqlite3"
 
     for session in (first, second):
         manifest_path = session / "manifest.json"
@@ -1171,7 +1173,7 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
         manifest["review_summary"]["cameras"]["A"]["known_labels"] = []
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    library = RecordingLibrary(root=tmp_path)
+    library = RecordingLibrary(root=tmp_path, attendance_path=attendance_path)
     try:
         with pytest.raises(ValueError, match="not enrolled"):
             library.set_manual_passage_identity(
@@ -1193,9 +1195,7 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
 
         for session in (first, second):
             manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
-            override = manifest["metadata"]["manual_identity_labels"]["event-1"]
-            assert override["identity_label"] == "Bob"
-            assert override["source"] == "operator"
+            assert "manual_identity_labels" not in manifest["metadata"]
 
         day = library.list_day("2026-08-25")
         passages = [
@@ -1215,7 +1215,11 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
         assert attendance["events"][0]["historical_source"] == "recording_manual"
 
         manifest = json.loads((second / "manifest.json").read_text(encoding="utf-8"))
-        assert library.inside_identity_labels(manifest) == ["Bob"]
+        corrections, _revision = library._manual_identity_state()
+        assert library.inside_identity_labels(
+            manifest,
+            manual_corrections=corrections,
+        ) == ["Bob"]
 
         removed = library.set_manual_passage_identity(
             second.name,
@@ -1225,9 +1229,63 @@ def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) ->
         )
         assert removed["identity_source"] is None
         assert removed["identity_label"] is None
-        for session in (first, second):
-            manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
-            assert "event-1" not in manifest["metadata"].get("manual_identity_labels", {})
+        assert {
+            event.get("identity_label")
+            for recording in library.list_day("2026-08-25")["recordings"]
+            for event in recording["passage_events"]
+            if event["event_id"] == "event-1"
+        } == {None}
+    finally:
+        library.close()
+
+
+def test_manual_passage_identity_survives_active_recording_finalization(tmp_path) -> None:
+    attendance_path = tmp_path / "attendance.sqlite3"
+    recorder = DualPreviewRecorder(tmp_path, fps=4.0)
+    session = recorder.start(
+        metadata={
+            "retention_class": "event",
+            "event_group_id": "active-door-event",
+            "linked_event_ids": ["event-1"],
+            "linked_events": [
+                {
+                    "event_id": "event-1",
+                    "direction": "entry",
+                    "status": "confirmed",
+                    "identity_label": "Alice",
+                    "confidence": 0.92,
+                    "source": {"slot_id": "B", "camera_role": "outside_cam"},
+                    "arrival": {"slot_id": "A", "camera_role": "inside_cam"},
+                    "at_seconds": 0.0,
+                }
+            ],
+        }
+    )
+    library = RecordingLibrary(root=tmp_path, attendance_path=attendance_path)
+    try:
+        saved = library.set_manual_passage_identity(
+            session.name,
+            "event-1",
+            "Bob",
+            allowed_labels={"Bob"},
+        )
+        assert saved["identity_label"] == "Bob"
+        assert saved["identity_source"] == "manual"
+    finally:
+        library.close()
+        recorder.stop()
+
+    finalized = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    assert "manual_identity_labels" not in finalized["metadata"]
+    library = RecordingLibrary(root=tmp_path, attendance_path=attendance_path)
+    try:
+        corrections, _revision = library._manual_identity_state()
+        passages = library._recording_passage_events(
+            finalized,
+            manual_corrections=corrections,
+        )
+        assert passages[0]["identity_label"] == "Bob"
+        assert passages[0]["identity_source"] == "manual"
     finally:
         library.close()
 

@@ -120,11 +120,11 @@ Names stay out of model features. An anonymous crossing does not identify a stud
 
 ## Attendance and presence
 
-- **Current:** `status.presence` describes usable inside vision now. The attendance journal preserves accepted named observations. Recording sidecars preserve exact-frame evidence. Inside observations count for attendance; outside-only sightings remain visible without proving entry.
+- **Current:** `status.presence` describes usable inside vision now. The attendance journal preserves accepted named observations and one operator identity correction per passage event. Recording sidecars preserve exact-frame evidence. Inside observations count for attendance; outside-only sightings remain visible without proving entry.
 - **Why:** keep current occupancy, historical identity and anonymous crossings distinct. Unavailable vision is unknown, not an empty room.
 - **Measured cost:** the benchmark runs real local journal writes and API queries with isolated synthetic identities. It does not measure cloud transport.
 - **Other attempts:** archived shadow predictions remain research evidence and do not enter attendance totals. Historical named `entered` journal records remain supported.
-- **Next:** check site-day handling and manual-correction persistence.
+- **Next:** make Python, SQLite and browser site-day handling use the same local-day rule.
 
 Journal observations take precedence. Recording evidence can fill missing facts but cannot replace a journal timestamp for the same fact. Dashboard clients display that resolved stream rather than applying another merge rule. A person recognized while leaving may have entered earlier; a late sighting cannot establish that arrival time. Missing retained footage remains unknown.
 
@@ -134,7 +134,7 @@ Journal observations take precedence. Recording evidence can fill missing facts 
 - **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.
 - **Measured cost:** [recording evidence](../jetson/receipts/recording-review-20261002.json) records encoder cost and recovery behavior. The device benchmark must report actual written pairs, gaps, dropped pairs and stop reasons. Selected FPS is a target, not proof of written FPS.
 - **Other attempts:** changing MP4 fragmentation improved recoverability, not encoder CPU cost. Throughput alone was removed as a recorder stop signal because stopping recording did not relieve the observed person-heavy slowdown.
-- **Next:** finish attendance query ownership and the archive path move together with all readers.
+- **Next:** finish shared recording settings and move the archive path with all readers, writers and deployment protection.
 
 High-rate acquisition begins when person boxes touch the bottom 5% of both views within two source seconds. Either camera can touch first. The engine remembers every processed contact; slow status polling must not reconstruct it. Height, pose and tracker recovery add no trigger rules. This is candidate acquisition, not proof of a crossing. Passage predicts crossings separately.
 
@@ -156,6 +156,8 @@ Fragmented MP4 commits about one second at a time. Interrupted-session recovery 
 The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
 
 `attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence, adds exact footage links and applies journal precedence. The dashboard route calls it. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
+
+Manual passage identity corrections also belong to the attendance journal. The recording browser writes one correction keyed by the stable passage event ID and applies it when reading recording or attendance evidence. A confirmed correction keeps enough passage facts to remain useful after footage retention removes the clip. Unconfirmed passages stay review-only and do not become attendance. Recording manifests keep the original automatic evidence; new operator edits are not copied across event/context manifests.
 
 One free-space reserve controls retention. Under pressure, remove old background, ordinary context, recent background, ordinary events, recognized event groups, then Passage groups. Oldest goes first within a tier. Event context follows its group priority. The 48-hour background target is best effort. Without pressure, keep coverage. Active recordings and review leases are protected; research audits retain their selected minimum window except in a true low-space emergency.
 

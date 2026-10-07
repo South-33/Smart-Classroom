@@ -410,6 +410,7 @@ class RemoteServer:
         self.recordings = RecordingLibrary(
             root=recordings_root,
             recorder_status_path=self.recorder_status_path,
+            attendance_path=self.attendance_path,
         )
         self.resources = HostResourceSampler()
         self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)

@@ -17,7 +17,7 @@ import cv2
 from pipeline.production.pose.body_pose import COCO_SKELETON
 from pipeline.production.recording.policy import default_automatic_recordings_dir
 from pipeline.production.recording.status import read_recorder_status
-from pipeline.production.recording.writer import load_manifest, update_recording_metadata
+from pipeline.production.recording.writer import load_manifest
 from pipeline.production.recording.sidecars import open_jsonl_binary, open_jsonl_text
 from pipeline.production.recording.timing import TimingIndex
 
@@ -86,9 +86,11 @@ class RecordingLibrary:
         *,
         root: Path | None = None,
         recorder_status_path: Path | None = None,
+        attendance_path: Path | None = None,
     ) -> None:
         self._explicit_root = None if root is None else Path(root)
         self.recorder_status_path = recorder_status_path
+        self.attendance_path = None if attendance_path is None else Path(attendance_path)
         self._decoder_lock = threading.Lock()
         self._captures: dict[str, _DecoderState] = {}
         self._metadata_generation = 0
@@ -268,7 +270,8 @@ class RecordingLibrary:
     def list_day(self, day: str, *, include_days: bool = True) -> dict[str, Any]:
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
-        revision = snapshot.revision
+        corrections, correction_revision = self._manual_identity_state()
+        revision = f"{snapshot.revision}:{correction_revision}"
         day_start, day_end = self.day_bounds(normalized_day)
         with self._catalog_lock:
             cached = self._catalog_cache.get(normalized_day)
@@ -286,7 +289,11 @@ class RecordingLibrary:
         recordings: list[dict[str, Any]] = []
         for session_dir, manifest in snapshot.manifests:
             try:
-                item = self._catalog_item(session_dir, manifest)
+                item = self._catalog_item(
+                    session_dir,
+                    manifest,
+                    manual_corrections=corrections,
+                )
                 item_start = self._epoch_from_iso(item.get("started_at"))
                 item_duration = max(0.0, _number(item.get("duration_seconds"), 0.0))
                 if item_start is None or item_duration <= 0.0:
@@ -366,12 +373,7 @@ class RecordingLibrary:
         *,
         allowed_labels: set[str] | None = None,
     ) -> dict[str, Any]:
-        """Persist an operator identity correction for one saved passage.
-
-        Raw recognition and passage metadata remain untouched. The correction
-        lives beside them in manifest metadata so review can always distinguish
-        human labeling from automatic identity evidence.
-        """
+        """Persist one operator identity correction in the attendance journal."""
 
         normalized_event_id = str(event_id or "").strip()
         if not normalized_event_id:
@@ -381,6 +383,8 @@ class RecordingLibrary:
             normalized_label = None
         if normalized_label is not None and allowed_labels is not None and normalized_label not in allowed_labels:
             raise ValueError("identity is not enrolled")
+        if self.attendance_path is None:
+            raise RuntimeError("attendance journal path is required for manual identity correction")
 
         requested_session_dir, requested_manifest = self._session(session_id)
         requested_metadata = requested_manifest.get("metadata")
@@ -411,8 +415,14 @@ class RecordingLibrary:
 
         passage: dict[str, Any] | None = None
         passage_session_dir = requested_session_dir
+        passage_manifest = requested_manifest
+        corrections, _correction_revision = self._manual_identity_state()
         for candidate_session_dir, candidate_manifest in manifests:
-            candidate_item = self._catalog_item(candidate_session_dir, candidate_manifest)
+            candidate_item = self._catalog_item(
+                candidate_session_dir,
+                candidate_manifest,
+                manual_corrections=corrections,
+            )
             candidate_passage = next(
                 (
                     event
@@ -425,38 +435,48 @@ class RecordingLibrary:
                 continue
             passage = candidate_passage
             passage_session_dir = candidate_session_dir
+            passage_manifest = candidate_manifest
             break
         if passage is None:
             raise ValueError("passage event was not found in this recording")
 
-        labeled_at = datetime.now().astimezone().isoformat(timespec="seconds")
-        updated_sessions: list[str] = []
-        for candidate_session_dir, candidate_manifest in manifests:
-            metadata = candidate_manifest.get("metadata")
-            metadata = metadata if isinstance(metadata, Mapping) else {}
-            raw_overrides = metadata.get("manual_identity_labels")
-            overrides = dict(raw_overrides) if isinstance(raw_overrides, Mapping) else {}
-            if normalized_label is None:
-                if normalized_event_id not in overrides:
-                    continue
-                overrides.pop(normalized_event_id, None)
-            else:
-                overrides[normalized_event_id] = {
-                    "identity_label": normalized_label,
-                    "labeled_at": labeled_at,
-                    "source": "operator",
-                }
-            update_recording_metadata(
-                candidate_session_dir,
-                {"manual_identity_labels": overrides},
-            )
-            updated_sessions.append(candidate_session_dir.name)
+        occurred_at = self._passage_occurrence_epoch(
+            passage_session_dir,
+            passage_manifest,
+            normalized_event_id,
+        )
+        if occurred_at is None:
+            started_at = self._epoch_from_iso(self._coverage_started_at(passage_manifest))
+            at_seconds = _optional_number(passage.get("at_seconds"))
+            if started_at is not None and at_seconds is not None:
+                occurred_at = started_at + max(0.0, at_seconds)
+        from pipeline.production.attendance.store import set_manual_passage_correction
+
+        set_manual_passage_correction(
+            path=self.attendance_path,
+            passage_event_id=normalized_event_id,
+            identity_label=normalized_label,
+            occurred_at=occurred_at,
+            direction=str(passage.get("direction") or "") or None,
+            status=str(passage.get("status") or "") or None,
+            camera_role=(
+                str(
+                    passage.get("arrival_role")
+                    or passage.get("source_role")
+                    or ""
+                )
+                or None
+            ),
+            confidence=_optional_number(passage.get("confidence")),
+        )
 
         self._invalidate_metadata_caches()
+        corrections, _correction_revision = self._manual_identity_state()
 
         refreshed = self._catalog_item(
             passage_session_dir,
             load_manifest(passage_session_dir),
+            manual_corrections=corrections,
         )
         updated = next(
             (
@@ -472,8 +492,26 @@ class RecordingLibrary:
             "identity_label": None if updated is None else updated.get("identity_label"),
             "identity_source": None if updated is None else updated.get("identity_source"),
             "identity_labeled_at": None if updated is None else updated.get("identity_labeled_at"),
-            "updated_sessions": updated_sessions,
+            "updated_sessions": [path.name for path, _manifest in manifests],
         }
+
+    def _manual_identity_state(
+        self,
+        path: Path | None = None,
+    ) -> tuple[dict[str, dict[str, Any]], str]:
+        target = self.attendance_path if path is None else Path(path)
+        if target is None:
+            return {}, "none"
+        from pipeline.production.attendance.store import read_manual_passage_corrections
+
+        corrections = read_manual_passage_corrections(path=target)
+        encoded = json.dumps(
+            corrections,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+        return corrections, hashlib.sha256(encoded).hexdigest()[:20]
 
     @staticmethod
     def _manifest_revision(manifest_paths: list[Path]) -> str:
@@ -525,7 +563,12 @@ class RecordingLibrary:
             "age_seconds": _optional_number(status.get("age_seconds")),
         }
 
-    def attendance_evidence(self, day: str) -> dict[str, Any]:
+    def attendance_evidence(
+        self,
+        day: str,
+        *,
+        manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         """Return confirmed named passage facts from saved recording metadata.
 
         This is a historical fallback for days that predate the attendance
@@ -536,7 +579,21 @@ class RecordingLibrary:
 
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
-        revision = snapshot.revision
+        if manual_corrections is None:
+            corrections, correction_revision = self._manual_identity_state()
+        else:
+            corrections = {
+                str(key): dict(value)
+                for key, value in manual_corrections.items()
+            }
+            encoded = json.dumps(
+                corrections,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+            correction_revision = hashlib.sha256(encoded).hexdigest()[:20]
+        revision = f"{snapshot.revision}:{correction_revision}"
         with self._attendance_lock:
             cached = self._attendance_cache.get(normalized_day)
             if snapshot.root_available and cached is not None and cached[0] == revision:
@@ -575,7 +632,10 @@ class RecordingLibrary:
                 )
             )
             group_id = str(metadata.get("event_group_id") or session_dir.name)
-            for event in self._recording_passage_events(manifest):
+            for event in self._recording_passage_events(
+                manifest,
+                manual_corrections=corrections,
+            ):
                 label = str(event.get("identity_label") or "").strip()
                 direction = str(event.get("direction") or "").casefold()
                 status = str(event.get("status") or "").casefold()
@@ -1655,7 +1715,11 @@ class RecordingLibrary:
         return None
 
     @staticmethod
-    def _recording_passage_events(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    def _recording_passage_events(
+        manifest: Mapping[str, Any],
+        *,
+        manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> list[dict[str, Any]]:
         """Return only passage facts backed by this recording's own footage.
 
         ``linked_events`` is allowed to enrich identity/status after a clip is
@@ -1750,14 +1814,27 @@ class RecordingLibrary:
                     merged[key] = event.get(key)
             passages[event_id] = merged
 
-        return [
+        events = [
             RecordingLibrary._apply_manual_identity_override(event, metadata)
             for event in passages.values()
             if str(event.get("event_id") or "").strip() in footage_backed
         ]
+        if not manual_corrections:
+            return events
+        return [
+            RecordingLibrary._apply_journal_identity_override(
+                event,
+                manual_corrections,
+            )
+            for event in events
+        ]
 
     @staticmethod
-    def inside_identity_labels(manifest: Mapping[str, Any]) -> list[str]:
+    def inside_identity_labels(
+        manifest: Mapping[str, Any],
+        *,
+        manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> list[str]:
         """Project one recording manifest onto calendar-worthy inside labels."""
 
         cameras = manifest.get("cameras")
@@ -1774,7 +1851,10 @@ class RecordingLibrary:
         review = review if isinstance(review, Mapping) else {}
         labels: set[str] = set()
 
-        for event in RecordingLibrary._recording_passage_events(manifest):
+        for event in RecordingLibrary._recording_passage_events(
+            manifest,
+            manual_corrections=manual_corrections,
+        ):
             label = str(event.get("identity_label") or "").strip()
             direction = str(event.get("direction") or "").casefold()
             status = str(event.get("status") or "").casefold()
@@ -1806,7 +1886,12 @@ class RecordingLibrary:
         return sorted(labels)
 
     @staticmethod
-    def _catalog_item(session_dir: Path, manifest: Mapping[str, Any]) -> dict[str, Any]:
+    def _catalog_item(
+        session_dir: Path,
+        manifest: Mapping[str, Any],
+        *,
+        manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         metadata = manifest.get("metadata")
         metadata = metadata if isinstance(metadata, Mapping) else {}
         videos = manifest.get("videos")
@@ -1841,7 +1926,10 @@ class RecordingLibrary:
                 "last_person_at_seconds": activity.get("last_person_at_seconds"),
             }
         linked_event_ids = [str(value) for value in (metadata.get("linked_event_ids") or []) if str(value).strip()]
-        passage_events = RecordingLibrary._recording_passage_events(manifest)
+        passage_events = RecordingLibrary._recording_passage_events(
+            manifest,
+            manual_corrections=manual_corrections,
+        )
         confirmed = [event for event in passage_events if str(event.get("status") or "").casefold() == "confirmed"]
         entries = sum(1 for event in confirmed if str(event.get("direction") or "").casefold() == "entry")
         exits = sum(1 for event in confirmed if str(event.get("direction") or "").casefold() == "exit")
@@ -1985,6 +2073,28 @@ class RecordingLibrary:
         merged["identity_label"] = label
         merged["identity_source"] = "manual"
         merged["identity_labeled_at"] = str(override.get("labeled_at") or "") or None
+        return merged
+
+    @staticmethod
+    def _apply_journal_identity_override(
+        event: Mapping[str, Any],
+        corrections: Mapping[str, Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        merged = dict(event)
+        event_id = str(merged.get("event_id") or "").strip()
+        raw = corrections.get(event_id)
+        correction = raw if isinstance(raw, Mapping) else {}
+        label = str(correction.get("identity_label") or "").strip()
+        if not label:
+            return merged
+        merged["identity_label"] = label
+        merged["identity_source"] = "manual"
+        corrected_at = _optional_number(correction.get("corrected_at"))
+        merged["identity_labeled_at"] = (
+            None
+            if corrected_at is None
+            else datetime.fromtimestamp(corrected_at).astimezone().isoformat(timespec="seconds")
+        )
         return merged
 
     @staticmethod
