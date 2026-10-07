@@ -4,9 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields, asdict
 import json
 import math
-import os
 from pathlib import Path
-from typing import Mapping
 
 GIB = 1024**3
 RECORDING_ARCHIVE_RELATIVE = Path("pipeline/production/recording/data")
@@ -100,7 +98,7 @@ class AutomaticRecordingPolicy:
 
 
     @classmethod
-    def from_config(cls, path: str | Path | None = None, *, environment: Mapping[str, str] | None = None) -> "AutomaticRecordingPolicy":
+    def from_config(cls, path: str | Path | None = None) -> "AutomaticRecordingPolicy":
         from pipeline.production.config import PRODUCTION_CONFIG_PATH
 
         config_path = Path(path or PRODUCTION_CONFIG_PATH).resolve()
@@ -116,17 +114,6 @@ class AutomaticRecordingPolicy:
         values = {name: getattr(defaults, name) for name in known}
         values.update(section)
         origins = {name: "config" if name in section else "default" for name in known}
-        # Transitional reader for existing device settings. The installer never
-        # rewrites these numbers. New selections belong in the production config.
-        overrides = os.environ if environment is None else environment
-        for name in known:
-            suffix = {"event_post_roll_seconds": "POST_ROLL_SECONDS", "recording_reserve_bytes": "RESERVE_GIB"}.get(name, name.upper())
-            key = "SMARTCAMPUS_RECORDING_" + suffix
-            if key in overrides and overrides[key].strip():
-                values[name] = overrides[key].strip()
-                if name == "recording_reserve_bytes":
-                    values[name] = int(values[name]) * GIB
-                origins[name] = "environment:" + key
         for name,value in list(values.items()):
             default = getattr(defaults, name)
             if isinstance(default, bool):
@@ -145,10 +132,6 @@ class AutomaticRecordingPolicy:
             values[name] = value
         values["validation_audit_jitter_seconds"] = min(values["validation_audit_jitter_seconds"], max(0.0, values["validation_audit_interval_seconds"] - values["validation_audit_duration_seconds"] - 1.0))
         return cls(**values, origins=origins)
-
-    @classmethod
-    def from_environment(cls) -> "AutomaticRecordingPolicy":
-        return cls.from_config()
 
     def payload(self) -> dict:
         result = asdict(self)

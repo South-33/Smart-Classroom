@@ -105,12 +105,6 @@ cat >"$bin_dir/smartcampus-recorder" <<EOF
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
-settings="\$HOME/.config/smartcampus/recorder.env"
-if [[ -f "\$settings" ]]; then
-  set -a
-  source "\$settings"
-  set +a
-fi
 exec $(printf '%q' "$python") -m pipeline.production.recording.recorder
 EOF
 
@@ -157,7 +151,6 @@ chmod 0755 \
   "$bin_dir/smartcampus-terminal"
 
 # Recording policy lives in pipeline/production/config.json.
-# Existing device overrides are read and reported without numeric rewrites.
 
 if [[ ! -f "$settings_dir/remote.env" ]]; then
   cat >"$settings_dir/remote.env" <<'EOF'

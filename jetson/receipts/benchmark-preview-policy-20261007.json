@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-07",
+  "purpose": "Verify shared preview selection with real local clients and preserve an incomplete short-phase enrollment result",
+  "commit": "93fc6aa",
+  "run": "jetson/benchmark/output/preview-policy-check",
+  "coverage_complete": false,
+  "missing_work": [
+    "busy: enrollment did not complete"
+  ],
+  "services_restored": true,
+  "client_exit_codes": [
+    0,
+    0
+  ],
+  "preview": {
+    "fps": 30,
+    "jpeg_quality": 72,
+    "max_width": 640,
+    "max_height": 360,
+    "bbox_smoothing_beta": 0.45
+  },
+  "enrollment": {
+    "enrollment_requested": 60,
+    "enrollment_crop_rejections": 0,
+    "enrollment_completed": 60
+  },
+  "busy_request": {
+    "requested": 8,
+    "completed": 8,
+    "start_seconds": 91.314334563,
+    "finish_seconds": 100.720639045,
+    "phase_ends_seconds": 100,
+    "timed_out": false
+  },
+  "preservation": {
+    "files_sha256_verified": 45,
+    "videos": 10,
+    "video_bytes": 255714064,
+    "device_videos_removed_after_verification": true,
+    "device_traces_gzip_sha256_verified": true
+  },
+  "live_api_check": {
+    "target_fps": 30,
+    "jpeg_quality": 72,
+    "retired_flags_absent": true,
+    "retired_env_keys_absent": true
+  },
+  "result_sha256": "c767e07e50b50b4758cef167068df83889a9dd409fd103a0a5f59f1b60f7cef2",
+  "limits": [
+    "20-second phases and 10-second warmup differ from the fixed reference.",
+    "All 60 images completed, but no busy request both started and finished inside that phase. Coverage remains incomplete.",
+    "Local delivery does not establish external network performance."
+  ]
+}

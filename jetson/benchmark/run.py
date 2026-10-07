@@ -103,7 +103,7 @@ def service_settings() -> dict:
             # Inactive services still have their installed launch settings.
             declared = subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "Environment", unit]).decode()
             entries = shlex.split(declared)
-            if name != "engine":
+            if name == "remote":
                 env_path = Path.home()/".config"/"smartcampus"/f"{name}.env"
                 entries += subprocess.check_output(["bash", "-c",
                     'set -a; [ ! -f "$1" ] || source "$1"; env -0', "benchmark", str(env_path)]).decode().split("\0")
@@ -111,7 +111,7 @@ def service_settings() -> dict:
         values = {}
         for item in entries:
             key, _, value = item.partition("=")
-            if key.startswith(("SMARTCAMPUS_JETSON_", "SMARTCAMPUS_RECORDING_")) or key in {
+            if key.startswith("SMARTCAMPUS_JETSON_") or key in {
                 "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"}:
                 values[key] = value
         settings[name] = {
@@ -749,7 +749,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
     root.mkdir(parents=True,exist_ok=False)
     settings = service_settings()
     (root/"service-settings.json").write_text(json.dumps(settings,indent=2))
-    policy = AutomaticRecordingPolicy.from_config(config,environment=settings["recorder"]["environment"])
+    policy = AutomaticRecordingPolicy.from_config(config)
     free_bytes = shutil.disk_usage(root).free
     (root/"recording-preflight.json").write_text(json.dumps({
         "free_bytes":free_bytes,"reserve_bytes":policy.recording_reserve_bytes,

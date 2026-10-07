@@ -698,7 +698,7 @@ class AutomaticRecorder:
         ipc_dir: Path | None = None,
         status_path: Path | None = None,
     ) -> None:
-        self.policy = AutomaticRecordingPolicy.from_environment() if policy is None else policy
+        self.policy = AutomaticRecordingPolicy.from_config() if policy is None else policy
         self.implementation_sha256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.status_path = default_recorder_status_path() if status_path is None else Path(status_path)

@@ -1228,15 +1228,14 @@ def test_validation_audit_schedule_survives_recorder_restart_on_same_boot(tmp_pa
     assert second.validation_audit_missed_count == 0
 
 
-def test_validation_audit_scope_environment_is_canonical_and_validated(tmp_path, monkeypatch):
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_UTC_OFFSET_MINUTES", "420")
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_WEEKDAYS", "5,1,3,2,4,1")
-    monkeypatch.setenv(
-        "SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_LOCAL_WINDOWS",
-        "08:00-11:00,14:00-17:00",
-    )
-
-    policy = AutomaticRecordingPolicy.from_environment()
+def test_validation_audit_scope_is_canonical_and_validated(tmp_path):
+    path = tmp_path / "selected.json"
+    path.write_text(json.dumps({"recording": {
+        "validation_audit_local_utc_offset_minutes": 420,
+        "validation_audit_weekdays": [5, 1, 3, 2, 4, 1],
+        "validation_audit_local_windows": ["08:00-11:00", "14:00-17:00"],
+    }}))
+    policy = AutomaticRecordingPolicy.from_config(path)
 
     assert policy.validation_audit_local_utc_offset_minutes == 420
     assert policy.validation_audit_weekdays == (1, 2, 3, 4, 5)
@@ -2387,22 +2386,24 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
     recorder._close_session()
 
 
-def test_validation_audit_output_size_environment_is_bound_as_a_pair(monkeypatch):
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_WIDTH", "480")
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", "270")
-    policy = AutomaticRecordingPolicy.from_environment()
+def test_validation_audit_output_size_is_bound_as_a_pair(tmp_path):
+    path = tmp_path / "selected.json"
+    path.write_text(json.dumps({"recording": {
+        "validation_audit_output_width": 480, "validation_audit_output_height": 270,
+    }}))
+    policy = AutomaticRecordingPolicy.from_config(path)
     assert (policy.validation_audit_output_width, policy.validation_audit_output_height) == (480, 270)
 
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_VALIDATION_AUDIT_OUTPUT_HEIGHT", "0")
+    path.write_text(json.dumps({"recording": {"validation_audit_output_width": 480}}))
     with pytest.raises(ValueError, match="must both be zero or both be set"):
-        AutomaticRecordingPolicy.from_environment()
+        AutomaticRecordingPolicy.from_config(path)
 
 
-def test_recording_selection_and_device_override_are_reported(tmp_path):
+def test_recording_selection_is_reported_and_ignores_retired_override(tmp_path, monkeypatch):
     path = tmp_path / "selected.json"
     path.write_text(json.dumps({"recording": {"event_fps": 12, "root": "archive"}}))
-    policy = AutomaticRecordingPolicy.from_config(path, environment={"SMARTCAMPUS_RECORDING_EVENT_FPS": "9"})
-    assert policy.event_fps == 9
+    monkeypatch.setenv("SMARTCAMPUS_RECORDING_EVENT_FPS", "9")
+    policy = AutomaticRecordingPolicy.from_config(path)
+    assert policy.event_fps == 12
     assert policy.root == tmp_path / "archive"
-    assert policy.payload()["origins"]["event_fps"] == "environment:SMARTCAMPUS_RECORDING_EVENT_FPS"
-    assert AutomaticRecordingPolicy.from_config(path, environment={}).event_fps == 12
+    assert policy.payload()["origins"]["event_fps"] == "config"

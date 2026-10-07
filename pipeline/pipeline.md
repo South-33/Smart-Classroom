@@ -133,11 +133,11 @@ Journal observations take precedence. Recording evidence can fill missing facts 
 
 ## Recording and telemetry
 
-- **Current:** a separate recorder reads paired recording IPC, encodes one MPEG-4 video per camera and saves exact-frame metadata. The production config selects its policy; existing device overrides remain visible with their source.
+- **Current:** a separate recorder reads paired recording IPC, encodes one MPEG-4 video per camera and saves exact-frame metadata. The production config is its only policy source; startup and the device benchmark use the same reader.
 - **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.
 - **Measured cost:** [recording evidence](../jetson/receipts/recording-review-20261002.json) records encoder cost and recovery behavior. The device benchmark must report actual written pairs, gaps, dropped pairs and stop reasons. Selected FPS is a target, not proof of written FPS.
 - **Other attempts:** changing MP4 fragmentation improved recoverability, not encoder CPU cost. Throughput alone was removed as a recorder stop signal because stopping recording did not relieve the observed person-heavy slowdown.
-- **Next:** measure effective recording policy and written-frame gaps with the full workload before selecting rate changes. Finish device override consolidation only after measuring their current values.
+- **Next:** measure selected recording policy and written-frame gaps with the full workload before selecting rate changes. The nine former device audit settings are preserved in config, including the paused interval. Saved audit counters and declared research contracts remain evidence; they do not select another runtime policy.
 
 High-rate acquisition begins when person boxes touch the bottom 5% of both views within two source seconds. Either camera can touch first. The engine remembers every processed contact; slow status polling must not reconstruct it. Height, pose and tracker recovery add no trigger rules. This is candidate acquisition, not proof of a crossing. Passage predicts crossings separately.
 

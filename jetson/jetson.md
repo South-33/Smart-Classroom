@@ -112,7 +112,9 @@ step then builds current engines under the selected stage paths.
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `pipeline/production/recording/data`, and one free-space reserve (24 GiB by default). Behavior settings come from `pipeline/production/config.json`. Existing overrides in `~/.config/smartcampus/recorder.env` remain supported and their source is reported. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space. Explicit device overrides survive installation.
+The recorder uses one root, `pipeline/production/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/production/config.json:recording`; the recorder and benchmark use the same reader. The old `recorder.env` selectors and audit mutation commands are retired. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space.
+
+Change recording policy in that config and use normal deployment. Research audits remain paused (`validation_audit_interval_seconds: 0`); their saved duration, weekday scope and dimensions are retained. Before starting a research collection, bind its declared policy to the selected settings and collector source. An ordinary deployment does not require that research step. Persisted audit counters and schedules are data, not another policy source.
 
 Check recorder state with:
 
