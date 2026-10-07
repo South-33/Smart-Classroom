@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "setup", "doctor", "check", "validate", "dashboard", "test", "verify", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "setup", "doctor", "check", "validate", "benchmark", "dashboard", "test", "verify", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -32,8 +32,8 @@ $validationCommands = [ordered]@{
     "passage" = @{ Args = @("-m", "pipeline.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
     "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
-    "profile" = @{ Args = @("jetson/benchmark/recorded.py"); Summary = "Run a named workload regression profile" }
-    "capacity" = @{ Args = @("jetson/benchmark/stages.py"); Summary = "Measure synthetic pipeline capacity" }
+    "profile" = @{ Args = @("jetson/benchmark/recorded.py"); Summary = "Replay a named recording workload" }
+    "capacity" = @{ Args = @("jetson/benchmark/stages.py"); Summary = "Measure model costs with synthetic inputs" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
     "record" = @{ Args = @("pipeline/production/cameras/record.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/passage/review/replay.py"); Summary = "Build the synchronized replay viewer" }
@@ -44,10 +44,12 @@ function Show-Help {
     Write-Host ""
     Write-Host "  .\dev.ps1 setup [auto|gpu|cpu] Install/update the local Python environment; auto uses NVIDIA CUDA when available"
     Write-Host "  .\dev.ps1 doctor              Check the local development environment"
-    Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
+    Write-Host "  .\dev.ps1 check               Check the selected production pipeline"
     Write-Host "  .\dev.ps1 validate --help     Discover validation, replay, recording and review tools"
     Write-Host "  .\dev.ps1 validate passage --help  Passage model-development commands"
     Write-Host "  .\dev.ps1 jetson passage-review --help  Pull recordings, review, and save labels"
+    Write-Host "  .\dev.ps1 jetson benchmark run ...  Pause the pilot, measure production work, and restore services"
+    Write-Host "  .\dev.ps1 benchmark report <run>    Read saved measurements; compare <reference> <candidate> compares runs"
     Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"
     Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/dashboard/client/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
@@ -67,9 +69,9 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
     Write-Host "  .\dev.ps1 jetson health       Check services, acceleration, cameras, IPC, and telemetry"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
-    Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput and long-run stability"
-    Write-Host "  .\dev.ps1 jetson profile      Run canonical replay regression gates on the Jetson (args optional)"
-    Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
+    Write-Host "  .\dev.ps1 jetson soak ...     Measure live rates and long-run stability"
+    Write-Host "  .\dev.ps1 jetson profile      Replay a named recording workload (args optional)"
+    Write-Host "  .\dev.ps1 jetson capacity ... Measure model costs with synthetic inputs"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
 }
@@ -570,6 +572,11 @@ try {
             & $dashboardLauncher @ActionArgs
             if ($LASTEXITCODE -ne 0) { throw "Dashboard launch failed with exit code $LASTEXITCODE" }
         }
+        "benchmark" {
+            Require-VenvPython
+            $benchmarkArgs = if ($ActionArgs.Count) { $ActionArgs } else { @("--help") }
+            Invoke-NativeChecked $venvPython (@("-m", "jetson.benchmark") + $benchmarkArgs) "Benchmark command failed; read the saved run for missing work"
+        }
         "test" {
             Invoke-PythonTests -PytestArgs $ActionArgs
         }
@@ -585,7 +592,7 @@ try {
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
                 Require-VenvPython
                 $configArgs = @("-m", "pipeline.production.config", "--config", "pipeline/production/config.json")
-                Invoke-NativeChecked $venvPython $configArgs "Production settings are invalid"
+                Invoke-NativeChecked $venvPython $configArgs "Production settings are invalid" | Out-Null
             }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"
             & $jetson @ActionArgs

@@ -1,0 +1,88 @@
+"""Run a benchmark or read saved results."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+import math
+import os
+from pathlib import Path
+import sys
+
+from pipeline.production.runtime_env import configure_inference_process_environment
+configure_inference_process_environment()
+from pipeline.production.config import PRODUCTION_CONFIG_PATH
+
+
+def show_summary(summary: dict) -> None:
+    # Full source manifests and stage measurements stay in the saved files.
+    print(json.dumps({key:summary[key] for key in ("run","coverage_complete","missing_work","services_restored","sampling_gap_ms")},indent=2))
+
+
+def main() -> int:
+    # Internal client processes use the same startup settings as production.
+    if len(sys.argv) == 7 and sys.argv[1] == "_worker":
+        from .run import worker
+        worker(sys.argv[2],Path(sys.argv[3]),Path(sys.argv[4]),Path(sys.argv[5]),int(sys.argv[6]))
+        return 0
+    parser = argparse.ArgumentParser(description="Measure the real device with timed synthetic demand. Run pauses the pilot; report reads saved data.")
+    commands = parser.add_subparsers(dest="action", required=True)
+    run = commands.add_parser("run", help="Pause, measure and restore the Jetson pilot")
+    run.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
+    run.add_argument("--scenario", type=Path, default=Path(__file__).with_name("scenarios.json"))
+    run.add_argument("--output", type=Path)
+    run.add_argument("--phase-seconds", type=float, help="Use a short run to check the benchmark; use the saved scenario for comparisons")
+    run.add_argument("--warmup-seconds", type=float)
+    report = commands.add_parser("report", help="Read a saved run; write summary.json and report.html")
+    report.add_argument("run", type=Path)
+    compare = commands.add_parser("compare", help="Compare two saved runs with the same workload")
+    compare.add_argument("reference", type=Path)
+    compare.add_argument("candidate", type=Path)
+    recover = commands.add_parser("recover", help="Restore service state after a killed benchmark")
+    recover.add_argument("run", type=Path)
+    args = parser.parse_args()
+    if args.action == "report":
+        from .report import report_run
+        show_summary(report_run(args.run))
+    elif args.action == "compare":
+        from .report import compare_runs
+        print(json.dumps(compare_runs(args.reference,args.candidate), indent=2))
+    elif args.action == "recover":
+        from .run import recover, device_lock
+        with device_lock():
+            recover(args.run.resolve())
+    else:
+        from .run import run
+        from .report import report_run
+        definition = json.loads(args.scenario.read_text())
+        if args.phase_seconds is not None:
+            definition["phase_seconds"] = args.phase_seconds
+        if args.warmup_seconds is not None:
+            definition["warmup_seconds"] = args.warmup_seconds
+        if (not all(math.isfinite(definition[key]) for key in ("phase_seconds","warmup_seconds","sample_ms"))
+                or definition["phase_seconds"] <= 0 or definition["warmup_seconds"] < 0 or definition["sample_ms"] < 10):
+            parser.error("Durations must be finite: phase positive, warmup nonnegative, sampling at least 10 ms")
+        names = [phase.get("name") for phase in definition["phases"]]
+        if any(not isinstance(name,str) or not name.strip() for name in names) or len(set(names)) != len(names):
+            parser.error("Phase names must be unique and nonempty")
+        for phase in definition["phases"]:
+            if (any(not isinstance(phase[key],int) or phase[key] < 0 for key in ("people","faces","enrollment_images","viewers"))
+                    or phase["faces"] > phase["people"]):
+                parser.error("Scenario counts must be nonnegative integers; faces cannot exceed people")
+        if not definition["phases"]:
+            parser.error("The scenario needs at least one phase")
+        if not hasattr(os,"setsid"):
+            parser.error("Run appliance measurements on the Jetson")
+        # A distinct session lets recover remove orphan camera/client workers.
+        if os.getpgrp() != os.getpid():
+            os.setsid()
+        root = args.output or Path(__file__).parent/"output"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        run(args.config.resolve(),root.resolve(),definition)
+        summary = report_run(root)
+        show_summary(summary)
+        return 0 if summary["coverage_complete"] else 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

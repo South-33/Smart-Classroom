@@ -19,6 +19,7 @@ class GpuRequest:
     batch_offset: int = 0
     batch_outputs: list[Any] = field(default_factory=list)
     in_flight: bool = False
+    last_progress_at: float = field(default_factory=time.monotonic)
 
 
 class LowPriorityGpuQueue:
@@ -67,12 +68,17 @@ class LowPriorityGpuQueue:
             raise request.error
         return request.result
 
-    def claim_batch(self, method: str, capacity: int) -> tuple[GpuRequest, list[Any]] | None:
+    def claim_batch(self, method: str, capacity: int, *, max_defer_seconds: float | None = None) -> tuple[GpuRequest, list[Any]] | None:
         """Claim only the ready portion that fits this camera deadline."""
         with self._condition:
             request = self._pending
-            if capacity <= 0 or request is None or request.method != method or request.in_flight:
+            if request is None or request.method != method or request.in_flight:
                 return None
+            if capacity <= 0:
+                if (capacity != 0 or max_defer_seconds is None
+                        or time.monotonic()-request.last_progress_at < max_defer_seconds):
+                    return None
+                capacity = 1
             if request.deadline <= time.monotonic():
                 request.error = TimeoutError(f"Enrollment GPU call '{method}' timed out")
                 request.completed.set()
@@ -88,6 +94,7 @@ class LowPriorityGpuQueue:
             if self._pending is not request:
                 return  # Queue closed while the engine was running.
             request.in_flight = False
+            request.last_progress_at = time.monotonic()
             request.batch_outputs.extend(outputs)
             request.batch_offset += len(outputs)
             request.error = error
@@ -97,9 +104,9 @@ class LowPriorityGpuQueue:
                 self._pending = None
                 self._condition.notify_all()
 
-    def process_one(self, target: Any, *, pose_runner: Any = None, pose_capacity: int = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, embedding_capacity: int = 4) -> str | None:
+    def process_one(self, target: Any, *, pose_runner: Any = None, pose_capacity: int = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, embedding_capacity: int = 4, max_defer_seconds: float | None = None) -> str | None:
         for method, capacity in (("pose", pose_capacity), ("embed_detections_batch", embedding_capacity)):
-            claim = self.claim_batch(method, capacity)
+            claim = self.claim_batch(method, capacity, max_defer_seconds=max_defer_seconds)
             if claim is None:
                 continue
             request, items = claim

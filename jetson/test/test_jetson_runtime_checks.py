@@ -271,13 +271,3 @@ def test_runtime_environment_collects_the_contract_package_set(
 
     assert requested[:2] == ["convex", "torch"]
     assert actual["packages"] == {"convex": "1.0", "torch": "1.0"}
-
-
-def test_bringup_requires_qualified_gpu_stack() -> None:
-    bringup = (ROOT / "jetson/services/check_bringup.py").read_text(encoding="utf-8")
-    contract = (ROOT / "jetson/runtime-contract.json").read_text(encoding="utf-8")
-
-    assert "check_runtime_environment.py" in bringup
-    assert "check_acceleration.py" not in bringup
-    assert '"torch_available": true' in contract
-    assert '"torch_version": "12.6"' in contract

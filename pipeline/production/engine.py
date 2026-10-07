@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import threading
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 from uuid import uuid4
 
 from pipeline.production.cameras.devices import (
@@ -230,6 +230,7 @@ class CaptureWorker:
         stale_seconds: float,
         detector_max_side: int | None = None,
         signal_gate: FrameSignalGate | None = None,
+        frame_transform: Callable[[Any, float], Any] | None = None,
     ) -> None:
         self.slot_id = slot_id
         self.device = device
@@ -239,6 +240,7 @@ class CaptureWorker:
         self.stale_seconds = stale_seconds
         self.detector_max_side = detector_max_side
         self.signal_gate = signal_gate
+        self.frame_transform = frame_transform
         self.ready = threading.Event()
         self._reader: CameraReaderProcess | None = None
         self._reader_lock = threading.Lock()
@@ -366,6 +368,12 @@ class CaptureWorker:
                             raise RuntimeError(error)
                         continue
                     frame = lease.frame
+                    if self.frame_transform is not None:
+                        try:
+                            frame = self.frame_transform(frame, captured_at)
+                        except BaseException:
+                            lease.release()
+                            raise
                     inference_enabled = True
                     detector_signal = None
                     if self.signal_gate is not None:
@@ -510,10 +518,16 @@ class ProductionEngine:
         config_path: Path,
         registry_path: Path,
         ipc_dir: Path | None = None,
+        capture_factory: Callable[..., CaptureWorker] = CaptureWorker,
+        attendance_path: Path | None = None,
+        enrollment_env_paths: list[Path] | None = None,
     ) -> None:
         self.config_path = Path(config_path)
         self.registry_path = Path(registry_path)
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
+        self.capture_factory = capture_factory
+        self.attendance_path = attendance_path
+        self.enrollment_env_paths = enrollment_env_paths
         self.effective_config_sha256: str | None = None
         self.recording_evidence: dict[str, Any] = {}
         self.started_at = time.monotonic()
@@ -656,7 +670,7 @@ class ProductionEngine:
             self.passage_worker.start()
             self.passage = self.passage_worker
         try:
-            self.attendance = AttendanceStore(run_id=self.run_id)
+            self.attendance = AttendanceStore(path=self.attendance_path, run_id=self.run_id)
         except Exception:
             # Attendance is an application journal, not a prerequisite for
             # camera inference. A broken/unwritable history path must not take
@@ -806,6 +820,7 @@ class ProductionEngine:
             retry_seconds=self.production_config.enrollment.retry_seconds,
             memory_warning_mib=self.production_config.resources.memory_warning_mib,
             memory_critical_mib=self.production_config.resources.memory_critical_mib,
+            env_paths=self.enrollment_env_paths,
         )
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
@@ -818,7 +833,7 @@ class ProductionEngine:
                 if str(profile.role).strip().lower() == "inside_cam"
                 else None
             )
-            capture = CaptureWorker(
+            capture = self.capture_factory(
                 slot_id,
                 device,
                 self._camera_config_payload(device),
@@ -1017,6 +1032,7 @@ class ProductionEngine:
                 detector_frames=detector_frames,
                 inference_enabled=inference_enabled,
             )
+            model_finished_at = time.monotonic()
             model_ms = (time.perf_counter() - model_started) * 1000.0
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and tracking; timing that entire call
@@ -1322,12 +1338,7 @@ class ProductionEngine:
                 batch_recording_hotpath_ms,
             )
             self._release_inflight_packets()
-            if self.tracker.pose.last_finished_at > pose_finished_before:
-                self._pose_tail_seconds = max(
-                    .002,
-                    self._pose_tail_seconds * .98,
-                    time.monotonic() - self.tracker.pose.last_finished_at,
-                )
+            self._update_pose_tail(pose_finished_before, model_finished_at)
             batch_total_ms = (time.perf_counter() - batch_started) * 1000.0
             batch_accounted_ms = (
                 manifest_ms
@@ -1558,6 +1569,11 @@ class ProductionEngine:
             pose_runner=self.tracker.pose,
             pose_capacity=self._enrollment_pose_capacity(0),
             embedding_capacity=self._gpu_batch_capacity(self.face_embedder),
+            # Live recognition uses the same bounded progress rule. Camera
+            # frames and pending live faces still take priority in the caller.
+            max_defer_seconds=(
+                FACE_GPU_MAX_DEFER_SECONDS if not self.scheduler.has_waiting_frame() else None
+            ),
         )
         if method is None:
             return False
@@ -1568,6 +1584,17 @@ class ProductionEngine:
         elif method in {"embed_detection", "embed_detections_batch"}:
             self.global_metrics.add("enrollment_adaface_ms", elapsed_ms)
         return True
+
+    def _update_pose_tail(self, previous_pose_finish: float, model_finished_at: float) -> None:
+        """Keep a recent CPU reserve even when an empty scene does not run pose."""
+        assert self.tracker is not None
+        pose_finished_at = self.tracker.pose.last_finished_at
+        tail_started_at = (
+            pose_finished_at if pose_finished_at > previous_pose_finish else model_finished_at
+        )
+        self._pose_tail_seconds = max(
+            .002, self._pose_tail_seconds * .98, time.monotonic() - tail_started_at
+        )
 
     def _enrollment_pose_capacity(self, camera_count: int) -> int:
         """Spend remaining camera time on ready enrollment images, never wait."""

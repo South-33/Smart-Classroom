@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -38,6 +38,7 @@ $exclusiveJetsonActions = @(
     "sync",
     "check",
     "soak",
+    "benchmark",
     "profile",
     "capacity",
     "verify-restarts",
@@ -61,7 +62,7 @@ if ($Action -in $exclusiveJetsonActions) {
     if (-not $jetsonOperationMutexLocked) {
         $jetsonOperationMutex.Dispose()
         throw (
-            "Another SmartCampus Jetson deploy/qualification operation is already running. " +
+            "Another SmartCampus Jetson operation is already running. " +
             "Wait for it to finish before starting '$Action'."
         )
     }
@@ -452,8 +453,9 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
-    Write-Host "  .\dev.ps1 jetson profile      Run canonical recorded workloads with regression gates (args optional)"
-    Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
+    Write-Host "  .\dev.ps1 jetson profile      Replay a named recording workload (args optional)"
+    Write-Host "  .\dev.ps1 jetson capacity ... Measure model costs with synthetic inputs"
+    Write-Host "  .\dev.ps1 jetson benchmark run ...  Measure production with timed scenarios; report, compare and recover read saved runs"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, pull, shell, exec, script, and readiness"
@@ -1006,47 +1008,24 @@ trap - EXIT
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
             throw "Usage: .\dev.ps1 jetson engine-deploy pipeline/production/config.json pipeline/production/engine.py [other engine-owned paths]"
         }
-        $allowedEngineFiles = @(
-            "pipeline/production/config.json",
-            "pipeline/production/config.py",
-            "pipeline/production/continuity.py",
-            "pipeline/passage/scene_crossing.py",
-            "pipeline/passage/scene_crossing_p048_lived_in_goal_worlds.pt",
-            "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
-            "pipeline/passage/features.py",
-            "pipeline/production/types.py",
-            "pipeline/production/attendance/store.py",
-            "pipeline/production/doorway.py",
-            "pipeline/production/engine.py",
-            "pipeline/production/inference_batch.py",
-            "pipeline/production/preview/publish.py",
-            "pipeline/production/passage_publish.py",
-            "pipeline/production/run.py",
-            "pipeline/production/recording/publish.py",
-            "pipeline/production/recognition/live.py",
-            "pipeline/production/scheduler.py",
-            "pipeline/production/cameras/adaptive_exposure.py",
-            "pipeline/production/pose/topdown_pose.py",
-            "pipeline/production/detection/prepare.py",
-            "pipeline/production/tracking/tracker.py",
-            "pipeline/production/pose/yolo_pose_frame.py",
-            "pipeline/production/tensorrt_graph.py",
-            "pipeline/production/backends.py",
-            "pipeline/production/recognition/adaface_embedder.py",
-            "pipeline/production/recognition/pose_face_crop.py",
-            "pipeline/production/recognition/enrollment_video.py",
-            "pipeline/production/recognition/face_diagnostics.py",
-            "pipeline/production/logging_config.py",
-            "pipeline/production/recognition/anti_spoof.py",
-            "jetson/services/check_production_runtime.py"
-        )
+        # Ownership follows folders, not a second list of runtime filenames.
+        $repoPrefix = $repoRoot.Path.TrimEnd("\") + "\"
         $requested = @(
-            $ForwardArgs |
-                ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("./") } |
-                Where-Object { $_ } |
-                Select-Object -Unique
-        )
-        $unexpected = @($requested | Where-Object { $_ -notin $allowedEngineFiles })
+            foreach ($argument in $ForwardArgs) {
+                $absolute = [IO.Path]::GetFullPath((Join-Path $repoRoot.Path ([string]$argument)))
+                if (-not $absolute.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+                    -not (Test-Path -LiteralPath $absolute -PathType Leaf)) {
+                    throw "Engine deploy needs an existing file inside this repo: $argument"
+                }
+                $absolute.Substring($repoPrefix.Length).Replace("\", "/")
+            }
+        ) | Select-Object -Unique
+        $unexpected = @($requested | Where-Object {
+            $production = $_ -match '^pipeline/production/.*\.(py|ya?ml)$' -or $_ -eq 'pipeline/production/config.json'
+            $passage = $_ -match '^pipeline/passage/[^/]+\.(py|pt)$'
+            $check = $_ -eq 'jetson/services/check_production_runtime.py'
+            $_ -match '/(test|experiment|output|data|models)/' -or -not ($production -or $passage -or $check)
+        })
         if ($unexpected.Count) {
             throw "Engine deploy accepts only engine-owned runtime files. Refusing: $($unexpected -join ', ')"
         }
@@ -1868,6 +1847,11 @@ rm -f "$backup" "$schedule_backup"
     }
     "profile" {
         Invoke-CurrentRemotePython "jetson/benchmark/recorded.py" $ForwardArgs
+    }
+    "benchmark" {
+        $arguments = if ($ForwardArgs.Count) { $ForwardArgs } else { @("--help") }
+        $quoted = @($arguments | ForEach-Object { Quote-BashArgument $_ })
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python -m jetson.benchmark $($quoted -join ' ')" }
     }
     "capacity" {
         Invoke-CurrentRemotePython "jetson/benchmark/stages.py" $ForwardArgs

@@ -1,0 +1,740 @@
+"""Synthetic scene demand through the real engine and appliance clients."""
+from __future__ import annotations
+
+from collections import Counter
+from contextlib import contextmanager
+from dataclasses import replace
+import functools
+import hashlib
+import http.client
+import importlib.metadata
+import json
+import math
+import os
+from pathlib import Path
+import queue
+import signal
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from typing import Any
+from urllib.request import urlopen
+
+import numpy as np
+
+from pipeline.production.config import check_production_config
+from pipeline.production.preview.ipc import default_ipc_dir, read_status
+from pipeline.production.timing_trace import stage_marker
+
+
+SCENARIO = Path(__file__).with_name("scenarios.json")
+UNITS = [f"smartcampus-{name}.service" for name in ("engine", "recorder", "remote", "terminal", "telemetry")]
+
+
+@contextmanager
+def device_lock(root: Path | None = None):
+    """Two benchmark commands must not share cameras or restore each other."""
+    import fcntl
+    path = Path.home()/".local/state/smartcampus/benchmark.lock"
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open("a+") as handle:
+        try:
+            fcntl.flock(handle,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("Another benchmark is using the Jetson. Wait for it to finish.") from exc
+        if root is not None:
+            handle.seek(0)
+            previous = handle.read().strip()
+            if previous:
+                state_path = Path(previous)/"services.json"
+                if state_path.is_file() and not json.loads(state_path.read_text()).get("restored"):
+                    raise RuntimeError(f"An interrupted run needs recovery. Run benchmark recover {previous}")
+            handle.seek(0)
+            handle.truncate()
+            handle.write(str(root))
+            handle.flush()
+        yield
+
+
+def service_settings() -> dict:
+    """Read allowed compute settings, never service credentials."""
+    settings = {}
+    for name, unit in zip(("engine", "recorder", "remote"), UNITS[:3], strict=True):
+        pid = int(subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "MainPID", unit]))
+        if pid > 0:
+            entries = Path(f"/proc/{pid}/environ").read_bytes().decode().split("\0")
+            nice = os.getpriority(os.PRIO_PROCESS, pid)
+        else:
+            # Inactive services still have their installed launch settings.
+            declared = subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "Environment", unit]).decode()
+            entries = shlex.split(declared)
+            if name != "engine":
+                env_path = Path.home()/".config"/"smartcampus"/f"{name}.env"
+                entries += subprocess.check_output(["bash", "-c",
+                    'set -a; [ ! -f "$1" ] || source "$1"; env -0', "benchmark", str(env_path)]).decode().split("\0")
+            nice = int(subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "Nice", unit]))
+        values = {}
+        for item in entries:
+            key, _, value = item.partition("=")
+            if key.startswith(("SMARTCAMPUS_JETSON_", "SMARTCAMPUS_RECORDING_")) or key in {
+                "SMARTCAMPUS_REMOTE_PREVIEW_FPS", "SMARTCAMPUS_REMOTE_JPEG_QUALITY",
+                "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"}:
+                values[key] = value
+        settings[name] = {"environment": values, "nice": nice,
+                          "source": "running process" if pid > 0 else "installed launch settings"}
+    return settings
+
+
+def process_identity(pid: int) -> int | None:
+    try:
+        value = Path(f"/proc/{pid}/stat").read_text()
+        return int(value[value.rindex(")")+2:].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def recover(root: Path) -> None:
+    state = json.loads((root/"services.json").read_text())
+    if state.get("restored"):
+        return
+    if state["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip():
+        raise RuntimeError("Device rebooted. Inspect current services before applying old run state.")
+    pid = state["pid"]
+    if process_identity(pid) is not None:
+        raise RuntimeError("The recorded process ID is in use. Stop the running benchmark or inspect the device first.")
+    # Every benchmark client and capture worker inherits this dedicated group.
+    # A group cannot be reused while its orphan workers still occupy it.
+    try:
+        os.killpg(pid, signal.SIGTERM)
+        time.sleep(2)
+        os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    services = PilotServices(root/"services.json")
+    services.state = state
+    services.active = state["active"]
+    if not set(services.active) <= set(UNITS):
+        raise ValueError("Recovery state contains an unknown service")
+    services.restore()
+
+
+class PilotServices:
+    """Remember service state before changes and restore it on every normal exit."""
+    def __init__(self, state_path: Path) -> None:
+        self.state_path = state_path
+        self.active: list[str] = []
+        self.state: dict = {}
+
+    def __enter__(self):
+        for unit in UNITS:
+            if subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0:
+                self.active.append(unit)
+        if os.getpgrp() != os.getpid():
+            raise RuntimeError("Start the benchmark through its CLI so it owns a separate process group")
+        self.state = {"active":self.active,"restored":False, "pid":os.getpid(),
+            "start_ticks":process_identity(os.getpid()),
+            "boot_id":Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+        self.state_path.write_text(json.dumps(self.state, indent=2))
+        try:
+            # These remain real service processes and consume the benchmark IPC.
+            # Terminal Wants=engine can start the pilot even when terminal is
+            # already active. Start clients first, then pause all pilot writers.
+            subprocess.run(["systemctl", "--user", "start", *UNITS[3:]], check=True)
+            subprocess.run(["systemctl", "--user", "stop", *UNITS[:3]], check=True)
+            if any(subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
+                   for unit in UNITS[:3]):
+                raise RuntimeError("A pilot writer is still active; cameras cannot be shared with the benchmark")
+        except BaseException:
+            self.restore()
+            raise
+        return self
+
+    def restore(self) -> None:
+        results = []
+        # Start first: client Wants dependencies can activate an unwanted
+        # engine. Stop previously inactive units after all starts have settled.
+        for action, units in (("start",self.active),("stop",[unit for unit in UNITS if unit not in self.active])):
+            if units:
+                results.append(subprocess.run(["systemctl", "--user", action, *units]).returncode)
+        restored = all(code == 0 for code in results)
+        observed = [unit for unit in UNITS if subprocess.run(
+            ["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0]
+        restored = restored and set(observed) == set(self.active)
+        self.state["restored"] = restored
+        self.state_path.write_text(json.dumps(self.state, indent=2))
+        if not restored:
+            raise RuntimeError(f"Could not restore all pilot services; recovery state: {self.state_path}")
+
+    def __exit__(self, *_args):
+        self.restore()
+
+
+class Trace:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.events: queue.Queue = queue.Queue(maxsize=10000)
+        self.stop = threading.Event()
+        self.counts: Counter = Counter()
+        self.count_lock = threading.Lock()
+        self.thread = threading.Thread(target=self._write, name="benchmark-trace", daemon=True)
+        self.thread.start()
+
+    def put(self, event: dict) -> None:
+        try:
+            self.events.put_nowait(event)
+        except queue.Full:
+            self.add("trace_drops")
+
+    def add(self, name: str, count: int = 1) -> None:
+        with self.count_lock:
+            self.counts[name] += count
+
+    def snapshot(self) -> dict:
+        with self.count_lock:
+            return dict(self.counts)
+
+    def _write(self) -> None:
+        with (self.root / "stages.jsonl").open("w", encoding="utf-8") as handle:
+            while not self.stop.is_set() or not self.events.empty():
+                try:
+                    event = self.events.get(timeout=.1)
+                except queue.Empty:
+                    continue
+                handle.write(json.dumps(event, separators=(",", ":")) + "\n")
+
+    def close(self) -> None:
+        self.stop.set()
+        self.thread.join()
+
+
+class Scene:
+    def __init__(self, definition: dict, trace: Trace) -> None:
+        self.definition, self.trace = definition, trace
+        self.started: float | None = None
+        self.textures: dict[tuple[int, ...], np.ndarray] = {}
+        self.rng = np.random.default_rng(definition["seed"])
+        self.lock = threading.Lock()
+        self.enrollment_frames: set[int] = set()
+
+    def phase(self) -> dict:
+        if self.started is None or time.monotonic() < self.started:
+            return {**self.definition["phases"][min(1, len(self.definition["phases"])-1)], "name": "warmup"}
+        index = int(max(0, time.monotonic() - self.started) / self.definition["phase_seconds"])
+        return self.definition["phases"][min(index, len(self.definition["phases"]) - 1)]
+
+    def frame(self, original: np.ndarray, captured_at: float) -> np.ndarray:
+        started = stage_marker()
+        shape = original.shape
+        with self.lock:
+            if shape not in self.textures:
+                # Each camera shape has its own seed; thread order does not
+                # change the input. Cameras with equal shape share the texture.
+                rng = np.random.default_rng([self.definition["seed"], *shape])
+                self.textures[shape] = rng.integers(55, 190, size=shape, dtype=np.uint8)
+        # Physical acquisition/decode/copy ran before this transform. Moving
+        # texture prevents the darkness gate and static-video compression shortcut.
+        elapsed = captured_at - (self.started or captured_at)
+        frame = np.roll(self.textures[shape], int(elapsed * 30) % shape[1], axis=1)
+        self.trace.put({"stage": "scene_input", "phase": self.phase()["name"], "start": started, "end": stage_marker(), "count": 1})
+        return frame
+
+    def geometry(self, shape: tuple[int, int], count: int, faces: int):
+        height, width = shape
+        columns = min(8, max(1, count))
+        rows = max(1, math.ceil(count / columns))
+        boxes, points = [], []
+        for index in range(count):
+            row, column = divmod(index, columns)
+            x = 8 + column * (width - 75) / max(1, columns - 1)
+            y = 5 + row * (height - 145) / max(1, rows - 1)
+            dx = math.sin((time.monotonic() - (self.started or time.monotonic())) * .8 + index) * 3
+            x += dx
+            box = [x, y, min(width-1, x+58), min(height-1, y+135)]
+            boxes.append(box)
+            body = [[x+29, y+60, .9] for _ in range(17)]
+            # COCO nose, eyes and ears. Head confidence controls face demand.
+            head = .99 if index < faces else 0.0
+            body[:5] = [[x+29,y+22,head],[x+41,y+17,head],[x+17,y+17,head],[x+51,y+20,head],[x+7,y+20,head]]
+            points.append(body)
+        return np.asarray(boxes, dtype=np.float32).reshape(-1,4), np.asarray(points,dtype=np.float32).reshape(-1,17,3)
+
+
+def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None) -> None:
+    original = getattr(owner, method)
+
+    @functools.wraps(original)
+    def call(*args, **kwargs):
+        start = stage_marker()
+        output = original(*args, **kwargs)
+        count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
+        trace.add(stage, count)
+        event = {"stage": stage, "phase": scene.phase()["name"], "start": start, "end": stage_marker(), "count": count}
+        if stage == "enrollment_capacity":
+            scheduler = owner.scheduler
+            elapsed = time.monotonic()-scheduler._last_dispatch_at if scheduler._last_dispatch_at is not None else 0
+            event.update({"camera_count":args[0], "capacity":output,"tail_seconds":owner._pose_tail_seconds,
+                "remaining_seconds":1/min(scheduler.nominal_fps.values())-elapsed,
+                "camera_waiting":scheduler.has_waiting_frame(),
+                "pending_pad":sum(s.recognition.pending_anti_spoof_count() for s in owner.streams.values()),
+                "pending_id":sum(s.recognition.approved_face_count() for s in owner.streams.values())})
+        if stage == "gpu_capacity":
+            event.update({"capacity":output,"runner":type(args[0]).__name__,
+                          "batch_seconds":dict(args[0].batch_seconds)})
+        trace.put(event)
+        if adapter is not None:
+            replacement_started = stage_marker()
+            output = adapter(output, *args, **kwargs)
+            replacement_stage = f"synthetic_{stage}"
+            trace.add(replacement_stage,count)
+            trace.put({"stage":replacement_stage,"phase":scene.phase()["name"],
+                       "start":replacement_started,"end":stage_marker(),"count":count})
+        return output
+
+    setattr(owner, method, call)
+
+
+def install_scene(engine, scene: Scene, trace: Trace) -> None:
+    from ultralytics.engine.results import Boxes
+    from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
+    from pipeline.production.recognition.anti_spoof import AntiSpoofResult
+
+    def detections(output, frames):
+        phase = scene.phase()
+        for result, frame in zip(output, frames, strict=True):
+            boxes, _ = scene.geometry(frame.shape[:2], phase["people"], phase["faces"])
+            rows = np.column_stack((boxes, np.full(len(boxes), .95), np.zeros(len(boxes)))).astype(np.float32)
+            result.boxes = Boxes(rows, orig_shape=frame.shape[:2])
+            result.auxiliary_rows = np.empty((0,6),dtype=np.float32)
+        return output
+
+    def poses(output, frames, **_kwargs):
+        actual, pre, infer, post = output
+        phase = scene.phase()
+        synthetic = []
+        for frame in frames:
+            # Enrollment may share this batch with cameras. One-person crops
+            # have a different shape only before production preparation.
+            with scene.lock:
+                enrollment = id(frame) in scene.enrollment_frames
+            boxes, points = scene.geometry(frame.shape[:2], 1 if enrollment else phase["people"],
+                                           1 if enrollment else phase["faces"])
+            synthetic.append(PoseFrameDetections(boxes, np.full(len(boxes), .99, dtype=np.float32), points))
+        return synthetic, pre, infer, post
+
+    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector", detections)
+    wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")
+    wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose", poses)
+    wrap(trace, scene, engine.tracker, "track_frames", "tracking_and_pose")
+    wrap(trace, scene, engine, "_enrollment_pose_capacity", "enrollment_capacity")
+    wrap(trace, scene, engine, "_gpu_batch_capacity", "gpu_capacity")
+    engine.tracker.enrollment_pose_capacity = engine._enrollment_pose_capacity
+    wrap(trace, scene, engine.face_embedder, "embed_detections_batch", "face_id")
+    if engine.anti_spoof is not None:
+        # Run real PAD compute; control only its semantic result so PAD rejection
+        # cannot silently remove face-ID load from a synthetic stress phase.
+        wrap(trace, scene, engine.anti_spoof, "predict_batch", "pad",
+             lambda output, *_: [AntiSpoofResult(.5,.5,1) for _ in output])
+    for stream in engine.streams.values():
+        wrap(trace, scene, stream.recognition_face_embedder, "harvest_for_track", "face_crop")
+        # Synthetic lighting must not drive real shutter/gain changes. Keep
+        # production metering and decisions; simulate only device readback.
+        capture = stream.capture
+        original_read = capture.read_control
+        values = {}
+
+        def write_control(name, value, *, trusted=False, values=values):
+            values[name] = value
+            trace.add("exposure_commands")
+            return value
+
+        def read_control(name, values=values, original=original_read):
+            return values[name] if name in values else original(name)
+
+        capture.write_control = write_control
+        capture.read_control = read_control
+        wrap(trace, scene, stream.exposure, "update", "exposure_decision")
+    if engine.passage_worker is not None:
+        wrap(trace, scene, engine.passage_worker, "submit", "passage_submit")
+    from pipeline.production.preview import publish as preview
+    from pipeline.production.recording import publish as recording
+    wrap(trace, scene, preview, "annotate_preview", "preview_overlay")
+    wrap(trace, scene, preview, "resize_preview", "preview_resize")
+    wrap(trace, scene, recording, "resize_preview", "recording_resize")
+    for publisher, stage in ((engine.preview,"preview_ipc"),(engine.recording_preview,"recording_ipc")):
+        if publisher is not None:
+            for writer in publisher.writers.values():
+                wrap(trace, scene, writer, "publish", stage)
+
+
+def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
+    settings = json.loads((root/"service-settings.json").read_text())[kind]
+    os.environ.update(settings["environment"])
+    os.nice(settings["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
+    check_production_config(config)
+    if kind == "recorder":
+        from pipeline.production.recording.policy import AutomaticRecordingPolicy
+        from pipeline.production.recording.recorder import AutomaticRecorder
+        policy = replace(AutomaticRecordingPolicy.from_config(config), root=root/"recordings")
+        recorder = AutomaticRecorder(policy=policy, ipc_dir=ipc, status_path=root/"recorder.json")
+        signal.signal(signal.SIGTERM, recorder.request_stop)
+        recorder.run()
+    else:
+        from ui.dashboard.server.server import RemoteServer
+        server = RemoteServer(host="127.0.0.1",port=port,ipc_dir=ipc,
+            preview_fps=float(os.environ.get("SMARTCAMPUS_REMOTE_PREVIEW_FPS", "15")),
+            jpeg_quality=int(os.environ.get("SMARTCAMPUS_REMOTE_JPEG_QUALITY", "72")),
+            attendance_path=root/"attendance.sqlite",recordings_root=root/"recordings",
+            recorder_status_path=root/"recorder.json",room_controller=None,
+            door_access_path=root/"door.json")
+        signal.signal(signal.SIGTERM, lambda *_: server.shutdown())
+        server.serve_forever()
+
+
+def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: list[str]) -> None:
+    """Exercise production preparation, the shared GPU queue and local save.
+
+    Remote download/claim/watch costs are deliberately outside this local benchmark.
+    One bounded request runs at a time, as in the selected enrollment policy.
+    """
+    from pipeline.production.gpu_queue import EnrollmentEmbedderProxy
+    from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector
+    try:
+        while scene.started is None and not stop.wait(.1):
+            pass
+        if stop.is_set():
+            return
+        stream = next(iter(engine.streams.values()))
+        detector = PoseEnrollmentDetector(engine.tracker.pose, engine.config.face,
+            stream.recognition_face_embedder.calibration,
+            person_confidence=engine.config.model.person_confidence)
+
+        def prepare(frames):
+            prepared = detector.prepare_detection_batch(frames)
+            with scene.lock:
+                scene.enrollment_frames.update(id(frame) for frame in prepared)
+            return prepared
+
+        def finish(frames, prepared, outputs):
+            try:
+                return detector.finish_prepared_detection_batch(frames, prepared, outputs)
+            finally:
+                with scene.lock:
+                    scene.enrollment_frames.difference_update(id(frame) for frame in prepared)
+
+        proxy = EnrollmentEmbedderProxy(engine.face_embedder.backend_id, engine.gpu_queue,
+            max_embedding_batch_size=getattr(engine.face_embedder,"max_embedding_batch_size",None),
+            max_detection_batch_size=detector.max_detection_batch_size,
+            detection_preparer=prepare, detection_finisher=finish)
+        wrap(trace, scene, detector, "prepare_detection_batch", "enrollment_prepare")
+        wrap(trace, scene, detector, "finish_prepared_detection_batch", "enrollment_crop")
+        rng = np.random.default_rng(scene.definition["seed"] + 1)
+        while not stop.is_set():
+            amount = scene.phase()["enrollment_images"]
+            if not amount or scene.phase()["name"] == "warmup":
+                stop.wait(.2)
+                continue
+            started = stage_marker()
+            request_phase = scene.phase()["name"]
+            trace.add("enrollment_requested", amount)
+            embeddings = []
+            timed_out = False
+            interrupted = False
+            for offset in range(0, amount, proxy.max_detection_batch_size):
+                frames = [rng.integers(55, 190, size=(384, 640, 3), dtype=np.uint8)
+                          for _ in range(min(proxy.max_detection_batch_size, amount-offset))]
+                try:
+                    candidates = proxy.detect_best_batch(frames)
+                    detections = [detection for detection, _ in candidates if detection is not None]
+                    trace.add("enrollment_crop_rejections", len(frames)-len(detections))
+                    if detections:
+                        observations = proxy.embed_detections_batch(detections)
+                        embeddings.extend(observation.embedding for observation in observations)
+                except TimeoutError:
+                    trace.add("enrollment_timeouts")
+                    timed_out = True
+                    break
+                except RuntimeError:
+                    if not stop.is_set():
+                        raise
+                    interrupted = True
+                    break
+            completed = bool(embeddings) and not timed_out and not interrupted
+            if completed:
+                with engine._registry_lock:
+                    engine.enrollment_store.delete("benchmark-student")
+                    engine.enrollment_store.add("benchmark-student", embeddings, engine.face_embedder.backend_id)
+                    engine.registry.save(engine.registry_path)
+                trace.add("enrollment_completed", len(embeddings))
+            trace.put({"stage":"enrollment_request", "phase":request_phase,
+                       "finished_phase":scene.phase()["name"],"requested":amount,"timed_out":timed_out,
+                       "interrupted":interrupted,"completed_embeddings":len(embeddings),
+                       "start":started, "end":stage_marker(), "count":len(embeddings) if completed else 0})
+            stop.wait(engine.production_config.enrollment.retry_seconds)
+    except BaseException as exc:
+        if not stop.is_set():
+            errors.append(f"Enrollment: {type(exc).__name__}: {exc}")
+            engine.request_stop()
+
+
+def viewer(url: str, slot: str, stop: threading.Event, trace: Trace) -> None:
+    from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION, read_exact
+    while not stop.is_set():
+        try:
+            with urlopen(url,timeout=2) as response:
+                while not stop.is_set():
+                    fields = STREAM_HEADER.unpack(read_exact(response, STREAM_HEADER.size))
+                    if fields[0:2] != (STREAM_MAGIC, STREAM_VERSION) or not 0 < fields[-1] <= 4*1024*1024:
+                        raise ValueError("Invalid preview frame")
+                    read_exact(response, fields[-1])
+                    trace.add(f"preview_frames_{slot}")
+                    trace.add("preview_bytes", fields[-1] + STREAM_HEADER.size)
+        except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
+            trace.add(f"preview_errors_{type(exc).__name__}")
+            stop.wait(.1)
+
+
+def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: threading.Event,
+            children: list, errors: list[str]) -> None:
+    from pipeline.production.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
+    from pipeline.production.recording.status import read_recorder_status
+    from jetson.services.soak import _process_cpu_snapshot, _process_cpu_delta
+    viewers: list[tuple[threading.Event, threading.Thread]] = []
+    previous_cpu = None
+    previous_processes = _process_cpu_snapshot()
+    previous_at = time.monotonic()
+    next_sample = previous_at
+    slow_at = 0.0
+    clocks, thermal, power, process_cpu = {}, {}, {}, []
+    started_at = previous_at
+    cpu_path = Path("/proc/stat")
+    gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
+    try:
+      with (root/"resources.jsonl").open("w",encoding="utf-8") as handle:
+        while not stop.is_set():
+            now = time.monotonic()
+            failed = [child.returncode for child in children if child.poll() is not None]
+            if failed:
+                raise RuntimeError(f"Appliance client exited early: {failed}. Read recorder.log and remote.log.")
+            if scene.started is None and now-started_at > 180:
+                raise TimeoutError("Production initialization did not finish within 180 seconds")
+            phase = scene.phase()
+            wanted = phase["viewers"] * 2
+            while len(viewers) > wanted:
+                event, thread = viewers.pop(); event.set(); thread.join(timeout=3)
+            while len(viewers) < wanted:
+                event = threading.Event()
+                slot = "A" if len(viewers)%2 == 0 else "B"
+                thread = threading.Thread(target=viewer,args=(f"http://127.0.0.1:{port}/api/v1/stream/{slot}",slot,event,trace),daemon=True)
+                viewers.append((event,thread)); thread.start()
+            values = [int(v) for v in cpu_path.read_text().splitlines()[0].split()[1:9]]
+            idle, total = sum(values[3:5]), sum(values)
+            cpu = None
+            if previous_cpu and total > previous_cpu[1]:
+                cpu = 100 * (1-(idle-previous_cpu[0])/(total-previous_cpu[1]))
+            previous_cpu = idle,total
+            try:
+                gpu = int(gpu_path.read_text()) / 10
+            except (OSError,ValueError):
+                gpu = None
+            status = read_status(ipc_dir=engine.ipc_dir,max_age_seconds=5) or {}
+            if scene.started is not None and now >= scene.started and status.get("engine_run_id") != engine.run_id:
+                raise RuntimeError("Engine status is missing or belongs to another run. Check camera and service ownership.")
+            if now-slow_at >= 1:
+                processes = _process_cpu_snapshot()
+                process_cpu = _process_cpu_delta(previous_processes, processes, now-previous_at)
+                previous_processes, previous_at = processes, now
+                clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
+                slow_at = now
+            recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
+            row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],"cpu_percent":cpu,"gpu_percent":gpu,
+                "memory":system_memory_snapshot(),"clocks":clocks,"thermal":thermal,"power":power,
+                "process_cpu":process_cpu,"slow_resources_at_ns":int(slow_at*1e9),
+                "status_published_at_ns":status.get("published_at_monotonic_ns"),
+                "status_run_id":status.get("engine_run_id"),
+                "streams":{slot:{key:stream.get(key) for key in ("processed","capture_health","stages","frame_index")}
+                           for slot,stream in status.get("streams",{}).items()},
+                "global_stages":status.get("health",{}).get("global_stages",{}), "passage":status.get("passage",{}),
+                "recorder":recorder,"counters":trace.snapshot()}
+            handle.write(json.dumps(row,separators=(",",":"))+"\n");handle.flush()
+            if scene.started is not None and time.monotonic()-scene.started >= len(scene.definition["phases"])*scene.definition["phase_seconds"]:
+                trace.add("completed_runs")
+                engine.request_stop(); break
+            next_sample += scene.definition["sample_ms"] / 1000
+            stop.wait(max(0,next_sample-time.monotonic()))
+            next_sample = max(next_sample,time.monotonic())
+    except BaseException as exc:
+        errors.append(f"Monitor: {type(exc).__name__}: {exc}")
+        engine.request_stop()
+    finally:
+        for event,thread in viewers:
+            event.set();thread.join(timeout=3)
+
+
+def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threading.Event,
+                   errors: list[str]) -> None:
+    try:
+        while not stop.is_set():
+            now = time.monotonic()
+            if engine.attendance is not None:
+                # Run the real journal, using synthetic identity observations.
+                for index in range(scene.phase()["faces"]):
+                    accepted = engine.attendance.record_presence(label=f"benchmark-{index}", camera_role="inside",
+                        track_id=index, timestamp_ms=now*1000, confidence=.9)
+                    trace.add("attendance_events", int(accepted))
+            for route in ("status", "attendance"):
+                try:
+                    with urlopen(f"http://127.0.0.1:{port}/api/v1/{route}",timeout=1) as response:
+                        response.read()
+                    trace.add(f"http_{route}")
+                except OSError:
+                    trace.add(f"http_{route}_failures")
+            stop.wait(1)
+    except BaseException as exc:
+        errors.append(f"Client queries: {type(exc).__name__}: {exc}")
+        engine.request_stop()
+
+
+def run(config: Path, root: Path, definition: dict) -> dict:
+    from pipeline.production.runtime_provenance import build_runtime_provenance, ArtifactSpec
+    from pipeline.production.recording.status import read_recorder_status
+    from pipeline.production.recording.policy import AutomaticRecordingPolicy
+    if not Path("/etc/nv_tegra_release").is_file():
+        raise RuntimeError("Run appliance measurements on the Jetson. Report and compare work on the laptop.")
+    selected = check_production_config(config)
+    for profile in selected.app.camera.profiles.values():
+        if profile.forced_fps != 30:
+            raise ValueError("The benchmark requires 30-FPS capture on both cameras")
+    root.mkdir(parents=True,exist_ok=False)
+    settings = service_settings()
+    (root/"service-settings.json").write_text(json.dumps(settings,indent=2))
+    policy = AutomaticRecordingPolicy.from_config(config,environment=settings["recorder"]["environment"])
+    free_bytes = shutil.disk_usage(root).free
+    (root/"recording-preflight.json").write_text(json.dumps({
+        "free_bytes":free_bytes,"reserve_bytes":policy.recording_reserve_bytes,
+        "settings":policy.payload(),
+    },indent=2))
+    if not policy.enabled:
+        raise RuntimeError("Recording is disabled. A full-device benchmark needs the selected recorder enabled.")
+    if free_bytes <= policy.recording_reserve_bytes:
+        raise RuntimeError("Recording would stop below its disk reserve. Remove disposable benchmark videos before retrying; keep real recordings.")
+    os.environ.update(settings["engine"]["environment"])
+    os.nice(settings["engine"]["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
+    from pipeline.production.engine import ProductionEngine, CaptureWorker
+    (root/"scenario.json").write_text(json.dumps(definition,indent=2))
+    trace = Trace(root)
+    scene = Scene(definition,trace)
+    # Capture imports its preparation callable when the thread starts.
+    # Wrap the owner before initialization, rather than an engine alias.
+    from pipeline.production.detection import prepare
+    wrap(trace,scene,prepare,"prepare_detector_frame","input_prepare")
+    stop = threading.Event()
+    children: list[subprocess.Popen] = []
+    watchers = []
+    errors: list[str] = []
+    clock_start = time.perf_counter_ns()
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0)); port = listener.getsockname()[1]
+
+    class BenchmarkEngine(ProductionEngine):
+        def _initialize(self):
+            super()._initialize()
+            install_scene(self,scene,trace)
+            (root/"initial-batch-costs.json").write_text(json.dumps({"pose_seconds":self.tracker.pose.batch_seconds,
+                "embedding_seconds":self.face_embedder.batch_seconds,"nominal_fps":self.scheduler.nominal_fps},indent=2))
+            # Start readers after production clears its previous IPC files.
+            # A reader started earlier could hold the old shared-memory file.
+            for kind in ("recorder","remote"):
+                with (root/f"{kind}.log").open("w") as log:
+                    child = subprocess.Popen([sys.executable,"-m","jetson.benchmark","_worker",kind,str(config),str(root),str(self.ipc_dir),str(port)],stdout=log,stderr=subprocess.STDOUT)
+                children.append(child)
+            scene.started = time.monotonic()+definition["warmup_seconds"]
+
+        def _shutdown(self):
+            # End low-priority requests before closing models and their queue.
+            stop.set()
+            super()._shutdown()
+            for watcher in watchers:
+                if watcher is not threading.current_thread():
+                    watcher.join(timeout=5)
+
+    def capture(*args):
+        return CaptureWorker(*args,frame_transform=scene.frame)
+
+    # No real identity registry, cloud enrollment or classroom actuator is used.
+    for key in ("CONVEX_URL","VITE_CONVEX_URL","MODEL_WORKER_TOKEN"):
+        os.environ.pop(key,None)
+    engine = BenchmarkEngine(config_path=config,registry_path=root/"registry.json",attendance_path=root/"attendance.sqlite",
+        ipc_dir=default_ipc_dir(),capture_factory=capture,enrollment_env_paths=[])
+    result = {"scope":"full-device synthetic scene", "source":"real camera capture and decode, then moving seeded texture",
+        "semantic_replacements":["detector boxes","pose landmarks","PAD classification","attendance identities", "camera exposure command readback"],
+        "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
+                   "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
+                   "systemd client cgroup resource limits; process nice priorities are preserved"],
+        "added_costs":["seeded native-frame generation", "controlled model-output construction",
+                       "stage tracing", "resource sampling", "loopback viewer clients"],
+        "run_id":engine.run_id,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
+        "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
+    # Hash actual source bytes and selected artifacts once, before timing.
+    repo = Path(__file__).resolve().parents[2]
+    extra_files = [config]
+    for owner in (repo/"jetson/benchmark",repo/"jetson/services",repo/"ui/dashboard/server",repo/"ui/dashboard/terminal"):
+        extra_files.extend(path for path in owner.rglob("*.py")
+                           if not set(path.relative_to(owner).parts) & {"test","tests","output","__pycache__"})
+    result["provenance"] = build_runtime_provenance(source_root=repo/"pipeline", repo_root=repo,
+        artifacts=[ArtifactSpec(name,path) for name,path in (
+            ("detector",selected.app.model.yolo_engine_path),
+            ("pose",selected.app.model.topdown_pose_engine_path),
+            ("face_id",selected.app.model.adaface_engine_path),
+            ("pad",selected.anti_spoof.engine_path),
+            ("passage",selected.passage.model_path))],
+        extra_source_files=extra_files)
+    result["software"] = {"python":sys.version.split()[0],"l4t":Path("/etc/nv_tegra_release").read_text().strip()}
+    for package in ("ultralytics","numpy","torch","tensorrt","onnxruntime","starlette","uvicorn"):
+        try: result["software"][package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError: result["software"][package] = None
+    try:
+        with device_lock(root), PilotServices(root/"services.json"):
+            try:
+                for target, args in (
+                    (monitor,(engine,scene,trace,root,port,stop,children,errors)),
+                    (enroll,(engine,scene,trace,stop,errors)),
+                    (client_queries,(engine,scene,trace,port,stop,errors))):
+                    watcher = threading.Thread(target=target,args=args,daemon=True)
+                    watchers.append(watcher); watcher.start()
+                signal.signal(signal.SIGTERM,engine.request_stop)
+                signal.signal(signal.SIGINT,engine.request_stop)
+                engine.run()
+            finally:
+                stop.set()
+                for watcher in watchers:
+                    watcher.join(timeout=10)
+                for child in children:
+                    child.terminate()
+                for child in children:
+                    try:child.wait(timeout=15)
+                    except subprocess.TimeoutExpired:child.kill();child.wait()
+                result["client_exit_codes"] = [child.returncode for child in children]
+                result["recorder"] = read_recorder_status(path=root/"recorder.json")
+                result["engine_status"] = read_status(ipc_dir=engine.ipc_dir, max_age_seconds=30)
+            if errors:
+                raise RuntimeError("; ".join(errors))
+            if not trace.counts["completed_runs"]:
+                raise RuntimeError("Benchmark interrupted before all phases completed")
+    except BaseException as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        stop.set();trace.close()
+        result["counts"] = trace.snapshot()
+        result["settings"] = selected.raw
+        result["measurement_start_wall_ns"] = None if scene.started is None else int(scene.started*1e9)
+        if engine.tracker is not None and engine.face_embedder is not None:
+            result["final_batch_costs"] = {"pose_seconds":engine.tracker.pose.batch_seconds,
+                                          "embedding_seconds":engine.face_embedder.batch_seconds}
+        result["end_wall_ns"] = time.perf_counter_ns()
+        (root/"result.json").write_text(json.dumps(result,indent=2))
+    return result

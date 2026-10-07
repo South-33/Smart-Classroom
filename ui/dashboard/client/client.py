@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from pipeline.production.ipc_contracts import ControlRequest, ControlResponse
-from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
+from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION, read_exact
 from pipeline.production.preview.ipc import PreviewFrame
 
 
@@ -237,7 +237,7 @@ class RemotePreviewStreamReader:
                         f"preview stream failed with status {response.status}"
                     )
                 while not self._stop.is_set():
-                    header = _read_exact(response, STREAM_HEADER.size)
+                    header = read_exact(response, STREAM_HEADER.size)
                     (
                         magic,
                         version,
@@ -252,7 +252,7 @@ class RemotePreviewStreamReader:
                         raise http.client.HTTPException("invalid preview stream header")
                     if jpeg_length <= 0 or jpeg_length > 4 * 1024 * 1024:
                         raise http.client.HTTPException("invalid preview frame size")
-                    body = _read_exact(response, jpeg_length)
+                    body = read_exact(response, jpeg_length)
                     decoded = cv2.imdecode(
                         np.frombuffer(body, dtype=np.uint8),
                         cv2.IMREAD_COLOR,
@@ -279,16 +279,6 @@ class RemotePreviewStreamReader:
                     if self._active_socket is active_socket:
                         self._active_socket = None
                 connection.close()
-
-
-def _read_exact(response: http.client.HTTPResponse, size: int) -> bytes:
-    payload = bytearray()
-    while len(payload) < size:
-        chunk = response.read(size - len(payload))
-        if not chunk:
-            raise EOFError("preview stream closed")
-        payload.extend(chunk)
-    return bytes(payload)
 
 
 def _connection(parsed: Any, *, timeout: float) -> http.client.HTTPConnection:

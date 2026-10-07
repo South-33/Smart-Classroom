@@ -1924,6 +1924,50 @@ def test_enrollment_pose_admission_keeps_live_b2_and_uses_only_remaining_camera_
     assert engine._enrollment_pose_capacity(2) == 0
 
 
+@pytest.mark.parametrize("method", ["pose", "embed_detections_batch"])
+@pytest.mark.parametrize("camera_waiting", [False, True])
+def test_stalled_enrollment_gets_one_progress_item_only_without_waiting_camera(method, camera_waiting) -> None:
+    from pipeline.production.gpu_queue import GpuRequest
+
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _: False, has_waiting_frame=lambda: camera_waiting)
+    pose = SimpleNamespace(batch_seconds={1:.040}, enrollment_prepare_seconds=.001,
+        prepare_mixed_input=lambda *args:None, infer_frames=lambda items,**_:([v*2 for v in items],))
+    engine.tracker = SimpleNamespace(pose=pose)
+    engine.face_embedder = SimpleNamespace(batch_seconds={1:.040}, embed_detections_batch=lambda items:[v*2 for v in items])
+    request = GpuRequest(method,([1,2],),time.monotonic()+10,last_progress_at=time.monotonic()-1)
+    engine.gpu_queue._pending = request
+    assert engine._service_enrollment_gpu() is not camera_waiting
+    assert request.batch_outputs == ([] if camera_waiting else [2])
+    assert request.batch_offset == (0 if camera_waiting else 1)
+    # Progress resets the delay; another forced item cannot run immediately.
+    assert not engine._service_enrollment_gpu()
+
+
+def test_enrollment_recovers_after_busy_scene_without_removing_cpu_reserve(monkeypatch) -> None:
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
+    engine.tracker = SimpleNamespace(pose=SimpleNamespace(
+        last_finished_at=1.0, batch_seconds={1: .008, 2: .013, 3: .018, 4: .023},
+        enrollment_prepare_seconds=.001,
+    ))
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda required: required <= .020)
+    monkeypatch.setattr("pipeline.production.engine.time.monotonic", lambda: 2.0)
+    # A new pose result leaves 25 ms of CPU work. Enrollment must wait.
+    engine.tracker.pose.last_finished_at = 1.975
+    engine._update_pose_tail(1.0, 1.999)
+    assert engine._pose_tail_seconds == pytest.approx(.025)
+    assert engine._enrollment_pose_capacity(0) == 0
+    # Empty camera batches still update the reserve, so the old busy cost fades.
+    for _ in range(100):
+        engine._update_pose_tail(1.975, 1.999)
+    assert .002 <= engine._pose_tail_seconds < .004
+    assert engine._enrollment_pose_capacity(0) == 2
+    # A later slow batch must increase the reserve immediately, even without pose.
+    engine._update_pose_tail(1.975, 1.970)
+    assert engine._pose_tail_seconds == pytest.approx(.030)
+    assert engine._enrollment_pose_capacity(0) == 0
+
+
 def test_enrollment_pose_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> None:
     caller_thread = threading.get_ident()
     calls: list[tuple[str, int]] = []
