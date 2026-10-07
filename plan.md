@@ -72,6 +72,7 @@ In progress:
 - Review the remaining recording and attendance code, settings, tests and output paths.
 - Recording review and attendance recovery now reuse one `TimingIndex` sample-time lookup per file. Viewer caching preserves source-frame seeking, ties and truncated-video handling. All 143 recording checks passed. No saved-data format changed.
 - `attendance/store.py:read_attendance_day` now owns evidence merging and exact footage links. The dashboard route calls it. The attendance and remote-server checks passed: 24 tests, including journal history without footage and explicit source failure.
+- Removed the replaced `profile` and `capacity` tools, their fixed workload gates and tests: about 6,400 lines. `dev.ps1 benchmark` owns full-device run/report/compare/recover. `dev.ps1 validate replay` still owns recorded-video inference, and `production/tracking/benchmark` owns exact-row tracker comparisons. Startup batch measurements and device traces cover current stage costs; a new model diagnosis belongs in its owner's experiment rather than another permanent pipeline runner.
 
 ## Decisions we have made
 
@@ -351,13 +352,13 @@ Start in `jetson/benchmark/run.py`, `report.py` and the saved run. Read `pipelin
 
 Use the existing runner and report reader. Add a small setting-trial command only if it removes repeated work. Do not create another benchmark engine or a planner that adds isolated costs.
 
-### 3. Remove the old benchmark machinery
+### 3. Remove the old benchmark machinery — complete
 
-- [ ] Inventory useful work still provided by `jetson/benchmark/recorded.py`, `stages.py`, their profiles, tests and `dev.ps1` commands.
-- [ ] Preserve distinct recorded-input or model diagnosis needs through existing owners. Remove duplicate inference loops, the summed-cost planner, fixed-default checks and replaced public commands.
-- [ ] Keep a few useful behavior checks for measurement honesty, recovery and shared interfaces. Do not retain tests just because the old files had them.
+- [x] Inventory the old named-recording wrapper, stage runner, summed-cost planner, workload gates and tests. Only the replaced commands and their own tests called them.
+- [x] Keep recorded-video inference through `dev.ps1 validate replay` and tracker comparison with tracking. Device stage traces and real startup batch measurements remain in the shared production path. Removed the old `profile` and `capacity` commands and their files.
+- [x] Keep behavior checks for real execution before replacement outputs, measurement honesty, camera stalls, recording timing, service restoration and interrupted-run recovery. Removed about 6,400 lines of replaced code, settings and tests.
 
-Finish after the replacement preserves useful work. Remove retired active code; Git keeps its history. Do not create a legacy or archive folder.
+Git keeps retired code. New model-specific investigations belong in the changed owner's `experiment/<question>/`. Use the full-device runner for appliance cost. Recorded replay measures perception; it does not include every service or establish full-device capacity.
 
 ### 4. Finish recording, attendance and data ownership
 

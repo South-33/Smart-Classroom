@@ -32,8 +32,6 @@ $validationCommands = [ordered]@{
     "passage" = @{ Args = @("-m", "pipeline.passage.training"); Summary = "Passage status, reviewed-real benchmark and synthetic training" }
     "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
-    "profile" = @{ Args = @("jetson/benchmark/recorded.py"); Summary = "Replay a named recording workload" }
-    "capacity" = @{ Args = @("jetson/benchmark/stages.py"); Summary = "Measure model costs with synthetic inputs" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
     "record" = @{ Args = @("pipeline/production/cameras/record.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/passage/review/replay.py"); Summary = "Build the synchronized replay viewer" }
@@ -70,8 +68,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson health       Check services, acceleration, cameras, IPC, and telemetry"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Measure live rates and long-run stability"
-    Write-Host "  .\dev.ps1 jetson profile      Replay a named recording workload (args optional)"
-    Write-Host "  .\dev.ps1 jetson capacity ... Measure model costs with synthetic inputs"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
 }

@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "alignment", "benchmark", "passage-benchmark", "passage-review", "engine-deploy", "recorder-deploy", "recorder-audit-policy", "recorder-audit-from-policy", "check", "doctor", "health", "diagnose", "soak", "verify-restarts", "shell", "plan", "sync", "pull", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -39,8 +39,6 @@ $exclusiveJetsonActions = @(
     "check",
     "soak",
     "benchmark",
-    "profile",
-    "capacity",
     "verify-restarts",
     "passage-benchmark"
 )
@@ -453,8 +451,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
-    Write-Host "  .\dev.ps1 jetson profile      Replay a named recording workload (args optional)"
-    Write-Host "  .\dev.ps1 jetson capacity ... Measure model costs with synthetic inputs"
     Write-Host "  .\dev.ps1 jetson benchmark run ...  Measure production with timed scenarios; report, compare and recover read saved runs"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host ""
@@ -1845,16 +1841,10 @@ rm -f "$backup" "$schedule_backup"
     "soak" {
         Invoke-CurrentRemotePython "jetson/services/soak.py" $ForwardArgs
     }
-    "profile" {
-        Invoke-CurrentRemotePython "jetson/benchmark/recorded.py" $ForwardArgs
-    }
     "benchmark" {
         $arguments = if ($ForwardArgs.Count) { $ForwardArgs } else { @("--help") }
         $quoted = @($arguments | ForEach-Object { Quote-BashArgument $_ })
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python -m jetson.benchmark $($quoted -join ' ')" }
-    }
-    "capacity" {
-        Invoke-CurrentRemotePython "jetson/benchmark/stages.py" $ForwardArgs
     }
     "verify-restarts" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/verify_restart_isolation.sh" }
