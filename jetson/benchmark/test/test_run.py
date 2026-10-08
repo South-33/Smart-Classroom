@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from jetson.benchmark import run as benchmark
-from jetson.benchmark.report import summarize, compare_runs, report_run
+from jetson.benchmark.report import summarize, compare_runs, report_run, resource_rows
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
 from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
@@ -321,6 +321,37 @@ def test_report_supports_millisecond_zoom_without_inventing_gpu_samples(tmp_path
     assert r"join('\n')" in page
     assert r'\nActive calls' in page
     assert 'tracked' not in (root/"summary.json").read_text()
+
+
+def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_path):
+    root = empty_run(tmp_path/"run", "same")
+    times = (1_000_000_000, 1_100_000_000, 1_200_000_000, 1_300_000_000)
+    (root/"resources.jsonl").write_text("\n".join(json.dumps({
+        "wall_ns": at, "phase": "normal", "cpu_percent": i * 10,
+        "gpu_percent": i * 20,
+        "memory": {"memory_used_bytes": 100 + i, "memory_total_bytes": 200},
+        "sampler_cost_previous": {"thread_cpu_ms": 0.2, "wall_ms": 0.3},
+    }) for i, at in enumerate(times)))
+    (root/"status.jsonl").write_text("\n".join(json.dumps({
+        "wall_ns": at, "phase": "normal", "status_run_id": "benchmark",
+        "status_sampler_cost_previous": {
+            "thread_cpu_ms": 3.0, "wall_ms": 5.0,
+        },
+        "streams": {"A": {"processed": {"current_2s": fps}}},
+        "recorder": {"effective_fps": 2},
+    }) for at, fps in ((1_050_000_000, 27), (1_250_000_000, 28))))
+
+    resources, status = resource_rows(root)
+    assert len(resources) == 4 and len(status) == 2
+    assert "streams" not in resources[0]
+    assert [row.get("streams", {}).get("A", {}).get("processed", {}).get("current_2s")
+            for row in resources] == [None, 27, 27, 28]
+    assert [row["gpu_percent"] for row in resources] == [0, 20, 40, 60]
+    assert all("status_sampler_cost_previous" not in row for row in resources)
+    summary, _, _ = summarize(root)
+    assert summary["status_sample_count"] == 2
+    assert summary["sampler_cpu_ms"]["mean"] == pytest.approx(0.2)
+    assert summary["status_sampler_cpu_ms"]["mean"] == pytest.approx(3.0)
 
 
 def test_new_run_requires_recovery_of_interrupted_service_state(tmp_path,monkeypatch):

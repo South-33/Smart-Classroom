@@ -28,6 +28,35 @@ def rows(path: Path):
                 yield json.loads(line)
 
 
+def resource_rows(root: Path) -> tuple[list[dict], list[dict]]:
+    """Join precise device readings with slower engine status offline.
+
+    Older runs already contain a full status in every resource record and
+    remain readable without alteration. New runs write status separately to
+    avoid parsing and copying the same live metrics every 100 ms.
+    """
+    resources = list(rows(root / "resources.jsonl"))
+    status_path = root / "status.jsonl"
+    if not status_path.is_file() and not status_path.with_suffix(".jsonl.gz").is_file():
+        return resources, []
+    status = list(rows(status_path))
+    index = 0
+    latest: dict = {}
+    fields = (
+        "clocks", "thermal", "power", "process_cpu", "slow_resources_at_ns",
+        "status_published_at_ns", "status_run_id", "streams", "global_stages",
+        "passage", "recorder", "counters",
+    )
+    for row in resources:
+        while index < len(status) and status[index]["wall_ns"] <= row["wall_ns"]:
+            latest = status[index]
+            index += 1
+        for field in fields:
+            if field in latest:
+                row[field] = latest[field]
+    return resources, status
+
+
 def _recording_policy(root: Path) -> dict | None:
     """Return the effective live recorder policy saved before the run."""
     path = root / "recording-preflight.json"
@@ -43,7 +72,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
 
     result = json.loads((root/"result.json").read_text())
     scenario = json.loads((root/"scenario.json").read_text())
-    resources = list(rows(root/"resources.jsonl"))
+    resources, status_samples = resource_rows(root)
     by_phase = defaultdict(list)
     stages = defaultdict(lambda: defaultdict(list))
     for row in resources:
@@ -151,6 +180,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "client_failures":client_failures,
             "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in phase),
             "sampler_wall_ms":stats((row.get("sampler_cost_previous") or {}).get("wall_ms") for row in phase),
+            "status_sampler_cpu_ms":stats((row.get("status_sampler_cost_previous") or {}).get("thread_cpu_ms") for row in status_samples if row["phase"] == name),
+            "status_sampler_wall_ms":stats((row.get("status_sampler_cost_previous") or {}).get("wall_ms") for row in status_samples if row["phase"] == name),
             "passage_inferences":inference_count,
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
@@ -201,6 +232,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "sampling_gap_ms":stats((b["wall_ns"]-a["wall_ns"])/1e6 for a,b in zip(resources,resources[1:])),
         "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in resources),
         "sampler_wall_ms":stats((row.get("sampler_cost_previous") or {}).get("wall_ms") for row in resources),
+        "status_sampler_cpu_ms":stats((row.get("status_sampler_cost_previous") or {}).get("thread_cpu_ms") for row in status_samples),
+        "status_sampler_wall_ms":stats((row.get("status_sampler_cost_previous") or {}).get("wall_ms") for row in status_samples),
+        "status_sample_count":len(status_samples),
         "recording_written_pairs":len(written_at),"recording_dropped_pairs":dropped_pairs,
         "recording_failures":recording_failures,
         "phases":phases}

@@ -651,14 +651,18 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     previous_processes = _process_cpu_snapshot()
     previous_at = time.monotonic()
     next_sample = previous_at
-    slow_at = previous_at
+    # Model and viewer events carry their own precise clocks. Do not spend
+    # every 100-ms device reading parsing and serializing the full live status.
+    slow_at = previous_at - 1.0
     clocks, thermal, power, process_cpu = {}, {}, {}, []
     previous_sampler_cost = None
+    previous_status_cost = None
     started_at = previous_at
     cpu_path = Path("/proc/stat")
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
     try:
-      with (root/"resources.jsonl").open("w",encoding="utf-8") as handle:
+      with (root/"resources.jsonl").open("w",encoding="utf-8") as handle, \
+           (root/"status.jsonl").open("w",encoding="utf-8") as status_handle:
         while not stop.is_set():
             sampler_wall_started = time.perf_counter_ns()
             sampler_cpu_started = time.thread_time_ns()
@@ -687,36 +691,46 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 gpu = int(gpu_path.read_text()) / 10
             except (OSError,ValueError):
                 gpu = None
-            status = read_status(ipc_dir=engine.ipc_dir,max_age_seconds=5) or {}
-            scene.start_when_ready(status, engine.run_id, now)
-            phase = scene.phase()
-            if scene.started is not None and now >= scene.started and status.get("engine_run_id") != engine.run_id:
-                raise RuntimeError("Engine status is missing or belongs to another run. Check camera and service ownership.")
+            memory = system_memory_snapshot()
+            row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],"cpu_percent":cpu,
+                   "gpu_percent":gpu,"memory":memory,
+                   "sampler_cost_previous":previous_sampler_cost}
+            handle.write(json.dumps(row,separators=(",",":"))+"\n")
+            previous_sampler_cost = {
+                "wall_ms":(time.perf_counter_ns()-sampler_wall_started)/1e6,
+                "thread_cpu_ms":(time.thread_time_ns()-sampler_cpu_started)/1e6,
+            }
             if now-slow_at >= 1:
+                status_wall_started = time.perf_counter_ns()
+                status_cpu_started = time.thread_time_ns()
+                status = read_status(ipc_dir=engine.ipc_dir,max_age_seconds=5) or {}
+                scene.start_when_ready(status, engine.run_id, now)
+                phase = scene.phase()
+                if scene.started is not None and now >= scene.started and status.get("engine_run_id") != engine.run_id:
+                    raise RuntimeError("Engine status is missing or belongs to another run. Check camera and service ownership.")
                 processes = _process_cpu_snapshot()
                 processes_at = time.monotonic()
                 process_cpu = _process_cpu_delta(previous_processes, processes, processes_at-previous_at)
                 previous_processes, previous_at = processes, processes_at
                 clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
                 slow_at = processes_at
-            recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
-            row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],"cpu_percent":cpu,"gpu_percent":gpu,
-                "memory":system_memory_snapshot(),"clocks":clocks,"thermal":thermal,"power":power,
-                "process_cpu":process_cpu,"slow_resources_at_ns":int(slow_at*1e9),
-                "status_published_at_ns":status.get("published_at_monotonic_ns"),
-                "status_run_id":status.get("engine_run_id"),
-                "streams":{slot:{key:stream.get(key) for key in ("processed","capture_health","stages","frame_index")}
-                           for slot,stream in status.get("streams",{}).items()},
-                "global_stages":status.get("health",{}).get("global_stages",{}), "passage":status.get("passage",{}),
-                "recorder":recorder,"counters":trace.snapshot(),
-                # Previous iteration: include JSON serialization and flush in
-                # the measured sampler cost without serializing this row twice.
-                "sampler_cost_previous":previous_sampler_cost}
-            handle.write(json.dumps(row,separators=(",",":"))+"\n");handle.flush()
-            previous_sampler_cost = {
-                "wall_ms":(time.perf_counter_ns()-sampler_wall_started)/1e6,
-                "thread_cpu_ms":(time.thread_time_ns()-sampler_cpu_started)/1e6,
-            }
+                recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
+                status_row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],
+                    "clocks":clocks,"thermal":thermal,"power":power,
+                    "process_cpu":process_cpu,"slow_resources_at_ns":int(slow_at*1e9),
+                    "status_published_at_ns":status.get("published_at_monotonic_ns"),
+                    "status_run_id":status.get("engine_run_id"),
+                    "streams":{slot:{key:stream.get(key) for key in ("processed","capture_health","stages","frame_index")}
+                               for slot,stream in status.get("streams",{}).items()},
+                    "global_stages":status.get("health",{}).get("global_stages",{}),
+                    "passage":status.get("passage",{}),"recorder":recorder,
+                    "counters":trace.snapshot(),"status_sampler_cost_previous":previous_status_cost}
+                status_handle.write(json.dumps(status_row,separators=(",",":"))+"\n")
+                status_handle.flush();handle.flush()
+                previous_status_cost = {
+                    "wall_ms":(time.perf_counter_ns()-status_wall_started)/1e6,
+                    "thread_cpu_ms":(time.thread_time_ns()-status_cpu_started)/1e6,
+                }
             if scene.started is not None and time.monotonic()-scene.started >= len(scene.definition["phases"])*scene.definition["phase_seconds"]:
                 trace.add("completed_runs")
                 engine.request_stop(); break
