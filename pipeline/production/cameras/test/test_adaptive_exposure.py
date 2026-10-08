@@ -22,6 +22,42 @@ def test_metering_grid_indices_match_numpy_lower_bounds() -> None:
         assert metering._sample_start_index(value, origin, stride, count) == expected
 
 
+def test_single_region_quantile_matches_float32_numpy_for_all_percentiles() -> None:
+    rng = np.random.default_rng(20261008)
+    for value in rng.uniform(0, 255, size=1000):
+        for quantile in (0., 0.25, 0.35, 0.5, 0.75, 1.):
+            expected = float(
+                np.quantile(np.asarray([value], dtype=np.float32), quantile)
+            )
+            assert metering._linear_quantile([float(value)], quantile) == expected
+
+
+def test_inside_scene_uses_the_single_room_sample_only_once(monkeypatch) -> None:
+    """Room metering must not repeat the same mask and percentile on one frame."""
+    original = metering._inside_room_sample_stats
+    calls = []
+
+    def counted(frame, config, snapshots):
+        calls.append(frame)
+        return original(frame, config, snapshots)
+
+    monkeypatch.setattr(metering, "_inside_room_sample_stats", counted)
+    controller = AdaptiveExposureController(
+        0,
+        _inside_profile(),
+        setter=lambda *_args: None,
+        getter=lambda *_args: 100,
+    )
+    frame = np.full((384, 640, 3), 105, dtype=np.uint8)
+    try:
+        result = controller.observe(frame, [], now=10., captured_at=10.)
+        assert len(calls) == 1
+        assert calls[0] is frame
+        assert result["adaptive_exposure_source"] == "scene"
+    finally:
+        controller.close()
+
+
 def test_dense_metering_pixels_match_original_numpy_grid_indices(monkeypatch) -> None:
     """Test the complete room/background sample, not only index formulas."""
     rng = np.random.default_rng(2410)

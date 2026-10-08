@@ -346,16 +346,17 @@ class AdaptiveExposureController:
             else self.config.person_meter_percentile
         )
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
+        room_sample: _RegionSample | None = None
         if source == "scene":
-            scene_sample = (
-                _inside_room_sample_stats(frame, self.config, snapshots)
-                if self._inside_policy
-                else _scene_sample_stats(
+            if self._inside_policy:
+                room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
+                scene_sample = room_sample
+            else:
+                scene_sample = _scene_sample_stats(
                     frame,
                     meter_percentile,
                     snapshots=snapshots if self.config.metering_mode == "scene" else (),
                 )
-            )
             samples = [] if scene_sample is None else [scene_sample]
         else:
             for region in regions:
@@ -399,6 +400,7 @@ class AdaptiveExposureController:
             self._update_inside_control(
                 frame=frame,
                 snapshots=snapshots,
+                scene_room_sample=room_sample,
                 close_face_reversal_only=(settling and urgent_close_face_reversal),
                 source=source,
                 regions=regions,
@@ -655,6 +657,7 @@ class AdaptiveExposureController:
         *,
         frame: np.ndarray,
         snapshots: Sequence[ExposureTrack],
+        scene_room_sample: _RegionSample | None,
         close_face_reversal_only: bool,
         source: str,
         regions: Sequence[_MeteringRegion],
@@ -663,7 +666,13 @@ class AdaptiveExposureController:
         clipped_fraction: float,
         highlight_luma: float,
     ) -> None:
-        room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
+        # Scene selection already sampled these exact native-frame pixels.
+        # Do not mask and percentile the room a second time in the same update.
+        room_sample = (
+            scene_room_sample
+            if source == "scene"
+            else _inside_room_sample_stats(frame, self.config, snapshots)
+        )
         room_luma = None if room_sample is None else float(room_sample.measured_luma)
         scene_clipped_fraction = 0.0 if room_sample is None else room_sample.clipped_fraction
 
@@ -1892,6 +1901,10 @@ def _linear_quantile(values: Sequence[float], quantile: float) -> float:
     if not values:
         raise ValueError("values must not be empty")
     q = max(0.0, min(1.0, float(quantile)))
+    if len(values) == 1:
+        # Match the existing float32 conversion but avoid the full NumPy
+        # quantile machinery for the common one-region/one-face observation.
+        return float(np.float32(values[0]))
     return float(np.quantile(np.asarray(values, dtype=np.float32), q))
 
 
