@@ -31,8 +31,8 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
                 "model": {
                     "yolo_model": "yolo26n.engine",
                     "tracker": "configs/tracker.yaml",
-                    "topdown_pose_backend": "rtmpose",
-                    "topdown_pose_model": "models/pose/rtmpose-t.onnx",
+                    "topdown_pose_backend": "yolo_pose_frame",
+                    "topdown_pose_model": "models/pose/another-pose.pt",
                     "yolo_task": "detect",
                     "adaface_model_path": "custom/face/adaface.pt",
                     "adaface_engine_path": "custom/face/adaface.engine",
@@ -46,7 +46,7 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
 
     assert config.model.yolo_model == "yolo26n.engine"
     assert config.model.tracker == "configs/tracker.yaml"
-    assert config.model.topdown_pose_model == "models/pose/rtmpose-t.onnx"
+    assert config.model.topdown_pose_model == "models/pose/another-pose.pt"
     assert config.model.adaface_model_path == str(
         (tmp_path / "custom" / "face" / "adaface.pt").resolve()
     )

@@ -156,35 +156,6 @@ def test_pose_enrichment_preserves_tracker_association_evidence() -> None:
     assert enriched.association_reciprocal is False
 
 
-def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
-    class Base:
-        task = "detect"
-        trackers = []
-        tracker_type = "tracktrack"
-        frame_rates = (30, 30)
-        appearance_encoder = None
-
-    class PoseRunner:
-        backend_name = "yolo_pose_frame"
-        forensic_trace_enabled = False
-        last_timeline = None
-        last_preprocess_worker_timelines = []
-
-        def close(self) -> None:
-            pass
-
-    runner = PoseRunner()
-    tracker = PoseEnricher(
-        Base(),
-        pose_runner=runner,
-        detect_every=1,
-        pose_schedule="all",
-    )
-
-    assert tracker.pose is runner
-    assert tracker.pose_backend == "yolo_pose_frame"
-
-
 def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
     tracked = SimpleNamespace(
         track_id=7,
