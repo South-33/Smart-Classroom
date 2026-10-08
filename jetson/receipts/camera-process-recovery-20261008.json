@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-08",
+  "source_commit": "2e3f2884",
+  "fault": "One SIGKILL to each native reader, separately; physical cameras stay connected",
+  "engine_pid_unchanged": true,
+  "frame_indexes_did_not_reset": true,
+  "raw_observations": "pipeline/production/cameras/output/process-recovery-20261008.json",
+  "checks": [
+    {
+      "slot": "A",
+      "backend": "GStreamer MJPEG",
+      "recovery_observed_seconds": 2.049,
+      "reader_restarts_before": 0,
+      "reader_restarts_after": 1,
+      "frame_index_before": 8471,
+      "frame_index_after": 8491,
+      "other_camera_frame_advance": 63,
+      "new_process_and_memory_region": true
+    },
+    {
+      "slot": "B",
+      "backend": "V4L2 YUYV",
+      "recovery_observed_seconds": 2.048,
+      "reader_restarts_before": 0,
+      "reader_restarts_after": 1,
+      "frame_index_before": 8628,
+      "frame_index_after": 8650,
+      "other_camera_frame_advance": 48,
+      "new_process_and_memory_region": true
+    }
+  ],
+  "post_check": {
+    "all_five_services_active": true,
+    "engine_service_restarts": 0,
+    "a_dispatch_fps": 30,
+    "b_dispatch_fps": 30,
+    "retired_shared_memory_regions_removed": true
+  },
+  "limits": [
+    "One forced exit per backend, not exhaustive crash coverage. Recovery time is observed at 250 ms polling and depends on published status.",
+    "Physical USB devices stayed attached. Cable loss, USB reset and repeated stalls were not tested.",
+    "Inside vision was unavailable due to room darkness. This checks acquisition recovery, not two-camera inference or identity continuity."
+  ]
+}

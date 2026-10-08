@@ -21,6 +21,9 @@ repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
   Restore accepted production code on the Jetson after the decision.
 - [x] Finish camera recovery after an unexpected frame layout. Test recovery
   through the capture loop; avoid tests that only repeat a helper's code.
+  A forced native-reader exit on each Jetson camera resumed fresh frames in
+  about 2.05 seconds without an engine restart or source-index reset. Old shared
+  memory was released. Cable loss and identity continuity remain unproved.
 - [x] Finish recorded-window replay using existing production functions and
   recording timing. Verify hashes, exact frame bounds and paired clocks.
   The five windows completed on the Jetson; 17 result files were SHA-256 verified.

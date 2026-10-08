@@ -190,6 +190,10 @@ Thirty FPS cadence and motion-safe exposure are different constraints. A camera 
 
 ## Durable measurements
 
+- A forced reader-process exit on each installed backend resumed fresh frames in
+  about 2.05 seconds without restarting the engine or resetting source indexes.
+  Both streams later returned to 30 FPS. The [device check](../../../jetson/receipts/camera-process-recovery-20261008.json)
+  covers one process exit per camera, not cable loss or identity continuity.
 - ELP fresh-frame rate stayed about 29.8 FPS through shutter `313`. At `500, 1000, 2000, 3130, 5000`, it fell to about `19.8, 9.9, 5.0, 3.2, 2.0 FPS`. This matches the 100 us exposure-unit interpretation.
 - The ELP can retain the roughly 10 FPS timing state after dynamic framerate or aperture-priority experiments even when manual shutter reads back at `200`. Re-enabling Adaptive reopens only the inside capture, reapplies its configured manual controls, and requests a fresh 30 FPS negotiation; the outside camera is not restarted.
 - B0497 fresh-frame rate stayed about 29.9 FPS across the checked shutter range, including values far above the production ceiling. Its brightness response flattened at high values, which points to firmware or sensor clamping.
