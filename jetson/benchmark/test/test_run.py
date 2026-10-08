@@ -252,6 +252,8 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     assert not summary["coverage_complete"]
     assert any("enrollment" in item for item in summary["missing_work"])
     assert not summary["no_skip_face_work_verified"]
+    assert not summary["loaded_30fps_met"]
+    assert not summary["acceptance_complete"]
     assert not compare_runs(first,second)["comparable"]
 
 

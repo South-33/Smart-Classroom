@@ -252,14 +252,24 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     restored = json.loads((root/"services.json").read_text()).get("restored")
     if not restored:
         missing.append("Pilot service restoration is unconfirmed")
+    no_skip_faces = bool(any(p["requested"]["faces"] for p in phases.values())) and all(
+        phase["face_fidelity"]["every_usable_crop_verified"]
+        for phase in phases.values()
+        if phase["requested"]["faces"]
+    )
+    loaded_fps_met = all(
+        phase_name in phases and all(
+            (phases[phase_name]["processed_fps"][slot]["mean"] or 0) >= 30.0
+            for slot in ("A", "B")
+        )
+        for phase_name in ("normal", "busy", "overload")
+    )
     summary = {"run":str(root.resolve()),"scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
         "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
         "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
-        "no_skip_face_work_verified":all(
-            phase["face_fidelity"]["every_usable_crop_verified"]
-            for phase in phases.values()
-            if phase["requested"]["faces"]
-        ),
+        "no_skip_face_work_verified":no_skip_faces,
+        "loaded_30fps_met":loaded_fps_met,
+        "acceptance_complete":not missing and no_skip_faces and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
