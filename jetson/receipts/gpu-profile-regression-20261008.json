@@ -1,0 +1,56 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Read-only root-cause audit of the post-update Jetson GPU/CPU/EMC clock regression; no power-mode or firmware change",
+  "historic_evidence": {
+    "receipt": "jetson/receipts/enrollment-batching-20261002.json",
+    "source_commit": "90d58ae",
+    "recorded_profile": {
+      "nvpmodel": "25W Orin Nano Super mode",
+      "gpu_mhz": 918,
+      "emc_mhz": 3199,
+      "cpu_max_mhz": 1728,
+      "cpu_governor": "performance"
+    },
+    "historic_overcurrent_behavior": "Production at 918 MHz occasionally encountered live OC3 transients in August; policy dropped to 816 MHz as a per-engine safety latch. A separate Oct 2 exclusive model benchmark directly recorded GPU at 918 MHz."
+  },
+  "current_device": {
+    "jetson_linux": "36.5.2",
+    "power_mode": "15W (ID 0)",
+    "power_modes_available": ["15W", "7W"],
+    "active_nvpmodel_link": "/etc/nvpmodel.conf -> /etc/nvpmodel/nvpmodel_p3767_0003.conf",
+    "active_nvpmodel_symlink_date": "2026-10-06",
+    "retained_old_nvpmodel_backup": "/etc/nvpmodel_nvbackup.conf",
+    "backup_modes": ["15W", "25W", "MAXN_SUPER"],
+    "backup_25w_gpu_mhz": 918,
+    "backup_25w_emc_mhz": 3199,
+    "gpu_available_mhz": [306, 408, 510, 612, 624.75],
+    "gpu_current_mhz": 612,
+    "gpu_min_mhz": 612,
+    "gpu_max_mhz": 612,
+    "cpu_max_mhz": 1497.6,
+    "emc_locked_mhz": 2133,
+    "power_lease_owner": "smartcampus-engine.service",
+    "current_overcurrent_event_counts": {"OC1": 0, "OC2": 0, "OC3": 0},
+    "current_boot_kernel_overcurrent_messages": 0
+  },
+  "detector_live_timings_normal_ms_per_two_camera_batch": {
+    "gpu_inference_plus_synchronization": 9.353,
+    "preprocess": 1.923,
+    "postprocess": 0.943,
+    "total": 12.218
+  },
+  "detector_observation_source": "jetson/benchmark/output/unknown-only-identity-20261008/status.jsonl (normal-phase mean of periodic global_stages readings)",
+  "interpretation": [
+    "The old 918 MHz clock was recorded on the same board. The active power table after its October 6 Jetson Linux maintenance update lacks Super modes and offers only 15W/7W.",
+    "A preserved pre-upgrade nvpmodel backup includes Super entries, but copying that file over the live OS configuration is not qualified to restore the required board/firmware frequency tables.",
+    "The active GPU remains locked at its 612 MHz allowed operating step; recent overcurrent counts are all zero. Historical OC3 trips at 918 MHz do not explain this boot's lower frequency.",
+    "A prior 6 ms GPU-bound detector call might scale toward 9 ms after moving from 918 to 612 MHz; this is only a clock-ratio hypothesis, not a matched model A/B proof. Current two-camera YOLO model wall is about 9.35 ms and its postprocessing alone is under 1 ms.",
+    "Supported restoration requires a data-safe, physically planned NVIDIA Super flash configuration and matched workload benchmark, not forced sysfs clocks on the current BSP."
+  ],
+  "sources": [
+    "jetson/receipts/enrollment-batching-20261002.json",
+    "git:90d58ae:jetson/jetson.md",
+    "https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonOrinNanoSeriesJetsonOrinNxSeriesAndJetsonAgxOrinSeries.html",
+    "https://docs.nvidia.com/jetson/jetpack/6.2/release-notes/index.html"
+  ]
+}

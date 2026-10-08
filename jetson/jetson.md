@@ -178,6 +178,23 @@ this flash, so production uses only clocks advertised by the active BSP/nvpmodel
 The old Super-only 816/918/1020 MHz GPU assumptions are not production settings.
 Restoring the higher Super table requires a planned NVIDIA Super configuration
 reflash/reimage; do not emulate it with config-file or sysfs hacks.
+**October 8 read-only root-cause audit:** The October 2 model receipt recorded
+918 MHz on the old 25W Super profile; the August owner notes also document
+3199 MHz EMC and a reversible 1728 MHz CPU maximum. After the October 6 OS
+maintenance update, `/etc/nvpmodel.conf` links to the *standard*
+`nvpmodel_p3767_0003.conf` with just 15W/7W modes, while the preserved
+`/etc/nvpmodel_nvbackup.conf` still lists the *old* 15W/25W/MAXN_SUPER modes.
+The running GPU clock table exposes 306/408/510/612/624.75 MHz, not 918; the
+managed runtime lease holds 612 MHz GPU, 1497.6 MHz CPU and 2133 MHz EMC.
+OC1/OC2/OC3 event counters were each zero in this boot, and no current-boot
+kernel OC messages were found. Historic live OC3 at 918 MHz caused an 816 MHz
+fallback *then*, but does not explain this boot's 612 MHz. The 15W standard
+clock table is the observed difference, not a transient throttle. Simply
+replacing the config link with the backup is **not** a supported way to restore
+the Super board firmware and clock table. Preserve the physical pilot, and
+plan any NVIDIA Super reflash with validated backups and matched pre/post
+model and full-system benchmarks. Detailed receipt:
+`jetson/receipts/gpu-profile-regression-20261008.json`.
 An October 8 read-only `nvpmodel -q` check confirmed that this installation is
 in **15W** mode; `/etc/nvpmodel.conf` offers only 15W and 7W. There is no
 supported higher mode to select on this flash. A reflash needs physical access
