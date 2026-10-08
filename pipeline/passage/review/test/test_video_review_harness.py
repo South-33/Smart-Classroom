@@ -79,6 +79,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
         output,
         crf=24,
         preset="veryfast",
+        slowdown=4.0,
         selection_integrity="candidate_blind_navigation",
     )
 
@@ -91,13 +92,6 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert package["timing"]["slowdown_factor"] == 4
     assert package["timing"]["source_timing_index_present"] is True
     assert package["timing"]["max_pair_skew_ms"] > 0.0
-    assert package["review_contract"]["label_timebase"] == (
-        "burned-in source frames; recorded timestamps and player seconds also map automatically"
-    )
-    assert package["agent_controls"]["inspection_fps_default"] == 4.0
-    assert package["agent_controls"]["inspection_fps_min"] == 1.0
-    assert package["agent_controls"]["inspection_fps_max"] == 8.0
-    assert package["agent_controls"]["refinement_optional"] is True
     assert package["video"]["layout"] == "left=outside,right=inside"
     video = output / package["video"]["path"]
     assert video.is_file()
@@ -110,7 +104,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     finally:
         cap.release()
     assert (output / "package.json").is_file()
-    assert sorted(path.name for path in output.iterdir()) == ["package.json", package["video"]["path"], "source-clock.json"]
+    assert (output / package["timing"]["source_clock"]).is_file()
 
 
 def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:

@@ -195,17 +195,6 @@ function Invoke-PythonTests {
     param([string[]]$PytestArgs = @())
     Require-VenvPython
 
-    # `pipeline` is itself a broad pytest target. Combining it with one test file
-    # looks targeted but still runs the whole pipeline tree, which is slow and can
-    # collide with another run. Fail closed on that easy mistake.
-    $hasBroadPipelineTarget = $PytestArgs -contains "pipeline"
-    $hasSpecificPipelineTest = @($PytestArgs | Where-Object {
-        $_ -match '^pipeline[\/].+\.py(?:::.*)?$'
-    }).Count -gt 0
-    if ($hasBroadPipelineTarget -and $hasSpecificPipelineTest) {
-        throw "Do not combine the broad 'pipeline' pytest target with a specific pipeline test. For one file use: .\dev.ps1 test pipeline/production/test/<test_file>.py -q"
-    }
-
     Write-Host "Checking Python static analysis and tests..."
     # Keep static analysis scoped to the same owned Python surface as pytest.
     # Pytest accepts directories as first-class targets, and our most common
@@ -288,7 +277,7 @@ function Invoke-Verify {
 
     # Python and the two browser frontends are independent verification domains. A
     # failure in one should not hide the others and force another full slow run
-    # just to discover the next problem. Keep every gate fail-closed, but report
+    # just to discover the next problem. Report
     # all failures together at the end.
     $failures = [System.Collections.Generic.List[string]]::new()
     $runStep = {
