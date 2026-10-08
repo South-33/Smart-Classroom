@@ -32,53 +32,107 @@ Do not add tools to restate these operations. Prefer fewer names and one owner f
 - [ ] **Prove at least 30 processed FPS on each of the two physical cameras in the unchanged normal, busy and overload phases.** All requested work must complete: actual detector, pose, PAD and identity models; **96/96 enrollments**; complete useful recordings with zero dropped pairs or failed sessions; requested local viewers with zero measured client failures; restored production services. Do not omit work to increase the counter.
 - [ ] After passing the physical workload, review the whole repo once more: command/help entry points, owner boundaries, unused paths, data protection, tests and docs. Run relevant tests, full `dev.ps1 verify`, full Jetson deployment/alignment and health, confirm a clean `main`, commit/push, retain the useful evidence with owners, and remove this plan.
 
-## Open physical performance limit
+## Current device state
 
-Full fixed reference: [`benchmark-cleanup-reference-20261008.json`](jetson/receipts/benchmark-cleanup-reference-20261008.json), collected run `jetson/benchmark/output/cleanup-final-reference`. Normal/busy/overload processed FPS per camera: **17.65 / 11.20 / 6.09**. The complete reference finished 96/96 enrollments, 958 recording pairs, eight complete recording sessions, no recording drops and no measured client failures. It is the comparison baseline, not an acceptance result.
+The October 6 update reduced GPU, CPU and memory clocks. **Online recovery succeeded
+on October 8**, on the same L4T 36.5.2 release, without USB or an OS downgrade.
+The installed matching Super capsule, platform selector and kernel DTB restored
+25W Super. Actual production clocks are **918 MHz GPU / 1728 MHz CPU / 3199 MHz
+memory**. Both boot slots are normal. Existing overcurrent, power and temperature
+protection remains. See [Jetson operations](jetson/jetson.md#runtime-and-hardware-boundary)
+and [the recovery receipt](jetson/receipts/clock-restored-20261008.json).
 
-Current Jetson profiling: [`benchmark-primary-limit-20261008.json`](jetson/receipts/benchmark-primary-limit-20261008.json). Tracking plus same-frame pose takes a mean **30.23 / 38.87 / 66.38 ms** per two-camera batch in normal/busy/overload. **30 FPS/camera requires an average batch period at most 33.3 ms** including recognition and publication. TrackTrack association and face geometry are CPU-heavy; low total GPU percentage does not establish a GPU roofline. The shorter function profile is incomplete and adds CPU overhead. Its FPS is not a capacity result.
+The earlier USB-only conclusion was wrong. `nvpmodel` alone, including a clean
+reboot, did not change the standard firmware table. Those attempts remain in
+[gpu-profile-regression-20261008.json](jetson/receipts/gpu-profile-regression-20261008.json).
+Keep ignored recovery backups in `.codex/clock-restore-20261008` on both machines.
+The temporary recovery service is removed; firmware repair is not a new startup tool.
 
-Latest exact-output reduction: [`benchmark-primary-exposure-20261008.json`](jetson/receipts/benchmark-primary-exposure-20261008.json), collected run `jetson/benchmark/output/primary-exposure-slices-20261008`. Isolated 30-person exposure masking CPU fell by about 21–22%; **320** outputs match. Full workload finished 96/96 enrollments, 949 written pairs, eight complete sessions, zero drops/recording failures/measured client failures, all **64** source files SHA-256 verified and services restored. Normal/busy/overload processing remained about **17.73 / 11.20 / 6.00 FPS/camera**. No overall gain was established.
+The last unchanged reduced-clock run was
+`jetson/benchmark/output/clock-baseline-612-20261008`: **18.75 / 12.52 / 7.19
+processed FPS per camera** in normal/busy/overload, 96/96 enrollments, 1,010
+recorded pairs, zero drops, 65 SHA-256-verified files. These numbers describe the
+reduced-clock configuration. They do not establish capacity at the restored clocks.
+The first restored run, `clock-restored-918-20261008`, completed all work at
+**25.58 / 16.67 / 9.20 FPS/camera**, with 1,152 written pairs and zero drops.
+One startup OC3 event reduced GPU clocks to 816 MHz for that run. The controller
+now retries upward after a stable cooldown; measure this behavior before accepting
+any optimization branch. Loaded 30 FPS and per-track acquisition remain open.
 
-**Historical FPS audit (2026-10-08):** An October 5 live receipt reports 28.5–30.5 camera FPS, but has no matching scene/model timings for a controlled comparison. Production switched from SFSORT to TrackTrack in `d0c26bd` (October 6), overlapped same-frame pose and tracking in `1912796` (October 7), and added the synthetic full-device benchmark in `1fe32f2` (October 7). A traced-versus-untraced synthetic normal-scene diagnostic measured 17.81 versus 19.41 processed FPS/camera; tracing adds measurable overhead. A later live read showed physical delivery around 30 FPS, but prepared and processed rates around 25.5–26.5 FPS, with approximately 26.5 ms active batch processing and 9.3 ms scheduler wait. **Wait is not compute.** The camera reader's single outstanding lease holds up preparation until downstream consumers release the previous image; this ownership design dates to August, not the tracker switch. The synthetic benchmark is valid for comparing *identical* runs, but does not prove a real-scene regression relative to the older live snapshot.
+## Next work, in order
 
-**Timeline and measurement overhead:** The saved benchmark report exposes nanosecond-timestamped stage calls in 1/10/50/100-ms views and caller-thread CPU time; device CPU/GPU/memory points remain at their actual timestamps. The complete first instrumented run measured 12.92 ms monitor CPU per nominal 100-ms sample. Separating device polling from full once-per-second status reduced the frequent path to 3.29 ms CPU per sample; the separate status check still averages 58.75 ms CPU once per second. Both unchanged complete runs finished all 96 enrollments, clients and recordings, preserved services and passed SHA-256 collection (64/65 files). Rates were higher in the second run, but the comparison tool rejects a throughput attribution because **the measurement method changed**. The one-second system-wide process scan costs about 32 ms; a read-only Jetson test found an `os.scandir` alternative about 21.6 ms with matching stable process identifiers. See `jetson/receipts/benchmark-timeline-20261008.json`. Loaded 30 FPS remains unproven.
+1. Qualify the OC3 cooldown and recovery with the full scenario. The first
+   restored run is collected and verified. Compare against the 612 MHz
+   run with the same scene, models, sampling and clients. GPU, CPU and memory
+   changed together; do not attribute their combined gain to GPU alone. Report
+   actual processed FPS, model stages, clock fallback, recording and enrollment.
+2. Review the unmerged optimization branch
+   `perf/pipeline-plumbing-second-pass-20261008` at `a172271` against current main.
+   It contains exposure, coordinate, identity-loop, face-diagnostic and recording
+   lease changes. Laptop speedups and 614 passing production tests are not device
+   evidence. The merge has conflicts in recognition code, its overlap tests and
+   the pipeline doc. Preserve main's unknown-track-only recognition. Check whether
+   locked-track overlap work now has any consumer before merging faster versions
+   of it. Remove obsolete work instead of optimizing it.
+3. Measure useful candidate changes on the Jetson with identical inputs and the
+   full scenario. Retain exact pixels, geometry, identity state and recording
+   ownership. Accept measured useful changes; reject extra machinery or regressions.
+   Keep tests for real behavior and failures; combine duplicate assertions and
+   remove tests for retired behavior. Do not add a test for every helper or setting.
+4. Evaluate `perf/camera-capture-cpu-screen-20261008` at `6ba8532` separately.
+   It reads directly into a free camera ring slot. Its 8–9% laptop result is not
+   Jetson proof. Check the real OpenCV backend, unsupported-call fallback, flipped
+   cameras, reconnects, pixel equality and leases. Inspect older optimization
+   worktrees for unique work. Merge accepted changes into main, then remove the
+   finished agents' temporary worktrees and branches. Preserve the unrelated
+   detached `SmartCampus2-committed-restore` worktree.
+5. Profile remaining device CPU costs, especially TrackTrack Kalman updates,
+   association, pose matching and face eligibility. Detector and pose infer whole
+   frames; their neural cost does not multiply by person count. Their postprocessing
+   and per-person work do. Preserve TrackTrack IDs and exact geometry. Do not sum
+   overlapping tracker/pose wall times. Do not count camera wait as active CPU work.
+6. Add the missing per-unknown-track acquisition evidence to the existing benchmark:
+   track arrivals, queued work age, first identity lock and retention. Repeated crop
+   attempts are not distinct people or required embeddings. Tune PAD/AdaFace batch
+   admission after measuring the core path. Run the unchanged full workload until
+   the physical acceptance above is met, then complete the final repo review.
 
-**Camera ownership / fairness trial:** A five-slot reader with three independent protected leases let the camera threads prepare roughly 30 FPS even when inference was overloaded, and raised quiet live processing near 29.5 FPS. Its first unchanged benchmark failed: continuous fresh pairs blocked deferred PAD, AdaFace and enrollment (only 24/96 enrollment images completed). The engine now makes one bounded overdue face/enrollment unit progress even if another pair is waiting. Repeating the complete full-device scenario with that fairness rule passed all coverage, completed 96/96 enrollments, preserved all viewers and recordings with zero recording drops, and restored services. Compared with the **same split-sampler baseline**, processed FPS per camera changed approximately 18.14→19.51 normal, 11.85→10.74 busy, 6.72→5.53 overload. Preparing obsolete frames at 30 FPS under crowd load wasted CPU. **The multi-lease reader was reverted again** on `main` and live Jetson; do not promote it based only on quiet/normal FPS. The fairness rule remains for independent qualification with the original reader. Retain the failed and passed run reports for diagnosis; neither proves loaded 30 FPS.
+## Useful prior findings
 
-**Face geometry after the gate (same sampling method):** The single-lease fairness reference `fairness-single-lease-20261008` finished all work at 18.48/12.00/6.74 normal/busy/overload FPS per camera. Converting only the needed three pose landmarks, rejecting already-invalid nose/eye confidence before geometry, and removing redundant three-point affine refinement reduced overloaded `face_crop` wall time from ~0.443 to ~0.353 ms/call. The final `face-affine-refine-recheck-20261008` run completed 96/96 enrollment images, 1,007 recorded pairs, zero recording drops, no missing work, verified 65 files and restored services. Normal/busy/overload were **18.78/12.42/7.02 FPS per camera**. Isolated exact-result tests preserved 1,000 randomized geometry outcomes, 300 Jetson aligned crops and all current acceptance gates. The first affine attempt failed a remote-client shutdown check and was not accepted. These changes make valid checks cheaper; they do **not** remove attempts or reach 30 FPS. An isolated 30-track profile on Jetson, with the production single-thread BLAS environment, measured ~14.9 ms/track-camera update; a prior 130-ms trial loaded BLAS before configuring threads and is invalid for production comparisons. No tracker replacement was made.
+- Confirmed names stay on a TrackTrack ID until retirement. Commit `97f535d`
+  removed the obsolete 180-frame face recheck and clears pending work on lock.
+- Same-frame pose overlaps CPU tracking. Early geometry rejection and smaller
+  keypoint conversion reduce real CPU work without removing valid opportunities.
+  Measurements: `benchmark-primary-limit-20261008.json`,
+  `benchmark-primary-exposure-20261008.json` and the face-affine run, under Jetson
+  receipts or benchmark output. Their lower-clock FPS is historical.
+- The multi-lease camera reader was rejected: it prepared obsolete frames under
+  crowd load and reduced loaded throughput. The bounded fairness rule remains,
+  so deferred recognition and enrollment progress even when frames keep arriving.
+- Tracing adds CPU cost. Device samples retain their actual timestamps; stage
+  views support 1/10/50/100 ms. `benchmark-timeline-20261008.json` records the
+  sampler change. Compare runs with matching measurement methods.
+- The synthetic scenario runs actual models, then seeds controlled outputs.
+  It establishes compute coverage, not real-scene accuracy. `coverage_complete`
+  does not imply identity acquisition or loaded 30 FPS. Do not weaken those claims.
 
-**Identity throughput is a *backlog*, not per-frame demand:** The recorded overload had approximately **11,534 face eligibility attempts**, but only 48 PAD items and 70 face-ID items. These attempts repeat for the same tracks; they do **not** mean 11,534 distinct faces or prove that recognition was skipped. A confirmed identity can stop requesting embeddings. The old interpretation requiring one PAD/AdaFace result for every usable crop was incorrect. AdaFace B4 measures **22.057 ms/4 faces** (`jetson/receipts/adaface-batching-20261007.json`), but this must be compared with the number and arrival rate of **unidentified tracks**, not multiplied by the video FPS. First optimize batch-two detector, batched whole-frame pose, CPU TrackTrack association and simple face-eligibility geometry. Then measure identity time-to-lock and optimize PAD/AdaFace batch admissions within remaining compute.
-
-**First audited face-activity run:** `jetson/benchmark/output/face-fidelity-recognition-20261008` finished 96/96 enrollments, 1,016 recorded pairs, zero drops and all original scenario coverage; 65 files passed SHA-256 checks and services were restored. Overload ran at **7.20/7.24 processed FPS** for A/B. It observed 11,876 crop attempts and 7,920 usable opportunities, but only 50 PAD and 71 face-ID model items. **Those totals cannot establish how many unknown people received recognition or how long it took.** The report now has separate `coverage_complete`, `face_acquisition_verified`, `loaded_30fps_met` and `acceptance_complete`. Do not pass acceptance without per-track acquisition evidence; do not fail it merely because repeated crop opportunities exceed embeddings. Changes to benchmark tracing prevent attributing a small FPS difference to production source alone.
-
-**Unknown-track-only recognition now deployed and qualified:** commit `97f535d` removes the periodic locked-name recheck and its obsolete config setting. Confirmed identity stays on its TrackTrack ID until retirement; unused pending PAD and identity crops are cleared on lock. This matches the intended one-time identification contract, not the earlier every-frame AdaFace interpretation. The unchanged physical `unknown-only-identity-20261008` run passed seven phases, 96/96 enrollment images, 1,012 recorded pairs, no dropped pairs or failed sessions, verified all 65 copied files and restored services. Normal/busy/overload processing remained about **18.94/12.41/7.23 FPS per camera**. The changed config is explicit in the benchmark comparison, so this is a behavioral qualification, not a demonstrated throughput win. Full `dev.ps1 verify` passed. Optimize fixed-batch model input, TrackTrack CPU and per-person geometry next; tune first-time face-ID/PAD batching only after that. The loaded FPS and unknown-track acquisition proof are still unfinished.
-
-**Next engineering action:** Keep the selected TrackTrack; do not reintroduce SFSORT. The Jetson 30-track profile identified per-track Kalman/update CPU (~14.9 ms per camera), but the detector and pose TensorRT forwards take one or two **whole-camera inputs** and should not scale proportionally with person count. Object-count scaling occurs in postprocessing, TrackTrack's per-person update/association, pose-to-track assignment and face eligibility. First instrument and reduce those measured CPU costs without altering output or skipping processed-frame core stages. A native tracker rewrite must preserve ID continuity on identical detections. Only after the core 30-FPS measurement is established, tune first-time PAD/AdaFace batches against unrecognized-track backlog. Neither a stronger Jetson nor a reflash has been established as necessary.
-
-**Physical configuration, not yet a proven blocker:** Read-only `nvpmodel -q` reports **15W** on the deployed Jetson, with a 7W alternative. The Super clock table would require a planned NVIDIA reflash with physical access, durable-data backup and a recovery plan; no second device is connected. **Do not require owner action or a hardware purchase now:** the prior face-ID-per-frame extrapolation was false. Continue software profiling and optimize the selected physical configuration; qualify any hardware change only after a real workload comparison shows it is needed.
-
-**Confirmed performance-clock regression after the OS update:** `jetson/receipts/gpu-profile-regression-20261008.json` ties October 2's measured **918 MHz GPU** and historic **25W Super / 3199 MHz EMC / 1728 MHz CPU** configuration to the October 6 `/etc/nvpmodel.conf` replacement. The live 36.5.2 system now exposes only standard **15W/7W** modes and locks GPU **612 MHz**, EMC **2133 MHz**, CPU **1497.6 MHz**. The system retains `/etc/nvpmodel_nvbackup.conf` with the former Super modes, but the *running frequency table* has no 918 MHz step. **No current overcurrent fallback**: this boot has OC1/OC2/OC3 counters all zero. The old detector ~6-ms inference recollection is plausible at 918 MHz versus current ~9.35 ms inference at 612 MHz; models and scenes must match before claiming the full difference is due to clocks. **Next device maintenance:** prepare durable-data backup, physical console/flash recovery plan, and NVIDIA-supported Super flash configuration; then restore the historically qualified 25W profile, compare *identical* TensorRT models/input traces and full benchmark at both clocks, checking OC3, thermals and recordings. Do not replace the active nvpmodel symlink with the old backup or bypass firmware caps, and do not interrupt the pilot merely to test the clock hypothesis.
-
-**Online recovery actually tried; firmware gate established:** The live Jetson accepted `nvpmodel -f /etc/nvpmodel/nvpmodel_p3767_0003_super.conf -m 1` and reported **25W mode**, but GPU available frequencies still stopped at **624.75 MHz** and EMC remained **2133 MHz**. The 15W configuration was restored and the engine restarted; remote health passed. Merely swapping power modes is therefore insufficient. A Super-capable **bootloader/BPMP configuration update** is necessary, perhaps by targeted QSPI flash or validated bootloader capsule rather than NVMe reimage. **Do not execute a remote-only boot-firmware update without a recovery-mode connection and verified restore media.** The full 612 MHz comparison baseline was rerun and all **seven phases** completed: 96 enrollment images, 1,010 recorded pairs, zero recording drops, 65 files SHA-256 verified, normal/busy/overload **18.75/12.52/7.19 processed FPS/camera**. This is a temporary comparison baseline, **not** endorsement of the degraded 612 MHz profile. Restore the qualified Super boot variant before using it as the starting point for any final sweet-spot A/B sweep; then keep the same user scenario, tracked identities, PAD/face work, recorder, viewers and resource/OC3 sampling.
-
-**MAXN SUPER tested as well (not just 25W):** reversible `nvpmodel -f ...p3767_0003_super.conf -m 2` returned success and mode `MAXN_SUPER`, but GPU was still limited to 624.75 MHz, EMC to 2133 MHz, and the firmware BPMP maximum stayed 624.75 MHz. OC3 remained zero; original 15W mode and engine were restored. Currently configured NVIDIA `apt` packages offer R36.5.0 and R36.5.2, not the former R36.4.7 environment, and downgrading Linux-only packages would not restore the separate BPMP firmware clocks. Do not attempt an unsupported in-place BSP downgrade as a replacement for correctly restoring the Super boot variant. The owner explicitly does not want flashing; respect that constraint and keep exploring only actually reversible, non-flashing options.
-
-**Clean-reboot MAXN tested, not inferred:** At boot `2ebc7015-dc21-498c-a46d-0cb88002fd8c`, a one-shot `nvpmodel.service` hook applied the original `MAXN_SUPER` mode before production/GPU workloads. The switch returned success, yet GPU and firmware BPMP both remained at **624.75 MHz maximum**, EMC at **2133 MHz**. The hook reverted to 15W before the AI engine resumed. All temporary systemd overrides were removed and production was active afterward. This directly tests the owner's reboot hypothesis, and eliminates the usual missing-reboot explanation. No in-place rootfs downgrade is qualified to change the firmware BPMP table; do not replace a functioning multi-camera pilot with mixed-version packages without a verified firmware-and-rollback procedure. The full 612 MHz baseline remains a historical comparison, **not** final acceptance.
-
-**Restore path proven down to the missing host connection:** NVIDIA's bootloader package carries a Super capsule, but its `postinst` selects the standard capsule for the *current non-Super* `COMPATIBLE_SPEC`; reinstalling it would not restore this device. NVIDIA support states that capsule-only updates cannot convert a standard-flashed Orin Nano to Super. Live BPMP `nafll_gpc0/max_rate=624750000` independently confirms the boot firmware limit, and Super kernel DTB alone cannot lift it. NVIDIA R36.5 explicitly supports **QSPI-only**, non-NVMe-destructive flashing: from a USB-connected Linux host in Force Recovery with the matching BSP, `sudo ./flash.sh --no-systemimg -c bootloader/generic/cfg/flash_t234_qspi.xml jetson-orin-nano-devkit-super nvme0n1p1`. This preserves the installed NVMe partition; verify backups and flash-media correctness first. Windows currently sees no NVIDIA USB recovery device, and no Ubuntu x86_64 WSL environment is installed; do not initiate Force Recovery or a non-recoverable remote firmware transaction while SSH is the only route to the pilot. Resume Super performance sweeps once QSPI is repaired; no final 612MHz tuning decision is valid.
-
-Useful device operations:
+## Device comparison
 
 ```powershell
 .\dev.ps1 jetson benchmark run --output jetson/benchmark/output/<new-run>
 .\dev.ps1 jetson benchmark collect <new-run>
-.\dev.ps1 benchmark compare jetson/benchmark/output/cleanup-final-reference jetson/benchmark/output/<new-run>
+.\dev.ps1 benchmark compare jetson/benchmark/output/<reference> jetson/benchmark/output/<new-run>
 .\dev.ps1 jetson health
 .\dev.ps1 jetson alignment
 ```
 
-Use the original scenario in `jetson/benchmark/scenarios.json`: 20-second warmup, seven 30-second phases with up to 30 people / 20 faces per camera and three viewers. Actual models run before controlled output replacement, after real camera capture/decode. It measures compute, not real-scene accuracy. Cloud delivery, classroom actuation and physical exposure-command I/O are outside the scenario; do not claim those tested. Preserve the original sources and reports. `benchmark collect` may release only SHA-256-verified duplicate synthetic media on the Jetson, never real recordings. If benchmarking interrupts the pilot, restore services before continuing.
+Keep `jetson/benchmark/scenarios.json` unchanged: 20-second warmup, seven
+30-second phases, up to 30 people / 20 faces per camera and three viewers.
+Capture/decode, real models, prep, recording, enrollment and local viewers run.
+Cloud delivery, classroom actuation and physical exposure-command I/O are outside
+this scenario. Restore services after every run. Collect closed runs with SHA-256
+verification before releasing duplicate synthetic media; never remove real footage
+for benchmark space. Retain the 24 GiB floor and 3 GiB working allowance.
 
 ## Outside this overhaul
 

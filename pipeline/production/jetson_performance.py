@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import subprocess
 import threading
+import time
 
 from pipeline.production.system_resources import jetson_power_snapshot, jetson_thermal_snapshot
 
@@ -21,12 +22,13 @@ _TRUE_VALUES = {"1", "true", "yes", "on"}
 DEFAULT_OC_COUNTER_ROOT = Path("/sys/class/hwmon")
 MAX_BOARD_POWER_W = 25.0
 MAX_TEMPERATURE_C = 70.0
+OC3_RECOVERY_SECONDS = 30.0
+OC3_MAX_RECOVERY_SECONDS = 300.0
 GPU_PROFILE_MHZ = {
-    # JetPack 6.2.3 / L4T 36.5.2 normal Orin Nano 8 GB flash.
-    # Super-only clocks remain benchmark options, not production defaults.
-    "balanced": 408,
-    "boosted": 510,
-    "turbo": 612,
+    # Qualified 25W Super configuration; the helper checks available clocks.
+    "balanced": 612,
+    "boosted": 816,
+    "turbo": 918,
     "maxn-gpu": 1020,
 }
 GPU_PROFILE_RANGES = {
@@ -101,6 +103,8 @@ class JetsonPerformanceLease:
         self._boosted = False
         self._oc3_fallback_active = False
         self._oc3_balanced_fallback_active = False
+        self._oc3_retry_seconds = OC3_RECOVERY_SECONDS / 2.0
+        self._oc3_retry_at = 0.0
         self._lock = threading.RLock()
 
     def acquire(self) -> bool:
@@ -129,6 +133,8 @@ class JetsonPerformanceLease:
             self._boosted = False
             self._oc3_fallback_active = False
             self._oc3_balanced_fallback_active = False
+            self._oc3_retry_seconds = OC3_RECOVERY_SECONDS / 2.0
+            self._oc3_retry_at = 0.0
             if self.initial_gpu_profile == "boosted":
                 boosted = self._run("boost")
                 if boosted is None or boosted.returncode != 0:
@@ -178,7 +184,7 @@ class JetsonPerformanceLease:
                     self.acquired = False
                     return False
                 self._boosted = True
-            if self.cpu_max_khz is not None and self.cpu_max_khz != 1_728_000:
+            if self.cpu_max_khz is not None:
                 cpu_set = self._run_cpu_set(self.cpu_max_khz)
                 if cpu_set is None or cpu_set.returncode != 0:
                     detail = (
@@ -258,7 +264,7 @@ class JetsonPerformanceLease:
             return None
 
     def notify_person_activity(self, active: bool) -> None:
-        """Compatibility hook; the qualified production GPU clock is fixed while leased."""
+        """Compatibility hook; clock recovery depends on hardware readings."""
         del active
 
     def _start_monitor(self) -> None:
@@ -273,12 +279,21 @@ class JetsonPerformanceLease:
         while not self._monitor_stop.wait(self.monitor_interval_seconds):
             violation = self._safety_violation()
             if violation is None:
+                with self._lock:
+                    if not self.acquired:
+                        return
+                    self._recover_gpu_after_oc3()
                 continue
             kind, detail = violation
             logger.error("Jetson performance safety limit exceeded: %s", detail)
             with self._lock:
                 if not self.acquired:
                     return
+                if kind == "oc3":
+                    self._oc3_retry_seconds = min(
+                        OC3_MAX_RECOVERY_SECONDS, self._oc3_retry_seconds * 2.0
+                    )
+                    self._oc3_retry_at = time.monotonic() + self._oc3_retry_seconds
                 if (
                     kind == "oc3"
                     and self.initial_gpu_profile in {"turbo", *GPU_PROFILE_RANGES}
@@ -339,6 +354,47 @@ class JetsonPerformanceLease:
                     )
                     logger.error("Jetson safety clock restore failed: %s", detail)
             return
+
+    def _recover_gpu_after_oc3(self) -> None:
+        if not self._oc3_fallback_active or time.monotonic() < self._oc3_retry_at:
+            return
+        power = jetson_power_snapshot().get("board_power_w")
+        thermal = jetson_thermal_snapshot()
+        temperatures = [
+            float(value)
+            for value in (thermal.get("cpu_temp_c"), thermal.get("gpu_temp_c"))
+            if isinstance(value, (int, float))
+        ]
+        # Leave margin before increasing clocks. Missing readings cannot justify
+        # recovery; hardware throttling remains enabled throughout.
+        if (
+            self._read_overcurrent_count() != self._overcurrent_baseline
+            or self._overcurrent_baseline is None
+            or not isinstance(power, (int, float))
+            or float(power) > MAX_BOARD_POWER_W - 2.0
+            or not temperatures
+            or max(temperatures) > MAX_TEMPERATURE_C - 5.0
+        ):
+            self._oc3_retry_at = time.monotonic() + self._oc3_retry_seconds
+            return
+        if self._oc3_balanced_fallback_active:
+            completed = self._run("boost")
+        elif self.initial_gpu_profile in GPU_PROFILE_RANGES:
+            minimum, maximum, governor = GPU_PROFILE_RANGES[self.initial_gpu_profile]
+            completed = self._run_gpu_range(minimum, maximum, governor=governor)
+        else:
+            completed = self._run_gpu_set(GPU_PROFILE_MHZ[self.initial_gpu_profile])
+        self._oc3_retry_at = time.monotonic() + self._oc3_retry_seconds
+        if completed is None or completed.returncode != 0:
+            logger.warning("Jetson GPU recovery failed; keeping the lower clock selection")
+            return
+        if self._oc3_balanced_fallback_active:
+            self._oc3_balanced_fallback_active = False
+            self._boosted = True
+            logger.info("Jetson GPU recovered to the boosted profile after OC3 cooldown")
+        else:
+            self._oc3_fallback_active = False
+            logger.info("Jetson GPU recovered to the requested profile after OC3 cooldown")
 
     def _safety_violation(self) -> tuple[str, str] | None:
         current = self._read_overcurrent_count()

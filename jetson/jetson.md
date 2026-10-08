@@ -172,95 +172,35 @@ The root `pyproject.toml` prototype extra describes laptop development packages;
 
 Performance clocks and power handling are owned by the runtime performance helper and service setup. Diagnose them with `jetson diagnose`; do not duplicate clock values into new startup scripts.
 
-The deployed Orin Nano currently runs JetPack 6.2.3 / L4T 36.5.2. The in-place
-36.4.7 -> 36.5.2 maintenance update exposes the normal Orin Nano clock table on
-this flash, so production uses only clocks advertised by the active BSP/nvpmodel.
-The old Super-only 816/918/1020 MHz GPU assumptions are not production settings.
-Restoring the higher Super table requires Super-capable boot firmware/device
-tree, potentially through a targeted QSPI/bootloader capsule update rather than
-reimaging the NVMe filesystem; do not emulate it with config-file or sysfs hacks.
-**October 8 root-cause audit and real recovery trial:** The October 2 model receipt recorded
-918 MHz on the old 25W Super profile; the August owner notes also document
-3199 MHz EMC and a reversible 1728 MHz CPU maximum. After the October 6 OS
-maintenance update, `/etc/nvpmodel.conf` links to the *standard*
-`nvpmodel_p3767_0003.conf` with just 15W/7W modes, while the preserved
-`/etc/nvpmodel_nvbackup.conf` still lists the *old* 15W/25W/MAXN_SUPER modes.
-The running GPU clock table exposes 306/408/510/612/624.75 MHz, not 918; the
-managed runtime lease holds 612 MHz GPU, 1497.6 MHz CPU and 2133 MHz EMC.
-OC1/OC2/OC3 event counters were each zero in this boot, and no current-boot
-kernel OC messages were found. Historic live OC3 at 918 MHz caused an 816 MHz
-fallback *then*, but does not explain this boot's 612 MHz. The 15W standard
-clock table is the observed difference, not a transient throttle. Simply
-replacing the config link with the backup is **not** a supported way to restore
-the Super board firmware and clock table. **This was verified experimentally:**
-with the engine's clock lease released, the original NVIDIA Super power-mode
-file loaded as **25W ID 1** with exit code 0, but the GPU frequency table still
-ended at 624.75 MHz and EMC stayed capped at 2133 MHz. The unchanged default
-15W ID 0 was restored immediately, and services passed health checks. This
-rules out a plain online `nvpmodel` switch on the present firmware.
-**MAXN SUPER ID 2 was also tested**, using the same reversible procedure. The
-mode was reported as active but GPU frequencies still stopped at 624.75 MHz,
-EMC at 2133 MHz and BPMP's `nafll_gpc0/max_rate` at 624.75 MHz. OC3 was zero;
-standard 15W and the live engine were restored. Downgrading NVIDIA rootfs
-packages without matching boot firmware would not change the BPMP clock table,
-and no supported in-place R36.5.2-to-R36.4.7 downgrade was established.
-**A full reboot into MAXN was also tested:** a temporary one-boot
-`nvpmodel.service` hook selected NVIDIA's saved MAXN SUPER configuration
-before normal GPU workloads, then recorded BPMP and kernel GPU/EMC limits.
-Even after that clean reboot, GPU and BPMP still exposed **624.75 MHz**
-maximum and EMC still exposed **2133 MHz**. The hook restored 15W and
-production services automatically, and the transient service override was
-deleted. Thus a missing `nvpmodel` reboot is **not** the cause.
-Preserve the physical pilot, and plan an NVIDIA-supported Super QSPI/bootloader restore
-with physical recovery available; a QSPI capsule update may avoid reinstalling
-the NVMe OS but still changes critical boot firmware. Benchmark the same model
-and full pipeline before/after. Detailed receipt:
-`jetson/receipts/gpu-profile-regression-20261008.json`.
-An October 8 read-only `nvpmodel -q` check confirmed that this installation is
-in **15W** mode; `/etc/nvpmodel.conf` offers only 15W and 7W. There is no
-supported higher mode to select on this flash. A reflash needs physical access
-and a data-safe maintenance plan; its performance is unproved until a complete
-unchanged benchmark passes afterward. The collected 612 MHz reference is
-`jetson/benchmark/output/clock-baseline-612-20261008`: 65 SHA-256-verified
-files, 96/96 enrollments, 1,010 recorded pairs, zero drops, and normal/busy/
-overload rates of 18.75/12.52/7.19 processed FPS per camera. It is a
-comparison baseline **not** the desired production power configuration.
+The deployed Orin Nano runs L4T 36.5.2 with the **25W Super** configuration.
+Production selects **918 MHz GPU, 1728 MHz CPU and 3199 MHz memory** through
+its reversible performance helper. The helper checks the active frequency table
+and retains power, temperature and overcurrent protection. Historic OC3 events
+can reduce GPU clocks to 816 MHz, then 612 MHz. After 30 seconds without another
+event, the controller can raise clocks one step. Further events double the wait,
+up to five minutes. Recovery needs readable counters, power at most 23W and
+temperature at most 65�C. Persistent faults still restore the previous clock
+state. Inspect actual clocks during a run.
 
-**Exact Super recovery route (R36.5, not an NVMe reimage):** NVIDIA's
-`nvidia-l4t-bootloader` package ships both standard and Super capsules, but
-this machine's `TNSPEC`/`COMPATIBLE_SPEC` is the **standard**
-`jetson-orin-nano-devkit-` variant. The package's maintainer script selects
-`TEGRA_BL_3767.Cap` from that spec; a reinstall would select standard again.
-NVIDIA's forum specifically says **a capsule update alone cannot switch a
-standard-flashed board into Super mode**. The installed Super kernel DTB is
-different, but selecting only that DTB does not replace its BPMP boot firmware;
-live BPMP `nafll_gpc0/max_rate` was measured at **624750000 Hz**. The supported
-way to restore the previous performance is to put the Jetson in USB Force
-Recovery Mode and, from an **Ubuntu x86_64 host with the matching R36.5.2
-Linux_for_Tegra BSP**, run NVIDIA's **QSPI-only** flash command:
+The October 6 package update installed the standard board firmware and lowered
+the available clocks. On October 8, the matching installed **Super firmware
+capsule**, Super platform selector and module-specific kernel DTB restored the
+higher table through one online reboot. No USB host, OS downgrade or NVMe
+reimage was needed. Changing `nvpmodel` alone had failed because it did not
+replace the standard firmware. The earlier USB-only conclusion was incorrect.
 
-```bash
-sudo ./flash.sh --no-systemimg \
-  -c bootloader/generic/cfg/flash_t234_qspi.xml \
-  jetson-orin-nano-devkit-super nvme0n1p1
-```
+The inspected payload preserved the early boot and memory configuration and
+partition layout. Firmware moved from slot B to slot A; both slots report normal.
+The temporary recovery service was removed. Keep the verified recovery copies in
+ignored `.codex/clock-restore-20261008` on laptop and device. Exact procedure,
+payload hash and measured clocks: [recovery receipt](receipts/clock-restored-20261008.json).
+Use that evidence for this module and release; inspect a new release before
+repeating firmware work. Preserve the Super board selector during future updates.
 
-NVIDIA documents that `--no-systemimg` with the QSPI layout does **not** flash
-or repartition the NVMe `APP` rootfs. The physical device currently uses
-`/dev/nvme0n1p1` as root, two healthy bootloader slots, and 36.5.2 firmware.
-Verify the **Super** board config exists on the host before flashing, back up
-pilot data and boot settings, ensure an actual USB recovery connection and
-serial/physical rollback, and recheck `TNSPEC`, BPMP GPU clocks, 25W mode,
-EMC, OC3, camera health and the *same* complete benchmark afterward. The
-connected Windows machine did **not** enumerate an NVIDIA Force Recovery USB
-device; it has only the `docker-desktop` WSL distribution. The Jetson itself
-also exposes no `/dev/mtd*` interface for reading QSPI from SSH. Do not stage
-capsules, overwrite `extlinux.conf` or reboot into Force Recovery **remotely**
-without a USB-linked flashing host: the only management connection would be
-lost. References: NVIDIA R36.5 Flashing Support, “To flash only QSPI”; NVIDIA
-forum “Use UEFI capsule to switch to super mode without flashing” (DavidDDD,
-February 24, 2025); NVIDIA forum “GPU frequency stuck at 624 MHz after
-upgrade to R36.5” (April 2026).
+The historical [612 MHz run](benchmark/output/clock-baseline-612-20261008/report.html)
+measured 18.75/12.52/7.19 processed FPS per camera in normal/busy/overload.
+It describes the reduced-clock configuration. Compare the unchanged full workload
+at restored clocks before selecting runtime settings or claiming capacity.
 
 For hardware-specific checks:
 

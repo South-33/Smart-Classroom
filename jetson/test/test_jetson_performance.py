@@ -4,6 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 import time
 
+import pytest
+
 from pipeline.production import jetson_performance
 
 
@@ -194,15 +196,16 @@ def test_gpu_profile_can_be_selected_from_environment(monkeypatch, tmp_path: Pat
 
     assert lease.initial_gpu_profile == "turbo"
     assert lease.acquire() is True
-    assert calls[1][-2:] == ["--mhz", "612"]
+    assert calls[1][-2:] == ["--mhz", "918"]
     assert lease.release() is True
 
 
-def test_cpu_max_can_be_selected_from_environment(monkeypatch, tmp_path: Path) -> None:
+@pytest.mark.parametrize("frequency_khz", [1_497_600, 1_728_000])
+def test_cpu_max_can_be_selected_from_environment(monkeypatch, tmp_path: Path, frequency_khz: int) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")
     monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
-    monkeypatch.setenv(jetson_performance.CPU_MAX_ENV, "1497600")
+    monkeypatch.setenv(jetson_performance.CPU_MAX_ENV, str(frequency_khz))
     monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
     monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
     calls: list[list[str]] = []
@@ -214,11 +217,11 @@ def test_cpu_max_can_be_selected_from_environment(monkeypatch, tmp_path: Path) -
     monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
     lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
 
-    assert lease.cpu_max_khz == 1_497_600
+    assert lease.cpu_max_khz == frequency_khz
     assert lease.acquire() is True
     assert calls[2] == [
         "sudo", "-n", str(helper), "cpu-set", "--owner-pid", str(lease.owner_pid),
-        "--max-khz", "1497600",
+        "--max-khz", str(frequency_khz),
     ]
     assert lease.release() is True
 
@@ -301,7 +304,7 @@ def test_turbo_profile_uses_explicit_gpu_set(monkeypatch, tmp_path: Path) -> Non
     assert lease.acquire() is True
     assert lease.boosted is True
     assert calls[1] == [
-        "sudo", "-n", str(helper), "gpu-set", "--owner-pid", str(lease.owner_pid), "--mhz", "612"
+        "sudo", "-n", str(helper), "gpu-set", "--owner-pid", str(lease.owner_pid), "--mhz", "918"
     ]
     assert lease.release() is True
 
@@ -388,7 +391,7 @@ def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, t
     assert calls[-1][-1] == "--all"
 
 
-def test_turbo_lease_steps_612_to_510_to_408_before_restore(
+def test_turbo_lease_steps_918_to_816_to_612_before_restore(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -422,7 +425,7 @@ def test_turbo_lease_steps_612_to_510_to_408_before_restore(
 
     assert lease.acquired is True
     assert lease._oc3_fallback_active is True
-    assert lease.oc3_fallback_mhz == 510
+    assert lease.oc3_fallback_mhz == 816
     assert [call[3] for call in calls[:3]] == ["activate", "gpu-set", "boost"]
 
     counter.write_text("6\n", encoding="utf-8")
@@ -432,9 +435,9 @@ def test_turbo_lease_steps_612_to_510_to_408_before_restore(
 
     assert lease.acquired is True
     assert lease._oc3_balanced_fallback_active is True
-    assert lease.oc3_fallback_mhz == 408
+    assert lease.oc3_fallback_mhz == 612
     assert calls[-1][3] == "gpu-set"
-    assert calls[-1][-2:] == ["--mhz", "408"]
+    assert calls[-1][-2:] == ["--mhz", "612"]
 
     counter.write_text("7\n", encoding="utf-8")
     restore_deadline = time.monotonic() + 1.0
@@ -445,3 +448,59 @@ def test_turbo_lease_steps_612_to_510_to_408_before_restore(
     assert lease.oc3_fallback_mhz is None
     assert calls[-1][3] == "restore"
     assert calls[-1][-1] == "--all"
+
+
+@pytest.mark.parametrize("profile", ["turbo", "adaptive-wmark"])
+def test_oc3_recovers_in_steps_with_margin_and_slower_retries(monkeypatch, tmp_path, profile):
+    helper = tmp_path / "helper"
+    helper.touch()
+    counter = tmp_path / "oc3_event_cnt"
+    counter.write_text("0")
+    now = [0.0]
+    power = [10.0]
+    calls = []
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(jetson_performance.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": power[0]})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {"gpu_temp_c": 60.0})
+    monkeypatch.setattr(jetson_performance.JetsonPerformanceLease, "_start_monitor", lambda self: None)
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper, enabled=True, initial_gpu_profile=profile, overcurrent_paths=(counter,),
+    )
+    assert lease.acquire()
+    calls.clear()
+    # First event reduces clocks. Near-limit power postpones recovery. Further
+    # events reduce another step and extend the next quiet period to 120 seconds.
+    samples = iter([
+        (0, 1, 10, 816), (29, 1, 10, 816), (30, 1, 24, 816),
+        (59, 1, 10, 816), (60, 1, 10, None),
+        (61, 2, 10, 816), (62, 3, 10, 612),
+        (181, 3, 10, 612), (182, 3, 10, 816),
+        (301, 3, 10, 816), (302, 3, 10, None),
+    ])
+    expected = [None]
+
+    def tick(_interval):
+        assert lease.oc3_fallback_mhz == expected[0]
+        sample = next(samples, None)
+        if sample is None:
+            return True
+        now[0], count, power[0], expected[0] = sample
+        counter.write_text(str(count))
+        return False
+
+    monkeypatch.setattr(lease._monitor_stop, "wait", tick)
+    lease._monitor_safety()
+    assert [call[3] for call in calls] == [
+        "boost", "gpu-set" if profile == "turbo" else "gpu-range",
+        "boost", "gpu-set", "boost",
+        "gpu-set" if profile == "turbo" else "gpu-range",
+    ]
+    assert lease.acquired
+    assert lease.release()

@@ -1,0 +1,203 @@
+{
+  "date": "2026-10-08",
+  "result": "Super clocks restored online on the same L4T 36.5.2 installation; no USB host or OS downgrade",
+  "cause": "The package update selected the standard board firmware and power configuration. The runtime also retained lower GPU defaults and skipped applying an explicit 1728 MHz CPU maximum.",
+  "module": "P3767-0005 on P3768 carrier",
+  "before": {
+    "gpu_max_hz": 624750000,
+    "gpu_selected_hz": 612000000,
+    "emc_hz": 2133000000,
+    "cpu_selected_khz": 1497600,
+    "power_mode": "15W",
+    "boot_slot": "B"
+  },
+  "inspection": {
+    "source": "NVIDIA R36.5.2 BSP and installed capsules; NVIDIA edk2-nvidia r36.5 firmware updater source",
+    "selected_images": 30,
+    "early_boot_and_memory_configuration": "BCT, MB1_BCT, MEM_BCT, mb1, mb2 and bpmp-fw byte-identical",
+    "partition_layout": "All 60 entries have identical names, bounds and attributes",
+    "super_changes": "BPMP device tree, CPU bootloader, display firmware and version data; no NVMe rootfs write",
+    "update_behavior": "Firmware updater writes and verifies inactive slot before selecting it"
+  },
+  "capsule": {
+    "path": "/opt/ota_package/t23x/TEGRA_BL_3767_super.Cap",
+    "bytes": 49833288,
+    "sha256": "c0347e0779016c7d8e00d4890afa8e08b5f248a6988e6ceb101648b7bead4655"
+  },
+  "procedure": [
+    "Back up boot settings, both installed capsules, standard and Super kernel DTBs, and both platform-spec EFI variables on device and laptop; verify SHA-256.",
+    "Select the matching super board label in both TNSPEC and COMPATIBLE_SPEC in /etc/nv_boot_control.conf, preserving other module fields.",
+    "Select the installed module-specific Super DTB in the primary extlinux FDT entry.",
+    "Run NVIDIA nv-l4t-bootloader-config.sh --update-spec-vars; verify the Super-compatible EFI selector.",
+    "Queue the matching installed Super capsule with nv_bootloader_capsule_updater.sh -q; verify staged bytes and update indication.",
+    "Stop production services cleanly and reboot once. A temporary boot hook selects 25W on success and restores prior settings on a normal boot without the higher table.",
+    "Verify both boot slots, update result and actual clocks. Remove the temporary root service; retain recovery backups.",
+    "Restore production GPU selection 918 MHz and CPU selection 1728 MHz through the existing reversible runtime helper."
+  ],
+  "backup": {
+    "location": ".codex/clock-restore-20261008 on laptop and device",
+    "files": 8,
+    "bytes": 86978263,
+    "sha256_verified": true,
+    "purpose": "Recovery data; keep ignored"
+  },
+  "boot_result": {
+    "time": 1791442759.71194,
+    "available_hz": [
+      306000000,
+      408000000,
+      510000000,
+      612000000,
+      714000000,
+      816000000,
+      918000000,
+      1020000000
+    ],
+    "mode_exit": 0,
+    "mode_output": "",
+    "restored": true,
+    "slots": "Current version: 36.5.2\nCapsule update status: 1\nCurrent bootloader slot: A\nActive bootloader slot: A\nnum_slots: 2\nslot: 0,             status: normal\nslot: 1,             status: normal\n"
+  },
+  "runtime_result": {
+    "captured_unix": 1791443401.943525,
+    "boot_id": "80af7e46-9e9b-404b-b9a9-0492b0f07a30",
+    "gpu": {
+      "available_frequencies": "306000000 408000000 510000000 612000000 714000000 816000000 918000000 1020000000",
+      "min_freq": "918000000",
+      "max_freq": "918000000",
+      "cur_freq": "918000000"
+    },
+    "cpu": {
+      "policy4": {
+        "cpuinfo_max_freq": "1728000",
+        "scaling_max_freq": "1728000",
+        "scaling_cur_freq": "1728000",
+        "scaling_governor": "performance"
+      },
+      "policy0": {
+        "cpuinfo_max_freq": "1728000",
+        "scaling_max_freq": "1728000",
+        "scaling_cur_freq": "1728000",
+        "scaling_governor": "performance"
+      }
+    },
+    "emc_hz": "3199000000",
+    "nvpmodel": "NV Power Mode: 25W\n1",
+    "oc_events": {
+      "/sys/class/hwmon/hwmon3/oc3_event_cnt": "0",
+      "/sys/class/hwmon/hwmon3/oc1_event_cnt": "0",
+      "/sys/class/hwmon/hwmon3/oc2_event_cnt": "0"
+    },
+    "slots": "Current version: 36.5.2\nCapsule update status: 1\nCurrent bootloader slot: A\nActive bootloader slot: A\nnum_slots: 2\nslot: 0,             status: normal\nslot: 1,             status: normal",
+    "boot_config": "TNSPEC 3767-300-0005-V.2-1-0-jetson-orin-nano-devkit-super-\nCOMPATIBLE_SPEC 3767--0005--1--jetson-orin-nano-devkit-super-\nTEGRA_BOOT_STORAGE nvme0n1\nTEGRA_CHIPID 0x23\nTEGRA_OTA_BOOT_DEVICE /dev/mtdblock0\nTEGRA_OTA_GPT_DEVICE /dev/mtdblock0\n",
+    "extlinux": "TIMEOUT 30\nDEFAULT primary\n\nMENU TITLE L4T boot options\n\nLABEL primary\n      MENU LABEL primary kernel\n      LINUX /boot/Image\n      FDT /boot/tegra234-p3768-0000+p3767-0005-nv-super.dtb\n      INITRD /boot/initrd\n      APPEND ${cbootargs} root=/dev/nvme0n1p1 rw rootwait rootfstype=ext4 mminit_loglevel=4 console=ttyTCU0,115200 firmware_class.path=/etc/firmware fbcon=map:0 nospectre_bhb video=efifb:off console=tty0\n\n# When testing a custom kernel, it is recommended that you create a backup of\n# the original kernel and add a new entry to this file so that the device can\n# fallback to the original kernel. To do this:\n#\n# 1, Make a backup of the original kernel\n#      sudo cp /boot/Image /boot/Image.backup\n#\n# 2, Copy your custom kernel into /boot/Image\n#\n# 3, Uncomment below menu setting lines for the original kernel\n#\n# 4, Reboot\n\n# LABEL backup\n#    MENU LABEL backup kernel\n#    LINUX /boot/Image.backup\n#    INITRD /boot/initrd\n#    APPEND ${cbootargs}\n\n",
+    "nvpmodel_config": "/etc/nvpmodel/nvpmodel_p3767_0003_super.conf"
+  },
+  "limits": [
+    "This is a measured recovery for this exact module and release, not a general board-conversion guarantee.",
+    "Historic OC3 transients still matter; existing power, temperature and overcurrent fallback remain enabled.",
+    "Clock restoration does not prove loaded 30 FPS or identify each clock component's separate speed gain."
+  ],
+  "references": [
+    "https://developer.nvidia.com/embedded/jetson-linux-r3652",
+    "https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/SoftwarePackagesAndTheUpdateMechanism.html",
+    "https://raw.githubusercontent.com/NVIDIA/edk2-nvidia/r36.5/Silicon/NVIDIA/Library/FmpDeviceLib/TegraFmp.c",
+    "https://raw.githubusercontent.com/NVIDIA/edk2-nvidia/r36.5/Silicon/NVIDIA/Library/FwPackageLib/FwPackageLib.c"
+  ],
+  "validation": {
+    "focused_tests_passed": 38,
+    "runtime_source_and_installer_sha256_verified": true,
+    "temporary_root_service_removed": true,
+    "full_workload_run": "jetson/benchmark/output/clock-restored-918-20261008",
+    "full_workload_status": "coverage passed; loaded 30 FPS and per-track acquisition still unmet",
+    "full_workload": {
+      "processed_fps_per_camera": {
+        "normal": {
+          "A": 25.581911262798634,
+          "B": 25.581911262798634
+        },
+        "busy": {
+          "A": 16.674460431654676,
+          "B": 16.674460431654676
+        },
+        "overload": {
+          "A": 9.197841726618705,
+          "B": 9.217625899280575
+        }
+      },
+      "gpu_clock_samples_by_phase": {
+        "warmup": {
+          "306000000": 1,
+          "918000000": 23
+        },
+        "quiet": {
+          "918000000": 28
+        },
+        "normal": {
+          "918000000": 26
+        },
+        "enrollment_only": {
+          "918000000": 1,
+          "816000000": 26
+        },
+        "enrollment": {
+          "816000000": 27
+        },
+        "busy": {
+          "816000000": 25
+        },
+        "overload": {
+          "816000000": 26
+        },
+        "recovery": {
+          "816000000": 27
+        }
+      },
+      "counts": {
+        "http_status_failures": 8,
+        "http_attendance_failures": 8,
+        "preview_errors_URLError": 130,
+        "attendance_events": 26,
+        "input_prepare": 10583,
+        "detector": 10580,
+        "synthetic_detector": 10580,
+        "enrollment_capacity": 9501,
+        "tracking_cpu": 7178,
+        "pose": 7150,
+        "synthetic_pose": 7150,
+        "tracking_and_pose": 10580,
+        "face_crop": 43281,
+        "passage_submit": 5290,
+        "exposure_decision": 10580,
+        "exposure_commands": 62,
+        "preview_resize": 10580,
+        "gpu_capacity": 12495,
+        "preview_overlay": 10580,
+        "preview_ipc": 10580,
+        "recording_resize": 2516,
+        "recording_ipc": 2516,
+        "pad": 319,
+        "synthetic_pad": 319,
+        "face_id": 450,
+        "preview_frames_A": 6739,
+        "preview_bytes": 1249086739,
+        "preview_frames_B": 6737,
+        "http_status": 221,
+        "http_attendance": 221,
+        "enrollment_requested": 160,
+        "enrollment_prepare": 160,
+        "enrollment_crop": 160,
+        "enrollment_crop_rejections": 0,
+        "enrollment_completed": 160,
+        "completed_runs": 1
+      },
+      "recording_written_pairs": 1152,
+      "recording_dropped_pairs": 0,
+      "recording_failures": [],
+      "coverage_complete": true,
+      "services_restored": true,
+      "sha256_verified_files": 65
+    }
+  },
+  "clock_recovery": "First restored run retained the old per-engine OC3 latch and measured 816 MHz after one startup event. New controller retries upward after 30 seconds, one step at a time; repeated events double the quiet period to at most 300 seconds. Recovery requires readable counters, power at most 23 W and temperature at most 65 C. Sustained faults retain the existing full clock restore."
+}
