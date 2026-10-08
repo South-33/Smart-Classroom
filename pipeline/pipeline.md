@@ -39,6 +39,7 @@ Target 30 FPS on each camera. Use the newest complete pair and bounded queues. D
 - **Why:** one preparation path removes repeated work and keeps detector and pose geometry consistent.
 - **Measured cost:** measure CPU preparation, GPU conversion and model execution separately where possible. Conversion queued before detector execution can appear in its inference wall time.
 - **Rates:** keep physical camera delivery, unique source images, prepared frames and processed frames separate. The capture worker's `capture.current_2s` counts frames after input preparation; physical delivery comes from `capture_freshness.current_delivered_fps`.
+- **Frame ownership:** each camera reader permits one outstanding leased view. The capture worker cannot borrow and prepare another frame until downstream holders release it, even while the independent camera process keeps delivering at 30 FPS. Model/preview/recording work can therefore lower *prepared* FPS without lowering *physical* FPS. Investigate the lease timeline before assigning a prepared-rate loss to the sensor, GPU or tracker alone.
 - **Other attempts:** the smaller 608-size trial regressed overlap behavior. Its isolated speed gain did not justify changing production geometry.
 - **Next:** compare geometry changes with representative source frames and the full device workload.
 
