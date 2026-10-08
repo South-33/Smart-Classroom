@@ -289,6 +289,7 @@ def _solve_three_point_landmarks(
         source,
         calibration.target_points(),
         method=cv2.LMEDS,
+        refineIters=0,
     )
     if transform is None or not np.isfinite(transform).all():
         return None

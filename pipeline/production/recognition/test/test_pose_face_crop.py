@@ -3,11 +3,14 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 
 from pipeline.production.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseEnrollmentDetector,
+    ADAFACE_LANDMARKS,
+    _solve_three_point_landmarks,
     _ordered_pose_eye_nose,
     pose_face_geometry,
     align_from_three_points,
@@ -94,6 +97,36 @@ def test_invalid_face_landmarks_keep_original_failure_reason() -> None:
     geometry, reason = pose_face_geometry(track, (720, 1280, 3), FaceConfig())
     assert geometry is None
     assert reason == "Pose face keypoints unavailable"
+
+
+def test_three_point_solver_without_refinement_preserves_landmarks_and_pixels() -> None:
+    rng = np.random.default_rng(481)
+    frame = rng.integers(0, 256, (720, 1280, 3), dtype=np.uint8)
+    calibration = PoseFaceCalibration()
+    for _ in range(300):
+        x, y = rng.uniform(30, 900), rng.uniform(30, 600)
+        eye_span = rng.uniform(21, 125)
+        source = np.asarray([
+            (x, y),
+            (x + eye_span, y + rng.normal(0, 6)),
+            (x + eye_span * .5 + rng.normal(0, 14),
+             y + eye_span * .65 + rng.normal(0, 11)),
+        ], dtype=np.float32)
+        expected_transform, _ = cv2.estimateAffinePartial2D(
+            source, calibration.target_points(), method=cv2.LMEDS,
+        )
+        actual = _solve_three_point_landmarks(source, calibration)
+        assert actual is not None
+        actual_transform, landmarks = actual
+        expected_landmarks = cv2.transform(
+            ADAFACE_LANDMARKS[None, :, :],
+            cv2.invertAffineTransform(expected_transform),
+        )[0].astype(np.float32)
+        np.testing.assert_array_equal(landmarks, expected_landmarks)
+        np.testing.assert_array_equal(
+            cv2.warpAffine(frame, actual_transform, (112, 112)),
+            cv2.warpAffine(frame, expected_transform, (112, 112)),
+        )
 
 
 def test_three_point_alignment_maps_to_ad_face_canvas() -> None:
