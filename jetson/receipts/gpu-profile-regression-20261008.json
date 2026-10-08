@@ -44,6 +44,19 @@
     "rollback": "Standard /etc/nvpmodel.conf link and 15W ID 0 selected again; services restarted and dev.ps1 jetson health passed with no auto-restarts",
     "next_step": "Super-capable bootloader/BPMP and device-tree variant must be restored, not merely nvpmodel. A correctly built NVIDIA Super QSPI/bootloader capsule may avoid rewriting the NVMe rootfs, but applying boot firmware requires a verified image and physical recovery fallback; neither is present for a safe remote-only firmware operation."
   },
+  "maxn_super_online_probe": {
+    "method": "With engine stopped and lease released, nvpmodel -f /etc/nvpmodel/nvpmodel_p3767_0003_super.conf -m 2; query actual devfreq and BPMP clocks before automatic 15W restore and engine restart",
+    "command_exit_code": 0,
+    "reported_mode": "MAXN_SUPER (ID 2)",
+    "gpu_available_hz": [306000000, 408000000, 510000000, 612000000, 624750000],
+    "gpu_max_hz": 624750000,
+    "bpmp_nafll_gpc0_max_rate_hz": 624750000,
+    "emc_max_hz": 2133000000,
+    "cpu_max_khz": 1510400,
+    "oc3_event_count": 0,
+    "result": "MAXN_SUPER label selected but original 918 MHz GPU and 3199 MHz memory clocks not available; reverted to 15W, restart succeeded",
+    "downgrade_assessment": "APT policy on this machine provides only r36.5.0 and r36.5.2 packages from currently configured NVIDIA repositories. Downgrading OS/rootfs packages alone does not select a Super BPMP boot firmware; NVIDIA's published update paths describe supported upgrades, not a 36.5.2->36.4.7 rollback. Avoid package downgrade without an exact supported BSP/bootloader rollback plan."
+  },
   "additional_restoration_paths_audited": {
     "bpmp_nafll_gpc0_max_rate_hz": 624750000,
     "nvidia_bootloader_package": "nvidia-l4t-bootloader 36.5.2-20260716114719",
