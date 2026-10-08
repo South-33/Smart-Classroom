@@ -23,6 +23,7 @@ import time
 from typing import Any
 import zlib
 
+import cv2
 import numpy as np
 
 from pipeline.production.cameras.frame_lease import FrameLease
@@ -134,6 +135,23 @@ def _put_latest(channel: Any, payload: dict[str, Any]) -> None:
         channel.put_nowait(payload)
     except Exception:
         pass
+
+
+def _read_capture_frame(capture: Any, destination: np.ndarray | None) -> tuple[bool, np.ndarray | None]:
+    """Let OpenCV decode into an unpublished ring slot when one is available."""
+    if destination is None:
+        return capture.read()
+    try:
+        return capture.read(image=destination)
+    except (TypeError, cv2.error):
+        # Older capture interfaces can reject the optional output argument.
+        return capture.read()
+
+
+def _fill_ring_slot(destination: np.ndarray, frame: np.ndarray) -> None:
+    """Copy only when OpenCV did not use the requested output layout."""
+    if frame.ctypes.data != destination.ctypes.data or frame.strides != destination.strides:
+        destination[:] = frame
 
 
 def _handle_control_command(camera_index: int, request: dict[str, Any]) -> dict[str, Any]:
@@ -340,15 +358,27 @@ def _camera_reader_child(
         timing_window = _CaptureTimingWindow()
         freshness_meter.update(first_frame, first_captured_at)
         ring_no_free_slots = 0
+        profile = camera_cfg.active_profile()
+        direct_read = not (profile.flip_vertical or profile.flip_horizontal)
 
         next_seq = 2
         failures = 0
         reconnect_attempts = 0
         while not stop_event.is_set():
             _drain_control_commands(camera_index, command_queue, response_queue)
+            # Reserve an unpublished, unleased slot before blocking on the
+            # next camera frame. The parent can pin only the published slot;
+            # this destination cannot become a borrowed frame during read().
+            with metadata_lock:
+                blocked = {int(published_slot.value), int(reader_slot.value)}
+                write_slot = next(
+                    (slot for slot in range(_FRAME_SLOT_COUNT) if slot not in blocked),
+                    None,
+                )
+            read_destination = slots[write_slot] if direct_read and write_slot is not None else None
             read_started = time.perf_counter()
             try:
-                ok, raw_frame = capture.read()
+                ok, raw_frame = _read_capture_frame(capture, read_destination)
             except Exception:
                 ok, raw_frame = False, None
             read_ms = (time.perf_counter() - read_started) * 1000.0
@@ -431,12 +461,6 @@ def _camera_reader_child(
                 )
                 return
 
-            with metadata_lock:
-                blocked = {int(published_slot.value), int(reader_slot.value)}
-                write_slot = next(
-                    (slot for slot in range(_FRAME_SLOT_COUNT) if slot not in blocked),
-                    None,
-                )
             if write_slot is None:
                 # Capture must never wait for a consumer. A slow inference or
                 # preview consumer already implies latest-frame dropping, so
@@ -455,7 +479,7 @@ def _camera_reader_child(
                     )
                 continue
             publish_started = time.perf_counter()
-            slots[write_slot][:] = frame
+            _fill_ring_slot(slots[write_slot], frame)
             with metadata_lock:
                 published_slot.value = write_slot
                 published_at_ns.value = int(captured_at * 1_000_000_000)

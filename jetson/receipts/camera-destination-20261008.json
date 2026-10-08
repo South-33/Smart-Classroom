@@ -1,0 +1,95 @@
+{
+  "scope": "Real backend destination support and isolated caller CPU; sensor wait is separate",
+  "opencv": "4.8.0",
+  "cameras": [
+    {
+      "name": "16MP USB Camera: 16MP USB Camer",
+      "backend": "GSTREAMER",
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "destination_reused": 120,
+      "destination_frames": 120,
+      "median_cpu_ms": {
+        "copy": 2.091824,
+        "destination": 1.143136
+      },
+      "median_wall_ms": {
+        "copy": 33.3457965,
+        "destination": 33.338276500000006
+      },
+      "negotiation": {
+        "requested_backend": "GSTREAMER",
+        "delivered_backend": "GSTREAMER",
+        "requested_fourcc": "MJPG",
+        "delivered_fourcc": "MJPG",
+        "requested_width": 1920,
+        "requested_height": 1080,
+        "delivered_width": 1920,
+        "delivered_height": 1080,
+        "requested_fps": 30.0,
+        "delivered_fps": 30.0,
+        "profile_id": "inside"
+      }
+    },
+    {
+      "name": "Arducam B0497 (USB3 8.3MP)",
+      "backend": "V4L2",
+      "shape": [
+        1080,
+        1920,
+        3
+      ],
+      "destination_reused": 120,
+      "destination_frames": 120,
+      "median_cpu_ms": {
+        "copy": 13.641712,
+        "destination": 12.612464
+      },
+      "median_wall_ms": {
+        "copy": 33.306213,
+        "destination": 33.2935365
+      },
+      "negotiation": {
+        "requested_backend": "V4L2",
+        "delivered_backend": "V4L2",
+        "requested_fourcc": null,
+        "delivered_fourcc": "YUYV",
+        "requested_width": 1920,
+        "requested_height": 1080,
+        "delivered_width": 1920,
+        "delivered_height": 1080,
+        "requested_fps": 30.0,
+        "delivered_fps": 30.0,
+        "profile_id": "outside"
+      }
+    }
+  ],
+  "pixel_identical_replay_frames": 36,
+  "services_restored": true,
+  "full_workload": {
+    "run": "jetson/benchmark/output/camera-ring-1574-20261008",
+    "reference": "jetson/benchmark/output/clock-cpu1574-20261008",
+    "cpu_max_khz": 1574400,
+    "oc3_counter": {
+      "first": 5,
+      "last": 5
+    },
+    "coverage_complete": true,
+    "services_restored": true,
+    "processed_fps_A": {
+      "normal": 24.993,
+      "busy": 16.331,
+      "overload": 8.742
+    },
+    "enrollment_requested": 168,
+    "enrollment_completed": 168,
+    "recording_written_pairs": 1124,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "sha256_verified_files": 65,
+    "conclusion": "Keep the change: exact replay pixels, both actual backends reuse storage, isolated caller CPU falls about 1 ms per camera frame, and complete workload coverage passes. Full phase FPS is within 1.5% of the reference; no measured loaded FPS gain is claimed. Pixel replay and ownership tests do not establish real-scene identity accuracy."
+  }
+}

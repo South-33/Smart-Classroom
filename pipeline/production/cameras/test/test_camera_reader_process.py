@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+from multiprocessing import shared_memory
+
+import cv2
 import numpy as np
+import pytest
 
 import pipeline.production.cameras.camera_reader_process as camera_reader
 from pipeline.production.cameras.camera_reader_process import (
     CameraReaderProcess,
     _CaptureFreshnessMeter,
+    _fill_ring_slot,
+    _read_capture_frame,
 )
 
 
@@ -81,3 +87,68 @@ def test_stop_does_not_unmap_a_frame_that_is_still_borrowed(monkeypatch) -> None
     assert region.unlinked
     assert not region.closed
     assert reader._region is region
+
+
+@pytest.mark.parametrize("behavior", ["direct", "independent", "unsupported"])
+def test_capture_destination_preserves_pixels_and_falls_back(behavior):
+    source = np.random.default_rng(72).integers(0, 256, (33, 65, 3), dtype=np.uint8)
+    destination = np.empty_like(source)
+
+    class Capture:
+        def read(self, image=None):
+            if behavior == "unsupported" and image is not None:
+                raise TypeError("read() rejects the output argument")
+            if behavior == "direct" and image is not None:
+                image[:] = source
+                return True, image
+            return True, source.copy()
+
+    ok, frame = _read_capture_frame(Capture(), destination)
+    assert ok
+    _fill_ring_slot(destination, frame)
+    np.testing.assert_array_equal(destination, source)
+    assert np.shares_memory(frame, destination) == (behavior == "direct")
+
+
+def test_opencv_video_reader_can_write_exact_pixels_into_shared_memory(tmp_path) -> None:
+    """Validate the Python read(image=...) API against normal OpenCV decoding."""
+    path = tmp_path / "capture.avi"
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 30, (96, 64))
+    if not writer.isOpened():
+        pytest.skip("OpenCV MJPEG video writer is unavailable")
+    rng = np.random.default_rng(210)
+    try:
+        for _ in range(12):
+            writer.write(rng.integers(0, 256, (64, 96, 3), dtype=np.uint8))
+    finally:
+        writer.release()
+
+    expected_reader = cv2.VideoCapture(str(path))
+    destination_reader = cv2.VideoCapture(str(path))
+    if not expected_reader.isOpened() or not destination_reader.isOpened():
+        expected_reader.release()
+        destination_reader.release()
+        pytest.skip("OpenCV MJPEG video reader is unavailable")
+
+    region = shared_memory.SharedMemory(create=True, size=5 * 64 * 96 * 3)
+    slots = np.ndarray((5, 64, 96, 3), dtype=np.uint8, buffer=region.buf)
+    destination = None
+    decoded = None
+    try:
+        for index in range(12):
+            ok, expected = expected_reader.read()
+            destination = slots[index % 5]
+            ok_dst, decoded = _read_capture_frame(destination_reader, destination)
+            assert ok and ok_dst
+            assert decoded is not None
+            _fill_ring_slot(destination, decoded)
+            np.testing.assert_array_equal(destination, expected)
+            assert destination.flags.c_contiguous
+    finally:
+        expected_reader.release()
+        destination_reader.release()
+        destination = None
+        decoded = None
+        del slots
+        region.close()
+        region.unlink()

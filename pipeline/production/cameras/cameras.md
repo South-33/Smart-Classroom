@@ -56,6 +56,22 @@ NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep 
 
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
+### Native capture storage
+
+Unflipped cameras read into an unpublished, unleased ring slot. If a backend
+returns separate storage or rejects the optional output argument, use the normal
+copy. Flipped cameras keep their existing path. Published and borrowed slots
+remain protected during reads and reconnects.
+
+The [Jetson backend check](../../../jetson/receipts/camera-destination-20261008.json)
+measured about 1 ms less caller CPU per frame on both cameras. GStreamer and
+V4L2 reused the destination on all 120 checked frames. Sensor wait stayed near
+33 ms; it is not decoder CPU cost. Recorded replay pixels matched exactly.
+Compare total read and publish cost: the destination write now occurs inside
+`read_ms`. The complete seven-phase workload passed with all requested enrollment
+images, zero recording drops and no new OC3 events. Phase FPS stayed within 1.5%
+of the reference; no loaded FPS improvement is claimed.
+
 The inside stream has one cheap pre-model darkness gate in the parent capture worker.
 It runs immediately after the raw frame lease and before detector resize, samples a
 bounded grid, averages nearby pixels to suppress sensor speckle, and uses sparse p95
