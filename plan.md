@@ -144,21 +144,25 @@ transfer recordings during a timed device run.
    matching runs and JPEG/capture probes are retained with their owners. Now
    check which remaining work limits full normal/busy/overload throughput.
    For iteration, use the same production benchmark runner with a temporary
-   experiment scenario: 10-second warmup and 15-second normal, busy and
-   overload phases. This is a screening comparison only. A candidate must
+   experiment scenario: 20-second warmup followed by 15-second quiet, normal,
+   busy and overload phases. The quiet phase keeps the runner's existing
+   warmup assumption intact, so warmup still uses the normal load. This is a
+   screening comparison only. A candidate must
    clearly win there before spending time on the unchanged full seven-phase
    acceptance run. Do not treat the short screen as evidence that the 30-FPS
    target, enrollment, recovery or recording acceptance has passed.
    The full unchanged compute run remains the acceptance baseline. Do not
    subtract overlapping CPU times to invent corrected FPS. No extra public
    benchmark mode or second capture path was retained.
-4. Measure PAD/AdaFace queue age and per-unknown-track progress before tuning
-   bounded admission. In the full reference, PAD backlog was nonempty in
-   740/745 normal, 459/459 busy and 236/236 overload admission snapshots,
-   while PAD/ID models continued to execute (normal 57/57, busy 54/76,
-   overload 49/69 items). These are population snapshots, **not per-track
-   latency** or proof that every unknown track progressed. Cameras must win
-   deadlines; confirmed names must stay locked until track retirement.
+4. Per-unknown-track PAD/AdaFace progress is now measured and bounded harvest
+   scheduling is accepted. The matched full run improved normal/busy/overload
+   to about **27.38 / 18.35 / 10.25 FPS per camera** versus the accepted
+   fairness-only reference at **26.94 / 17.36 / 9.09**. In overload,
+   admitted tracks improved **92 -> 105**, completed identity work **55 -> 60**,
+   and eligible tracks still waiting for first admission fell **28 -> 15**.
+   Keep this scheduler and the no-cross-track-eviction rule. Do not tune
+   recognition thresholds from compute results; correct identity and retention
+   still require the real-video benchmark.
 5. Plan the later video benchmark from the curated inputs. Add the missing truth
    labels before publishing accuracy scores. Record per-unknown-track first sighting,
    first eligible face, queue age, first correct identity and retention. State what
