@@ -16,7 +16,7 @@ PY
 '@
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_exec.ps1 -ScriptPath .\tmp\probe.sh
+powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_exec.ps1 -ScriptPath .\jetson\deploy\output\tmp\probe.sh
 #>
 param(
     [Parameter(Position = 0)]

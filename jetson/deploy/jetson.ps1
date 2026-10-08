@@ -12,7 +12,7 @@ the default interface for agents and humans.
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 exec "python jetson/services/check_readiness.py"
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 script .\tmp\probe_jetson.sh
+powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 script .\jetson\deploy\output\tmp\probe.sh
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
