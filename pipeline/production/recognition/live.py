@@ -291,6 +291,7 @@ class RecognitionPipeline:
         self._matcher = enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
         self._last_attempted_track_id: int | None = None
+        self._last_harvest_track_id: int | None = None
         self._last_pad_track_id: int | None = None
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
@@ -573,19 +574,35 @@ class RecognitionPipeline:
             # The partition is stable, so tracker order remains unchanged
             # within each group. Already-queued tracks are still evaluated
             # below and may refresh their own slot with a better crop.
-            ordered_tracks = [
+            never_admitted = [
                 track
                 for track in tracks
                 if self.states[track.track_id].first_admitted_frame_index is None
-            ] + [
+            ]
+            already_admitted = [
                 track
                 for track in tracks
                 if self.states[track.track_id].first_admitted_frame_index is not None
             ]
+
+            def rotate_after(values: list[PersonTrack]) -> list[PersonTrack]:
+                if self._last_harvest_track_id is None:
+                    return values
+                for index, value in enumerate(values):
+                    if value.track_id == self._last_harvest_track_id:
+                        return values[index + 1 :] + values[: index + 1]
+                return values
+
+            ordered_tracks = rotate_after(never_admitted) + rotate_after(already_admitted)
+            face_attempts = 0
             for track in ordered_tracks:
                 state = self.states[track.track_id]
                 if not self._should_check(state) or track.pose_keypoints is None:
                     continue
+                if face_attempt_budget is not None and face_attempts >= face_attempt_budget:
+                    break
+                face_attempts += 1
+                self._last_harvest_track_id = track.track_id
                 harvest_started = time.perf_counter()
                 opportunity, rejection = harvest_for_track(frame, track)
                 elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
@@ -659,7 +676,7 @@ class RecognitionPipeline:
                 face_candidate_ms=face_candidate_ms,
                 quality_ms=0.0,
                 face_path_metrics=face_path_metrics,
-                face_attempts=0,
+                face_attempts=face_attempts,
                 current_pose_face_bboxes=current_pose_face_bboxes,
             )
 

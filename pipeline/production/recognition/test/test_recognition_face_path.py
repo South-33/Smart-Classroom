@@ -198,11 +198,40 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     )
 
     assert prepared.candidates == []
-    assert prepared.face_attempts == 0
+    assert prepared.face_attempts == 1
     assert pipeline.pending_face_count() == 1
     candidate = pipeline.pop_pending_candidate()
     assert candidate is not None
     assert candidate.track.track_id == 8
+    assert source.detect_calls == 0
+
+
+def test_pose_face_attempt_budget_rotates_across_unknown_tracks() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+    )
+    tracks = [
+        replace(_track(), track_id=7, bbox=(0, 100, 200, 650)),
+        replace(_track(), track_id=8, bbox=(250, 100, 450, 650)),
+        replace(_track(), track_id=9, bbox=(500, 100, 700, 650)),
+    ]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    attempted: list[int] = []
+    for frame_index in range(1, 4):
+        prepared = pipeline.prepare(
+            frame,
+            tracks,
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+            face_attempt_budget=1,
+        )
+        assert prepared.face_attempts == 1
+        attempted.append(pipeline._last_harvest_track_id)
+        assert pipeline.pop_pending_candidate() is not None
+
+    assert attempted == [7, 8, 9]
     assert source.detect_calls == 0
 
 

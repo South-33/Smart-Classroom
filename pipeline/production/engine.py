@@ -21,6 +21,7 @@ from pipeline.production.inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    RecognitionWorkScheduler,
     build_model_batch_contract,
     capture_model_batch_input_metadata,
     finalize_model_batch_input_manifest,
@@ -558,6 +559,9 @@ class ProductionEngine:
         self.streams: dict[str, StreamRuntime] = {}
         self._next_anti_spoof_stream_index = 0
         self._next_recognition_stream_index = 0
+        self.recognition_scheduler = RecognitionWorkScheduler(
+            max_face_attempts_per_batch=DEFERRED_ANTI_SPOOF_BATCH_SIZE,
+        )
         self._anti_spoof_status_counts: dict[str, int] = {
             "live": 0,
             "spoof": 0,
@@ -1049,6 +1053,7 @@ class ProductionEngine:
                 frame_indices,
                 timestamps_ms,
                 detector_frames=detector_frames,
+                recognition_scheduler=self.recognition_scheduler,
                 inference_enabled=inference_enabled,
             )
             model_finished_at = time.monotonic()
