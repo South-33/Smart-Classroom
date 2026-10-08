@@ -44,6 +44,23 @@
     "rollback": "Standard /etc/nvpmodel.conf link and 15W ID 0 selected again; services restarted and dev.ps1 jetson health passed with no auto-restarts",
     "next_step": "Super-capable bootloader/BPMP and device-tree variant must be restored, not merely nvpmodel. A correctly built NVIDIA Super QSPI/bootloader capsule may avoid rewriting the NVMe rootfs, but applying boot firmware requires a verified image and physical recovery fallback; neither is present for a safe remote-only firmware operation."
   },
+  "additional_restoration_paths_audited": {
+    "bpmp_nafll_gpc0_max_rate_hz": 624750000,
+    "nvidia_bootloader_package": "nvidia-l4t-bootloader 36.5.2-20260716114719",
+    "nvidia_standard_capsule": "/opt/ota_package/t23x/TEGRA_BL_3767.Cap",
+    "nvidia_super_capsule": "/opt/ota_package/t23x/TEGRA_BL_3767_super.Cap",
+    "installed_bootloader_package_selection": "postinst selects standard TEGRA_BL_3767.Cap for the current non-Super COMPATIBLE_SPEC; reinstalling the same package is not a Super conversion",
+    "original_super_kernel_dtb_installed": true,
+    "different_standard_and_super_kernel_dtb_hashes": true,
+    "super_kernel_dtb_only_limit": "Cannot replace BPMP firmware clock table by changing kernel FDT alone",
+    "capsule_only_limit": "NVIDIA forum answer says capsule only cannot convert a standard-flashed board to Super",
+    "nvidia_super_qspi_flash_command": "sudo ./flash.sh --no-systemimg -c bootloader/generic/cfg/flash_t234_qspi.xml jetson-orin-nano-devkit-super nvme0n1p1",
+    "rootfs_nvme_preserved_by_qspi_only": true,
+    "physical_rootfs_path": "/dev/nvme0n1p1",
+    "remote_access_limit": "Connected Windows host has no NVIDIA USB Force Recovery device and no Ubuntu x86_64 WSL environment; Jetson is reachable only over network; no Jetson /dev/mtd* devices are exposed",
+    "flash_attempted": false,
+    "reason_flash_not_attempted": "Requires direct physical USB Force Recovery transport for NVIDIA R36.5 QSPI-only flash; an SSH-only firmware flash can strand the active pilot with no recovery path"
+  },
   "full_pipeline_612mhz_baseline": {
     "run": "jetson/benchmark/output/clock-baseline-612-20261008",
     "sha256_files_verified": 65,
@@ -71,7 +88,7 @@
     "The active GPU remains locked at its 612 MHz allowed operating step; recent overcurrent counts are all zero. Historical OC3 trips at 918 MHz do not explain this boot's lower frequency.",
     "A prior 6 ms GPU-bound detector call might scale toward 9 ms after moving from 918 to 612 MHz; this is only a clock-ratio hypothesis, not a matched model A/B proof. Current two-camera YOLO model wall is about 9.35 ms and its postprocessing alone is under 1 ms.",
     "An on-device test loaded NVIDIA's 25W Super nvpmodel file successfully, but left the actual GPU frequency table capped below 625 MHz and EMC at 2133 MHz. Mode labels alone are not proof of Super performance.",
-    "Restoration now depends on Super-capable boot/firmware configuration. A QSPI-only flash or carefully prepared bootloader capsule may avoid reimaging NVMe; neither is a safe unverified remote-only operation without a physical recovery plan. Match full workloads afterward."
+    "Restoration now depends on Super-capable boot/firmware configuration. NVIDIA confirms a capsule alone does not convert this board to Super, but a QSPI-only flash with the Super target does not touch NVMe APP; it requires physically connected Force Recovery USB and a compatible Ubuntu flashing host. Match full workloads afterward."
   ],
   "sources": [
     "jetson/receipts/enrollment-batching-20261002.json",

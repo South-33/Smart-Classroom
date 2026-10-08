@@ -213,6 +213,42 @@ files, 96/96 enrollments, 1,010 recorded pairs, zero drops, and normal/busy/
 overload rates of 18.75/12.52/7.19 processed FPS per camera. It is a
 comparison baseline **not** the desired production power configuration.
 
+**Exact Super recovery route (R36.5, not an NVMe reimage):** NVIDIA's
+`nvidia-l4t-bootloader` package ships both standard and Super capsules, but
+this machine's `TNSPEC`/`COMPATIBLE_SPEC` is the **standard**
+`jetson-orin-nano-devkit-` variant. The package's maintainer script selects
+`TEGRA_BL_3767.Cap` from that spec; a reinstall would select standard again.
+NVIDIA's forum specifically says **a capsule update alone cannot switch a
+standard-flashed board into Super mode**. The installed Super kernel DTB is
+different, but selecting only that DTB does not replace its BPMP boot firmware;
+live BPMP `nafll_gpc0/max_rate` was measured at **624750000 Hz**. The supported
+way to restore the previous performance is to put the Jetson in USB Force
+Recovery Mode and, from an **Ubuntu x86_64 host with the matching R36.5.2
+Linux_for_Tegra BSP**, run NVIDIA's **QSPI-only** flash command:
+
+```bash
+sudo ./flash.sh --no-systemimg \
+  -c bootloader/generic/cfg/flash_t234_qspi.xml \
+  jetson-orin-nano-devkit-super nvme0n1p1
+```
+
+NVIDIA documents that `--no-systemimg` with the QSPI layout does **not** flash
+or repartition the NVMe `APP` rootfs. The physical device currently uses
+`/dev/nvme0n1p1` as root, two healthy bootloader slots, and 36.5.2 firmware.
+Verify the **Super** board config exists on the host before flashing, back up
+pilot data and boot settings, ensure an actual USB recovery connection and
+serial/physical rollback, and recheck `TNSPEC`, BPMP GPU clocks, 25W mode,
+EMC, OC3, camera health and the *same* complete benchmark afterward. The
+connected Windows machine did **not** enumerate an NVIDIA Force Recovery USB
+device; it has only the `docker-desktop` WSL distribution. The Jetson itself
+also exposes no `/dev/mtd*` interface for reading QSPI from SSH. Do not stage
+capsules, overwrite `extlinux.conf` or reboot into Force Recovery **remotely**
+without a USB-linked flashing host: the only management connection would be
+lost. References: NVIDIA R36.5 Flashing Support, “To flash only QSPI”; NVIDIA
+forum “Use UEFI capsule to switch to super mode without flashing” (DavidDDD,
+February 24, 2025); NVIDIA forum “GPU frequency stuck at 624 MHz after
+upgrade to R36.5” (April 2026).
+
 For hardware-specific checks:
 
 ```bash
