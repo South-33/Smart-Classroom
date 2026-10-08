@@ -32,6 +32,21 @@ def test_single_region_quantile_matches_float32_numpy_for_all_percentiles() -> N
             assert metering._linear_quantile([float(value)], quantile) == expected
 
 
+def test_face_weight_grid_cache_is_bounded_and_source_immutable() -> None:
+    """Reuse the same Gaussian weights for varied ROIs without changing pixels."""
+    cached = metering._gaussian_sample_weights
+    assert cached.cache_info().maxsize == 128
+    first = cached(48, 50, 0.45)
+    assert first is cached(48, 50, 0.45)
+    assert not first.flags.writeable
+    for height in range(38, 108):
+        for width in (42, 43):
+            result = cached(height, width, 0.45)
+            assert not result.flags.writeable
+    assert cached.cache_info().currsize <= 128
+    np.testing.assert_array_equal(cached(48, 50, 0.45), cached.__wrapped__(48, 50, 0.45))
+
+
 def test_inside_scene_uses_the_single_room_sample_only_once(monkeypatch) -> None:
     """Room metering must not repeat the same mask and percentile on one frame."""
     original = metering._inside_room_sample_stats

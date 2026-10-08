@@ -1880,7 +1880,7 @@ def _weighted_array_quantiles(
     return tuple(results)
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=128)
 def _gaussian_sample_weights(height: int, width: int, sigma: float) -> np.ndarray:
     gy = np.linspace(-1.0, 1.0, height, dtype=np.float32)
     gx = np.linspace(-1.0, 1.0, width, dtype=np.float32)
