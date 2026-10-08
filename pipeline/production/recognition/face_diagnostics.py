@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from math import log2
+from math import floor
 import cv2
 import numpy as np
 
@@ -28,12 +28,16 @@ def measure_face_crop(
     if luminance.size == 0:
         raise ValueError("Cannot measure an empty face crop")
 
-    mean_luma = float(luminance.mean())
-    contrast_std = float(luminance.std())
-    black_clip_ratio = float(np.mean(luminance <= 8))
-    white_clip_ratio = float(np.mean(luminance >= 247))
-    entropy = _entropy(luminance)
-    laplacian_var = float(cv2.Laplacian(luminance, cv2.CV_64F).var())
+    mean_luma, contrast_std = _gray_mean_std(luminance)
+    # One uint8 histogram supplies both clipping fractions and entropy.
+    # Recomputing two full-image boolean masks and a separate histogram
+    # needlessly scanned the same native face crop three more times.
+    histogram = cv2.calcHist([luminance], [0], None, [256], [0, 256]).reshape(-1)
+    histogram_total = float(histogram.sum())
+    black_clip_ratio = float(histogram[:9].sum()) / histogram_total
+    white_clip_ratio = float(histogram[247:].sum()) / histogram_total
+    entropy = _entropy_from_histogram(histogram, histogram_total)
+    laplacian_var = _laplacian_variance(luminance)
 
     metrics: dict[str, float | int | None] = {
         "bbox_width": bbox_width,
@@ -108,12 +112,57 @@ def _luminance(face_crop: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(face_crop, cv2.COLOR_BGR2GRAY)
 
 
+def _gray_mean_std(gray: np.ndarray) -> tuple[float, float]:
+    """Measure both moments in OpenCV, preserving decimal diagnostic output."""
+    means, stds = cv2.meanStdDev(gray)
+    mean = float(means[0, 0])
+    std = float(stds[0, 0])
+    # OpenCV and NumPy can differ by a few ulps. Only re-evaluate a moment
+    # near a 4-decimal tie, where that difference could change the public
+    # rounded face metric. This is numerical equivalence, not a quality gate.
+    if _near_metric_rounding_tie(mean):
+        mean = float(gray.mean())
+    if _near_metric_rounding_tie(std):
+        std = float(gray.std())
+    return mean, std
+
+
+def _near_metric_rounding_tie(value: float) -> bool:
+    scaled = value * 10_000.0
+    return abs(scaled - floor(scaled) - 0.5) <= 1e-6
+
+
+def _laplacian_variance(gray: np.ndarray) -> float:
+    """Retain exact 8-bit-image Laplacian values in smaller native storage.
+
+    A 3x3 ksize=1 Laplacian of uint8 pixels is in [-1020, 1020], so
+    signed 16-bit pixels are exactly equal to the former CV_64F result.
+    The non-uint8 fallback preserves the original behavior for other callers.
+    """
+    laplacian = cv2.Laplacian(
+        gray,
+        cv2.CV_16S if gray.dtype == np.uint8 else cv2.CV_64F,
+    )
+    _, std = cv2.meanStdDev(laplacian)
+    variance = float(std[0, 0]) ** 2
+    if _near_metric_rounding_tie(variance):
+        return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    return variance
+
+
 def _entropy(gray: np.ndarray) -> float:
     if gray.size == 0:
         return 0.0
     hist = cv2.calcHist([gray], [0], None, [256], [0, 256]).reshape(-1)
-    total = float(hist.sum())
+    return _entropy_from_histogram(hist, float(hist.sum()))
+
+
+def _entropy_from_histogram(hist: np.ndarray, total: float) -> float:
     if total <= 0.0:
         return 0.0
     probs = hist[hist > 0] / total
-    return float(-sum(float(p) * log2(float(p)) for p in probs))
+    # Histograms are already NumPy arrays. Evaluating the 0..256 entropy
+    # terms in a Python loop creates per-bin interpreter overhead for every
+    # face crop; float64 arithmetic preserves the published 4-decimal metric.
+    probabilities = probs.astype(np.float64)
+    return float(-(probabilities * np.log2(probabilities)).sum())

@@ -119,6 +119,17 @@ One NumPy conversion produces immutable Python landmark tuples. The [conversion 
 - **Other attempts:** SCRFD, hybrid recovery and separate scene face detectors are retired. Existing embedding namespace strings retain their old spelling so saved vectors remain readable; those strings do not select a detector.
 - **Next:** inspect source crop size and rejection reasons before changing thresholds.
 
+Face crop diagnostics now compute grayscale moments in one OpenCV call, reuse
+one exact uint8 histogram for both clip ratios and entropy, and calculate the
+Laplacian in signed 16-bit pixels instead of floating-point storage (the
+8-bit input's kernel range fits exactly). Only a near-rounding-boundary
+diagnostic takes the old reduction path; admission/model inputs are unchanged.
+Randomized and extreme-pixel tests preserve all six reported four-decimal
+measurements. In a laptop-only complete diagnostic screen, 112x112 crops
+improved from 184 to 71 microseconds and 192x192 crops from 291 to 155
+microseconds. No device FPS gain is established. Restoring pose keypoints
+only after association was tried and reverted for inconsistent timing gains.
+
 Enrollment permits its profile capture sweep and uses validated browser MediaPipe metadata for head-angle labels. Inferred mouth points from a three-landmark crop cannot independently validate those angles. Enrollment ranks valid samples without a lighting or blur rejection floor.
 
 ## PAD and identity
