@@ -1,56 +1,168 @@
 {
-  "date": "2026-10-08",
-  "purpose": "Bound fresh pose-face harvest work per model batch while preserving recognition quality rules",
-  "screen_reference": "jetson/benchmark/output/hard-screen-fair-baseline-v2-20261008",
-  "screen_candidate": "jetson/benchmark/output/hard-screen-recognition-scheduler-20261008",
-  "screen_scenario": {
-    "warmup_seconds": 10,
-    "phase_seconds": 15,
-    "phases": ["normal", "busy", "overload"],
-    "role": "candidate screening only; not acceptance"
-  },
-  "changed_production_files": [
-    "pipeline/production/engine.py",
-    "pipeline/production/recognition/live.py"
-  ],
-  "reference_sha256": {
-    "pipeline/production/engine.py": "d4185e65aba9b799bfad81058c8dd55c3cee354608e295fa79611d4bd0d5167b",
-    "pipeline/production/recognition/live.py": "ce07a4f4f86e560e1c55ecbefcac703bcfe2be4c70a26560acedc79913f5fab3"
-  },
-  "candidate_sha256": {
-    "pipeline/production/engine.py": "f84ca6b18ccfbc1ff5c7220ef6e41ae4b0ee5f6416b0687632c08199e7e6446c",
-    "pipeline/production/recognition/live.py": "259ba68e8a55cde87b000da26a3f58fd02968b686882af1e7cdaaf087e69c329"
-  },
-  "comparison_comparable": true,
-  "coverage_complete": true,
-  "services_restored": true,
-  "missing_work": [],
-  "decision": "Keep for full acceptance. The short screen shows a material busy/overload capacity gain and better recognition completion with negligible normal regression.",
-  "processing_fps_per_camera_mean": {
-    "normal_reference": [27.2379, 27.2379],
-    "normal_candidate": [27.0445, 27.0685],
-    "busy_reference": [18.2883, 18.2883],
-    "busy_candidate": [19.2393, 19.2929],
-    "overload_reference": [9.5745, 9.5745],
-    "overload_candidate": [11.0365, 11.0365]
-  },
-  "overload_recognition_progress": {
-    "eligible_tracks": [40, 40],
-    "admitted_tracks": [40, 40],
-    "pad_completed_tracks": [24, 38],
-    "identity_completed_tracks": [24, 38],
-    "tracks_with_admission_rejection": [40, 10],
-    "tracks_evicted_from_queue": [0, 0]
-  },
-  "quality_invariants": [
-    "Confirmed names remain locked to TrackTrack ID until retirement.",
-    "Recognition thresholds, model inputs, crop geometry, PAD ordering and AdaFace ordering are unchanged.",
-    "Never-admitted unknown tracks keep priority for admission.",
-    "An already queued track can still replace its own crop with a later higher-scoring crop.",
-    "The budget reuses the existing deferred anti-spoof batch size; no new public setting is added."
-  ],
-  "limits": [
-    "The short screen omits enrollment, quiet and recovery and cannot satisfy the loaded 30 FPS acceptance contract.",
-    "Real-video evaluation must still verify identity correctness and retention after compute acceptance."
-  ]
+    "date":  "2026-10-08",
+    "purpose":  "Bound fresh pose-face harvest work per model batch while preserving recognition quality rules",
+    "screen_reference":  "jetson/benchmark/output/hard-screen-fair-baseline-v2-20261008",
+    "screen_candidate":  "jetson/benchmark/output/hard-screen-recognition-scheduler-20261008",
+    "screen_scenario":  {
+                            "warmup_seconds":  10,
+                            "phase_seconds":  15,
+                            "phases":  [
+                                           "normal",
+                                           "busy",
+                                           "overload"
+                                       ],
+                            "role":  "candidate screening only; not acceptance"
+                        },
+    "changed_production_files":  [
+                                     "pipeline/production/engine.py",
+                                     "pipeline/production/recognition/live.py"
+                                 ],
+    "reference_sha256":  {
+                             "pipeline/production/engine.py":  "d4185e65aba9b799bfad81058c8dd55c3cee354608e295fa79611d4bd0d5167b",
+                             "pipeline/production/recognition/live.py":  "ce07a4f4f86e560e1c55ecbefcac703bcfe2be4c70a26560acedc79913f5fab3"
+                         },
+    "candidate_sha256":  {
+                             "pipeline/production/engine.py":  "f84ca6b18ccfbc1ff5c7220ef6e41ae4b0ee5f6416b0687632c08199e7e6446c",
+                             "pipeline/production/recognition/live.py":  "259ba68e8a55cde87b000da26a3f58fd02968b686882af1e7cdaaf087e69c329"
+                         },
+    "comparison_comparable":  true,
+    "coverage_complete":  true,
+    "services_restored":  true,
+    "missing_work":  [
+
+                     ],
+    "decision":  "Keep. The short screen and full seven-phase benchmark both show a material busy/overload capacity gain and better recognition completion with no missing work; the loaded 30 FPS/camera target remains unmet.",
+    "processing_fps_per_camera_mean":  {
+                                           "normal_reference":  [
+                                                                    27.2379,
+                                                                    27.2379
+                                                                ],
+                                           "normal_candidate":  [
+                                                                    27.0445,
+                                                                    27.0685
+                                                                ],
+                                           "busy_reference":  [
+                                                                  18.2883,
+                                                                  18.2883
+                                                              ],
+                                           "busy_candidate":  [
+                                                                  19.2393,
+                                                                  19.2929
+                                                              ],
+                                           "overload_reference":  [
+                                                                      9.5745,
+                                                                      9.5745
+                                                                  ],
+                                           "overload_candidate":  [
+                                                                      11.0365,
+                                                                      11.0365
+                                                                  ]
+                                       },
+    "overload_recognition_progress":  {
+                                          "eligible_tracks":  [
+                                                                  40,
+                                                                  40
+                                                              ],
+                                          "admitted_tracks":  [
+                                                                  40,
+                                                                  40
+                                                              ],
+                                          "pad_completed_tracks":  [
+                                                                       24,
+                                                                       38
+                                                                   ],
+                                          "identity_completed_tracks":  [
+                                                                            24,
+                                                                            38
+                                                                        ],
+                                          "tracks_with_admission_rejection":  [
+                                                                                  40,
+                                                                                  10
+                                                                              ],
+                                          "tracks_evicted_from_queue":  [
+                                                                            0,
+                                                                            0
+                                                                        ]
+                                      },
+    "quality_invariants":  [
+                               "Confirmed names remain locked to TrackTrack ID until retirement.",
+                               "Recognition thresholds, model inputs, crop geometry, PAD ordering and AdaFace ordering are unchanged.",
+                               "Never-admitted unknown tracks keep priority for admission.",
+                               "An already queued track can still replace its own crop with a later higher-scoring crop.",
+                               "The budget reuses the existing deferred anti-spoof batch size; no new public setting is added."
+                           ],
+    "limits":  [
+                   "The short screen omits enrollment, quiet and recovery and cannot satisfy the loaded 30 FPS acceptance contract.",
+                   "Real-video evaluation must still verify identity correctness and retention after compute acceptance."
+               ],
+    "full_acceptance":  {
+                            "reference":  "jetson/benchmark/output/recognition-fair-admission-baseline-v2-20261008",
+                            "candidate":  "jetson/benchmark/output/recognition-scheduler-full-candidate-20261008",
+                            "coverage_complete":  true,
+                            "services_restored":  true,
+                            "missing_work":  [
+
+                                             ],
+                            "loaded_30fps_met":  false,
+                            "fps_per_camera":  {
+                                                   "normal_reference":  [
+                                                                            27.1045,
+                                                                            27.1045
+                                                                        ],
+                                                   "normal_candidate":  [
+                                                                            27.378,
+                                                                            27.378
+                                                                        ],
+                                                   "busy_reference":  [
+                                                                          17.3036,
+                                                                          17.3236
+                                                                      ],
+                                                   "busy_candidate":  [
+                                                                          18.3453,
+                                                                          18.3633
+                                                                      ],
+                                                   "overload_reference":  [
+                                                                              9.2011,
+                                                                              9.2011
+                                                                          ],
+                                                   "overload_candidate":  [
+                                                                              10.2228,
+                                                                              10.2826
+                                                                          ]
+                                               },
+                            "overload_progress":  {
+                                                      "eligible_tracks":  [
+                                                                              120,
+                                                                              120
+                                                                          ],
+                                                      "admitted_tracks":  [
+                                                                              79,
+                                                                              105
+                                                                          ],
+                                                      "eligible_without_admission":  [
+                                                                                         41,
+                                                                                         15
+                                                                                     ],
+                                                      "pad_completed_tracks":  [
+                                                                                   45,
+                                                                                   61
+                                                                               ],
+                                                      "identity_completed_tracks":  [
+                                                                                        45,
+                                                                                        60
+                                                                                    ],
+                                                      "tracks_with_admission_rejection":  [
+                                                                                              113,
+                                                                                              54
+                                                                                          ],
+                                                      "tracks_evicted_from_queue":  [
+                                                                                        36,
+                                                                                        0
+                                                                                    ],
+                                                      "oldest_unadmitted_age_ms_max":  [
+                                                                                           15500.961,
+                                                                                           13325.015
+                                                                                       ]
+                                                  }
+                        }
 }
