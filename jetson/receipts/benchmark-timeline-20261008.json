@@ -1,0 +1,90 @@
+{
+  "date": "2026-10-08",
+  "device": "Jetson Orin Nano",
+  "purpose": "Make the existing benchmark's work timeline inspectable at millisecond scale and measure the monitor's own CPU cost.",
+  "viewer": {
+    "file": "report.html in each collected run",
+    "event_zoom_ms": [1, 10, 50, 100],
+    "start_step_ms": 1,
+    "resource_points": "Actual sampled timestamps only; no interpolation to 1 ms or attribution of device GPU load to a Python function",
+    "stage_timing": "Nanosecond clock markers; elapsed wall and caller thread CPU are distinct; nested and concurrent stages are not additive",
+    "resource_sample_default_ms": 100,
+    "resource_sample_minimum_ms": 10
+  },
+  "first_run": {
+    "path": "jetson/benchmark/output/timeline-sampler-20261008",
+    "method": "Complete unchanged scenario, stage trace enabled, full status copied on each nominal 100-ms device reading",
+    "sampler_cpu_mean_ms": 12.9185,
+    "sampler_wall_mean_ms": 30.7765,
+    "sampler_samples": 2192,
+    "sample_gap_mean_ms": 108.4596,
+    "sample_gap_p95_ms": 247.5322,
+    "processed_fps_per_camera": {
+      "quiet": [29.29, 29.30],
+      "normal": [17.79, 17.79],
+      "busy": [11.13, 11.17],
+      "overload": [5.91, 5.97]
+    },
+    "enrollment_completed": 96,
+    "enrollment_requested": 96,
+    "recording_written_pairs": 948,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "missing_work": [],
+    "services_restored": true,
+    "sha256_verified_files": 64
+  },
+  "second_run": {
+    "path": "jetson/benchmark/output/timeline-fast-sampler-20261008",
+    "method": "Same complete scenario and models; lightweight device polling on nominal 100-ms intervals and full status/process scan about once per second, joined offline",
+    "fast_sampler_cpu_mean_ms": 3.291,
+    "fast_sampler_wall_mean_ms": 8.386,
+    "fast_sampler_samples": 2207,
+    "status_sampler_cpu_mean_ms": 58.753,
+    "status_sampler_wall_mean_ms": 166.631,
+    "status_sampler_samples": 201,
+    "sample_gap_mean_ms": 108.2598,
+    "sample_gap_p95_ms": 167.3488,
+    "processed_fps_per_camera": {
+      "quiet": [29.03, 29.05],
+      "normal": [18.36, 18.38],
+      "busy": [12.03, 12.03],
+      "overload": [6.72, 6.72]
+    },
+    "enrollment_completed": 96,
+    "enrollment_requested": 96,
+    "recording_written_pairs": 991,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "missing_work": [],
+    "services_restored": true,
+    "sha256_verified_files": 65
+  },
+  "sampling_comparison": {
+    "frequent_sampler_thread_cpu_drop_percent": 74.5,
+    "whole_sampler_CPU_note": "The fast path is not the whole monitor: status sampling adds about 58.75 ms thread CPU every second. Summing measured CPU across recorded samples gives about 28.3 s for the old run and 19.1 s for the split run, over runs of similar duration.",
+    "throughput_comparable": false,
+    "reason": "The resource sampling method changed. The compare command rejects a throughput attribution; the higher second-run FPS does not prove a production model speedup.",
+    "known_trace_overhead": "An earlier same-scenario short diagnostic found approximately 8.2% throughput penalty with stage tracing enabled; see benchmark-tracing-overhead-20261007.json"
+  },
+  "read_only_process_scan_diagnostic": {
+    "source": "jetson/services/soak.py:_process_cpu_snapshot",
+    "processes_at_comparison": 339,
+    "existing_glob_median_thread_cpu_ms": 32.408,
+    "scandir_median_thread_cpu_ms": 21.555,
+    "scope": "Six timed Jetson calls of each variant; process IDs change naturally between calls. Existing process name and start-time fields matched for 337 of 339 overlapping PIDs across successive snapshots.",
+    "meaning": "A cheaper implementation of the same per-process sample, not permission to lower requested camera or recognition work"
+  },
+  "verification": {
+    "python_benchmark_tests": "passed",
+    "report_javascript_syntax": "passed with node --check",
+    "full_local_verify": "passed before the small process-snapshot implementation change; owner tests passed after it",
+    "pilot_health": "passed after the second benchmark"
+  },
+  "limits": [
+    "No true kernel-by-kernel GPU ownership is inferred from sysfs utilization.",
+    "The synthetic benchmark creates controlled people and faces; it does not measure ground-truth identity accuracy or live-scene performance regression.",
+    "The 30 processed-FPS-per-camera goal in all loaded phases remains open.",
+    "JPEG decode and YUYV color-conversion cost were not isolated by the camera-read timing; the measured 4.5–5 ms input preparation is YOLO resizing, not JPEG decoding."
+  ]
+}

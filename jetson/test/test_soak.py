@@ -1,8 +1,29 @@
 import time
+import io
+from types import SimpleNamespace
 
 import numpy as np
 
 from jetson.services import soak as module
+
+
+def test_process_snapshot_reads_same_stat_fields_without_globbing(monkeypatch):
+    values = ["R"] + ["0"] * 20
+    values[11], values[12], values[19] = "15", "25", "123"
+    stat = "17 (camera (reader)) " + " ".join(values)
+
+    class Entries:
+        def __enter__(self):
+            return iter([SimpleNamespace(name="17", path="/proc/17"),
+                         SimpleNamespace(name="notes", path="/proc/notes")])
+
+        def __exit__(self, *_args):
+            return False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module.os, "scandir", lambda path: Entries())
+        patch.setattr("builtins.open", lambda path: io.StringIO(stat))
+        assert module._process_cpu_snapshot() == {17: ("camera (reader)", 40, 123)}
 
 
 def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):

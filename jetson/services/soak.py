@@ -34,18 +34,22 @@ SERVICES = {
 def _process_cpu_snapshot() -> dict[int, tuple[str, int, int]]:
     """Read process CPU ticks and start time; no command lines or user data."""
     result = {}
-    for path in Path("/proc").glob("[0-9]*/stat"):
-        try:
-            value = path.read_text()
-            end = value.rindex(")")
-            fields = value[end + 2:].split()
-            result[int(path.parent.name)] = (
-                value[value.index("(") + 1:end],
-                int(fields[11]) + int(fields[12]),
-                int(fields[19]),
-            )
-        except (OSError, ValueError, IndexError):
-            continue
+    with os.scandir("/proc") as entries:
+        for entry in entries:
+            if not entry.name.isdecimal():
+                continue
+            try:
+                with open(entry.path + "/stat") as handle:
+                    value = handle.read()
+                end = value.rindex(")")
+                fields = value[end + 2:].split()
+                result[int(entry.name)] = (
+                    value[value.index("(") + 1:end],
+                    int(fields[11]) + int(fields[12]),
+                    int(fields[19]),
+                )
+            except (OSError, ValueError, IndexError):
+                continue
     return result
 
 
