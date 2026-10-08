@@ -367,6 +367,8 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
             "thread_cpu_ms": 3.0, "wall_ms": 5.0,
         },
         "streams": {"A": {"processed": {"current_2s": fps}}},
+        "clocks": {"gpu_clock_hz":612000000 if fps == 27 else 918000000},
+        "thermal": {"oc3_count":1 if fps == 27 else 2},
         "recorder": {"effective_fps": 2},
     }) for at, fps in ((1_050_000_000, 27), (1_250_000_000, 28))))
 
@@ -382,6 +384,8 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
     assert summary["status_sample_count"] == 2
     assert summary["sampler_cpu_ms"]["mean"] == pytest.approx(0.2)
     assert summary["status_sampler_cpu_ms"]["mean"] == pytest.approx(3.0)
+    assert summary["phases"]["normal"]["gpu_clock_steps_hz"] == [612000000, 918000000]
+    assert summary["phases"]["normal"]["oc3_counter"] == {"first":1, "last":2}
 
 
 def test_sampler_method_change_is_not_reported_as_a_pipeline_fps_win(tmp_path):

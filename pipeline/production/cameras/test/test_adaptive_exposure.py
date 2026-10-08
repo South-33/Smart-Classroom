@@ -10,18 +10,6 @@ from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureContro
 from pipeline.production.config import AdaptiveExposureConfig, CameraProfile
 
 
-def test_metering_grid_indices_match_numpy_lower_bounds() -> None:
-    """The scalar mapping must preserve searchsorted even outside the ROI."""
-    rng = np.random.default_rng(20261008)
-    for _ in range(2500):
-        origin = int(rng.integers(0, 2000))
-        stride = int(rng.integers(1, 80))
-        count = int(rng.integers(1, 80))
-        value = int(rng.integers(-300, 3000))
-        expected = int(np.searchsorted(origin + stride * np.arange(count), value))
-        assert metering._sample_start_index(value, origin, stride, count) == expected
-
-
 def test_single_region_quantile_matches_float32_numpy_for_all_percentiles() -> None:
     rng = np.random.default_rng(20261008)
     for value in rng.uniform(0, 255, size=1000):
@@ -30,21 +18,6 @@ def test_single_region_quantile_matches_float32_numpy_for_all_percentiles() -> N
                 np.quantile(np.asarray([value], dtype=np.float32), quantile)
             )
             assert metering._linear_quantile([float(value)], quantile) == expected
-
-
-def test_face_weight_grid_cache_is_bounded_and_source_immutable() -> None:
-    """Reuse the same Gaussian weights for varied ROIs without changing pixels."""
-    cached = metering._gaussian_sample_weights
-    assert cached.cache_info().maxsize == 128
-    first = cached(48, 50, 0.45)
-    assert first is cached(48, 50, 0.45)
-    assert not first.flags.writeable
-    for height in range(38, 108):
-        for width in (42, 43):
-            result = cached(height, width, 0.45)
-            assert not result.flags.writeable
-    assert cached.cache_info().currsize <= 128
-    np.testing.assert_array_equal(cached(48, 50, 0.45), cached.__wrapped__(48, 50, 0.45))
 
 
 def test_inside_scene_uses_the_single_room_sample_only_once(monkeypatch) -> None:

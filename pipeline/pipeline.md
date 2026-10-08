@@ -43,6 +43,10 @@ Target 30 FPS on each camera. Use the newest complete pair and bounded queues. D
 - **Other attempts:** the smaller 608-size trial regressed overlap behavior. Its isolated speed gain did not justify changing production geometry.
 - **Next:** compare geometry changes with representative source frames and the full device workload.
 
+Source-box projection reuses exact letterbox geometry for recurring camera sizes.
+[Jetson CPU comparison](../jetson/receipts/pipeline-branch-review-20261008.json)
+measured 5.54 to 4.11 microseconds per box with identical coordinates.
+
 Preview uses the already-resized detector content. Recording keeps the native-frame lease until its worker produces the requested recording image. Workers reuse resize storage; small TensorRT outputs reuse CPU buffers. Release frame leases on success and failure. Ring exhaustion is a fault.
 
 When recording resize produces an independent image, its native camera lease
@@ -69,18 +73,13 @@ Compact output does not guarantee correct detection. Overlap filtering can remov
 - **Other attempts:** customized SFSORT reproduced a raw-ID swap during a symmetric crossing. Always-on body ReID reduced the excess-ID proxy from 9 to 7 and high-overlap duplicate frames from 105 to 85, with little coverage change. Its Jetson encoder cost was about 7/10.5/16.8/30.8 ms for 1/2/4/8 people. That evidence did not justify its continuous cost. Relaxed lost-track rebind remains off.
 - **Next:** use labeled failures before adding an appearance model. A bounded trial during ambiguous association would be more useful than enabling it for every frame.
 
-The recognition face-safety precheck compares overlapping person boxes, but its
-result is only needed for **already-confirmed** identities. Its laptop-screened
-path skips that check when no track is confirmed and uses NumPy pairwise box
-geometry for eight or more people. For 30 integer source-pixel boxes, the
-isolated laptop median dropped from 0.443 to 0.037 ms; randomized overlap sets
-and small-group behavior match the original scalar path. This is not a Jetson
-throughput result. Source pixels, tracker decisions and identity thresholds do
-not change.
+Recognition checks unknown tracks until identity locks. Confirmed tracks need no
+body-overlap precheck or further face queue work. The unused pairwise calculation
+and its tests were removed; identity retention and tracker behavior are unchanged.
 
 Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `production/tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 
-A confirmed name follows its physical track ID, including short lost states. Missing faces or turning away do not clear it. A real ID swap can carry a name to the wrong person; later face evidence may correct it, but that evidence may never appear. Recognition retention does not prove tracking accuracy.
+A confirmed name follows its physical track ID, including short lost states. Missing faces or turning away do not clear it. A real ID swap can carry a name to the wrong person. Recognition retention does not prove tracking accuracy.
 
 ## Pose
 
@@ -103,6 +102,11 @@ One NumPy conversion produces immutable Python landmark tuples. The [conversion 
 - **Latest qualified result:** `face-gate-20261008` preserved all requested work and reduced overload check wall time from 0.426 to 0.376 ms (with processed FPS effectively unchanged at 6.82). OpenCV's three-point solver then removed its unneeded refinement iterations; 300 face landmarks, boxes and aligned pixel crops matched exactly on Jetson. The complete `face-affine-refine-recheck-20261008` run preserved all work, recorded 1,007 pairs without drops, completed 96/96 enrollments and reached 7.02 overloaded processed FPS per camera. This is a small speed gain, not proof of the 30-FPS target. The initial affine run failed a remote test-client shutdown check and was not counted; its separate evidence stays on the device.
 - **Other attempts:** SCRFD, hybrid recovery and separate scene face detectors are retired. Existing embedding namespace strings retain their old spelling so saved vectors remain readable; those strings do not select a detector.
 - **Next:** inspect source crop size and rejection reasons before changing thresholds.
+
+Native crop diagnostics share one histogram and use compact exact Laplacian
+pixels. Decimal-boundary fallback preserves published values. The same Jetson
+comparison measured 0.587 to 0.216 ms at 112x112 and 0.976 to 0.360 ms at 192x192.
+These are isolated CPU costs, not added FPS. Full-workload rates still miss 30 FPS.
 
 Enrollment permits its profile capture sweep and uses validated browser MediaPipe metadata for head-angle labels. Inferred mouth points from a three-landmark crop cannot independently validate those angles. Enrollment ranks valid samples without a lighting or blur rejection floor.
 

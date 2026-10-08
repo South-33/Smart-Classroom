@@ -199,5 +199,7 @@
       "sha256_verified_files": 65
     }
   },
-  "clock_recovery": "First restored run retained the old per-engine OC3 latch and measured 816 MHz after one startup event. New controller retries upward after 30 seconds, one step at a time; repeated events double the quiet period to at most 300 seconds. Recovery requires readable counters, power at most 23 W and temperature at most 65 C. Sustained faults retain the existing full clock restore."
+  "clock_recovery": "First restored run retained the old per-engine OC3 latch and measured 816 MHz after one startup event. New controller retries upward after 30 seconds, one step at a time; repeated events double the quiet period to at most 300 seconds. Recovery requires readable counters, power at most 23 W and temperature at most 65 C. Sustained faults retain the existing full clock restore.",
+  "historical_settings_correction": "Git d0c26bd^ service setup selected 1497.6 MHz CPU immediately before the update. The handoff's 1728 MHz is a historic qualified maximum, not that latest selected CPU limit. Compare these settings on the unchanged workload before selecting the final CPU limit.",
+  "oc3_observation": "All three OC3 events in the first two completed runs occurred during enrollment_only, not model startup. Normal phases held 918 MHz in the recovery run. The first run used the former latch and stayed at 816 MHz after enrollment. Current INA3221 instantaneous and average limits are 5064 mA at approximately 4.92 V, matching the documented 25W Super limit."
 }

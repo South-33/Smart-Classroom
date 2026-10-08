@@ -66,19 +66,21 @@ any optimization branch. Loaded 30 FPS and per-track acquisition remain open.
    run with the same scene, models, sampling and clients. GPU, CPU and memory
    changed together; do not attribute their combined gain to GPU alone. Report
    actual processed FPS, model stages, clock fallback, recording and enrollment.
-2. Review the unmerged optimization branch
-   `perf/pipeline-plumbing-second-pass-20261008` at `a172271` against current main.
-   It contains exposure, coordinate, identity-loop, face-diagnostic and recording
-   lease changes. Laptop speedups and 614 passing production tests are not device
-   evidence. The merge has conflicts in recognition code, its overlap tests and
-   the pipeline doc. Preserve main's unknown-track-only recognition. Check whether
-   locked-track overlap work now has any consumer before merging faster versions
-   of it. Remove obsolete work instead of optimizing it.
-3. Measure useful candidate changes on the Jetson with identical inputs and the
-   full scenario. Retain exact pixels, geometry, identity state and recording
-   ownership. Accept measured useful changes; reject extra machinery or regressions.
-   Keep tests for real behavior and failures; combine duplicate assertions and
-   remove tests for retired behavior. Do not add a test for every helper or setting.
+2. The `a172271` optimization branch is reviewed, qualified on Jetson and
+   merged into main at `4a24e7d`. Exact isolated CPU costs improved exposure,
+   box conversion and crop diagnostics. The full candidate completed all work
+   at 26.04/17.12/9.25 FPS in normal/busy/overload, with zero recording drops.
+   Clock histories differ from the reference; gains cannot be assigned to source
+   alone. Unused locked-track overlap work and duplicate tests were removed.
+   Early recording lease release was already on main. See the branch review receipt.
+3. Find the clock balance using the unchanged candidate workload. Git shows
+   the last pre-update service selected 1497.6 MHz CPU; 1728 MHz in the handoff
+   was a historic qualified maximum. Compare both and, if useful, 1574.4 MHz.
+   `clock-cpu1498-20261008` is running with a temporary service override. Remove
+   `smartcampus-engine.service.d/90-clock-sweep.conf` after the sweep and select
+   the measured setting through the existing service installer. Do not raise
+   power limits to hide OC3. Normal clocks should remain fast; burst fallback
+   should recover after a stable interval.
 4. Evaluate `perf/camera-capture-cpu-screen-20261008` at `6ba8532` separately.
    It reads directly into a free camera ring slot. Its 8–9% laptop result is not
    Jetson proof. Check the real OpenCV backend, unsupported-call fallback, flipped

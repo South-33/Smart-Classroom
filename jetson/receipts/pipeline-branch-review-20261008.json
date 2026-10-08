@@ -1,0 +1,206 @@
+{
+  "scope": "Interleaved isolated Jetson CPU calls; not an end-to-end FPS claim",
+  "opencv": "4.8.0",
+  "numpy": "1.26.4",
+  "inside_meter": {
+    "exact_outputs": 4,
+    "before_cpu_ms": 0.73239865,
+    "after_cpu_ms": 0.5147809,
+    "samples_cpu_ms": [
+      [
+        0.7571332,
+        0.7448289,
+        0.7373279,
+        0.7322952,
+        0.7214901,
+        0.7325021,
+        0.7320787,
+        0.7228502
+      ],
+      [
+        0.5250431,
+        0.5306549,
+        0.5192042,
+        0.5173405,
+        0.5089064,
+        0.5114642,
+        0.5100785,
+        0.5122213
+      ]
+    ]
+  },
+  "outside_meter": {
+    "exact_outputs": 4,
+    "before_cpu_ms": 0.6914734,
+    "after_cpu_ms": 0.4838938,
+    "samples_cpu_ms": [
+      [
+        0.7114588,
+        0.6983972,
+        0.6930097,
+        0.6906357,
+        0.6923111,
+        0.6874095,
+        0.6876593,
+        0.6889471
+      ],
+      [
+        0.4850575,
+        0.4839714,
+        0.4893868,
+        0.4838162,
+        0.485633,
+        0.4812545,
+        0.4818466,
+        0.4818797
+      ]
+    ]
+  },
+  "singleton_quantile": {
+    "exact_outputs": 30,
+    "before_cpu_ms": 0.1379418,
+    "after_cpu_ms": 0.00116142,
+    "samples_cpu_ms": [
+      [
+        0.13848110666666666,
+        0.13787902666666665,
+        0.13828150666666666,
+        0.13813876,
+        0.13779964,
+        0.13800457333333332,
+        0.13716152,
+        0.137152
+      ],
+      [
+        0.0012164933333333333,
+        0.0011528,
+        0.0011666666666666668,
+        0.0011490666666666668,
+        0.0011598533333333333,
+        0.0011541466666666667,
+        0.00117184,
+        0.0011629866666666667
+      ]
+    ]
+  },
+  "coordinates": {
+    "exact_outputs": 100,
+    "before_cpu_ms": 0.0055439888,
+    "after_cpu_ms": 0.004110513600000001,
+    "samples_cpu_ms": [
+      [
+        0.0055768672,
+        0.0055435552,
+        0.0055411328,
+        0.0055435392,
+        0.005540544,
+        0.0055469696,
+        0.0055524032,
+        0.0055444224
+      ],
+      [
+        0.0041201664,
+        0.0040960576,
+        0.00410776,
+        0.0041119936,
+        0.0041089888,
+        0.0041091264,
+        0.0041119008,
+        0.0041132512
+      ]
+    ]
+  },
+  "diagnostics_112": {
+    "exact_outputs": 30,
+    "before_cpu_ms": 0.5869928533333333,
+    "after_cpu_ms": 0.21637613333333333,
+    "samples_cpu_ms": [
+      [
+        0.5925984,
+        0.5940674666666667,
+        0.5913789866666667,
+        0.5818098666666667,
+        0.5893621866666666,
+        0.5834930133333334,
+        0.58462352,
+        0.5814977066666667
+      ],
+      [
+        0.2188328,
+        0.21788346666666666,
+        0.21707034666666666,
+        0.21537450666666666,
+        0.21665397333333333,
+        0.21583104,
+        0.21609829333333333,
+        0.21527445333333334
+      ]
+    ]
+  },
+  "diagnostics_192": {
+    "exact_outputs": 30,
+    "before_cpu_ms": 0.97582832,
+    "after_cpu_ms": 0.36017672,
+    "samples_cpu_ms": [
+      [
+        0.9747328533333334,
+        0.9798536533333333,
+        0.9775581333333333,
+        0.97892512,
+        0.97580256,
+        0.97555664,
+        0.9746018133333333,
+        0.97585408
+      ],
+      [
+        0.3603793066666667,
+        0.3593083733333333,
+        0.36024288,
+        0.3598876266666667,
+        0.36116602666666664,
+        0.35978912,
+        0.36011056,
+        0.3615608533333333
+      ]
+    ]
+  },
+  "branch": "perf/pipeline-plumbing-second-pass-20261008 at a172271",
+  "decisions": {
+    "accepted": "Exact exposure sampling, one room sample, singleton quantiles, bounded weight cache, cached source-box geometry, shared diagnostics and one identity-state pass",
+    "removed": "Locked-track body-overlap calculation and tests; locked tracks no longer request face verification",
+    "already_on_main": "Early recording lease release",
+    "tests": "Combined helper-level diagnostics into public metric equivalence; removed duplicate cache-setting and grid-index checks."
+  },
+  "full_workload": {
+    "run": "jetson/benchmark/output/pipeline-branch-review-20261008",
+    "coverage_complete": true,
+    "services_restored": true,
+    "enrollment_requested": 168,
+    "enrollment_completed": 168,
+    "recording_written_pairs": 1152,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "sha256_verified_files": 65,
+    "processed_fps": {
+      "normal": {
+        "A": 26.037542662116042,
+        "B": 26.037542662116042
+      },
+      "busy": {
+        "A": 17.116363636363637,
+        "B": 17.116363636363637
+      },
+      "overload": {
+        "A": 9.25,
+        "B": 9.269642857142857
+      }
+    },
+    "limits": "Same requested scenario, but OC3 caused different clock histories from the reference. Do not attribute the FPS difference solely to these code changes. Synthetic coverage does not prove real-scene identity accuracy or loaded 30 FPS."
+  },
+  "validation": {
+    "production_tests_passed": 604,
+    "production_tests_skipped": 1,
+    "benchmark_tests_passed": 22,
+    "changed_geometry_and_exposure_tests": "Exact complete outputs and a real decimal-midpoint image, not tests for each helper or cache setting"
+  }
+}

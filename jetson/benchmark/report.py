@@ -106,6 +106,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     for index, definition in enumerate(scenario["phases"]):
         name = definition["name"]
         phase = by_phase[name]
+        clock_samples = [row for row in (status_samples or resources) if row["phase"] == name]
+        gpu_steps = sorted({row.get("clocks", {}).get("gpu_clock_hz") for row in clock_samples
+                            if row.get("clocks", {}).get("gpu_clock_hz") is not None})
+        oc3 = [row["thermal"]["oc3_count"] for row in clock_samples
+               if row.get("thermal", {}).get("oc3_count") is not None]
         duration = scenario.get("phase_seconds",0)
         started = result.get("measurement_start_wall_ns")
         if started is not None and duration > 0:
@@ -209,6 +214,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
             "gpu_percent":stats(row["gpu_percent"] for row in phase),
+            "gpu_clock_steps_hz":gpu_steps,
+            "oc3_counter": {"first":oc3[0], "last":oc3[-1]} if oc3 else None,
             "board_power_w":stats(row.get("power",{}).get("board_power_w") for row in phase),
             "memory_used_mib":stats(row["memory"]["memory_used_bytes"]/1024**2 for row in phase),
             "processed_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("processed",{}).get("current_2s") for row in phase) for slot in ("A","B")},
@@ -412,6 +419,10 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         reasons.append("Measurement scope differs")
     differences = {}
     for name in left["phases"].keys() & right["phases"].keys():
+        before = left["phases"][name]["gpu_clock_steps_hz"]
+        after = right["phases"][name]["gpu_clock_steps_hz"]
+        if before != after:
+            changes.setdefault("observed_gpu_clocks", {})[name] = {"reference":before, "candidate":after}
         differences[name] = {}
         for field in ("cpu_percent","gpu_percent","memory_used_mib","board_power_w"):
             a,b = left["phases"][name][field]["mean"],right["phases"][name][field]["mean"]
@@ -421,4 +432,6 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             a,b = left["phases"][name]["processed_fps"][slot]["mean"],right["phases"][name]["processed_fps"][slot]["mean"]
             differences[name]["processed_fps"][slot] = None if a is None or b is None else b-a
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
+            "clock_note":"Observed GPU clocks differ; do not assign the FPS difference solely to code changes"
+                if "observed_gpu_clocks" in changes else None,
             "changed_inputs":changes,"candidate_minus_reference":differences}

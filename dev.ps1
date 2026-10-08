@@ -211,19 +211,20 @@ function Invoke-PythonTests {
             if ($item.Extension -eq ".py") { $specificPythonTargets.Add($item.FullName) }
             continue
         }
-        Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Filter "*.py" -ErrorAction Stop |
-            Where-Object {
-                $_.FullName -notlike "*\__pycache__\*" -and
-                $_.FullName -notlike "*\node_modules\*"
-            } |
-            ForEach-Object { $specificPythonTargets.Add($_.FullName) }
+        & git ls-files --cached --others --exclude-standard -- $item.FullName |
+            Where-Object { $_ -like '*.py' -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+            ForEach-Object { $specificPythonTargets.Add((Join-Path $repoRoot $_)) }
+        if ($LASTEXITCODE -ne 0) { throw "Targeted Python source discovery failed" }
     }
     $specificPythonTargets = @($specificPythonTargets | Sort-Object -Unique)
     if ($specificPythonTargets.Count -gt 0) {
         # A targeted pytest run should stay targeted. Full repository pyflakes
         # remains part of unscoped `test` and `verify`, while focused iterations
         # check the files they named instead of paying the whole-repo scan cost.
-        Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $specificPythonTargets) "Targeted Python static checks failed"
+        for ($offset = 0; $offset -lt $specificPythonTargets.Count; $offset += 100) {
+            $end = [Math]::Min($offset + 99, $specificPythonTargets.Count - 1)
+            Invoke-NativeChecked $venvPython (@("-m", "pyflakes") + $specificPythonTargets[$offset..$end]) "Targeted Python static checks failed"
+        }
     }
     else {
         # Walking all of ui also walks node_modules/build trees. Check owned
