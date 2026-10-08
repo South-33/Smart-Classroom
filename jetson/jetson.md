@@ -178,6 +178,11 @@ this flash, so production uses only clocks advertised by the active BSP/nvpmodel
 The old Super-only 816/918/1020 MHz GPU assumptions are not production settings.
 Restoring the higher Super table requires a planned NVIDIA Super configuration
 reflash/reimage; do not emulate it with config-file or sysfs hacks.
+An October 8 read-only `nvpmodel -q` check confirmed that this installation is
+in **15W** mode; `/etc/nvpmodel.conf` offers only 15W and 7W. There is no
+supported higher mode to select on this flash. A reflash needs physical access
+and a data-safe maintenance plan; its performance is unproved until a complete
+unchanged benchmark passes afterward.
 
 For hardware-specific checks:
 
