@@ -69,6 +69,15 @@ Compact output does not guarantee correct detection. Overlap filtering can remov
 - **Other attempts:** customized SFSORT reproduced a raw-ID swap during a symmetric crossing. Always-on body ReID reduced the excess-ID proxy from 9 to 7 and high-overlap duplicate frames from 105 to 85, with little coverage change. Its Jetson encoder cost was about 7/10.5/16.8/30.8 ms for 1/2/4/8 people. That evidence did not justify its continuous cost. Relaxed lost-track rebind remains off.
 - **Next:** use labeled failures before adding an appearance model. A bounded trial during ambiguous association would be more useful than enabling it for every frame.
 
+The recognition face-safety precheck compares overlapping person boxes, but its
+result is only needed for **already-confirmed** identities. Its laptop-screened
+path skips that check when no track is confirmed and uses NumPy pairwise box
+geometry for eight or more people. For 30 integer source-pixel boxes, the
+isolated laptop median dropped from 0.443 to 0.037 ms; randomized overlap sets
+and small-group behavior match the original scalar path. This is not a Jetson
+throughput result. Source pixels, tracker decisions and identity thresholds do
+not change.
+
 Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `production/tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 
 A confirmed name follows its physical track ID, including short lost states. Missing faces or turning away do not clear it. A real ID swap can carry a name to the wrong person; later face evidence may correct it, but that evidence may never appear. Recognition retention does not prove tracking accuracy.
@@ -208,6 +217,18 @@ Dashboard and benchmark elapsed times include waiting. They are not pure CUDA ke
 Use CUDA events or NVIDIA profilers for a kernel-only question. Do not add device-wide synchronization just to make a dashboard number look cleaner. Resource probes, JSON construction and percentiles stay outside the inference loop; slow memory, power, clock and temperature probes are cached.
 
 The [current primary CPU diagnostic](../jetson/receipts/benchmark-primary-limit-20261008.json) points to CPU-heavy tracker and pose-face work under dense synthetic demand. In the complete unchanged workload, tracking plus pose alone averages 66.38 ms per two-camera batch in overload, against 33.3 ms per batch for 30 FPS per camera. Its separate short CPU profile does not complete enrollment and is not a throughput comparison. Do not trade away source geometry, tracker continuity, enrollment, recording or client delivery for a faster synthetic rate; a major processing-path change needs an exact-output check and a complete device run.
+
+The complete October 8 device reference also separates the remaining plumbing:
+median status-window **batch exposure** was about 2.9/6.1/17.0 ms per pair
+in normal/busy/overload, versus roughly 0.09 ms for preview submission and
+0.08 ms for recording submission. Asynchronous preview overlays and recording
+resize/IPC do not belong in that synchronous submit cost, but recording can
+retain native camera leases. Physical camera delivery stayed near 30 FPS while
+prepared and processed rates collapsed under load. Improve tracking/recognition
+and exposure CPU first; measure lease duration and reader-to-YOLO timing before
+any further ring design. The benchmark also injects synthetic scenes after
+real capture: its `scene_input` stage is benchmark work, not an independent
+production decoding cost. Never sum concurrent model stage walls as a batch.
 
 ## Validation rules
 
