@@ -234,6 +234,8 @@ Benchmark `coverage_complete` means that its declared phases, viewers, actual mo
 
 The command-line summary also prints `loaded_30fps_met` and `acceptance_complete`. These are **acceptance results**, separate from `coverage_complete` (which confirms the historical scenario ran). A prior 30-second overload test counted 7,920 usable crop opportunities but only 50 PAD and 71 AdaFace items: the difference does not prove skipped identity checks without distinct unknown-track IDs, queue ages and lock events. Do not claim a hardware capacity deficit by multiplying all crop opportunities by 30 FPS. Recognition throughput should be tested on first-time unknown tracks after the core camera pipeline has been optimized.
 
+The unchanged `unknown-only-identity-20261008` device run qualified the removal of locked-track periodic embeddings: 96/96 enrollments, 1,012 pairs, no recording drops or failures, and all 65 collected files verified. Measured FPS did not meaningfully change. Future measurements should report *new unknown tracks, time-to-first-PAD, time-to-first-identity, and locked-track retention*, not a PAD/face-ID call for every face crop.
+
 Reports inspect every saved recording manifest for failed or unfinished sessions, including the final short file. Older report results can miss a shutdown encoder error even with zero process exits and zero dropped pairs. Rebuild their reports from the retained manifests before making a complete-recording claim; raw evidence remains unchanged.
 
 Reports distinguish physical camera delivery, unique source images, prepared frames and processed frames. Missing source-rate telemetry stays unknown. A slow prepared-frame counter does not establish a slow physical camera.
