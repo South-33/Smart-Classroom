@@ -1,0 +1,146 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Clean fixed-workload reference after owner cleanup and recorder shutdown repair.",
+  "decision": "Use this complete saved run as the next primary-throughput comparison reference. Keep the selected settings. No throughput gain or loaded 30-FPS success is claimed.",
+  "run": "jetson/benchmark/output/cleanup-final-reference",
+  "scenario_sha256": "c0d5ef826f16c4dd87d5646a9da3895a70e3d57f2693c29053bbbc170307b668",
+  "source_digest_sha256": "38a58f5088ed4c979ecd046f7d8a122902512ce6acab0b4c784cf1f2de41db7b",
+  "artifacts_digest_sha256": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+  "coverage_complete": true,
+  "missing_work": [],
+  "services_restored": true,
+  "work": {
+    "enrollment_requested": 96,
+    "enrollment_completed": 96,
+    "trace_drops": 0,
+    "completed_runs": 1
+  },
+  "recording_written_pairs": 958,
+  "recording_dropped_pairs": 0,
+  "recording_failures": [],
+  "complete_recording_sessions": 8,
+  "phases": {
+    "quiet": {
+      "processed_fps": {
+        "A": 29.175767918088738,
+        "B": 29.18259385665529
+      },
+      "capture_fps": {
+        "A": 29.956416382252563,
+        "B": 30.004470989761092
+      },
+      "written_fps": 2.0,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "normal": {
+      "processed_fps": {
+        "A": 17.64568345323741,
+        "B": 17.656474820143885
+      },
+      "capture_fps": {
+        "A": 29.95913669064748,
+        "B": 30.004460431654667
+      },
+      "written_fps": 2.0,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "enrollment_only": {
+      "processed_fps": {
+        "A": 29.058419243986254,
+        "B": 29.058419243986254
+      },
+      "capture_fps": {
+        "A": 29.957422680412375,
+        "B": 30.004501718213056
+      },
+      "written_fps": 2.0,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "enrollment": {
+      "processed_fps": {
+        "A": 17.534296028880867,
+        "B": 17.54332129963899
+      },
+      "capture_fps": {
+        "A": 29.956823104693143,
+        "B": 30.008628158844765
+      },
+      "written_fps": 2.0,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "busy": {
+      "processed_fps": {
+        "A": 11.195736434108527,
+        "B": 11.203488372093023
+      },
+      "capture_fps": {
+        "A": 29.919263565891473,
+        "B": 30.00143410852713
+      },
+      "written_fps": 10.2,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "overload": {
+      "processed_fps": {
+        "A": 6.087890625,
+        "B": 6.087890625
+      },
+      "capture_fps": {
+        "A": 29.922539062499997,
+        "B": 29.998046874999993
+      },
+      "written_fps": 5.7,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "recovery": {
+      "processed_fps": {
+        "A": 18.014084507042252,
+        "B": 18.02288732394366
+      },
+      "capture_fps": {
+        "A": 29.9593661971831,
+        "B": 30.01119718309859
+      },
+      "written_fps": 6.733333333333333,
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    }
+  },
+  "collection": {
+    "files": 64,
+    "sha256": "857baedc4711a1227e12fdc93194e4a83a4e6fe6fa31fd80c99349fb2fd4d060",
+    "released": true
+  },
+  "limits": [
+    "Source/model hashes and parsed settings are in the retained run; do not use current settings to fill old missing fields.",
+    "The benchmark scope and omissions are unchanged: synthetic demand and local appliance clients, not accuracy or external delivery.",
+    "Primary changes still need this same complete workload and actual completed work. Nested and overlapping stage costs cannot be added."
+  ]
+}
