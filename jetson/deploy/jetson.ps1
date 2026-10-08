@@ -192,30 +192,6 @@ function Invoke-LocalPassageReviewTool {
     return $output
 }
 
-function Assert-JetsonReviewClockHealthy {
-    $command = "timedatectl show -p Timezone --value; timedatectl show -p NTPSynchronized --value; timedatectl show -p NTP --value"
-    $lines = @(
-        Invoke-HelperDirect "jetson_exec.ps1" @{
-            Command = $command
-            NoCd = $true
-            NoVenv = $true
-            CaptureOutput = $true
-        } 6>$null
-    )
-    if ($LASTEXITCODE -ne 0 -or $lines.Count -lt 3) {
-        throw "Could not verify Jetson clock synchronization before Passage review."
-    }
-    $timezone = [string]$lines[-3]
-    $synchronized = [string]$lines[-2]
-    $ntp = [string]$lines[-1]
-    if ($timezone.Trim() -ne "Asia/Phnom_Penh") {
-        throw "Jetson timezone is '$($timezone.Trim())'; expected Asia/Phnom_Penh before Passage review."
-    }
-    if ($synchronized.Trim().ToLowerInvariant() -ne "yes" -or $ntp.Trim().ToLowerInvariant() -ne "yes") {
-        throw "Jetson wall clock is not NTP-synchronized; fix time sync before Passage review."
-    }
-}
-
 function Invoke-CurrentPassageReviewPlanner {
     param(
         [Parameter(Mandatory = $true)]
@@ -343,7 +319,7 @@ function Invoke-PassageVideoPrepare {
     [void]$videoArgs.Add("--output-dir")
     [void]$videoArgs.Add($remoteTransport)
     try {
-        Invoke-CurrentRemotePython "pipeline/passage/review/package.py" (@("prepare") + $videoArgs.ToArray())
+        Invoke-CurrentRemotePython "pipeline/passage/review/package.py" (@("prepare") + $videoArgs.ToArray()) -CaptureOutput
         Sync-JetsonVideoReviewPackage -RemoteRelative $remoteTransport -SessionId $sessionId
     }
     finally {
@@ -649,7 +625,6 @@ trap - EXIT
                 if ($sessionIndex + 1 -ge $reviewArgs.Count -or $reviewArgs.Count -ne 2) { throw "Usage: passage-review pull --session SESSION_ID" }
                 $sessionId = [string]$reviewArgs[$sessionIndex + 1]
                 if ($sessionId -notmatch '^\d{8}_\d{6}_[0-9A-Fa-f]{8}$') { throw "Unsafe session id." }
-                Assert-JetsonReviewClockHealthy
                 $owner = "remote-source-" + [guid]::NewGuid().ToString("N")
                 $localPackage = Join-Path (Join-Path (Join-Path $repoRoot.Path $passageVideoReviewsRelative) $sessionId) "package.json"
                 $needsClaim = -not (Test-Path -LiteralPath $localPackage -PathType Leaf)
@@ -700,7 +675,6 @@ trap - EXIT
             if ($reviewArgs.Count -ne $allowedCount) {
                 throw "Usage: .\dev.ps1 jetson passage-review pull --date YYYY-MM-DD [--count 6] [--watch]"
             }
-            Assert-JetsonReviewClockHealthy
             $prepared = [System.Collections.Generic.List[object]]::new()
             $done = $false
             $queueRoot = Join-Path $repoRoot.Path $passageVideoReviewsRelative
@@ -808,9 +782,8 @@ trap - EXIT
                     ) + $windowArgs) | Out-Null
                 }
                 else {
-                    & powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath `
-                        $prepareArgs = @("--session", $sessionId, "--selection-integrity", $selection, "--inspection-fps", [string]$inspectionFps) + $windowArgs
-                        Invoke-PassageVideoPrepare -Arguments $prepareArgs *> $null
+                    $prepareArgs = @("--session", $sessionId, "--selection-integrity", $selection, "--inspection-fps", [string]$inspectionFps) + $windowArgs
+                    Invoke-PassageVideoPrepare -Arguments $prepareArgs *> $null
                 }
             }
             catch {

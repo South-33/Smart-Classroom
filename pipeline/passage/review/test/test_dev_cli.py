@@ -83,8 +83,8 @@ def test_review_pull_reuses_a_full_buffer_without_starting_downloads(tmp_path):
     python = str(Path(sys.executable)).replace("'", "''")
     tool = str(root / "pipeline/passage/review/package.py").replace("'", "''")
     checkout = _review_checkout(tmp_path, rf'''
-function Assert-JetsonReviewClockHealthy {{}}
 function powershell {{ throw 'UNEXPECTED_DOWNLOAD' }}
+function Invoke-HelperDirect {{ throw 'UNEXPECTED_SSH' }}
 function Invoke-LocalPassageVideoCache {{
     param([string[]]$Arguments)
     & '{python}' '{tool}' @Arguments
@@ -127,3 +127,35 @@ function Invoke-LocalPassageVideoCache {{
         cwd=checkout, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["clips"][0]["bounds"] == {"start_frame": 5, "end_frame": 6}
+
+
+@pytest.mark.parametrize("source_bytes,location", [(1024, "laptop"), (64 * 1024 * 1024, "device")])
+def test_review_next_prepares_small_and_large_sources_as_one_packet(tmp_path, source_bytes, location):
+    session_id = "20260925_102213_abcd1234"
+    plan = json.dumps({"next_action": {"action": "review", "session": session_id,
+        "selection_integrity": "candidate_blind_navigation", "source_bytes": source_bytes,
+        "timing_integrity": True, "boundary_context_required": False, "neighbor_sessions": []}})
+    checkout = _review_checkout(tmp_path, rf'''
+function powershell {{ throw 'UNEXPECTED_CHILD_PROCESS' }}
+function Invoke-CurrentPassageReviewPlanner {{ return '{plan}' }}
+function Sync-JetsonReviewSource {{ return 'source' }}
+function Invoke-LocalPassageVideoCache {{ $script:preparedLocation = 'laptop' }}
+function Invoke-PassageVideoPrepare {{ $script:preparedLocation = 'device' }}
+function Get-PassageReviewItem {{
+    return [pscustomobject]@{{ session_id = '{session_id}'; prepared_location = $script:preparedLocation }}
+}}
+''')
+    labels = checkout / "pipeline/passage/review/labels"
+    labels.mkdir(parents=True)
+    (labels / "passage_current_real_benchmark.json").write_text('{"sessions":[]}')
+    package = checkout / "pipeline/passage/review/output/video_reviews" / session_id
+    package.mkdir(parents=True)
+    (package / "package.json").write_text('{"review_contract":{"boundary_context_required":true}}')
+    result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command",
+        "& ./dev.ps1 jetson passage-review next --date 2026-09-25"],
+        cwd=checkout, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    item = json.loads(result.stdout)
+    assert item["session_id"] == session_id
+    assert item["prepared_location"] == location
+    assert item["done"] is False

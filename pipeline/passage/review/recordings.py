@@ -4259,8 +4259,26 @@ def _review_draft(
     )
     if path.exists():
         prior = _json(path)
+        updated = False
         if prior.get("source_fingerprints") != list(fingerprints) or prior.get("session") != str(session.resolve()):
-            raise ValueError("review.json belongs to different source bytes; use another output directory")
+            # The recording owner may move. Preserve truth while requiring the
+            # same session and each camera's exact bytes before rebinding paths.
+            previous = prior.get("source_fingerprints") or []
+            same_source = (
+                Path(str(prior.get("session") or "")).name == session.name
+                and len(previous) == len(fingerprints)
+                and all(
+                    Path(str(old.get("path") or "")).name == Path(str(new["path"])).name
+                    and old.get("bytes") == new["bytes"]
+                    and old.get("sha256") == new["sha256"]
+                    for old, new in zip(previous, fingerprints)
+                )
+            )
+            if not same_source:
+                raise ValueError("review.json belongs to different source bytes; use another output directory")
+            prior["session"] = str(session.resolve())
+            prior["source_fingerprints"] = list(fingerprints)
+            updated = True
         if explicit_selection:
             review_meta = prior.get("review") if isinstance(prior.get("review"), Mapping) else {}
             current_selection = str(review_meta.get("selection_integrity") or "").strip()
@@ -4279,7 +4297,9 @@ def _review_draft(
                 review_meta["candidate_output_opened_before_truth"] = candidate_opened
                 review_meta["selection_integrity"] = explicit_selection
                 prior["review"] = review_meta
-                _write(path, prior)
+                updated = True
+        if updated:
+            _write(path, prior)
         return str(path.resolve())
     _write(path, {
         "schema_version": 1, "session": str(session.resolve()), "source_fingerprints": list(fingerprints),
@@ -4323,16 +4343,21 @@ def init_review_state(
         if claim is None:
             raise ValueError(f"recording is already claimed by another reviewer: {session.name}")
     review_dir = review_root / session.name
-    review_dir.mkdir(parents=True, exist_ok=True)
-    existed = (review_dir / "review.json").is_file()
-    fingerprints = _packet_source_fingerprints(session, mode="blind")
-    review_path = Path(_review_draft(
-        review_dir,
-        session,
-        fingerprints,
-        mode="blind",
-        selection_integrity=selection_integrity,
-    ))
+    try:
+        review_dir.mkdir(parents=True, exist_ok=True)
+        existed = (review_dir / "review.json").is_file()
+        fingerprints = _packet_source_fingerprints(session, mode="blind")
+        review_path = Path(_review_draft(
+            review_dir,
+            session,
+            fingerprints,
+            mode="blind",
+            selection_integrity=selection_integrity,
+        ))
+    except Exception:
+        if claim is not None:
+            _release_review_claim(review_dir / "review.json")
+        raise
     return {
         "session_id": session.name,
         "review_path": str(review_path),

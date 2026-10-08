@@ -105,7 +105,47 @@
       "case": "crowd-occlusion-full-session",
       "missed_event": "entry-00000067-00002133",
       "finding": "Entry proposal confidence 0.577148 at evidence time 1104.152 ms; deferred at 1872.150 ms, expired at 4139.508 ms. A model proposal existed; settlement did not confirm it.",
-      "limit": "Do not classify visibility or the missing support mechanism without inspecting source pixels and history. The session has no footage before its start."
+      "limit": "Source startup, perception churn and the eight-person support cap can all affect this case. Uncapped settlement counts need matched crossing and negative evaluation before acceptance; neural input capacity and thresholds stay unchanged.",
+      "visual_check": {
+        "tool": "dev.ps1 jetson passage-review inspect --session 20260923_083353_8a514ddc --format image --inspection-fps 8",
+        "source_frames": [
+          0,
+          6,
+          13,
+          21,
+          30,
+          41,
+          51
+        ],
+        "finding": "The close person moves out of the outside view and appears near the inside camera. This is not evidence that the crossing was outside both camera views. Existing truth is retained; this diagnosis is not a new blind label."
+      },
+      "settlement_check": {
+        "policy": "capped_model_input",
+        "model_people_cap": 8,
+        "last_inside_arrival_ms": 573.374,
+        "proposal_destination_lower_bound_ms": 804.152,
+        "finding": "The retained support edges contain no inside arrival between the permitted lower bound and expiry. The support counter clips raw population at eight; additional visible people above that count cannot create an arrival edge."
+      },
+      "synthetic_reproduction": {
+        "timestamps_ms": [
+          0,
+          1000,
+          1100
+        ],
+        "inside_counts": [
+          8,
+          8,
+          9
+        ],
+        "outside_counts": [
+          1,
+          0,
+          0
+        ],
+        "evidence_timestamp_ms": 1050,
+        "decision_timestamp_ms": 1900,
+        "result": "Source departure is retained at 1000 ms. Destination has only its initial arrival at zero; cross-camera support returns None."
+      }
     },
     {
       "case": "ordinary-crossing-candidates-full-session",

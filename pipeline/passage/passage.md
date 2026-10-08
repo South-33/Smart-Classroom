@@ -77,9 +77,11 @@ The [full-session pixel check](../../jetson/receipts/video-full-context-20261009
 replayed 1,943 pairs from three labeled sessions on the Jetson: five matched
 crossings, three misses and five unreviewed predictions. Counts match historical
 observation replay on those sessions, but event times and one missed-event ID
-differ. One miss formed a proposal that expired; another stayed below the model
-threshold; overlapping truth intervals need timing and person review. These
-encoded 960x540/15 FPS recordings do not establish native-camera accuracy.
+differ. One miss formed a proposal that expired; its destination support count
+caps at eight and hides further arrivals. An eight-to-nine synthetic case
+reproduces this limit; changing settlement still needs matched negative checks.
+Another miss stayed below the model threshold; overlapping truth intervals need
+timing and person review. These encoded 960x540/15 FPS recordings do not establish native-camera accuracy.
 
 ### Inputs and current direction
 
@@ -201,6 +203,12 @@ For a review/labeling request, follow this loop. Inventory and completion come f
 4. Finish one day at a time, commit/push completed labels to `main`, and report coverage. Continue only within the requested scope; stop the background pull when finished.
 
 One package owns each review's source frames, media and saved labels. Pull and inspect return the same instructions for video and images; they are views of one task. The video packet includes the image command, and image pages include the video path. Pull joins retained windows in one encode. `inspect --session ID --format image` returns chronological paired frames, 12 per page; open them in order and follow the returned next-page command. Switching views does not create another label set or require another download.
+
+Review timing comes from the recording's saved timestamps and frame bounds.
+The device's current timezone or NTP state cannot validate old footage and does
+not block its review. Source binding and timing checks still apply when saving.
+An owner move can update review paths only after the session ID, camera filenames,
+sizes and SHA-256 hashes match. Saved findings and review provenance stay intact.
 
 Use `refine --session ID --start S --end E --inspection-fps 8` to replay an unclear section. S/E are player seconds in the chosen media; `--media` selects another clip/refinement. Video and image inspection accept density `1|4|8`, excerpts and normalized `--crop X Y WIDTH HEIGHT` zoom. Four source frames/sec is the default for a 1 FPS video consumer, not a measured accuracy optimum; slowdown cannot recover missing source frames. Run `passage-review --help` for command options.
 

@@ -801,6 +801,26 @@ def test_init_review_state_creates_only_authoritative_review_json(tmp_path: Path
     release_review_claims_by_owner(review_root, owner="source-review")
     assert not (session / REVIEW_LEASE_MARKER).exists()
 
+    label_review(Path(result["review_path"]), truth="entry", start_seconds=0.2, end_seconds=0.4)
+    before = json.loads(Path(result["review_path"]).read_text(encoding="utf-8"))
+    moved = tmp_path / "new owner" / session.name
+    moved.parent.mkdir()
+    session.rename(moved)
+    resumed = init_review_state(moved, review_root=review_root)
+    after = json.loads(Path(resumed["review_path"]).read_text(encoding="utf-8"))
+    assert resumed["resumed"] is True
+    assert after["session"] == str(moved.resolve())
+    assert after["source_fingerprints"][0]["path"] == str((moved / "camera_a.mp4").resolve())
+    assert after["findings"] == before["findings"]
+    assert after["review"] == before["review"]
+
+    _write_video(moved / "camera_a.mp4", fps=10.0, frames=20, offset=80)
+    with pytest.raises(ValueError, match="different source bytes"):
+        init_review_state(moved, review_root=review_root, claim_owner="failed-review")
+    assert json.loads(Path(resumed["review_path"]).read_text(encoding="utf-8")) == after
+    assert not (moved / REVIEW_LEASE_MARKER).exists()
+    assert not (review_root / ".claims" / moved.name).exists()
+
 
 def test_wire_passage_benchmark_truth_derives_aggregate_eligibility(tmp_path: Path) -> None:
     session = tmp_path / "20261001_120000_abcdef12"

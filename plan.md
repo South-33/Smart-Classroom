@@ -14,8 +14,11 @@ trials without new evidence. Preserve the unrelated
 
 For Passage, inspect the three known misses from the full-session pixel check:
 proposal expiry, a below-threshold score, and overlapping event timing. Use the
-existing review tools and pair logs. Reproduce a confirmed mechanism synthetically
-before changing the model or settlement rules; do not lower thresholds by guess.
+existing review tools and pair logs. The crowd check found an eight-person support
+cap that hides an eight-to-nine arrival; a synthetic case reproduces it. Evaluate
+uncapped settlement counts on matched crossings and negatives before accepting a
+change. Keep neural inputs and thresholds unchanged. Reproduce other confirmed
+mechanisms synthetically before model work; do not lower thresholds by guess.
 Named identity truth and useful room lighting still require field evidence.
 
 ## Worker needs; simple provision
