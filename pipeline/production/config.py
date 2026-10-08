@@ -90,7 +90,6 @@ class FaceConfig:
     match_threshold: float = 0.62
     match_margin: float = 0.08
     min_track_face_hits: int = 3
-    locked_face_recheck_interval: int = 180
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -393,12 +392,6 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         min_track_face_hits=int(
             payload.get("min_track_face_hits", default.min_track_face_hits)
         ),
-        locked_face_recheck_interval=int(
-            payload.get(
-                "locked_face_recheck_interval",
-                default.locked_face_recheck_interval,
-            )
-        ),
         enrollment_pose=pose,
     )
 
@@ -605,8 +598,6 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face thresholds must satisfy 0 <= hold <= match <= 1")
     if face.match_margin < 0.0 or face.min_track_face_hits < 1:
         raise ValueError("face match policy is invalid")
-    if face.locked_face_recheck_interval < 1:
-        raise ValueError("face.locked_face_recheck_interval must be >= 1")
     pose = face.enrollment_pose
     if pose.pose_stability_frames < 1 or min(
         pose.frontal_yaw_max_deg,

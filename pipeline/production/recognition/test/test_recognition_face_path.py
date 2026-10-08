@@ -260,15 +260,45 @@ def test_each_face_crop_gets_pad_even_after_spoof_or_live_verdict() -> None:
     assert pipeline.states[7].pad_checks == 3
 
 
-def test_known_identity_recheck_still_requires_pad() -> None:
+def test_known_identity_discards_unused_pending_pad_crop() -> None:
     pipeline = _anti_spoof_pipeline()
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
     state = pipeline.states[7]
     state.locked_label = "Alice"
     state.pad_status = "live"
-    assert pipeline.pop_pending_anti_spoof_candidate() is not None
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
     assert pipeline.approved_face_count() == 0
+
+
+def test_successful_identity_lock_clears_future_pad_and_identity_work() -> None:
+    pipeline = _anti_spoof_pipeline()
+    pipeline.config.face.min_track_face_hits = 1
+    pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
+        best_label="Alice", best_score=.91, second_label=None,
+        second_score=None, score_margin=None, accepted_label="Alice",
+        is_known=True, status="accepted",
+    ))
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.)
+    first = pipeline.pop_pending_anti_spoof_candidate()
+    assert first is not None
+    assert pipeline.resolve_anti_spoof(
+        first, AntiSpoofResult(live_score=.99, spoof_score=.005, predicted_class=1)
+    ) == "live"
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    # A fresher crop may already be waiting when this previous sample locks.
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.)
+    assert pipeline.pending_anti_spoof_count() == 1
+    pipeline.resolve_candidate(candidate, _observation())
+    assert pipeline.states[7].locked_label == "Alice"
+    assert pipeline.pending_face_count() == 0
+    for index in (3, 180, 361):
+        prepared = pipeline.prepare(frame, [_track()], frame_index=index, timestamp_ms=index*33.)
+        assert prepared.labels[7] == "Alice"
+        assert pipeline.pending_face_count() == 0
+    assert not pipeline.needs_face_acquisition(7)
 
 
 def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
@@ -540,11 +570,10 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
 
 
 
-def test_locked_identity_is_rechecked_at_low_rate_and_can_be_revoked() -> None:
+def test_locked_identity_does_not_trigger_repeated_face_id() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
-    config.face.locked_face_recheck_interval = 3
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
@@ -563,7 +592,7 @@ def test_locked_identity_is_rechecked_at_low_rate_and_can_be_revoked() -> None:
     state.scores_by_label["Known"] = [0.88, 0.9, 0.92]
     state.last_check_sequence = pipeline._sequence
 
-    for frame_index in (2, 3):
+    for frame_index in (2, 3, 4, 180, 360):
         prepared = pipeline.prepare(
             frame,
             [_track()],
@@ -571,41 +600,15 @@ def test_locked_identity_is_rechecked_at_low_rate_and_can_be_revoked() -> None:
             timestamp_ms=frame_index * 33.0,
         )
         assert prepared.candidates == []
-
-    due = pipeline.prepare(
-        frame,
-        [_track()],
-        frame_index=4,
-        timestamp_ms=132.0,
-    )
-    assert len(due.candidates) == 1
-
-    pipeline._matcher = SimpleNamespace(
-        match=lambda *_args: MatchResult(
-            best_label="Other",
-            best_score=0.85,
-            second_label="Known",
-            second_score=0.1,
-            score_margin=0.75,
-            accepted_label="Other",
-            is_known=True,
-            status="accepted",
-        )
-    )
-    pipeline.resolve(due, [_observation()])
-
-    state = pipeline.states[7]
-    assert state.locked_label is None
-    assert state.last_check_sequence == -1
-    assert state.decision_status == "unknown"
-    assert "contradicted by Other" in state.decision_reason
+    assert state.locked_label == "Known"
+    assert state.decision_status == "accepted"
+    assert state.face_checks == 0
 
 
-def test_pose_mode_harvests_locked_identity_when_recheck_is_due() -> None:
+def test_pose_mode_never_harvests_a_confirmed_track_again() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
     config = default_app_config()
-    config.face.locked_face_recheck_interval = 2
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
@@ -622,11 +625,10 @@ def test_pose_mode_harvests_locked_identity_when_recheck_is_due() -> None:
     pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0)
     assert pipeline.pending_face_count() == 0
 
-    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=99.0)
-    assert pipeline.pending_face_count() == 1
-    candidate = pipeline.pop_pending_candidate()
-    assert candidate is not None
-    assert candidate.track.track_id == 7
+    for frame_index in (3, 180, 360):
+        pipeline.prepare(frame, [_track()], frame_index=frame_index, timestamp_ms=frame_index*33.0)
+        assert pipeline.pending_face_count() == 0
+    assert not pipeline.needs_face_acquisition(7)
 
 
 def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:

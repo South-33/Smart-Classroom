@@ -16,7 +16,7 @@ Inside and outside cameras
   -> one prepared camera tensor
   -> person detection
   -> tracking on CPU + same-frame pose on GPU
-  -> face crops -> PAD -> identity
+  -> identify unknown tracks: face eligibility -> PAD -> AdaFace
   -> Passage, presence and attendance
   -> preview, recording and status
 ```
@@ -108,11 +108,11 @@ Enrollment permits its profile capture sweep and uses validated browser MediaPip
 
 ## PAD and identity
 
-- **Current:** MiniFASNetV2 PAD checks each selected crop before AdaFace identity matching, including known-name rechecks. Strong spoof evidence blocks that crop only. Inconclusive results permit matching; unavailable pixels wait for another crop. Threshold, runner-up separation and repeated strong matches confirm identity.
-- **Why:** each decision must refer to its own source crop. A prior live result does not clear every future crop. Known tracks use sparse rechecks; unknown tracks keep trying new usable crops.
+- **Current:** MiniFASNetV2 PAD checks selected crops from **unidentified tracks** before AdaFace identity matching. Strong spoof evidence blocks that crop only. Inconclusive results permit matching; unavailable pixels wait for another crop. Threshold, runner-up separation and repeated strong matches confirm identity. Once confirmed, the name stays with its TrackTrack ID until TrackTrack retires that track; there is no periodic locked-track face ID.
+- **Why:** each new identity decision refers to its own source crop. Repeatedly recognizing an already-locked track wastes GPU time needed by unknown people. A new track ID needs its own checks; old identity is never copied solely by spatial proximity.
 - **Measured cost:** [AdaFace batch measurements](../jetson/receipts/adaface-batching-20261007.json) compare one to four faces at 612 MHz. Startup measures the device budget. [Attendance and recognition evidence](../jetson/receipts/attendance-recognition-20261005.json) records historical pixel sampling and its accuracy limits. PAD accuracy still needs labeled truth.
 - **Other attempts:** PAD shadow routes and separate calibration/cache helpers are retired. Fixed time allowances cannot replace measured device costs.
-- **Next:** use the full workload to check completed recognition work and queue age, including after a timing spike.
+- **Next:** finish throughput work for fixed-size batched YOLO/pose, CPU tracker matching and per-person face eligibility first. Then size the opportunistic PAD/AdaFace batches and measure time-to-first-identity per unknown track, with no duplicate identity work after confirmation.
 
 Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. The AdaFace owner sets the measured four-crop Jetson limit. PAD and live identity can try one item after 0.5 seconds without service if no camera frame is waiting. This can exceed the predicted next deadline; it prevents a timing spike from permanently blocking a crop. Queued camera frames still win.
 

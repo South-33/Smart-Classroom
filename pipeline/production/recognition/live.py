@@ -438,13 +438,10 @@ class RecognitionPipeline:
 
 
     def _should_check(self, state: IdentityEvidence) -> bool:
-        if state.locked_label is None:
-            return True
-        interval = max(1, int(self.config.face.locked_face_recheck_interval))
-        return (
-            state.last_check_sequence < 0
-            or self._sequence - state.last_check_sequence >= interval
-        )
+        # TrackTrack owns continuity. A confirmed track carries its label
+        # until the tracker retires it; repeated embeddings would consume
+        # GPU budget that is better spent identifying unknown tracks.
+        return state.locked_label is None
 
     def _detect_face(
         self,
@@ -793,6 +790,8 @@ class RecognitionPipeline:
             state = pending.evidence
             crop = pending.anti_spoof_crop
             self._pending_faces.pop(track_id, None)
+            if state.locked_label is not None:
+                continue
             if crop is None:
                 state.last_face_rejection = "PAD crop unavailable"
                 continue
@@ -830,7 +829,7 @@ class RecognitionPipeline:
         else:
             state.pad_status = "ambiguous"
 
-        if state.pad_status != "spoof":
+        if state.pad_status != "spoof" and state.locked_label is None:
             self._store_best_face(
                 self._approved_faces,
                 candidate.track.track_id,
@@ -856,9 +855,10 @@ class RecognitionPipeline:
             if pending is None:
                 continue
             state = pending.evidence
+            if state.locked_label is not None:
+                pending_faces.pop(track_id, None)
+                continue
             if pending.detection is None and not self._should_check(state):
-                if state.locked_label is not None:
-                    pending_faces.pop(track_id, None)
                 continue
             self._last_attempted_track_id = track_id
             pending_faces.pop(track_id, None)
@@ -904,6 +904,8 @@ class RecognitionPipeline:
         observation: FaceObservation,
     ) -> None:
         state = candidate.evidence
+        if state.locked_label is not None:
+            return  # A queued result cannot relabel an already-confirmed track.
         match = self._matcher.match(
             observation.embedding,
             self.config.face.match_threshold,
@@ -938,7 +940,7 @@ class RecognitionPipeline:
 
     def _apply_match(self, track_id: int, state: IdentityEvidence, match: Any) -> bool:
         if state.locked_label is not None:
-            return self._apply_locked_match(track_id, state, match)
+            return True
         if match.best_label is None or match.best_score is None:
             state.decision_status = "unknown"
             state.decision_label = None
@@ -1025,73 +1027,9 @@ class RecognitionPipeline:
         state.decision_label = state.locked_label
         state.decision_score = state.locked_score
         state.decision_reason = "Accepted after repeated strong face matches"
-        return True
-
-    def _apply_locked_match(
-        self,
-        track_id: int,
-        state: IdentityEvidence,
-        match: Any,
-    ) -> bool:
-        """Verify an existing lock without letting one sample relabel a track."""
-        locked_label = state.locked_label
-        if locked_label is None:
-            raise RuntimeError("locked identity verification requires a lock")
-
-        strong_match = bool(
-            match.best_label is not None
-            and match.best_score is not None
-            and match.best_score >= self.config.face.match_threshold
-            and (
-                match.second_label is None
-                or match.score_margin is None
-                or match.score_margin >= self.config.face.match_margin
-            )
-        )
-        if strong_match and match.best_label == locked_label:
-            scores = state.scores_by_label.setdefault(locked_label, [])
-            scores.append(float(match.best_score))
-            if len(scores) > 8:
-                del scores[:-8]
-            state.locked_score = sum(scores) / len(scores)
-            if self.states.get(track_id) is state:
-                self._localize_hard_identity(
-                    label=locked_label,
-                    track_id=track_id,
-                    score=state.locked_score,
-                )
-            state.decision_status = "accepted"
-            state.decision_label = locked_label
-            state.decision_score = state.locked_score
-            state.decision_reason = "Locked identity reverified"
-            return True
-
-        if strong_match and match.best_label != locked_label:
-            contradicted_by = str(match.best_label)
-            self._unlocalize_hard_identity(
-                label=locked_label,
-                track_id=track_id,
-                score=state.locked_score,
-            )
-            state.locked_label = None
-            state.locked_score = None
-            state.scores_by_label.clear()
-            state.decision_status = "unknown"
-            state.decision_label = None
-            state.decision_score = None
-            state.decision_reason = (
-                f"Locked identity contradicted by {contradicted_by}; waiting for re-verification"
-            )
-            state.last_check_sequence = -1
-            return False
-
-        # No face, weak score, or a close runner-up is not evidence that the
-        # tracker changed bodies. Keep the lock and try again at the normal
-        # low-rate verification cadence.
-        state.decision_status = "accepted"
-        state.decision_label = locked_label
-        state.decision_score = state.locked_score
-        state.decision_reason = "Locked identity retained; periodic face recheck inconclusive"
+        # Pending snapshots from before the lock no longer need model time.
+        self._pending_faces.pop(track_id, None)
+        self._approved_faces.pop(track_id, None)
         return True
 
     def _snapshot(

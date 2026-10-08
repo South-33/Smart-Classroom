@@ -28,8 +28,7 @@
     "hold_threshold": 0.42,
     "match_threshold": 0.5,
     "match_margin": 0.06,
-    "min_track_face_hits": 3,
-    "locked_face_recheck_interval": 180
+    "min_track_face_hits": 3
   },
   "recognition": {
     "face_path_mode": "pose",

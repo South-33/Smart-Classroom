@@ -175,21 +175,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         )
         pad_items = timing.get("pad", {}).get("items", 0)
         identity_items = timing.get("face_id", {}).get("items", 0)
-        locked_recheck = (
-            result.get("settings", {}).get("face", {}).get("locked_face_recheck_interval")
-        )
-        # Diagnostic, not a replacement for full-workload coverage. In
-        # particular, unknown matches and pending latest-crop replacements
-        # must not be described as one PAD/ID check per usable source crop.
-        face_volume_sufficient = bool(
-            not definition["faces"] or (
-                locked_recheck == 1
-                and usable_crops is not None
-                and usable_crops > 0
-                and pad_items >= usable_crops
-                and identity_items >= usable_crops
-            )
-        )
+        # A usable crop is an identification *opportunity*, not a mandatory
+        # embedding. Locked tracks need no further face-ID calls; unidentified
+        # tracks can have several opportunities before a queued batch runs.
+        # We need track-scoped progress/lifecycle proof, not crop-count parity.
+        locked_recheck = result.get("settings", {}).get("face", {}).get("locked_face_recheck_interval")
         if definition["enrollment_images"]:
             checks["enrollment"] = any(
                 event["count"] == event.get("requested",definition["enrollment_images"])
@@ -205,9 +195,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "pad_items":pad_items,
                 "face_id_items":identity_items,
                 "locked_recheck_interval":locked_recheck,
-                "minimum_model_volume_met":face_volume_sufficient,
-                "every_usable_crop_verified":False,
-                "limits":"per-source crop-to-PAD-to-identity provenance is not recorded; phase totals cannot prove same-frame checks, and accepted crops may be suppressed or superseded",
+                "models_active":bool(not definition["faces"] or (pad_items and identity_items)),
+                "identity_progress_by_track_verified":False,
+                "limits":"PAD/face-ID apply to unknown tracks until lock, not every face crop. Counts cannot prove per-track acquisition progress or identity retention.",
             },
             "preview":preview,
             "client_failures":client_failures,
@@ -252,8 +242,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     restored = json.loads((root/"services.json").read_text()).get("restored")
     if not restored:
         missing.append("Pilot service restoration is unconfirmed")
-    no_skip_faces = bool(any(p["requested"]["faces"] for p in phases.values())) and all(
-        phase["face_fidelity"]["every_usable_crop_verified"]
+    acquisition_verified = bool(any(p["requested"]["faces"] for p in phases.values())) and all(
+        phase["face_fidelity"]["identity_progress_by_track_verified"]
         for phase in phases.values()
         if phase["requested"]["faces"]
     )
@@ -267,9 +257,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     summary = {"run":str(root.resolve()),"scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
         "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
         "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
-        "no_skip_face_work_verified":no_skip_faces,
+        "face_acquisition_verified":acquisition_verified,
         "loaded_30fps_met":loaded_fps_met,
-        "acceptance_complete":not missing and no_skip_faces and loaded_fps_met,
+        "acceptance_complete":not missing and acquisition_verified and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
