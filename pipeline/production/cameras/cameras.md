@@ -56,6 +56,34 @@ NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep 
 
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
+### Candidate: decode directly into the native shared-memory ring (laptop only)
+
+The current reader allocates/receives a BGR `capture.read()` array and copies its
+6.2 MB into a safe ring slot. A separate, **unqualified** branch instead
+reserves an unpublished, unleased slot before reading, passes that buffer to
+OpenCV `capture.read(image=slot)`, and skips the final copy only if OpenCV
+returns the exact same pointer and strides. It retains the original copy
+fallback for backends that ignore the destination, for reconnects, and for
+flipped cameras. Published and borrowed slots stay excluded; frame shape,
+pixel order, and timestamp rules stay unchanged.
+
+On a Ryzen 5 7640HS laptop with OpenCV 5.0.0, both 90-frame synthetic 1080p
+MJPEG clips decoded **exactly** to the same BGR pixels as ordinary `read()`.
+Three warmed file-backed rounds gave median read+ring-publish p50 **15.26 ->
+13.82 ms** with one worker and **15.31 -> 14.10 ms** with two workers;
+per-round elapsed time likewise fell **1373 -> 1250 ms** and **1394 ->
+1280 ms**, respectively. Windows process-CPU timing fluctuated enough that
+it cannot establish a CPU reduction. Pillow decode was slower than OpenCV;
+YUYV-to-BGR with a reused destination was faster in isolation, but the
+existing V4L2 reader already emits BGR. Both are screening observations only.
+
+**Do not deploy or merge this candidate on laptop evidence.** The Jetson
+GStreamer and V4L2 backends must verify destination reuse, native BGR pixel
+equality, read/process CPU, capture/read timing, frame freshness, ring pin
+integrity, reconnects, simultaneous capture, recording and loaded benchmark
+coverage before acceptance. `read_ms` includes the destination write in this
+trial, so compare total read+publish rather than `shared_publish_ms` alone.
+
 The inside stream has one cheap pre-model darkness gate in the parent capture worker.
 It runs immediately after the raw frame lease and before detector resize, samples a
 bounded grid, averages nearby pixels to suppress sensor speckle, and uses sparse p95
