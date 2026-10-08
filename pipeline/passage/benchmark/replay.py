@@ -1822,7 +1822,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "output" / "validation" / "production_replay.json",
+        default=ROOT / "pipeline" / "passage" / "benchmark" / "output" / "production_replay.json",
     )
     parser.add_argument(
         "--summary-only",

@@ -190,7 +190,7 @@ def exclusive_heavy_job(root: Path, *, action: str) -> Iterator[None]:
     if os.environ.get("SMARTCAMPUS_PASSAGE_ALLOW_CONCURRENT") == "1":
         yield
         return
-    lock_path = root / "output" / "passage" / ".heavy-job.lock"
+    lock_path = root / ".codex" / "passage-heavy-job.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"pid": os.getpid(), "action": str(action)}
     for _attempt in range(2):
