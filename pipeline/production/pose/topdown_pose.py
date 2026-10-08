@@ -180,11 +180,7 @@ class PoseEnricher:
         stream_indices: list[int] | None = None,
         *,
         detector_frames: list[np.ndarray] | None = None,
-        suppress_detections: bool = False,
-        saved_detections: list[list[list[float]]] | None = None,
     ) -> list[BatchedTrackResult]:
-        if suppress_detections or saved_detections is not None:
-            raise ValueError("benchmark detection overrides are unsupported by PoseEnricher")
         if not frames:
             return []
         if stream_indices is None:

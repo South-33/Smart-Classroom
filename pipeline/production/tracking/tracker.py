@@ -565,19 +565,9 @@ class BatchedPersonTracker:
         stream_indices: list[int] | None = None,
         *,
         detector_frames: list[np.ndarray] | None = None,
-        suppress_detections: bool = False,
-        saved_detections: list[list[list[float]]] | None = None,
         detections_ready_callback: Callable[[list[Any]], None] | None = None,
     ) -> list[BatchedTrackResult]:
-        """Run the canonical detector/tracker adapter on one batch.
-
-        ``suppress_detections`` is a benchmark-only dropout hook. The
-        detector still processes the decoded frame, but its detections are
-        withheld from the tracker for that call. ``saved_detections`` is the
-        paired benchmark hook: it feeds compact boxes captured from an earlier
-        canonical detector pass while keeping the decoded frame available to
-        appearance-aware association. Production callers leave both unset.
-        """
+        """Run person detection and tracking on one prepared camera batch."""
         self.last_prepared_model_input = None
         if not frames:
             return []
@@ -585,8 +575,6 @@ class BatchedPersonTracker:
             stream_indices = list(range(len(frames)))
         if len(stream_indices) != len(frames):
             raise ValueError("stream_indices must match frames length")
-        if saved_detections is not None and len(saved_detections) != len(frames):
-            raise ValueError("saved_detections must match frames length")
         if detector_frames is not None and len(detector_frames) != len(frames):
             raise ValueError("detector_frames must match frames length")
         detector_imgszs = (
@@ -605,49 +593,28 @@ class BatchedPersonTracker:
         # rather than falling back to an unnecessarily square 800x800.
         predict_kwargs = self._predict_kwargs(imgsz=batch_imgsz)
         use_prepared_detector_frames = bool(
-            saved_detections is None
-            and detector_frames is not None
+            detector_frames is not None
             and batch_imgsz is not None
             and all(tuple(frame.shape[:2]) == tuple(batch_imgsz) for frame in detector_frames)
         )
         model_frames = detector_frames if use_prepared_detector_frames else frames
-        if saved_detections is None:
-            if use_prepared_detector_frames:
-                results = self.predict_prepared_frames(model_frames)
-            else:
-                self.last_predict_timeline = None
-                predict_started = time.perf_counter()
-                results = self.model.predict(model_frames, **predict_kwargs)
-                self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
-                # Ultralytics reports each component per image and repeats the same
-                # speed dictionary on every result. Convert it back to batch time so
-                # it can be compared directly with the outer prediction measurement.
-                speed = getattr(results[0], "speed", None) if results else None
-                batch_size = len(results)
-                self.last_predict_breakdown_ms = {
-                    name: float(speed.get(name, 0.0)) * batch_size
-                    for name in ("preprocess", "inference", "postprocess")
-                    if isinstance(speed, dict) and speed.get(name) is not None
-                }
-                results = self._compact_detect_results(results, model_frames)
+        if use_prepared_detector_frames:
+            results = self.predict_prepared_frames(model_frames)
         else:
-            from ultralytics.engine.results import Boxes
-
-            results = [
-                SimpleNamespace(
-                    boxes=Boxes(
-                        torch.as_tensor(records, dtype=torch.float32).reshape(-1, 6),
-                        orig_shape=frame.shape[:2],
-                    ),
-                    keypoints=None,
-                    names={0: PERSON_CLASS_NAME},
-                    speed={},
-                )
-                for frame, records in zip(frames, saved_detections, strict=True)
-            ]
-            self.last_predict_ms = 0.0
-            self.last_predict_breakdown_ms = {}
             self.last_predict_timeline = None
+            predict_started = time.perf_counter()
+            results = self.model.predict(model_frames, **predict_kwargs)
+            self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
+            # Ultralytics repeats per-image timing in each result. Convert it
+            # to batch time for comparison with the outer measurement.
+            speed = getattr(results[0], "speed", None) if results else None
+            batch_size = len(results)
+            self.last_predict_breakdown_ms = {
+                name: float(speed.get(name, 0.0)) * batch_size
+                for name in ("preprocess", "inference", "postprocess")
+                if isinstance(speed, dict) and speed.get(name) is not None
+            }
+            results = self._compact_detect_results(results, model_frames)
         if detections_ready_callback is not None:
             detections_ready_callback(results)
         output_decode_ms = 0.0
@@ -698,7 +665,7 @@ class BatchedPersonTracker:
             else:
                 detection_records.append([])
                 decoded_records = np.empty((0, 6), dtype=np.float32)
-            detection_count = 0 if suppress_detections else len(result.boxes)
+            detection_count = len(result.boxes)
             detection_counts.append(detection_count)
             empty_scene = detection_count == 0
             has_live_state = self._tracker_has_live_state(tracker)
@@ -710,31 +677,22 @@ class BatchedPersonTracker:
                 tracked = np.empty((0, 7), dtype=np.float32)
                 pose_data = None
             else:
-                if suppress_detections:
-                    # Keep Ultralytics' Boxes wrapper because the tracker reads
-                    # conf/cls attributes even when
-                    # the underlying tensor has zero rows.
-                    boxes = result.boxes[:0].cpu().numpy()
-                    pose_data = None
-                else:
-                    decode_started = time.perf_counter()
-                    # Tracking performs many tiny masks and slices. Keeping
-                    # those operations as PyTorch CPU tensors costs roughly
-                    # twice as much as NumPy on the Orin Nano for the common
-                    # one-person case.
-                    boxes = (
-                        decoded_boxes
-                        if decoded_boxes is not None
-                        else result.boxes.cpu().numpy()
+                decode_started = time.perf_counter()
+                # Keep the tracker's small masks and slices in NumPy; CPU
+                # PyTorch tensors cost roughly twice as much on this Jetson.
+                boxes = (
+                    decoded_boxes
+                    if decoded_boxes is not None
+                    else result.boxes.cpu().numpy()
+                )
+                pose_data = self._pose_data(result)
+                if pose_data is not None and use_prepared_detector_frames:
+                    pose_data = detector_to_original_points(
+                        pose_data,
+                        tuple(int(value) for value in model_frame.shape[:2]),
+                        tuple(int(value) for value in frame.shape[:2]),
                     )
-                    pose_data = self._pose_data(result)
-                    if pose_data is not None and use_prepared_detector_frames:
-                        pose_data = detector_to_original_points(
-                            pose_data,
-                            tuple(int(value) for value in model_frame.shape[:2]),
-                            tuple(int(value) for value in frame.shape[:2]),
-                        )
-                    output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
+                output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
                 if len(boxes) == 0 and not self._tracker_has_live_state(tracker):
                     tracked = np.empty((0, 7), dtype=np.float32)
                 else:
