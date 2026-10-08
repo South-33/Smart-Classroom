@@ -173,14 +173,21 @@ The root `pyproject.toml` prototype extra describes laptop development packages;
 Performance clocks and power handling are owned by the runtime performance helper and service setup. Diagnose them with `jetson diagnose`; do not duplicate clock values into new startup scripts.
 
 The deployed Orin Nano runs L4T 36.5.2 with the **25W Super** configuration.
-Production selects **918 MHz GPU, 1728 MHz CPU and 3199 MHz memory** through
+Production selects **918 MHz GPU, 1574.4 MHz CPU and 3199 MHz memory** through
 its reversible performance helper. The helper checks the active frequency table
 and retains power, temperature and overcurrent protection. Historic OC3 events
 can reduce GPU clocks to 816 MHz, then 612 MHz. After 30 seconds without another
 event, the controller can raise clocks one step. Further events double the wait,
 up to five minutes. Recovery needs readable counters, power at most 23W and
-temperature at most 65�C. Persistent faults still restore the previous clock
+temperature at most 65 C. Persistent faults still restore the previous clock
 state. Inspect actual clocks during a run.
+
+The unchanged full-workload CPU sweep selected 1574.4 MHz as a working balance.
+The 1651.2 MHz setting gave less than 3% more loaded throughput and triggered
+OC3 during enrollment-only. Two 1574.4 MHz runs were clean; a later repeat
+triggered OC3. Keep automatic GPU fallback/recovery. These short trials do not
+prove long-term stability or justify raising electrical limits. See the recovery
+receipt for all CPU settings, actual clocks and counter changes.
 
 The October 6 package update installed the standard board firmware and lowered
 the available clocks. On October 8, the matching installed **Super firmware
@@ -239,6 +246,21 @@ The runner pauses the pilot and restores its previous service state. It uses the
 Device readings default to **100 ms** and accept `benchmark run --sample-ms 10` or `--sample-ms 50`. The report shows individual stage calls at **1, 10, 50 or 100 ms zoom**, using their actual nanosecond timestamps, not a 1-ms GPU utilization estimate. CPU/GPU/memory plots use only real resource readings and their measured gaps. Nested/parallel stage walls are not additive. Per-process CPU readings are approximately one second apart; 100% means one CPU core. The first process result is unknown until an interval is measured. Older runs can overstate the first warmup process sample because its interval was too short.
 
 New runs save frequent device samples in `resources.jsonl`, slower full engine/recorder/process status in `status.jsonl`, and join them by timestamp when building the report. Both paths record their own thread-CPU and elapsed cost. Older runs remain readable and report unknown sampler cost. The complete [timeline/sampler evidence](receipts/benchmark-timeline-20261008.json) measured frequent sampler CPU at 12.92 ms before this split and 3.29 ms afterward, with 58.75 ms CPU in the separate once-per-second status read. All requested work completed in both runs, but changing the sampler makes their FPS results **non-comparable as a production optimization**. The [detailed stage-trace A/B](receipts/benchmark-tracing-overhead-20261007.json) also showed an 8.2% throughput penalty in a short normal-scene diagnostic. Keep stage traces for diagnosis; use low-overhead production-representative comparisons for throughput decisions. Kernel-only GPU timing requires CUDA events or an NVIDIA profiler.
+
+The benchmark calls `ProductionEngine.run()` and the production models,
+scheduler, recognition, preview and recorder. Its subclass only attaches inputs
+and starts/stops test clients; it has no second inference loop. Scene counts are
+per camera. The seeded moving texture is a stress input, not a prediction for
+real-room encoding cost. Its repeated-texture view now avoids the full native
+frame copy; pixels and detector preparation remain identical.
+
+Raw FPS includes image injection, controlled output construction, tracing,
+sampling and on-device test clients. `scene_input` and `synthetic_*` report
+caller CPU separately; sampler cost is also recorded. Those fields do not cover
+every measurement cost. Never subtract their CPU time from elapsed time to claim
+a corrected live FPS. Comparisons identify changed benchmark source. Curated
+real replay should become the ordinary-scene reference; keep synthetic scenes
+for controlled stress and state which capture/decode work a replay changes.
 
 The [fixed run](receipts/benchmark-fixed-scenario-20261007.json) and its [repeat](receipts/benchmark-repeat-20261007.json) completed 96 enrollment images each, with no recording drops. Phase mean processed rates differed by at most 2.01%; these two runs establish the current engineering reference for the declared workload. Physical cameras delivered about 30 FPS; processing averaged about 17.7–17.9 normal, 10.8–11.1 busy and 5.7 overload per camera. This is not proof of the loaded 30-FPS target or a confidence interval.
 
