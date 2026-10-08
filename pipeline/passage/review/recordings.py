@@ -7580,18 +7580,18 @@ def _parse_fps_cli(value: str) -> float:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fast coarse-to-fine video investigation for agents")
+    parser = argparse.ArgumentParser(description="Review recordings and keep labels tied to visible source frames")
     sub = parser.add_subparsers(
         dest="command",
         required=True,
         metavar="{day,audit-reviews,audit-benchmark-labels,inspect,label,retract,resolve-defer,apply-review,resolve-deferred-by-reason}",
     )
     for command in ("save-sessions", "finish-sessions"):
-        p = sub.add_parser(command, help=argparse.SUPPRESS)
+        p = sub.add_parser(command)
         p.add_argument("--payload-base64", required=True)
         p.add_argument("--root", type=Path, default=default_automatic_recordings_dir())
         p.add_argument("--review-root", type=Path, default=DEFAULT_REVIEW_ROOT)
-    p = sub.add_parser("wire-bundle", help=argparse.SUPPRESS)
+    p = sub.add_parser("wire-bundle")
     p.add_argument("--archive", type=Path, required=True)
     p.add_argument("--mirror-root", type=Path, required=True)
     p.add_argument("--benchmark-manifest", type=Path, required=True)
@@ -7671,7 +7671,7 @@ def main() -> None:
     p.add_argument("--decisions-base64", required=True)
     p.add_argument("--release-claim", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--complete", action="store_true", help=argparse.SUPPRESS)
-    p = sub.add_parser("finish-review", help=argparse.SUPPRESS)
+    p = sub.add_parser("finish-review")
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--keep-claim", action="store_true", help=argparse.SUPPRESS)
     p = sub.add_parser(
@@ -7748,12 +7748,12 @@ def main() -> None:
     p.add_argument("--review", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--require-provenance", action="store_true", help=argparse.SUPPRESS)
-    p = sub.add_parser("freeze-observations", help=argparse.SUPPRESS)
+    p = sub.add_parser("freeze-observations")
     p.add_argument("--session", type=Path, required=True)
     p.add_argument("--truth", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
 
-    p = sub.add_parser("wire-benchmark", help=argparse.SUPPRESS)
+    p = sub.add_parser("wire-benchmark")
     p.add_argument("--truth", type=Path, required=True)
     p.add_argument("--source-dir", type=Path)
     p.add_argument("--trace-dir", type=Path)
@@ -7762,7 +7762,7 @@ def main() -> None:
         type=Path,
         default=_REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / "passage_current_real_benchmark.json",
     )
-    p = sub.add_parser("init-review", help=argparse.SUPPRESS)
+    p = sub.add_parser("init-review")
     p.add_argument("--claim-owner", help=argparse.SUPPRESS)
     p.add_argument("--session", type=Path, required=True)
     p.add_argument("--review-root", type=Path)

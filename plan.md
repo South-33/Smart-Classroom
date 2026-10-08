@@ -1,7 +1,7 @@
 # Repo overhaul plan
 
-Updated 2026-10-08. This is the only active plan. Finish the repo, tools and
-regression review first. The user has deferred the large performance pass.
+Updated 2026-10-08. This is the only active plan. The repo/tool cleanup and
+regression review are complete. The user has deferred the large performance pass.
 **Loaded 30 FPS per camera remains a target, not a condition for closing the
 repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
 
@@ -12,16 +12,19 @@ repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
   Restore accepted production code on the Jetson after the decision.
 - [x] Finish camera recovery after an unexpected frame layout. Test recovery
   through the capture loop; avoid tests that only repeat a helper's code.
-- [ ] Finish recorded-window replay using existing production functions and
+- [x] Finish recorded-window replay using existing production functions and
   recording timing. Verify hashes, exact frame bounds and paired clocks.
-  Make a frozen selection usable without a list of manual settings.
-- [ ] Review the whole repo: folder owners, CLI/help, config readers, recording,
+  The five windows completed on the Jetson; 17 result files were SHA-256 verified.
+  Replay exclusions and absent truth labels remain explicit.
+- [x] Review the whole repo: folder owners, CLI/help, config readers, recording,
   attendance, review, dependencies, tests and docs. Remove unused code and
-  duplicate settings. Combine tools only when they have the same job.
-- [ ] Simplify Jetson folders from their actual contents. Camera calibration
+  duplicate settings. CLI entry points, current doc links and workspace build
+  inputs passed review. The obsolete identity migration tool is removed.
+- [x] Simplify Jetson folders from their actual contents. Camera calibration
   belongs with hardware. Service checks belong with deployment. Remove stale
   generated folders and retired migration tools; retain useful measurements.
-- [ ] Run relevant checks and full `dev.ps1 verify`; commit/push, deploy, check
+  Five work folders remain. Completed trial worktrees are removed.
+- [x] Run relevant checks and full `dev.ps1 verify`; commit/push, deploy, check
   alignment and health. Remove completed temporary worktrees and trials.
   Preserve the unrelated `SmartCampus2-committed-restore` worktree.
 

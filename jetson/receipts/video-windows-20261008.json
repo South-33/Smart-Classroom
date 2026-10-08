@@ -1,0 +1,51 @@
+{
+  "date": "2026-10-08",
+  "purpose": "video",
+  "run": "jetson/benchmark/output/video-windows-20261008",
+  "manifest": "jetson/benchmark/data/real-recordings-20261008.json",
+  "manifest_sha256": "28cdb5842d07083956941f36e20f30cb023655e25ed9fa426f9db3bf23938193",
+  "completed": true,
+  "services_restored": true,
+  "paired_frames": 710,
+  "sha256_verified_result_files": 17,
+  "windows": [
+    {
+      "case": "crowd-occlusion",
+      "pairs": 120,
+      "completed_normally": true,
+      "report": "crowd-occlusion.json"
+    },
+    {
+      "case": "ordinary-crossing-candidates",
+      "pairs": 210,
+      "completed_normally": true,
+      "report": "ordinary-crossing-candidates.json"
+    },
+    {
+      "case": "faces-close",
+      "pairs": 180,
+      "completed_normally": true,
+      "report": "faces-close.json"
+    },
+    {
+      "case": "seated-activity",
+      "pairs": 180,
+      "completed_normally": true,
+      "report": "seated-activity.json"
+    },
+    {
+      "case": "quiet-night",
+      "pairs": 20,
+      "completed_normally": true,
+      "report": "quiet-night.json"
+    }
+  ],
+  "quality_scored": false,
+  "limits": [
+    "No crossing or identity truth labels: observations are not accuracy scores.",
+    "Recorded 960x540 pixels at 2 or 15 FPS are not original 30 FPS camera input.",
+    "Offline replay omits live capture queues, exposure, previews, recording and attendance writes.",
+    "Passage inference is not run by this replay; use existing Passage recording evaluation separately.",
+    "Replay throughput includes decoding and is not full-device capacity."
+  ]
+}
