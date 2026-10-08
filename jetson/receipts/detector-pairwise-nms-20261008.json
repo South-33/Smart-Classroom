@@ -35,9 +35,33 @@
     "overload_candidate": [11.4638, 11.4638]
   },
   "overload_detector_thread_cpu_ms_mean": [7.2846, 4.9861],
-  "decision": "Keep. Exact detector selection is preserved, detector CPU falls materially in dense scenes, busy/overload throughput improves, and normal throughput is effectively unchanged. Cumulative full seven-phase acceptance remains required before final completion.",
+  "full_acceptance": {
+    "reference": "jetson/benchmark/output/recognition-scheduler-full-candidate-20261008",
+    "candidate": "jetson/benchmark/output/nms-full-candidate-20261008",
+    "coverage_complete": true,
+    "services_restored": true,
+    "missing_work": [],
+    "loaded_30fps_met": false,
+    "fps_per_camera": {
+      "normal_reference": [27.3780, 27.3780],
+      "normal_candidate": [27.1404, 27.1404],
+      "busy_reference": [18.3453, 18.3633],
+      "busy_candidate": [18.7365, 18.7365],
+      "overload_reference": [10.2228, 10.2826],
+      "overload_candidate": [10.5091, 10.5091]
+    },
+    "detector_thread_cpu_ms_mean": {
+      "normal_reference": 3.0964,
+      "normal_candidate": 2.9172,
+      "busy_reference": 4.4804,
+      "busy_candidate": 3.6644,
+      "overload_reference": 7.6772,
+      "overload_candidate": 5.0653
+    }
+  },
+  "decision": "Keep. Exact detector selection is preserved. The full matched seven-phase run confirms lower detector CPU and better busy/overload throughput with complete work and restored services; normal throughput regresses by about 0.24 FPS/camera and the loaded 30 FPS/camera target remains unmet.",
   "limits": [
-    "The 55-second screen is candidate triage, not the loaded 30 FPS acceptance benchmark.",
+    "The 55-second screen is candidate triage; the retained decision is based on the full seven-phase comparison above.",
     "The optimization changes only how the same pairwise IoUs are computed; detector thresholds, stable score order, greedy suppression rule, limits and tracker inputs are unchanged."
   ]
 }
