@@ -1757,9 +1757,11 @@ def _inside_room_sample_stats(
             bx1, by1, bx2, by2 = person
             pad_x = round((bx2 - bx1) * 0.03)
             pad_y = round((by2 - by1) * 0.03)
-            inside_x = (sample_x >= bx1 - pad_x) & (sample_x < bx2 + pad_x)
-            inside_y = (sample_y >= by1 - pad_y) & (sample_y < by2 + pad_y)
-            keep &= ~(inside_y[:, None] & inside_x[None, :])
+            left = int(np.searchsorted(sample_x, bx1 - pad_x))
+            right = int(np.searchsorted(sample_x, bx2 + pad_x))
+            top = int(np.searchsorted(sample_y, by1 - pad_y))
+            bottom = int(np.searchsorted(sample_y, by2 + pad_y))
+            keep[top:bottom, left:right] = False
 
     all_values = luma[keep]
     minimum_room = max(16, round(luma.size * 0.20))
@@ -1824,9 +1826,11 @@ def _scene_sample_stats(
             bx1, by1, bx2, by2 = bbox
             pad_x = round((bx2 - bx1) * 0.05)
             pad_y = round((by2 - by1) * 0.05)
-            inside_x = (sample_x >= bx1 - pad_x) & (sample_x < bx2 + pad_x)
-            inside_y = (sample_y >= by1 - pad_y) & (sample_y < by2 + pad_y)
-            keep &= ~(inside_y[:, None] & inside_x[None, :])
+            left = int(np.searchsorted(sample_x, bx1 - pad_x))
+            right = int(np.searchsorted(sample_x, bx2 + pad_x))
+            top = int(np.searchsorted(sample_y, by1 - pad_y))
+            bottom = int(np.searchsorted(sample_y, by2 + pad_y))
+            keep[top:bottom, left:right] = False
 
     values = luma[keep]
     # A person extremely close to the camera can cover nearly the entire

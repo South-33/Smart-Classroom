@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Keep identical dense-scene exposure masks with less Jetson CPU work",
+  "reference": "jetson/benchmark/output/cleanup-final-reference",
+  "candidate": "jetson/benchmark/output/primary-exposure-slices-20261008",
+  "changed_production_files": ["pipeline/production/cameras/adaptive_exposure.py"],
+  "decision": "Keep direct sample-grid exclusion; no complete-load throughput gain is established and loaded 30 FPS remains unmet.",
+  "exact_result_cases": 320,
+  "verified_outputs": ["room/scene luma percentile", "highlight", "clipping fraction", "occluded-room null result"],
+  "sampled_shapes": [[540, 960], [1080, 1920], [133, 211], [49, 51]],
+  "sampled_people_counts": [0, 1, 4, 12, 30],
+  "isolated_jetson_30_box_thread_cpu_microseconds_per_call": {
+    "inside": {"before": 583.17, "after": 461.00},
+    "outside": {"before": 576.51, "after": 450.59}
+  },
+  "full_device_coverage_complete": true,
+  "missing_work": [],
+  "enrollment_completed": 96,
+  "enrollment_requested": 96,
+  "recording_sessions": 8,
+  "recording_written_pairs": 949,
+  "recording_dropped_pairs": 0,
+  "recording_failures": [],
+  "measured_client_failures_per_phase": 0,
+  "services_restored": true,
+  "collected_sha256_verified_files": 64,
+  "collected_synthetic_media_released": true,
+  "comparison_comparable": true,
+  "source_difference": "Only pipeline/production/cameras/adaptive_exposure.py",
+  "processing_fps_per_camera": {
+    "normal_reference": 17.65,
+    "normal_candidate": 17.73,
+    "busy_reference": 11.20,
+    "busy_candidate": 11.20,
+    "overload_reference": 6.09,
+    "overload_candidate": 6.00
+  },
+  "limits": [
+    "Isolated sample-masking CPU savings are real but the whole exposure decision and processing rates did not measurably improve.",
+    "The full benchmark substitutes controlled boxes/landmarks after real model execution; synthetic pixels cannot establish real-scene accuracy.",
+    "Full run differences are small and no confidence interval has established capacity gain. No required work was intentionally omitted."
+  ]
+}

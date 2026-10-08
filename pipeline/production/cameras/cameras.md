@@ -72,6 +72,8 @@ control, and the recovery check remain alive while model work is suppressed.
 
 The cameras need different metering because they see different scenes.
 
+Dense tracked-body exclusion now marks the exact sample-grid rectangles directly, rather than allocating a full Boolean grid for each body. The [October 8 Jetson check](../../../jetson/receipts/benchmark-primary-exposure-20261008.json) matched 320 old/new metering outputs; at 30 boxes, isolated CPU fell about 21% (inside) and 22% (outside). The complete unchanged seven-phase workload finished all 96 enrollment images, eight recordings and requested clients with no measured failures, but its normal/busy/overload processed rates remained within the prior range. This is a small CPU reduction, not evidence of reaching loaded 30 FPS.
+
 ### Inside ELP
 
 The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. Current tracked person boxes are removed from that room histogram, so a close body or dark clothing cannot make the controller think the room itself became dark. A tracked close face is only an upper exposure bound for recognition: it may darken the camera, but it can never request more light than the room baseline. Person brightness and pose/body brightness are not exposure targets.
