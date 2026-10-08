@@ -55,8 +55,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     missing = []
     written_at = []
     dropped_pairs = 0
+    recording_failures = []
     for path in (root/"recordings").glob("*/manifest.json"):
         manifest = json.loads(path.read_text())
+        state = manifest.get("state")
+        if manifest.get("error") or state not in (None, "complete"):
+            error = manifest.get("error") or f"Session is {state}"
+            recording_failures.append({"session":path.parent.name,"error":error})
+            missing.append(f"Recording: {path.parent.name}: {error}")
         if not all((path.parent/f"camera_{slot}.mp4").is_file() and
                    (path.parent/f"camera_{slot}.mp4").stat().st_size for slot in ("a","b")):
             continue
@@ -192,6 +198,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "software":result.get("software"),"provenance":result.get("provenance"),
         "sampling_gap_ms":stats((b["wall_ns"]-a["wall_ns"])/1e6 for a,b in zip(resources,resources[1:])),
         "recording_written_pairs":len(written_at),"recording_dropped_pairs":dropped_pairs,
+        "recording_failures":recording_failures,
         "phases":phases}
     return summary, resources, events
 

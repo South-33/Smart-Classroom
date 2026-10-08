@@ -89,6 +89,8 @@ Nice=19
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle
 OOMScoreAdjust=900
+KillMode=mixed
+TimeoutStopSec=10
 Restart=always
 """
     monkeypatch.setattr(
@@ -109,6 +111,8 @@ Restart=always
         "CPUSchedulingPolicy": "idle",
         "IOSchedulingClass": "idle",
         "OOMScoreAdjust": "900",
+        "KillMode": "mixed",
+        "TimeoutStopSec": "10",
     }
 
 
@@ -370,6 +374,13 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert summary["phases"]["normal"]["recording_written_fps"] == 1
     assert summary["phases"]["normal"]["recording_pair_gap_ms"]["max"] == 1000
     assert summary["recording_dropped_pairs"] == 1
+    manifest = json.loads((session/"manifest.json").read_text())
+    manifest.update(state="failed",error="encoder stopped before final flush")
+    (session/"manifest.json").write_text(json.dumps(manifest))
+    summary,_,_ = summarize(root)
+    assert summary["recording_written_pairs"] == 3
+    assert summary["recording_failures"] == [{"session":"session","error":"encoder stopped before final flush"}]
+    assert "Recording: session: encoder stopped before final flush" in summary["missing_work"]
     (session/"camera_b.mp4").unlink()
     summary,_,_ = summarize(root)
     assert summary["recording_written_pairs"] == 0

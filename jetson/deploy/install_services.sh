@@ -251,6 +251,7 @@ Type=simple
 ExecStart=$bin_dir/smartcampus-recorder
 Restart=always
 RestartSec=5
+KillMode=mixed
 TimeoutStopSec=10
 MemoryHigh=256M
 MemoryMax=320M

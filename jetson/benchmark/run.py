@@ -46,6 +46,8 @@ CLIENT_RESOURCE_PROPERTIES = (
     "CPUSchedulingPolicy",
     "IOSchedulingClass",
     "OOMScoreAdjust",
+    "KillMode",
+    "TimeoutStopSec",
 )
 
 
@@ -75,7 +77,7 @@ def device_lock(root: Path | None = None):
 
 
 def _service_resource_properties(unit: str) -> dict[str, str]:
-    """Read only installed resource controls that the benchmark can reproduce."""
+    """Read installed resource and shutdown controls the benchmark can reproduce."""
     text = subprocess.check_output(
         ["systemctl", "--user", "cat", unit],
         text=True,

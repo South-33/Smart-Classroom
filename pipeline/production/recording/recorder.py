@@ -1727,6 +1727,8 @@ class AutomaticRecorder:
             return session
         try:
             completed = recorder.stop()
+            if recorder.error:
+                self._last_error = recorder.error
             if completed is not None:
                 try:
                     if _retention_class(load_manifest(completed)) == RETENTION_EVENT:

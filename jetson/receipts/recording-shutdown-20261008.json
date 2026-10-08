@@ -1,0 +1,53 @@
+{
+  "date": "2026-10-08",
+  "cause": "Stopping the recorder unit sent SIGTERM to both the parent and its ffmpeg children. The parent then reported encoder failure while closing the final session. The service process itself exited zero, and the old benchmark report did not check session errors.",
+  "reproduction": {
+    "control-group": {
+      "unit_exit_code": 0,
+      "result": {
+        "errors": [
+          "recording encoder failed: ",
+          "recording encoder failed: "
+        ],
+        "encoder_exit_codes": [
+          255,
+          255
+        ]
+      },
+      "stderr": ""
+    },
+    "mixed": {
+      "unit_exit_code": 0,
+      "result": {
+        "errors": [],
+        "encoder_exit_codes": [
+          0,
+          0
+        ]
+      },
+      "stderr": ""
+    }
+  },
+  "trial_script_sha256": "46ea586a462f9c1ecbe643bf7228d856f7ab76f5bf425dab271c567d126f2191",
+  "method": "On the actual Jetson service manager, launch the production fragmented writer with two 960x540 cameras at 2 FPS, five seeded texture frames per camera. Stop through systemctl; keep a short parent cleanup delay. Compare control-group and mixed with the same 10-second timeout. No pilot data or cameras are used.",
+  "fix": "Set the recorder service KillMode=mixed. The parent receives SIGTERM first and drains/closes its encoders; remaining processes still receive SIGKILL if the parent exits or times out. Benchmark clients copy installed KillMode and TimeoutStopSec. Recorder status retains closing errors; reports reject failed or unfinished sessions while retaining their observed pair counts.",
+  "source": "https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.kill.xml",
+  "long_run_before_fix": {
+    "run": "jetson/benchmark/output/long-recording-check",
+    "reported_complete_before_fix": true,
+    "coverage_complete_after_reading_session_errors": false,
+    "recording_failures": [
+      {
+        "session": "20261008_080903_64835a08",
+        "error": "recording encoder failed: "
+      }
+    ],
+    "services_restored": true,
+    "enrollment_requested": 100,
+    "enrollment_completed": 100,
+    "recording_written_pairs": 2566,
+    "recording_dropped_pairs": 0
+  },
+  "historical_limit": "Earlier run receipts record the report result known at that time. Their completed work counts remain observations; a failed final recording cannot establish complete recording coverage. Rebuild reports from retained manifests before using old comparisons.",
+  "validation": "The actual isolated check reproduces both encoder failures with control-group and zero errors with mixed. All 112 benchmark and automatic-recorder checks passed. A full selected-policy repeat and live deployment remain required validation."
+}

@@ -2034,6 +2034,8 @@ def test_failed_writer_does_not_publish_generic_completion_marker(tmp_path):
 
     assert recorder._close_session() == session
     assert not (session / RECORDING_COMPLETE_MARKER).exists()
+    recorder._publish_state(force=True)
+    assert json.loads((tmp_path / "status.json").read_text())["last_error"] == "encoder failed"
 
 
 def test_validation_audit_splits_an_existing_event_without_changing_event_group(tmp_path):
