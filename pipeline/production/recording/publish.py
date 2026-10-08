@@ -259,6 +259,7 @@ class RecordingPublisher:
             started = time.perf_counter()
             published_slots = set()
             for item in items.values():
+                released_native_lease = False
                 try:
                     prepare_started = time.perf_counter()
                     if item.recording_available:
@@ -281,6 +282,15 @@ class RecordingPublisher:
                             item.source_frame_size,
                             item.recording_unavailable_reason,
                         )
+                    # The requested 1080p source is no longer needed once a
+                    # separately owned 960x540 recording image exists. Release
+                    # its camera-ring lease before serializing tracks, remapping
+                    # boxes and copying pixels into recording IPC. When resize
+                    # returns a view of the source, keep the lease until IPC
+                    # has finished reading those exact native pixels.
+                    if item.frame is None or not np.shares_memory(recording_frame, item.frame):
+                        item.release()
+                        released_native_lease = True
                     if self.prepare_timing_callback is not None:
                         self.prepare_timing_callback(
                             (time.perf_counter() - prepare_started) * 1000.0
@@ -333,7 +343,8 @@ class RecordingPublisher:
                         self._error = f"{type(exc).__name__}: {exc}"
                     continue
                 finally:
-                    item.release()
+                    if not released_native_lease:
+                        item.release()
                 self.last_frame_indices[item.slot_id] = item.frame_index
                 published_slots.add(item.slot_id)
             if published_slots == set(self.slot_ids):

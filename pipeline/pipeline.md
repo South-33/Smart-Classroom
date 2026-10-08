@@ -45,6 +45,12 @@ Target 30 FPS on each camera. Use the newest complete pair and bounded queues. D
 
 Preview uses the already-resized detector content. Recording keeps the native-frame lease until its worker produces the requested recording image. Workers reuse resize storage; small TensorRT outputs reuse CPU buffers. Release frame leases on success and failure. Ring exhaustion is a fault.
 
+When recording resize produces an independent image, its native camera lease
+can be released before IPC serialization. If the recording image still aliases
+camera memory, hold that lease through publication. Tests verify exact pixels,
+lease release ordering, and cleanup after a failed writer. The full physical
+benchmark must establish whether this saves processing time under load.
+
 ## Detection
 
 - **Current:** YOLO26n detection uses FP16 TensorRT and one or two camera images per call. Person rows pass the selected confidence and overlap filter before tracking. Native rows are `[x1,y1,x2,y2,confidence,class_id]`.
