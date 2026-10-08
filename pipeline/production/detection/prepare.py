@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from functools import lru_cache
 from typing import Any
 
 import cv2
@@ -92,13 +93,12 @@ def prepare_detector_frame_for_shape(
     return prepared
 
 
-def detector_to_original_xyxy(
-    box: tuple[float, float, float, float] | list[float] | np.ndarray,
+@lru_cache(maxsize=32)
+def _original_box_geometry(
     detector_shape: tuple[int, int],
     original_shape: tuple[int, int],
-) -> tuple[float, float, float, float]:
-    """Undo centered letterboxing for one detector-space box."""
-
+) -> tuple[float, float, float, float, float]:
+    """Keep the unchanged letterbox transform for recurring camera sizes."""
     detector_height, detector_width = (float(value) for value in detector_shape)
     original_height, original_width = (float(value) for value in original_shape)
     gain = min(detector_height / original_height, detector_width / original_width)
@@ -106,6 +106,19 @@ def detector_to_original_xyxy(
     resized_height = round(original_height * gain)
     pad_x = (detector_width - resized_width) / 2.0
     pad_y = (detector_height - resized_height) / 2.0
+    return original_height, original_width, gain, pad_x, pad_y
+
+
+def detector_to_original_xyxy(
+    box: tuple[float, float, float, float] | list[float] | np.ndarray,
+    detector_shape: tuple[int, int],
+    original_shape: tuple[int, int],
+) -> tuple[float, float, float, float]:
+    """Undo centered letterboxing for one detector-space box."""
+
+    original_height, original_width, gain, pad_x, pad_y = _original_box_geometry(
+        tuple(detector_shape), tuple(original_shape),
+    )
     x1, y1, x2, y2 = (float(value) for value in box[:4])
     x1 = max(0.0, min(original_width, (x1 - pad_x) / gain))
     y1 = max(0.0, min(original_height, (y1 - pad_y) / gain))
