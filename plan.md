@@ -7,6 +7,14 @@ repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
 
 ## Work now
 
+- [ ] Check compute-benchmark faithfulness against live work. Measure the same
+  controlled demand with normal sampled tracing and minimal diagnostic tracing.
+  Keep models, pixels, counts, clocks and service settings equal. Count completed
+  work; report measurement cost without inventing corrected FPS. Current live
+  30 FPS includes unusable inside-camera frames whose inference is disabled;
+  it is not the same work as two active benchmark cameras. Earlier lit-room
+  screenshots need their own demand comparison, not this explanation by default.
+
 - [x] Decide the inherited Kalman trial from its completed full comparison.
   Keep it only if the gain justifies maintaining an upstream override.
   Restore accepted production code on the Jetson after the decision.
@@ -76,6 +84,9 @@ before releasing duplicate synthetic media. Preserve real footage.
 - Each processed pair runs detection, TrackTrack and same-frame pose. Unknown
   tracks get bounded, fair face harvesting and PAD/AdaFace work. Confirmed names
   stay on their TrackTrack ID until retirement. Preserve quality thresholds.
+- Accept optimizations only for a useful measured improvement. Do not skip
+  required frames or stages, or add gates for marginal speed. Retain decisions
+  and reusable comparisons with the owner; remove rejected trial code.
 - Fair admission, bounded face harvesting and exact dense NMS are accepted.
   Latest accepted full normal/busy/overload rates: **27.14 / 18.74 / 10.51 FPS
   per camera**. Coverage passed; 30 FPS did not. Receipts hold exact comparisons.
@@ -106,6 +117,11 @@ before releasing duplicate synthetic media. Preserve real footage.
   track switches, time to correct identity and locked-name retention. Named
   identity truth is absent. Never infer a name from appearance or treat a model
   prediction as a correct identity. Keep results and evidence gaps explicit.
+  Current reviewed-observation replay: 248 sessions, 222 eligible for scoring,
+  218/252 matched crossings, 34 misses and 22 false events; precision 90.8%,
+  recall 86.5%. This is historical observation replay, not fresh pixel accuracy.
+  A fresh 180-pair check confirmed one track after 1166.6 ms with no subsequent
+  name change; its name remains unverified.
 - [ ] Validate indoor image quality under useful room lighting. Do not lower
   thresholds to hide physical darkness.
 - [ ] Expand evidence where needed: original 30 FPS paired recordings, sustained

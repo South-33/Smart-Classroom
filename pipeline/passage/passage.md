@@ -71,6 +71,8 @@ Start model work when a reviewed failure can be reproduced and the suite can exp
 
 The audit checks provenance and source/replay binding without loading a model. `bench` uses the selected production model; specify `--scene-crossing-model` for a candidate. Each report identifies the manifest loaded at the start; reviews saved during a run belong to the next comparison. Compare candidates on one frozen session list. An empty manifest is not a perfect score. Score only explicitly reviewed spans. Additional predictions matching an already matched event are duplicates; predictions in unlabeled spans are not invented false positives. Event scoring measures crossings, not person-association accuracy.
 
+The [current reviewed-observation receipt](benchmark/receipts/current-reviewed-real-20261008.json) records 218 matched crossings, 34 misses and 22 false events across 252 eligible truth events: 90.8% precision and 86.5% recall. It covers 248 reviewed sessions, of which 222 qualify for aggregate scores. This is recorded-observation replay, not fresh-pixel accuracy or full-device capacity.
+
 ### Inputs and current direction
 
 Inputs are numeric YOLO boxes/confidence, full-frame pose/confidence/missingness, TrackTrack camera-local lifecycle plus optional tracker-association diagnostics, motion history, camera role and recorded timestamps/gaps/cadence. Local IDs route bounded histories; their numeric values and reviewer's same-person associations are not identity features. The model receives neither pixels nor rendered box diagrams, code or text.
@@ -257,4 +259,9 @@ Normal deployment syncs and verifies the payload, prepares required engines, sta
 `dev.ps1 jetson benchmark video` calls existing replay on the frozen recording
 selection. It keeps inclusive indexes, per-camera timestamps and hashes.
 Reports contain model observations, not crossing or identity truth. Use
-Recording review above to add defensible labels before publishing quality scores.
+Recording review above to add defensible labels. Existing source-bound labels
+score complete crossing intervals after mapping saved-video time to capture
+time. Unreviewed spans and clipped crossings stay unscored. Passage uses the
+selected production runtime; synchronous window replay does not reproduce live
+queue drops. Per-track identity decisions are saved for later confirmed-name
+review, but are not correct-name evidence by themselves.

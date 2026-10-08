@@ -67,5 +67,17 @@
     "Replay throughput includes decoding and is not full-device capacity.",
     "Existing source-bound review labels were reused; no new truth or identity labels were invented.",
     "The full reviewed-observation suite is a separate model-quality check, not fresh pixel inference or device capacity."
-  ]
+  ],
+  "identity_observation_check": {
+    "run": "jetson/benchmark/output/video-identity-log-20261008",
+    "sha256_verified_result_files": 5,
+    "paired_frames": 180,
+    "identity_observations": 388,
+    "known_observations": 163,
+    "confirmed_track_count": 1,
+    "locked_label_changes": 0,
+    "first_confirmation_ms_after_first_observation": 1166.6,
+    "correct_name_verified": false,
+    "limit": "Internal name retention for one track in this window; not correctness, retirement/reappearance or broad identity continuity"
+  }
 }
