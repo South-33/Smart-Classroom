@@ -595,7 +595,7 @@ def test_slack_scheduler_bounds_adaface_starvation_without_queued_camera_work() 
     assert batches == [1]
 
 
-def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> None:
+def test_overdue_adaface_progresses_with_waiting_camera_frame() -> None:
     engine = ProductionEngine(
         config_path=Path("pipeline/production/config.json"),
         registry_path=Path("registry.json"),
@@ -610,9 +610,11 @@ def test_slack_scheduler_never_forces_adaface_over_waiting_camera_frame() -> Non
         has_waiting_frame=lambda: True,
     )
     engine._last_recognition_service_at = 0.0
-    engine._service_recognition_gpu = lambda: pytest.fail("AdaFace must not run")
+    batches = []
+    engine._service_recognition_gpu = lambda *, batch_size: batches.append(batch_size) or True
 
-    assert engine._service_one_slack_unit() is False
+    assert engine._service_one_slack_unit() is True
+    assert batches == [1]
 
 
 @pytest.mark.parametrize("camera_waiting", [False, True])
@@ -629,12 +631,13 @@ def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
     engine._last_anti_spoof_service_at = 0.0
     batches = []
     engine._service_anti_spoof = lambda *, batch_size: batches.append(batch_size) or True
-    assert engine._service_one_slack_unit() is not camera_waiting
-    assert batches == ([] if camera_waiting else [1])
+    assert engine._service_one_slack_unit() is True
+    assert batches == [1]
 
 
 @pytest.mark.parametrize("method", ["pose", "embed_detections_batch"])
-def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str) -> None:
+@pytest.mark.parametrize("camera_waiting", [False, True])
+def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str, camera_waiting: bool) -> None:
     from pipeline.production.gpu_queue import GpuRequest
 
     engine = ProductionEngine(
@@ -643,7 +646,7 @@ def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str) -> 
     )
     engine.scheduler = SimpleNamespace(
         has_nominal_slack=lambda _minimum: False,
-        has_waiting_frame=lambda: False,
+        has_waiting_frame=lambda: camera_waiting,
     )
     engine.streams = {
         "A": SimpleNamespace(
@@ -691,7 +694,7 @@ def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str) -> 
     assert not engine.gpu_queue.has_overdue_pending(FACE_GPU_MAX_DEFER_SECONDS)
 
 
-def test_overdue_enrollment_never_runs_over_waiting_camera() -> None:
+def test_fresh_enrollment_request_does_not_preempt_waiting_camera() -> None:
     from pipeline.production.gpu_queue import GpuRequest
 
     engine = ProductionEngine(
@@ -711,20 +714,20 @@ def test_overdue_enrollment_never_runs_over_waiting_camera() -> None:
         )
     }
     engine.anti_spoof = SimpleNamespace(batch_seconds={1: .040})
-    engine._last_anti_spoof_service_at = 0.0
+    engine._last_anti_spoof_service_at = time.monotonic()
     engine.face_embedder = SimpleNamespace(batch_seconds={1: .040})
     request = GpuRequest(
         "embed_detections_batch",
         ([1, 2],),
         time.monotonic() + 10,
-        last_progress_at=time.monotonic() - 1,
+        last_progress_at=time.monotonic(),
     )
     engine.gpu_queue._pending = request
     engine._service_enrollment_gpu = lambda **_kwargs: pytest.fail(
-        "waiting camera must keep priority"
+        "fresh enrollment must wait for camera slack"
     )
     engine._service_anti_spoof = lambda **_kwargs: pytest.fail(
-        "waiting camera must keep priority"
+        "fresh PAD must wait for camera slack"
     )
 
     assert engine._service_one_slack_unit() is False

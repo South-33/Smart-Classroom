@@ -1368,8 +1368,10 @@ class ProductionEngine:
                 "batch_other_ms",
                 max(0.0, batch_total_ms - batch_accounted_ms),
             )
-            if not self.scheduler.has_ready_batch():
-                self._service_one_slack_unit()
+            # Camera preparation can overlap inference, leaving a fresh pair
+            # ready after every batch. Still advance overdue face/enrollment
+            # work; otherwise a continuously ready camera starves identity.
+            self._service_one_slack_unit()
 
             now = time.monotonic()
             if now - last_status_at >= STATUS_INTERVAL_SECONDS:
@@ -1413,7 +1415,6 @@ class ProductionEngine:
         assert self.scheduler is not None
         if (
             self.gpu_queue.has_overdue_pending(FACE_GPU_MAX_DEFER_SECONDS)
-            and not self.scheduler.has_waiting_frame()
             and self._service_enrollment_gpu(force_progress_only=True)
         ):
             return True
@@ -1430,9 +1431,7 @@ class ProductionEngine:
             and time.monotonic() - self._last_recognition_service_at
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
-        if recognition_capacity or (
-            recognition_due and not self.scheduler.has_waiting_frame()
-        ):
+        if recognition_capacity or recognition_due:
             if self._service_recognition_gpu(batch_size=recognition_capacity or 1):
                 self._last_recognition_service_at = time.monotonic()
                 return True
@@ -1453,7 +1452,7 @@ class ProductionEngine:
             and time.monotonic() - self._last_anti_spoof_service_at
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
-        if pad_capacity or (pad_due and not self.scheduler.has_waiting_frame()):
+        if pad_capacity or pad_due:
             if self._service_anti_spoof(batch_size=pad_capacity or 1):
                 self._last_anti_spoof_service_at = time.monotonic()
                 return True
@@ -1596,7 +1595,9 @@ class ProductionEngine:
             # priority; force_progress_only is used only after this request
             # has made no progress for the bounded defer interval.
             max_defer_seconds=(
-                FACE_GPU_MAX_DEFER_SECONDS if not self.scheduler.has_waiting_frame() else None
+                FACE_GPU_MAX_DEFER_SECONDS
+                if force_progress_only or not self.scheduler.has_waiting_frame()
+                else None
             ),
         )
         if method is None:
