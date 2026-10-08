@@ -50,8 +50,6 @@ The driver maxima are not useful production targets. Longer exposures keep the s
 
 The ELP's large MJPEG frames were the source of earlier freezes. The current camera reader decodes before publication and writes into a five-slot bounded ring. The engine leases the newest slot. The reader never overwrites a protected slot and never waits for a slow consumer. Ring exhaustion is a fault signal.
 
-Frame ownership uses a protected-slot bitmask, not a second full-resolution copy. Up to three independent frame leases may stay live, while the five-slot writer always has at least one slot available. This lets the capture worker prepare a newer frame while the engine or recording worker still holds an older one. The scheduler still consumes the latest complete A/B pair; older unprocessed frames are overwritten, not queued. Each lease is released only after its final consumer, and shared pixels must never be overwritten while pinned. This change needs a physical full-workload comparison before any FPS gain can be claimed.
-
 Manual dual-camera validation captures from `record.py` are durable validation inputs. Their default root is `pipeline/production/cameras/validation/data/dataset_recordings`; do not put new dataset recordings back under repository-root `output`.
 
 NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep the measured software `jpegdec` path unless a new end-to-end camera test proves a better option.

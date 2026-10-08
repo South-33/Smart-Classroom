@@ -6,11 +6,9 @@ Python threads.  This module keeps capture in a spawned process and publishes
 only the latest complete BGR frame through a reader-pinned five-slot shared
 memory ring.
 
-The writer never touches the published slot or any slot pinned by a reader.
-The reader can pin up to three of five slots, so the next image can be
-prepared while an older image is still in inference or preview. Every pin is
-released by its final consumer; no shared-memory pixels are overwritten while
-borrowed. At least one slot remains available for the writer.
+The writer never touches the published slot or the slot pinned by the reader.
+The reader pins before copying and unpins afterwards, so a 12 MB ELP frame
+cannot be overwritten midway through a parent-side copy.
 """
 from __future__ import annotations
 
@@ -32,21 +30,12 @@ from pipeline.production.cameras.frame_lease import FrameLease
 logger = logging.getLogger(__name__)
 
 _FRAME_SLOT_COUNT = 5
-_MAX_ACTIVE_LEASES = _FRAME_SLOT_COUNT - 2
 _NO_SLOT = -1
 _READ_FAILURES_BEFORE_RECONNECT = 3
 _STARTUP_ATTEMPTS = 20
 _RECONNECT_INITIAL_SECONDS = 0.25
 _RECONNECT_MAX_SECONDS = 5.0
 _CAPTURE_METRIC_WINDOW_SECONDS = 2.0
-
-
-def _next_write_slot(published_slot: int, protected_slots_mask: int) -> int | None:
-    """Find a free slot without touching the current image or any borrower."""
-    for slot in range(_FRAME_SLOT_COUNT):
-        if slot != published_slot and not (protected_slots_mask & (1 << slot)):
-            return slot
-    return None
 
 
 class _CaptureTimingWindow:
@@ -265,7 +254,7 @@ def _camera_reader_child(
     published_seq: Any,
     published_slot: Any,
     published_at_ns: Any,
-    protected_slots_mask: Any,
+    reader_slot: Any,
     metadata_lock: Any,
 ) -> None:
     """Capture-process entry point.  Must stay module-level for ``spawn``."""
@@ -443,8 +432,10 @@ def _camera_reader_child(
                 return
 
             with metadata_lock:
-                write_slot = _next_write_slot(
-                    int(published_slot.value), int(protected_slots_mask.value),
+                blocked = {int(published_slot.value), int(reader_slot.value)}
+                write_slot = next(
+                    (slot for slot in range(_FRAME_SLOT_COUNT) if slot not in blocked),
+                    None,
                 )
             if write_slot is None:
                 # Capture must never wait for a consumer. A slow inference or
@@ -525,7 +516,7 @@ class CameraReaderProcess:
         self._published_seq = context.RawValue("Q", 0)
         self._published_slot = context.RawValue("i", _NO_SLOT)
         self._published_at_ns = context.RawValue("Q", 0)
-        self._protected_slots_mask = context.RawValue("I", 0)
+        self._reader_slot = context.RawValue("i", _NO_SLOT)
         self._metadata_lock = context.Lock()
         self._process = context.Process(
             target=_camera_reader_child,
@@ -542,7 +533,7 @@ class CameraReaderProcess:
                 self._published_seq,
                 self._published_slot,
                 self._published_at_ns,
-                self._protected_slots_mask,
+                self._reader_slot,
                 self._metadata_lock,
             ),
             daemon=True,
@@ -555,7 +546,6 @@ class CameraReaderProcess:
         self._stop_lock = threading.Lock()
         self._lease_condition = threading.Condition()
         self._active_leases = 0
-        self._pin_counts: dict[int, int] = {}
         self._command_lock = threading.Lock()
         self._next_command_id = 1
         self.last_copy_ms = 0.0
@@ -605,18 +595,13 @@ class CameraReaderProcess:
             if sequence <= last_seq or slot == _NO_SLOT:
                 return None, last_seq, 0.0, None
             captured_at = float(self._published_at_ns.value) / 1_000_000_000.0
-            self._pin_counts[slot] = self._pin_counts.get(slot, 0) + 1
-            self._protected_slots_mask.value |= 1 << slot
+            self._reader_slot.value = slot
             return self._slots[slot], sequence, captured_at, slot
 
     def _clear_reserved_slot(self, slot: int) -> None:
         with self._metadata_lock:
-            count = self._pin_counts.get(slot, 0)
-            if count <= 1:
-                self._pin_counts.pop(slot, None)
-                self._protected_slots_mask.value &= ~(1 << slot)
-            else:
-                self._pin_counts[slot] = count - 1
+            if int(self._reader_slot.value) == slot:
+                self._reader_slot.value = _NO_SLOT
 
     def _release_reserved_slot(self, slot: int) -> None:
         with self._lease_condition:
@@ -626,10 +611,10 @@ class CameraReaderProcess:
 
     def _borrow_latest(self, last_seq: int) -> tuple[FrameLease | None, int, float]:
         with self._lease_condition:
-            # A few independent pins let the next frame prepare while the
-            # engine/preview still uses the previous one. Reserve one free
-            # writer slot; never turn slow consumers into an unbounded queue.
-            if self._stopped or self._active_leases >= _MAX_ACTIVE_LEASES:
+            # There is one reader pin per camera. Do not make the capture
+            # process wait behind a consumer; wait_frame_lease will sleep on
+            # this condition and retry after the current packet is released.
+            if self._stopped or self._active_leases:
                 return None, last_seq, 0.0
             frame, sequence, captured_at, slot = self._reserve_latest(last_seq)
             if frame is None or slot is None:
@@ -638,7 +623,7 @@ class CameraReaderProcess:
             # created on each borrow, so this does not change the writer's
             # child-owned ndarray flags.
             frame.flags.writeable = False
-            self._active_leases += 1
+            self._active_leases = 1
         lease = FrameLease(frame, lambda: self._release_reserved_slot(slot))
         return lease, sequence, captured_at
 
@@ -698,11 +683,11 @@ class CameraReaderProcess:
             if remaining <= 0.0:
                 return None, last_seq, 0.0
 
-            # Only wait for a released lease if the bounded pin limit was
-            # reached. Otherwise sleep for a new camera frame, not for work
-            # on the previous frame to finish.
+            # A held lease is released by the inference/preview owners. Sleep
+            # on the local condition in that case; the child writer remains
+            # completely independent and can keep publishing into free slots.
             with self._lease_condition:
-                if self._active_leases >= _MAX_ACTIVE_LEASES:
+                if self._active_leases:
                     self._lease_condition.wait(timeout=remaining)
                     continue
             self._frame_event.wait(remaining)
