@@ -1,0 +1,48 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Current Jetson primary CPU profile after accepted pose, face geometry and tracker cleanup",
+  "decision": "Loaded 30 FPS per camera is not established. No trial is accepted. A larger CPU-path implementation or target/hardware decision is required before further major work.",
+  "complete_reference": "jetson/benchmark/output/cleanup-final-reference",
+  "complete_reference_receipt": "jetson/receipts/benchmark-cleanup-reference-20261008.json",
+  "complete_reference_coverage": true,
+  "fps_per_camera": {"normal": 17.65, "busy": 11.20, "overload": 6.09},
+  "reference_stage_means_ms": {
+    "normal": {"tracking_plus_pose_wall_per_two_camera_batch": 30.23, "tracking_cpu_per_camera_call": 3.29, "detector_input_prepare_cpu_per_frame": 4.43},
+    "busy": {"tracking_plus_pose_wall_per_two_camera_batch": 38.87, "tracking_cpu_per_camera_call": 6.60, "detector_input_prepare_cpu_per_frame": 4.45},
+    "overload": {"tracking_plus_pose_wall_per_two_camera_batch": 66.38, "tracking_cpu_per_camera_call": 14.08, "detector_input_prepare_cpu_per_frame": 4.44}
+  },
+  "reference_overload_gpu_percent_mean": 18.77,
+  "required_batch_period_ms_for_30_fps_per_camera": 33.33,
+  "diagnostic_run": "jetson/benchmark/output/primary-cpu-profile-20261008",
+  "diagnostic_scenario": "Existing production benchmark with all seven phases, eight seconds per phase, five seconds warmup; real capture and model execution before seeded semantic replacement",
+  "diagnostic_coverage_complete": false,
+  "diagnostic_missing_work": ["enrollment: enrollment did not complete", "busy: enrollment did not complete", "overload: enrollment did not complete"],
+  "diagnostic_services_restored": true,
+  "diagnostic_collected_files_sha256_verified": 35,
+  "diagnostic_synthetic_media_released": true,
+  "diagnostic_cpu_profile": {
+    "thread": "ProductionEngine._run_inference only; cProfile timer=time.thread_time",
+    "function_calls": 5321352,
+    "thread_cpu_seconds": 28.631,
+    "selected_current_cumulative_seconds": {
+      "TrackTrack_STrack_update": 3.373,
+      "TrackTrack_update": 7.404,
+      "pose_face_harvest": 2.858,
+      "pose_face_geometry": 2.649,
+      "recognition_prepare": 5.090
+    },
+    "selected_self_seconds": {
+      "torch_copy": 0.805,
+      "TrackTrack_STrack_update": 0.723,
+      "pose_face_normalize_eye_nose": 0.430
+    }
+  },
+  "limits": [
+    "Nested function cumulative times and parallel stage walls cannot be summed.",
+    "cProfile adds runtime work, and the short diagnostic did not complete enrollment; its FPS is not a valid baseline.",
+    "Capture preparation and other workers use different threads or processes outside the profiled inference thread.",
+    "Low average GPU use suggests a CPU/scheduling limit but does not establish a GPU roofline or kernel utilization.",
+    "Black-frame synthetic scenes create controlled demand, not real-scene recognition accuracy.",
+    "The selected production path and 24-GiB recording floor are unchanged; the temporary profile hook is removed."
+  ]
+}

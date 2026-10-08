@@ -198,6 +198,8 @@ Dashboard and benchmark elapsed times include waiting. They are not pure CUDA ke
 
 Use CUDA events or NVIDIA profilers for a kernel-only question. Do not add device-wide synchronization just to make a dashboard number look cleaner. Resource probes, JSON construction and percentiles stay outside the inference loop; slow memory, power, clock and temperature probes are cached.
 
+The [current primary CPU diagnostic](../jetson/receipts/benchmark-primary-limit-20261008.json) points to CPU-heavy tracker and pose-face work under dense synthetic demand. In the complete unchanged workload, tracking plus pose alone averages 66.38 ms per two-camera batch in overload, against 33.3 ms per batch for 30 FPS per camera. Its separate short CPU profile does not complete enrollment and is not a throughput comparison. Do not trade away source geometry, tracker continuity, enrollment, recording or client delivery for a faster synthetic rate; a major processing-path change needs an exact-output check and a complete device run.
+
 ## Validation rules
 
 Use the smallest useful check. Test behavior, buffer release, geometry, retained evidence and service recovery. Broaden checks when a shared interface changes. Ordinary deployment does not require a benchmark score.
