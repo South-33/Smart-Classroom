@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Preserve detector person-NMS semantics while removing repeated dense-scene IoU geometry work",
+  "changed_production_files": [
+    "pipeline/production/tracking/tracker.py"
+  ],
+  "reference_tracker_sha256": "084c30866e7e68cbf90e83aba9632dd27c13aa248e292667523eb8c4ce230a2e",
+  "candidate_tracker_sha256": "0b8f6c76c13e3e0a90a17b5f370548f156e8b8e6a0d850df759c109cb971a5e8",
+  "isolated_jetson": {
+    "exact_randomized_cases": 6400,
+    "stable_greedy_order_preserved": true,
+    "thread_cpu_us_median": {
+      "12_people": [556.547, 192.505],
+      "30_people": [1323.769, 322.795],
+      "50_people": [2198.371, 496.860]
+    },
+    "reduction_percent": {
+      "12_people": 65.41,
+      "30_people": 75.62,
+      "50_people": 77.40
+    }
+  },
+  "screen_reference": "jetson/benchmark/output/hard-screen-recognition-scheduler-20261008",
+  "screen_candidate": "jetson/benchmark/output/hard-screen-pairwise-nms-20261008",
+  "comparison_comparable": true,
+  "coverage_complete": true,
+  "services_restored": true,
+  "missing_work": [],
+  "screen_fps_per_camera_mean": {
+    "normal_reference": [27.0445, 27.0685],
+    "normal_candidate": [26.9626, 26.9626],
+    "busy_reference": [19.2393, 19.2929],
+    "busy_candidate": [19.6014, 19.6014],
+    "overload_reference": [11.0365, 11.0365],
+    "overload_candidate": [11.4638, 11.4638]
+  },
+  "overload_detector_thread_cpu_ms_mean": [7.2846, 4.9861],
+  "decision": "Keep. Exact detector selection is preserved, detector CPU falls materially in dense scenes, busy/overload throughput improves, and normal throughput is effectively unchanged. Cumulative full seven-phase acceptance remains required before final completion.",
+  "limits": [
+    "The 55-second screen is candidate triage, not the loaded 30 FPS acceptance benchmark.",
+    "The optimization changes only how the same pairwise IoUs are computed; detector thresholds, stable score order, greedy suppression rule, limits and tracker inputs are unchanged."
+  ]
+}

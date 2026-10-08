@@ -66,18 +66,21 @@ def split_prepared_end2end_rows(
         # Low-score recovery exposes duplicate end-to-end predictions. Apply
         # the configured detector overlap policy before they compete in tracking.
         order = np.argsort(-people[:, 4], kind="stable")
-        area = np.prod(np.maximum(people[:, 2:4] - people[:, :2], 0), axis=1)
-        keep = []
-        while len(order):
-            index = order[0]
-            keep.append(index)
-            others = order[1:]
-            intersection = np.prod(np.maximum(
-                np.minimum(people[index, 2:4], people[others, 2:4])
-                - np.maximum(people[index, :2], people[others, :2]), 0,
-            ), axis=1)
-            iou = intersection / np.maximum(area[index] + area[others] - intersection, 1e-7)
-            order = others[iou <= person_iou]
+        ordered = people[order]
+        area = np.prod(np.maximum(ordered[:, 2:4] - ordered[:, :2], 0), axis=1)
+        top_left = np.maximum(ordered[:, None, :2], ordered[None, :, :2])
+        bottom_right = np.minimum(ordered[:, None, 2:4], ordered[None, :, 2:4])
+        intersection = np.prod(np.maximum(bottom_right - top_left, 0), axis=2)
+        iou = intersection / np.maximum(
+            area[:, None] + area[None, :] - intersection, 1e-7
+        )
+        alive = np.ones(len(order), dtype=bool)
+        keep: list[int] = []
+        for position in range(len(order)):
+            if not alive[position]:
+                continue
+            keep.append(int(order[position]))
+            alive[position + 1 :] &= iou[position, position + 1 :] <= person_iou
         people = people[keep]
     return (
         np.asarray(people, dtype=np.float32),

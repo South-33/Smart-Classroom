@@ -64,6 +64,22 @@ def test_overlapping_recovery_boxes_are_deduplicated_before_tracking() -> None:
     assert np.allclose(people[0, :4], rows[0, :4])
 
 
+def test_person_nms_keeps_stable_greedy_chain_semantics() -> None:
+    rows = np.asarray([
+        [0, 0, 100, 100, .90, 0],
+        [25, 0, 125, 100, .90, 0],
+        [75, 0, 175, 100, .90, 0],
+    ], dtype=np.float32)
+
+    people, _ = split_prepared_end2end_rows(
+        rows, confidence=.18, person_confidence=.05, person_iou=.5,
+    )
+
+    # Stable score order keeps the first row. It suppresses the middle row,
+    # but the third row survives because suppression is greedy, not transitive.
+    np.testing.assert_array_equal(people, rows[[0, 2]])
+
+
 def test_detect_predict_policy_is_shared_by_portable_backends() -> None:
     backend = object.__new__(BatchedPersonTracker)
     backend.task = "detect"
