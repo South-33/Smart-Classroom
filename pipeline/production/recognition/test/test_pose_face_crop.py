@@ -8,6 +8,7 @@ import numpy as np
 from pipeline.production.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseEnrollmentDetector,
+    _ordered_pose_eye_nose,
     align_from_three_points,
     pose_face_detection,
 )
@@ -48,6 +49,25 @@ def _pose_points(confidence: float = 0.95) -> tuple[tuple[float, float, float], 
     points[5] = (235.0, 420.0, confidence)
     points[6] = (405.0, 420.0, confidence)
     return tuple(tuple(float(value) for value in point) for point in points)
+
+
+def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None:
+    rng = np.random.default_rng(180)
+    for _ in range(300):
+        original = rng.standard_normal((17, 3)).astype(np.float32)
+        original[1, 0], original[2, 0] = original[2, 0], original[1, 0]
+        rows = tuple(tuple(float(value) for value in point) for point in original)
+        expected = np.asarray(rows, dtype=np.float32)[[1, 2, 0]]
+        if expected[0, 0] > expected[1, 0]:
+            expected[[0, 1]] = expected[[1, 0]]
+        actual = _ordered_pose_eye_nose(rows)
+        assert actual is not None
+        np.testing.assert_array_equal(actual[0], expected[:, :2])
+        np.testing.assert_array_equal(actual[1], expected[:, 2])
+        from_array = _ordered_pose_eye_nose(original)
+        assert from_array is not None
+        np.testing.assert_array_equal(actual[0], from_array[0])
+        np.testing.assert_array_equal(actual[1], from_array[1])
 
 
 def test_three_point_alignment_maps_to_ad_face_canvas() -> None:

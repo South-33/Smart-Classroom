@@ -227,6 +227,14 @@ def _normalize_eye_nose(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | N
 def _ordered_pose_eye_nose(keypoints: object) -> tuple[np.ndarray, np.ndarray] | None:
     """Return COCO pose eye/nose coordinates and confidences in image order."""
     try:
+        # Camera tracks keep their 17 pose joints as Python tuples. Do not
+        # materialize all 17 joints only to select three face landmarks.
+        if isinstance(keypoints, (tuple, list)) and len(keypoints) > POSE_RIGHT_EYE:
+            points = np.asarray(
+                (keypoints[POSE_LEFT_EYE], keypoints[POSE_RIGHT_EYE], keypoints[POSE_NOSE]),
+                dtype=np.float32,
+            )
+            return _normalize_eye_nose(points)
         points = np.asarray(keypoints, dtype=np.float32)
     except (TypeError, ValueError):
         return None
