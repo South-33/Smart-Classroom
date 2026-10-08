@@ -132,10 +132,7 @@ def match_pose_to_tracks(
         if track_id in matched_tracks or candidate_index in matched_candidates:
             continue
         points = restored_points[candidate_index]
-        output[track_id] = tuple(
-            (float(point[0]), float(point[1]), float(point[2]))
-            for point in points
-        )
+        output[track_id] = tuple(map(tuple, points[:, :3].tolist()))
         matched_tracks.add(track_id)
         matched_candidates.add(candidate_index)
     return output

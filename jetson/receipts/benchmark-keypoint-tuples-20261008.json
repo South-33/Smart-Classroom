@@ -1,0 +1,185 @@
+{
+  "date": "2026-10-08",
+  "decision": "Keep the single NumPy-to-tuple conversion. It preserves immutable Python float triples and reduces isolated conversion work; no whole-device throughput gain is claimed.",
+  "change": {
+    "path": "pipeline/production/pose/yolo_pose_frame.py",
+    "before": "tuple((float(p[0]), float(p[1]), float(p[2])) for p in points)",
+    "after": "tuple(map(tuple, points[:, :3].tolist()))"
+  },
+  "isolated_jetson": {
+    "exact_cases": 804,
+    "immutable_source": true,
+    "timings": {
+      "old": {
+        "wall_us": 15.320767699449789,
+        "process_cpu_us": 15.299647999999998
+      },
+      "candidate": {
+        "wall_us": 4.231893400719855,
+        "process_cpu_us": 4.2268272
+      }
+    }
+  },
+  "exact_case_method": "Seed 20261008. Float32 inputs with 0, 1, 17 or 33 points and 3 or 4 columns; 100 random cases per shape. Compare immutable output after source mutation; compare float64 bytes for NaN, infinity, negative infinity and negative zero. Time 20000 17-point conversions per expression. Shared runtime environment is applied before NumPy; live pilot remains active for this isolated check.",
+  "trial_script_sha256": "e23ad103d686b0ba4e85bd596504f9ed21cd371cce84d1be0b5e1876fd8345c4",
+  "full_device": {
+    "run": "jetson/benchmark/output/keypoint-tuples-check",
+    "coverage_complete": true,
+    "missing_work": [],
+    "services_restored": true,
+    "enrollment_requested": 96,
+    "enrollment_completed": 96,
+    "recording_written_pairs": 964,
+    "recording_dropped_pairs": 0,
+    "trace_drops": 0,
+    "client_failures": {
+      "quiet": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      },
+      "normal": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      },
+      "enrollment_only": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      },
+      "enrollment": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      },
+      "busy": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      },
+      "overload": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      },
+      "recovery": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "collection": {
+      "files": 64,
+      "sha256": "7f2f2af5e2bd83fd466c9a1fdcbcfd1be96be26f7b600998ae39ece401ef9a4e",
+      "released": true
+    }
+  },
+  "comparison": {
+    "comparable": true,
+    "reasons": [],
+    "reference": "D:\\Project\\SmartCampus2\\jetson\\benchmark\\output\\secondary-settings-reference",
+    "candidate": "D:\\Project\\SmartCampus2\\jetson\\benchmark\\output\\keypoint-tuples-check",
+    "changed_inputs": {
+      "source": {
+        "reference_digest": "a7f4b04006e1a3483ff0b3bb116f8ba8850455b1b9dc26b71255d0638356f05b",
+        "candidate_digest": "6ff4eaf1700b2bb8934dd91f876af5c0acf5a05f9d2f08b90f14ba5d1472a248",
+        "files": [
+          {
+            "path": "jetson/benchmark/report.py",
+            "reference_sha256": "a63ecc5d7c14cd34f84da680017c31902ef48619a21cba45f064ee21e7dfa857",
+            "candidate_sha256": "99766eee8ee221a5454d50554a405c0d64a2dd722716689ec03b0468c1bb8190"
+          },
+          {
+            "path": "jetson/benchmark/run.py",
+            "reference_sha256": "313d3188d46f219685313c6ae3c6392f9f26818cc80aa669f1affd1853498259",
+            "candidate_sha256": "afd8b79ec928ba3fecc17c71b4e1561897d0b6489706f4a404089a28ae3e0e4e"
+          },
+          {
+            "path": "pipeline/production/pose/yolo_pose_frame.py",
+            "reference_sha256": "2f045b70f52a02c17422ce572615eac7dd880f2af673a4a0eb8d70ee537919ec",
+            "candidate_sha256": "61815602454a017d9b993fcb24010e5bf5a918d515ea6ee4184f05db03d78ba3"
+          }
+        ]
+      }
+    },
+    "candidate_minus_reference": {
+      "normal": {
+        "cpu_percent": 0.2496421999052032,
+        "gpu_percent": 2.1825899615698177,
+        "memory_used_mib": -101.4592370229384,
+        "board_power_w": 0.0038015786136647023,
+        "processed_fps": {
+          "A": 0.06821034380135416,
+          "B": 0.06814564651993393
+        }
+      },
+      "busy": {
+        "cpu_percent": -0.4002674120762393,
+        "gpu_percent": -1.5885394986879007,
+        "memory_used_mib": -126.4150698442636,
+        "board_power_w": 0.02560771272584894,
+        "processed_fps": {
+          "A": 0.1336606038669199,
+          "B": 0.16273037130878087
+        }
+      },
+      "enrollment": {
+        "cpu_percent": 0.3762280224599266,
+        "gpu_percent": 2.0749019556917716,
+        "memory_used_mib": -122.46136228426985,
+        "board_power_w": -0.0031788509986228064,
+        "processed_fps": {
+          "A": 0.3122483962288669,
+          "B": 0.3194945848375461
+        }
+      },
+      "recovery": {
+        "cpu_percent": -0.19925360779380696,
+        "gpu_percent": 0.9747199458687348,
+        "memory_used_mib": -130.53824596913137,
+        "board_power_w": 0.02200553467157995,
+        "processed_fps": {
+          "A": -0.18092624614690678,
+          "B": -0.15441194897626787
+        }
+      },
+      "overload": {
+        "cpu_percent": 0.11916683769511849,
+        "gpu_percent": 0.7576470588235296,
+        "memory_used_mib": -122.28059129901976,
+        "board_power_w": 0.027535686274513083,
+        "processed_fps": {
+          "A": 0.08627450980392126,
+          "B": 0.0333333333333341
+        }
+      },
+      "enrollment_only": {
+        "cpu_percent": 0.016556839216676167,
+        "gpu_percent": 0.9778156996586915,
+        "memory_used_mib": -127.11460110921507,
+        "board_power_w": -0.012162457337884902,
+        "processed_fps": {
+          "A": 0.06143344709897747,
+          "B": 0.06996587030716839
+        }
+      },
+      "quiet": {
+        "cpu_percent": -0.24308141718223908,
+        "gpu_percent": 0.32218430034130563,
+        "memory_used_mib": -106.07064579778171,
+        "board_power_w": 0.016270989761094867,
+        "processed_fps": {
+          "A": 0.08703071672354667,
+          "B": 0.09215017064846265
+        }
+      }
+    }
+  },
+  "validation": "25 pose owner checks and 23 benchmark checks passed; the benchmark now saves actual parsed settings alongside declarations.",
+  "limits": [
+    "The full run also saves resolved settings; the source comparison names both benchmark files and the pose file.",
+    "Mean loaded rates remain close to the reference. Microsecond conversion savings do not establish a device FPS gain.",
+    "Loaded 30 FPS per camera remains unmet."
+  ]
+}
