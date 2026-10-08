@@ -1,47 +1,22 @@
 # Repo overhaul plan
 
-Updated 2026-10-08. This is the only active plan. The repo/tool cleanup and
+Updated 2026-10-09. This is the only active plan. The repo/tool cleanup and
 regression review are complete. The user has deferred the large performance pass.
 **Loaded 30 FPS per camera remains a target, not a condition for closing the
 repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
 
-## Work now
+## Next work
 
-- [x] Check compute-benchmark faithfulness against live work. Four matched short
-  runs retained the same requested demand, input generator, models and settings.
-  Removing stage intervals changed mean overload rate by only 0.03 FPS; retain
-  sampled tracing. Reports expose disabled inference and remaining harness cost.
-  Current dark-room live 30 FPS dispatch does not run both cameras' inference.
-  Earlier lit-room screenshots still need their own demand comparison.
-  The owner receipt records varying face completions and incomplete enrollment;
-  these short diagnostics do not replace full acceptance.
+Continue the remaining acceptance work below. Cleanup decisions and completed
+checks are in owner documents and receipts. Do not restart rejected marginal
+trials without new evidence. Preserve the unrelated
+`SmartCampus2-committed-restore` worktree.
 
-- [x] Decide the inherited Kalman trial from its completed full comparison.
-  Keep it only if the gain justifies maintaining an upstream override.
-  Restore accepted production code on the Jetson after the decision.
-- [x] Finish camera recovery after an unexpected frame layout. Test recovery
-  through the capture loop; avoid tests that only repeat a helper's code.
-  A forced native-reader exit on each Jetson camera resumed fresh frames in
-  about 2.05 seconds without an engine restart or source-index reset. Old shared
-  memory was released. Cable loss and identity continuity remain unproved.
-- [x] Finish recorded-window replay using existing production functions and
-  recording timing. Verify hashes, exact frame bounds and paired clocks.
-  The five windows completed on the Jetson; 17 result files were SHA-256 verified.
-  Replay exclusions and absent truth labels remain explicit.
-- [x] Review the whole repo: folder owners, CLI/help, config readers, recording,
-  attendance, review, dependencies, tests and docs. Remove unused code and
-  duplicate settings. CLI entry points, current doc links and workspace build
-  inputs passed review. The obsolete identity migration tool is removed.
-- [x] Simplify Jetson folders from their actual contents. Camera calibration
-  belongs with hardware. Service checks belong with deployment. Remove stale
-  generated folders and retired migration tools; retain useful measurements.
-  Five work folders remain. Completed trial worktrees are removed.
-- [x] Run relevant checks and full `dev.ps1 verify`; commit/push, deploy, check
-  alignment and health. Remove completed temporary worktrees and trials.
-  Preserve the unrelated `SmartCampus2-committed-restore` worktree.
-
-Update boxes after measured work. Completed decisions belong in owner documents
-and reusable receipts. Do not copy their history or inventories here.
+For Passage, inspect the three known misses from the full-session pixel check:
+proposal expiry, a below-threshold score, and overlapping event timing. Use the
+existing review tools and pair logs. Reproduce a confirmed mechanism synthetically
+before changing the model or settlement rules; do not lower thresholds by guess.
+Named identity truth and useful room lighting still require field evidence.
 
 ## Worker needs; simple provision
 
@@ -116,7 +91,9 @@ before releasing duplicate synthetic media. Preserve real footage.
   pairs completed on the Jetson. Reuse existing crossing truth and scoring;
   verify source hashes, map label clocks, exclude clipped and unreviewed spans.
   Three selected sessions have existing source-bound crossing labels. These
-  short windows found one matched and two missed events, not full accuracy.
+  short windows found one matched and two missed events. A later full-session
+  check completed 1,943 pairs: five of eight reviewed crossings matched, three
+  missed, and five predictions remained unreviewed. This is not full accuracy.
 - [ ] Complete real-result acceptance: crossing quality with sufficient context,
   track switches, time to correct identity and locked-name retention. Named
   identity truth is absent. Never infer a name from appearance or treat a model
@@ -134,7 +111,7 @@ before releasing duplicate synthetic media. Preserve real footage.
 
 The curated selection has five windows, 710 pairs and about 56 seconds. Videos
 remain under `pipeline/production/recording/data`; the manifest is at
-`jetson/benchmark/data/real-recordings-20261008.json`. The durable manifest is now with its benchmark owner. Pixels are 960x540 at
+`jetson/benchmark/data/real-recordings-20261008.json`. Pixels are 960x540 at
 2 or 15 FPS, not original 30 FPS evidence. Existing review truth covers crossings
 in three source sessions; the other windows and named identities remain unscored.
 

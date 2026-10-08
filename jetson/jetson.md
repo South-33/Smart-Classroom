@@ -215,7 +215,7 @@ python jetson/hardware/camera_diagnostics.py --config pipeline/production/config
 
 Production model paths come from the selected config. Compatible names and thresholds can change there. Device TensorRT artifacts are build products, rebuilt when their manifests are stale.
 
-Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. The current 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`.
+Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. Earlier 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`; it does not describe the selected 918 MHz profile.
 
 After detector inference completes, same-frame pose GPU work overlaps TrackTrack CPU association and joins before recognition or publication. This keeps one-frame freshness while using independent CPU/GPU resources; `batch_model_overlap_ms` explains why tracker and pose stage walls no longer add directly to model wall time.
 
@@ -317,6 +317,12 @@ The shared scorer maps saved-video labels to capture time, preserving gaps.
 Unreviewed spans and clipped labels remain unscored. Named identity truth needs
 separate evidence. The [replay receipt](receipts/video-passage-20261008.json) records the completed
 710-pair run and reviewed crossing results.
+
+For more context, supply a selection with complete source-session bounds using
+the existing `--manifest` option. The [full-session check](receipts/video-full-context-20261009.json)
+completed 1,943 pairs from three labeled sources without copying videos or
+changing the fixed selection. It matched five of eight reviewed crossings;
+five predictions outside reviewed spans remain unscored.
 
 ### Other checks
 

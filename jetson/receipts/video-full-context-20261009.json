@@ -1,0 +1,138 @@
+{
+  "date": "2026-10-09",
+  "source_commit": "bc2cab11",
+  "purpose": "Fresh-pixel full-session context check; not device capacity or final accuracy acceptance",
+  "command": "dev.ps1 jetson benchmark video --manifest jetson/benchmark/output/full-session-selection-20261009.json --output jetson/benchmark/output/video-full-context-20261009",
+  "selection_sha256": "6267456664c341b0ee4b394aa8fabe50ed910cb30ce4062ca373a1b864aff333",
+  "recorded_output": "jetson/benchmark/output/video-full-context-20261009",
+  "collection_sha256": "88ca546d5d48736fdf4244989f04c7b4c5f71dadb80fc493a778aa9cf77e2736",
+  "verified_files": 11,
+  "pairs": 1943,
+  "completed": true,
+  "services_restored": true,
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "windows": [
+    {
+      "case": "crowd-occlusion-full-session",
+      "session_id": "20260923_083353_8a514ddc",
+      "bounds": {
+        "first_video_index": 0,
+        "last_video_index_inclusive": 236,
+        "pair_count": 237,
+        "index_basis": "Complete retained source session, inclusive video indexes"
+      },
+      "recording_manifest_sha256": "8805526c7cc32196b7d323bd58209b90a5c15debd04dccc906fbe2baa6c5bfd1",
+      "truth_sha256": "5f5b7d978235017fa786b5ea7c5e0e7cfa24c138b40549b91702024f4a17592c",
+      "fresh_pixel_metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0,
+        "missed_truth_event_ids": [
+          "entry-00000067-00002133"
+        ]
+      },
+      "historical_observation_missed_events": [
+        "entry-00000067-00002133"
+      ]
+    },
+    {
+      "case": "ordinary-crossing-candidates-full-session",
+      "session_id": "20260923_090339_f1fc32d7",
+      "bounds": {
+        "first_video_index": 0,
+        "last_video_index_inclusive": 816,
+        "pair_count": 817,
+        "index_basis": "Complete retained source session, inclusive video indexes"
+      },
+      "recording_manifest_sha256": "7a2cc7f65eed14d790ebdeded663a23ac3e96b2b6cc6373547f7745f2b3817a7",
+      "truth_sha256": "d612653794c760ab4d9e7fa78ed6b30108f1dcc643128217dd98629c18dff5c9",
+      "fresh_pixel_metrics": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "truth_events": 3,
+        "unlabelled_emitted_events": 1,
+        "missed_truth_event_ids": [
+          "exit-00033400-00035267"
+        ]
+      },
+      "historical_observation_missed_events": [
+        "exit-00035933-00037467"
+      ]
+    },
+    {
+      "case": "faces-close-full-session",
+      "session_id": "20261005_164720_450c2743",
+      "bounds": {
+        "first_video_index": 0,
+        "last_video_index_inclusive": 888,
+        "pair_count": 889,
+        "index_basis": "Complete retained source session, inclusive video indexes"
+      },
+      "recording_manifest_sha256": "2d6e69c780c0b651c2c1b4ce124b13f28c02d43744737fe12f35cd239f45a6c7",
+      "truth_sha256": "a4a2e69a855d16607bcd38ad23aaafc4f5e83fce4abcbcb770d76f5c1f56e438",
+      "fresh_pixel_metrics": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "truth_events": 4,
+        "unlabelled_emitted_events": 4,
+        "missed_truth_event_ids": [
+          "exit-00011067-00012400"
+        ]
+      },
+      "historical_observation_missed_events": [
+        "exit-00011067-00012400"
+      ]
+    }
+  ],
+  "combined": {
+    "matched": 5,
+    "missed": 3,
+    "reviewed_false_events": 0,
+    "unreviewed_predictions": 5,
+    "reviewed_truth_events": 8
+  },
+  "comparison": {
+    "historical_report": "pipeline/passage/benchmark/output/current-reviewed-real-20261008.json",
+    "historical_report_sha256": "b70da7a5a8a6354c9c3a36695b811495a36e06e5d3ea5c1a66a53a3dd84eaa34",
+    "finding": "All three sessions have the same aggregate counts as historical observation replay. Ordinary-session missed-event identity and event times differ; aggregate equality is not output equivalence."
+  },
+  "diagnosis": [
+    {
+      "case": "crowd-occlusion-full-session",
+      "missed_event": "entry-00000067-00002133",
+      "finding": "Entry proposal confidence 0.577148 at evidence time 1104.152 ms; deferred at 1872.150 ms, expired at 4139.508 ms. A model proposal existed; settlement did not confirm it.",
+      "limit": "Do not classify visibility or the missing support mechanism without inspecting source pixels and history. The session has no footage before its start."
+    },
+    {
+      "case": "ordinary-crossing-candidates-full-session",
+      "missed_event": "exit-00033400-00035267",
+      "finding": "The first emitted exit overlaps two truth intervals and can match only one. The full run emits three exits; one is unreviewed. Review timing and distinct-person evidence before changing the model or labels."
+    },
+    {
+      "case": "faces-close-full-session",
+      "missed_event": "exit-00011067-00012400",
+      "finding": "Peak exit score in the reviewed interval plus the existing 700 ms decoder delay was 0.130425, below the selected 0.45 primary threshold. This is a weak-score miss, not an established settlement veto."
+    }
+  ],
+  "decision": "Keep production selection and thresholds unchanged. Full-session evaluation is available through the existing manifest option; no new mode, copied pipeline or source videos are needed. Use these distinct mechanisms for visual review and synthetic reproduction before model work.",
+  "limits": [
+    "Crossings are scored only on existing reviewed intervals; named identity truth is absent.",
+    "Offline replay omits live capture queues, exposure, previews, recording and attendance writes.",
+    "Passage uses the selected production model on every saved pair; live queue lag/drops are not reproduced.",
+    "Each window starts with empty Passage history and ends without fabricated future frames.",
+    "Replay throughput includes decoding and is not full-device capacity.",
+    "Three selected sessions and eight reviewed events are insufficient for the 99% precision/95% recall target.",
+    "The encoded inputs are 960x540 at 15 FPS. Compression and resolution differ from native production; this is not native-pixel accuracy.",
+    "No new crossing or identity labels were invented. Five predictions outside reviewed spans remain unscored."
+  ],
+  "performance_lease": {
+    "requested": true,
+    "acquired": true,
+    "gpu_profile": "turbo",
+    "note": "All three replays acquired the same reversible clock lease used by production."
+  }
+}
