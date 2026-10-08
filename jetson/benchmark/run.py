@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 import functools
 import hashlib
 import http.client
@@ -935,6 +935,8 @@ def run(config: Path, root: Path, definition: dict) -> dict:
         stop.set();trace.close()
         result["counts"] = trace.snapshot()
         result["settings"] = selected.raw
+        result["resolved_settings"] = asdict(selected)
+        result["resolved_settings"].pop("raw")
         result["measurement_start_wall_ns"] = None if scene.started is None else int(scene.started*1e9)
         if engine.tracker is not None and engine.face_embedder is not None:
             result["final_batch_costs"] = {"pose_seconds":engine.tracker.pose.batch_seconds,

@@ -185,6 +185,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
+        "resolved_settings":result.get("resolved_settings"),
         "viewer_delivery_trace":bool(result.get("viewer_delivery_trace")),
         "client_failure_trace":bool(result.get("client_failure_trace")),
         "service_settings":result.get("service_settings"),
@@ -238,7 +239,8 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
     if not left["coverage_complete"] or not right["coverage_complete"]:
         reasons.append("At least one run has incomplete coverage")
     changes = {}
-    for field in ("settings","recording_policy","service_settings","software","semantic_replacements","omitted","added_costs","viewer_delivery_trace"):
+    settings_field = "resolved_settings" if left.get("resolved_settings") and right.get("resolved_settings") else "settings"
+    for field in (settings_field,"recording_policy","service_settings","software","semantic_replacements","omitted","added_costs","viewer_delivery_trace"):
         if left.get(field) != right.get(field):
             changes[field] = {"reference":left.get(field),"candidate":right.get(field)}
     for label, summary in (("Reference",left),("Candidate",right)):

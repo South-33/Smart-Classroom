@@ -1,0 +1,518 @@
+{
+  "date": "2026-10-08",
+  "decision": "Keep preview 640x360 at 30 FPS / JPEG 72, event recording 15 FPS with existing 5-FPS degraded rate, and enrollment retry 2 seconds.",
+  "question": "Can secondary work cost less while preserving useful delivery, recording detail and enrollment progress?",
+  "method": "Complete fixed production workload on the Jetson, with one setting changed per run. The pilot was paused and restored. Primary parsed owners and model paths were checked against production before each run; artifact hashes, runtime software and service controls did not change.",
+  "input_note": "Trial config files are under another owner path, so model paths were made absolute to preserve the production selection. Declared path spelling differs; this is not a second selected model. Each retained run includes its scenario, config, source and model hashes.",
+  "results": {
+    "preview_size": "320x180 saved about 84% of per-viewer local bandwidth; loaded rate increased about 1-2%, within the prior two-run reference difference. Real-frame readability and external delivery were not evaluated. Keep useful 640x360 detail.",
+    "recording_rate": "5-FPS events raised busy processing from 11.02 to 11.71 FPS per camera in one comparison. Busy written pairs fell from 10.4 to 4.87 per second. Total saved pairs fell from 961 to 664; other loaded phases changed little. Keep 15 FPS for useful event timing; the existing degraded rate already permits 5 FPS.",
+    "enrollment_rate": "Retry 4 seconds completed 76/76 images rather than 96/96 with retry 2 seconds. No clear loaded gain; retain 2 seconds."
+  },
+  "limits": [
+    "Synthetic texture and local viewers measure device work, not model accuracy or external network delivery.",
+    "One trial per candidate does not establish statistical confidence. The earlier unchanged reference/repeat differed by at most 2.01%.",
+    "Loaded 30 FPS per camera remains unmet. Zero measured client failures excludes initialization retries."
+  ],
+  "runs": {
+    "secondary-settings-reference": {
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "enrollment_requested": 96,
+      "enrollment_completed": 96,
+      "recording_written_pairs": 961,
+      "recording_dropped_pairs": 0,
+      "trace_drops": 0,
+      "collection": {
+        "files": 63,
+        "sha256": "8dea46ef3af8a48d6eb8d27426342869875ff493e32add4cc9bcd14d0747baad",
+        "released": true
+      },
+      "phases": {
+        "quiet": {
+          "processed_fps": {
+            "A": 29.197952218430036,
+            "B": 29.225255972696246
+          },
+          "cpu_percent": 51.09489281404585,
+          "preview_a0_mbps": 21.4929928,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "normal": {
+          "processed_fps": {
+            "A": 17.73465703971119,
+            "B": 17.743682310469314
+          },
+          "cpu_percent": 46.98462908014992,
+          "preview_a0_mbps": 12.584429866666667,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment_only": {
+          "processed_fps": {
+            "A": 28.962457337883958,
+            "B": 28.962457337883958
+          },
+          "cpu_percent": 51.40636805385771,
+          "preview_a0_mbps": 21.3224712,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment": {
+          "processed_fps": {
+            "A": 17.492805755395683,
+            "B": 17.5
+          },
+          "cpu_percent": 47.52805397207003,
+          "preview_a0_mbps": 12.408241333333335,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 11.01556420233463,
+            "B": 11.01556420233463
+          },
+          "cpu_percent": 56.290227812533544,
+          "preview_a0_mbps": 8.024682133333334,
+          "recording_written_fps": 10.4,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 6.025490196078431,
+            "B": 6.098039215686274
+          },
+          "cpu_percent": 47.66022149082389,
+          "preview_a0_mbps": 4.311396266666667,
+          "recording_written_fps": 5.6,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 18.20212765957447,
+            "B": 18.19858156028369
+          },
+          "cpu_percent": 53.039193283536314,
+          "preview_a0_mbps": 13.583004533333334,
+          "recording_written_fps": 6.7,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        }
+      }
+    },
+    "preview-size-check": {
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "enrollment_requested": 96,
+      "enrollment_completed": 96,
+      "recording_written_pairs": 973,
+      "recording_dropped_pairs": 0,
+      "trace_drops": 0,
+      "collection": {
+        "files": 64,
+        "sha256": "7cd0931250840b7866c09a0fc1cf3b79207d995205ec4b3a35a10ef1a8f84bff",
+        "released": true
+      },
+      "phases": {
+        "quiet": {
+          "processed_fps": {
+            "A": 29.280405405405407,
+            "B": 29.28885135135135
+          },
+          "cpu_percent": 47.788109011556095,
+          "preview_a0_mbps": 3.3468624,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "normal": {
+          "processed_fps": {
+            "A": 17.973214285714285,
+            "B": 17.991071428571427
+          },
+          "cpu_percent": 45.114420901277,
+          "preview_a0_mbps": 2.0663914666666665,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment_only": {
+          "processed_fps": {
+            "A": 29.071428571428573,
+            "B": 29.071428571428573
+          },
+          "cpu_percent": 48.03832460664229,
+          "preview_a0_mbps": 3.3203066666666663,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment": {
+          "processed_fps": {
+            "A": 17.823214285714286,
+            "B": 17.84107142857143
+          },
+          "cpu_percent": 45.62552519458991,
+          "preview_a0_mbps": 2.0982056,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 11.251908396946565,
+            "B": 11.259541984732824
+          },
+          "cpu_percent": 54.881948351353344,
+          "preview_a0_mbps": 1.4153674666666665,
+          "recording_written_fps": 10.5,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 6.100386100386101,
+            "B": 6.100386100386101
+          },
+          "cpu_percent": 47.102341645670904,
+          "preview_a0_mbps": 0.8142008000000001,
+          "recording_written_fps": 5.7,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 18.5193661971831,
+            "B": 18.5193661971831
+          },
+          "cpu_percent": 51.04836833201673,
+          "preview_a0_mbps": 2.3222658666666667,
+          "recording_written_fps": 6.933333333333334,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        }
+      },
+      "comparable": true,
+      "changed_source_files": [
+        {
+          "path": "jetson/benchmark/experiment/secondary-settings/preview-size.json",
+          "reference_sha256": null,
+          "candidate_sha256": "ff5c37646ea5a23bc5de7c72b5766a6da99b09b70876f6eea56addd9b9f5014e"
+        },
+        {
+          "path": "pipeline/production/config.json",
+          "reference_sha256": "9168d13a96f17ce9fc37600ae0ca885ed3a1a786d8faf34ade1bf936f3d5268c",
+          "candidate_sha256": null
+        }
+      ]
+    },
+    "recording-rate-check": {
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "enrollment_requested": 96,
+      "enrollment_completed": 96,
+      "recording_written_pairs": 664,
+      "recording_dropped_pairs": 0,
+      "trace_drops": 0,
+      "collection": {
+        "files": 63,
+        "sha256": "8f341f1f03af05864b8f1f7e8b66f2e1c434dc19891539d0ac6c491dda4b1578",
+        "released": true
+      },
+      "phases": {
+        "quiet": {
+          "processed_fps": {
+            "A": 29.23469387755102,
+            "B": 29.260204081632654
+          },
+          "cpu_percent": 51.51465371810834,
+          "preview_a0_mbps": 21.541632533333335,
+          "recording_written_fps": 1.9666666666666666,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "normal": {
+          "processed_fps": {
+            "A": 17.755395683453237,
+            "B": 17.764388489208635
+          },
+          "cpu_percent": 47.3566739732885,
+          "preview_a0_mbps": 12.6098304,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment_only": {
+          "processed_fps": {
+            "A": 29.09278350515464,
+            "B": 29.103092783505154
+          },
+          "cpu_percent": 51.63734160547317,
+          "preview_a0_mbps": 21.371259733333336,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment": {
+          "processed_fps": {
+            "A": 17.58992805755396,
+            "B": 17.598920863309353
+          },
+          "cpu_percent": 47.5083402418898,
+          "preview_a0_mbps": 12.414037333333335,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 11.706106870229007,
+            "B": 11.725190839694656
+          },
+          "cpu_percent": 50.34338973050043,
+          "preview_a0_mbps": 8.449218666666667,
+          "recording_written_fps": 4.866666666666666,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 6.072265625,
+            "B": 6.072265625
+          },
+          "cpu_percent": 46.980034375717345,
+          "preview_a0_mbps": 4.3361152,
+          "recording_written_fps": 4.8,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 18.475438596491227,
+            "B": 18.475438596491227
+          },
+          "cpu_percent": 49.55992780382196,
+          "preview_a0_mbps": 13.821279733333332,
+          "recording_written_fps": 3.1666666666666665,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        }
+      },
+      "comparable": true,
+      "changed_source_files": [
+        {
+          "path": "jetson/benchmark/experiment/secondary-settings/recording-rate.json",
+          "reference_sha256": null,
+          "candidate_sha256": "c9edd1800b5f6ceeb95707c001d944dd1bb63dd14312b5b39642b9e4d53ee216"
+        },
+        {
+          "path": "pipeline/production/config.json",
+          "reference_sha256": "9168d13a96f17ce9fc37600ae0ca885ed3a1a786d8faf34ade1bf936f3d5268c",
+          "candidate_sha256": null
+        }
+      ]
+    },
+    "enrollment-rate-check": {
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "enrollment_requested": 76,
+      "enrollment_completed": 76,
+      "recording_written_pairs": 955,
+      "recording_dropped_pairs": 0,
+      "trace_drops": 0,
+      "collection": {
+        "files": 63,
+        "sha256": "f6b9fbce1b0226bcd6b66ff1c85edc0364cea9bf36a4ff05e42362a846a46362",
+        "released": true
+      },
+      "phases": {
+        "quiet": {
+          "processed_fps": {
+            "A": 29.01530612244898,
+            "B": 29.01530612244898
+          },
+          "cpu_percent": 51.60150683663407,
+          "preview_a0_mbps": 21.420137066666666,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "normal": {
+          "processed_fps": {
+            "A": 17.696750902527075,
+            "B": 17.72563176895307
+          },
+          "cpu_percent": 47.07276085038809,
+          "preview_a0_mbps": 12.5606896,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment_only": {
+          "processed_fps": {
+            "A": 29.011904761904763,
+            "B": 29.020408163265305
+          },
+          "cpu_percent": 51.546723383106524,
+          "preview_a0_mbps": 21.395990666666666,
+          "recording_written_fps": 2.0,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment": {
+          "processed_fps": {
+            "A": 17.784697508896798,
+            "B": 17.802491103202847
+          },
+          "cpu_percent": 47.76593713882094,
+          "preview_a0_mbps": 12.558481866666668,
+          "recording_written_fps": 1.9666666666666666,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 11.238188976377952,
+            "B": 11.238188976377952
+          },
+          "cpu_percent": 55.91840879373592,
+          "preview_a0_mbps": 8.074453333333333,
+          "recording_written_fps": 10.2,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 6.098039215686274,
+            "B": 6.13921568627451
+          },
+          "cpu_percent": 47.842685144308646,
+          "preview_a0_mbps": 4.339783733333333,
+          "recording_written_fps": 5.666666666666667,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 18.211267605633804,
+            "B": 18.218309859154928
+          },
+          "cpu_percent": 53.03283226166212,
+          "preview_a0_mbps": 13.651408,
+          "recording_written_fps": 6.7,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        }
+      },
+      "comparable": true,
+      "changed_source_files": [
+        {
+          "path": "jetson/benchmark/experiment/secondary-settings/enrollment-rate.json",
+          "reference_sha256": null,
+          "candidate_sha256": "541ae3a1a40138181d5a5b61725c5b5b0e0c8e98c01414d5b412e356e866fc7b"
+        },
+        {
+          "path": "pipeline/production/config.json",
+          "reference_sha256": "9168d13a96f17ce9fc37600ae0ca885ed3a1a786d8faf34ade1bf936f3d5268c",
+          "candidate_sha256": null
+        }
+      ]
+    }
+  }
+}

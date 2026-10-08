@@ -75,3 +75,14 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
         {"path": "removed.py", "reference_sha256": "removed", "candidate_sha256": None},
         {"path": "report.py", "reference_sha256": "old-reader", "candidate_sha256": "new-reader"},
     ]
+
+    # A relocated trial config can spell the same selected model path differently.
+    reference["resolved_settings"] = candidate["resolved_settings"] = {"app":{"model":{"path":"/models/selected.engine"}}}
+    reference["settings"] = {"model":{"path":"../models/selected.engine"}}
+    candidate["settings"] = {"model":{"path":"/models/selected.engine"}}
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+    assert "settings" not in comparison["changed_inputs"]
+    assert "resolved_settings" not in comparison["changed_inputs"]
+    candidate["resolved_settings"] = {"app":{"model":{"path":"/models/another.engine"}}}
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+    assert "resolved_settings" in comparison["changed_inputs"]
