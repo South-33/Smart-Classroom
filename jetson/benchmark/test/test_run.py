@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from jetson.benchmark import run as benchmark
-from jetson.benchmark.report import summarize, compare_runs
+from jetson.benchmark.report import summarize, compare_runs, report_run
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
 from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
@@ -279,12 +279,48 @@ def test_report_rejects_camera_stall_and_another_engine(tmp_path):
     assert summary["phases"]["normal"]["capture_fps"]["B"]["mean"] is None
     assert summary["phases"]["normal"]["coverage"]["passage"]
     assert summary["phases"]["normal"]["passage_inferences"] == 1
+    assert summary["sampler_cpu_ms"]["mean"] is None  # Historical runs did not measure monitor cost.
+    for row in resources:
+        row["sampler_cost_previous"] = {"thread_cpu_ms":0.7,"wall_ms":1.1}
+    (root/"resources.jsonl.gz").unlink()
+    (root/"resources.jsonl").write_text("\n".join(map(json.dumps,resources)))
+    summary,_,_ = summarize(root)
+    assert summary["sampler_cpu_ms"]["mean"] == 0.7
+    assert summary["phases"]["normal"]["sampler_wall_ms"]["mean"] == 1.1
     for row in resources:
         row["passage"]["inference_total"] = 1
+    (root/"resources.jsonl").unlink()
     with gzip.open(root/"resources.jsonl.gz", "wt", encoding="utf-8") as handle:
         handle.write("\n".join(map(json.dumps,resources)))
     summary,_,_ = summarize(root)
     assert not summary["phases"]["normal"]["coverage"]["passage"]
+
+
+def test_report_supports_millisecond_zoom_without_inventing_gpu_samples(tmp_path):
+    root = empty_run(tmp_path/"run", "same")
+    (root/"resources.jsonl").write_text("\n".join(json.dumps({
+        "wall_ns": at, "phase": "normal", "cpu_percent": 37.0,
+        "gpu_percent": 12.0, "memory": {
+            "memory_used_bytes": 100, "memory_total_bytes": 200,
+        },
+    }) for at in (1_000_000_000, 1_100_000_000)))
+    (root/"stages.jsonl").write_text(json.dumps({
+        "stage": "tracking_cpu", "phase": "normal", "count": 2,
+        "start": {"wall_ns": 1_010_000_000, "thread_cpu_ns": 100_000},
+        "end": {"wall_ns": 1_012_500_000, "thread_cpu_ns": 2_000_000},
+    }))
+    report_run(root)
+    page = (root/"report.html").read_text(encoding="utf-8")
+    for duration in ('0.001', '0.01', '0.05', '0.1'):
+        assert f'<option value="{duration}">' in page
+    assert 'step="0.001"' in page
+    assert 'thread_cpu_ms' in page
+    assert '1.9' in page
+    assert 'Nearest device reading' in page
+    assert 'Dots are actual readings' in page
+    assert r"join('\n')" in page
+    assert r'\nActive calls' in page
+    assert 'tracked' not in (root/"summary.json").read_text()
 
 
 def test_new_run_requires_recovery_of_interrupted_service_state(tmp_path,monkeypatch):

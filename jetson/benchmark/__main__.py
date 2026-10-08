@@ -36,6 +36,7 @@ def main() -> int:
     run.add_argument("--output", type=Path)
     run.add_argument("--phase-seconds", type=float, help="Use a short run to check the benchmark; use the saved scenario for comparisons")
     run.add_argument("--warmup-seconds", type=float)
+    run.add_argument("--sample-ms", type=float, help="Device resource polling period (minimum 10 ms; default from scenario). Stage events retain their own timestamps.")
     report = commands.add_parser("report", help="Read a saved run; write summary.json and report.html")
     report.add_argument("run", type=Path)
     compare = commands.add_parser("compare", help="Compare two saved runs with the same workload")
@@ -62,6 +63,8 @@ def main() -> int:
             definition["phase_seconds"] = args.phase_seconds
         if args.warmup_seconds is not None:
             definition["warmup_seconds"] = args.warmup_seconds
+        if args.sample_ms is not None:
+            definition["sample_ms"] = args.sample_ms
         if (not all(math.isfinite(definition[key]) for key in ("phase_seconds","warmup_seconds","sample_ms"))
                 or definition["phase_seconds"] <= 0 or definition["warmup_seconds"] < 0 or definition["sample_ms"] < 10):
             parser.error("Durations must be finite: phase positive, warmup nonnegative, sampling at least 10 ms")

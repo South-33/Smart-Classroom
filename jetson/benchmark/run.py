@@ -653,12 +653,15 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     next_sample = previous_at
     slow_at = previous_at
     clocks, thermal, power, process_cpu = {}, {}, {}, []
+    previous_sampler_cost = None
     started_at = previous_at
     cpu_path = Path("/proc/stat")
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
     try:
       with (root/"resources.jsonl").open("w",encoding="utf-8") as handle:
         while not stop.is_set():
+            sampler_wall_started = time.perf_counter_ns()
+            sampler_cpu_started = time.thread_time_ns()
             now = time.monotonic()
             failed = [child.returncode for child in children if child.poll() is not None]
             if failed:
@@ -705,8 +708,15 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 "streams":{slot:{key:stream.get(key) for key in ("processed","capture_health","stages","frame_index")}
                            for slot,stream in status.get("streams",{}).items()},
                 "global_stages":status.get("health",{}).get("global_stages",{}), "passage":status.get("passage",{}),
-                "recorder":recorder,"counters":trace.snapshot()}
+                "recorder":recorder,"counters":trace.snapshot(),
+                # Previous iteration: include JSON serialization and flush in
+                # the measured sampler cost without serializing this row twice.
+                "sampler_cost_previous":previous_sampler_cost}
             handle.write(json.dumps(row,separators=(",",":"))+"\n");handle.flush()
+            previous_sampler_cost = {
+                "wall_ms":(time.perf_counter_ns()-sampler_wall_started)/1e6,
+                "thread_cpu_ms":(time.thread_time_ns()-sampler_cpu_started)/1e6,
+            }
             if scene.started is not None and time.monotonic()-scene.started >= len(scene.definition["phases"])*scene.definition["phase_seconds"]:
                 trace.add("completed_runs")
                 engine.request_stop(); break

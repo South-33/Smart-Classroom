@@ -149,6 +149,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         phases[name] = {"requested":definition,"coverage":checks,
             "preview":preview,
             "client_failures":client_failures,
+            "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in phase),
+            "sampler_wall_ms":stats((row.get("sampler_cost_previous") or {}).get("wall_ms") for row in phase),
             "passage_inferences":inference_count,
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
@@ -197,6 +199,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "service_settings":result.get("service_settings"),
         "software":result.get("software"),"provenance":result.get("provenance"),
         "sampling_gap_ms":stats((b["wall_ns"]-a["wall_ns"])/1e6 for a,b in zip(resources,resources[1:])),
+        "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in resources),
+        "sampler_wall_ms":stats((row.get("sampler_cost_previous") or {}).get("wall_ms") for row in resources),
         "recording_written_pairs":len(written_at),"recording_dropped_pairs":dropped_pairs,
         "recording_failures":recording_failures,
         "phases":phases}
@@ -209,30 +213,87 @@ def report_run(root: Path) -> dict:
     (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     # A self-contained viewer; no dependency, remote scripts or server required.
     # Trace CPU/wall timings and device load are separate measurements.
-    data = [{"t":(row["wall_ns"]-resources[0]["wall_ns"])/1e9,"phase":row["phase"],
+    origin = resources[0]["wall_ns"] if resources else 0
+    data = [{"t":(row["wall_ns"]-origin)/1e9,"phase":row["phase"],
              "cpu":row["cpu_percent"],"gpu":row["gpu_percent"],
              "memory":100*row["memory"]["memory_used_bytes"]/row["memory"]["memory_total_bytes"]} for row in resources]
-    origin = resources[0]["wall_ns"] if resources else 0
     spans = [{"stage":event["stage"],"phase":event["phase"],
-              "start":(event["start"]["wall_ns"]-origin)/1e9,"end":(event["end"]["wall_ns"]-origin)/1e9}
+              "start":(event["start"]["wall_ns"]-origin)/1e9,"end":(event["end"]["wall_ns"]-origin)/1e9,
+              "thread_cpu_ms":round((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6,3),
+              "count":event.get("count",1)}
              for event in events]
-    body = """<!doctype html><meta charset="utf-8"><title>Jetson benchmark</title>
-<style>body{font:16px system-ui;margin:32px;background:#111820;color:#e4eaf0}canvas{width:100%;height:360px;background:#1b2733}pre{white-space:pre-wrap}button{margin:12px;padding:8px}h1{font-size:24px}</style>
-<h1>Jetson benchmark</h1><p>Device load over time. CPU: blue. GPU: orange. Memory: green. Move the pointer to inspect a sample.</p>
-<label>Time window <select id="window"><option value="1">1 second</option><option value="5">5 seconds</option><option value="30">30 seconds</option><option value="0" selected>Full run</option></select></label>
-<label>Start time <input id="start" type="range" min="0" step="0.1" value="0"></label>
-<canvas id="load"></canvas><p id="point"></p><h2>Stage work over time</h2><canvas id="stages"></canvas>
-<p>Each bar shows a call from start to finish. Bars can overlap. Stage elapsed time includes waiting. Thread CPU time measures work on that thread. Device GPU load does not give exact stage GPU ownership. Runtime status refreshes more slowly than resource samples.</p>
-<details><summary>Phase results and executed work</summary><pre>SUMMARY</pre></details>
-<script>const data=DATA,spans=SPANS,c=document.querySelector('#load'),x=c.getContext('2d'),p=document.getElementById('point'),s=document.querySelector('#stages'),z=s.getContext('2d'),start=document.querySelector('#start'),windowSize=document.querySelector('#window');
-const lanes=[...new Set(spans.map(v=>v.stage))];start.max=data.at(-1)?.t||0;
-function range(){const a=+start.value,n=+windowSize.value;return [a,n||Math.max(1,(data.at(-1)?.t||0)-a)]}
-function draw(){const [a,n]=range();c.width=c.clientWidth*devicePixelRatio;c.height=360*devicePixelRatio;const w=c.width,h=c.height;x.clearRect(0,0,w,h);if(!data.length)return;
-for(const [key,color]of [['cpu','#78baff'],['gpu','#ffb465'],['memory','#66d6a0']]){x.strokeStyle=color;x.beginPath();let active=false;for(const d of data){if(d.t<a||d.t>a+n||d[key]==null){active=false;continue}const px=(d.t-a)/n*w,py=h-d[key]/100*h;if(active)x.lineTo(px,py);else x.moveTo(px,py);active=true}x.stroke()}
-s.style.height=`${Math.max(60,lanes.length*24)}px`;s.width=s.clientWidth*devicePixelRatio;s.height=s.clientHeight*devicePixelRatio;z.scale(devicePixelRatio,devicePixelRatio);z.font='12px system-ui';
-const left=170,width=s.clientWidth-left;lanes.forEach((lane,i)=>{z.fillStyle='#e4eaf0';z.fillText(lane,4,i*24+17)});z.save();z.beginPath();z.rect(left,0,width,s.clientHeight);z.clip();
-for(const v of spans){if(v.end<a||v.start>a+n)continue;const px=left+(v.start-a)/n*width,py=lanes.indexOf(v.stage)*24;z.fillStyle='#78baff';z.fillRect(px,py+5,Math.max(1,(v.end-v.start)/n*width),14)}z.restore()}
-c.onpointermove=e=>{if(!data.length)return;const [a,n]=range(),t=a+(e.offsetX/c.clientWidth)*n,d=data.reduce((a,b)=>Math.abs(a.t-t)<Math.abs(b.t-t)?a:b);const active=[...new Set(spans.filter(v=>v.start<=t&&v.end>=t).map(v=>v.stage))];p.textContent=`${t.toFixed(3)} s | ${d.phase} | CPU ${d.cpu?.toFixed(1)??'unknown'}% | GPU ${d.gpu?.toFixed(1)??'unknown'}% | Memory ${d.memory.toFixed(1)}% | Active: ${active.join(', ')||'no traced call'}`};start.oninput=draw;windowSize.onchange=draw;window.onresize=draw;draw();</script>"""
+    body = r"""<!doctype html><meta charset="utf-8"><title>Jetson benchmark timeline</title>
+<style>
+body{font:15px system-ui;margin:24px;background:#111820;color:#e4eaf0;max-width:1500px}
+canvas{display:block;width:100%;background:#1b2733}#load{height:180px}#stages{min-height:60px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:15px 0}label{display:flex;flex-direction:column;gap:4px}
+input,select{font:inherit;background:#1b2733;color:#e4eaf0;border:1px solid #66829c;padding:6px}
+input[type=range]{width:min(46vw,420px)}input[type=number]{width:115px}h1{font-size:24px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-space:pre-wrap}
+</style>
+<h1>Jetson benchmark timeline</h1>
+<p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>
+<div class="controls">
+<label>Window <select id="window"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="5" selected>5 s</option><option value="30">30 s</option><option value="0">Full run</option></select></label>
+<label>Phase <select id="phase"><option value="">Any phase</option></select></label>
+<label>Start (seconds, 1 ms steps) <input id="exact" type="number" min="0" step="0.001" value="0"></label>
+<label>Move through run <input id="start" type="range" min="0" step="0.001" value="0"></label>
+</div>
+<p id="rangeLabel"></p><h2>Device samples</h2><canvas id="load"></canvas>
+<p>Blue: total CPU utilization. Orange: device GPU utilization. Green: memory used. <b>Dots are actual readings</b>, not per-stage ownership. At 1 ms zoom, there may be no resource reading in view; this is expected.</p>
+<h2>Stage calls</h2><canvas id="stages"></canvas><p id="point"></p>
+<p>Each bar is a measured call wall interval. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage. Startup and sampling overhead can change throughput.</p>
+<details><summary>Phase results, sampler cost and executed work</summary><pre>SUMMARY</pre></details>
+<script>
+const data=DATA,spans=SPANS,canvas=document.querySelector('#load'),ctx=canvas.getContext('2d');
+const stagesCanvas=document.querySelector('#stages'),sctx=stagesCanvas.getContext('2d');
+const slider=document.querySelector('#start'),exact=document.querySelector('#exact'),zoom=document.querySelector('#window');
+const phaseSelect=document.querySelector('#phase'),point=document.querySelector('#point'),rangeLabel=document.querySelector('#rangeLabel');
+const end=Math.max(data.at(-1)?.t||0,spans.reduce((last,v)=>Math.max(last,v.end),0));
+const lanes=[...new Set(spans.map(v=>v.stage))].sort((a,b)=>a.localeCompare(b));
+const laneIndex=new Map(lanes.map((name,i)=>[name,i]));
+const gpuCalls=new Set(['detector','pose','pad','face_id','enrollment_pose','enrollment_adaface']);
+const ordered=spans.slice().sort((a,b)=>a.start-b.start),maxSpan=spans.reduce((longest,v)=>Math.max(longest,v.end-v.start),0);
+const phases=[...new Set(data.map(v=>v.phase))];
+for(const name of phases){const option=document.createElement('option');option.value=name;option.textContent=name;phaseSelect.append(option)}
+slider.max=end;exact.max=end;
+function lowerBound(items,t,field){let lo=0,hi=items.length;while(lo<hi){const mid=(lo+hi)>>>1;if(items[mid][field]<t)lo=mid+1;else hi=mid}return lo}
+function visibleSpans(a,b){const first=lowerBound(ordered,a-maxSpan,'start'),last=lowerBound(ordered,b,'start');return ordered.slice(first,last).filter(v=>v.end>=a)}
+function windowRange(){const n=+zoom.value||Math.max(end,.001);return [Math.max(0,Math.min(+exact.value||0,Math.max(0,end-n))),n]}
+function setStart(seconds){const n=+zoom.value||end,t=Math.max(0,Math.min(seconds,Math.max(0,end-n)));exact.value=t.toFixed(3);slider.value=exact.value;draw()}
+function setupCanvas(element,height){const ratio=window.devicePixelRatio||1;element.style.height=height+'px';element.width=Math.max(1,Math.floor(element.clientWidth*ratio));element.height=Math.max(1,Math.floor(height*ratio));const context=element.getContext('2d');context.setTransform(ratio,0,0,ratio,0,0);return [context,element.clientWidth,height]}
+function draw(){const [a,n]=windowRange(),b=a+n,visible=visibleSpans(a,b);rangeLabel.textContent=`Showing ${a.toFixed(3)}–${b.toFixed(3)} s (${(n*1000).toFixed(0)} ms); ${visible.length} recorded calls`;
+const [x,w,h]=setupCanvas(canvas,180);x.clearRect(0,0,w,h);
+const first=Math.max(0,lowerBound(data,a,'t')-1),last=Math.min(data.length,lowerBound(data,b,'t')+1);
+for(const [key,color]of [['cpu','#78baff'],['gpu','#ffb465'],['memory','#66d6a0']]){
+  x.fillStyle=color;
+  for(let i=first;i<last;i++){const sample=data[i];if(sample.t<a||sample.t>b||sample[key]==null)continue;
+    const px=(sample.t-a)/n*w,py=h-(sample[key]/100)*h;
+    x.fillRect(px-2,py-2,4,4)
+  }
+}
+const height=Math.max(60,lanes.length*23),[z,sw,sh]=setupCanvas(stagesCanvas,height),left=180,width=Math.max(1,sw-left);
+z.clearRect(0,0,sw,sh);z.font='12px system-ui';for(const [i,name]of lanes.entries()){z.fillStyle='#e4eaf0';z.fillText(name,4,i*23+16)}
+z.save();z.beginPath();z.rect(left,0,width,sh);z.clip();for(const v of visible){const px=left+(v.start-a)/n*width,py=laneIndex.get(v.stage)*23;
+  z.fillStyle=gpuCalls.has(v.stage)?'#ffb465':'#78baff';z.fillRect(Math.max(left,px),py+4,Math.max(1,Math.min(sw,px+Math.max(0,(v.end-v.start)/n*width))-Math.max(left,px)),15)
+}z.restore();drawReadout(a+n/2,visible)
+}
+function drawReadout(t,visible){const idx=lowerBound(data,t,'t'),before=data[idx-1],after=data[idx];
+const nearest=(!before)?after:(!after)?before:Math.abs(before.t-t)<=Math.abs(after.t-t)?before:after;
+const active=visible.filter(v=>v.start<=t&&v.end>=t).sort((a,b)=>(a.end-a.start)-(b.end-b.start));
+const sample=nearest?`Nearest device reading: ${nearest.t.toFixed(3)} s (${(Math.abs(nearest.t-t)*1000).toFixed(1)} ms away): CPU ${nearest.cpu?.toFixed(1)??'unknown'}%, GPU ${nearest.gpu?.toFixed(1)??'unknown'}%, memory ${nearest.memory?.toFixed(1)??'unknown'}%`:'No device reading';
+const calls=active.slice(0,12).map(v=>`${v.stage}: ${((v.end-v.start)*1000).toFixed(3)} ms wall, ${v.thread_cpu_ms.toFixed(3)} ms caller CPU, ${v.count} item(s)`).join('\n');
+point.textContent=`At ${t.toFixed(3)} s: ${sample}\nActive calls (${active.length}):\n${calls||'None recorded'}${active.length>12?'\n…more overlapping calls':''}`
+}
+function hover(event,element,stagesView){const [a,n]=windowRange(),left=stagesView?180:0;
+const t=a+Math.max(0,Math.min(1,(event.offsetX-left)/Math.max(1,element.clientWidth-left)))*n;
+drawReadout(t,visibleSpans(a,a+n))
+}
+canvas.onpointermove=e=>hover(e,canvas,false);stagesCanvas.onpointermove=e=>hover(e,stagesCanvas,true);
+slider.oninput=()=>setStart(+slider.value);exact.onchange=()=>setStart(+exact.value);
+zoom.onchange=()=>setStart(+exact.value);phaseSelect.onchange=()=>setStart(data.find(v=>v.phase===phaseSelect.value)?.t||0);
+window.onresize=draw;setStart(0)
+</script>"""
     body = body.replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
     (root/"report.html").write_text(body,encoding="utf-8")
     return summary
