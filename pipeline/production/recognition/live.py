@@ -568,7 +568,21 @@ class RecognitionPipeline:
 
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
         if harvest_for_track is not None:
-            for track in tracks:
+            # Give every persistent unknown track one queue opportunity before
+            # tracks that already had a turn can consume newly freed slots.
+            # The partition is stable, so tracker order remains unchanged
+            # within each group. Already-queued tracks are still evaluated
+            # below and may refresh their own slot with a better crop.
+            ordered_tracks = [
+                track
+                for track in tracks
+                if self.states[track.track_id].first_admitted_frame_index is None
+            ] + [
+                track
+                for track in tracks
+                if self.states[track.track_id].first_admitted_frame_index is not None
+            ]
+            for track in ordered_tracks:
                 state = self.states[track.track_id]
                 if not self._should_check(state) or track.pose_keypoints is None:
                     continue
@@ -735,15 +749,12 @@ class RecognitionPipeline:
                 target[track_id] = pending
             return "existing", None
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:
-            worst_track_id, worst = min(
-                target.items(),
-                key=lambda item: item[1].score,
-            )
-            if pending.score <= worst.score:
-                return "rejected", None
-            target.pop(worst_track_id, None)
-            target[track_id] = pending
-            return "added", worst
+            # Keep a bounded first-come slot for each unknown track. A queued
+            # track may still replace its own crop with a better one above,
+            # but a different track must wait for service to free capacity.
+            # This prevents high-scoring faces from repeatedly evicting lower-
+            # scoring people before they ever reach PAD/identity service.
+            return "rejected", None
         target[track_id] = pending
         return "added", None
 

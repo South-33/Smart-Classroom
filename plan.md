@@ -143,6 +143,12 @@ transfer recordings during a timed device run.
 3. Measurement-cost comparison is complete as a *short diagnostic*; the two
    matching runs and JPEG/capture probes are retained with their owners. Now
    check which remaining work limits full normal/busy/overload throughput.
+   For iteration, use the same production benchmark runner with a temporary
+   experiment scenario: 10-second warmup and 15-second normal, busy and
+   overload phases. This is a screening comparison only. A candidate must
+   clearly win there before spending time on the unchanged full seven-phase
+   acceptance run. Do not treat the short screen as evidence that the 30-FPS
+   target, enrollment, recovery or recording acceptance has passed.
    The full unchanged compute run remains the acceptance baseline. Do not
    subtract overlapping CPU times to invent corrected FPS. No extra public
    benchmark mode or second capture path was retained.

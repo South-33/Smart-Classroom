@@ -206,7 +206,7 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     assert source.detect_calls == 0
 
 
-def test_face_queue_keeps_best_crop_replacement_and_eviction_policy() -> None:
+def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -> None:
     target: dict[int, object] = {}
     first = SimpleNamespace(score=0.4)
     better = SimpleNamespace(score=0.8)
@@ -218,13 +218,47 @@ def test_face_queue_keeps_best_crop_replacement_and_eviction_policy() -> None:
         RecognitionPipeline._store_best_face(
             target, track_id, SimpleNamespace(score=0.5)
         )
-    weakest = target[8]
     strongest = SimpleNamespace(score=0.9)
     status, evicted = RecognitionPipeline._store_best_face(target, 15, strongest)
 
-    assert status == "added"
-    assert evicted is weakest
-    assert target[15] is strongest
+    assert status == "rejected"
+    assert evicted is None
+    assert 15 not in target
+    assert set(target) == set(range(7, 15))
+
+
+def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+    )
+    tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 27)]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    for frame_index in range(1, 7):
+        pipeline.prepare(
+            frame,
+            tracks,
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        for _ in range(4):
+            if pipeline.pop_pending_candidate() is None:
+                break
+        if all(
+            pipeline.states[track.track_id].first_admitted_frame_index is not None
+            for track in tracks
+        ):
+            break
+
+    assert all(
+        pipeline.states[track.track_id].first_admitted_frame_index is not None
+        for track in tracks
+    )
+    assert all(
+        pipeline.states[track.track_id].queue_evictions == 0
+        for track in tracks
+    )
 
 
 def test_progress_reports_eligible_track_waiting_for_queue_admission() -> None:
