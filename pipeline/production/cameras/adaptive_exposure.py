@@ -1719,6 +1719,16 @@ def _region_sample_stats(
     return _RegionSample(measured, clipped, highlight)
 
 
+def _sample_start_index(value: int, origin: int, stride: int, count: int) -> int:
+    """Lower bound in a regularly spaced sample grid, clamped to its length.
+
+    The sample coordinates are ``origin + stride * np.arange(count)``.
+    Integer arithmetic avoids allocating coordinates and calling NumPy four
+    times per tracked person during room/background metering.
+    """
+    return max(0, min(count, (int(value) - origin + stride - 1) // stride))
+
+
 def _inside_room_sample_stats(
     frame: np.ndarray,
     config: AdaptiveExposureConfig,
@@ -1748,8 +1758,6 @@ def _inside_room_sample_stats(
     keep = np.ones(luma.shape, dtype=bool)
     if snapshots:
         height, width = frame.shape[:2]
-        sample_x = np.arange(x1, x2, stride_x)[: luma.shape[1]]
-        sample_y = np.arange(y1, y2, stride_y)[: luma.shape[0]]
         for snapshot in snapshots:
             person = _clip_bbox(snapshot.bbox, width, height)
             if person is None:
@@ -1757,10 +1765,10 @@ def _inside_room_sample_stats(
             bx1, by1, bx2, by2 = person
             pad_x = round((bx2 - bx1) * 0.03)
             pad_y = round((by2 - by1) * 0.03)
-            left = int(np.searchsorted(sample_x, bx1 - pad_x))
-            right = int(np.searchsorted(sample_x, bx2 + pad_x))
-            top = int(np.searchsorted(sample_y, by1 - pad_y))
-            bottom = int(np.searchsorted(sample_y, by2 + pad_y))
+            left = _sample_start_index(bx1 - pad_x, x1, stride_x, luma.shape[1])
+            right = _sample_start_index(bx2 + pad_x, x1, stride_x, luma.shape[1])
+            top = _sample_start_index(by1 - pad_y, y1, stride_y, luma.shape[0])
+            bottom = _sample_start_index(by2 + pad_y, y1, stride_y, luma.shape[0])
             keep[top:bottom, left:right] = False
 
     all_values = luma[keep]
@@ -1817,8 +1825,6 @@ def _scene_sample_stats(
     keep = np.ones(luma.shape, dtype=bool)
     if snapshots:
         height, width = frame.shape[:2]
-        sample_x = np.arange(x1, x2, stride_x)[: luma.shape[1]]
-        sample_y = np.arange(y1, y2, stride_y)[: luma.shape[0]]
         for snapshot in snapshots:
             bbox = _clip_bbox(snapshot.bbox, width, height)
             if bbox is None:
@@ -1826,10 +1832,10 @@ def _scene_sample_stats(
             bx1, by1, bx2, by2 = bbox
             pad_x = round((bx2 - bx1) * 0.05)
             pad_y = round((by2 - by1) * 0.05)
-            left = int(np.searchsorted(sample_x, bx1 - pad_x))
-            right = int(np.searchsorted(sample_x, bx2 + pad_x))
-            top = int(np.searchsorted(sample_y, by1 - pad_y))
-            bottom = int(np.searchsorted(sample_y, by2 + pad_y))
+            left = _sample_start_index(bx1 - pad_x, x1, stride_x, luma.shape[1])
+            right = _sample_start_index(bx2 + pad_x, x1, stride_x, luma.shape[1])
+            top = _sample_start_index(by1 - pad_y, y1, stride_y, luma.shape[0])
+            bottom = _sample_start_index(by2 + pad_y, y1, stride_y, luma.shape[0])
             keep[top:bottom, left:right] = False
 
     values = luma[keep]

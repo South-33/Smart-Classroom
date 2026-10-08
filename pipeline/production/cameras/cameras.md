@@ -153,6 +153,7 @@ Thirty FPS cadence and motion-safe exposure are different constraints. A camera 
 - B0497 fresh-frame rate stayed about 29.9 FPS across the checked shutter range, including values far above the production ceiling. Its brightness response flattened at high values, which points to firmware or sensor clamping.
 - Raising capture rate does not shorten a manually selected exposure. It only asks for more frames and adds USB and decode work.
 - Exposure metering samples a sparse region from the original camera frame. It does not resize or copy the whole 1920x1080 image.
+- Dense-person masking now maps regularly spaced sample coordinates to pixel bounds with exact integer arithmetic instead of four NumPy `searchsorted` calls per person. A 30-person synthetic 1080p laptop screen reduced isolated inside-room median metering time from 0.341 to 0.150 ms and outdoor-scene metering from 0.260 to 0.145 ms; randomized grid and full-frame ROI comparisons preserved identical sampled values. These are **not Jetson or loaded-FPS gains**.
 - On Aug 31, a manual gain-0 shutter sweep under the live room lighting was monotonic and repeatable in both directions. The visible pumping was therefore controller feedback/ROI instability rather than random ELP UVC behavior.
 
 These measurements explain the policy. They are not a second copy of the policy itself. `pipeline/production/config.json` remains authoritative.
