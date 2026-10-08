@@ -13,6 +13,11 @@ function captureHealth(status: SmartCampusStatus | null, slot: "A" | "B") {
   return record(record(record(status?.streams)[slot]).capture_health);
 }
 
+function cameraCpuHelp(capture: ReturnType<typeof captureHealth>, read: MetricWindow, prep: MetricWindow): string {
+  const cpu = record(capture.capture_cpu);
+  return `Read wall ${fmtMetric(read)} includes sensor wait and decoding. Capture process CPU per delivered frame: all threads ${fmt(cpu.all_threads_ms, 2, " ms")}; calling thread ${fmt(cpu.caller_thread_ms, 2, " ms")}. Both include capture bookkeeping. Separate parent resize/pad ${fmtMetric(prep)} per prepared image. Do not add these as one camera cycle.`;
+}
+
 function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -540,13 +545,13 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
       <section className="health-section">
         <div className="compact-section-title">Cameras & Recognition</div>
         <div className="health-camera-grid">
-          <div className="camera-stat-card" title={`CPU resize / pad per image ${fmtMetric(prepA)}; runs before YOLO. Camera read ${fmtMetric(readA)} includes sensor wait and decoding.`}>
+          <div className="camera-stat-card" title={cameraCpuHelp(captureA, readA, prepA)}>
             <span>A / Inside</span>
             <strong>{fpsA == null ? "--" : `${fpsA.toFixed(1)} FPS`}</strong>
             <small>{cameraAState !== "healthy" && cameraAState !== "connected" && cameraAState !== "unknown" ? cameraAState : `Resize / pad ${fmtMetric(prepA)}`}</small>
           </div>
 
-          <div className="camera-stat-card" title={`CPU resize / pad per image ${fmtMetric(prepB)}; runs before YOLO. Camera read ${fmtMetric(readB)} includes sensor wait and decoding.`}>
+          <div className="camera-stat-card" title={cameraCpuHelp(captureB, readB, prepB)}>
             <span>B / Outside</span>
             <strong>{fpsB == null ? "--" : `${fpsB.toFixed(1)} FPS`}</strong>
             <small>{cameraBState !== "healthy" && cameraBState !== "connected" && cameraBState !== "unknown" ? cameraBState : `Resize / pad ${fmtMetric(prepB)}`}</small>

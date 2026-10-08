@@ -53,4 +53,11 @@ the model-execution interval. Pose reuses that tensor where possible. Keep these
 boundaries visible instead of calling both steps input prep. Recording target is
 the configured rate; preview output is encoded on-device rate, not client delivery.
 
+Camera-card hover details also show all-thread and calling-thread CPU per
+delivered frame from the independent capture child. Camera read is wall time,
+including the wait for the next sensor frame, not CPU utilization. GStreamer
+decoder/converter work can run on other native threads; parent resize/pad runs
+in a different process. Do not add these per-call and per-frame averages to
+manufacture a processing cycle.
+
 Keep the existing appearance and behavior during the repo overhaul. Use normal package tools for frontend work. Check shared transport changes with the client/server behavior tests. Measure streaming under the complete Jetson workload before selecting rate, size, quality or codec changes.

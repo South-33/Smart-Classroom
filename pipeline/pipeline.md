@@ -234,6 +234,16 @@ any further ring design. The benchmark also injects synthetic scenes after
 real capture: its `scene_input` stage is benchmark work, not an independent
 production decoding cost. Never sum concurrent model stage walls as a batch.
 
+Camera `read_ms` includes sensor wait. Capture process CPU now counts all
+native decoder/converter threads and reports the included calling-thread
+share per delivered frame. The [camera measurement](../jetson/receipts/camera-total-cpu-20261008.json)
+keeps these separate from ring publication and parent resize/pad. A smaller
+caller share may only mean work moved to native threads, not saved CPU. The
+[matched instrumentation comparison](../jetson/receipts/benchmark-measurement-cost-20261008.json)
+found a roughly 2.25 FPS/camera normal-scene tracing cost, while synthetic
+texture also changes JPEG encoding demand. Neither permits subtracting CPU
+time from raw FPS or bypassing the full loaded workload.
+
 ## Validation rules
 
 Use the smallest useful check. Test behavior, buffer release, geometry, retained evidence and service recovery. Broaden checks when a shared interface changes. Ordinary deployment does not require a benchmark score.

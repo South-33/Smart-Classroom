@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-08",
+  "scope": "Process-wide CPU alongside calling-thread CPU and delivered frames on the live pilot; isolated production-GStreamer worker comparison",
+  "earlier_receipt": "jetson/receipts/camera-destination-20261008.json",
+  "raw_laptop_samples": "pipeline/production/cameras/validation/output/capture-cpu-20261008",
+  "live_window_seconds": 12.414790075001292,
+  "live": {
+    "inside": {
+      "backend": "MJPEG / GStreamer / software jpegdec / BGR", "size": [1920, 1080],
+      "delivered_frames": 360, "unique_frames": 360, "count_derived_fps": 28.99767115071114,
+      "process_cpu_ms_per_delivered_frame": 12.083333333333329,
+      "caller_thread_cpu_ms_per_delivered_frame": 1.305555555555555,
+      "other_threads_cpu_ms_per_delivered_frame": 10.777777777777773,
+      "read_wall_ms_at_window_ends": [32.856, 32.944],
+      "publish_wall_ms_at_window_ends": [0.087, 0.084],
+      "frame_age_ms_at_window_ends": [22.038, 17.16]
+    },
+    "outside": {
+      "backend": "YUYV / OpenCV V4L2 / BGR", "size": [1920, 1080],
+      "delivered_frames": 364, "unique_frames": 364, "count_derived_fps": 29.319867496830156,
+      "process_cpu_ms_per_delivered_frame": 7.3076923076923075,
+      "caller_thread_cpu_ms_per_delivered_frame": 2.719780219780218,
+      "other_threads_cpu_ms_per_delivered_frame": 4.587912087912089,
+      "read_wall_ms_at_window_ends": [32.822, 32.771],
+      "publish_wall_ms_at_window_ends": [0.091, 0.09],
+      "frame_age_ms_at_window_ends": [37.804, 0.0]
+    }
+  },
+  "isolated_inside_decoder_convert_thread_limits": [
+    {"jpegdec": 4, "videoconvert": 4, "process_cpu_ms_per_frame": 20.383884288, "fps": 30.19005565298379},
+    {"jpegdec": 2, "videoconvert": 4, "process_cpu_ms_per_frame": 19.225906688, "fps": 30.254719464307012},
+    {"jpegdec": 4, "videoconvert": 2, "process_cpu_ms_per_frame": 19.235703552, "fps": 30.184465291635433},
+    {"jpegdec": 2, "videoconvert": 2, "process_cpu_ms_per_frame": 19.41032576, "fps": 30.207330674747816},
+    {"jpegdec": 4, "videoconvert": 4, "process_cpu_ms_per_frame": 18.651871488, "fps": 30.189167732902387}
+  ],
+  "decision": "No decoder-worker or backend change. The 4/4 repeat drift exceeds the apparent alternative saving. Preserve 1080p, 30 FPS, source quality, exposure controls and ring ownership. Add low-rate all-thread and calling-thread CPU fields to existing capture health, not a second diagnostic command.",
+  "limits": [
+    "An isolated read calling-thread CPU comparison from the prior receipt is not the total backend CPU cost; the old 1.14 vs 12.61 ms is not an 11x total-CPU result.",
+    "Process CPU counts every native thread in the capture child; the calling thread also runs publication/control tasks. It cannot attribute each native instruction to JPEG decode versus conversion.",
+    "read_ms wall includes sensor wait, blocking and decode, not 33 ms of CPU. Normalize and ring publication wall are separate; detector resize/pad is on a parent capture thread.",
+    "The isolated worker-cap trial excludes live inference and recorder contention, and its CPU scale differs from the live process. Exposure and real-scene image quality were not requalified by that trial.",
+    "Inside health reported an exhausted low-light endpoint. Confirm image quality under useful room lighting; running services and delivered FPS do not prove usable face pixels."
+  ]
+}

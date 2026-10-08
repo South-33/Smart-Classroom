@@ -1,0 +1,48 @@
+{
+  "date": "2026-10-08",
+  "scope": "Short matched normal-scene compute probe on the Jetson, not the full seven-phase capacity test",
+  "source_commit": "538197a1",
+  "runs": {
+    "detailed": "jetson/benchmark/output/measurement-cost-detailed-env-20261008",
+    "reduced": "jetson/benchmark/output/measurement-cost-essential-env-20261008"
+  },
+  "matched": {
+    "warmup_seconds": 10,
+    "normal_seconds": 25,
+    "people_per_camera": 4,
+    "eligible_faces_per_camera": 2,
+    "viewers_per_camera": 1,
+    "sample_ms": 100,
+    "production_models_and_controlled_rows": true,
+    "cpu_clock_khz": 1574400,
+    "gpu_clock_hz": 918000000,
+    "oc3_change": 0,
+    "workload_coverage": "Both runs passed normal phase coverage; no enrollment, busy or overload requested",
+    "measured_client_failures": 0,
+    "raw_files_sha256_verified_per_run": 29
+  },
+  "difference": "Reduced tracing omits most stage timestamp/event writes but retains detector, pose, PAD and identity model events, essential client events, counters, resource/status sampling and synthetic replacement work. The method is an off-path trial; no permanent benchmark mode was added.",
+  "fps_per_camera": {
+    "detailed": {"A": 25.347736625514404, "B": 25.347736625514404},
+    "reduced": {"A": 27.59426229508197, "B": 27.616803278688526},
+    "gain": {"A": 2.246525669567564, "B": 2.2690666531741215}
+  },
+  "separate_costs": {
+    "synthetic_scene_input_cpu_ms_per_frame_detailed": 0.023,
+    "controlled_model_row_cpu_ms_per_copy_detailed": 0.377,
+    "synthetic_preview_bytes_per_frame_with_overlays": 92181,
+    "jpeg_quality": 72,
+    "isolated_live_jpeg_cpu_ms_per_frame": {"A": 1.8635470222222221, "B": 1.8935352888888888},
+    "isolated_seeded_texture_jpeg_cpu_ms_per_frame": {"A": 2.127120711111111, "B": 2.1318833777777777},
+    "isolated_live_jpeg_bytes": {"A": 14538, "B": 16757},
+    "isolated_seeded_texture_jpeg_bytes": {"A": 36262, "B": 36328}
+  },
+  "limits": [
+    "The trial initially omitted the benchmark CLI's inference-thread environment and produced 13.7/14.9 FPS. Those raw diagnostic runs remain on the device but are not accepted comparisons. Both accepted runs use configure_inference_process_environment.",
+    "The standard compare command reports matching declared settings but cannot detect a temporary instrumentation monkeypatch; this receipt identifies that method change.",
+    "JPEG microbenchmarks encode current 640x360 live IPC frames versus resized seeded texture, without benchmark overlays or viewer network work; the measurements are not matched end-to-end FPS tests.",
+    "Stage and sampler caller-CPU times can overlap other work and do not give an additive FPS correction. Reduced-trace runs lack most stage timings by design.",
+    "Normal-only coverage does not establish the loaded 30-FPS goal. The unchanged full run remains 25.45/16.12/8.58 FPS per camera in normal/busy/overload."
+  ],
+  "decision": "Keep detailed benchmark tracing for diagnosis; use off-path low-overhead trials for speed attribution. Do not add a production mode or claim corrected FPS by subtraction."
+}

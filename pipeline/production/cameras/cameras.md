@@ -72,6 +72,32 @@ Compare total read and publish cost: the destination write now occurs inside
 images, zero recording drops and no new OC3 events. Phase FPS stayed within 1.5%
 of the reference; no loaded FPS improvement is claimed.
 
+### Capture CPU accounting
+
+`capture_health.capture_cpu` reports **all capture-process threads** and its
+**calling thread**, each in CPU milliseconds per delivered frame over the
+two-second capture window. The calling-thread share is part of the all-thread
+total, not another cost to add. `read_ms` remains elapsed wall time: it includes
+sensor wait, blocking and decode, not pure CPU. Parent detector resize/pad is
+separate from capture-child CPU.
+
+The [all-thread Jetson measurement](../../../jetson/receipts/camera-total-cpu-20261008.json)
+found about **12.08 ms total / 1.31 ms caller** per delivered inside MJPEG frame
+and **7.31 ms total / 2.72 ms caller** outside YUYV frame in one live window.
+Both delivered about 29–30 unique 1080p FPS; the previous isolated 1.14/12.61
+ms comparison was caller-only, **not an 11-times difference in total CPU**.
+Ring publication was about 0.08–0.09 ms wall, while sensor-plus-read wall
+remained about 33 ms. The latter must not be counted as active CPU.
+
+An isolated trial changed only supported GStreamer decoder/converter thread
+limits (4/4, 2/4, 4/2, 2/2, then 4/4 again). Every variant retained 1080p,
+BGR, the production decoder and direct destination writes at about 30 FPS;
+variation in the repeated default exceeded the apparent CPU reduction. No
+decoder-worker or backend change was accepted. Decoder and conversion costs
+cannot be cleanly separated from this process-wide CPU sample alone. Recheck
+inside image quality under useful room light: an exposure endpoint warning
+is not cleared by good frame delivery.
+
 The inside stream has one cheap pre-model darkness gate in the parent capture worker.
 It runs immediately after the raw frame lease and before detector resize, samples a
 bounded grid, averages nearby pixels to suppress sensor speckle, and uses sparse p95

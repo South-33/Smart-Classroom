@@ -9,10 +9,20 @@ import pytest
 import pipeline.production.cameras.camera_reader_process as camera_reader
 from pipeline.production.cameras.camera_reader_process import (
     CameraReaderProcess,
+    _capture_cpu_per_frame,
     _CaptureFreshnessMeter,
     _fill_ring_slot,
     _read_capture_frame,
 )
+
+
+def test_capture_cpu_counts_all_native_threads_without_sensor_wait() -> None:
+    # Process CPU is total CPU across threads; elapsed read time is not an input.
+    assert _capture_cpu_per_frame((10_000_000, 5_000_000, 20),
+                                  (610_000_000, 65_000_000, 80)) == {
+        "all_threads_ms": 10.0, "caller_thread_ms": 1.0,
+    }
+    assert _capture_cpu_per_frame((1, 1, 1), (2, 2, 1)) is None
 
 
 class _ImmediateTimeoutCondition:

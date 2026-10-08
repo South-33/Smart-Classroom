@@ -86,7 +86,29 @@ The compute report must not fail an accuracy check that it cannot perform.
 - Live snapshots reached **30 FPS** with face-ID activity and roughly **17–18 ms
   hot path**. Synthetic normal reached about 26 FPS. Do not call this difference
   a production capacity loss: scene demand, encoding and measurement work differ.
-  A matched comparison remains open.
+  A matched short normal-phase comparison is now available. It identifies
+  measurement cost, but does not reproduce the lighter real-room scene.
+- Short matching normal demand at selected clocks: detailed trace **25.35 FPS**
+  per camera, reduced event writing **27.59-27.62 FPS**. Each trial passed its
+  declared coverage and **29 files** were SHA-256 verified. Normal demand is
+  four people and two eligible unknown faces **per camera**, not per site.
+  This off-path reduction changed instrumentation, not production. Do not
+  describe the simple compare command's settings match as a methods match.
+  See [measurement cost](jetson/receipts/benchmark-measurement-cost-20261008.json).
+- JPEG-72 encoding of a resized seeded texture took about **2.13 ms CPU**
+  per 640x360 frame versus **1.86-1.89 ms CPU** for current live preview
+  pixels in one isolated check. Synthetic preview bytes were also larger.
+  This is not exact benchmark-frame encoding or an FPS correction.
+- Live capture-child **all-thread** CPU was about **12.08 ms/delivered frame**
+  inside MJPEG and **7.31 ms** outside YUYV; their calling-thread shares were
+  only **1.31 / 2.72 ms**. An isolated GStreamer thread-count trial showed
+  no reliable saving over repeat drift, so the capture backends stay selected.
+  Capture health now reports both CPU values at its existing two-second interval.
+  `read_ms` includes sensor wait. See [capture cost](jetson/receipts/camera-total-cpu-20261008.json).
+- Source now includes the capture CPU counters and dashboard tooltip. Verify
+  deployed bytes with `jetson alignment` at each checkpoint rather than
+  assuming source is live. The exposure endpoint warning persists under
+  current low light; room-light quality is not cleared.
 
 ## Video inputs already curated
 
@@ -118,14 +140,19 @@ transfer recordings during a timed device run.
    measured about 10.22 ms caller CPU per camera with 30 moving tracks. Per-track
    update/Kalman and repeated box-array work dominate. This was isolated with the
    pilot live, not a full-workload comparison; no runtime change was accepted.
-3. Measure benchmark-only overhead with matched inputs, settings and clocks.
-   Compare detailed tracing with minimal measurement and separate synthetic image
-   generation, controlled rows, sampling and test-client cost. Explain the live
-   30-FPS versus synthetic-normal gap. Keep raw timings; never invent corrected FPS
-   by subtracting overlapping CPU time. Keep only instrumentation that helps a
-   worker identify a limit.
-4. Tune PAD/AdaFace batch admission after the core path is measured. Confirm unknown
-   tracks make bounded progress and locked names persist until track retirement.
+3. Measurement-cost comparison is complete as a *short diagnostic*; the two
+   matching runs and JPEG/capture probes are retained with their owners. Now
+   check which remaining work limits full normal/busy/overload throughput.
+   The full unchanged compute run remains the acceptance baseline. Do not
+   subtract overlapping CPU times to invent corrected FPS. No extra public
+   benchmark mode or second capture path was retained.
+4. Measure PAD/AdaFace queue age and per-unknown-track progress before tuning
+   bounded admission. In the full reference, PAD backlog was nonempty in
+   740/745 normal, 459/459 busy and 236/236 overload admission snapshots,
+   while PAD/ID models continued to execute (normal 57/57, busy 54/76,
+   overload 49/69 items). These are population snapshots, **not per-track
+   latency** or proof that every unknown track progressed. Cameras must win
+   deadlines; confirmed names must stay locked until track retirement.
 5. Plan the later video benchmark from the curated inputs. Add the missing truth
    labels before publishing accuracy scores. Record per-unknown-track first sighting,
    first eligible face, queue age, first correct identity and retention. State what
@@ -158,6 +185,17 @@ transfer recordings during a timed device run.
 
 These areas were implemented, but still need the final integrated review. Do not
 treat the performance tasks as the whole overhaul.
+
+The current integration review checked the single `dev.ps1` entry path,
+owner documents, runtime config ownership, the Python/backend/web/native
+dependency boundaries, recording and attendance readers, protected footage
+and saved-review ownership, and the trial/output folders. It added no new
+CLI mode, framework, model route or capture path. Full local `dev.ps1 verify`
+passed on October 8, including backend type checks, 11 hosted-web tests,
+64 dashboard tests/build, Python owner suites and the native shell. This is
+not a substitute for the final device-loaded capacity check. Repeat the
+integrated review after any accepted performance changes; do not remove
+this plan while the unchanged 30-FPS normal/busy/overload requirement fails.
 
 - **Folders and tools:** one owner per job; no unused public commands, duplicate
   inference loops, root output dumps or copied configuration.

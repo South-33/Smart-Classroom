@@ -58,6 +58,19 @@ class _CaptureTimingWindow:
         return payload
 
 
+def _capture_cpu_per_frame(
+    previous: tuple[int, int, int], current: tuple[int, int, int]
+) -> dict[str, float] | None:
+    """Report actual child-process CPU, including native decoder threads."""
+    frames = current[2] - previous[2]
+    if frames <= 0:
+        return None
+    return {
+        "all_threads_ms": round((current[0] - previous[0]) / (frames * 1e6), 3),
+        "caller_thread_ms": round((current[1] - previous[1]) / (frames * 1e6), 3),
+    }
+
+
 class _CaptureFreshnessMeter:
     """Measure camera delivery/freshness without retaining another full frame."""
 
@@ -357,6 +370,15 @@ def _camera_reader_child(
         freshness_meter = _CaptureFreshnessMeter(started_at=first_captured_at)
         timing_window = _CaptureTimingWindow()
         freshness_meter.update(first_frame, first_captured_at)
+        cpu_at = (time.process_time_ns(), time.thread_time_ns(), freshness_meter.total_frames)
+
+        def cpu_window() -> dict[str, float] | None:
+            nonlocal cpu_at
+            now = (time.process_time_ns(), time.thread_time_ns(), freshness_meter.total_frames)
+            costs = _capture_cpu_per_frame(cpu_at, now)
+            cpu_at = now
+            return costs
+
         ring_no_free_slots = 0
         profile = camera_cfg.active_profile()
         direct_read = not (profile.flip_vertical or profile.flip_horizontal)
@@ -474,6 +496,7 @@ def _camera_reader_child(
                         {
                             "capture_freshness": freshness_metrics,
                             "capture_timings": timing_window.take(),
+                            "capture_cpu": cpu_window(),
                             "ring_no_free_slots": ring_no_free_slots,
                         },
                     )
@@ -499,6 +522,7 @@ def _camera_reader_child(
                     {
                         "capture_freshness": freshness_metrics,
                         "capture_timings": timing_window.take(),
+                        "capture_cpu": cpu_window(),
                         "ring_no_free_slots": ring_no_free_slots,
                     },
                 )

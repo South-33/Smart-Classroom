@@ -259,6 +259,25 @@ for real results. Live snapshots at 30 FPS and 17–18 ms hot path do not have t
 same demand or measurement cost as synthetic normal. Measure a matched comparison
 before attributing that gap to production.
 
+The [October 8 matched tracing check](receipts/benchmark-measurement-cost-20261008.json)
+used selected CPU/GPU clocks and the same four-person, two-eligible-face
+normal scene per camera. Detailed stage tracing measured **25.35 FPS/camera**;
+reduced event writes measured **27.59–27.62 FPS/camera**. Both completed the
+short declared workload and each collection verified 29 files by SHA-256.
+The reduced trace was a temporary diagnostic, not a permanent benchmark mode.
+An earlier probe without the production inference-thread environment is not
+an accepted comparison. The ordinary compare command cannot detect this
+off-path measurement-method difference from declared settings alone.
+
+A separate same-size JPEG-72 probe found about **2.13 ms CPU per seeded
+texture frame** versus **1.86–1.89 ms per current live preview frame**;
+synthetic content also encoded to more bytes. This isolates pixel-content
+cost, not end-to-end viewer throughput. Do not subtract it or overlapping
+tracing/sampling CPU from elapsed FPS. [Camera process CPU accounting](receipts/camera-total-cpu-20261008.json)
+now distinguishes all native child threads from the included caller share,
+read wall with sensor wait and ring publication. The unchanged full loaded
+30-FPS target remains open.
+
 The [fixed run](receipts/benchmark-fixed-scenario-20261007.json) and its [repeat](receipts/benchmark-repeat-20261007.json) completed 96 enrollment images each, with no recording drops. Phase mean processed rates differed by at most 2.01%; these two runs establish the current engineering reference for the declared workload. Physical cameras delivered about 30 FPS; processing averaged about 17.7–17.9 normal, 10.8–11.1 busy and 5.7 overload per camera. This is not proof of the loaded 30-FPS target or a confidence interval.
 
 Warmup starts after both cameras publish fresh processed frames for this engine. Initialization still has a 180-second limit. Once measurement starts, a stalled camera fails coverage; readiness must not move the phase clock afterward.
