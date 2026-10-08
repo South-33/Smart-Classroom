@@ -1,0 +1,41 @@
+{
+  "scope": "Reduce benchmark-only input cost; not a production optimization or live-FPS correction",
+  "method": "Same seeded pixels, person/face demand, production runtime, CPU1574.4/GPU918/EMC3199, real camera acquisition, models, recorder and clients. Random texture now uses a stable repeated-buffer view instead of a full-frame roll copy.",
+  "cases": [
+    {
+      "phase": "normal",
+      "before_generator_cpu_ms": 1.8637455604395603,
+      "after_generator_cpu_ms": 0.02400608421052632,
+      "before_processed_fps_A": 24.99310344827586,
+      "after_processed_fps_A": 26.00862068965517
+    },
+    {
+      "phase": "busy",
+      "before_generator_cpu_ms": 1.666381200863931,
+      "after_generator_cpu_ms": 0.02649471729957806,
+      "before_processed_fps_A": 16.330909090909092,
+      "after_processed_fps_A": 16.656363636363636
+    },
+    {
+      "phase": "overload",
+      "before_generator_cpu_ms": 1.9218574545454548,
+      "after_generator_cpu_ms": 0.02797978947368421,
+      "before_processed_fps_A": 8.741818181818182,
+      "after_processed_fps_A": 8.921532846715328
+    }
+  ],
+  "validation": {
+    "pixel_equivalence": "Source and production detector preparation match exactly at wrap boundaries on small and full-1080p inputs; retained views remain unchanged.",
+    "benchmark_and_camera_tests_passed": 115,
+    "coverage_complete": true,
+    "services_restored": true,
+    "sha256_verified_files": 65,
+    "enrollment_requested": 168,
+    "enrollment_completed": 168,
+    "recording_dropped_pairs": 0
+  },
+  "limits": "One comparison. OC3 increased during enrollment-only in the new run, but normal/busy/overload clock samples all show918 MHz in both. Remaining tracing, controlled-output, sampling and on-device viewer costs still share device compute. Do not subtract isolated CPU time from frame time to claim a corrected live FPS. Curated real replay is planned separately; it must state source cadence/resolution and capture/decode differences.",
+  "reference": "jetson/benchmark/output/camera-ring-1574-20261008",
+  "candidate": "jetson/benchmark/output/benchmark-input-view-1574-20261008",
+  "benchmark_source_sha256": "0c3c21a2c4575b63722340615fb82df2553a2da703f92b879783d612eaab9a75"
+}

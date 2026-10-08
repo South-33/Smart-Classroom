@@ -240,4 +240,9 @@ Use the smallest useful check. Test behavior, buffer release, geometry, retained
 
 A Jetson performance claim needs matching Jetson evidence. The [fixed synthetic workload and its repeat](../jetson/receipts/benchmark-repeat-20261007.json) establish the current engineering reference: complete work, phase mean processed rates within 2.01%, and unchanged measured runtime/settings/models. Loaded 30 FPS remains unmet. Report requested and completed work, capture and processed FPS, freshness, memory, power, recording health and measurement limits. Isolated costs cannot be summed and called a complete device workload.
 
+Dashboard hot path measures camera-batch work. Full cycle measures time between
+camera dispatches, including fresh-frame waits and bounded recognition/enrollment
+work. Background capture, preparation, recording and clients also share device
+resources. Hot-path headroom alone is not free CPU/GPU capacity.
+
 Use source-frame model outputs to investigate detection or identity. A screen recording can locate a visible fault but cannot prove detector output. Call a metric recall, false-positive rate or ID-switch rate only when the needed labels exist. Check that historical footage still exists before using an old dataset.

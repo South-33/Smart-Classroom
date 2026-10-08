@@ -993,6 +993,7 @@ class ProductionEngine:
         assert self.face_embedder is not None
         last_status_at = 0.0
         last_health_log_at = 0.0
+        previous_batch_started: float | None = None
         while not self.stop_event.is_set():
             packets, waited = self.scheduler.next_batch(stop_event=self.stop_event)
             if not packets:
@@ -1005,6 +1006,13 @@ class ProductionEngine:
                 continue
             self._inflight_packets = packets
             batch_started = time.perf_counter()
+            # Dispatch cadence includes fresh-frame waits and all work between
+            # batches, including bounded recognition and enrollment service.
+            if previous_batch_started is not None:
+                self.global_metrics.add(
+                    "batch_cycle_ms", (batch_started - previous_batch_started) * 1000.0,
+                )
+            previous_batch_started = batch_started
             stream_indices = [SLOT_INDEX[packet.slot_id] for packet in packets]
             frames = [packet.frame for packet in packets]
             frame_indices = [packet.frame_index for packet in packets]
@@ -1360,10 +1368,6 @@ class ProductionEngine:
                 + batch_recording_hotpath_ms
             )
             self.global_metrics.add("batch_total_ms", batch_total_ms)
-            self.global_metrics.add(
-                "batch_cycle_ms",
-                (waited * 1000.0) + batch_total_ms,
-            )
             self.global_metrics.add(
                 "batch_other_ms",
                 max(0.0, batch_total_ms - batch_accounted_ms),

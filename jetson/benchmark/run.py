@@ -365,11 +365,15 @@ class Scene:
                 # Each camera shape has its own seed; thread order does not
                 # change the input. Cameras with equal shape share the texture.
                 rng = np.random.default_rng([self.definition["seed"], *shape])
-                self.textures[shape] = rng.integers(55, 190, size=shape, dtype=np.uint8)
+                texture = rng.integers(55, 190, size=shape, dtype=np.uint8)
+                self.textures[shape] = np.concatenate((texture, texture), axis=1)
         # Physical acquisition/decode/copy ran before this transform. Moving
         # texture prevents the darkness gate and static-video compression shortcut.
         elapsed = captured_at - (self.started or captured_at)
-        frame = np.roll(self.textures[shape], int(elapsed * 30) % shape[1], axis=1)
+        # A window into the repeated texture has exactly the rolled pixels,
+        # without copying a full native frame on every camera tick.
+        offset = shape[1] - int(elapsed * 30) % shape[1]
+        frame = self.textures[shape][:, offset:offset + shape[1]]
         self.trace.put({"stage": "scene_input", "phase": self.phase()["name"], "start": started, "end": stage_marker(), "count": 1})
         return frame
 

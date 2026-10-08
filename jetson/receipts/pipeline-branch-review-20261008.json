@@ -202,5 +202,12 @@
     "production_tests_skipped": 1,
     "benchmark_tests_passed": 22,
     "changed_geometry_and_exposure_tests": "Exact complete outputs and a real decimal-midpoint image, not tests for each helper or cache setting"
+  },
+  "other_candidates": {
+    "05702a9": "141 extra detector tests, no runtime change. Existing complete coordinate and preparation checks cover the useful behavior; rejected duplicate test machinery.",
+    "93e716d": "Older exposure and overlap copies. Exposure changes are integrated; unused locked-identity overlap code is retired.",
+    "7f740ee": "Camera cadence notes only. Retained the useful distinction between sensor wait and decoder CPU in the camera owner.",
+    "6ba8532": "Direct camera-ring reads accepted after exact replay, actual backend checks and full Jetson workload. Integrated at6c6b7df.",
+    "cleanup": "All five finished perf worktrees and temporary branches were clean, contained no durable ignored data, and were removed. The unrelated detached SmartCampus2-committed-restore worktree remains."
   }
 }

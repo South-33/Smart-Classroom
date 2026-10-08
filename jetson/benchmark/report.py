@@ -322,7 +322,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-spac
 <p id="rangeLabel"></p><h2>Device samples</h2><canvas id="load"></canvas>
 <p>Blue: total CPU utilization. Orange: device GPU utilization. Green: memory used. <b>Dots are actual readings</b>, not per-stage ownership. At 1 ms zoom, there may be no resource reading in view; this is expected.</p>
 <h2>Stage calls</h2><canvas id="stages"></canvas><p id="point"></p>
-<p>Each bar is a measured call wall interval. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage. Startup and sampling overhead can change throughput.</p>
+<p>Each bar is a measured call wall interval. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage.</p>
+<p><b>Reported FPS includes benchmark cost.</b> Image generation, controlled outputs, tracing, sampling and on-device viewer clients share compute with production. The moving random texture also changes encoding load. These stress results are not a direct prediction for a real room. Scene counts are per camera. See scene_input, synthetic_* and sampler timings below; they do not capture every measurement cost. Do not subtract their CPU time from frame time to calculate a claimed live FPS.</p>
 <details><summary>Phase results, sampler cost and executed work</summary><pre>SUMMARY</pre></details>
 <script>
 const data=DATA,spans=SPANS,canvas=document.querySelector('#load'),ctx=canvas.getContext('2d');
@@ -432,6 +433,9 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             a,b = left["phases"][name]["processed_fps"][slot]["mean"],right["phases"][name]["processed_fps"][slot]["mean"]
             differences[name]["processed_fps"][slot] = None if a is None or b is None else b-a
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
+            "measurement_note":"Benchmark source changed; throughput changes can include measurement overhead"
+                if any(item["path"].startswith("jetson/benchmark/")
+                       for item in changes.get("source", {}).get("files", [])) else None,
             "clock_note":"Observed GPU clocks differ; do not assign the FPS difference solely to code changes"
                 if "observed_gpu_clocks" in changes else None,
             "changed_inputs":changes,"candidate_minus_reference":differences}

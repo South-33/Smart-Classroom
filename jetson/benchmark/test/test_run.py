@@ -59,6 +59,30 @@ def test_synthetic_enrollment_reaches_real_crop(tmp_path):
         trace.close()
 
 
+def test_moving_scene_preserves_source_and_prepared_pixels():
+    from pipeline.production.detection.prepare import prepare_detector_frame
+
+    definition = json.loads(benchmark.SCENARIO.read_text())
+    scene = benchmark.Scene(definition, SimpleNamespace(put=lambda _event: None))
+    scene.started = 10.0
+    for shape in ((37, 65, 3), (1080, 1920, 3)):
+        texture = np.random.default_rng([definition["seed"], *shape]).integers(
+            55, 190, size=shape, dtype=np.uint8
+        )
+        saved = []
+        for shift in (0, 1, shape[1] - 1, shape[1] + 1):
+            captured_at = scene.started + (shift + .125) / 30
+            frame = scene.frame(np.empty(shape, dtype=np.uint8), captured_at)
+            expected = np.roll(texture, shift % shape[1], axis=1)
+            np.testing.assert_array_equal(frame, expected)
+            np.testing.assert_array_equal(
+                prepare_detector_frame(frame, 640), prepare_detector_frame(expected, 640)
+            )
+            saved.append((frame, expected))
+        for frame, expected in saved:
+            np.testing.assert_array_equal(frame, expected)
+
+
 def test_semantic_adapter_keeps_actual_work(tmp_path):
     calls = []
     owner = SimpleNamespace(infer=lambda frames: calls.extend(frames) or [1])

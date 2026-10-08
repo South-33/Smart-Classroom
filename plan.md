@@ -29,75 +29,75 @@ Do not add tools to restate these operations. Prefer fewer names and one owner f
 - [x] Retire the one-time Jetson model-source migration. The current device has all four selected sources in their owner folders; old source paths were absent. Missing selected sources now stop builds before export.
 - [x] Review the agent entry path and remove completed-plan history and a stale vendor whitespace exemption. The nine tracked Markdown files have no broken relative links. Full local `dev.ps1 verify` passed across Python, Passage, recording, Jetson helpers, backend, both web apps and the native shell. This does not establish loaded device capacity.
 - [ ] **Keep the core camera path complete on every processed frame and finish unknown-track identity.** Detect both frames, update TrackTrack, run same-frame pose, and check face eligibility for unknown tracks. PAD and AdaFace only need to identify unknown tracks, opportunistically in bounded batches; confirmed names stay attached to the TrackTrack ID until retirement. The old 180-frame locked-face recheck was unnecessary. Measure per-unknown-track identity progress, queue age, first lock, and retention; a crop attempt is not one mandatory embedding. Tune PAD/AdaFace batch size **after** optimizing the core camera path. No false every-frame face-embedding gate.
-- [ ] **Prove at least 30 processed FPS on each of the two physical cameras in the unchanged normal, busy and overload phases.** All requested work must complete: actual detector, pose, PAD and identity models; **96/96 enrollments**; complete useful recordings with zero dropped pairs or failed sessions; requested local viewers with zero measured client failures; restored production services. Do not omit work to increase the counter.
+- [ ] **Prove at least 30 processed FPS on each of the two physical cameras in the unchanged normal, busy and overload phases.** All requested work must complete: actual detector, pose, PAD and identity models; **all requested enrollment images**; complete useful recordings with zero dropped pairs or failed sessions; requested local viewers with zero measured client failures; restored production services. Do not omit work to increase the counter.
 - [ ] After passing the physical workload, review the whole repo once more: command/help entry points, owner boundaries, unused paths, data protection, tests and docs. Run relevant tests, full `dev.ps1 verify`, full Jetson deployment/alignment and health, confirm a clean `main`, commit/push, retain the useful evidence with owners, and remove this plan.
 
-## Current device state
+## Current checkpoint
 
-The October 6 update reduced GPU, CPU and memory clocks. **Online recovery succeeded
-on October 8**, on the same L4T 36.5.2 release, without USB or an OS downgrade.
-The installed matching Super capsule, platform selector and kernel DTB restored
-25W Super. Actual production clocks are **918 MHz GPU / 1728 MHz CPU / 3199 MHz
-memory**. Both boot slots are normal. Existing overcurrent, power and temperature
-protection remains. See [Jetson operations](jetson/jetson.md#runtime-and-hardware-boundary)
-and [the recovery receipt](jetson/receipts/clock-restored-20261008.json).
+- Online Super firmware recovery succeeded on L4T 36.5.2, without USB or an OS
+  downgrade. Both boot slots are normal. Keep the verified ignored recovery
+  backups on laptop and Jetson. See the Jetson owner and clock-restoration receipt.
+- Selected working clocks: **918 MHz GPU / 1574.4 MHz CPU / 3199 MHz memory**.
+  Hard enrollment bursts can still trigger OC3. The existing controller drops
+  GPU clocks, waits for stable power/temperature/counters, and raises them again.
+  Do not raise electrical limits. Short sweeps are not long-term stability proof.
+- Both useful optimization branches are merged (`4a24e7d`, `6c6b7df`). The five
+  finished perf worktrees/branches are removed. The unrelated detached
+  `SmartCampus2-committed-restore` worktree remains. Exact measurements and rejected
+  duplicate work are in the branch-review and camera-destination receipts.
+- Benchmark input generation now preserves identical pixels without a native-frame
+  copy. Normal generator CPU fell **1.86 -> 0.024 ms/frame**; raw processed rate
+  rose **24.99 -> 26.01 FPS/camera** with production unchanged. Busy/overload reached
+  **16.66 / 8.92 FPS**, so loaded capacity remains unmet. All work completed, with
+  zero recording drops and 65 SHA-256-verified files. See
+  [benchmark input cost](jetson/receipts/benchmark-input-cost-20261008.json).
+- Raw stress FPS includes tracing, controlled outputs, sampling and on-device
+  viewer clients. Scene counts are per camera: normal means four people and two
+  eligible faces in each view. Random texture changes encoding load. Never present
+  this as a one-person live scene or subtract CPU cost to invent corrected FPS.
+- Dashboard full-cycle timing now measures intervals between camera dispatches,
+  including waits and bounded recognition/enrollment. Hot path remains camera-batch
+  work. The timer change is local until the next deployment.
+- Full local `dev.ps1 verify` passed. Next deployment must install the selected CPU
+  default and remove `smartcampus-engine.service.d/90-clock-sweep.conf`; it must not
+  leave the temporary sweep override as a second setting.
 
-The earlier USB-only conclusion was wrong. `nvpmodel` alone, including a clean
-reboot, did not change the standard firmware table. Those attempts remain in
-[gpu-profile-regression-20261008.json](jetson/receipts/gpu-profile-regression-20261008.json).
-Keep ignored recovery backups in `.codex/clock-restore-20261008` on both machines.
-The temporary recovery service is removed; firmware repair is not a new startup tool.
+## Parallel curation
 
-The last unchanged reduced-clock run was
-`jetson/benchmark/output/clock-baseline-612-20261008`: **18.75 / 12.52 / 7.19
-processed FPS per camera** in normal/busy/overload, 96/96 enrollments, 1,010
-recorded pairs, zero drops, 65 SHA-256-verified files. These numbers describe the
-reduced-clock configuration. They do not establish capacity at the restored clocks.
-The first restored run, `clock-restored-918-20261008`, completed all work at
-**25.58 / 16.67 / 9.20 FPS/camera**, with 1,152 written pairs and zero drops.
-One startup OC3 event reduced GPU clocks to 816 MHz for that run. The controller
-now retries upward after a stable cooldown; measure this behavior before accepting
-any optimization branch. Loaded 30 FPS and per-track acquisition remain open.
+The user assigned real paired-camera curation to another agent. This agent owns
+runtime, clocks and benchmark code. Coordinate device access: recording scans,
+transfers and other heavy jobs invalidate a timed performance run.
+
+The real set will be the ordinary-scene baseline; synthetic scenes remain stress
+cases. Inspect pixels, retain source timing and hashes, record cadence/resolution,
+and report missing cases. Do not call 2/15-FPS archive footage original 30-FPS
+coverage. Real footage is evaluation data, never Passage training input.
 
 ## Next work, in order
 
-1. Qualify the OC3 cooldown and recovery with the full scenario. The first
-   restored run is collected and verified. Compare against the 612 MHz
-   run with the same scene, models, sampling and clients. GPU, CPU and memory
-   changed together; do not attribute their combined gain to GPU alone. Report
-   actual processed FPS, model stages, clock fallback, recording and enrollment.
-2. The `a172271` optimization branch is reviewed, qualified on Jetson and
-   merged into main at `4a24e7d`. Exact isolated CPU costs improved exposure,
-   box conversion and crop diagnostics. The full candidate completed all work
-   at 26.04/17.12/9.25 FPS in normal/busy/overload, with zero recording drops.
-   Clock histories differ from the reference; gains cannot be assigned to source
-   alone. Unused locked-track overlap work and duplicate tests were removed.
-   Early recording lease release was already on main. See the branch review receipt.
-3. Find the clock balance using the unchanged candidate workload. Git shows
-   the last pre-update service selected 1497.6 MHz CPU; 1728 MHz in the handoff
-   was a historic qualified maximum. Compare both and, if useful, 1574.4 MHz.
-   `clock-cpu1498-20261008` is running with a temporary service override. Remove
-   `smartcampus-engine.service.d/90-clock-sweep.conf` after the sweep and select
-   the measured setting through the existing service installer. Do not raise
-   power limits to hide OC3. Normal clocks should remain fast; burst fallback
-   should recover after a stable interval.
-4. Evaluate `perf/camera-capture-cpu-screen-20261008` at `6ba8532` separately.
-   It reads directly into a free camera ring slot. Its 8–9% laptop result is not
-   Jetson proof. Check the real OpenCV backend, unsupported-call fallback, flipped
-   cameras, reconnects, pixel equality and leases. Inspect older optimization
-   worktrees for unique work. Merge accepted changes into main, then remove the
-   finished agents' temporary worktrees and branches. Preserve the unrelated
-   detached `SmartCampus2-committed-restore` worktree.
-5. Profile remaining device CPU costs, especially TrackTrack Kalman updates,
-   association, pose matching and face eligibility. Detector and pose infer whole
-   frames; their neural cost does not multiply by person count. Their postprocessing
-   and per-person work do. Preserve TrackTrack IDs and exact geometry. Do not sum
-   overlapping tracker/pose wall times. Do not count camera wait as active CPU work.
-6. Add the missing per-unknown-track acquisition evidence to the existing benchmark:
-   track arrivals, queued work age, first identity lock and retention. Repeated crop
-   attempts are not distinct people or required embeddings. Tune PAD/AdaFace batch
-   admission after measuring the core path. Run the unchanged full workload until
-   the physical acceptance above is met, then complete the final repo review.
+1. Commit/push the measured clock and benchmark improvements. Deploy the integrated
+   source, remove the CPU sweep override, then check actual clocks, all five services
+   and file alignment. Preserve the recovery backups and real data.
+2. Profile core CPU work on the Jetson: TrackTrack update/association, pose matching
+   and face eligibility. Use the production functions directly. Put trials under
+   their smallest owner; retain useful measurements and remove rejected code.
+   Preserve TrackTrack IDs, source pixels, geometry, model input sizes, thresholds
+   and every required processed-frame stage. Sum neither nested nor overlapping
+   wall times. Camera wait is not decoder CPU time.
+3. Add track-scoped recognition evidence to the existing benchmark: first sighting,
+   first eligible face, queued-work age, first identity lock and retention. Repeated
+   crops are not distinct people or required embeddings. Record a failed/no-lock
+   track honestly. Random texture cannot prove real identity accuracy. Keep the
+   benchmark as an input/measurement adapter around production, not a second engine.
+4. Tune PAD/AdaFace batch admission after the core path is measured. Confirm unknown
+   tracks make bounded progress and locked names persist until track retirement.
+5. When the curated recordings are ready, replay them through production and state
+   what the source adapter changes about capture/decode, cadence and image quality.
+   Keep the declared synthetic stress load for comparison. Measure benchmark-only
+   cost before assigning a throughput change to production. Finish the physical
+   30-FPS target and identity evidence without silently omitting work.
+6. Complete the final whole-repo review and acceptance checks above. Keep this plan
+   until the physical target passes; software cleanup alone is not completion.
 
 ## Useful prior findings
 
