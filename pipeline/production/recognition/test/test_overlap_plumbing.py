@@ -37,6 +37,12 @@ def test_dense_body_overlap_matches_scalar_reference() -> None:
                     )
                 )
             assert RecognitionPipeline._overlapping_track_ids(tracks) == _reference(tracks)
+            full = _reference(tracks)
+            for interested_count in (0, 1, 2, 3, max(0, n // 2), n):
+                interested = {track.track_id for track in tracks[:interested_count]}
+                assert RecognitionPipeline._overlapping_track_ids(
+                    tracks, interested_ids=interested,
+                ) == full & interested
 
 
 def test_dense_overlap_handles_identical_nested_and_degenerate_boxes() -> None:
@@ -52,3 +58,20 @@ def test_dense_overlap_handles_identical_nested_and_degenerate_boxes() -> None:
         for i, bbox in enumerate(bboxes)
     ]
     assert RecognitionPipeline._overlapping_track_ids(tracks) == _reference(tracks)
+    for interested in ({0}, {0, 1}, {0, 1, 2}, {7}, {9}):
+        assert RecognitionPipeline._overlapping_track_ids(
+            tracks, interested_ids=interested,
+        ) == _reference(tracks) & interested
+
+
+def test_locked_subset_preserves_original_overlap_with_duplicate_test_ids() -> None:
+    # Production tracker IDs are unique, but the helper must also preserve
+    # its existing answer for test doubles that carry duplicate integer IDs.
+    tracks = [
+        PersonTrack(4, (10, 10, 90, 90), .9),
+        PersonTrack(4, (10, 10, 90, 90), .9),
+        PersonTrack(5, (300, 300, 400, 400), .9),
+    ]
+    assert RecognitionPipeline._overlapping_track_ids(
+        tracks, interested_ids={4},
+    ) == _reference(tracks) & {4}

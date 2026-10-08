@@ -362,8 +362,29 @@ class RecognitionPipeline:
                 lineage.score = score
 
     @staticmethod
-    def _overlapping_track_ids(tracks: list[PersonTrack]) -> set[int]:
-        """Return tracks whose body boxes overlap enough to taint face sampling."""
+    def _overlapping_track_ids(
+        tracks: list[PersonTrack],
+        *,
+        interested_ids: set[int] | None = None,
+    ) -> set[int]:
+        """Return overlapping tracks, optionally only confirmed identities.
+
+        The face-safety consumer needs membership only for locked IDs. When
+        at most two are locked, compare them with the other people directly
+        rather than measuring unrelated unknown-vs-unknown overlaps.
+        """
+        if interested_ids is not None and len(interested_ids) <= 2:
+            return {
+                track.track_id
+                for index, track in enumerate(tracks)
+                if track.track_id in interested_ids
+                and any(
+                    peer_index != index
+                    and _intersection_over_smaller(track.bbox, peer.bbox)
+                    >= BODY_CROP_OVERLAP_RATIO
+                    for peer_index, peer in enumerate(tracks)
+                )
+            }
         if len(tracks) >= 16:
             # Face-heavy frames can contain dozens of people. Comparing each
             # pair in Python spends quadratic interpreter time before any
@@ -385,10 +406,11 @@ class RecognitionPipeline:
                 & (intersection / np.maximum(1, smaller) >= BODY_CROP_OVERLAP_RATIO)
             )
             np.fill_diagonal(overlapping, False)
-            return {
+            overlapping_ids = {
                 tracks[int(index)].track_id
                 for index in np.flatnonzero(overlapping.any(axis=1))
             }
+            return overlapping_ids if interested_ids is None else overlapping_ids & interested_ids
 
         overlapping: set[int] = set()
         for index, first in enumerate(tracks):
@@ -400,7 +422,7 @@ class RecognitionPipeline:
                     continue
                 overlapping.add(first.track_id)
                 overlapping.add(second.track_id)
-        return overlapping
+        return overlapping if interested_ids is None else overlapping & interested_ids
 
 
     def _sync_store_revision(self) -> None:
@@ -542,11 +564,12 @@ class RecognitionPipeline:
             quality_ms += (time.perf_counter() - quality_started) * 1000.0
             return metrics, face_bbox
 
-        has_locked_identity = False
+        locked_track_ids: set[int] = set()
         for track in tracks:
             state = self._state_for(track)
             labels[track.track_id] = state.locked_label or state.unknown_label
-            has_locked_identity |= state.locked_label is not None
+            if state.locked_label is not None:
+                locked_track_ids.add(track.track_id)
 
         if not self.face_acquisition_enabled:
             return PreparedRecognition(
@@ -565,8 +588,8 @@ class RecognitionPipeline:
         # Only established identities can be suppressed by body overlap.
         # Until a track is locked this pairwise work has no consumer.
         overlapping_track_ids = (
-            self._overlapping_track_ids(tracks)
-            if has_locked_identity
+            self._overlapping_track_ids(tracks, interested_ids=locked_track_ids)
+            if locked_track_ids
             else set()
         )
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
