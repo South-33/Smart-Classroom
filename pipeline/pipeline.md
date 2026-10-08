@@ -45,6 +45,13 @@ Target 30 FPS on each camera. Use the newest complete pair and bounded queues. D
 
 Preview uses the already-resized detector content. Recording keeps the native-frame lease until its worker produces the requested recording image. Workers reuse resize storage; small TensorRT outputs reuse CPU buffers. Release frame leases on success and failure. Ring exhaustion is a fault.
 
+The recording publisher now releases the native ring lease immediately after
+its independently owned resized pixels are ready, rather than retaining it
+through track metadata serialization and recording IPC publication. Unscaled
+or aliased frames stay leased until the writer completes. The recording pixel,
+ownership and failed-write tests cover both paths; loaded device impact is
+not yet measured.
+
 ## Detection
 
 - **Current:** YOLO26n detection uses FP16 TensorRT and one or two camera images per call. Person rows pass the selected confidence and overlap filter before tracking. Native rows are `[x1,y1,x2,y2,confidence,class_id]`.
@@ -55,6 +62,11 @@ Preview uses the already-resized detector content. Recording keeps the native-fr
 
 Compact output does not guarantee correct detection. Overlap filtering can remove duplicate rows, but a nested box alone does not prove whether two boxes describe one person or overlapping people. Use exact source-frame outputs to investigate misses or duplicate tracks.
 
+Detector-to-source box projection caches the shape-dependent gain and padding;
+it still converts and clamps each box exactly as before. The isolated laptop
+screen was 1.79 to 1.08 microseconds per box, and randomized bounding boxes
+matched the uncached calculation. This is not a device throughput claim.
+
 ## Tracking
 
 - **Current:** TrackTrack owns physical track continuity. Only matched tracks are published. Lost tracks can recover until their configured timeout. Pose attaches landmarks; recognition attaches names. Neither creates another tracking system.
@@ -62,6 +74,11 @@ Compact output does not guarantee correct detection. Overlap filtering can remov
 - **Measured cost:** the earlier exact-detector comparison covered 2,316 frames from 13 stress clips and 10 reviewed controls. The stress fragmentation/churn proxy was 9 at match threshold 0.675 versus 15 at 0.625. Controls had no ghost outputs. Tracker p95 was about 1.54 ms on the laptop. This is not Jetson cost or labeled IDF1.
 - **Other attempts:** customized SFSORT reproduced a raw-ID swap during a symmetric crossing. Always-on body ReID reduced the excess-ID proxy from 9 to 7 and high-overlap duplicate frames from 105 to 85, with little coverage change. Its Jetson encoder cost was about 7/10.5/16.8/30.8 ms for 1/2/4/8 people. That evidence did not justify its continuous cost. Relaxed lost-track rebind remains off.
 - **Next:** use labeled failures before adding an appearance model. A bounded trial during ambiguous association would be more useful than enabling it for every frame.
+
+A read-only 30-person laptop profile of the installed TrackTrack showed most
+association CPU in the dependency's per-track Kalman updates and box accessors,
+not a redundant pipeline conversion. Do not replace Kalman algebra without
+full track-ID continuity and source-sequence evidence.
 
 The recognition face-safety precheck compares overlapping person boxes, but its
 result is only needed for **already-confirmed** identities. Its laptop-screened
@@ -72,6 +89,11 @@ isolated laptop median dropped from 0.443 to 0.037 ms; randomized overlap sets
 and small-group behavior match the original scalar path. This is not a Jetson
 throughput result. Source pixels, tracker decisions and identity thresholds do
 not change.
+
+When only one or two identities are locked, face-safety overlap now compares
+those tracks only, instead of testing unknown-vs-unknown pairs that cannot
+affect the lock. A 30-person one-lock laptop screen was about 40 to 17
+microseconds; randomized exact membership tests cover every locked subset.
 
 Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `production/tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 
