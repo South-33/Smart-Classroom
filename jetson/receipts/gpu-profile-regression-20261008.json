@@ -1,6 +1,6 @@
 {
   "date": "2026-10-08",
-  "purpose": "Read-only root-cause audit of the post-update Jetson GPU/CPU/EMC clock regression; no power-mode or firmware change",
+  "purpose": "Post-update Jetson clock-regression audit and reversible on-device 25W mode recovery probe; no bootloader or firmware change",
   "historic_evidence": {
     "receipt": "jetson/receipts/enrollment-batching-20261002.json",
     "source_commit": "90d58ae",
@@ -33,6 +33,31 @@
     "current_overcurrent_event_counts": {"OC1": 0, "OC2": 0, "OC3": 0},
     "current_boot_kernel_overcurrent_messages": 0
   },
+  "online_restore_probe": {
+    "method": "Stopped SmartCampus engine to release its reversible performance lease; invoked sudo nvpmodel -f /etc/nvpmodel/nvpmodel_p3767_0003_super.conf -m 1 with no reboot and without changing /etc/nvpmodel.conf; checked kernel clock table and limits; restored standard mode 0 and restarted engine",
+    "nvpmodel_exit_code": 0,
+    "reported_trial_mode": "25W (ID 1)",
+    "gpu_available_hz_after_mode_switch": [306000000, 408000000, 510000000, 612000000, 624750000],
+    "gpu_max_hz_after_mode_switch": 624750000,
+    "emc_cap_hz_after_mode_switch": 2133000000,
+    "actual_super_clocks_restored": false,
+    "rollback": "Standard /etc/nvpmodel.conf link and 15W ID 0 selected again; services restarted and dev.ps1 jetson health passed with no auto-restarts",
+    "next_step": "Super-capable bootloader/BPMP and device-tree variant must be restored, not merely nvpmodel. A correctly built NVIDIA Super QSPI/bootloader capsule may avoid rewriting the NVMe rootfs, but applying boot firmware requires a verified image and physical recovery fallback; neither is present for a safe remote-only firmware operation."
+  },
+  "full_pipeline_612mhz_baseline": {
+    "run": "jetson/benchmark/output/clock-baseline-612-20261008",
+    "sha256_files_verified": 65,
+    "scenario_coverage_complete": true,
+    "services_restored": true,
+    "enrollments_completed": 96,
+    "recorded_pairs": 1010,
+    "recording_drops": 0,
+    "recording_failures": 0,
+    "processed_fps_per_camera_A": {"quiet": 29.18, "normal": 18.75, "busy": 12.52, "overload": 7.19},
+    "overload_stage_wall_ms_per_two_camera_batch": {"yolo_detector_call": 13.60, "tracker_updates_sum": 38.16, "pose_forward_calls_sum": 15.91, "face_crop_calls_sum": 21.36, "scene_input_calls_sum": 13.25},
+    "normal_yolo_ms": {"preprocess": 2.00, "inference": 9.45, "postprocess": 0.90, "total": 12.35},
+    "limits": "Actual TensorRT models run but benchmark substitutes seeded detector boxes, pose landmark semantics and PAD classification; summed stage wall durations are not a critical path due to overlapped work and concurrent threads. Baseline is comparison evidence, not a preferred final profile."
+  },
   "detector_live_timings_normal_ms_per_two_camera_batch": {
     "gpu_inference_plus_synchronization": 9.353,
     "preprocess": 1.923,
@@ -45,7 +70,8 @@
     "A preserved pre-upgrade nvpmodel backup includes Super entries, but copying that file over the live OS configuration is not qualified to restore the required board/firmware frequency tables.",
     "The active GPU remains locked at its 612 MHz allowed operating step; recent overcurrent counts are all zero. Historical OC3 trips at 918 MHz do not explain this boot's lower frequency.",
     "A prior 6 ms GPU-bound detector call might scale toward 9 ms after moving from 918 to 612 MHz; this is only a clock-ratio hypothesis, not a matched model A/B proof. Current two-camera YOLO model wall is about 9.35 ms and its postprocessing alone is under 1 ms.",
-    "Supported restoration requires a data-safe, physically planned NVIDIA Super flash configuration and matched workload benchmark, not forced sysfs clocks on the current BSP."
+    "An on-device test loaded NVIDIA's 25W Super nvpmodel file successfully, but left the actual GPU frequency table capped below 625 MHz and EMC at 2133 MHz. Mode labels alone are not proof of Super performance.",
+    "Restoration now depends on Super-capable boot/firmware configuration. A QSPI-only flash or carefully prepared bootloader capsule may avoid reimaging NVMe; neither is a safe unverified remote-only operation without a physical recovery plan. Match full workloads afterward."
   ],
   "sources": [
     "jetson/receipts/enrollment-batching-20261002.json",

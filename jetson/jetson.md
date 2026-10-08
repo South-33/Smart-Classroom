@@ -176,9 +176,10 @@ The deployed Orin Nano currently runs JetPack 6.2.3 / L4T 36.5.2. The in-place
 36.4.7 -> 36.5.2 maintenance update exposes the normal Orin Nano clock table on
 this flash, so production uses only clocks advertised by the active BSP/nvpmodel.
 The old Super-only 816/918/1020 MHz GPU assumptions are not production settings.
-Restoring the higher Super table requires a planned NVIDIA Super configuration
-reflash/reimage; do not emulate it with config-file or sysfs hacks.
-**October 8 read-only root-cause audit:** The October 2 model receipt recorded
+Restoring the higher Super table requires Super-capable boot firmware/device
+tree, potentially through a targeted QSPI/bootloader capsule update rather than
+reimaging the NVMe filesystem; do not emulate it with config-file or sysfs hacks.
+**October 8 root-cause audit and real recovery trial:** The October 2 model receipt recorded
 918 MHz on the old 25W Super profile; the August owner notes also document
 3199 MHz EMC and a reversible 1728 MHz CPU maximum. After the October 6 OS
 maintenance update, `/etc/nvpmodel.conf` links to the *standard*
@@ -191,15 +192,26 @@ kernel OC messages were found. Historic live OC3 at 918 MHz caused an 816 MHz
 fallback *then*, but does not explain this boot's 612 MHz. The 15W standard
 clock table is the observed difference, not a transient throttle. Simply
 replacing the config link with the backup is **not** a supported way to restore
-the Super board firmware and clock table. Preserve the physical pilot, and
-plan any NVIDIA Super reflash with validated backups and matched pre/post
-model and full-system benchmarks. Detailed receipt:
+the Super board firmware and clock table. **This was verified experimentally:**
+with the engine's clock lease released, the original NVIDIA Super power-mode
+file loaded as **25W ID 1** with exit code 0, but the GPU frequency table still
+ended at 624.75 MHz and EMC stayed capped at 2133 MHz. The unchanged default
+15W ID 0 was restored immediately, and services passed health checks. This
+rules out a plain online `nvpmodel` switch on the present firmware. Preserve
+the physical pilot, and plan an NVIDIA-supported Super QSPI/bootloader restore
+with physical recovery available; a QSPI capsule update may avoid reinstalling
+the NVMe OS but still changes critical boot firmware. Benchmark the same model
+and full pipeline before/after. Detailed receipt:
 `jetson/receipts/gpu-profile-regression-20261008.json`.
 An October 8 read-only `nvpmodel -q` check confirmed that this installation is
 in **15W** mode; `/etc/nvpmodel.conf` offers only 15W and 7W. There is no
 supported higher mode to select on this flash. A reflash needs physical access
 and a data-safe maintenance plan; its performance is unproved until a complete
-unchanged benchmark passes afterward.
+unchanged benchmark passes afterward. The collected 612 MHz reference is
+`jetson/benchmark/output/clock-baseline-612-20261008`: 65 SHA-256-verified
+files, 96/96 enrollments, 1,010 recorded pairs, zero drops, and normal/busy/
+overload rates of 18.75/12.52/7.19 processed FPS per camera. It is a
+comparison baseline **not** the desired production power configuration.
 
 For hardware-specific checks:
 
