@@ -298,3 +298,151 @@ def test_duration_normalized_follower_index_matches_legacy_passage_alignment() -
         REPLAY._duration_normalized_follower_index(index, 4, 6)
         for index in range(4)
     ] == [0, 2, 3, 5]
+
+
+def test_window_timing_preserves_source_cadence_and_camera_skew(tmp_path: Path) -> None:
+    timing = tmp_path / "timing.jsonl"
+    rows = [
+        {
+            "video_index": 8,
+            "sample_index": 20,
+            "pair_source_offset_ms": 102.0,
+            "pair_skew_ms": 2.0,
+            "cameras": {
+                "A": {"source_offset_ms": 102.0},
+                "B": {"source_offset_ms": 100.0},
+            },
+        },
+        {
+            "video_index": 9,
+            "sample_index": 21,
+            "pair_source_offset_ms": 170.5,
+            "pair_skew_ms": 1.5,
+            "cameras": {
+                "A": {"source_offset_ms": 170.5},
+                "B": {"source_offset_ms": 169.0},
+            },
+        },
+    ]
+    timing.write_text(
+        "\n".join(REPLAY.json.dumps(row) for row in rows) + "\n",
+        encoding="utf-8",
+    )
+
+    selected = REPLAY._load_source_timing_window(
+        timing, first_video_index=8, last_video_index_inclusive=9
+    )
+
+    assert selected[8]["timestamps_ms"] == [2.0, 0.0]
+    assert selected[9]["timestamps_ms"] == [70.5, 69.0]
+    assert selected[9]["pair_skew_ms"] == 1.5
+
+
+def test_window_timing_fails_closed_when_an_index_is_missing(tmp_path: Path) -> None:
+    timing = tmp_path / "timing.jsonl"
+    timing.write_text(
+        REPLAY.json.dumps({
+            "video_index": 8,
+            "cameras": {
+                "A": {"source_offset_ms": 10.0},
+                "B": {"source_offset_ms": 9.0},
+            },
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    try:
+        REPLAY._load_source_timing_window(
+            timing, first_video_index=8, last_video_index_inclusive=9
+        )
+    except ValueError as exc:
+        assert "missing video indices: 9" in str(exc)
+    else:
+        raise AssertionError("Expected an incomplete timing window to fail closed")
+
+
+def test_windowed_replay_cli_uses_exact_window_count(monkeypatch) -> None:
+    monkeypatch.setattr(
+        REPLAY.sys,
+        "argv",
+        [
+            "replay.py",
+            "a.mp4",
+            "b.mp4",
+            "--config",
+            "config.json",
+            "--registry",
+            "registry.json",
+            "--sample-fps",
+            "0",
+            "--warmup-pairs",
+            "0",
+            "--first-video-index",
+            "330",
+            "--last-video-index-inclusive",
+            "539",
+            "--timing-jsonl",
+            "timing.jsonl",
+        ],
+    )
+
+    args = REPLAY._arguments()
+
+    assert args.first_video_index == 330
+    assert args.last_video_index_inclusive == 539
+    assert args.max_pairs == 210
+
+
+def test_windowed_replay_cli_rejects_frame_sampling(monkeypatch) -> None:
+    monkeypatch.setattr(
+        REPLAY.sys,
+        "argv",
+        [
+            "replay.py",
+            "a.mp4",
+            "b.mp4",
+            "--config",
+            "config.json",
+            "--registry",
+            "registry.json",
+            "--warmup-pairs",
+            "0",
+            "--first-video-index",
+            "8",
+            "--last-video-index-inclusive",
+            "27",
+            "--timing-jsonl",
+            "timing.jsonl",
+        ],
+    )
+
+    try:
+        REPLAY._arguments()
+    except SystemExit as exc:
+        assert exc.code != 0
+    else:
+        raise AssertionError("Expected sampled windowed replay to fail closed")
+
+
+def test_seek_capture_requires_exact_requested_index() -> None:
+    class Capture:
+        def __init__(self, *, lands_at: int):
+            self.position = 0
+            self.lands_at = lands_at
+
+        def set(self, prop, value):
+            assert prop == REPLAY.cv2.CAP_PROP_POS_FRAMES
+            self.position = self.lands_at
+            return True
+
+        def get(self, prop):
+            assert prop == REPLAY.cv2.CAP_PROP_POS_FRAMES
+            return self.position
+
+    REPLAY._seek_capture_to_index(Capture(lands_at=330), 330)
+    try:
+        REPLAY._seek_capture_to_index(Capture(lands_at=329), 330)
+    except RuntimeError as exc:
+        assert "expected 330" in str(exc)
+    else:
+        raise AssertionError("Expected an inexact video seek to fail closed")

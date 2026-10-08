@@ -9,7 +9,7 @@ The lower-level helpers remain available for unusual cases, but this script is
 the default interface for agents and humans.
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 exec "python jetson/services/check_readiness.py"
+powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 exec "python jetson/deploy/check_readiness.py"
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 script .\jetson\deploy\output\tmp\probe.sh
@@ -419,7 +419,7 @@ function Get-LocalCommit {
 }
 
 function Invoke-DeploymentAlignment {
-    Invoke-CurrentRemotePython "jetson/services/check_deployment_alignment.py" @("--summary")
+    Invoke-CurrentRemotePython "jetson/deploy/check_deployment_alignment.py" @("--summary")
 }
 
 function Show-Help {
@@ -467,11 +467,11 @@ restore_service() {
   fi
 }
 trap restore_service EXIT
-python jetson/services/check_bringup.py --concise
+python jetson/deploy/check_bringup.py --concise
 trap - EXIT
 restore_service
 if [ "$was_active" = 1 ]; then
-  python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
+  python jetson/deploy/check_production_runtime.py --wait-seconds 120 --summary
   restart_after=$(systemctl --user show "$service" -p NRestarts --value 2>/dev/null || echo 0)
   if [[ "$restart_before" =~ ^[0-9]+$ && "$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
     echo "Engine auto-restarted during hardware verification ($restart_before -> $restart_after)" >&2
@@ -573,14 +573,14 @@ systemctl --user is-active --quiet smartcampus-engine.service
 systemctl --user is-active --quiet smartcampus-recorder.service
 systemctl --user is-active --quiet smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-remote.service
-python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
+python jetson/deploy/check_production_runtime.py --wait-seconds 120 --summary
 restart_after=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
 if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
   echo "Engine auto-restarted after deployment start (`$restart_before -> `$restart_after)" >&2
   exit 1
 fi
 echo '[7/$phaseCount] Verifying the deployed source payload'
-python jetson/services/check_deployment_alignment.py --summary
+python jetson/deploy/check_deployment_alignment.py --summary
 trap - EXIT
 "@
         Invoke-TimedStep "Remote deployment" {
@@ -1006,7 +1006,7 @@ trap - EXIT
         $unexpected = @($requested | Where-Object {
             $production = $_ -match '^pipeline/production/.*\.(py|ya?ml)$' -or $_ -eq 'pipeline/production/config.json'
             $passage = $_ -match '^pipeline/passage/[^/]+\.(py|pt)$'
-            $check = $_ -eq 'jetson/services/check_production_runtime.py'
+            $check = $_ -eq 'jetson/deploy/check_production_runtime.py'
             $_ -match '/(test|experiment|output|data|models)/' -or -not ($production -or $passage -or $check)
         })
         if ($unexpected.Count) {
@@ -1068,7 +1068,7 @@ schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
 
 echo '[3/4] Restarting only smartcampus-engine.service'
 systemctl --user restart smartcampus-engine.service
-python jetson/services/check_production_runtime.py --engine-only --wait-seconds 120 --summary
+python jetson/deploy/check_production_runtime.py --engine-only --wait-seconds 120 --summary
 
 echo '[4/4] Verifying engine feature ownership and recorder isolation'
 .venv/bin/python - <<'PY'
@@ -1320,16 +1320,16 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
         }
     }
     "readiness" {
-        Invoke-CurrentRemotePython "jetson/services/check_readiness.py" $ForwardArgs
+        Invoke-CurrentRemotePython "jetson/deploy/check_readiness.py" $ForwardArgs
     }
     "health" {
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/probe_stack.sh" }
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/deploy/probe_stack.sh" }
     }
     "diagnose" {
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/diagnose_resources.sh" }
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/deploy/diagnose_resources.sh" }
     }
     "soak" {
-        Invoke-CurrentRemotePython "jetson/services/soak.py" $ForwardArgs
+        Invoke-CurrentRemotePython "jetson/deploy/soak.py" $ForwardArgs
     }
     "benchmark" {
         if ($ForwardArgs.Count -gt 0 -and $ForwardArgs[0] -eq "collect") {
@@ -1342,7 +1342,7 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python -m jetson.benchmark $($quoted -join ' ')" }
     }
     "verify-restarts" {
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/verify_restart_isolation.sh" }
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/deploy/verify_restart_isolation.sh" }
     }
     "doctor" {
         Invoke-Doctor

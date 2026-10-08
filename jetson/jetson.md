@@ -227,104 +227,73 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ```powershell
 .\dev.ps1 jetson benchmark run
-.\dev.ps1 jetson benchmark run --phase-seconds 8 --warmup-seconds 5
 .\dev.ps1 jetson benchmark collect <saved-run>
 .\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
 .\dev.ps1 benchmark compare <reference-run> <candidate-run>
 .\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
 ```
 
-The runner pauses the pilot and restores its previous service state. It calls the production engine with real cameras, selected models, local recorder and dashboard server, terminal and telemetry. Seeded moving images replace camera pixels after real capture and decode. Actual model inference and output copy run; controlled detector and pose rows then pass through production filtering and decoding. PAD results control downstream demand. Identity, attendance and recordings use isolated files. This benchmark measures compute and workload completion, not accuracy.
+The runner pauses the pilot and restores its prior service state. It calls
+`ProductionEngine.run()` with real capture/decode, selected models, recording,
+enrollment, previews and local viewers. Moving texture replaces captured pixels.
+Controlled detector/pose rows pass through production filtering and PAD outcomes
+control downstream demand. Identities and recordings use isolated files.
+This measures compute and completed work, not accuracy. Cloud transport,
+classroom actuation, physical exposure-command I/O and engine systemd resource
+controls are outside the run.
 
-`benchmark/scenarios.json` owns the workload. Each run saves declared and parsed settings, source and model hashes, service state, stage times and resource samples. Comparisons use parsed settings when both runs have them; older results keep their original declarations. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance.
+`benchmark/scenarios.json` selects the fixed workload. Counts are per camera.
+Short runs check a candidate; unchanged full runs establish acceptance. Runs save
+settings, source/model hashes, recording manifests, service state, stage counts
+and resource samples. `coverage_complete` means requested work finished.
+`loaded_30fps_met` measures capacity; `compute_target_met` requires both.
+Neither proves correct names. Inspect unknown-track admission, queue age,
+completed PAD/ID work and recording/client failures, not just crop counts.
 
-Device readings default to **100 ms** and accept `benchmark run --sample-ms 10` or `--sample-ms 50`. The report shows individual stage calls at **1, 10, 50 or 100 ms zoom**, using their actual nanosecond timestamps, not a 1-ms GPU utilization estimate. CPU/GPU/memory plots use only real resource readings and their measured gaps. Nested/parallel stage walls are not additive. Per-process CPU readings are approximately one second apart; 100% means one CPU core. The first process result is unknown until an interval is measured. Older runs can overstate the first warmup process sample because its interval was too short.
+Standard capacity runs sample stage intervals; counts remain complete and
+model stages stay fully traced. Detailed tracing is diagnostic. A matched short
+normal comparison measured 25.35 FPS/camera with detailed tracing and
+27.59-27.62 with reduced event writes. See
+[measurement cost](receipts/benchmark-measurement-cost-20261008.json).
+Synthetic texture also changes encoding cost. Raw FPS includes these costs;
+never subtract CPU measurements to invent corrected live FPS.
 
-New runs save frequent device samples in `resources.jsonl`, slower full engine/recorder/process status in `status.jsonl`, and join them by timestamp when building the report. Both paths record their own thread-CPU and elapsed cost. Older runs remain readable and report unknown sampler cost. The complete [timeline/sampler evidence](receipts/benchmark-timeline-20261008.json) measured frequent sampler CPU at 12.92 ms before this split and 3.29 ms afterward, with 58.75 ms CPU in the separate once-per-second status read. All requested work completed in both runs, but changing the sampler makes their FPS results **non-comparable as a production optimization**. The [detailed stage-trace A/B](receipts/benchmark-tracing-overhead-20261007.json) also showed an 8.2% throughput penalty in a short normal-scene diagnostic. Keep stage traces for diagnosis; use low-overhead production-representative comparisons for throughput decisions. Kernel-only GPU timing requires CUDA events or an NVIDIA profiler.
+Device polling defaults to 100 ms; `--sample-ms 10` or `50` is available for
+diagnosis. Resource plots retain actual timestamps and gaps. Stage calls support
+1/10/50/100 ms zoom; this does not create 1 ms GPU utilization measurements.
+Do not add overlapping wall times. Capture, unique source, prepared, processed,
+recording-written and client-delivered rates describe different work.
+Kernel-only GPU timing requires CUDA events or a device profiler.
 
-The benchmark calls `ProductionEngine.run()` and the production models,
-scheduler, recognition, preview and recorder. Its subclass only attaches inputs
-and starts/stops test clients; it has no second inference loop. Scene counts are
-per camera. The seeded moving texture is a stress input, not a prediction for
-real-room encoding cost. Its repeated-texture view now avoids the full native
-frame copy; pixels and detector preparation remain identical.
+The runner checks recording headroom before pausing services. Collection verifies
+all files before releasing copied generated device evidence. It never deletes
+real source sessions. Read collected reports on the laptop. Keep methods, source,
+clocks and inputs matched when comparing runs. Receipts hold earlier setting
+sweeps and rejected trials; selected production config remains authoritative.
 
-Raw FPS includes image injection, controlled output construction, tracing,
-sampling and on-device test clients. `scene_input` and `synthetic_*` report
-caller CPU separately; sampler cost is also recorded. Those fields do not cover
-every measurement cost. Never subtract their CPU time from elapsed time to claim
-a corrected live FPS. Comparisons identify changed benchmark source. Use the
-compute benchmark for controlled load; use the planned video benchmark below
-for real results. Live snapshots at 30 FPS and 17–18 ms hot path do not have the
-same demand or measurement cost as synthetic normal. Measure a matched comparison
-before attributing that gap to production.
+### Video benchmark
 
-The [October 8 matched tracing check](receipts/benchmark-measurement-cost-20261008.json)
-used selected CPU/GPU clocks and the same four-person, two-eligible-face
-normal scene per camera. Detailed stage tracing measured **25.35 FPS/camera**;
-reduced event writes measured **27.59–27.62 FPS/camera**. Both completed the
-short declared workload and each collection verified 29 files by SHA-256.
-The reduced trace was a temporary diagnostic, not a permanent benchmark mode.
-An earlier probe without the production inference-thread environment is not
-an accepted comparison. The ordinary compare command cannot detect this
-off-path measurement-method difference from declared settings alone.
+```powershell
+.\dev.ps1 jetson benchmark video
+.\dev.ps1 jetson benchmark video --case crowd-occlusion
+.\dev.ps1 jetson benchmark collect <saved-run>
+.\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
+```
 
-A separate same-size JPEG-72 probe found about **2.13 ms CPU per seeded
-texture frame** versus **1.86–1.89 ms per current live preview frame**;
-synthetic content also encoded to more bytes. This isolates pixel-content
-cost, not end-to-end viewer throughput. Do not subtract it or overlapping
-tracing/sampling CPU from elapsed FPS. [Camera process CPU accounting](receipts/camera-total-cpu-20261008.json)
-now distinguishes all native child threads from the included caller share,
-read wall with sensor wait and ring publication. The unchanged full loaded
-30-FPS target remains open.
+The command reads `benchmark/data/real-recordings-20261008.json`, verifies source
+hashes, and calls existing production replay for each inclusive window.
+It preserves source cadence and A/B skew, uses real model outputs, and restores
+the pilot. No second inference loop or copied videos are added. JSON reports
+and per-pair observations stay under benchmark output. Compute recovery also
+restores an interrupted video run.
 
-The [fixed run](receipts/benchmark-fixed-scenario-20261007.json) and its [repeat](receipts/benchmark-repeat-20261007.json) completed 96 enrollment images each, with no recording drops. Phase mean processed rates differed by at most 2.01%; these two runs establish the current engineering reference for the declared workload. Physical cameras delivered about 30 FPS; processing averaged about 17.7–17.9 normal, 10.8–11.1 busy and 5.7 overload per camera. This is not proof of the loaded 30-FPS target or a confidence interval.
-
-Warmup starts after both cameras publish fresh processed frames for this engine. Initialization still has a 180-second limit. Once measurement starts, a stalled camera fails coverage; readiness must not move the phase clock afterward.
-
-Passage coverage requires its actual inference counter to advance in every phase. Reports show the counter difference between that phase's first and last saved samples, plus sampled worker lag. Calls submitted to a stopped worker do not establish completed model work.
-
-The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
-
-`coverage_complete` means the declared phases, viewers, model calls, enrollments and recordings finished. `loaded_30fps_met` reports the throughput target; `compute_target_met` requires both. These are compute claims. The `face_work` section separates crop attempts, usable crops, PAD items and face-ID items. Several crops can belong to one unknown track before identification; a locked track needs no repeated embedding. These counts do not prove correct identities.
-
-Measure recognition workload on new unknown tracks after optimizing the core camera path. Crop-count differences alone cannot show missing work; inspect admitted batches, queue delay and completed items. Check correct identities and name retention separately with real inputs. Do not use missing accuracy labels as a gate on compute runs or ordinary deployment.
-
-The unchanged `unknown-only-identity-20261008` device run qualified the removal of locked-track periodic embeddings: 96/96 enrollments, 1,012 pairs, no recording drops or failures, and all 65 collected files verified. Measured FPS did not meaningfully change. Future measurements should report *new unknown tracks, time-to-first-PAD, time-to-first-identity, and locked-track retention*, not a PAD/face-ID call for every face crop.
-
-Reports inspect every saved recording manifest for failed or unfinished sessions, including the final short file. Older report results can miss a shutdown encoder error even with zero process exits and zero dropped pairs. Rebuild their reports from the retained manifests before making a complete-recording claim; raw evidence remains unchanged.
-
-Reports distinguish physical camera delivery, unique source images, prepared frames and processed frames. Missing source-rate telemetry stays unknown. A slow prepared-frame counter does not establish a slow physical camera.
-
-New runs trace deliveries for each viewer and camera through the existing writer. Reports show delivered FPS, bytes/bandwidth, source age and gaps including phase boundaries. Each requested client must receive frames. Old runs keep these measurements unknown. Delivery points are events, not stage CPU/GPU costs. Client failures now carry their phase, time and error type; reports separate measured failures from startup retries. Older runs keep per-phase failures unknown. The [viewer check](receipts/benchmark-viewer-delivery-20261007.json) verified one and three viewers with all requested work complete; its 20-second phases are a diagnostic.
-
-Complete [preview-rate](receipts/benchmark-preview-rate-20261007.json) and [JPEG-quality](receipts/benchmark-preview-quality-20261008.json) trials passed. A 15-FPS cap reduced quiet CPU/bandwidth, and JPEG 50 reduced synthetic bandwidth about 35%. Neither established a loaded processing gain. Keep 30 FPS / JPEG 72 until real-frame readability and external delivery support a change; loopback bandwidth alone is insufficient.
-
-The complete [secondary-setting comparison](receipts/benchmark-secondary-settings-20261008.json) keeps preview size 640x360, event recording 15 FPS and enrollment retry 2 seconds. A 320x180 preview saved about 84% of local bandwidth without an established loaded gain. Recording at 5 FPS improved the busy phase about 6% in one comparison, while saving roughly half its event frames. Slower enrollment completed fewer images without a clear gain. All requested work completed, with zero measured client failures. Keep useful detail and timing; the existing degraded recording rate remains available.
-
-Use `benchmark collect` after a run restores its services. It copies the complete synthetic run to `jetson/benchmark/output` on the laptop, verifies every file with SHA-256, then removes only duplicate device videos and raw traces. Device summaries and the collection receipt remain. A failed copy or check retains device evidence; run the same command to retry. After release, a retry checks all source evidence and allows `summary.json` and `report.html` to be rebuilt. Real recordings are outside this command's scope. Read reports and compare runs on the laptop after collection; a device summary without its evidence cannot establish retained recording coverage.
-
-Older closed traces may be gzip-compressed. The report reader accepts either form and comparisons name changed source/model files. Historical laptop copies retain complete videos and measurements.
-
-The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. Recorder and dashboard server clients use the installed systemd CPU, memory and scheduling controls. Their settings stay in the run record. The engine shares the controller process and does not reproduce its separate systemd controls. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
-
-The old `profile` and `capacity` commands are removed. Recorded-video inference remains available through `dev.ps1 validate replay`; exact detector-row tracker comparisons stay with `pipeline/production/tracking/benchmark`. Neither establishes full-device capacity.
-
-### Video benchmark — planned
-
-This checks actual results on fixed paired recordings: missed people, track
-switches, face identification and Passage events. Call production with real
-model outputs. Reuse benchmark run control and measurements; do not copy the
-inference loop. Use existing Passage review for labels and owner evaluation
-for Passage scores. Publish accuracy only where truth labels support it.
-
-Five windows are curated at
-`benchmark/output/real-recordings-20261008/manifest.json`: 710 pairs, about 56
-seconds, encoded at 960×540 and 2 or 15 FPS. Original sessions stay with recording.
-Keep hashes, paired source timing, missing cases and inclusive frame indexes.
-This is not original 30-FPS evidence. Verified crossing truth and confirmed
-identity success are still missing. `plan.md` keeps this later task separate
-from the current compute target.
+The selection contains five windows and 710 pairs at 960x540 and 2 or 15 FPS.
+Original sessions remain with recording. Replay omits live capture queues,
+exposure, previews, recording and attendance writes. Its throughput is not
+full-device capacity. Use Passage review for defensible crossing labels;
+Passage inference is excluded here; use existing Passage recording evaluation.
+Identity truth needs separate evidence. The current selection has no new truth
+labels, so the command reports observations and completion, not accuracy.
 
 ### Other checks
 
@@ -353,3 +322,11 @@ When something is wrong, use this order:
 6. Use full `jetson deploy` when the installed stack may be inconsistent.
 
 Avoid restart loops. Repeatedly tearing down and rebuilding the GPU stack on an 8 GiB Jetson can create transient allocation failures that disappear once the system settles. Fix the owner and restart it once.
+
+## Folder ownership
+
+`hardware/` owns device probes, clocks and camera calibration. `deploy/` owns
+sync, service installation, health, alignment and recovery checks. `benchmark/`
+owns compute and video measurements. `test/` checks these behaviors. `receipts/`
+retains reusable device evidence. The retired identity migration tool is in Git
+history; it is not an active enrollment workflow.

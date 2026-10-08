@@ -16,6 +16,7 @@ import gc
 import hashlib
 import importlib.metadata
 import json
+import math
 import os
 import platform
 from pathlib import Path
@@ -79,6 +80,8 @@ from pipeline.production.recognition.identity import EnrollmentRegistry, Enrollm
 from pipeline.production.jetson_performance import (
     DEFAULT_HELPER,
     HELPER_ENV,
+    GPU_PROFILE_MHZ,
+    GPU_PROFILE_RANGES,
     JetsonPerformanceLease,
     is_jetson,
 )
@@ -960,17 +963,8 @@ def _runtime_metadata(
     }
 
 
-_GPU_PROFILE_CLOCK_MHZ = {
-    "balanced": 408,
-    "boosted": 510,
-    "turbo": 612,
-    "maxn-gpu": 1020,
-}
-_GPU_PROFILE_RANGES_MHZ = {
-    "adaptive": (816, 918),
-    "adaptive-wmark": (816, 918),
-    "adaptive-ondemand": (816, 918),
-}
+_GPU_PROFILE_CLOCK_MHZ = GPU_PROFILE_MHZ
+_GPU_PROFILE_RANGES_MHZ = {name: value[:2] for name, value in GPU_PROFILE_RANGES.items()}
 _EMC_LOCK_PATH = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
 _CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
 
@@ -1342,6 +1336,93 @@ def _duration_normalized_follower_index(
     )
 
 
+def _load_source_timing_window(
+    path: Path,
+    *,
+    first_video_index: int,
+    last_video_index_inclusive: int,
+) -> dict[int, dict[str, object]]:
+    """Load exact paired source timing for an inclusive encoded-video window."""
+    selected: dict[int, dict[str, object]] = {}
+    try:
+        with Path(path).open("r", encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid recording timing JSON: {exc}") from exc
+                if not isinstance(row, dict):
+                    continue
+                try:
+                    video_index = int(row.get("video_index"))
+                except (TypeError, ValueError):
+                    continue
+                if not first_video_index <= video_index <= last_video_index_inclusive:
+                    continue
+                if video_index in selected:
+                    raise ValueError(f"Duplicate timing row for video_index {video_index}")
+                cameras = row.get("cameras")
+                if not isinstance(cameras, dict):
+                    raise ValueError(f"Timing row {video_index} has no camera timing")
+                source_offsets = []
+                for slot in ("A", "B"):
+                    camera = cameras.get(slot)
+                    if not isinstance(camera, dict):
+                        raise ValueError(f"Timing row {video_index} has no camera {slot}")
+                    try:
+                        source_offsets.append(float(camera["source_offset_ms"]))
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise ValueError(
+                            f"Timing row {video_index} has no source offset for camera {slot}"
+                        ) from exc
+                selected[video_index] = {
+                    "source_offsets_ms": source_offsets,
+                    "pair_source_offset_ms": row.get("pair_source_offset_ms"),
+                    "pair_skew_ms": row.get("pair_skew_ms"),
+                    "sample_index": row.get("sample_index"),
+                }
+    except OSError as exc:
+        raise ValueError(f"Unable to read recording timing file {path}: {exc}") from exc
+
+    expected = set(range(first_video_index, last_video_index_inclusive + 1))
+    missing = sorted(expected - set(selected))
+    if missing:
+        preview = ", ".join(str(value) for value in missing[:8])
+        suffix = "..." if len(missing) > 8 else ""
+        raise ValueError(f"Recording timing is missing video indices: {preview}{suffix}")
+
+    first_offsets = selected[first_video_index]["source_offsets_ms"]
+    assert isinstance(first_offsets, list)
+    previous = [float("-inf"), float("-inf")]
+    for index in sorted(selected):
+        offsets = selected[index]["source_offsets_ms"]
+        for camera, offset in enumerate(offsets):
+            if not math.isfinite(offset) or offset < previous[camera]:
+                raise ValueError(f"Invalid or decreasing source timestamp at video index {index}")
+            previous[camera] = offset
+    origin_ms = min(float(value) for value in first_offsets)
+    for row in selected.values():
+        offsets = row["source_offsets_ms"]
+        assert isinstance(offsets, list)
+        row["timestamps_ms"] = [float(value) - origin_ms for value in offsets]
+    return selected
+
+
+def _seek_capture_to_index(capture: cv2.VideoCapture, target_index: int) -> None:
+    """Position one clip at the exact next frame used by an indexed replay window."""
+    if target_index <= 0:
+        return
+    if not capture.set(cv2.CAP_PROP_POS_FRAMES, int(target_index)):
+        raise RuntimeError(f"Unable to seek replay clip to video index {target_index}")
+    actual = int(round(capture.get(cv2.CAP_PROP_POS_FRAMES)))
+    if actual != int(target_index):
+        raise RuntimeError(
+            f"Replay seek landed at video index {actual}, expected {target_index}"
+        )
+
+
 def _read_indexed_frame(capture: cv2.VideoCapture, target_index: int):
     """Read a monotonically increasing target frame without random seeking."""
     current = int(capture.get(cv2.CAP_PROP_POS_FRAMES))
@@ -1521,6 +1602,27 @@ def _arguments() -> argparse.Namespace:
             "use this for legacy doorway captures without sync.json."
         ),
     )
+    parser.add_argument(
+        "--first-video-index",
+        type=int,
+        default=None,
+        help="First encoded A/B video index to replay (inclusive).",
+    )
+    parser.add_argument(
+        "--last-video-index-inclusive",
+        type=int,
+        default=None,
+        help="Last encoded A/B video index to replay (inclusive).",
+    )
+    parser.add_argument(
+        "--timing-jsonl",
+        type=Path,
+        default=None,
+        help=(
+            "Recording timing.jsonl used to preserve per-camera source timing "
+            "and pair skew for an indexed replay window."
+        ),
+    )
     parser.add_argument("--warmup-pairs", type=int, default=15)
     parser.add_argument("--max-pairs", type=int, default=180)
     parser.add_argument(
@@ -1556,8 +1658,8 @@ def _arguments() -> argparse.Namespace:
         ),
         default="turbo",
         help=(
-            "Requested Jetson GPU clock profile: balanced targets 408 MHz, boosted "
-            "targets 510 MHz, and turbo locks 612 MHz on the current normal flash. "
+            "Requested Jetson GPU clock profile: balanced targets 612 MHz, boosted "
+            "targets 816 MHz, and turbo targets 918 MHz on the selected Super setup. "
             "Adaptive 816-918 MHz variants and the 1020 MHz maxn-gpu point are "
             "MAXN_SUPER-only experiments. "
             "Experimental profiles remain guarded by OC3/power/thermal rollback."
@@ -1566,8 +1668,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--cpu-max-khz",
         type=int,
-        default=1_497_600,
-        help="Benchmark CPU maximum-frequency ceiling while the reversible lease is active.",
+        default=None,
+        help="CPU ceiling override; otherwise use the production service environment.",
     )
     parser.add_argument(
         "--pose-min-confidence",
@@ -1635,10 +1737,11 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--max-face-attempts-per-batch",
         type=int,
-        default=0,
+        default=DEFERRED_ANTI_SPOOF_BATCH_SIZE,
         help=(
-            "Benchmark-only bound on direct face candidate attempts across both "
-            "streams; zero leaves the experimental replay path unbounded."
+            "Fresh face-harvest attempt budget across both streams. The default "
+            "matches the live production scheduler; use zero only for an intentional "
+            "unbounded replay comparison."
         ),
     )
     parser.add_argument(
@@ -1750,6 +1853,28 @@ def _arguments() -> argparse.Namespace:
         parser.error(
             "telemetry and pair-log bounds must be positive, with max recorded pairs non-negative"
         )
+    window_values = (args.first_video_index, args.last_video_index_inclusive)
+    if any(value is not None for value in window_values):
+        if any(value is None for value in window_values) or args.timing_jsonl is None:
+            parser.error(
+                "windowed replay requires --first-video-index, "
+                "--last-video-index-inclusive and --timing-jsonl"
+            )
+        if args.first_video_index < 0 or args.last_video_index_inclusive < args.first_video_index:
+            parser.error("replay video-index window must be non-negative and ordered")
+        if args.sample_fps > 0.0:
+            parser.error("windowed replay requires --sample-fps 0 so no selected frames are skipped")
+        if args.pair_alignment != "sequential":
+            parser.error("windowed replay requires --pair-alignment sequential")
+        if args.loop:
+            parser.error("windowed replay cannot be combined with --loop")
+        if args.warmup_pairs != 0:
+            parser.error(
+                "windowed replay requires --warmup-pairs 0 so every selected pair is evaluated"
+            )
+        args.max_pairs = args.last_video_index_inclusive - args.first_video_index + 1
+    elif args.timing_jsonl is not None:
+        parser.error("--timing-jsonl is only valid with an explicit video-index window")
     return args
 
 
@@ -1927,6 +2052,24 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         _video_metadata(path, capture)
         for path, capture in zip((args.video_a, args.video_b), captures, strict=True)
     ]
+    window_timing: dict[int, dict[str, object]] | None = None
+    if args.first_video_index is not None:
+        assert args.last_video_index_inclusive is not None
+        assert args.timing_jsonl is not None
+        for metadata in input_video_metadata:
+            frame_count = metadata.get("native_frame_count")
+            if isinstance(frame_count, int) and args.last_video_index_inclusive >= frame_count:
+                raise ValueError(
+                    "Replay window exceeds an input clip: "
+                    f"last index {args.last_video_index_inclusive}, frame count {frame_count}"
+                )
+        window_timing = _load_source_timing_window(
+            args.timing_jsonl,
+            first_video_index=args.first_video_index,
+            last_video_index_inclusive=args.last_video_index_inclusive,
+        )
+        for capture in captures:
+            _seek_capture_to_index(capture, args.first_video_index)
     normalized_master_frames = int(
         input_video_metadata[0].get("native_frame_count") or 0
     )
@@ -2084,6 +2227,21 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         anti_spoof_policy,
     )
     runtime_metadata["input_videos"] = input_video_metadata
+    runtime_metadata["replay_window"] = (
+        None
+        if window_timing is None
+        else {
+            "first_video_index": int(args.first_video_index),
+            "last_video_index_inclusive": int(args.last_video_index_inclusive),
+            "pair_count": len(window_timing),
+            "timing_jsonl": str(args.timing_jsonl),
+            "timing_jsonl_sha256": sha256_file(args.timing_jsonl),
+            "timestamp_basis": (
+                "per-camera source_offset_ms normalized to the earliest camera "
+                "offset in the first selected pair; source cadence and A/B skew preserved"
+            ),
+        }
+    )
     runtime_metadata["performance_lease"] = {
         "requested": bool(args.performance_lease),
         "acquired": bool(getattr(args, "performance_lease_acquired", False)),
@@ -2344,6 +2502,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             mark_pair("pair_start")
             pair_started = pair_timeline["pair_start"]["wall_ns"] / 1_000_000_000.0
             normalized_targets: list[int] | None = None
+            window_target = (
+                None
+                if window_timing is None
+                else int(args.first_video_index) + pair_index
+            )
             if args.pair_alignment == "duration-normalized":
                 master_index = pair_index
                 if master_index >= normalized_master_frames:
@@ -2360,7 +2523,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 zip(captures, sample_every, strict=True)
             ):
                 read_started = time.perf_counter()
-                if normalized_targets is None:
+                if window_target is not None:
+                    ok, frame = _read_indexed_frame(capture, window_target)
+                elif normalized_targets is None:
                     ok, frame = _read_sampled(capture, every, loop=args.loop)
                 else:
                     ok, frame = _read_indexed_frame(
@@ -2389,6 +2554,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 )
             if len(frames) != 2:
                 break
+            if window_target is not None:
+                actual_indices = [position.get("frame") for position in capture_positions]
+                if actual_indices != [window_target, window_target]:
+                    raise RuntimeError(
+                        "Windowed replay decoded unexpected video indices: "
+                        f"{actual_indices}, expected {[window_target, window_target]}"
+                    )
             mark_pair("decode_end")
             pair_index += 1
 
@@ -2427,7 +2599,15 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 else pair_index
                 for position in capture_positions
             ]
-            if args.pair_alignment == "duration-normalized":
+            if window_timing is not None:
+                timing_row = window_timing[batch_frame_indices[0]]
+                timestamp_values = timing_row.get("timestamps_ms")
+                if not isinstance(timestamp_values, list) or len(timestamp_values) != 2:
+                    raise RuntimeError(
+                        f"Missing paired source timestamps for video index {batch_frame_indices[0]}"
+                    )
+                batch_timestamps_ms = [float(value) for value in timestamp_values]
+            elif args.pair_alignment == "duration-normalized":
                 master_timestamp_ms = (
                     float(capture_positions[0]["time_ms"])
                     if isinstance(capture_positions[0].get("time_ms"), (int, float))
@@ -3189,7 +3369,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "passage": {
             "enabled": False,
-            "status": "awaiting_new_classifier",
+            "status": "not_run_in_offline_replay",
             "input_contract": "reuse_existing_detector_tracker_pose_track_state",
         },
         "profile": {

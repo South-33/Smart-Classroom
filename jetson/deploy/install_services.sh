@@ -89,7 +89,7 @@ cat >"$bin_dir/smartcampus-telemetry" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-exec $(printf '%q' "$python") jetson/services/record_engine_health.py
+exec $(printf '%q' "$python") jetson/deploy/record_engine_health.py
 EOF
 
 cat >"$bin_dir/smartcampus-engine" <<EOF

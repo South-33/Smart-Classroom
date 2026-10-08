@@ -52,7 +52,7 @@ printf 'remote bridge port: '
 ss -ltn '( sport = :8765 )' 2>/dev/null | tail -n +2 | grep -q . && echo listening || echo unavailable
 echo '--- IPC ---'
 ls -lh /dev/shm/smartcampus 2>/dev/null || true
-python jetson/services/check_production_runtime.py --summary
+python jetson/deploy/check_production_runtime.py --summary
 if [[ "$?" -ne 0 ]]; then
   production_failures=1
 fi

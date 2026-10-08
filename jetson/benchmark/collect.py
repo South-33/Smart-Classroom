@@ -1,4 +1,4 @@
-"""Save a closed synthetic run before releasing its duplicate device media."""
+"""Save a closed run before releasing its copied generated device evidence."""
 from __future__ import annotations
 
 import argparse
@@ -23,8 +23,13 @@ def closed_run(name: str) -> Path:
         raise ValueError("Collect one run directly under jetson/benchmark/output")
     if json.loads((root / "services.json").read_text())["restored"] is not True:
         raise ValueError("Restore the run's services before collecting its files")
-    if json.loads((root / "result.json").read_text())["scope"] != "full-device synthetic scene":
-        raise ValueError("Collect only isolated synthetic benchmark files")
+    summary_path = root / "summary.json"
+    summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
+    if summary.get("purpose") == "video":
+        if summary.get("scope") != "recorded production inference":
+            raise ValueError("Unknown video benchmark scope")
+    elif json.loads((root / "result.json").read_text())["scope"] != "full-device synthetic scene":
+        raise ValueError("Collect only isolated benchmark output files")
     return root
 
 

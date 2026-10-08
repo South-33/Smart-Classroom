@@ -405,8 +405,28 @@ def _camera_reader_child(
                 ok, raw_frame = False, None
             read_ms = (time.perf_counter() - read_started) * 1000.0
             captured_at = time.monotonic()
-            if not ok or raw_frame is None or not raw_frame.size:
-                failures += 1
+            layout_error = None
+            if ok and raw_frame is not None and raw_frame.size:
+                if raw_frame.shape != frame_shape or raw_frame.dtype != frame_dtype:
+                    layout_error = (
+                        f"Camera {camera_index} changed frame layout from "
+                        f"{frame_shape}/{frame_dtype} to {raw_frame.shape}/{raw_frame.dtype}"
+                    )
+            read_problem = not ok or raw_frame is None or not raw_frame.size or layout_error is not None
+            if read_problem:
+                failures = (
+                    _READ_FAILURES_BEFORE_RECONNECT
+                    if layout_error is not None
+                    else failures + 1
+                )
+                if layout_error is not None:
+                    _put_latest(
+                        metrics_queue,
+                        {
+                            "camera_connection_state": "reconnecting",
+                            "camera_last_error": layout_error,
+                        },
+                    )
                 if failures < _READ_FAILURES_BEFORE_RECONNECT:
                     stop_event.wait(0.05)
                     continue
@@ -475,13 +495,6 @@ def _camera_reader_child(
                 normalize_started = time.perf_counter()
                 frame = normalize_camera_frame(raw_frame, camera_cfg)
                 normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
-
-            if frame.shape != frame_shape or frame.dtype != frame_dtype:
-                error_queue.put_nowait(
-                    f"Camera {camera_index} changed frame layout from "
-                    f"{frame_shape}/{frame_dtype} to {frame.shape}/{frame.dtype}"
-                )
-                return
 
             if write_slot is None:
                 # Capture must never wait for a consumer. A slow inference or

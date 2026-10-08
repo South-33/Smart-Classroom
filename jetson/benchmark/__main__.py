@@ -32,7 +32,7 @@ def main() -> int:
         worker(sys.argv[2],Path(sys.argv[3]),Path(sys.argv[4]),Path(sys.argv[5]),int(sys.argv[6]))
         return 0
     parser = argparse.ArgumentParser(
-        description="Compute benchmark: measure the Jetson with synthetic demand. Run pauses the pilot; report reads saved data.",
+        description="Compute: measure synthetic demand. Video: inspect real recorded results. Both pause and restore the pilot.",
         epilog="On the laptop: dev.ps1 jetson benchmark collect <run> copies and verifies a closed run before freeing duplicate device media.",
     )
     commands = parser.add_subparsers(dest="action", required=True)
@@ -43,6 +43,14 @@ def main() -> int:
     run.add_argument("--phase-seconds", type=float, help="Use a short run to check the benchmark; use the saved scenario for comparisons")
     run.add_argument("--warmup-seconds", type=float)
     run.add_argument("--sample-ms", type=float, help="Device resource polling period (minimum 10 ms; default from scenario). Stage events retain their own timestamps.")
+    video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
+    from .video import DEFAULT_MANIFEST
+    from pipeline.production.run import DEFAULT_REGISTRY_PATH
+    video.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    video.add_argument("--case", help="One selected case; default runs all windows")
+    video.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
+    video.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY_PATH)
+    video.add_argument("--output", type=Path)
     report = commands.add_parser("report", help="Read a saved run; write summary.json and report.html")
     report.add_argument("run", type=Path)
     compare = commands.add_parser("compare", help="Compare two saved runs with the same workload")
@@ -51,7 +59,20 @@ def main() -> int:
     recover = commands.add_parser("recover", help="Restore service state after a killed benchmark")
     recover.add_argument("run", type=Path)
     args = parser.parse_args()
-    if args.action == "report":
+    if args.action == "video":
+        from .video import run_video
+        if not hasattr(os, "setsid"):
+            parser.error("Run production model evaluation on the Jetson")
+        if os.getpgrp() != os.getpid():
+            os.setsid()
+        output = args.output or Path(__file__).parent / "output" / datetime.now(timezone.utc).strftime("video-%Y%m%dT%H%M%S.%fZ")
+        print(json.dumps(run_video(args.manifest.resolve(), output.resolve(),
+                                  args.config.resolve(), args.registry.resolve(), args.case), indent=2))
+    elif args.action == "report":
+        saved = args.run / "summary.json"
+        if saved.exists() and json.loads(saved.read_text()).get("purpose") == "video":
+            print(saved.read_text())
+            return 0
         from .report import report_run
         show_summary(report_run(args.run))
     elif args.action == "compare":

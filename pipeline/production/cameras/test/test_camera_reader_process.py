@@ -120,6 +120,74 @@ def test_capture_destination_preserves_pixels_and_falls_back(behavior):
     assert np.shares_memory(frame, destination) == (behavior == "direct")
 
 
+def test_camera_child_reconnects_after_layout_change(monkeypatch) -> None:
+    from queue import Queue
+    from threading import Event, Lock
+    from types import SimpleNamespace
+
+    initial = np.full((12, 16, 3), 20, dtype=np.uint8)
+    recovered = np.full_like(initial, 90)
+    stop = Event()
+    seq, slot, stamp, leased = [SimpleNamespace(value=value) for value in (0, -1, 0, -1)]
+    ready, errors, metrics, commands, replies = [Queue() for _ in range(5)]
+    regions = []
+    real_shared_memory = shared_memory.SharedMemory
+
+    def create_region(**kwargs):
+        region = real_shared_memory(**kwargs)
+        regions.append(real_shared_memory(name=region.name))
+        return region
+
+    class Capture:
+        released = False
+
+        def read(self, image=None):
+            return True, np.zeros((24, 32, 3), dtype=np.uint8)
+
+        def get(self, _property):
+            return 30
+
+        def release(self):
+            self.released = True
+
+    first, replacement = Capture(), Capture()
+    opened = iter(((first, initial, ({}, 1.0)), (replacement, recovered, ({}, 2.0))))
+    monkeypatch.setattr(camera_reader, "_open_valid_camera", lambda *_args: next(opened))
+    monkeypatch.setattr(camera_reader.shared_memory, "SharedMemory", create_region)
+    monkeypatch.setattr(camera_reader, "_RECONNECT_INITIAL_SECONDS", 0)
+
+    class Published:
+        def set(self):
+            if seq.value == 2:
+                stop.set()
+
+    try:
+        camera_reader._camera_reader_child(
+            0, {}, ready, errors, metrics, commands, replies,
+            stop, Published(), seq, slot, stamp, leased, Lock(),
+        )
+        assert errors.empty()
+        assert seq.value == 2
+        assert first.released and replacement.released
+        info = ready.get_nowait()
+        region = regions[0]
+        assert region.name == info["shm_name"]
+        try:
+            frames = np.ndarray((camera_reader._FRAME_SLOT_COUNT, *initial.shape),
+                                dtype=np.uint8, buffer=region.buf)
+            np.testing.assert_array_equal(frames[slot.value], recovered)
+            del frames
+        finally:
+            del region
+        updates = list(metrics.queue)
+        assert any(row.get("camera_reconnects") == 1 for row in updates)
+        assert any("changed frame layout" in row.get("camera_last_error", "") for row in updates)
+    finally:
+        for region in regions:
+            region.unlink()
+            region.close()
+
+
 def test_opencv_video_reader_can_write_exact_pixels_into_shared_memory(tmp_path) -> None:
     """Validate the Python read(image=...) API against normal OpenCV decoding."""
     path = tmp_path / "capture.avi"

@@ -3,9 +3,9 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 
-from jetson.services import check_runtime_environment as runtime_environment
-from jetson.services.check_production_runtime import _success_summary, evaluate_runtime
-from jetson.services.check_runtime_environment import compare_environment
+from jetson.deploy import check_runtime_environment as runtime_environment
+from jetson.deploy.check_production_runtime import _success_summary, evaluate_runtime
+from jetson.deploy.check_runtime_environment import compare_environment
 
 
 ROOT = Path(__file__).resolve().parents[2]

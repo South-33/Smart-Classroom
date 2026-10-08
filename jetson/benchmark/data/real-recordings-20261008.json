@@ -1,0 +1,305 @@
+{
+  "schema": "smartcampus2-fixed-real-recordings-v1",
+  "created_date": "2026-10-08",
+  "owner": "jetson/benchmark",
+  "source_owner": "pipeline/production/recording/data",
+  "data_location": "same laptop, referenced original source sessions, no duplicated pixels",
+  "bytes_on_disk_referenced": 70174541,
+  "new_video_bytes": 0,
+  "selected_pair_windows": [
+    {
+      "case_id": "crowd-occlusion",
+      "session_id": "20260923_083353_8a514ddc",
+      "source_directory": "pipeline/production/recording/data/20260923_083353_8a514ddc",
+      "source_file_hashes": {
+        "camera_a.mp4": {
+          "sha256": "90a57eb9f7a9bf9fc95efb774f2440e1da0f94af4ae107464708b103ee54a417",
+          "bytes": 1919162
+        },
+        "camera_b.mp4": {
+          "sha256": "e67c1aa5709e3f349cac28aa799bb195cf1380ffa0aafccfcb78c4d58f6b7e41",
+          "bytes": 1667779
+        },
+        "manifest.json": {
+          "sha256": "8805526c7cc32196b7d323bd58209b90a5c15debd04dccc906fbe2baa6c5bfd1",
+          "bytes": 5749
+        },
+        "timing.jsonl": {
+          "sha256": "3db6c5de00cf71f2731b10b2035003943138b2d5b419e2ab27630d7996311e26",
+          "bytes": 148929
+        },
+        "samples.jsonl.gz": {
+          "sha256": "7290a026804c4e47e75833a40909241eb06d29b6b582352368990d291b2d2988",
+          "bytes": 2019786
+        }
+      },
+      "window": {
+        "first_video_index": 0,
+        "last_video_index_inclusive": 119,
+        "pair_count": 120,
+        "first_pair_source_offset_ms": -35.165,
+        "last_pair_source_offset_ms": 7940.423,
+        "first_recorded_monotonic_offset_ms": 47.934,
+        "last_recorded_monotonic_offset_ms": 8003.703,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {
+        "A": [
+          1920,
+          1080
+        ],
+        "B": [
+          1920,
+          1080
+        ]
+      },
+      "encoded_video_dimensions": [
+        960,
+        540
+      ],
+      "target_recording_fps": 15.0,
+      "measured_window_pair_hz": 14.958,
+      "reason": "Crowded inside classroom, foreground backpack occlusion; outside view largely empty; not a confirmed crossing",
+      "truth_status": "visual use-case only; no new crossing or face identity labels"
+    },
+    {
+      "case_id": "ordinary-crossing-candidates",
+      "session_id": "20260923_090339_f1fc32d7",
+      "source_directory": "pipeline/production/recording/data/20260923_090339_f1fc32d7",
+      "source_file_hashes": {
+        "camera_a.mp4": {
+          "sha256": "9811daa2c3fc20c63c8acd1550df68c368d83a1ea835653ddba9e85ca7ed5a5c",
+          "bytes": 7255419
+        },
+        "camera_b.mp4": {
+          "sha256": "7379efcbd6a99bd05d7d054aae3a037a451274bbc2bb0dc043e569bb4d0d392d",
+          "bytes": 11988501
+        },
+        "manifest.json": {
+          "sha256": "7a2cc7f65eed14d790ebdeded663a23ac3e96b2b6cc6373547f7745f2b3817a7",
+          "bytes": 12835
+        },
+        "timing.jsonl": {
+          "sha256": "646d4c980a2fdda6fed6b9ed7e4b256041246f3e07557311ead39a8221e3fbe8",
+          "bytes": 517209
+        },
+        "samples.jsonl.gz": {
+          "sha256": "ca73140414b0ed28288f5e65bd5fa6959cb8da7a687543a50827350e8cfc673f",
+          "bytes": 6919004
+        }
+      },
+      "window": {
+        "first_video_index": 330,
+        "last_video_index_inclusive": 539,
+        "pair_count": 210,
+        "first_pair_source_offset_ms": 22455.771,
+        "last_pair_source_offset_ms": 36847.653,
+        "first_recorded_monotonic_offset_ms": 22504.373,
+        "last_recorded_monotonic_offset_ms": 36908.697,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {
+        "A": [
+          1920,
+          1080
+        ],
+        "B": [
+          1920,
+          1080
+        ]
+      },
+      "encoded_video_dimensions": [
+        960,
+        540
+      ],
+      "target_recording_fps": 15.0,
+      "measured_window_pair_hz": 14.51,
+      "reason": "People talking outdoors, students moving inside, face/glasses; candidate crossing episodes require source-bound truth review",
+      "truth_status": "visual use-case only; no new crossing or face identity labels"
+    },
+    {
+      "case_id": "faces-close",
+      "session_id": "20261005_164720_450c2743",
+      "source_directory": "pipeline/production/recording/data/20261005_164720_450c2743",
+      "source_file_hashes": {
+        "camera_a.mp4": {
+          "sha256": "27e5aadff131c7eeb64019214970690fc70b66c885288f1c9e557eeafc154633",
+          "bytes": 4384376
+        },
+        "camera_b.mp4": {
+          "sha256": "dd7029024898317eb4e77b86bb4007af743f9b7bf4739ac81bc889fd34492ec2",
+          "bytes": 10617206
+        },
+        "manifest.json": {
+          "sha256": "2d6e69c780c0b651c2c1b4ce124b13f28c02d43744737fe12f35cd239f45a6c7",
+          "bytes": 15038
+        },
+        "timing.jsonl": {
+          "sha256": "7d16f2a01bf192db55b890bd07a4cee33f12627dc9e54e4984b81bb044cf9979",
+          "bytes": 554931
+        },
+        "samples.jsonl": {
+          "sha256": "dd979e97b17f3779982c144a6cf56aa1fe9efa29f3f27640ab9445be7f38fac1",
+          "bytes": 8115150
+        }
+      },
+      "window": {
+        "first_video_index": 180,
+        "last_video_index_inclusive": 359,
+        "pair_count": 180,
+        "first_pair_source_offset_ms": 12186.004,
+        "last_pair_source_offset_ms": 24217.207,
+        "first_recorded_monotonic_offset_ms": 12245.348,
+        "last_recorded_monotonic_offset_ms": 24271.482,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {
+        "A": [
+          1920,
+          1080
+        ],
+        "B": [
+          1920,
+          1080
+        ]
+      },
+      "encoded_video_dimensions": [
+        960,
+        540
+      ],
+      "target_recording_fps": 15.0,
+      "measured_window_pair_hz": 14.884,
+      "reason": "Large front-facing glasses and partial face/shoulder occlusion near outside lens; dim interior and strong outdoor glare",
+      "truth_status": "visual use-case only; no new crossing or face identity labels"
+    },
+    {
+      "case_id": "seated-activity",
+      "session_id": "20261006_092916_d2b1f3f1",
+      "source_directory": "pipeline/production/recording/data/20261006_092916_d2b1f3f1",
+      "source_file_hashes": {
+        "camera_a.mp4": {
+          "sha256": "249f0e7f01781996c8001bacf9a65521029dc3cfbaa502261173a7063408c02a",
+          "bytes": 4581181
+        },
+        "camera_b.mp4": {
+          "sha256": "11acbc5d77a8e10e4148c359c24be36733b074c5532094adccc5e62cf2f6d1cf",
+          "bytes": 5040480
+        },
+        "manifest.json": {
+          "sha256": "6ce637d6abe409083629a274fe67dc07ac676e41d16d510a3153569c4a031da0",
+          "bytes": 9898
+        },
+        "timing.jsonl": {
+          "sha256": "5a664a329357dfb0ba46803c9b2e812faeaddd7181c0d26e068a511674e01d48",
+          "bytes": 561467
+        },
+        "samples.jsonl": {
+          "sha256": "baffb1f92126e4fc22770db104d50f2e767738bbb40700cdfc21cf1dca0ddca8",
+          "bytes": 23151407
+        }
+      },
+      "window": {
+        "first_video_index": 180,
+        "last_video_index_inclusive": 359,
+        "pair_count": 180,
+        "first_pair_source_offset_ms": 12149.751,
+        "last_pair_source_offset_ms": 24172.149,
+        "first_recorded_monotonic_offset_ms": 12210.664,
+        "last_recorded_monotonic_offset_ms": 24247.698,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {
+        "A": [
+          1920,
+          1080
+        ],
+        "B": [
+          1920,
+          1080
+        ]
+      },
+      "encoded_video_dimensions": [
+        960,
+        540
+      ],
+      "target_recording_fps": 15.0,
+      "measured_window_pair_hz": 14.871,
+      "reason": "Several seated indoor people and standing outdoor person, mostly stationary; useful no-crossing challenge but not truth-labeled",
+      "truth_status": "visual use-case only; no new crossing or face identity labels"
+    },
+    {
+      "case_id": "quiet-night",
+      "session_id": "20261005_195935_7a7a0fb2",
+      "source_directory": "pipeline/production/recording/data/20261005_195935_7a7a0fb2",
+      "source_file_hashes": {
+        "camera_a.mp4": {
+          "sha256": "f49594ef66d04e6913e0fa4360645cd8e493a1820a1d25e6ff2e697816ca22ef",
+          "bytes": 540394
+        },
+        "camera_b.mp4": {
+          "sha256": "b4e2aeb95d3e2d3b5c5e52d235c4a363cc4b4d9a9ce20b4da469394d4d487dda",
+          "bytes": 20308695
+        },
+        "manifest.json": {
+          "sha256": "5ec80d20b7fe6fb7fd61dd3fa3d0a4766fd42655e6259dee1307eb7d96734783",
+          "bytes": 8057
+        },
+        "timing.jsonl": {
+          "sha256": "60802a32d4ca441bd8e9c7b8196614e3c80f4e99a8754030820edf1c99903bfe",
+          "bytes": 37235
+        },
+        "samples.jsonl": {
+          "sha256": "e98436b6e81600659ce1a4ed66a2d094cef9046a1394f06feae5063e74b5a455",
+          "bytes": 94169
+        }
+      },
+      "window": {
+        "first_video_index": 8,
+        "last_video_index_inclusive": 27,
+        "pair_count": 20,
+        "first_pair_source_offset_ms": 4023.022,
+        "last_pair_source_offset_ms": 13536.559,
+        "first_recorded_monotonic_offset_ms": 4044.437,
+        "last_recorded_monotonic_offset_ms": 13555.548,
+        "index_basis": "timing.jsonl video_index, inclusive, camera A/B same paired row"
+      },
+      "capture_source_dimensions": {
+        "A": [
+          1920,
+          1080
+        ],
+        "B": [
+          1920,
+          1080
+        ]
+      },
+      "encoded_video_dimensions": [
+        960,
+        540
+      ],
+      "target_recording_fps": 2.0,
+      "measured_window_pair_hz": 1.998,
+      "reason": "No detected people; outside low-light sensor noise; inside is recorded placeholder, not real interior pixels",
+      "truth_status": "visual use-case only; no new crossing or face identity labels"
+    }
+  ],
+  "coverage": [
+    "quiet/no people at 2 fps",
+    "seated normal activity",
+    "crowded inside with occlusion",
+    "ordinary mixed people both cameras",
+    "close front-facing faces with glasses",
+    "low-light and strong outdoor glare",
+    "potential passages pending source-bound review"
+  ],
+  "gaps": [
+    "original 30 fps paired-camera footage absent from this selection",
+    "high density simultaneously outside AND inside not established",
+    "verified repeated same-person crossings and crossing truth per selected window not established",
+    "dark-room real interior pixels absent in selected night clip",
+    "severe sustained outdoor crowd, rain, night faces and camera dropout not established",
+    "real faces exist but quality and identity recognition success not validated"
+  ],
+  "usage": "Verify each source_file_hashes sha256; decode ORIGINAL camera A/B files at window video_index inclusive, aligned by timing.jsonl; preserve nonuniform source time and pair skew; do not treat recorded 2 or 15 fps as source 30 fps. Use this as frozen evaluation only, never Passage training. Do not modify existing synthetic scenarios/benchmark code. If runtime runner only accepts full files, request window-index support from runtime owner; do not benchmark full sessions while claiming selected windows.",
+  "full_source_session_bytes_on_disk": 110474057
+}

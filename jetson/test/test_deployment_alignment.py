@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from jetson.services.check_deployment_alignment import MANIFEST_KIND, verify_alignment
+from jetson.deploy.check_deployment_alignment import MANIFEST_KIND, verify_alignment
 
 
 COMMIT = "a" * 40

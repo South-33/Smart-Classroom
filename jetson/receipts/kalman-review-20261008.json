@@ -1,0 +1,34 @@
+{
+  "date": "2026-10-08",
+  "decision": "Reject the Kalman covariance override. The full workload gain is too small to justify maintaining different upstream floating-point tracking math. Preserve the accepted TrackTrack implementation.",
+  "reference": "jetson/benchmark/output/nms-full-candidate-20261008",
+  "candidate": "jetson/benchmark/output/kalman-full-candidate-20261008",
+  "matching_scenario_and_settings": true,
+  "changed_source_hashes": {
+    "pipeline/production/tracking/tracker.py": [
+      "0b8f6c76c13e3e0a90a17b5f370548f156e8b8e6a0d850df759c109cb971a5e8",
+      "3752a628fdc1bc568d43d76e1f09aaec32538f15a329ac64e03b7c726b0b72b1"
+    ]
+  },
+  "coverage_complete": true,
+  "services_restored": true,
+  "fps_per_camera": {
+    "normal": {
+      "reference": 27.14041095890411,
+      "candidate": 27.359106529209622
+    },
+    "busy": {
+      "reference": 18.736462093862816,
+      "candidate": 19.007246376811594
+    },
+    "overload": {
+      "reference": 10.50909090909091,
+      "candidate": 10.81090909090909
+    }
+  },
+  "limits": [
+    "Dense 60-frame exact-output test passed, but does not prove identical internal covariance rounding or long-sequence equivalence.",
+    "One matched full comparison; no confidence interval or long-term stability claim.",
+    "Loaded 30 FPS target remains unmet."
+  ]
+}

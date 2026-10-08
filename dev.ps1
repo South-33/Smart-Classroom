@@ -47,6 +47,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate passage --help  Passage model-development commands"
     Write-Host "  .\dev.ps1 jetson passage-review --help  Pull recordings, review, and save labels"
     Write-Host "  .\dev.ps1 jetson benchmark run ...  Pause the pilot, measure production work, and restore services"
+    Write-Host "  .\dev.ps1 jetson benchmark video [--case <name>]  Replay frozen real windows with production models"
     Write-Host "  .\dev.ps1 jetson benchmark collect <run>  Copy and verify a saved run before freeing duplicate device media"
     Write-Host "  .\dev.ps1 benchmark report <run>    Read saved measurements; compare <reference> <candidate> compares runs"
     Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"

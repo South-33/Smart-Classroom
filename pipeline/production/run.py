@@ -17,6 +17,8 @@ from pipeline.production.config import check_production_config, PRODUCTION_CONFI
 from pipeline.production.preview.ipc import default_ipc_dir  # noqa: E402
 
 
+DEFAULT_REGISTRY_PATH = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
+
 logger = logging.getLogger("smartcampus.production_engine")
 
 
@@ -26,7 +28,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--registry",
         type=Path,
-        default=ROOT_DIR / "data" / "runtime" / "enrollment_registry.json",
+        default=DEFAULT_REGISTRY_PATH,
     )
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     return parser.parse_args()

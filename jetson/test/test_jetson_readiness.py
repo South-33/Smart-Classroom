@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from jetson.services.check_readiness import _missing_model_files, _yolo_engine_file_info
+from jetson.deploy.check_readiness import _missing_model_files, _yolo_engine_file_info
 
 
 def test_missing_model_files_reports_only_absent_required_models() -> None:

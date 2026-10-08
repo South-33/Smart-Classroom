@@ -48,7 +48,7 @@ from pipeline.production.pose.body_pose import estimate_pose_direction
 from pipeline.production.types import PersonTrack
 from pipeline.production.cameras.frame_lease import FrameLease
 from pipeline.production.recognition.identity import EnrollmentRegistry, EnrollmentStore
-from jetson.services import soak as soak_jetson_stack
+from jetson.deploy import soak as soak_jetson_stack
 
 
 def _production_payload() -> dict:

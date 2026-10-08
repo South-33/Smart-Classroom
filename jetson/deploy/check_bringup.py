@@ -177,7 +177,7 @@ def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
             "readiness",
             [
                 python,
-                "jetson/services/check_readiness.py",
+                "jetson/deploy/check_readiness.py",
                 "--json-output",
                 str(output_dir / "readiness.json"),
             ],
@@ -186,7 +186,7 @@ def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
             "runtime-environment",
             [
                 python,
-                "jetson/services/check_runtime_environment.py",
+                "jetson/deploy/check_runtime_environment.py",
                 "--json",
             ],
         ),

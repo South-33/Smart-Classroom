@@ -748,7 +748,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             children: list, errors: list[str]) -> None:
     from pipeline.production.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
     from pipeline.production.recording.status import read_recorder_status
-    from jetson.services.soak import _process_cpu_snapshot, _process_cpu_delta
+    from jetson.deploy.soak import _process_cpu_snapshot, _process_cpu_delta
     viewers: list[tuple[threading.Event, threading.Thread]] = []
     previous_cpu = None
     previous_processes = _process_cpu_snapshot()
@@ -1002,7 +1002,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
     # Hash actual source bytes and selected artifacts once, before timing.
     repo = Path(__file__).resolve().parents[2]
     extra_files = [config]
-    for owner in (repo/"jetson/benchmark",repo/"jetson/services",repo/"ui/dashboard/server",repo/"ui/dashboard/terminal"):
+    for owner in (repo/"jetson/benchmark",repo/"jetson/deploy",repo/"ui/dashboard/server",repo/"ui/dashboard/terminal"):
         extra_files.extend(path for path in owner.rglob("*.py")
                            if not set(path.relative_to(owner).parts) & {"test","tests","output","__pycache__"})
     result["provenance"] = build_runtime_provenance(source_root=repo/"pipeline", repo_root=repo,

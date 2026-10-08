@@ -250,3 +250,10 @@ Generated Passage data stays with its owner. Training caches and synthetic sourc
 ```
 
 Normal deployment syncs and verifies the payload, prepares required engines, starts services and checks live health. It does not require a review campaign, research qualification cycle or separate promotion step. Passage runs through one bounded worker outside the camera path. Local `status` is not live attestation; health and alignment check the Jetson. Operations belong in [the Jetson runbook](../../jetson/jetson.md), shared inference and attendance in [engineering notes](../pipeline.md).
+
+## Fixed real-video windows
+
+`dev.ps1 jetson benchmark video` calls existing replay on the frozen recording
+selection. It keeps inclusive indexes, per-camera timestamps and hashes.
+Reports contain model observations, not crossing or identity truth. Use
+Recording review above to add defensible labels before publishing quality scores.

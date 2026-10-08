@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from jetson.services import soak as module
+from jetson.deploy import soak as module
 
 
 def test_process_snapshot_reads_same_stat_fields_without_globbing(monkeypatch):

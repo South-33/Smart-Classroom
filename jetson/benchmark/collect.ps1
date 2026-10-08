@@ -27,7 +27,7 @@ if (Test-Path -LiteralPath $destination) {
     $copied = $destination  # A prior copy may have finished before release was interrupted.
 }
 else {
-    if ($snapshot.released) { throw "Device media was already collected. Use the laptop that holds the verified run: $runName" }
+    if ($snapshot.released) { throw "Device evidence was already collected. Use the laptop that holds the verified run: $runName" }
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     $remote = "$($JetsonDefaults.RemotePath)/jetson/benchmark/output/$runName"
     & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"

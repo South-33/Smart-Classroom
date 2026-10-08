@@ -28,7 +28,7 @@ def test_collection_refuses_unrestored_non_synthetic_or_outside_runs(closed):
         collect.snapshot("check")
     (closed / "services.json").write_text('{"restored":true}')
     (closed / "result.json").write_text('{"scope":"real recordings"}')
-    with pytest.raises(ValueError, match="synthetic"):
+    with pytest.raises(ValueError, match="isolated"):
         collect.snapshot("check")
     assert (closed / "camera_a.mp4").read_bytes() == b"video-a"
 

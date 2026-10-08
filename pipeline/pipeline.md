@@ -67,6 +67,11 @@ Compact output does not guarantee correct detection. Overlap filtering can remov
 
 ## Tracking
 
+The Kalman covariance override was rejected after a full matched comparison:
+about 0.30 FPS/camera gained under overload did not justify maintaining different
+upstream floating-point math. Keep the accepted TrackTrack implementation; see
+[the review](../jetson/receipts/kalman-review-20261008.json).
+
 - **Current:** TrackTrack owns physical track continuity. Only matched tracks are published. Lost tracks can recover until their configured timeout. Pose attaches landmarks; recognition attaches names. Neither creates another tracking system.
 - **Why:** the fixed-input comparison favored missing an ambiguous observation over attaching an established ID to the wrong body. The selected thresholds live in `production/tracking/tracktrack.yaml`.
 - **Measured cost:** the earlier exact-detector comparison covered 2,316 frames from 13 stress clips and 10 reviewed controls. The stress fragmentation/churn proxy was 9 at match threshold 0.675 versus 15 at 0.625. Controls had no ghost outputs. Tracker p95 was about 1.54 ms on the laptop. This is not Jetson cost or labeled IDF1.

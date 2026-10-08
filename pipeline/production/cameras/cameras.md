@@ -213,3 +213,7 @@ comparing lighting at recognition distance. The retired standalone face-lighting
 sweep loaded a separate face detector and did not represent the live pose route.
 
 When changing camera defaults, compare bright and low-light examples and restore the original controls after isolated tests. Shutter and gain limits protect motion and stability. Luma and face quality are the actual objective.
+
+Capture reconnects immediately after a read returns an unexpected shape or dtype.
+Only a reopened stream with the original layout can publish into the ring. The
+capture-loop test verifies recovery, recovered pixels and release cleanup.
