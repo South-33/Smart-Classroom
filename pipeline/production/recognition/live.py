@@ -364,6 +364,31 @@ class RecognitionPipeline:
     @staticmethod
     def _overlapping_track_ids(tracks: list[PersonTrack]) -> set[int]:
         """Return tracks whose body boxes overlap enough to taint face sampling."""
+        if len(tracks) >= 8:
+            # Face-heavy frames can contain dozens of people. Comparing each
+            # pair in Python spends quadratic interpreter time before any
+            # actual face crop starts. Integer pixel boxes permit the same
+            # intersection-over-smaller scores in a bounded NumPy matrix.
+            boxes = np.asarray([track.bbox for track in tracks], dtype=np.int64)
+            widths = np.maximum(0, boxes[:, 2] - boxes[:, 0])
+            heights = np.maximum(0, boxes[:, 3] - boxes[:, 1])
+            areas = widths * heights
+            left = np.maximum(boxes[:, None, 0], boxes[None, :, 0])
+            top = np.maximum(boxes[:, None, 1], boxes[None, :, 1])
+            right = np.minimum(boxes[:, None, 2], boxes[None, :, 2])
+            bottom = np.minimum(boxes[:, None, 3], boxes[None, :, 3])
+            intersection = np.maximum(0, right - left) * np.maximum(0, bottom - top)
+            smaller = np.minimum(areas[:, None], areas[None, :])
+            overlapping = (
+                (smaller > 0)
+                & (intersection / np.maximum(1, smaller) >= BODY_CROP_OVERLAP_RATIO)
+            )
+            np.fill_diagonal(overlapping, False)
+            return {
+                tracks[int(index)].track_id
+                for index in np.flatnonzero(overlapping.any(axis=1))
+            }
+
         overlapping: set[int] = set()
         for index, first in enumerate(tracks):
             for second in tracks[index + 1 :]:
@@ -537,7 +562,13 @@ class RecognitionPipeline:
                 face_attempts=0,
             )
 
-        overlapping_track_ids = self._overlapping_track_ids(tracks)
+        # Only established identities can be suppressed by body overlap.
+        # Until a track is locked this pairwise work has no consumer.
+        overlapping_track_ids = (
+            self._overlapping_track_ids(tracks)
+            if any(self.states[track.track_id].locked_label is not None for track in tracks)
+            else set()
+        )
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
         if harvest_for_track is not None:
             for track in tracks:
