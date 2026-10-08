@@ -1003,77 +1003,52 @@ def test_low_disk_emergency_can_delete_young_validation_audit(tmp_path, monkeypa
     assert not audit.exists()
 
 
-def test_retention_never_deletes_an_active_session(tmp_path, monkeypatch):
-    active = _session(
-        tmp_path,
-        "active",
-        RETENTION_BACKGROUND,
-        "2026-01-01T00:00:00+00:00",
-        20_000,
-        state="recording",
-    )
-    retention = RecordingRetention(
-        _policy(tmp_path, recording_reserve_bytes=1)
-    )
+@pytest.mark.parametrize("protection", [
+    "active", "explicit", "lease", "findings", "retractions", "reviewed_intervals",
+    "deferred_intervals", "resolved_deferred_intervals", "truth", "unreadable",
+])
+def test_retention_preserves_protected_source_pixels(tmp_path, monkeypatch, protection):
+    session = _session(tmp_path / "archive", "protected", RETENTION_BACKGROUND,
+                       "2026-01-01T00:00:00+00:00", 20_000,
+                       state="recording" if protection == "active" else "complete")
+    review_root = tmp_path / "reviews"
+    monkeypatch.setattr("pipeline.passage.review.DEFAULT_REVIEW_ROOT", review_root)
+    saved = review_root / session.name
+    if protection == "lease":
+        (session / REVIEW_LEASE_MARKER).write_text(json.dumps({
+            "expires_at_unix": datetime(2026, 9, 9, 1, tzinfo=timezone.utc).timestamp(),
+        }))
+    elif protection not in ("active", "explicit"):
+        saved.mkdir(parents=True)
+        if protection == "truth":
+            (saved / "frozen_truth.json").write_text("{}")
+        else:
+            (saved / "review.json").write_text(
+                "broken" if protection == "unreadable" else json.dumps({protection: [{"note": "saved evidence"}]}))
     class Disk:
         free = 0
         total = 100_000
-
     monkeypatch.setattr("pipeline.production.recording.recorder.shutil.disk_usage", lambda _path: Disk())
-    retention.enforce()
-    assert active.exists()
+    retention = RecordingRetention(_policy(tmp_path / "archive", recording_reserve_bytes=1))
+    retention.enforce(now=datetime(2026, 9, 9, tzinfo=timezone.utc),
+                      protected_paths=(session,) if protection == "explicit" else ())
+    assert session.exists()
 
 
-def test_retention_never_deletes_an_explicitly_protected_session(tmp_path, monkeypatch):
-    protected = _session(
-        tmp_path,
-        "protected",
-        RETENTION_BACKGROUND,
-        "2026-01-01T00:00:00+00:00",
-        20_000,
-    )
-    retention = RecordingRetention(
-        _policy(tmp_path, recording_reserve_bytes=1)
-    )
-
+def test_empty_review_draft_does_not_pin_source_pixels(tmp_path, monkeypatch):
+    session = _session(tmp_path / "archive", "draft", RETENTION_BACKGROUND,
+                       "2026-01-01T00:00:00+00:00", 20_000)
+    review_root = tmp_path / "reviews"
+    monkeypatch.setattr("pipeline.passage.review.DEFAULT_REVIEW_ROOT", review_root)
+    saved = review_root / session.name
+    saved.mkdir(parents=True)
+    (saved / "review.json").write_text(json.dumps({"findings": [], "reviewed_intervals": []}))
     class Disk:
         free = 0
         total = 100_000
-
     monkeypatch.setattr("pipeline.production.recording.recorder.shutil.disk_usage", lambda _path: Disk())
-
-    retention.enforce(protected_paths=(protected,))
-
-    assert protected.exists()
-
-
-def test_retention_never_deletes_session_with_active_review_lease(tmp_path, monkeypatch):
-    protected = _session(
-        tmp_path,
-        "review-protected",
-        RETENTION_BACKGROUND,
-        "2026-01-01T00:00:00+00:00",
-        20_000,
-    )
-    (protected / REVIEW_LEASE_MARKER).write_text(json.dumps({
-        "schema_version": 1,
-        "session_id": protected.name,
-        "owner": "review-agent",
-        "expires_at_unix": datetime(2026, 9, 9, 1, 0, tzinfo=timezone.utc).timestamp(),
-    }), encoding="utf-8")
-    retention = RecordingRetention(
-        _policy(tmp_path, recording_reserve_bytes=1)
-    )
-
-    class Disk:
-        free = 0
-        total = 100_000
-
-    monkeypatch.setattr("pipeline.production.recording.recorder.shutil.disk_usage", lambda _path: Disk())
-    retention.enforce(now=datetime(2026, 9, 9, 0, 0, tzinfo=timezone.utc))
-
-    assert protected.exists()
-    assert (protected / REVIEW_LEASE_MARKER).is_file()
+    RecordingRetention(_policy(tmp_path / "archive", recording_reserve_bytes=1)).enforce()
+    assert not session.exists()
 
 
 def test_retention_expires_stale_review_lease_marker(tmp_path, monkeypatch):

@@ -228,10 +228,10 @@ Across a native `powershell -File` boundary, raw JSON quotes can be stripped; us
 
 ### Evidence ownership
 
-The Jetson recorder owns original footage retention. Review saves do not delete that archive. Local review videos are disposable; saved labels and source-bound non-pixel observations are durable locally and on the Jetson. The single committed `passage_current_real_benchmark.json` manifest selects active evaluation evidence. Do not keep parallel label inventories or duplicate benchmark videos.
+The Jetson recorder owns original footage retention. Review saves do not delete that archive. Retention reads canonical saved review state and protects its source footage, including deferred cases; empty drafts have only their active lease. See [recording](../pipeline.md#recording-and-telemetry) for acquisition and disk priorities. Local review videos are disposable; saved labels and source-bound non-pixel observations are durable locally and on the Jetson. The single committed `passage_current_real_benchmark.json` manifest selects active evaluation evidence. Do not keep parallel label inventories or duplicate benchmark videos.
 
 Frozen observations also retain native detector rows and camera availability when
-recorded, so tracker/perception failures can be replayed after pixels expire. They
+recorded, so tracker/perception failures can be replayed when pixels are unavailable. They
 preserve every tracker input to Passage; recognition must not remove
 those inputs. Identity candidates and enrollment vectors remain excluded.
 

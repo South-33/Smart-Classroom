@@ -143,6 +143,12 @@ High-rate acquisition begins when person boxes touch the bottom 5% of both views
 
 Background recording is normally 2 FPS in 30-second files. Events use 15 FPS in 60-second files with post-roll. Two preceding background files can become event context; their earlier pixels remain 2 FPS. Inside darkness uses a cached placeholder for pairing while outside footage continues.
 
+Keep these acquisition roles separate: low-rate background reconstructs missed triggers; paired bottom contact selects candidate interactions at higher rate; periodic audit windows sample independently of Passage predictions. The audit interval is currently paused in the selected config. A paused audit cannot establish representative negative coverage. Pick controls from all usable background/audit windows, including no contact, one-camera contact, seated people and camera interruptions; candidate-only review cannot measure missed candidate acquisition. Reproduce reviewed model failures synthetically before training.
+
+Retention protects active sessions, valid review leases and source footage with saved labels, deferred cases, retractions or frozen truth. It reads the canonical saved review rather than maintaining another list. Empty review drafts do not pin footage; unreadable saved state stays protected until repaired. Retention status reports saved-review bytes/count. Never clear labels or source pixels just to make a benchmark fit.
+
+Under disk pressure, remove oldest unprotected background first, then old context, recent background, candidate events, named-observation groups and Passage-evidence groups. Independent audit windows have a seven-day target, but the disk floor takes priority. Recent background has a 48-hour target, not a guaranteed duration. Keep the 24-GiB floor and 3-GiB working room. If protected evidence fills the device, copy it to the recording owner's laptop storage, verify every file and update all readers before releasing a device copy. Stop acquisition when room cannot be recovered safely.
+
 The archive lives at `pipeline/production/recording/data`. The recorder, dashboard, attendance recovery and Passage review share that owner path, and normal Jetson sync protects it from deletion. Each session contains:
 
 - `manifest.json`: session summary, selected settings and source/model records.

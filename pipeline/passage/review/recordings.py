@@ -35,14 +35,16 @@ import numpy as np
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _PIPELINE_SRC = _REPO_ROOT / "."
 _REVIEW_OWNER_ROOT = _REPO_ROOT / "pipeline" / "passage" / "review"
-DEFAULT_REVIEW_ROOT = _REVIEW_OWNER_ROOT / "data" / "reviews"
 REVIEW_OUTPUT_ROOT = _REVIEW_OWNER_ROOT / "output"
 DEFAULT_REVIEW_BATCH_ROOT = REVIEW_OUTPUT_ROOT / "review_batches"
 DEFAULT_BENCHMARK_LABEL_AUDIT_ROOT = REVIEW_OUTPUT_ROOT / "benchmark_label_audit"
-DEFAULT_REVIEW_RELATIVE = DEFAULT_REVIEW_ROOT.relative_to(_REPO_ROOT).as_posix()
 REVIEW_OUTPUT_RELATIVE = REVIEW_OUTPUT_ROOT.relative_to(_REPO_ROOT).as_posix()
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
+
+from pipeline.passage.review import DEFAULT_REVIEW_ROOT
+
+DEFAULT_REVIEW_RELATIVE = DEFAULT_REVIEW_ROOT.relative_to(_REPO_ROOT).as_posix()
 
 from pipeline.production.recording.sidecars import open_jsonl_text
 from pipeline.production.recording.policy import default_automatic_recordings_dir

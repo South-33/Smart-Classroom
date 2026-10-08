@@ -18,6 +18,8 @@ from uuid import uuid4
 
 import cv2
 
+from pipeline.passage.review import recording_has_saved_review
+
 from pipeline.production.recording.policy import (
     AutomaticRecordingPolicy,
     _validation_audit_window_bounds,
@@ -494,6 +496,7 @@ class RecordingRetention:
                         else _directory_size(session_dir)
                     ),
                     "active": manifest.get("state") == "recording",
+                    "saved_review": recording_has_saved_review(session_dir.name),
                     "validation_audit": (session_dir / VALIDATION_AUDIT_MARKER).is_file(),
                     "review_lease_protected": _review_lease_protected(
                         session_dir,
@@ -550,6 +553,8 @@ class RecordingRetention:
             if (
                 not path.exists()
                 or path in protected
+                or bool(item.get("saved_review"))
+                or recording_has_saved_review(path.name)
                 or bool(item.get("review_lease_protected"))
                 or _review_lease_protected(path, now_unix=time.time())
             ):
@@ -603,10 +608,15 @@ class RecordingRetention:
         validation_audit_count = 0
         passage_evidence_bytes = 0
         passage_evidence_count = 0
+        saved_review_bytes = 0
+        saved_review_count = 0
         for item in surviving:
             retention_class = str(item["class"])
             usage[retention_class] += int(item["bytes"])
             counts[retention_class] += 1
+            if item.get("saved_review"):
+                saved_review_bytes += int(item["bytes"])
+                saved_review_count += 1
             if item.get("passage_evidence"):
                 passage_evidence_bytes += int(item["bytes"])
                 passage_evidence_count += 1
@@ -639,6 +649,8 @@ class RecordingRetention:
             "validation_audit_count": validation_audit_count,
             "passage_evidence_bytes": passage_evidence_bytes,
             "passage_evidence_count": passage_evidence_count,
+            "saved_review_bytes": saved_review_bytes,
+            "saved_review_count": saved_review_count,
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
         }
