@@ -197,15 +197,21 @@ with the engine's clock lease released, the original NVIDIA Super power-mode
 file loaded as **25W ID 1** with exit code 0, but the GPU frequency table still
 ended at 624.75 MHz and EMC stayed capped at 2133 MHz. The unchanged default
 15W ID 0 was restored immediately, and services passed health checks. This
-rules out a plain online `nvpmodel` switch on the present firmware. Preserve
+rules out a plain online `nvpmodel` switch on the present firmware.
 **MAXN SUPER ID 2 was also tested**, using the same reversible procedure. The
 mode was reported as active but GPU frequencies still stopped at 624.75 MHz,
 EMC at 2133 MHz and BPMP's `nafll_gpc0/max_rate` at 624.75 MHz. OC3 was zero;
 standard 15W and the live engine were restored. Downgrading NVIDIA rootfs
 packages without matching boot firmware would not change the BPMP clock table,
 and no supported in-place R36.5.2-to-R36.4.7 downgrade was established.
-Preserve
-the physical pilot, and plan an NVIDIA-supported Super QSPI/bootloader restore
+**A full reboot into MAXN was also tested:** a temporary one-boot
+`nvpmodel.service` hook selected NVIDIA's saved MAXN SUPER configuration
+before normal GPU workloads, then recorded BPMP and kernel GPU/EMC limits.
+Even after that clean reboot, GPU and BPMP still exposed **624.75 MHz**
+maximum and EMC still exposed **2133 MHz**. The hook restored 15W and
+production services automatically, and the transient service override was
+deleted. Thus a missing `nvpmodel` reboot is **not** the cause.
+Preserve the physical pilot, and plan an NVIDIA-supported Super QSPI/bootloader restore
 with physical recovery available; a QSPI capsule update may avoid reinstalling
 the NVMe OS but still changes critical boot firmware. Benchmark the same model
 and full pipeline before/after. Detailed receipt:

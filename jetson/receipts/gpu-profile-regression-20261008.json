@@ -57,6 +57,22 @@
     "result": "MAXN_SUPER label selected but original 918 MHz GPU and 3199 MHz memory clocks not available; reverted to 15W, restart succeeded",
     "downgrade_assessment": "APT policy on this machine provides only r36.5.0 and r36.5.2 packages from currently configured NVIDIA repositories. Downgrading OS/rootfs packages alone does not select a Super BPMP boot firmware; NVIDIA's published update paths describe supported upgrades, not a 36.5.2->36.4.7 rollback. Avoid package downgrade without an exact supported BSP/bootloader rollback plan."
   },
+  "maxn_super_full_reboot_probe": {
+    "date": "2026-10-08",
+    "boot_id": "2ebc7015-dc21-498c-a46d-0cb88002fd8c",
+    "procedure": "Temporary one-time nvpmodel.service ExecStartPost set MAXN_SUPER from NVIDIA's original Super configuration during the new boot and before graphical/GPU users; save actual hardware limits, automatically restore standard 15W when 918MHz is absent; cleanup override/service and resume live production",
+    "startup_mode": "15W ID 0",
+    "test_mode": "MAXN_SUPER ID 2",
+    "test_mode_switch_exit_code": 0,
+    "gpu_available_hz_after_reboot_and_maxn": [306000000,408000000,510000000,612000000,624750000],
+    "gpu_max_hz_after_reboot_and_maxn": 624750000,
+    "bpmp_gpu_ceiling_hz_after_reboot_and_maxn": 624750000,
+    "emc_ceiling_hz_after_reboot_and_maxn": 2133000000,
+    "cpu_max_khz_after_reboot_and_maxn": 1510400,
+    "result": "MAXN SUPER at boot did not restore any Super GPU/EMC clocks. This rules out the missed-reboot hypothesis on this firmware.",
+    "restoration": "15W ID 0 restored automatically before production started; one-shot systemd override and helper deleted afterward; engine/recorder/remote services active, performance lease holding 612MHz, no boot firmware modified",
+    "downgrade_guidance": "NVIDIA's published Debian OTA guidance and nvidia-l4t package consistency notes describe matching QSPI firmware with kernel/userspace. No supported in-place R36.5.2 -> R36.4.7 rollback has been identified, and older rootfs packages alone would not enable the currently missing Super BPMP clock table."
+  },
   "additional_restoration_paths_audited": {
     "bpmp_nafll_gpc0_max_rate_hz": 624750000,
     "nvidia_bootloader_package": "nvidia-l4t-bootloader 36.5.2-20260716114719",
