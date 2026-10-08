@@ -9,6 +9,7 @@ from pipeline.production.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseEnrollmentDetector,
     _ordered_pose_eye_nose,
+    pose_face_geometry,
     align_from_three_points,
     pose_face_detection,
 )
@@ -68,6 +69,31 @@ def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None
         assert from_array is not None
         np.testing.assert_array_equal(actual[0], from_array[0])
         np.testing.assert_array_equal(actual[1], from_array[1])
+
+
+def test_missing_face_confidence_exits_before_array_and_geometry(monkeypatch) -> None:
+    import pipeline.production.recognition.pose_face_crop as face
+
+    points = list(_pose_points(confidence=0.0))
+    track = PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=tuple(points))
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("low-confidence joints must not allocate or fit geometry")
+
+    monkeypatch.setattr(face, "_ordered_pose_eye_nose", forbidden)
+    monkeypatch.setattr(face, "_solve_calibrated_pose", forbidden)
+    assert pose_face_geometry(track, (720, 1280, 3), FaceConfig()) == (
+        None, "Pose face keypoints below confidence"
+    )
+
+
+def test_invalid_face_landmarks_keep_original_failure_reason() -> None:
+    points = list(_pose_points(confidence=.05))
+    points[1] = (float("nan"), 205.0, .05)
+    track = PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=tuple(points))
+    geometry, reason = pose_face_geometry(track, (720, 1280, 3), FaceConfig())
+    assert geometry is None
+    assert reason == "Pose face keypoints unavailable"
 
 
 def test_three_point_alignment_maps_to_ad_face_canvas() -> None:

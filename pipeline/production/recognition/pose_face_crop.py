@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import json
+import math
 from pathlib import Path
 import time
 
@@ -364,6 +365,19 @@ def pose_face_geometry(
 ) -> tuple[PoseFaceGeometry | None, str | None]:
     """Validate pose landmarks and solve face geometry without touching pixels."""
     calibration = calibration or PoseFaceCalibration()
+    # Most synthetic crowd tracks have no usable eyes or nose. Their tuple
+    # confidences can fail the existing gate without allocating a NumPy array
+    # or solving geometry. Near-threshold and malformed data still take the
+    # original float32 path so acceptance and rejection remain unchanged.
+    points = track.pose_keypoints
+    if isinstance(points, (tuple, list)) and len(points) > POSE_RIGHT_EYE:
+        try:
+            head = (points[POSE_NOSE], points[POSE_LEFT_EYE], points[POSE_RIGHT_EYE])
+            if any(float(point[2]) < calibration.min_keypoint_confidence - 1e-6 for point in head):
+                if all(math.isfinite(float(value)) for point in head for value in point[:3]):
+                    return None, "Pose face keypoints below confidence"
+        except (IndexError, TypeError, ValueError):
+            pass
     ordered = _ordered_pose_eye_nose(track.pose_keypoints)
     if ordered is None:
         return None, "Pose face keypoints unavailable"
