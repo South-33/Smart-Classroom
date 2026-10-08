@@ -379,7 +379,7 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
 def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_path):
     root = empty_run(tmp_path/"run","same")
     result = json.loads((root/"result.json").read_text())
-    result.update(viewer_delivery_trace=True,measurement_start_wall_ns=1_000_000_000)
+    result.update(viewer_delivery_trace=True,client_failure_trace=True,measurement_start_wall_ns=1_000_000_000)
     (root/"result.json").write_text(json.dumps(result))
     scenario = json.loads((root/"scenario.json").read_text())
     scenario["phase_seconds"] = 2
@@ -392,20 +392,27 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
                 marker = {"wall_ns":at,"thread_cpu_ns":0}
                 events.append({"stage":"preview_delivery","phase":"normal","slot":slot,"viewer":viewer,
                                "bytes":100,"source_age_ms":25,"start":marker,"end":marker,"count":1})
+    for phase_name, at in (("warmup",900_000_000),("normal",1_500_000_000),("normal",3_500_000_000)):
+        marker = {"wall_ns":at,"thread_cpu_ns":0}
+        events.append({"stage":"client_failure","phase":phase_name,"client":"status",
+                       "error":"URLError","start":marker,"end":marker,"count":1})
     (root/"stages.jsonl").write_text("\n".join(map(json.dumps,events)))
     summary,_,_ = summarize(root)
     phase = summary["phases"]["normal"]
     assert all(phase["coverage"][f"preview_{slot}_{viewer}"] for slot in ("A","B") for viewer in range(2))
+    assert phase["client_failures"] == {"preview":0,"status":1,"attendance":0}
     assert phase["preview"]["A_0"]["fps"] == 1.5
     assert phase["preview"]["A_0"]["bytes"] == 300
     assert phase["preview"]["A_0"]["gap_ms"]["max"] == 900  # Includes the phase end.
     assert phase["preview"]["A_0"]["source_age_ms"]["mean"] == 25
-    events = [event for event in events if (event["slot"],event["viewer"]) != ("B",1)]
+    events = [event for event in events if (event.get("slot"),event.get("viewer")) != ("B",1)]
     (root/"stages.jsonl").write_text("\n".join(map(json.dumps,events)))
     summary,_,_ = summarize(root)
     assert not summary["phases"]["normal"]["coverage"]["preview_B_1"]
     result.pop("viewer_delivery_trace")
+    result.pop("client_failure_trace")
     (root/"result.json").write_text(json.dumps(result))
     summary,_,_ = summarize(root)
     assert summary["phases"]["normal"]["preview"]["B_1"]["frames"] is None
     assert "preview_B_1" not in summary["phases"]["normal"]["coverage"]
+    assert summary["phases"]["normal"]["client_failures"] is None

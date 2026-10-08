@@ -217,11 +217,11 @@ Warmup starts after both cameras publish fresh processed frames for this engine.
 
 Passage coverage requires its actual inference counter to advance in every phase. Reports show the counter difference between that phase's first and last saved samples, plus sampled worker lag. Calls submitted to a stopped worker do not establish completed model work.
 
-The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default/device-override source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
+The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
 
 Reports distinguish physical camera delivery, unique source images, prepared frames and processed frames. Missing source-rate telemetry stays unknown. A slow prepared-frame counter does not establish a slow physical camera.
 
-New runs trace deliveries for each viewer and camera through the existing writer. Reports show delivered FPS, bytes/bandwidth, source age and gaps including phase boundaries. Each requested client must receive frames. Old runs keep these measurements unknown. Delivery points are events, not stage CPU/GPU costs. The [viewer check](receipts/benchmark-viewer-delivery-20261007.json) verified one and three viewers with all requested work complete; its 20-second phases are a diagnostic.
+New runs trace deliveries for each viewer and camera through the existing writer. Reports show delivered FPS, bytes/bandwidth, source age and gaps including phase boundaries. Each requested client must receive frames. Old runs keep these measurements unknown. Delivery points are events, not stage CPU/GPU costs. Client failures now carry their phase, time and error type; reports separate measured failures from startup retries. Older runs keep per-phase failures unknown. The [viewer check](receipts/benchmark-viewer-delivery-20261007.json) verified one and three viewers with all requested work complete; its 20-second phases are a diagnostic.
 
 Complete [preview-rate](receipts/benchmark-preview-rate-20261007.json) and [JPEG-quality](receipts/benchmark-preview-quality-20261008.json) trials passed. A 15-FPS cap reduced quiet CPU/bandwidth, and JPEG 50 reduced synthetic bandwidth about 35%. Neither established a loaded processing gain. Keep 30 FPS / JPEG 72 until real-frame readability and external delivery support a change; loopback bandwidth alone is insufficient.
 
@@ -246,7 +246,7 @@ Common commands:
 .\dev.ps1 jetson verify-restarts
 ```
 
-Passage-specific qualification stays in `pipeline/passage/passage.md` and the dedicated Jetson Passage helpers.
+Passage model and evaluation checks stay in `pipeline/passage/passage.md` and the dedicated Jetson Passage helpers.
 
 ## Recovery
 

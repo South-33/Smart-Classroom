@@ -629,7 +629,13 @@ def viewer(url: str, slot: str, viewer_index: int, scene: Scene, stop: threading
                     trace.add(f"preview_frames_{slot}")
                     trace.add("preview_bytes", fields[-1] + STREAM_HEADER.size)
         except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
+            if stop.is_set():
+                break
             trace.add(f"preview_errors_{type(exc).__name__}")
+            failed = stage_marker()
+            trace.put({"stage":"client_failure","phase":scene.phase()["name"],
+                       "client":"preview","slot":slot,"viewer":viewer_index,
+                       "error":type(exc).__name__,"start":failed,"end":failed,"count":1})
             stop.wait(.1)
 
 
@@ -729,8 +735,12 @@ def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threadin
                     with urlopen(f"http://127.0.0.1:{port}/api/v1/{route}",timeout=1) as response:
                         response.read()
                     trace.add(f"http_{route}")
-                except OSError:
+                except OSError as exc:
                     trace.add(f"http_{route}_failures")
+                    failed = stage_marker()
+                    trace.put({"stage":"client_failure","phase":scene.phase()["name"],
+                               "client":route,"error":type(exc).__name__,
+                               "start":failed,"end":failed,"count":1})
             stop.wait(1)
     except BaseException as exc:
         errors.append(f"Client queries: {type(exc).__name__}: {exc}")
@@ -867,7 +877,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
                    "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "stage tracing", "resource sampling", "loopback viewer clients"],
-        "run_id":engine.run_id,"viewer_delivery_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
+        "run_id":engine.run_id,"viewer_delivery_trace":True,"client_failure_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
     # Hash actual source bytes and selected artifacts once, before timing.
     repo = Path(__file__).resolve().parents[2]

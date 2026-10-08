@@ -1,0 +1,109 @@
+{
+  "date": "2026-10-08",
+  "decision": "Reject the 1-ms Python thread interval. Complete work passed but loaded processing did not improve; retain the Python default.",
+  "reference": "jetson/benchmark/output/process-sampling-check",
+  "candidate": "jetson/benchmark/output/python-handoff-check",
+  "comparison": {
+    "comparable": true,
+    "reasons": [],
+    "reference": "D:\\Project\\SmartCampus2\\jetson\\benchmark\\output\\process-sampling-check",
+    "candidate": "D:\\Project\\SmartCampus2\\jetson\\benchmark\\output\\python-handoff-check",
+    "changed_inputs": {
+      "source": {
+        "reference_digest": "a58317ca315ddb1df146fb7c560d2bda464b469a244d41b510645d9a5820997b",
+        "candidate_digest": "9ae469e5642cacd1e2fd0d9f1faab255ec569bfa2ae31d0cb15c7d63085f8f12",
+        "files": [
+          {
+            "path": "pipeline/production/runtime_env.py",
+            "reference_sha256": "28913372d8b468dc81b26f877be4ce58565fdb2f6353341a0140e3235c83a486",
+            "candidate_sha256": "0bdc412fec946c137832a9cc2e91907dcb95240ffcda829f2c1e6395faa27ea6"
+          }
+        ]
+      }
+    },
+    "candidate_minus_reference": {
+      "overload": {
+        "cpu_percent": 0.9353252804875325,
+        "gpu_percent": 2.107051780903923,
+        "memory_used_mib": 7.536855544747141,
+        "board_power_w": 0.00025186321460601846,
+        "processed_fps": {
+          "A": -0.1559338521400777,
+          "B": -0.07485034420832104
+        }
+      },
+      "enrollment_only": {
+        "cpu_percent": 0.306129309150748,
+        "gpu_percent": -0.33701891715590193,
+        "memory_used_mib": 15.21022475771133,
+        "board_power_w": -0.02184977634889762,
+        "processed_fps": {
+          "A": 0.13879181809710062,
+          "B": 0.13885006057217453
+        }
+      },
+      "recovery": {
+        "cpu_percent": 1.1265870351322533,
+        "gpu_percent": 0.9049967650425543,
+        "memory_used_mib": 17.18093117977969,
+        "board_power_w": 0.023020907778828814,
+        "processed_fps": {
+          "A": -0.26933509182302373,
+          "B": -0.28855820434977275
+        }
+      },
+      "enrollment": {
+        "cpu_percent": 1.1201524790252932,
+        "gpu_percent": -3.0834025974026034,
+        "memory_used_mib": 4.026011312905666,
+        "board_power_w": -0.0021700779220790167,
+        "processed_fps": {
+          "A": -0.35448051948051784,
+          "B": -0.33448051948051827
+        }
+      },
+      "quiet": {
+        "cpu_percent": 1.261368855820649,
+        "gpu_percent": 1.5074991352473148,
+        "memory_used_mib": 37.08549688148605,
+        "board_power_w": 0.06216022944770927,
+        "processed_fps": {
+          "A": -0.004260348207079545,
+          "B": -0.014579730197162633
+        }
+      },
+      "busy": {
+        "cpu_percent": 0.40764570695052527,
+        "gpu_percent": -0.919036234036227,
+        "memory_used_mib": 3.8277447584086985,
+        "board_power_w": -0.0011076091476098782,
+        "processed_fps": {
+          "A": 0.05485595485595596,
+          "B": 0.06643896643896774
+        }
+      },
+      "normal": {
+        "cpu_percent": 1.311223388827031,
+        "gpu_percent": 1.1429037415229146,
+        "memory_used_mib": 45.18719132556862,
+        "board_power_w": 0.01819728088497108,
+        "processed_fps": {
+          "A": -0.24311518527113662,
+          "B": -0.24487506768778644
+        }
+      }
+    }
+  },
+  "coverage_complete": true,
+  "missing_work": [],
+  "services_restored": true,
+  "enrollment_requested": 96,
+  "enrollment_completed": 96,
+  "recording_written_pairs": 952,
+  "recording_dropped_pairs": 0,
+  "collection_sha256": "ef3449fee4dd933a3d20c16a7a78d9c0fe573a447c3d10aa933e465b148f902d",
+  "limits": [
+    "A thread interval changes scheduling, not model or geometry code.",
+    "Mean phase rates remain below the loaded 30-FPS target."
+  ]
+}

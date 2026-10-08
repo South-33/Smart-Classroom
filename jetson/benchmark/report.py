@@ -83,11 +83,15 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         pairs = [at for at in written_at if phase_start <= at < phase_end]
         timing = {}
         for stage, stage_events in stages[name].items():
-            if stage == "preview_delivery":
+            if stage in ("preview_delivery", "client_failure"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
             timing[stage] = {"calls":len(stage_events),"items":sum(event["count"] for event in stage_events),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
+        client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
+                           if phase_start <= event["end"]["wall_ns"] < phase_end)
+                           for client in ("preview", "status", "attendance")}
+                           if result.get("client_failure_trace") else None)
         checks = {"detector":bool(timing.get("detector",{}).get("items"))}
         passage = [row.get("passage") or {} for row in phase]
         inferences = [row["inference_total"] for row in passage if row.get("inference_total") is not None]
@@ -138,6 +142,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 missing.append(f"{name}: {key} did not complete")
         phases[name] = {"requested":definition,"coverage":checks,
             "preview":preview,
+            "client_failures":client_failures,
             "passage_inferences":inference_count,
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
@@ -181,6 +186,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
         "viewer_delivery_trace":bool(result.get("viewer_delivery_trace")),
+        "client_failure_trace":bool(result.get("client_failure_trace")),
         "service_settings":result.get("service_settings"),
         "software":result.get("software"),"provenance":result.get("provenance"),
         "sampling_gap_ms":stats((b["wall_ns"]-a["wall_ns"])/1e6 for a,b in zip(resources,resources[1:])),
