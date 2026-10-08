@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from math import floor
+from math import floor, log2
 import cv2
 import numpy as np
 
@@ -165,4 +165,8 @@ def _entropy_from_histogram(hist: np.ndarray, total: float) -> float:
     # terms in a Python loop creates per-bin interpreter overhead for every
     # face crop; float64 arithmetic preserves the published 4-decimal metric.
     probabilities = probs.astype(np.float64)
-    return float(-(probabilities * np.log2(probabilities)).sum())
+    entropy = float(-(probabilities * np.log2(probabilities)).sum())
+    if _near_metric_rounding_tie(entropy):
+        # Preserve the old Python reduction order at a rare decimal tie.
+        return float(-sum(float(p) * log2(float(p)) for p in probs))
+    return entropy

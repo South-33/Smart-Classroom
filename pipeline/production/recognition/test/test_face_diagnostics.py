@@ -35,6 +35,15 @@ def test_vectorized_entropy_retains_reported_face_metrics() -> None:
             assert _entropy(flat) == _scalar_entropy(flat) == 0.0
 
 
+def test_entropy_rounding_tie_uses_exact_old_scalar_reduction(monkeypatch) -> None:
+    from pipeline.production.recognition import face_diagnostics as diagnostics
+
+    rng = np.random.default_rng(129)
+    gray = rng.integers(0, 256, (89, 91), dtype=np.uint8)
+    monkeypatch.setattr(diagnostics, "_near_metric_rounding_tie", lambda _value: True)
+    assert _entropy(gray) == _scalar_entropy(gray)
+
+
 def test_native_face_diagnostic_entropy_matches_scalar_reference() -> None:
     rng = np.random.default_rng(98)
     face_crop = rng.integers(0, 256, (88, 105, 3), dtype=np.uint8)
