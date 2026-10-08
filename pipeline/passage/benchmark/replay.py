@@ -73,6 +73,7 @@ from pipeline.production.inference_batch import (
     validate_model_batch_contract,
 )
 from pipeline.production.runtime_provenance import ArtifactSpec, build_runtime_provenance
+from pipeline.production.passage_publish import PassageObservationBatch, PassageStreamObservation
 from pipeline.production.config import load_production_config  # noqa: E402
 from pipeline.production.recognition.live import RecognitionPipeline  # noqa: E402
 from pipeline.production.timing_trace import stage_marker  # noqa: E402
@@ -888,6 +889,12 @@ def _runtime_metadata(
             required=has_full_runtime_contract,
         ),
         ArtifactSpec("pose_runtime", pose_runtime, required=pose_runtime is not None),
+        ArtifactSpec(
+            "passage_model",
+            getattr(getattr(production_config, "passage", None), "model_path", None),
+            required=bool(getattr(getattr(production_config, "passage", None), "enabled", False))
+            and getattr(args, "timing_jsonl", None) is not None,
+        ),
         ArtifactSpec("adaface_model", getattr(source_embedder, "model_path", model_path)),
         ArtifactSpec("adaface_engine", adaface_engine, required=adaface_engine is not None),
         ArtifactSpec(
@@ -2145,6 +2152,38 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         else None
     )
 
+    passage_runtime = None
+    passage_snapshot: dict[str, Any] = {
+        "enabled": False,
+        "status": "disabled_in_config" if not production_config.passage.enabled
+        else "recording_camera_roles_required",
+    }
+    if production_config.passage.enabled and window_timing is not None:
+        # The recording owns camera roles. Never infer them from clip argument order.
+        recording_manifest_path = args.timing_jsonl.parent / "manifest.json"
+        recording_manifest = json.loads(recording_manifest_path.read_text(encoding="utf-8-sig"))
+        passage_roles = []
+        for slot, video in zip(("A", "B"), (args.video_a, args.video_b), strict=True):
+            recorded_video = args.timing_jsonl.parent / recording_manifest["videos"][slot]
+            if video.resolve() != recorded_video.resolve():
+                raise ValueError("Passage camera roles do not match the selected recording videos")
+            role = recording_manifest["cameras"][slot]["role"].casefold()
+            if "inside" in role:
+                passage_roles.append("inside")
+            elif "outside" in role:
+                passage_roles.append("outside")
+            else:
+                raise ValueError(f"Recording camera {slot} has no inside/outside role")
+        if set(passage_roles) != {"inside", "outside"}:
+            raise ValueError("Passage requires one inside camera and one outside camera")
+        from pipeline.passage.scene_crossing import SceneCrossingRuntime
+
+        passage_runtime = SceneCrossingRuntime(
+            checkpoint_path=production_config.passage.model_path,
+            run_id=f"video-{os.getpid()}",
+        )
+        passage_snapshot = passage_runtime.snapshot()
+
     sample_capacity = max(1, args.max_retained_samples)
     metric_seed = 0
 
@@ -2155,6 +2194,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
     cycle_times = samples()
     core_cycle_times = samples()
+    passage_times = samples()
     baseline_mandatory_cycle_times = samples()
     deferred_embed_times = samples()
     deferred_match_times = samples()
@@ -2227,6 +2267,14 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         anti_spoof_policy,
     )
     runtime_metadata["input_videos"] = input_video_metadata
+    if passage_runtime is not None:
+        runtime_metadata["recording_manifest_sha256"] = sha256_file(recording_manifest_path)
+        runtime_metadata["passage_camera_roles"] = passage_roles
+        runtime_metadata["passage_execution"] = (
+            "Shared production observation application and runtime, synchronous for every "
+            "decoded pair; live worker queue drops and lag are not reproduced. "
+            "Each window starts with empty history; no future frames are fabricated at its end."
+        )
     runtime_metadata["replay_window"] = (
         None
         if window_timing is None
@@ -2304,6 +2352,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
     def reset_policies() -> None:
         nonlocal pipelines
+        nonlocal passage_runtime, passage_snapshot
         nonlocal deferred_recognition_start_index, deferred_anti_spoof_start_index
         tracker.reset()
         if recognition_scheduler is not None:
@@ -2322,6 +2371,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         ]
         deferred_recognition_start_index = 0
         deferred_anti_spoof_start_index = 0
+        if passage_runtime is not None:
+            passage_runtime = SceneCrossingRuntime(
+                checkpoint_path=production_config.passage.model_path,
+                run_id=f"video-{os.getpid()}",
+            )
+            passage_snapshot = passage_runtime.snapshot()
 
 
     def service_deferred_anti_spoof(*, allow: bool = True) -> dict[str, object]:
@@ -2673,6 +2728,31 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             embed_ms = processed.adaface_ms
             resolve_match_ms = processed.matching_ms
             baseline_mandatory_cycle_ms = core_cycle_ms
+            passage_ms = 0.0
+            if passage_runtime is not None:
+                passage_started = time.perf_counter()
+                batch = PassageObservationBatch(
+                    streams=tuple(
+                        PassageStreamObservation(
+                            slot_id=slot,
+                            camera_role=passage_roles[index],
+                            timestamp_ms=batch_timestamps_ms[index],
+                            frame_index=batch_frame_indices[index],
+                            frame_size=(frames[index].shape[1], frames[index].shape[0]),
+                            person_tracks=tuple(result.person_tracks),
+                            tracker_lifecycle={
+                                "active_track_ids": result.tracker_active_ids,
+                                "lost_track_ids": result.tracker_lost_ids,
+                            },
+                        )
+                        for index, (slot, result) in enumerate(zip(("A", "B"), tracked, strict=True))
+                    ),
+                    advance_timestamp_ms=max(batch_timestamps_ms),
+                    submitted_at=time.monotonic(),
+                )
+                passage_snapshot = batch.apply(passage_runtime)
+                passage_ms = (time.perf_counter() - passage_started) * 1000.0
+            mark_pair("passage_end")
             cadence_budget_ms = 1000.0 / max(1.0, effective_sample_fps)
             ancillary_allowed = baseline_mandatory_cycle_ms < cadence_budget_ms
             # Match the live engine: finish a cleared face before taking
@@ -2697,6 +2777,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 continue
 
             timed_pairs += 1
+            passage_times.append(passage_ms)
             if cadence_overrun_ms > 0.0:
                 cadence_overrun_count += 1
             if int(deferred["batch_size"]) > 0:
@@ -2856,6 +2937,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "phase": "warmup" if pair_index <= max(0, args.warmup_pairs) else "timed",
                 "pair_index": pair_index,
                 "capture_positions": capture_positions,
+                "passage": passage_snapshot,
+                "passage_ms": round(passage_ms, 3),
                 "read_ms_by_stream": [round(value, 3) for value in read_ms],
                 "pipeline_ms": round(pipeline_ms, 3),
                 "baseline_mandatory_cycle_ms": round(baseline_mandatory_cycle_ms, 3),
@@ -2953,6 +3036,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                             )
                         ),
                         "track_count": len(result.person_tracks),
+                        "identity_tracks": [
+                            {
+                                "track_id": int(snapshot.track_id),
+                                "timestamp_ms": float(snapshot.timestamp_ms),
+                                "decision_label": snapshot.decision_label,
+                                "decision_status": snapshot.decision_status,
+                                "is_known": bool(snapshot.is_known),
+                            }
+                            for snapshot in snapshots_by_stream[index]
+                        ],
                         "anti_spoof_auxiliary_detections": [
                             {
                                 "bbox": [int(value) for value in auxiliary.bbox],
@@ -3367,11 +3460,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "timeline_count": len(identity_timeline),
             "identity_timeline": identity_timeline,
         },
-        "passage": {
-            "enabled": False,
-            "status": "not_run_in_offline_replay",
-            "input_contract": "reuse_existing_detector_tracker_pose_track_state",
-        },
+        "passage": passage_snapshot,
+        "passage_ms": _summary(passage_times),
         "profile": {
             "enabled": bool(
                 args.telemetry_interval > 0.0

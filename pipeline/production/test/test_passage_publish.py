@@ -15,12 +15,15 @@ class _Runtime:
     def __init__(self) -> None:
         self.frames: list[int] = []
         self.advances: list[float] = []
+        self.calls: list[object] = []
 
     def observe_stream(self, **kwargs) -> None:
         self.frames.append(int(kwargs["frame_index"]))
+        self.calls.append(kwargs)
 
     def advance(self, timestamp_ms: float) -> None:
         self.advances.append(float(timestamp_ms))
+        self.calls.append(timestamp_ms)
 
     def snapshot(self) -> dict[str, object]:
         return {
@@ -61,17 +64,32 @@ def _wait_until(predicate, *, timeout: float = 1.0) -> None:
 
 def test_worker_processes_fifo_and_publishes_health() -> None:
     runtime = _Runtime()
+    replay_runtime = _Runtime()
+    batches = [_batch(1), _batch(2)]
+    # The second camera has its own timestamp and lost-track lifecycle.
+    batches[0] = PassageObservationBatch(
+        streams=batches[0].streams + (PassageStreamObservation(
+            slot_id="B", camera_role="inside", timestamp_ms=31.0, frame_index=3,
+            frame_size=(960, 540), person_tracks=(),
+            tracker_lifecycle={"active_track_ids": (), "lost_track_ids": (7,)},
+        ),),
+        advance_timestamp_ms=33.0, submitted_at=batches[0].submitted_at,
+    )
     worker = PassageWorker(runtime, max_pending_batches=4)
     worker.start()
     try:
-        worker.submit(_batch(1))
-        worker.submit(_batch(2))
+        for batch in batches:
+            batch.apply(replay_runtime)
+            worker.submit(batch)
         _wait_until(lambda: worker.snapshot()["worker"]["processed_batches"] == 2)
 
         snapshot = worker.snapshot()
-        assert runtime.frames == [1, 2]
+        assert runtime.frames == [1, 3, 2]
         assert runtime.advances == [33.0, 66.0]
-        assert snapshot["frames"] == [1, 2]
+        assert snapshot["frames"] == [1, 3, 2]
+        assert runtime.calls == replay_runtime.calls
+        assert runtime.calls[1]["tracker_lifecycle"]["lost_track_ids"] == (7,)
+        assert runtime.calls[2] == 33.0  # Advance only after both cameras.
         assert snapshot["worker"]["dropped_batches"] == 0
         assert snapshot["worker"]["compute_ms"]["lifetime_count"] == 2
     finally:

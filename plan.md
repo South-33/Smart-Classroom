@@ -91,15 +91,21 @@ before releasing duplicate synthetic media. Preserve real footage.
 - Dashboard redesign and expanded classroom policy remain separate. Do not
   actuate room lights during this pass without user permission.
 
-## Later acceptance work
+## Remaining acceptance work
 
 - [ ] Reach **30 processed FPS per camera** in unchanged normal, busy and overload
   compute phases with requested enrollment, recording, viewers and restoration.
   Prioritize hard scenes. Do not silently omit required work or change model
   pixels, quality thresholds or track semantics.
-- [ ] Extend fixed-window results to the shared Passage runtime and add defensible
-  crossing and identity truth to real-video evaluation. Measure
-  misses, track switches, time to correct identity and locked-name retention.
+- [x] Extend fixed-window results to the shared Passage runtime. All 710 saved
+  pairs completed on the Jetson. Reuse existing crossing truth and scoring;
+  verify source hashes, map label clocks, exclude clipped and unreviewed spans.
+  Three selected sessions have existing source-bound crossing labels. These
+  short windows found one matched and two missed events, not full accuracy.
+- [ ] Complete real-result acceptance: crossing quality with sufficient context,
+  track switches, time to correct identity and locked-name retention. Named
+  identity truth is absent. Never infer a name from appearance or treat a model
+  prediction as a correct identity. Keep results and evidence gaps explicit.
 - [ ] Validate indoor image quality under useful room lighting. Do not lower
   thresholds to hide physical darkness.
 - [ ] Expand evidence where needed: original 30 FPS paired recordings, sustained
@@ -109,7 +115,8 @@ before releasing duplicate synthetic media. Preserve real footage.
 The curated selection has five windows, 710 pairs and about 56 seconds. Videos
 remain under `pipeline/production/recording/data`; the manifest is at
 `jetson/benchmark/data/real-recordings-20261008.json`. The durable manifest is now with its benchmark owner. Pixels are 960x540 at
-2 or 15 FPS, not original 30 FPS evidence. No new truth labels exist.
+2 or 15 FPS, not original 30 FPS evidence. Existing review truth covers crossings
+in three source sessions; the other windows and named identities remain unscored.
 
 ## Finish each checkpoint
 

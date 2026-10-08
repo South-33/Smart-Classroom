@@ -27,6 +27,21 @@ class PassageObservationBatch:
     advance_timestamp_ms: float
     submitted_at: float
 
+    def apply(self, runtime: Any) -> dict[str, Any]:
+        """Apply the complete camera pair before advancing Passage time."""
+        for stream in self.streams:
+            runtime.observe_stream(
+                slot_id=stream.slot_id,
+                camera_role=stream.camera_role,
+                timestamp_ms=stream.timestamp_ms,
+                frame_index=stream.frame_index,
+                frame_size=stream.frame_size,
+                person_tracks=stream.person_tracks,
+                tracker_lifecycle=stream.tracker_lifecycle,
+            )
+        runtime.advance(self.advance_timestamp_ms)
+        return runtime.snapshot()
+
 
 class PassageWorker:
     """Run Passage without delaying fresh camera inference.
@@ -130,18 +145,7 @@ class PassageWorker:
                 batch = self._pending.popleft()
             started = time.monotonic()
             try:
-                for stream in batch.streams:
-                    self.runtime.observe_stream(
-                        slot_id=stream.slot_id,
-                        camera_role=stream.camera_role,
-                        timestamp_ms=stream.timestamp_ms,
-                        frame_index=stream.frame_index,
-                        frame_size=stream.frame_size,
-                        person_tracks=stream.person_tracks,
-                        tracker_lifecycle=stream.tracker_lifecycle,
-                    )
-                self.runtime.advance(batch.advance_timestamp_ms)
-                latest_snapshot = self.runtime.snapshot()
+                latest_snapshot = batch.apply(self.runtime)
             except Exception as exc:
                 with self._condition:
                     self._error = f"{type(exc).__name__}: {exc}"

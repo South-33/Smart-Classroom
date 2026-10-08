@@ -1,0 +1,71 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Shared production Passage on fixed recording windows",
+  "run": "jetson/benchmark/output/video-passage-20261008",
+  "manifest_sha256": "28cdb5842d07083956941f36e20f30cb023655e25ed9fa426f9db3bf23938193",
+  "paired_frames": 710,
+  "sha256_verified_result_files": 17,
+  "services_restored": true,
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "execution": "Production PassageObservationBatch.apply and SceneCrossingRuntime; synchronous source-time replay",
+  "source_geometry": "Original encoded 960x540; observations are regenerated from those pixels, not historical 1080p detections",
+  "crossing_check": {
+    "run": "jetson/benchmark/output/video-crossing-score-20261008",
+    "sha256_verified_result_files": 5,
+    "tp": 1,
+    "fp": 0,
+    "fn": 1,
+    "truth_events": 2,
+    "omitted_outside_or_clipped_events": 1
+  },
+  "window_scores": [
+    {
+      "case": "crowd-occlusion",
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "truth_events": 1,
+        "unlabelled_emitted_events": 0
+      }
+    },
+    {
+      "case": "ordinary-crossing-candidates",
+      "metrics": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "truth_events": 2,
+        "unlabelled_emitted_events": 0
+      }
+    },
+    {
+      "case": "faces-close",
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "truth_events": 0,
+        "unlabelled_emitted_events": 1
+      }
+    },
+    {
+      "case": "seated-activity",
+      "metrics": null
+    },
+    {
+      "case": "quiet-night",
+      "metrics": null
+    }
+  ],
+  "limits": [
+    "No crossing or identity truth labels: observations are not accuracy scores.",
+    "Recorded 960x540 pixels at 2 or 15 FPS are not original 30 FPS camera input.",
+    "Offline replay omits live capture queues, exposure, previews, recording and attendance writes.",
+    "Passage uses the selected production model on every saved pair; live queue lag/drops are not reproduced.",
+    "Each window starts with empty Passage history and ends without fabricated future frames.",
+    "Replay throughput includes decoding and is not full-device capacity.",
+    "Existing source-bound review labels were reused; no new truth or identity labels were invented.",
+    "The full reviewed-observation suite is a separate model-quality check, not fresh pixel inference or device capacity."
+  ]
+}

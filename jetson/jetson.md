@@ -291,9 +291,14 @@ The selection contains five windows and 710 pairs at 960x540 and 2 or 15 FPS.
 Original sessions remain with recording. Replay omits live capture queues,
 exposure, previews, recording and attendance writes. Its throughput is not
 full-device capacity. Use Passage review for defensible crossing labels;
-Passage inference is excluded here; use existing Passage recording evaluation.
-Identity truth needs separate evidence. The current selection has no new truth
-labels, so the command reports observations and completion, not accuracy.
+replay calls the selected Passage runtime through the same observation application
+as the live worker. It processes saved pairs in order without live queue drops.
+Each window starts with empty history; pending evidence at its end stays pending.
+Existing source-bound review labels score complete crossing intervals only.
+The shared scorer maps saved-video labels to capture time, preserving gaps.
+Unreviewed spans and clipped labels remain unscored. Named identity truth needs
+separate evidence. The [replay receipt](receipts/video-passage-20261008.json) records the completed
+710-pair run and reviewed crossing results.
 
 ### Other checks
 

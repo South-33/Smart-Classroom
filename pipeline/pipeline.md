@@ -146,6 +146,7 @@ Convex subscriptions use the async Python iterator. Its synchronous iterator can
 - **Current:** Passage consumes anonymous observations in a bounded worker and emits crossing predictions. It adds no camera or vision model owner.
 - **Why:** crossing classification has its own training and review needs; it must not block current camera work.
 - **Measured cost:** its worker status reports lag, queue drops and model identity. The device benchmark measures its simultaneous load. Accuracy replay is a separate job.
+- **Real replay:** fixed recording windows apply anonymous tracks, lifecycle and source times through the same production batch application and Passage runtime. Saved pairs run synchronously; live queue drops are excluded. Review scores cover complete labeled intervals only; empty initial history and clipped endings limit interpretation.
 - **Other attempts / next:** see [Passage](passage/passage.md) for model decisions, tested alternatives and open questions. Train and calibrate on synthetic data only; real recordings are review and evaluation evidence.
 
 Names stay out of model features. An anonymous crossing does not identify a student. Do not assign a crossing to the nearest known person by time or silently add cross-camera identity.

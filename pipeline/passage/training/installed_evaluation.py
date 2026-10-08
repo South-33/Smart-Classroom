@@ -32,6 +32,30 @@ from pipeline.passage.training.source_binding import (
 CAMERA_ROLES = {"A": "inside", "B": "outside"}
 
 
+def map_reviewed_intervals_to_capture_time(
+    truth: Mapping[str, Any], frame_times_seconds: Sequence[float],
+) -> dict[str, Any]:
+    """Map saved-video review intervals to their original camera clock."""
+    if not frame_times_seconds:
+        raise ValueError("Review scoring requires source frame times")
+    fps = float(truth["source_videos"]["inside"]["fps"])
+
+    def capture_seconds(media_seconds: float) -> float:
+        position = media_seconds * fps
+        if len(frame_times_seconds) == 1:
+            return frame_times_seconds[0] + media_seconds
+        index = min(len(frame_times_seconds) - 2, max(0, math.floor(position)))
+        first, second = frame_times_seconds[index:index + 2]
+        return first + (position - index) * (second - first)
+
+    result = deepcopy(truth)
+    for key in ("events", "hard_negative_intervals", "reviewed_intervals"):
+        for interval in result.get(key) or []:
+            for edge in ("start_seconds", "end_seconds"):
+                interval[edge] = capture_seconds(float(interval[edge]))
+    return result
+
+
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
     opener = gzip.open if path.suffix == ".gz" else open
     rows: list[dict[str, Any]] = []
@@ -578,19 +602,9 @@ def evaluate_installed_scene_crossing(
         # actual capture cadence, so map each reviewed interval once for scoring.
         inside = sorted((sample for sample in tape.camera_samples if sample.slot_id == "A"),
                         key=lambda sample: sample.frame_index)
-        fps = float(truth["source_videos"]["inside"]["fps"])
-        def capture_seconds(media_seconds: float) -> float:
-            position = media_seconds * fps
-            if len(inside) == 1:
-                return inside[0].timestamp_ms / 1000 + media_seconds
-            index = min(len(inside) - 2, max(0, math.floor(position)))
-            first, second = inside[index:index + 2]
-            return (first.timestamp_ms + (position - index) * (second.timestamp_ms - first.timestamp_ms)) / 1000
-        truth = deepcopy(truth)
-        for key in ("events", "hard_negative_intervals", "reviewed_intervals"):
-            for interval in truth.get(key) or []:
-                for edge in ("start_seconds", "end_seconds"):
-                    interval[edge] = capture_seconds(float(interval[edge]))
+        truth = map_reviewed_intervals_to_capture_time(
+            truth, [sample.timestamp_ms / 1000 for sample in inside],
+        )
         evidence_scope = "reviewed-real recorded person observations with original capture cadence"
     runtime = SceneCrossingRuntime(
         checkpoint_path=model_path,
