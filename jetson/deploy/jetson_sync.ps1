@@ -542,7 +542,9 @@ try {
         if (-not $WithDataJobs) { $deleteProtect += "/data/jobs/" }
     }
 
-    $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
+    # The archive already contains only selected payload files. Protect device
+    # data from deletion without hiding tracked owner data from transfer.
+    $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--filter=" + (Quote-ForRemoteShell ("P " + $_)) }) -join " "
     $deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }
     $receiptCommand = if ($RecordDeploymentManifest) {
         "mkdir -p '$RemotePath/jetson/deploy/output'; mv '$remoteDeploymentManifest' '$RemotePath/jetson/deploy/output/source_manifest.json';"
