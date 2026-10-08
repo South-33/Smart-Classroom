@@ -31,6 +31,8 @@ from pipeline.production.recording.timing import (
 SCHEMA_VERSION = 2
 DEFAULT_RECORDING_FPS = 10.0
 REVIEW_SUMMARY_VERSION = 8
+RECORDER_THREAD_STOP_TIMEOUT_SECONDS = 7.0
+ENCODER_STOP_TIMEOUT_SECONDS = 5.0
 RECORDING_COMPLETE_MARKER = "recording.complete"
 VALIDATION_AUDIT_MARKER = "validation_audit.marker"
 VALIDATION_AUDIT_COMPLETE_MARKER = "validation_audit.complete"
@@ -59,11 +61,15 @@ class FragmentedVideoWriter:
             raise RuntimeError(self._process.stderr.read().decode(errors="replace"))
         self._process.stdin.write(memoryview(frame).cast("B"))
 
-    def release(self) -> None:
+    def close_input(self) -> None:
+        """Send EOF without waiting so paired encoders can finalize together."""
         if self._process.stdin is not None and not self._process.stdin.closed:
             self._process.stdin.close()
+
+    def release(self) -> None:
+        self.close_input()
         try:
-            code = self._process.wait(timeout=5)
+            code = self._process.wait(timeout=ENCODER_STOP_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             self._process.kill()
             self._process.wait()
@@ -800,7 +806,7 @@ class DualPreviewRecorder:
             except queue.Full:
                 with self._lock:
                     self._error = self._error or "Recording queue did not drain"
-        thread.join(timeout=5.0)
+        thread.join(timeout=RECORDER_THREAD_STOP_TIMEOUT_SECONDS)
         if thread.is_alive():
             raise RuntimeError("Recording writer did not stop cleanly")
         self._thread = None
@@ -900,6 +906,19 @@ class DualPreviewRecorder:
             with self._lock:
                 self._error = str(exc)
         finally:
+            # Closing both inputs first lets both independent FFmpeg processes
+            # flush concurrently. Waiting for A before sending EOF to B can use
+            # the whole paired-writer stop budget even when both encoders are
+            # behaving within their individual bounded timeout.
+            for writer in writers.values():
+                close_input = getattr(writer, "close_input", None)
+                if close_input is None:
+                    continue
+                try:
+                    close_input()
+                except Exception as exc:
+                    with self._lock:
+                        self._error = self._error or str(exc)
             for writer in writers.values():
                 try:
                     writer.release()

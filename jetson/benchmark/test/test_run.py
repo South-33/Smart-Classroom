@@ -132,6 +132,23 @@ def test_semantic_adapter_keeps_actual_work(tmp_path):
         trace.close()
 
 
+def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path):
+    trace = benchmark.Trace(tmp_path)
+    try:
+        plumbing = [trace.should_measure("tracking_cpu") for _ in range(9)]
+        models = [trace.should_measure("pose") for _ in range(9)]
+        assert plumbing == [True] + [False] * 7 + [True]
+        assert models == [True] * 9
+        assert trace.measurement_method() == {
+            "stage_trace": "sampled",
+            "sample_every_calls": 8,
+            "fully_traced_stages": ["detector", "face_id", "pad", "pose"],
+            "counts": "complete even when stage intervals are sampled",
+        }
+    finally:
+        trace.close()
+
+
 def test_service_resource_properties_keep_only_reproducible_controls(monkeypatch):
     unit = """
 [Service]
@@ -239,6 +256,53 @@ def test_remote_worker_owns_shutdown_and_exits_cleanly():
     assert calls == [False]
 
 
+def test_appliance_clients_get_graceful_signal_before_systemd_stop(monkeypatch):
+    systemctl: list[list[str]] = []
+
+    class Child:
+        def __init__(self, *, timeout_once=False):
+            self.returncode = None
+            self.timeout_once = timeout_once
+            self.wait_calls = 0
+
+        def wait(self, timeout=None):
+            self.wait_calls += 1
+            if self.timeout_once and self.wait_calls == 1:
+                raise benchmark.subprocess.TimeoutExpired("client", timeout)
+            self.returncode = 0
+            return 0
+
+        def terminate(self):
+            raise AssertionError("systemd stop fallback should finish the client")
+
+        def kill(self):
+            raise AssertionError("systemd stop fallback should finish the client")
+
+    monkeypatch.setattr(
+        benchmark.subprocess,
+        "run",
+        lambda args, **_kwargs: systemctl.append(list(args)) or SimpleNamespace(returncode=0),
+    )
+    first = Child(timeout_once=True)
+    second = Child()
+
+    assert benchmark.stop_appliance_clients(
+        [first, second], ["recorder.service", "remote.service"]
+    ) == [0, 0]
+
+    assert systemctl[:2] == [
+        [
+            "systemctl", "--user", "kill", "--signal=SIGTERM",
+            "--kill-whom=main", "remote.service",
+        ],
+        [
+            "systemctl", "--user", "kill", "--signal=SIGTERM",
+            "--kill-whom=main", "recorder.service",
+        ],
+    ]
+    assert systemctl[2] == ["systemctl", "--user", "stop", "recorder.service"]
+
+
 @pytest.mark.parametrize("failed",[False,True])
 @pytest.mark.parametrize("initial",[(benchmark.UNITS[0],benchmark.UNITS[3]),(benchmark.UNITS[3],)])
 def test_restore_preserves_previous_service_state(tmp_path,monkeypatch,failed,initial):
@@ -333,6 +397,142 @@ def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
     assert face["usable_crop_attempts"] == 1
     assert face["pad_items"] == face["face_id_items"] == 1
     assert face["models_active"] is True
+
+
+def test_sampled_face_crop_intervals_are_not_reported_as_total_attempts(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    result["measurement_method"] = {
+        "stage_trace": "sampled",
+        "sample_every_calls": 8,
+        "fully_traced_stages": ["detector", "face_id", "pad", "pose"],
+    }
+    (root / "result.json").write_text(json.dumps(result))
+    marker = {"wall_ns": 100, "thread_cpu_ns": 100}
+    (root / "stages.jsonl").write_text(json.dumps({
+        "stage": "face_crop",
+        "phase": "normal",
+        "count": 1,
+        "start": marker,
+        "end": {"wall_ns": 200, "thread_cpu_ns": 150},
+        "usable_crop": True,
+    }))
+
+    summary, _, _ = summarize(root)
+    face = summary["phases"]["normal"]["face_work"]
+
+    assert face["total_crop_attempts"] is None
+    assert face["usable_crop_attempts"] is None
+    assert face["crop_interval_samples"] == 1
+    assert face["usable_crop_samples"] == 1
+
+
+def test_report_keeps_per_track_recognition_progress_separate_from_model_counts(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    (root / "status.jsonl").write_text("\n".join(json.dumps(row) for row in (
+        {
+            "wall_ns": 1,
+            "phase": "normal",
+            "streams": {
+                "A": {
+                    "recognition_progress": {
+                        "oldest_queue_age_ms": 180.0,
+                        "oldest_unadmitted_age_ms": 250.0,
+                        "recent_retirements": [],
+                        "tracks": [{
+                            "track_id": 7,
+                            "is_known": False,
+                            "first_seen_frame_index": 10,
+                            "first_eligible_frame_index": 11,
+                            "first_admitted_frame_index": None,
+                            "face_work_age_ms": 250.0,
+                            "pad_frame_index": None,
+                            "match_frame_index": None,
+                            "admission_rejections": 2,
+                        }],
+                    },
+                },
+            },
+        },
+        {
+            "wall_ns": 2,
+            "phase": "normal",
+            "streams": {
+                "A": {
+                    "recognition_progress": {
+                        "oldest_queue_age_ms": 40.0,
+                        "oldest_unadmitted_age_ms": None,
+                        "recent_retirements": [],
+                        "tracks": [{
+                            "track_id": 7,
+                            "is_known": False,
+                            "first_seen_frame_index": 10,
+                            "first_eligible_frame_index": 11,
+                            "first_admitted_frame_index": 14,
+                            "face_work_age_ms": 40.0,
+                            "pad_frame_index": 14,
+                            "match_frame_index": 14,
+                            "admission_rejections": 2,
+                        }],
+                    },
+                },
+            },
+        },
+    )), encoding="utf-8")
+
+    summary, _, _ = summarize(root)
+    progress = summary["phases"]["normal"]["recognition_progress"]
+
+    assert progress["eligible_tracks"] == 1
+    assert progress["admitted_tracks"] == 1
+    assert progress["eligible_without_admission"] == 0
+    assert progress["pad_completed_tracks"] == 1
+    assert progress["identity_completed_tracks"] == 1
+    assert progress["tracks_with_admission_rejection"] == 1
+    assert progress["oldest_unadmitted_age_ms"]["max"] == 250.0
+    assert progress["max_track_work_age_ms"]["max"] == 250.0
+
+
+def test_report_keeps_reused_tracker_ids_as_separate_lifetimes(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    rows = []
+    for wall_ns, first_seen in ((1, 10), (2, 90)):
+        rows.append({
+            "wall_ns": wall_ns,
+            "phase": "normal",
+            "streams": {
+                "A": {
+                    "recognition_progress": {
+                        "oldest_queue_age_ms": None,
+                        "oldest_unadmitted_age_ms": None,
+                        "recent_retirements": [],
+                        "tracks": [{
+                            "track_id": 7,
+                            "is_known": False,
+                            "first_seen_frame_index": first_seen,
+                            "first_eligible_frame_index": first_seen + 1,
+                            "first_admitted_frame_index": first_seen + 2,
+                            "face_work_age_ms": 10.0,
+                            "pad_frame_index": first_seen + 2,
+                            "match_frame_index": first_seen + 2,
+                            "admission_rejections": 0,
+                        }],
+                    },
+                },
+            },
+        })
+    (root / "status.jsonl").write_text(
+        "\n".join(json.dumps(row) for row in rows), encoding="utf-8"
+    )
+
+    summary, _, _ = summarize(root)
+    progress = summary["phases"]["normal"]["recognition_progress"]
+
+    assert progress["tracks_observed"] == 2
+    assert progress["eligible_tracks"] == 2
+    assert progress["admitted_tracks"] == 2
+    assert progress["pad_completed_tracks"] == 2
+    assert progress["identity_completed_tracks"] == 2
 
 
 def test_report_rejects_camera_stall_and_another_engine(tmp_path):
@@ -542,6 +742,8 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert summary["phases"]["normal"]["recording_written_fps"] == 1
     assert summary["phases"]["normal"]["recording_pair_gap_ms"]["max"] == 1000
     assert summary["recording_dropped_pairs"] == 1
+    assert "Recording: 1 dropped pair(s)" in summary["missing_work"]
+    assert not summary["coverage_complete"]
     manifest = json.loads((session/"manifest.json").read_text())
     manifest.update(state="failed",error="encoder stopped before final flush")
     (session/"manifest.json").write_text(json.dumps(manifest))

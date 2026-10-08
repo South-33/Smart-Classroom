@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 import time
 from typing import Any
@@ -16,6 +17,14 @@ from pipeline.production.types import FaceObservation, PersonTrack, track_associ
 @dataclass(slots=True)
 class IdentityEvidence:
     unknown_label: str
+    first_seen_frame_index: int | None = None
+    first_seen_timestamp_ms: float | None = None
+    first_eligible_frame_index: int | None = None
+    first_eligible_timestamp_ms: float | None = None
+    first_admitted_frame_index: int | None = None
+    first_admitted_timestamp_ms: float | None = None
+    admission_rejections: int = 0
+    queue_evictions: int = 0
     locked_label: str | None = None
     locked_score: float | None = None
     decision_status: str = "unknown"
@@ -173,6 +182,7 @@ class PendingFace:
     selected_path: str
     frame_index: int
     timestamp_ms: float
+    queue_entered_at_ms: float
     anti_spoof_crop: np.ndarray | None = None
     anti_spoof_priority: float = 0.0
 
@@ -284,6 +294,7 @@ class RecognitionPipeline:
         self._last_pad_track_id: int | None = None
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
+        self._recent_retirements: deque[dict[str, Any]] = deque(maxlen=32)
         # Once an empty frame has retired any previous track state, later empty
         # frames do not need to repeatedly walk the full recognition policy.
         # The next real track (or enrollment revision) automatically leaves
@@ -387,12 +398,50 @@ class RecognitionPipeline:
             if track_id in lost_track_ids:
                 continue
             state = self.states.pop(track_id)
+            pending_pad = track_id in self._pending_faces
+            pending_id = track_id in self._approved_faces
+            self._recent_retirements.append(
+                {
+                    "track_id": int(track_id),
+                    "retired_at_ms": float(timestamp_ms),
+                    "confirmed": state.locked_label is not None,
+                    "first_seen_frame_index": state.first_seen_frame_index,
+                    "first_eligible_frame_index": state.first_eligible_frame_index,
+                    "first_admitted_frame_index": state.first_admitted_frame_index,
+                    "pad_frame_index": state.pad_last_frame_index,
+                    "match_frame_index": state.last_match_frame_index,
+                    "pending_pad": pending_pad,
+                    "pending_id": pending_id,
+                    "admission_rejections": state.admission_rejections,
+                    "queue_evictions": state.queue_evictions,
+                }
+            )
             if state.locked_label is not None:
                 self._unlocalize_hard_identity(
                     label=state.locked_label,
                     track_id=track_id,
                     score=state.locked_score,
                 )
+
+    def _refresh_retired_progress(
+        self,
+        track_id: int,
+        state: IdentityEvidence,
+    ) -> None:
+        """Keep late PAD/ID completion visible after tracker retirement."""
+        for retired in reversed(self._recent_retirements):
+            if retired.get("track_id") != int(track_id):
+                continue
+            if retired.get("first_seen_frame_index") != state.first_seen_frame_index:
+                continue
+            retired["confirmed"] = state.locked_label is not None
+            retired["pad_frame_index"] = state.pad_last_frame_index
+            retired["match_frame_index"] = state.last_match_frame_index
+            retired["pending_pad"] = track_id in self._pending_faces
+            retired["pending_id"] = track_id in self._approved_faces
+            retired["admission_rejections"] = state.admission_rejections
+            retired["queue_evictions"] = state.queue_evictions
+            return
 
 
     def _should_check(self, state: IdentityEvidence) -> bool:
@@ -498,6 +547,9 @@ class RecognitionPipeline:
 
         for track in tracks:
             state = self._state_for(track)
+            if state.first_seen_frame_index is None:
+                state.first_seen_frame_index = int(frame_index)
+                state.first_seen_timestamp_ms = float(timestamp_ms)
             labels[track.track_id] = state.locked_label or state.unknown_label
 
         if not self.face_acquisition_enabled:
@@ -529,6 +581,9 @@ class RecognitionPipeline:
                     state.last_face_rejection = rejection
                     continue
                 state.last_face_rejection = None
+                if state.first_eligible_frame_index is None:
+                    state.first_eligible_frame_index = int(frame_index)
+                    state.first_eligible_timestamp_ms = float(timestamp_ms)
                 face_path_metrics["pose_candidates"] += 1.0
                 current_pose_face_bboxes[track.track_id] = opportunity.bbox
                 anti_spoof_crop = None
@@ -575,6 +630,7 @@ class RecognitionPipeline:
                         selected_path="pose",
                         frame_index=frame_index,
                         timestamp_ms=timestamp_ms,
+                        queue_entered_at_ms=time.monotonic() * 1_000.0,
                         anti_spoof_crop=anti_spoof_crop,
                         anti_spoof_priority=anti_spoof_priority,
                     ),
@@ -599,6 +655,7 @@ class RecognitionPipeline:
                 if track.track_id == self._last_attempted_track_id:
                     ordered_tracks = ordered_tracks[index + 1 :] + ordered_tracks[: index + 1]
                     break
+
         face_attempts = 0
         for track in ordered_tracks:
             state = self.states[track.track_id]
@@ -622,6 +679,14 @@ class RecognitionPipeline:
             state.last_face_rejection = rejection
             if detection is None:
                 continue
+
+            if state.first_eligible_frame_index is None:
+                state.first_eligible_frame_index = int(frame_index)
+                state.first_eligible_timestamp_ms = float(timestamp_ms)
+            if state.first_admitted_frame_index is None:
+                # This older direct path has no deferred queue stage.
+                state.first_admitted_frame_index = int(frame_index)
+                state.first_admitted_timestamp_ms = float(timestamp_ms)
 
             metrics, face_bbox = evaluate_quality(detection, offset)
             state.last_face_quality_metrics = dict(metrics)
@@ -663,31 +728,52 @@ class RecognitionPipeline:
         target: dict[int, PendingFace],
         track_id: int,
         pending: PendingFace,
-    ) -> None:
+    ) -> tuple[str, PendingFace | None]:
         existing = target.get(track_id)
         if existing is not None:
             if pending.score > existing.score:
                 target[track_id] = pending
-            return
+            return "existing", None
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:
             worst_track_id, worst = min(
                 target.items(),
                 key=lambda item: item[1].score,
             )
             if pending.score <= worst.score:
-                return
+                return "rejected", None
             target.pop(worst_track_id, None)
+            target[track_id] = pending
+            return "added", worst
         target[track_id] = pending
+        return "added", None
 
     def _store_pending_face(self, track_id: int, pending: PendingFace) -> None:
         policy = self.anti_spoof_policy
         if not policy.enabled:
-            self._store_best_face(self._pending_faces, track_id, pending)
+            status, evicted = self._store_best_face(self._pending_faces, track_id, pending)
+            self._record_initial_admission(pending, status, evicted)
             return
         if pending.anti_spoof_crop is None:
             pending.evidence.last_face_rejection = "PAD crop unavailable"
             return
-        self._store_best_face(self._pending_faces, track_id, pending)
+        status, evicted = self._store_best_face(self._pending_faces, track_id, pending)
+        self._record_initial_admission(pending, status, evicted)
+
+    @staticmethod
+    def _record_initial_admission(
+        pending: PendingFace,
+        status: str,
+        evicted: PendingFace | None,
+    ) -> None:
+        state = pending.evidence
+        if status == "rejected":
+            state.admission_rejections += 1
+            return
+        if status == "added" and state.first_admitted_frame_index is None:
+            state.first_admitted_frame_index = int(pending.frame_index)
+            state.first_admitted_timestamp_ms = float(pending.timestamp_ms)
+        if evicted is not None:
+            evicted.evidence.queue_evictions += 1
 
     def pending_face_count(self) -> int:
         return len(self._pending_faces) + len(self._approved_faces)
@@ -698,6 +784,92 @@ class RecognitionPipeline:
 
     def approved_face_count(self) -> int:
         return len(self._approved_faces) if self.anti_spoof_policy.enabled else len(self._pending_faces)
+
+    def progress_snapshot(self, *, now_ms: float) -> dict[str, Any]:
+        """Return bounded recognition admission and retirement diagnostics."""
+        queued = list(self._pending_faces.values()) + list(self._approved_faces.values())
+        queue_ages = [
+            max(0.0, float(now_ms) - float(item.queue_entered_at_ms))
+            for item in queued
+        ]
+        unadmitted_ages = [
+            max(0.0, float(now_ms) - float(state.first_eligible_timestamp_ms))
+            for state in self.states.values()
+            if state.locked_label is None
+            and state.first_eligible_timestamp_ms is not None
+            and state.first_admitted_timestamp_ms is None
+        ]
+        tracks = []
+        for track_id, state in self.states.items():
+            pending = self._approved_faces.get(track_id) or self._pending_faces.get(track_id)
+            if track_id in self._approved_faces:
+                work_status = "waiting_id"
+            elif track_id in self._pending_faces:
+                work_status = "waiting_pad" if self.anti_spoof_policy.enabled else "waiting_id"
+            else:
+                work_status = "confirmed" if state.locked_label is not None else "needs_crop"
+            work_frame_index = None if pending is None else int(pending.frame_index)
+            work_started_ms = (
+                None if pending is None else float(pending.queue_entered_at_ms)
+            )
+            if (
+                work_frame_index is None
+                and state.locked_label is None
+                and state.first_admitted_frame_index is None
+                and state.first_eligible_frame_index is not None
+            ):
+                work_frame_index = int(state.first_eligible_frame_index)
+                work_started_ms = state.first_eligible_timestamp_ms
+            tracks.append(
+                {
+                    "track_id": int(track_id),
+                    "is_known": state.locked_label is not None,
+                    "face_work_status": work_status,
+                    "first_seen_frame_index": state.first_seen_frame_index,
+                    "first_eligible_frame_index": state.first_eligible_frame_index,
+                    "first_admitted_frame_index": state.first_admitted_frame_index,
+                    "face_work_frame_index": work_frame_index,
+                    "face_work_age_ms": (
+                        None
+                        if work_started_ms is None
+                        else round(max(0.0, float(now_ms) - float(work_started_ms)), 3)
+                    ),
+                    "pad_frame_index": state.pad_last_frame_index,
+                    "match_frame_index": state.last_match_frame_index,
+                    "admission_rejections": state.admission_rejections,
+                    "queue_evictions": state.queue_evictions,
+                }
+            )
+        return {
+            "active_tracks": len(self.states),
+            "unknown_tracks": sum(
+                state.locked_label is None for state in self.states.values()
+            ),
+            "pending_pad": self.pending_anti_spoof_count(),
+            "pending_id": self.approved_face_count(),
+            "oldest_queue_age_ms": (
+                None if not queue_ages else round(max(queue_ages), 3)
+            ),
+            "oldest_unadmitted_age_ms": (
+                None if not unadmitted_ages else round(max(unadmitted_ages), 3)
+            ),
+            "pad_completed_tracks": sum(
+                state.pad_last_frame_index is not None
+                for state in self.states.values()
+            ),
+            "id_completed_tracks": sum(
+                state.last_match_frame_index is not None
+                for state in self.states.values()
+            ),
+            "admission_rejections": sum(
+                state.admission_rejections for state in self.states.values()
+            ),
+            "queue_evictions": sum(
+                state.queue_evictions for state in self.states.values()
+            ),
+            "tracks": tracks,
+            "recent_retirements": list(self._recent_retirements),
+        }
 
     def pop_pending_anti_spoof_candidate(self) -> AntiSpoofCandidate | None:
         policy = self.anti_spoof_policy
@@ -764,11 +936,17 @@ class RecognitionPipeline:
             state.pad_status = "ambiguous"
 
         if state.pad_status != "spoof" and state.locked_label is None:
-            self._store_best_face(
+            candidate.pending.queue_entered_at_ms = time.monotonic() * 1_000.0
+            status, evicted = self._store_best_face(
                 self._approved_faces,
                 candidate.track.track_id,
                 candidate.pending,
             )
+            if status == "rejected":
+                state.admission_rejections += 1
+            if evicted is not None:
+                evicted.evidence.queue_evictions += 1
+        self._refresh_retired_progress(candidate.track.track_id, state)
         return state.pad_status
 
     def pop_pending_candidate(self) -> FaceCandidate | None:
@@ -852,6 +1030,7 @@ class RecognitionPipeline:
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
         self._apply_match(candidate.track.track_id, state, match)
+        self._refresh_retired_progress(candidate.track.track_id, state)
 
     def resolve(
         self,
@@ -1038,3 +1217,4 @@ class RecognitionPipeline:
         self.hard_identities.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()
+        self._recent_retirements.clear()

@@ -50,6 +50,14 @@ CLIENT_RESOURCE_PROPERTIES = (
     "TimeoutStopSec",
 )
 
+# Capacity runs count every unit of work but record only part of the
+# high-frequency stage timeline. Detector/pose/PAD/face-ID stay fully traced
+# because their per-phase execution is part of workload coverage. This keeps
+# one benchmark method useful for diagnosis without making trace serialization
+# the capacity limit it is meant to measure.
+TRACE_SAMPLE_EVERY = 8
+FULL_TRACE_STAGES = frozenset({"detector", "pose", "face_id", "pad"})
+
 
 @contextmanager
 def device_lock(root: Path | None = None):
@@ -165,6 +173,53 @@ def client_worker_command(
         ]
     )
     return command
+
+
+def stop_appliance_clients(
+    children: list[subprocess.Popen],
+    client_units: list[str],
+) -> list[int]:
+    """Ask benchmark clients to exit cleanly before systemd enforces stop timeouts.
+
+    The recorder may need several seconds to drain its bounded writer queue and
+    close fragmented MP4 handles.  Sending its normal SIGTERM first keeps the
+    engine IPC alive and lets that existing cleanup finish without starting the
+    unit's TimeoutStopSec countdown.  ``systemctl stop`` remains the bounded
+    fallback for a client that does not exit on its own.
+    """
+
+    for unit in reversed(client_units):
+        subprocess.run(
+            [
+                "systemctl", "--user", "kill",
+                "--signal=SIGTERM", "--kill-whom=main", unit,
+            ],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    for child, unit in zip(children, client_units, strict=True):
+        try:
+            child.wait(timeout=15)
+            continue
+        except subprocess.TimeoutExpired:
+            pass
+        subprocess.run(
+            ["systemctl", "--user", "stop", unit],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            child.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+    return [child.returncode for child in children]
 
 
 def _serve_remote_until_shutdown(server: Any, shutdown_requested: threading.Event) -> None:
@@ -299,6 +354,7 @@ class Trace:
         self.events: queue.Queue = queue.Queue(maxsize=10000)
         self.stop = threading.Event()
         self.counts: Counter = Counter()
+        self.sample_calls: Counter = Counter()
         self.count_lock = threading.Lock()
         self.thread = threading.Thread(target=self._write, name="benchmark-trace", daemon=True)
         self.thread.start()
@@ -312,6 +368,22 @@ class Trace:
     def add(self, name: str, count: int = 1) -> None:
         with self.count_lock:
             self.counts[name] += count
+
+    def should_measure(self, stage: str) -> bool:
+        """Return whether this call gets stage timestamps and a trace row."""
+        if stage in FULL_TRACE_STAGES:
+            return True
+        call = self.sample_calls[stage]
+        self.sample_calls[stage] = call + 1
+        return call % TRACE_SAMPLE_EVERY == 0
+
+    def measurement_method(self) -> dict[str, object]:
+        return {
+            "stage_trace": "sampled",
+            "sample_every_calls": TRACE_SAMPLE_EVERY,
+            "fully_traced_stages": sorted(FULL_TRACE_STAGES),
+            "counts": "complete even when stage intervals are sampled",
+        }
 
     def snapshot(self) -> dict:
         with self.count_lock:
@@ -359,7 +431,9 @@ class Scene:
         return self.definition["phases"][min(index, len(self.definition["phases"]) - 1)]
 
     def frame(self, original: np.ndarray, captured_at: float) -> np.ndarray:
-        started = stage_marker()
+        should_measure = getattr(self.trace, "should_measure", None)
+        measured = True if should_measure is None else should_measure("scene_input")
+        started = stage_marker() if measured else None
         shape = original.shape
         with self.lock:
             if shape not in self.textures:
@@ -375,7 +449,11 @@ class Scene:
         # without copying a full native frame on every camera tick.
         offset = shape[1] - int(elapsed * 30) % shape[1]
         frame = self.textures[shape][:, offset:offset + shape[1]]
-        self.trace.put({"stage": "scene_input", "phase": self.phase()["name"], "start": started, "end": stage_marker(), "count": 1})
+        add = getattr(self.trace, "add", None)
+        if add is not None:
+            add("scene_input")
+        if started is not None:
+            self.trace.put({"stage": "scene_input", "phase": self.phase()["name"], "start": started, "end": stage_marker(), "count": 1})
         return frame
 
     def geometry(self, shape: tuple[int, int], count: int, faces: int):
@@ -427,7 +505,8 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
 
     @functools.wraps(original)
     def call(*args, **kwargs):
-        start = stage_marker()
+        measured = trace.should_measure(stage)
+        start = stage_marker() if measured else None
         scoped_inputs = stage in {"detector", "pose"}
         previous = getattr(scene.model_inputs, "frames", None)
         if scoped_inputs:
@@ -439,14 +518,17 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 scene.model_inputs.frames = previous
         count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
         trace.add(stage, count)
-        event = {"stage": stage, "phase": scene.phase()["name"], "start": start, "end": stage_marker(), "count": count}
-        if stage == "face_crop":
+        event = None if start is None else {
+            "stage": stage, "phase": scene.phase()["name"],
+            "start": start, "end": stage_marker(), "count": count,
+        }
+        if event is not None and stage == "face_crop":
             # A crop call is only an attempt. Count accepted source faces
             # separately from the PAD and face-ID model items that ran.
             event["usable_crop"] = bool(
                 isinstance(output, tuple) and output and output[0] is not None
             )
-        if stage == "enrollment_capacity":
+        if event is not None and stage == "enrollment_capacity":
             scheduler = owner.scheduler
             elapsed = time.monotonic()-scheduler._last_dispatch_at if scheduler._last_dispatch_at is not None else 0
             event.update({"camera_count":args[0], "capacity":output,"tail_seconds":owner._pose_tail_seconds,
@@ -454,17 +536,20 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 "camera_waiting":scheduler.has_waiting_frame(),
                 "pending_pad":sum(s.recognition.pending_anti_spoof_count() for s in owner.streams.values()),
                 "pending_id":sum(s.recognition.approved_face_count() for s in owner.streams.values())})
-        if stage == "gpu_capacity":
+        if event is not None and stage == "gpu_capacity":
             event.update({"capacity":output,"runner":type(args[0]).__name__,
                           "batch_seconds":dict(args[0].batch_seconds)})
-        trace.put(event)
+        if event is not None:
+            trace.put(event)
         if adapter is not None:
-            replacement_started = stage_marker()
-            output = adapter(output, *args, **kwargs)
             replacement_stage = f"synthetic_{stage}"
+            replacement_measured = trace.should_measure(replacement_stage)
+            replacement_started = stage_marker() if replacement_measured else None
+            output = adapter(output, *args, **kwargs)
             trace.add(replacement_stage,count)
-            trace.put({"stage":replacement_stage,"phase":scene.phase()["name"],
-                       "start":replacement_started,"end":stage_marker(),"count":count})
+            if replacement_started is not None:
+                trace.put({"stage":replacement_stage,"phase":scene.phase()["name"],
+                           "start":replacement_started,"end":stage_marker(),"count":count})
         return output
 
     setattr(owner, method, call)
@@ -738,8 +823,13 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                     "process_cpu":process_cpu,"slow_resources_at_ns":int(slow_at*1e9),
                     "status_published_at_ns":status.get("published_at_monotonic_ns"),
                     "status_run_id":status.get("engine_run_id"),
-                    "streams":{slot:{key:stream.get(key) for key in ("processed","capture_health","stages","frame_index")}
-                               for slot,stream in status.get("streams",{}).items()},
+                    "streams":{
+                        slot:{key:stream.get(key) for key in (
+                            "processed", "capture_health", "stages", "frame_index",
+                            "recognition_progress",
+                        )}
+                        for slot,stream in status.get("streams",{}).items()
+                    },
                     "global_stages":status.get("health",{}).get("global_stages",{}),
                     "passage":status.get("passage",{}),"recorder":recorder,
                     "counters":trace.snapshot(),"status_sampler_cost_previous":previous_status_cost}
@@ -844,26 +934,10 @@ def run(config: Path, root: Path, definition: dict) -> dict:
         nonlocal client_exit_codes
         if client_exit_codes is not None:
             return client_exit_codes
-        # Stop HTTP viewers before the recorder. Keep engine IPC alive until
-        # both appliance clients have completed their normal shutdown.
-        for unit in reversed(client_units):
-            subprocess.run(
-                ["systemctl", "--user", "stop", unit],
-                check=False,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        for child in children:
-            try:
-                child.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                child.terminate()
-                try:
-                    child.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                    child.wait()
-        client_exit_codes = [child.returncode for child in children]
+        # Keep engine IPC alive until both appliance clients have completed
+        # their normal shutdown. The helper preserves the real systemd stop
+        # policy as a fallback instead of racing it against recorder draining.
+        client_exit_codes = stop_appliance_clients(children, client_units)
         return client_exit_codes
 
     class BenchmarkEngine(ProductionEngine):
@@ -921,7 +995,8 @@ def run(config: Path, root: Path, definition: dict) -> dict:
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
                    "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
-                       "stage tracing", "resource sampling", "loopback viewer clients"],
+                       "sampled stage tracing", "resource sampling", "loopback viewer clients"],
+        "measurement_method": trace.measurement_method(),
         "run_id":engine.run_id,"viewer_delivery_trace":True,"client_failure_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
     # Hash actual source bytes and selected artifacts once, before timing.

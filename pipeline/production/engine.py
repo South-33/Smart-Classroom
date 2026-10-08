@@ -1757,6 +1757,9 @@ class ProductionEngine:
                     snapshot.payload()
                     for snapshot in stream.latest_snapshots
                 ],
+                "recognition_progress": stream.recognition.progress_snapshot(
+                    now_ms=now * 1_000.0,
+                ),
                 "anti_spoof_auxiliary_detections": [
                     {
                         "bbox": [int(value) for value in auxiliary.bbox],

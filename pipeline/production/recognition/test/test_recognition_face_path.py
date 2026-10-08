@@ -206,6 +206,58 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     assert source.detect_calls == 0
 
 
+def test_face_queue_keeps_best_crop_replacement_and_eviction_policy() -> None:
+    target: dict[int, object] = {}
+    first = SimpleNamespace(score=0.4)
+    better = SimpleNamespace(score=0.8)
+    assert RecognitionPipeline._store_best_face(target, 7, first) == ("added", None)
+    assert RecognitionPipeline._store_best_face(target, 7, better) == ("existing", None)
+    assert target[7] is better
+
+    for track_id in range(8, 15):
+        RecognitionPipeline._store_best_face(
+            target, track_id, SimpleNamespace(score=0.5)
+        )
+    weakest = target[8]
+    strongest = SimpleNamespace(score=0.9)
+    status, evicted = RecognitionPipeline._store_best_face(target, 15, strongest)
+
+    assert status == "added"
+    assert evicted is weakest
+    assert target[15] is strongest
+
+
+def test_progress_reports_eligible_track_waiting_for_queue_admission() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+    )
+    state = pipeline._state_for(_track())
+    state.first_seen_frame_index = 1
+    state.first_seen_timestamp_ms = 33.0
+    state.first_eligible_frame_index = 2
+    state.first_eligible_timestamp_ms = 66.0
+
+    progress = pipeline.progress_snapshot(now_ms=266.0)
+
+    assert progress["unknown_tracks"] == 1
+    assert progress["oldest_unadmitted_age_ms"] == 200.0
+    assert progress["oldest_queue_age_ms"] is None
+
+
+def test_progress_queue_age_starts_when_face_enters_queue() -> None:
+    pipeline = _anti_spoof_pipeline()
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    pending = pipeline._pending_faces[7]
+    pending.queue_entered_at_ms = 1_000.0
+
+    progress = pipeline.progress_snapshot(now_ms=1_250.0)
+
+    assert progress["oldest_queue_age_ms"] == 250.0
+    assert progress["tracks"][0]["face_work_age_ms"] == 250.0
+
+
 def _anti_spoof_pipeline() -> RecognitionPipeline:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
@@ -310,6 +362,21 @@ def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
     snapshot = pipeline.resolve(good, [])[0]
     assert snapshot.face_rejection_reason is None
     assert snapshot.face_work_status == "waiting_pad"
+    progress = pipeline.progress_snapshot(now_ms=66.0)
+    assert progress["tracks"] == [{
+        "track_id": 7,
+        "is_known": False,
+        "face_work_status": "waiting_pad",
+        "first_seen_frame_index": 1,
+        "first_eligible_frame_index": 2,
+        "first_admitted_frame_index": 2,
+        "face_work_frame_index": 2,
+        "face_work_age_ms": 0.0,
+        "pad_frame_index": None,
+        "match_frame_index": None,
+        "admission_rejections": 0,
+        "queue_evictions": 0,
+    }]
     candidate = pipeline.pop_pending_anti_spoof_candidate()
     assert candidate is not None
     pipeline.resolve_anti_spoof(candidate, AntiSpoofResult(live_score=.99, spoof_score=.005, predicted_class=1))
@@ -350,6 +417,10 @@ def test_late_saved_face_records_evidence_without_owning_an_expired_track() -> N
     assert candidate.evidence.locked_label == "Known"
     assert 7 not in pipeline.states
     assert pipeline.hard_identity("Known") is None
+    retired = pipeline.progress_snapshot(now_ms=66.0)["recent_retirements"][-1]
+    assert retired["track_id"] == 7
+    assert retired["match_frame_index"] == 1
+    assert retired["confirmed"] is True
 
     pipeline.prepare(
         frame, [replace(_track(), track_id=8)], frame_index=3, timestamp_ms=99.0,
@@ -649,6 +720,10 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     assert recovered.labels[7] == "Known"
     pipeline.prepare(frame, [], frame_index=4, timestamp_ms=132.0, face_attempt_budget=0)
     assert 7 not in pipeline.states
+    retired = pipeline.progress_snapshot(now_ms=132.0)["recent_retirements"][-1]
+    assert retired["track_id"] == 7
+    assert retired["confirmed"] is True
+    assert retired["first_seen_frame_index"] == 1
     reused = pipeline.prepare(
         frame, [_track()], frame_index=5, timestamp_ms=165.0, face_attempt_budget=0,
     )

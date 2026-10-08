@@ -188,6 +188,37 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     }
 
 
+def test_paired_recorder_sends_eof_to_both_encoders_before_waiting(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=2)
+    shutdown_order: list[str] = []
+
+    class OrderedWriter:
+        def __init__(self, slot: str) -> None:
+            self.slot = slot
+
+        def write(self, _frame: np.ndarray) -> None:
+            pass
+
+        def close_input(self) -> None:
+            shutdown_order.append(f"close:{self.slot}")
+
+        def release(self) -> None:
+            shutdown_order.append(f"release:{self.slot}")
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return OrderedWriter(item.slot_id), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    recorder.start()
+    assert recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+
+    recorder.stop()
+
+    assert shutdown_order == ["close:A", "close:B", "release:A", "release:B"]
+
+
 def test_review_summary_keeps_first_passage_time_while_identity_updates() -> None:
     summary = RecordingReviewSummary(4.0)
     first = {

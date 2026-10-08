@@ -103,6 +103,21 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 written_at.append(int(anchor)+int(row["recorded_monotonic_offset_ms"]*1e6))
         dropped_pairs += manifest.get("dropped_pairs",0)
     written_at.sort()
+    retirement_phase: dict[tuple[str, int, int | None, float | None], str] = {}
+    for status_row in status_samples:
+        for slot, stream in status_row.get("streams", {}).items():
+            progress = stream.get("recognition_progress") or {}
+            for retired in progress.get("recent_retirements") or ():
+                track_id = retired.get("track_id")
+                if not isinstance(track_id, int):
+                    continue
+                key = (
+                    slot,
+                    track_id,
+                    retired.get("first_seen_frame_index"),
+                    retired.get("retired_at_ms"),
+                )
+                retirement_phase.setdefault(key, status_row["phase"])
     for index, definition in enumerate(scenario["phases"]):
         name = definition["name"]
         phase = by_phase[name]
@@ -122,10 +137,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             duration = (phase_end-phase_start)/1e9
         pairs = [at for at in written_at if phase_start <= at < phase_end]
         timing = {}
+        measurement_method = result.get("measurement_method") or {}
+        fully_traced = set(measurement_method.get("fully_traced_stages") or ())
+        sampled_trace = measurement_method.get("stage_trace") == "sampled"
         for stage, stage_events in stages[name].items():
             if stage in ("preview_delivery", "client_failure"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
             timing[stage] = {"calls":len(stage_events),"items":sum(event["count"] for event in stage_events),
+                "intervals_sampled": bool(sampled_trace and stage not in fully_traced),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
@@ -173,6 +192,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         if definition["faces"]:
             checks.update({stage:bool(timing.get(stage,{}).get("items")) for stage in ("face_id","pad")})
         crop_events = stages[name].get("face_crop", [])
+        crop_intervals_sampled = bool(
+            sampled_trace and "face_crop" not in fully_traced
+        )
         known_crop_results = bool(crop_events) and all("usable_crop" in row for row in crop_events)
         usable_crops = (
             sum(bool(row["usable_crop"]) for row in crop_events)
@@ -180,6 +202,125 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         )
         pad_items = timing.get("pad", {}).get("items", 0)
         identity_items = timing.get("face_id", {}).get("items", 0)
+        recognition_tracks: dict[tuple[str, int, int | None], dict] = {}
+        retired_tracks: dict[tuple[str, int, int | None], dict] = {}
+        queue_ages: list[float] = []
+        unadmitted_ages: list[float] = []
+        for status_row in status_samples:
+            if status_row["phase"] != name:
+                continue
+            for slot, stream in status_row.get("streams", {}).items():
+                progress = stream.get("recognition_progress") or {}
+                age = progress.get("oldest_queue_age_ms")
+                if isinstance(age, (int, float)):
+                    queue_ages.append(float(age))
+                age = progress.get("oldest_unadmitted_age_ms")
+                if isinstance(age, (int, float)):
+                    unadmitted_ages.append(float(age))
+                for track in progress.get("tracks") or ():
+                    track_id = track.get("track_id")
+                    if not isinstance(track_id, int):
+                        continue
+                    key = (slot, track_id, track.get("first_seen_frame_index"))
+                    saved = recognition_tracks.setdefault(key, {})
+                    for field in (
+                        "first_seen_frame_index", "first_eligible_frame_index",
+                        "first_admitted_frame_index", "pad_frame_index",
+                        "match_frame_index",
+                    ):
+                        if saved.get(field) is None and track.get(field) is not None:
+                            saved[field] = track[field]
+                    saved["is_known"] = bool(saved.get("is_known") or track.get("is_known"))
+                    saved["admission_rejections"] = max(
+                        int(saved.get("admission_rejections") or 0),
+                        int(track.get("admission_rejections") or 0),
+                    )
+                    saved["queue_evictions"] = max(
+                        int(saved.get("queue_evictions") or 0),
+                        int(track.get("queue_evictions") or 0),
+                    )
+                    work_age = track.get("face_work_age_ms")
+                    if isinstance(work_age, (int, float)):
+                        saved["max_face_work_age_ms"] = max(
+                            float(saved.get("max_face_work_age_ms") or 0.0),
+                            float(work_age),
+                        )
+                for retired in progress.get("recent_retirements") or ():
+                    track_id = retired.get("track_id")
+                    if not isinstance(track_id, int):
+                        continue
+                    retirement_key = (
+                        slot,
+                        track_id,
+                        retired.get("first_seen_frame_index"),
+                        retired.get("retired_at_ms"),
+                    )
+                    if retirement_phase.get(retirement_key) == name:
+                        retired_tracks[
+                            (slot, track_id, retired.get("first_seen_frame_index"))
+                        ] = retired
+        for key, retired in retired_tracks.items():
+            saved = recognition_tracks.setdefault(key, {})
+            for field in (
+                "first_seen_frame_index", "first_eligible_frame_index",
+                "first_admitted_frame_index", "pad_frame_index", "match_frame_index",
+            ):
+                if saved.get(field) is None and retired.get(field) is not None:
+                    saved[field] = retired[field]
+            saved["is_known"] = bool(saved.get("is_known") or retired.get("confirmed"))
+            saved["admission_rejections"] = max(
+                int(saved.get("admission_rejections") or 0),
+                int(retired.get("admission_rejections") or 0),
+            )
+            saved["queue_evictions"] = max(
+                int(saved.get("queue_evictions") or 0),
+                int(retired.get("queue_evictions") or 0),
+            )
+        eligible = [track for track in recognition_tracks.values()
+                    if track.get("first_eligible_frame_index") is not None]
+        admitted = [track for track in recognition_tracks.values()
+                    if track.get("first_admitted_frame_index") is not None]
+        recognition_progress = {
+            "tracks_observed": len(recognition_tracks),
+            "eligible_tracks": len(eligible),
+            "admitted_tracks": len(admitted),
+            "eligible_without_admission": sum(
+                track.get("first_admitted_frame_index") is None for track in eligible
+            ),
+            "pad_completed_tracks": sum(
+                track.get("pad_frame_index") is not None for track in recognition_tracks.values()
+            ),
+            "identity_completed_tracks": sum(
+                track.get("match_frame_index") is not None for track in recognition_tracks.values()
+            ),
+            "confirmed_tracks": sum(
+                bool(track.get("is_known")) for track in recognition_tracks.values()
+            ),
+            "tracks_with_admission_rejection": sum(
+                int(track.get("admission_rejections") or 0) > 0
+                for track in recognition_tracks.values()
+            ),
+            "tracks_evicted_from_queue": sum(
+                int(track.get("queue_evictions") or 0) > 0
+                for track in recognition_tracks.values()
+            ),
+            "oldest_queue_age_ms": stats(queue_ages),
+            "oldest_unadmitted_age_ms": stats(unadmitted_ages),
+            "max_track_work_age_ms": stats(
+                track.get("max_face_work_age_ms")
+                for track in recognition_tracks.values()
+            ),
+            "recent_retirements_observed": len(retired_tracks),
+            "retirements_with_pending_work": sum(
+                bool(track.get("pending_pad") or track.get("pending_id"))
+                for track in retired_tracks.values()
+            ),
+            "limits": (
+                "This measures queue lifecycle and service, not identity accuracy. "
+                "Milestone frame indexes are track-lifetime values for tracks observed "
+                "during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+            ),
+        }
         # A usable crop is an identification *opportunity*, not a mandatory
         # embedding. Locked tracks need no further face-ID calls; unidentified
         # tracks can have several opportunities before a queued batch runs.
@@ -194,13 +335,16 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 missing.append(f"{name}: {key} did not complete")
         phases[name] = {"requested":definition,"coverage":checks,
             "face_work": {
-                "usable_crop_attempts":usable_crops,
-                "total_crop_attempts":len(crop_events),
+                "usable_crop_attempts":None if crop_intervals_sampled else usable_crops,
+                "total_crop_attempts":None if crop_intervals_sampled else len(crop_events),
+                "crop_interval_samples":len(crop_events) if crop_intervals_sampled else None,
+                "usable_crop_samples":usable_crops if crop_intervals_sampled else None,
                 "pad_items":pad_items,
                 "face_id_items":identity_items,
                 "models_active":bool(not definition["faces"] or (pad_items and identity_items)),
-                "limits":"PAD/face-ID apply to unknown tracks until lock, not every face crop. Counts cannot prove per-track acquisition progress or identity retention.",
+                "limits":"PAD/face-ID apply to unknown tracks until lock, not every face crop. Sampled crop intervals are diagnostics, not total crop counts. Aggregate model counts alone do not prove per-track acquisition progress or identity retention.",
             },
+            "recognition_progress": recognition_progress,
             "preview":preview,
             "client_failures":client_failures,
             "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in phase),
@@ -234,6 +378,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         if not counts.get(stage):
             missing.append(f"{stage}: no executed work")
     recorder = result.get("recorder") or {}
+    if dropped_pairs:
+        missing.append(f"Recording: {dropped_pairs} dropped pair(s)")
     if not any((video.parent/"camera_b.mp4").is_file() and video.stat().st_size and
                (video.parent/"camera_b.mp4").stat().st_size for video in (root/"recordings").glob("*/camera_a.mp4")):
         missing.append("Recording: no saved camera pair")
@@ -259,7 +405,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "loaded_30fps_met":loaded_fps_met,
         "compute_target_met":not missing and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
-        "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
+        "added_costs":result["added_costs"], "measurement_method":result.get("measurement_method"),
+        "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
         "resolved_settings":result.get("resolved_settings"),
         "viewer_delivery_trace":bool(result.get("viewer_delivery_trace")),
@@ -314,7 +461,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-spac
 <p id="rangeLabel"></p><h2>Device samples</h2><canvas id="load"></canvas>
 <p>Blue: total CPU utilization. Orange: device GPU utilization. Green: memory used. <b>Dots are actual readings</b>, not per-stage ownership. At 1 ms zoom, there may be no resource reading in view; this is expected.</p>
 <h2>Stage calls</h2><canvas id="stages"></canvas><p id="point"></p>
-<p>Each bar is a measured call wall interval. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage.</p>
+<p>Each bar is a measured call wall interval. High-frequency CPU/plumbing stages are sampled; detector, pose, PAD and face-ID calls are fully traced. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage.</p>
 <p><b>Reported FPS includes benchmark cost.</b> Image generation, controlled outputs, tracing, sampling and on-device viewer clients share compute with production. The moving random texture also changes encoding load. These stress results are not a direct prediction for a real room. Scene counts are per camera. See scene_input, synthetic_* and sampler timings below; they do not capture every measurement cost. Do not subtract their CPU time from frame time to calculate a claimed live FPS.</p>
 <details><summary>Phase results, sampler cost and executed work</summary><pre>SUMMARY</pre></details>
 <script>
@@ -387,7 +534,7 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         }
         reasons.append("Resource sampling methods differ; do not attribute throughput changes to production code")
     settings_field = "resolved_settings" if left.get("resolved_settings") and right.get("resolved_settings") else "settings"
-    for field in (settings_field,"recording_policy","service_settings","software","semantic_replacements","omitted","added_costs","viewer_delivery_trace"):
+    for field in (settings_field,"recording_policy","service_settings","software","semantic_replacements","omitted","added_costs","measurement_method","viewer_delivery_trace"):
         if left.get(field) != right.get(field):
             changes[field] = {"reference":left.get(field),"candidate":right.get(field)}
     for label, summary in (("Reference",left),("Candidate",right)):
@@ -408,7 +555,7 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
                     for path in sorted(before.keys() | after.keys())
                     if path not in before or path not in after or before[path] != after[path]
                 ]
-    if left["scope"] != right["scope"] or any(field in changes for field in ("semantic_replacements","omitted","added_costs")):
+    if left["scope"] != right["scope"] or any(field in changes for field in ("semantic_replacements","omitted","added_costs","measurement_method")):
         reasons.append("Measurement scope differs")
     differences = {}
     for name in left["phases"].keys() & right["phases"].keys():
