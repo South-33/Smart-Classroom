@@ -251,7 +251,34 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     summary,_,_ = summarize(first)
     assert not summary["coverage_complete"]
     assert any("enrollment" in item for item in summary["missing_work"])
+    assert not summary["no_skip_face_work_verified"]
     assert not compare_runs(first,second)["comparable"]
+
+
+def test_face_model_activity_does_not_prove_every_frame_recognition(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    result["settings"] = {"face": {"locked_face_recheck_interval": 180}}
+    (root / "result.json").write_text(json.dumps(result))
+    start = {"wall_ns":100, "thread_cpu_ns":100}
+    end = {"wall_ns":400, "thread_cpu_ns":300}
+    (root / "stages.jsonl").write_text("\n".join(json.dumps({
+        "stage":stage,"phase":"normal","count":amount,
+        "start":start,"end":end,
+        **({"usable_crop":usable} if usable is not None else {}),
+    }) for stage,amount,usable in (
+        ("face_crop",1,True),("face_crop",1,False),
+        ("pad",1,None),("face_id",1,None),
+    )))
+    summary, _, _ = summarize(root)
+    face = summary["phases"]["normal"]["face_fidelity"]
+    assert face["total_crop_attempts"] == 2
+    assert face["usable_crop_attempts"] == 1
+    assert face["pad_items"] == face["face_id_items"] == 1
+    assert face["locked_recheck_interval"] == 180
+    assert face["minimum_model_volume_met"] is False
+    assert face["every_usable_crop_verified"] is False
+    assert summary["no_skip_face_work_verified"] is False
 
 
 def test_report_rejects_camera_stall_and_another_engine(tmp_path):

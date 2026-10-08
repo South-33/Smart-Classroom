@@ -404,6 +404,12 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
         trace.add(stage, count)
         event = {"stage": stage, "phase": scene.phase()["name"], "start": start, "end": stage_marker(), "count": count}
+        if stage == "face_crop":
+            # A crop call is only an attempt. Count accepted source faces
+            # separately from the PAD and face-ID model items that ran.
+            event["usable_crop"] = bool(
+                isinstance(output, tuple) and output and output[0] is not None
+            )
         if stage == "enrollment_capacity":
             scheduler = owner.scheduler
             elapsed = time.monotonic()-scheduler._last_dispatch_at if scheduler._last_dispatch_at is not None else 0

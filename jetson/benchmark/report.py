@@ -167,6 +167,29 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             checks["pose"] = bool(timing.get("pose",{}).get("items"))
         if definition["faces"]:
             checks.update({stage:bool(timing.get(stage,{}).get("items")) for stage in ("face_id","pad")})
+        crop_events = stages[name].get("face_crop", [])
+        known_crop_results = bool(crop_events) and all("usable_crop" in row for row in crop_events)
+        usable_crops = (
+            sum(bool(row["usable_crop"]) for row in crop_events)
+            if known_crop_results else None
+        )
+        pad_items = timing.get("pad", {}).get("items", 0)
+        identity_items = timing.get("face_id", {}).get("items", 0)
+        locked_recheck = (
+            result.get("settings", {}).get("face", {}).get("locked_face_recheck_interval")
+        )
+        # Diagnostic, not a replacement for full-workload coverage. In
+        # particular, unknown matches and pending latest-crop replacements
+        # must not be described as one PAD/ID check per usable source crop.
+        face_volume_sufficient = bool(
+            not definition["faces"] or (
+                locked_recheck == 1
+                and usable_crops is not None
+                and usable_crops > 0
+                and pad_items >= usable_crops
+                and identity_items >= usable_crops
+            )
+        )
         if definition["enrollment_images"]:
             checks["enrollment"] = any(
                 event["count"] == event.get("requested",definition["enrollment_images"])
@@ -176,6 +199,16 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if not value:
                 missing.append(f"{name}: {key} did not complete")
         phases[name] = {"requested":definition,"coverage":checks,
+            "face_fidelity": {
+                "usable_crop_attempts":usable_crops,
+                "total_crop_attempts":len(crop_events),
+                "pad_items":pad_items,
+                "face_id_items":identity_items,
+                "locked_recheck_interval":locked_recheck,
+                "minimum_model_volume_met":face_volume_sufficient,
+                "every_usable_crop_verified":False,
+                "limits":"per-source crop-to-PAD-to-identity provenance is not recorded; phase totals cannot prove same-frame checks, and accepted crops may be suppressed or superseded",
+            },
             "preview":preview,
             "client_failures":client_failures,
             "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in phase),
@@ -222,6 +255,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     summary = {"run":str(root.resolve()),"scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
         "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
         "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
+        "no_skip_face_work_verified":all(
+            phase["face_fidelity"]["every_usable_crop_verified"]
+            for phase in phases.values()
+            if phase["requested"]["faces"]
+        ),
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
