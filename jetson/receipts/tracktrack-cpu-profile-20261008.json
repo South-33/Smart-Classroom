@@ -1,0 +1,223 @@
+{
+  "scope": "One production TrackTrack, 30 moving boxes, 180 steps; isolated caller CPU",
+  "limits": "Pilot remains live. Profiler call totals include profiling overhead and overlap; do not sum cumulative times or claim whole-device FPS.",
+  "config_sha256": "8f701aad87588d407fc20d48a695fe772c4dd5c5f8f05b127d88423c1b65cd82",
+  "unprofiled_mean_cpu_ms": 10.222614964705883,
+  "unprofiled_median_cpu_ms": 10.214688,
+  "profile_calls": [
+    {
+      "file": "track_tracker.py",
+      "line": 454,
+      "function": "update",
+      "calls": 180,
+      "self_cpu_ms": 68.31860200000001,
+      "cumulative_cpu_ms": 3911.0626880000004
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 303,
+      "function": "update",
+      "calls": 5370,
+      "self_cpu_ms": 560.100402,
+      "cumulative_cpu_ms": 2523.3893700000003
+    },
+    {
+      "file": "kalman_filter.py",
+      "line": 461,
+      "function": "update",
+      "calls": 5370,
+      "self_cpu_ms": 24.346325,
+      "cumulative_cpu_ms": 1094.615319
+    },
+    {
+      "file": "kalman_filter.py",
+      "line": 201,
+      "function": "update",
+      "calls": 5370,
+      "self_cpu_ms": 179.67051,
+      "cumulative_cpu_ms": 1070.268994
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 425,
+      "function": "_cost_matrix",
+      "calls": 182,
+      "self_cpu_ms": 16.590654,
+      "cumulative_cpu_ms": 600.3305600000001
+    },
+    {
+      "file": "shape_base.py",
+      "line": 372,
+      "function": "stack",
+      "calls": 16647,
+      "self_cpu_ms": 277.873354,
+      "cumulative_cpu_ms": 557.462885
+    },
+    {
+      "file": "byte_tracker.py",
+      "line": 172,
+      "function": "xyxy",
+      "calls": 45586,
+      "self_cpu_ms": 201.070319,
+      "cumulative_cpu_ms": 475.71258600000004
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 44,
+      "function": "_angle_distance",
+      "calls": 179,
+      "self_cpu_ms": 31.035525,
+      "cumulative_cpu_ms": 382.04669100000007
+    },
+    {
+      "file": "linalg.py",
+      "line": 329,
+      "function": "solve",
+      "calls": 5370,
+      "self_cpu_ms": 144.701526,
+      "cumulative_cpu_ms": 380.358599
+    },
+    {
+      "file": "kalman_filter.py",
+      "line": 388,
+      "function": "project",
+      "calls": 5370,
+      "self_cpu_ms": 182.114458,
+      "cumulative_cpu_ms": 301.283064
+    },
+    {
+      "file": "bot_sort.py",
+      "line": 98,
+      "function": "tlwh",
+      "calls": 50956,
+      "self_cpu_ms": 207.15734700000002,
+      "cumulative_cpu_ms": 300.555829
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 497,
+      "function": "<listcomp>",
+      "calls": 180,
+      "self_cpu_ms": 12.996688,
+      "cumulative_cpu_ms": 296.040004
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 478,
+      "function": "_new_track",
+      "calls": 5400,
+      "self_cpu_ms": 14.746529,
+      "cumulative_cpu_ms": 283.04331600000006
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 241,
+      "function": "__init__",
+      "calls": 5400,
+      "self_cpu_ms": 30.986337000000002,
+      "cumulative_cpu_ms": 268.29678700000005
+    },
+    {
+      "file": "bot_sort.py",
+      "line": 53,
+      "function": "__init__",
+      "calls": 5400,
+      "self_cpu_ms": 15.372453000000002,
+      "cumulative_cpu_ms": 227.690787
+    },
+    {
+      "file": "byte_tracker.py",
+      "line": 55,
+      "function": "__init__",
+      "calls": 5400,
+      "self_cpu_ms": 52.37322,
+      "cumulative_cpu_ms": 212.31833400000002
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 30,
+      "function": "_hmiou_distance",
+      "calls": 182,
+      "self_cpu_ms": 14.001753,
+      "cumulative_cpu_ms": 180.110433
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<method 'copy' of 'numpy.ndarray' objects>",
+      "calls": 91264,
+      "self_cpu_ms": 171.518716,
+      "cumulative_cpu_ms": 171.518716
+    },
+    {
+      "file": "linalg.py",
+      "line": 2643,
+      "function": "multi_dot",
+      "calls": 5370,
+      "self_cpu_ms": 49.766265000000004,
+      "cumulative_cpu_ms": 167.203943
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 264,
+      "function": "get_history_box",
+      "calls": 29356,
+      "self_cpu_ms": 85.774557,
+      "cumulative_cpu_ms": 141.54934
+    },
+    {
+      "file": "shape_base.py",
+      "line": 443,
+      "function": "<listcomp>",
+      "calls": 16647,
+      "self_cpu_ms": 82.088646,
+      "cumulative_cpu_ms": 138.18776200000002
+    },
+    {
+      "file": "ops.py",
+      "line": 338,
+      "function": "xywh2ltwh",
+      "calls": 5400,
+      "self_cpu_ms": 88.43131300000002,
+      "cumulative_cpu_ms": 126.367803
+    },
+    {
+      "file": "linalg.py",
+      "line": 159,
+      "function": "_commonType",
+      "calls": 5370,
+      "self_cpu_ms": 48.52925700000001,
+      "cumulative_cpu_ms": 119.367574
+    },
+    {
+      "file": "stracks.py",
+      "line": 18,
+      "function": "merge_track_pools",
+      "calls": 180,
+      "self_cpu_ms": 4.7260230000000005,
+      "cumulative_cpu_ms": 117.040158
+    },
+    {
+      "file": "track_tracker.py",
+      "line": 53,
+      "function": "<listcomp>",
+      "calls": 179,
+      "self_cpu_ms": 17.047076,
+      "cumulative_cpu_ms": 114.25331100000001
+    }
+  ],
+  "method": {
+    "package": "Ultralytics 8.4.173",
+    "tracker": "TRACKTRACK with production tracktrack.yaml",
+    "steps": 180,
+    "unprofiled_warmup_steps": 10,
+    "people": 30,
+    "input_shape": [
+      384,
+      640
+    ],
+    "input": "First 30 row-major boxes in a 4 by 8 grid: x1=8+80*column, y1=5+80*row, x2=66+80*column, y2=140+80*row; score .95, class 0. Move both x edges by 3*sin(step/30*.8+person_index). float32 Boxes. img=None.",
+    "timing": "thread_time_ns per update; separate fresh tracker profiled with cProfile(timer=thread_time).",
+    "decision": "Profile points to per-track update/Kalman and repeated box-array work. No runtime change accepted from this profile."
+  }
+}

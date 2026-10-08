@@ -183,8 +183,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         # A usable crop is an identification *opportunity*, not a mandatory
         # embedding. Locked tracks need no further face-ID calls; unidentified
         # tracks can have several opportunities before a queued batch runs.
-        # We need track-scoped progress/lifecycle proof, not crop-count parity.
-        locked_recheck = result.get("settings", {}).get("face", {}).get("locked_face_recheck_interval")
+        # These are compute counts, not evidence of correct identities.
         if definition["enrollment_images"]:
             checks["enrollment"] = any(
                 event["count"] == event.get("requested",definition["enrollment_images"])
@@ -194,14 +193,12 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if not value:
                 missing.append(f"{name}: {key} did not complete")
         phases[name] = {"requested":definition,"coverage":checks,
-            "face_fidelity": {
+            "face_work": {
                 "usable_crop_attempts":usable_crops,
                 "total_crop_attempts":len(crop_events),
                 "pad_items":pad_items,
                 "face_id_items":identity_items,
-                "locked_recheck_interval":locked_recheck,
                 "models_active":bool(not definition["faces"] or (pad_items and identity_items)),
-                "identity_progress_by_track_verified":False,
                 "limits":"PAD/face-ID apply to unknown tracks until lock, not every face crop. Counts cannot prove per-track acquisition progress or identity retention.",
             },
             "preview":preview,
@@ -249,11 +246,6 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     restored = json.loads((root/"services.json").read_text()).get("restored")
     if not restored:
         missing.append("Pilot service restoration is unconfirmed")
-    acquisition_verified = bool(any(p["requested"]["faces"] for p in phases.values())) and all(
-        phase["face_fidelity"]["identity_progress_by_track_verified"]
-        for phase in phases.values()
-        if phase["requested"]["faces"]
-    )
     loaded_fps_met = all(
         phase_name in phases and all(
             (phases[phase_name]["processed_fps"][slot]["mean"] or 0) >= 30.0
@@ -261,12 +253,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         )
         for phase_name in ("normal", "busy", "overload")
     )
-    summary = {"run":str(root.resolve()),"scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
+    summary = {"run":str(root.resolve()),"purpose":"compute","scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
         "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
         "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
-        "face_acquisition_verified":acquisition_verified,
         "loaded_30fps_met":loaded_fps_met,
-        "acceptance_complete":not missing and acquisition_verified and loaded_fps_met,
+        "compute_target_met":not missing and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
@@ -302,7 +293,7 @@ def report_run(root: Path) -> dict:
               "thread_cpu_ms":round((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6,3),
               "count":event.get("count",1)}
              for event in events]
-    body = r"""<!doctype html><meta charset="utf-8"><title>Jetson benchmark timeline</title>
+    body = r"""<!doctype html><meta charset="utf-8"><title>Compute benchmark</title>
 <style>
 body{font:15px system-ui;margin:24px;background:#111820;color:#e4eaf0;max-width:1500px}
 canvas{display:block;width:100%;background:#1b2733}#load{height:180px}#stages{min-height:60px}
@@ -311,7 +302,8 @@ input,select{font:inherit;background:#1b2733;color:#e4eaf0;border:1px solid #668
 input[type=range]{width:min(46vw,420px)}input[type=number]{width:115px}h1{font-size:24px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-space:pre-wrap}
 </style>
-<h1>Jetson benchmark timeline</h1>
+<h1>Compute benchmark</h1>
+<p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the planned video benchmark for real results.</p>
 <p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>
 <div class="controls">
 <label>Window <select id="window"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="5" selected>5 s</option><option value="30">30 s</option><option value="0">Full run</option></select></label>

@@ -156,6 +156,8 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const inlineAda = metric(status, "inline_adaface_ms");
   const deferredAda = metric(status, "deferred_adaface_ms");
   const deferredMatch = metric(status, "deferred_matching_ms");
+  const antiSpoof = metric(status, "anti_spoof_ms");
+  const enrollmentWork = metric(status, "enrollment_ms");
   const passageSubmit = metric(status, "passage_ms");
 
   const prepA = captureMetric(status, "A", "detector_prepare_ms");
@@ -261,37 +263,38 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
     <div className="page health-page compact-page">
       <section className="health-section">
         <div className="compact-section-title">Pipeline</div>
+        <p className="health-timing-note">Times are means per call over 2 seconds. Stages can overlap. They are not separate GPU timers and must not be added.</p>
         <div className="pipeline-grid pipeline-primary-grid">
           <PipelineMetric
             label="Throughput"
             display={pairFps != null ? `${pairFps.toFixed(1)} FPS` : "--"}
-            subvalue="paired cameras"
+            subvalue="Processed FPS per camera"
             details={[
               { label: "Target", value: finiteNumber(health.target_pair_fps) == null ? "--" : `${finiteNumber(health.target_pair_fps)?.toFixed(1)} FPS` },
               { label: "Camera A processed", value: fpsA == null ? "--" : `${fpsA.toFixed(1)} FPS` },
               { label: "Camera B processed", value: fpsB == null ? "--" : `${fpsB.toFixed(1)} FPS` },
-              { label: "Camera A prep", value: fmtMetric(prepA) },
-              { label: "Camera B prep", value: fmtMetric(prepB) },
-              { label: "Camera A USB cadence", value: fmtMetric(readA) },
-              { label: "Camera B USB cadence", value: fmtMetric(readB) },
+              { label: "Camera A resize / pad", value: fmtMetric(prepA) },
+              { label: "Camera B resize / pad", value: fmtMetric(prepB) },
             ]}
           />
           <PipelineMetric
             label="Full cycle"
             value={cycle}
+            subvalue="Camera + face work + waits"
             warn={34}
             bad={40}
             details={[
               { label: "Fresh-pair wait", value: fmtMetric(wait) },
-              { label: "Hot path", value: fmtMetric(hot) },
+              { label: "Camera work", value: fmtMetric(hot) },
               { label: "Model wall", value: fmtMetric(modelWall) },
               { label: "Tracker + pose overlap", value: fmtMetric(modelOverlap) },
-              { label: "Other / residual", value: fmtMetric(residual) },
+              { label: "Other camera work", value: fmtMetric(residual) },
             ]}
           />
           <PipelineMetric
-            label="Hot path"
+            label="Camera work"
             value={hot}
+            subvalue="Excludes later face batches"
             warn={25}
             bad={33.3}
             details={[
@@ -299,36 +302,57 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Tracker + pose overlap", value: fmtMetric(modelOverlap) },
               { label: "Exposure", value: fmtMetric(exposure) },
               { label: "Recording handoff", value: fmtMetric(recording) },
-              { label: "Residual", value: fmtMetric(residual) },
+              { label: "Other camera work", value: fmtMetric(residual) },
             ]}
           />
+          <PipelineMetric label="Frame wait" value={wait} subvalue="Waiting for fresh camera frames" />
+        </div>
+      </section>
+
+      <section className="health-section">
+        <div className="compact-section-title">Camera processing</div>
+        <div className="pipeline-grid">
           <PipelineMetric
             label="YOLO"
             value={yolo}
+            subvalue="Model call for camera batch"
             warn={15}
             bad={25}
             details={[
               { label: "Batch", value: fmt(yoloBatch.current_2s, 0) },
-              { label: "Input prep", value: fmtMetric(yoloPre) },
-              { label: "Inference wall", value: fmtMetric(yoloInfer) },
-              { label: "Postprocess", value: fmtMetric(yoloPost) },
+              { label: "Tensor setup / upload", value: fmtMetric(yoloPre) },
+              { label: "Model execution / wait", value: fmtMetric(yoloInfer) },
+              { label: "Result copy / filtering", value: fmtMetric(yoloPost) },
+              { label: "Input", value: "Already resized and padded by camera workers" },
+              { label: "GPU conversion", value: "Queued setup can finish during model execution" },
             ]}
           />
           <PipelineMetric
             label="Pose"
             value={pose}
+            subvalue="Runs alongside CPU tracking"
             details={[
               { label: "Batch", value: fmt(poseBatch.current_2s, 0) },
-              { label: "Preprocess", value: fmtMetric(posePre) },
-              { label: "Inference wall", value: fmtMetric(poseInfer) },
-              { label: "Decode", value: fmtMetric(posePost) },
+              { label: "Tensor setup", value: fmtMetric(posePre) },
+              { label: "Model execution / wait", value: fmtMetric(poseInfer) },
+              { label: "Result copy / decode", value: fmtMetric(posePost) },
+              { label: "Input", value: "Reuses the YOLO camera tensor when possible" },
             ]}
           />
-          <PipelineMetric label="Tracking" value={tracking} warn={12} bad={18} />
+          <PipelineMetric label="Tracking" value={tracking} subvalue="CPU updates for camera batch" warn={12} bad={18} />
+          <PipelineMetric label="Face checks" value={recognitionPrepare} subvalue="Crop checks and queue preparation" />
+        </div>
+      </section>
+
+      <section className="health-section">
+        <div className="compact-section-title">Face batches and background work</div>
+        <div className="pipeline-grid">
           <PipelineMetric
-            label="Face ID (GPU)"
+            label="Face ID batch"
             value={deferredAda}
+            subvalue="Between camera batches"
             details={[
+              { label: "Timing", value: "Whole model call; CPU and GPU" },
               { label: "CPU preparation / resolution", value: fmtMetric(recognition) },
               { label: "Prepare", value: fmtMetric(recognitionPrepare) },
               { label: "Resolve", value: fmtMetric(recognitionResolve) },
@@ -337,11 +361,13 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
               { label: "Deferred match", value: fmtMetric(deferredMatch) },
             ]}
           />
+          <PipelineMetric label="Anti-spoof batch" value={antiSpoof} subvalue="Between camera batches" />
+          <PipelineMetric label="Enrollment work" value={enrollmentWork} subvalue="One bounded GPU queue unit" />
           <PipelineMetric
             label="Passage"
             value={passageCompute}
             display={passageEnabled ? undefined : "Off"}
-            subvalue={passageEnabled ? undefined : "disabled"}
+            subvalue={passageEnabled ? "Separate worker" : "disabled"}
             details={passageEnabled ? [
               { label: "Worker", value: text(passageWorker.state, "--") },
               {
@@ -425,7 +451,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         <div className="compact-section-title">Runtime</div>
         <div className="resource-grid">
           <Resource
-            label="Recorder"
+            label="Recording target"
             value={recorder.health_allowed === false ? "Blocked" : recorderFps == null ? "--" : `${recorderFps.toFixed(1)} FPS`}
             detail={insideLowLight ? `${recorderModeLabel} · Inside skipped: low light` : recorderModeLabel}
             state={recorder.health_allowed === false || Boolean(recorder.last_error) ? "bad" : writerDrops != null && writerDrops > 0 ? "warn" : ""}
@@ -481,11 +507,13 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
             ]}
           />
           <Resource
-            label="Live Preview"
+            label="Preview output"
             value={remote.active === false ? "Idle" : remoteFps == null ? "--" : `${remoteFps.toFixed(1)} FPS`}
-            detail={`${fmt(remote.target_fps, 1, " target")} / JPEG ${fmt(remote.jpeg_quality, 0)}`}
+            detail={`Encoded on device / JPEG ${fmt(remote.jpeg_quality, 0)}`}
             details={[
               { label: "Encoder", value: remote.active === true ? "streaming" : remote.active === false ? "idle" : "--" },
+              { label: "Target", value: fmt(remote.target_fps, 1, " FPS") },
+              { label: "Delivery", value: "Client/network delivery is measured separately" },
               { label: "Camera A output", value: remoteA == null ? "--" : `${remoteA.toFixed(1)} FPS` },
               { label: "Camera B output", value: remoteB == null ? "--" : `${remoteB.toFixed(1)} FPS` },
               { label: "Encode A p95", value: fmtMetric(remoteEncodeA, "p95_30s") },
@@ -512,16 +540,16 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
       <section className="health-section">
         <div className="compact-section-title">Cameras & Recognition</div>
         <div className="health-camera-grid">
-          <div className="camera-stat-card" title={`Prep ${fmtMetric(prepA)} / USB cadence ${fmtMetric(readA)}`}>
+          <div className="camera-stat-card" title={`CPU resize / pad per image ${fmtMetric(prepA)}; runs before YOLO. Camera read ${fmtMetric(readA)} includes sensor wait and decoding.`}>
             <span>A / Inside</span>
             <strong>{fpsA == null ? "--" : `${fpsA.toFixed(1)} FPS`}</strong>
-            <small>{cameraAState !== "healthy" && cameraAState !== "connected" && cameraAState !== "unknown" ? cameraAState : `prep ${fmtMetric(prepA)}`}</small>
+            <small>{cameraAState !== "healthy" && cameraAState !== "connected" && cameraAState !== "unknown" ? cameraAState : `Resize / pad ${fmtMetric(prepA)}`}</small>
           </div>
 
-          <div className="camera-stat-card" title={`Prep ${fmtMetric(prepB)} / USB cadence ${fmtMetric(readB)}`}>
+          <div className="camera-stat-card" title={`CPU resize / pad per image ${fmtMetric(prepB)}; runs before YOLO. Camera read ${fmtMetric(readB)} includes sensor wait and decoding.`}>
             <span>B / Outside</span>
             <strong>{fpsB == null ? "--" : `${fpsB.toFixed(1)} FPS`}</strong>
-            <small>{cameraBState !== "healthy" && cameraBState !== "connected" && cameraBState !== "unknown" ? cameraBState : `prep ${fmtMetric(prepB)}`}</small>
+            <small>{cameraBState !== "healthy" && cameraBState !== "connected" && cameraBState !== "unknown" ? cameraBState : `Resize / pad ${fmtMetric(prepB)}`}</small>
           </div>
 
           <div className="camera-stat-card">

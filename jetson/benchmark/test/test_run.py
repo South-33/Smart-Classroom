@@ -11,7 +11,7 @@ import pytest
 from jetson.benchmark import run as benchmark
 from jetson.benchmark.report import summarize, compare_runs, report_run, resource_rows
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
-from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
+from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
 
@@ -50,11 +50,45 @@ def test_synthetic_enrollment_reaches_real_crop(tmp_path):
             PoseFaceCalibration(),person_confidence=selected.app.model.person_confidence)
         frame = scene.frame(np.zeros((384,640,3),dtype=np.uint8),0)
         prepared = detector.prepare_detection_batch([frame])
-        boxes,points = scene.geometry(prepared[0].shape[:2],1,1)
+        scene.model_inputs.frames = prepared
+        scene.enrollment_frames.add(id(prepared[0]))
+        rows = np.zeros((1, 300, 57), dtype=np.float16)
+        scene.model_rows((None, rows))
         result = detector.finish_prepared_detection_batch([frame],prepared,
-            [PoseFrameDetections(boxes,np.array([.99]),points)])
+            [decode_end2end_pose_rows(rows[0])])
         assert result[0][0] is not None, result[0][1]
         assert result[0][0].aligned.shape == (112,112,3)
+    finally:
+        trace.close()
+
+
+@pytest.mark.parametrize("people,faces", [(30, 3), (30, 30), (0, 0)])
+def test_controlled_people_and_faces_pass_production_decoding(tmp_path, people, faces):
+    from pipeline.production.tracking.tracker import split_prepared_end2end_rows
+
+    trace = benchmark.Trace(tmp_path)
+    try:
+        definition = {"seed": 1, "warmup_seconds": 0, "phase_seconds": 30, "phases": [
+            {"name": "controlled", "seconds": 30, "people": people, "faces": faces}
+        ]}
+        scene = benchmark.Scene(definition, trace)
+        scene.started = benchmark.time.monotonic()
+        prepared = [np.zeros((384, 640, 3), dtype=np.uint8) for _ in range(3)]
+        scene.enrollment_frames.add(id(prepared[-1]))
+        scene.model_inputs.frames = prepared
+        for width in (6, 57):
+            rows = np.full((3, 300, width), 10, dtype=np.float16)
+            scene.model_rows((None, rows))
+            for index, output in enumerate(rows):
+                if width == 6:
+                    detected, auxiliary = split_prepared_end2end_rows(output, confidence=.25)
+                    assert len(detected) == people
+                    assert len(auxiliary) == 0
+                else:
+                    decoded = decode_end2end_pose_rows(output)
+                    assert len(decoded.boxes) == (1 if index == 2 else people)
+                    eligible = np.all(decoded.keypoints[:, :3, 2] > .5, axis=1)
+                    assert np.count_nonzero(eligible) == (1 if index == 2 else faces)
     finally:
         trace.close()
 
@@ -275,17 +309,14 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     summary,_,_ = summarize(first)
     assert not summary["coverage_complete"]
     assert any("enrollment" in item for item in summary["missing_work"])
-    assert not summary["face_acquisition_verified"]
+    assert summary["purpose"] == "compute"
     assert not summary["loaded_30fps_met"]
-    assert not summary["acceptance_complete"]
+    assert not summary["compute_target_met"]
     assert not compare_runs(first,second)["comparable"]
 
 
 def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
     root = empty_run(tmp_path / "run", "same")
-    result = json.loads((root / "result.json").read_text())
-    result["settings"] = {"face": {"locked_face_recheck_interval": 180}}
-    (root / "result.json").write_text(json.dumps(result))
     start = {"wall_ns":100, "thread_cpu_ns":100}
     end = {"wall_ns":400, "thread_cpu_ns":300}
     (root / "stages.jsonl").write_text("\n".join(json.dumps({
@@ -297,14 +328,11 @@ def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
         ("pad",1,None),("face_id",1,None),
     )))
     summary, _, _ = summarize(root)
-    face = summary["phases"]["normal"]["face_fidelity"]
+    face = summary["phases"]["normal"]["face_work"]
     assert face["total_crop_attempts"] == 2
     assert face["usable_crop_attempts"] == 1
     assert face["pad_items"] == face["face_id_items"] == 1
-    assert face["locked_recheck_interval"] == 180
     assert face["models_active"] is True
-    assert face["identity_progress_by_track_verified"] is False
-    assert summary["face_acquisition_verified"] is False
 
 
 def test_report_rejects_camera_stall_and_another_engine(tmp_path):

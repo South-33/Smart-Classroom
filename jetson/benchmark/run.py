@@ -336,6 +336,7 @@ class Scene:
         self.definition, self.trace = definition, trace
         self.started: float | None = None
         self.textures: dict[tuple[int, ...], np.ndarray] = {}
+        self.model_inputs = threading.local()
         self.rng = np.random.default_rng(definition["seed"])
         self.lock = threading.Lock()
         self.enrollment_frames: set[int] = set()
@@ -397,6 +398,29 @@ class Scene:
             points.append(body)
         return np.asarray(boxes, dtype=np.float32).reshape(-1,4), np.asarray(points,dtype=np.float32).reshape(-1,17,3)
 
+    def model_rows(self, output, *_args):
+        """Seed copied model rows before production filters and decodes them."""
+        buffer, batches = output
+        frames = self.model_inputs.frames
+        phase = self.phase()
+        for rows, frame in zip(batches, frames, strict=True):
+            pose = rows.shape[1] != 6
+            if rows.shape[1] not in (6, 57):
+                raise ValueError(f"Unsupported synthetic model row width: {rows.shape[1]}")
+            with self.lock:
+                enrollment = pose and id(frame) in self.enrollment_frames
+            count = 1 if enrollment else phase["people"]
+            faces = 1 if enrollment else phase["faces"]
+            if count > len(rows):
+                raise ValueError(f"Scene needs {count} people; model output holds {len(rows)}")
+            boxes, points = self.geometry(frame.shape[:2], count, faces)
+            rows.fill(0)
+            rows[:count, :4] = boxes
+            rows[:count, 4] = .99 if pose else .95
+            if pose:
+                rows[:count, 6:] = points.reshape(count, 51)
+        return buffer, batches
+
 
 def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None) -> None:
     original = getattr(owner, method)
@@ -404,7 +428,15 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
     @functools.wraps(original)
     def call(*args, **kwargs):
         start = stage_marker()
-        output = original(*args, **kwargs)
+        scoped_inputs = stage in {"detector", "pose"}
+        previous = getattr(scene.model_inputs, "frames", None)
+        if scoped_inputs:
+            scene.model_inputs.frames = args[0]
+        try:
+            output = original(*args, **kwargs)
+        finally:
+            if scoped_inputs:
+                scene.model_inputs.frames = previous
         count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
         trace.add(stage, count)
         event = {"stage": stage, "phase": scene.phase()["name"], "start": start, "end": stage_marker(), "count": count}
@@ -439,36 +471,12 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
 
 
 def install_scene(engine, scene: Scene, trace: Trace) -> None:
-    from ultralytics.engine.results import Boxes
-    from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
+    from pipeline.production import tensorrt_graph
     from pipeline.production.recognition.anti_spoof import AntiSpoofResult
-
-    def detections(output, frames):
-        phase = scene.phase()
-        for result, frame in zip(output, frames, strict=True):
-            boxes, _ = scene.geometry(frame.shape[:2], phase["people"], phase["faces"])
-            rows = np.column_stack((boxes, np.full(len(boxes), .95), np.zeros(len(boxes)))).astype(np.float32)
-            result.boxes = Boxes(rows, orig_shape=frame.shape[:2])
-            result.auxiliary_rows = np.empty((0,6),dtype=np.float32)
-        return output
-
-    def poses(output, frames, **_kwargs):
-        actual, pre, infer, post = output
-        phase = scene.phase()
-        synthetic = []
-        for frame in frames:
-            # Enrollment may share this batch with cameras. One-person crops
-            # have a different shape only before production preparation.
-            with scene.lock:
-                enrollment = id(frame) in scene.enrollment_frames
-            boxes, points = scene.geometry(frame.shape[:2], 1 if enrollment else phase["people"],
-                                           1 if enrollment else phase["faces"])
-            synthetic.append(PoseFrameDetections(boxes, np.full(len(boxes), .99, dtype=np.float32), points))
-        return synthetic, pre, infer, post
-
-    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector", detections)
+    wrap(trace, scene, tensorrt_graph, "copy_to_reusable_cpu", "model_output_copy", scene.model_rows)
+    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
     wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")
-    wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose", poses)
+    wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose")
     wrap(trace, scene, engine.tracker, "track_frames", "tracking_and_pose")
     wrap(trace, scene, engine, "_enrollment_pose_capacity", "enrollment_capacity")
     wrap(trace, scene, engine, "_gpu_batch_capacity", "gpu_capacity")
@@ -906,9 +914,9 @@ def run(config: Path, root: Path, definition: dict) -> dict:
         os.environ.pop(key,None)
     engine = BenchmarkEngine(config_path=config,registry_path=root/"registry.json",attendance_path=root/"attendance.sqlite",
         ipc_dir=default_ipc_dir(),capture_factory=capture,enrollment_env_paths=[])
-    result = {"scope":"full-device synthetic scene", "source":"real camera capture and decode, then moving seeded texture",
+    result = {"purpose":"compute", "scope":"full-device synthetic scene", "source":"real camera capture and decode, then moving seeded texture",
         "sampling_schema_version":2,
-        "semantic_replacements":["detector boxes","pose landmarks","PAD classification","attendance identities", "camera exposure command readback"],
+        "semantic_replacements":["raw detector rows before production filtering","raw pose rows before production decoding","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
                    "engine systemd cgroup resource controls; benchmark controller and engine share one process"],

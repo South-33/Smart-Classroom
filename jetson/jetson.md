@@ -109,11 +109,6 @@ cat pipeline/production/detection/models/yolo26n.engine.json
 cat pipeline/production/pose/models/yolo26n-pose.engine.json
 ```
 
-The first deploy after the owner-path migration reuses selected source model files
-from their protected legacy locations when the new target is absent. It copies the
-source bytes and leaves the legacy files in place; the normal model preparation
-step then builds current engines under the selected stage paths.
-
 ## Automatic recording
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
@@ -228,7 +223,7 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ## Validation
 
-### Device benchmark
+### Compute benchmark
 
 ```powershell
 .\dev.ps1 jetson benchmark run
@@ -239,7 +234,7 @@ Do not add a new live model owner to solve an enrollment problem.
 .\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
 ```
 
-The runner pauses the pilot and restores its previous service state. It uses the production engine, real cameras, selected models, local recorder and dashboard server, terminal and telemetry. Seeded moving images replace camera pixels after real capture and decode. Actual models run before controlled boxes, landmarks and PAD results set the scene demand. Identity, attendance and recordings use isolated files.
+The runner pauses the pilot and restores its previous service state. It calls the production engine with real cameras, selected models, local recorder and dashboard server, terminal and telemetry. Seeded moving images replace camera pixels after real capture and decode. Actual model inference and output copy run; controlled detector and pose rows then pass through production filtering and decoding. PAD results control downstream demand. Identity, attendance and recordings use isolated files. This benchmark measures compute and workload completion, not accuracy.
 
 `benchmark/scenarios.json` owns the workload. Each run saves declared and parsed settings, source and model hashes, service state, stage times and resource samples. Comparisons use parsed settings when both runs have them; older results keep their original declarations. Reports show incomplete work and cannot accept another engine's status. Short runs check the runner; they do not establish performance.
 
@@ -258,9 +253,11 @@ Raw FPS includes image injection, controlled output construction, tracing,
 sampling and on-device test clients. `scene_input` and `synthetic_*` report
 caller CPU separately; sampler cost is also recorded. Those fields do not cover
 every measurement cost. Never subtract their CPU time from elapsed time to claim
-a corrected live FPS. Comparisons identify changed benchmark source. Curated
-real replay should become the ordinary-scene reference; keep synthetic scenes
-for controlled stress and state which capture/decode work a replay changes.
+a corrected live FPS. Comparisons identify changed benchmark source. Use the
+compute benchmark for controlled load; use the planned video benchmark below
+for real results. Live snapshots at 30 FPS and 17–18 ms hot path do not have the
+same demand or measurement cost as synthetic normal. Measure a matched comparison
+before attributing that gap to production.
 
 The [fixed run](receipts/benchmark-fixed-scenario-20261007.json) and its [repeat](receipts/benchmark-repeat-20261007.json) completed 96 enrollment images each, with no recording drops. Phase mean processed rates differed by at most 2.01%; these two runs establish the current engineering reference for the declared workload. Physical cameras delivered about 30 FPS; processing averaged about 17.7–17.9 normal, 10.8–11.1 busy and 5.7 overload per camera. This is not proof of the loaded 30-FPS target or a confidence interval.
 
@@ -270,9 +267,9 @@ Passage coverage requires its actual inference counter to advance in every phase
 
 The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
 
-Benchmark `coverage_complete` means that its declared phases, viewers, actual model calls, enrollments and recordings finished. It does **not** establish the separate 30-processed-FPS target or completion of recognition for each unknown track. The `face_fidelity` section shows crop attempts, usable crops, PAD items and face-ID items as separate diagnostic counts. **Do not demand one embedding per usable crop:** several crops can belong to one unknown track before its first identity result; once locked, it should not be repeatedly embedded. `face_acquisition_verified` remains false until track-scoped acquisition and lock retention can be checked, not until PAD count equals crop count.
+`coverage_complete` means the declared phases, viewers, model calls, enrollments and recordings finished. `loaded_30fps_met` reports the throughput target; `compute_target_met` requires both. These are compute claims. The `face_work` section separates crop attempts, usable crops, PAD items and face-ID items. Several crops can belong to one unknown track before identification; a locked track needs no repeated embedding. These counts do not prove correct identities.
 
-The command-line summary also prints `loaded_30fps_met` and `acceptance_complete`. These are **acceptance results**, separate from `coverage_complete` (which confirms the historical scenario ran). A prior 30-second overload test counted 7,920 usable crop opportunities but only 50 PAD and 71 AdaFace items: the difference does not prove skipped identity checks without distinct unknown-track IDs, queue ages and lock events. Do not claim a hardware capacity deficit by multiplying all crop opportunities by 30 FPS. Recognition throughput should be tested on first-time unknown tracks after the core camera pipeline has been optimized.
+Measure recognition workload on new unknown tracks after optimizing the core camera path. Crop-count differences alone cannot show missing work; inspect admitted batches, queue delay and completed items. Check correct identities and name retention separately with real inputs. Do not use missing accuracy labels as a gate on compute runs or ordinary deployment.
 
 The unchanged `unknown-only-identity-20261008` device run qualified the removal of locked-track periodic embeddings: 96/96 enrollments, 1,012 pairs, no recording drops or failures, and all 65 collected files verified. Measured FPS did not meaningfully change. Future measurements should report *new unknown tracks, time-to-first-PAD, time-to-first-identity, and locked-track retention*, not a PAD/face-ID call for every face crop.
 
@@ -293,6 +290,22 @@ Older closed traces may be gzip-compressed. The report reader accepts either for
 The local test excludes cloud transport, physical classroom commands, external network delivery and physical camera exposure commands. Recorder and dashboard server clients use the installed systemd CPU, memory and scheduling controls. Their settings stay in the run record. The engine shares the controller process and does not reproduce its separate systemd controls. GPU load is a device total; stage elapsed time does not prove a stage's GPU percentage.
 
 The old `profile` and `capacity` commands are removed. Recorded-video inference remains available through `dev.ps1 validate replay`; exact detector-row tracker comparisons stay with `pipeline/production/tracking/benchmark`. Neither establishes full-device capacity.
+
+### Video benchmark — planned
+
+This checks actual results on fixed paired recordings: missed people, track
+switches, face identification and Passage events. Call production with real
+model outputs. Reuse benchmark run control and measurements; do not copy the
+inference loop. Use existing Passage review for labels and owner evaluation
+for Passage scores. Publish accuracy only where truth labels support it.
+
+Five windows are curated at
+`benchmark/output/real-recordings-20261008/manifest.json`: 710 pairs, about 56
+seconds, encoded at 960×540 and 2 or 15 FPS. Original sessions stay with recording.
+Keep hashes, paired source timing, missing cases and inclusive frame indexes.
+This is not original 30-FPS evidence. Verified crossing truth and confirmed
+identity success are still missing. `plan.md` keeps this later task separate
+from the current compute target.
 
 ### Other checks
 

@@ -18,8 +18,8 @@ def show_summary(summary: dict) -> None:
     # Full source manifests and stage measurements stay in the saved files.
     print(json.dumps({
         key:summary.get(key) for key in (
-            "run", "coverage_complete", "face_acquisition_verified",
-            "loaded_30fps_met", "acceptance_complete", "missing_work",
+            "run", "purpose", "coverage_complete",
+            "loaded_30fps_met", "compute_target_met", "missing_work",
             "services_restored", "sampling_gap_ms",
         )
     }, indent=2))
@@ -32,7 +32,7 @@ def main() -> int:
         worker(sys.argv[2],Path(sys.argv[3]),Path(sys.argv[4]),Path(sys.argv[5]),int(sys.argv[6]))
         return 0
     parser = argparse.ArgumentParser(
-        description="Measure the real device with timed synthetic demand. Run pauses the pilot; report reads saved data.",
+        description="Compute benchmark: measure the Jetson with synthetic demand. Run pauses the pilot; report reads saved data.",
         epilog="On the laptop: dev.ps1 jetson benchmark collect <run> copies and verifies a closed run before freeing duplicate device media.",
     )
     commands = parser.add_subparsers(dest="action", required=True)

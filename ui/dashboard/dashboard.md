@@ -40,4 +40,17 @@ State stays bounded: one queued preview per camera, two transition messages per 
 
 ## Changes and checks
 
+Health shows camera work separately from face-ID batches serviced between camera
+dispatches. Full cycle includes both and fresh-frame waits. Face-ID batch time
+is model-call wall time, including CPU preparation and transfers; it is not a
+CUDA kernel timer. Each card averages its own calls over two seconds. Do not
+add these averages as if they came from one camera cycle. Percentiles remain
+in the card details.
+
+Camera resize/pad is CPU image work per frame, before dispatch. YOLO tensor
+setup/upload is a separate batch step; queued GPU conversions can finish in
+the model-execution interval. Pose reuses that tensor where possible. Keep these
+boundaries visible instead of calling both steps input prep. Recording target is
+the configured rate; preview output is encoded on-device rate, not client delivery.
+
 Keep the existing appearance and behavior during the repo overhaul. Use normal package tools for frontend work. Check shared transport changes with the client/server behavior tests. Measure streaming under the complete Jetson workload before selecting rate, size, quality or codec changes.

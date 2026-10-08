@@ -6,7 +6,7 @@ Updated 2026-10-08. This is the only active plan. **The software cleanup is done
 
 1. Read `AGENTS.md`, confirm `main`, clean status and worktrees, and preserve unrelated work. The second detached worktree is not ours.
 2. Read the applicable owner: [`pipeline/pipeline.md`](pipeline/pipeline.md), [`pipeline/passage/passage.md`](pipeline/passage/passage.md), [`jetson/jetson.md`](jetson/jetson.md), [`pipeline/production/cameras/cameras.md`](pipeline/production/cameras/cameras.md), [`classroom/classroom.md`](classroom/classroom.md), or [`ui/dashboard/dashboard.md`](ui/dashboard/dashboard.md).
-3. Use `dev.ps1 help` and the owner's command help. One production config selects models, capture, preview and recording behavior. One Jetson benchmark calls production models and real installed clients. Do not build a second CLI framework, benchmark engine, config route or agent handbook.
+3. Use `dev.ps1 help` and the owner's command help. One production config selects models, capture, preview and recording behavior. Both benchmark purposes call production code and share run control, measurements and reports. Do not build a second CLI framework, inference loop, config route or agent handbook.
 4. Put a reversible trial in the smallest owner's `experiment/<question>/`. Compare source-frame behavior and device cost before accepting it. Integrate useful code, update the owner, remove trial code, commit and push. Preserve recordings, labels, observations, source models and evidence.
 
 | Worker needs | Manager provides through existing owner |
@@ -20,6 +20,22 @@ Updated 2026-10-08. This is the only active plan. **The software cleanup is done
 
 Do not add tools to restate these operations. Prefer fewer names and one owner for each action. Remove completed trials and obsolete paths; Git retains history. Keep intentional guards for physical hardware, labels and footage, interrupted writes, exact geometry, and honest performance reports.
 
+## Two benchmark purposes
+
+| Name | Worker needs | Simple implementation and limits |
+| --- | --- | --- |
+| **Compute benchmark** | Control people, eligible faces, new unknown tracks, enrollment and viewers separately. Find CPU/GPU work, waits, memory use, frame age, queue delay and completed work over time. | Existing `jetson/benchmark` runner calls `ProductionEngine.run()`. Real model inference runs; controlled model rows set downstream demand before production filtering and decoding. One scenario file selects the load. Report raw throughput, added measurement cost and omitted work. It does not measure accuracy. |
+| **Video benchmark — planned** | Find missed people, track switches, identity delays, lost names and wrong Passage results on repeatable real inputs. | Replay fixed paired windows through production with real model outputs. Reuse run control and reports where they fit. Keep source timing, hashes, resolution and labels with the dataset; retain source videos with recording. Report only quality measures supported by truth labels. Do not copy the production loop. |
+
+Keep both under `jetson/benchmark`, with output under that owner. Use existing
+Passage review and evaluation for labels and Passage-specific scores. Add only
+the missing video input path when implementing it. Do not add a second scenario
+config or generic plugin system now.
+
+Compute coverage, the 30-FPS compute target and real-result quality are separate
+claims. Recognition counts show executed work; they do not prove correct names.
+The compute report must not fail an accuracy check that it cannot perform.
+
 ## Acceptance
 
 - [x] Place runtime, Passage, classroom, UI, deployment, owner tests and durable data under their owners; retire unused code and duplicate settings. Read owner documents for exact decisions.
@@ -28,7 +44,7 @@ Do not add tools to restate these operations. Prefer fewer names and one owner f
 - [x] Measure selected pose matching, face geometry, keypoint tuple conversion and dense-scene exposure reductions with exact-result tests. No whole-workload 30-FPS claim follows from isolated speed gains.
 - [x] Retire the one-time Jetson model-source migration. The current device has all four selected sources in their owner folders; old source paths were absent. Missing selected sources now stop builds before export.
 - [x] Review the agent entry path and remove completed-plan history and a stale vendor whitespace exemption. The nine tracked Markdown files have no broken relative links. Full local `dev.ps1 verify` passed across Python, Passage, recording, Jetson helpers, backend, both web apps and the native shell. This does not establish loaded device capacity.
-- [ ] **Keep the core camera path complete on every processed frame and finish unknown-track identity.** Detect both frames, update TrackTrack, run same-frame pose, and check face eligibility for unknown tracks. PAD and AdaFace only need to identify unknown tracks, opportunistically in bounded batches; confirmed names stay attached to the TrackTrack ID until retirement. The old 180-frame locked-face recheck was unnecessary. Measure per-unknown-track identity progress, queue age, first lock, and retention; a crop attempt is not one mandatory embedding. Tune PAD/AdaFace batch size **after** optimizing the core camera path. No false every-frame face-embedding gate.
+- [ ] **Keep the core camera path complete on every processed frame.** Detect both frames, update TrackTrack, run same-frame pose, and check face eligibility for unknown tracks. PAD and AdaFace identify unknown tracks in bounded batches; confirmed names stay on the TrackTrack ID until retirement. Tune batch size after profiling the core path. In compute runs, measure admitted/completed work and queue age. Check correct identities and retention with real inputs separately; one crop is not one required embedding.
 - [ ] **Prove at least 30 processed FPS on each of the two physical cameras in the unchanged normal, busy and overload phases.** All requested work must complete: actual detector, pose, PAD and identity models; **all requested enrollment images**; complete useful recordings with zero dropped pairs or failed sessions; requested local viewers with zero measured client failures; restored production services. Do not omit work to increase the counter.
 - [ ] After passing the physical workload, review the whole repo once more: command/help entry points, owner boundaries, unused paths, data protection, tests and docs. Run relevant tests, full `dev.ps1 verify`, full Jetson deployment/alignment and health, confirm a clean `main`, commit/push, retain the useful evidence with owners, and remove this plan.
 
@@ -57,45 +73,64 @@ Do not add tools to restate these operations. Prefer fewer names and one owner f
   this as a one-person live scene or subtract CPU cost to invent corrected FPS.
 - Dashboard full-cycle timing now measures intervals between camera dispatches,
   including waits and bounded recognition/enrollment. Hot path remains camera-batch
-  work. The timer change is local until the next deployment.
-- Full local `dev.ps1 verify` passed. Next deployment must install the selected CPU
-  default and remove `smartcampus-engine.service.d/90-clock-sweep.conf`; it must not
-  leave the temporary sweep override as a second setting.
+  work. This change is deployed.
+- Full local `dev.ps1 verify` passed. Commit `bffa6ce` was deployed with **537/537
+  files aligned**, all five services healthy and the selected CPU default installed.
+  The temporary CPU sweep override is removed.
+- The revised compute benchmark completed all seven phases, **176/176 enrollment
+  images**, no measured phase client failures and restored services. Normal/busy/
+  overload reached **25.45 / 16.12 / 8.58 FPS per camera**. All 65 collected files
+  were SHA-256 verified; OC3 stayed at 6. It seeds raw rows before production
+  postprocessing, so it is a new measurement reference, not a production regression.
+  See [compute reference](jetson/receipts/compute-raw-rows-20261008.json).
+- Live snapshots reached **30 FPS** with face-ID activity and roughly **17–18 ms
+  hot path**. Synthetic normal reached about 26 FPS. Do not call this difference
+  a production capacity loss: scene demand, encoding and measurement work differ.
+  A matched comparison remains open.
 
-## Parallel curation
+## Video inputs already curated
 
-The user assigned real paired-camera curation to another agent. This agent owns
-runtime, clocks and benchmark code. Coordinate device access: recording scans,
-transfers and other heavy jobs invalidate a timed performance run.
+The other agent completed five paired windows: **710 pairs, about 56 seconds**.
+The manifest is at `jetson/benchmark/output/real-recordings-20261008/manifest.json`;
+videos remain under `pipeline/production/recording/data`. No duplicate videos were
+created. Twenty core source hashes were verified by that agent. Preserve this
+selection; move the durable manifest with all readers when adding the video path.
 
-The real set will be the ordinary-scene baseline; synthetic scenes remain stress
-cases. Inspect pixels, retain source timing and hashes, record cadence/resolution,
-and report missing cases. Do not call 2/15-FPS archive footage original 30-FPS
-coverage. Real footage is evaluation data, never Passage training input.
+Encoded pixels are **960×540 at 2 or 15 FPS**, with retained source timing.
+This is useful real-result evidence, not original 30-FPS capture. Gaps include
+verified crossing truth, sustained crowds in both cameras, real indoor night
+pixels and confirmed identity success. The video benchmark remains later work.
+Real footage is evaluation data, never Passage training input. Do not scan or
+transfer recordings during a timed device run.
 
 ## Next work, in order
 
-1. Commit/push the measured clock and benchmark improvements. Deploy the integrated
-   source, remove the CPU sweep override, then check actual clocks, all five services
-   and file alignment. Preserve the recovery backups and real data.
-2. Profile core CPU work on the Jetson: TrackTrack update/association, pose matching
+1. Use the revised compute reference above; input placement, report labels and
+   full-run validation are complete. Preserve raw measurements and compare only
+   matching methods. Keep real-result checks in the planned video benchmark.
+2. Continue profiling core CPU work on the Jetson: TrackTrack update/association, pose matching
    and face eligibility. Use the production functions directly. Put trials under
    their smallest owner; retain useful measurements and remove rejected code.
    Preserve TrackTrack IDs, source pixels, geometry, model input sizes, thresholds
    and every required processed-frame stage. Sum neither nested nor overlapping
    wall times. Camera wait is not decoder CPU time.
-3. Add track-scoped recognition evidence to the existing benchmark: first sighting,
-   first eligible face, queued-work age, first identity lock and retention. Repeated
-   crops are not distinct people or required embeddings. Record a failed/no-lock
-   track honestly. Random texture cannot prove real identity accuracy. Keep the
-   benchmark as an input/measurement adapter around production, not a second engine.
+   The [TrackTrack profile](jetson/receipts/tracktrack-cpu-profile-20261008.json)
+   measured about 10.22 ms caller CPU per camera with 30 moving tracks. Per-track
+   update/Kalman and repeated box-array work dominate. This was isolated with the
+   pilot live, not a full-workload comparison; no runtime change was accepted.
+3. Measure benchmark-only overhead with matched inputs, settings and clocks.
+   Compare detailed tracing with minimal measurement and separate synthetic image
+   generation, controlled rows, sampling and test-client cost. Explain the live
+   30-FPS versus synthetic-normal gap. Keep raw timings; never invent corrected FPS
+   by subtracting overlapping CPU time. Keep only instrumentation that helps a
+   worker identify a limit.
 4. Tune PAD/AdaFace batch admission after the core path is measured. Confirm unknown
    tracks make bounded progress and locked names persist until track retirement.
-5. When the curated recordings are ready, replay them through production and state
-   what the source adapter changes about capture/decode, cadence and image quality.
-   Keep the declared synthetic stress load for comparison. Measure benchmark-only
-   cost before assigning a throughput change to production. Finish the physical
-   30-FPS target and identity evidence without silently omitting work.
+5. Plan the later video benchmark from the curated inputs. Add the missing truth
+   labels before publishing accuracy scores. Record per-unknown-track first sighting,
+   first eligible face, queue age, first correct identity and retention. State what
+   replay changes about capture/decode, cadence and pixels. Keep this separate from
+   controlled compute capacity; do not delay compute diagnosis for absent labels.
 6. Complete the final whole-repo review and acceptance checks above. Keep this plan
    until the physical target passes; software cleanup alone is not completion.
 
@@ -116,7 +151,31 @@ coverage. Real footage is evaluation data, never Passage training input.
   sampler change. Compare runs with matching measurement methods.
 - The synthetic scenario runs actual models, then seeds controlled outputs.
   It establishes compute coverage, not real-scene accuracy. `coverage_complete`
-  does not imply identity acquisition or loaded 30 FPS. Do not weaken those claims.
+  does not imply identity accuracy or loaded 30 FPS. `compute_target_met` requires
+  both coverage and the loaded 30-FPS target; video quality is assessed separately.
+
+## Final whole-repo pass
+
+These areas were implemented, but still need the final integrated review. Do not
+treat the performance tasks as the whole overhaul.
+
+- **Folders and tools:** one owner per job; no unused public commands, duplicate
+  inference loops, root output dumps or copied configuration.
+- **Experiments:** one-off and large trials use the smallest owner's `experiment/`;
+  integrate accepted work, retain useful evidence and remove temporary code.
+- **Recording and review:** image and video review share source-frame evidence;
+  metadata, timing, attendance queries and manual corrections keep one owner.
+  Check retention and protected labels/footage; do not lower the disk reserve.
+- **Tests:** remove duplicate and fixed-default checks. Keep tests for real
+  failures, exact geometry/pixels, buffer ownership, durable evidence and recovery.
+  Use shared end-to-end checks where they replace redundant private-helper tests.
+- **Docs:** each pipeline stage states current work, why it was chosen, measured
+  baseline, relevant rejected attempts and the next useful question. Keep model
+  decisions with their owner; keep this plan limited to unfinished work.
+- **Stack and deployment:** keep Python/native libraries unless device profiling
+  justifies C++ or Rust. Check backend and both UIs, package/build configuration,
+  command help, deployed bytes and restored services. Dashboard redesign remains
+  outside this pass.
 
 ## Device comparison
 
@@ -135,6 +194,15 @@ Cloud delivery, classroom actuation and physical exposure-command I/O are outsid
 this scenario. Restore services after every run. Collect closed runs with SHA-256
 verification before releasing duplicate synthetic media; never remove real footage
 for benchmark space. Retain the 24 GiB floor and 3 GiB working allowance.
+
+## Latest dashboard correction
+
+The user requested an honest health page during this pass. It separates camera
+processing, later face/enrollment batches and Passage worker work. Camera
+resize/pad and YOLO tensor setup/upload are separate timed steps. Recording
+target and on-device preview output must not be shown as measured disk write
+or network delivery rates. Per-call averages cannot be added as one cycle.
+This is a measurement correction; wider dashboard redesign remains later work.
 
 ## Outside this overhaul
 

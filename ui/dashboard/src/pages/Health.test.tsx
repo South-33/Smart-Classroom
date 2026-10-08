@@ -68,19 +68,14 @@ function pipelineCard(label: string): HTMLElement {
 it("shows zero recognition work when there are no person tracks or face candidates", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
 
-  const recognition = pipelineCard("Face ID (GPU)");
+  const recognition = pipelineCard("Face ID batch");
   expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.00 ms");
   expect(recognition.textContent).toContain("Prepare");
   expect(recognition.textContent).toContain("0.00 ms");
 });
 
-it("keeps Passage beside Face ID without leaking internal implementation IDs", async () => {
+it("shows Passage work without internal model identifiers", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
-
-  const cards = [...host.querySelectorAll<HTMLElement>(".pipeline-metric")];
-  const recognitionIndex = cards.findIndex((card) => card.querySelector(":scope > span")?.textContent === "Face ID (GPU)");
-  const passageIndex = cards.findIndex((card) => card.querySelector(":scope > span")?.textContent === "Passage");
-  expect(passageIndex).toBe(recognitionIndex + 1);
 
   const passage = pipelineCard("Passage");
   expect(passage.querySelector(":scope > strong")?.textContent).toBe("0.14 ms");
@@ -106,18 +101,32 @@ it("shows actual Passage worker compute from the worker", async () => {
 
   const passage = pipelineCard("Passage");
   expect(passage.querySelector(":scope > strong")?.textContent).toBe("4.08 ms");
-  expect(passage.querySelector(":scope > small")?.textContent).toBe("p95 10.6 ms");
+  expect(passage.querySelector(":scope > small")?.textContent).toBe("Separate worker");
+  expect(passage.textContent).toContain("10.6 ms");
   expect(passage.textContent).toContain("Worker");
   expect(passage.textContent).toContain("Dropped batches");
   expect(passage.textContent).toContain("Lag p95 / 30s");
 });
 
-it("shows GPU recognition cost separately from cheap CPU preparation", async () => {
-  await act(async () => root.render(<HealthPage status={statusWithTracks(1)} />));
+it("separates face batches, camera resize and model tensor setup", async () => {
+  const status = statusWithTracks(1);
+  status.health = { ...status.health, global_stages: {
+    ...status.health?.global_stages,
+    yolo_ms: { current_2s: 8 },
+    yolo_preprocess_ms: { current_2s: .8 },
+  } };
+  status.streams = { ...status.streams, A: { ...status.streams?.A,
+    capture_health: { capture_stages: { detector_prepare_ms: { current_2s: 4 } } },
+  } };
+  await act(async () => root.render(<HealthPage status={status} />));
 
-  const recognition = pipelineCard("Face ID (GPU)");
+  const recognition = pipelineCard("Face ID batch");
   expect(recognition.querySelector(":scope > strong")?.textContent).toBe("9.80 ms");
+  expect(recognition.textContent).toContain("Between camera batches");
+  expect(recognition.textContent).toContain("Whole model call; CPU and GPU");
   expect(recognition.textContent).toContain("Prepare");
+  expect(pipelineCard("YOLO").textContent).toContain("Tensor setup / upload0.80 ms");
+  expect(host.textContent).toContain("Resize / pad 4.00 ms");
 });
 
 it("shows recorder headroom above the protected storage reserve", async () => {
@@ -163,7 +172,7 @@ it("shows when low light skips inside footage and clears the notice on recovery"
   status.streams = { A: { detector_signal: { enabled: true, usable: false } } };
   await act(async () => root.render(<HealthPage status={status} />));
   const recorder = [...host.querySelectorAll<HTMLElement>(".resource-stat")]
-    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === "Recorder");
+    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === "Recording target");
   expect(recorder?.querySelector(":scope > strong")?.textContent).toBe("2.0 FPS");
   expect(recorder?.querySelector(":scope > small")?.textContent).toContain("Inside skipped: low light");
 

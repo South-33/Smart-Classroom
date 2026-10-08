@@ -240,6 +240,7 @@ input::placeholder { color: #a1a19b; }
 .switch.on span { transform: translateX(15px); background: white; }
 .switch-row.disabled { opacity: .5; }
 .health-section { margin-bottom: 26px; }
+.health-timing-note { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .pipeline-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
 .pipeline-metric { position: relative; min-height: 84px; padding: 12px 14px; background: var(--soft); cursor: default; }
 .pipeline-metric span,
