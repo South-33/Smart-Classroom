@@ -152,6 +152,18 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                            for client in ("preview", "status", "attendance")}
                            if result.get("client_failure_trace") else None)
         checks = {"detector":bool(timing.get("detector",{}).get("items"))}
+        inference_usable = {}
+        signal_rows = [row for row in status_samples if row["phase"] == name] if status_samples else phase
+        for slot in ("A", "B"):
+            signals = [(row.get("streams", {}).get(slot, {}).get("detector_signal") or {}).get("usable")
+                       for row in signal_rows]
+            known = [value for value in signals if isinstance(value, bool)]
+            inference_usable[slot] = {
+                "known": bool(known), "usable_samples": sum(known),
+                "disabled_samples": len(known) - sum(known),
+            }
+            if known:
+                checks[f"inference_enabled_{slot}"] = all(known)
         passage = [row.get("passage") or {} for row in phase]
         inferences = [row["inference_total"] for row in passage if row.get("inference_total") is not None]
         inference_count = max(inferences)-min(inferences) if inferences else None
@@ -360,6 +372,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "board_power_w":stats(row.get("power",{}).get("board_power_w") for row in phase),
             "memory_used_mib":stats(row["memory"]["memory_used_bytes"]/1024**2 for row in phase),
             "processed_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("processed",{}).get("current_2s") for row in phase) for slot in ("A","B")},
+            "inference_usable":inference_usable,
             "capture_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_delivered_fps") for row in phase) for slot in ("A","B")},
             "unique_frame_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_unique_fps") for row in phase) for slot in ("A","B")},
             "prepared_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture",{}).get("current_2s") for row in phase) for slot in ("A","B")},
@@ -440,6 +453,24 @@ def report_run(root: Path) -> dict:
               "thread_cpu_ms":round((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6,3),
               "count":event.get("count",1)}
              for event in events]
+    phase_rows = []
+    for name, phase in summary["phases"].items():
+        signals = phase["inference_usable"]
+        disabled = " / ".join(
+            str(signals[slot]["disabled_samples"]) if signals[slot]["known"] else "unknown"
+            for slot in ("A", "B")
+        )
+        fps = " / ".join(
+            f'{phase["processed_fps"][slot]["mean"]:.2f}'
+            if phase["processed_fps"][slot]["mean"] is not None else "unknown"
+            for slot in ("A", "B")
+        )
+        demand = phase["requested"]
+        phase_rows.append(
+            f'<tr><td>{html.escape(name)}</td><td>{demand["people"]} / {demand["faces"]}</td>'
+            f'<td>{fps}</td><td>{disabled}</td>'
+            f'<td>{"Complete" if all(phase["coverage"].values()) else "Incomplete"}</td></tr>'
+        )
     body = r"""<!doctype html><meta charset="utf-8"><title>Compute benchmark</title>
 <style>
 body{font:15px system-ui;margin:24px;background:#111820;color:#e4eaf0;max-width:1500px}
@@ -448,9 +479,12 @@ canvas{display:block;width:100%;background:#1b2733}#load{height:180px}#stages{mi
 input,select{font:inherit;background:#1b2733;color:#e4eaf0;border:1px solid #66829c;padding:6px}
 input[type=range]{width:min(46vw,420px)}input[type=number]{width:115px}h1{font-size:24px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-space:pre-wrap}
+table{border-collapse:collapse}th,td{text-align:left;padding:8px 14px;border-bottom:1px solid #66829c}
 </style>
 <h1>Compute benchmark</h1>
-<p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the planned video benchmark for real results.</p>
+<p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the video benchmark for real results.</p>
+<table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
+<p>FPS is the mean of published two-second rates and includes phase transitions. Disabled inference can leave camera dispatch at 30 FPS while skipping model work. Zero disabled samples means none were observed in the one-second status samples; unknown means the run did not save this evidence. Complete phase work does not establish the whole-run target.</p>
 <p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>
 <div class="controls">
 <label>Window <select id="window"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="5" selected>5 s</option><option value="30">30 s</option><option value="0">Full run</option></select></label>
@@ -461,7 +495,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-spac
 <p id="rangeLabel"></p><h2>Device samples</h2><canvas id="load"></canvas>
 <p>Blue: total CPU utilization. Orange: device GPU utilization. Green: memory used. <b>Dots are actual readings</b>, not per-stage ownership. At 1 ms zoom, there may be no resource reading in view; this is expected.</p>
 <h2>Stage calls</h2><canvas id="stages"></canvas><p id="point"></p>
-<p>Each bar is a measured call wall interval. High-frequency CPU/plumbing stages are sampled; detector, pose, PAD and face-ID calls are fully traced. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage.</p>
+<p>Each bar is a measured call wall interval. The saved measurement method states which stages were fully traced or sampled. Missing intervals do not prove idle time. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage.</p>
 <p><b>Reported FPS includes benchmark cost.</b> Image generation, controlled outputs, tracing, sampling and on-device viewer clients share compute with production. The moving random texture also changes encoding load. These stress results are not a direct prediction for a real room. Scene counts are per camera. See scene_input, synthetic_* and sampler timings below; they do not capture every measurement cost. Do not subtract their CPU time from frame time to calculate a claimed live FPS.</p>
 <details><summary>Phase results, sampler cost and executed work</summary><pre>SUMMARY</pre></details>
 <script>
@@ -514,7 +548,7 @@ slider.oninput=()=>setStart(+slider.value);exact.onchange=()=>setStart(+exact.va
 zoom.onchange=()=>setStart(+exact.value);phaseSelect.onchange=()=>setStart(data.find(v=>v.phase===phaseSelect.value)?.t||0);
 window.onresize=draw;setStart(0)
 </script>"""
-    body = body.replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
+    body = body.replace("PHASE_ROWS", "".join(phase_rows)).replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
     (root/"report.html").write_text(body,encoding="utf-8")
     return summary
 

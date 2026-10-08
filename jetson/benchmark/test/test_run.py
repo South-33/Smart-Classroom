@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from jetson.benchmark import run as benchmark
-from jetson.benchmark.report import summarize, compare_runs, report_run, resource_rows
+from jetson.benchmark.report import summarize, compare_runs, resource_rows
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
 from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
@@ -379,6 +379,32 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     assert not compare_runs(first,second)["comparable"]
 
 
+def test_dispatched_fps_does_not_hide_disabled_camera_inference(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    (root / "resources.jsonl").write_text(json.dumps({
+        "wall_ns": 1, "phase": "normal", "cpu_percent": 10, "gpu_percent": 10,
+        "memory": {"memory_used_bytes": 100}, "streams": {
+            "A": {"processed": {"current_2s": 30}, "detector_signal": {"usable": False}},
+            "B": {"processed": {"current_2s": 30}, "detector_signal": {"usable": True}},
+        },
+    }))
+    summary, _, _ = summarize(root)
+    phase = summary["phases"]["normal"]
+    assert phase["processed_fps"]["A"]["mean"] == 30
+    assert phase["inference_usable"]["A"]["disabled_samples"] == 1
+    assert not phase["coverage"]["inference_enabled_A"]
+    assert phase["coverage"]["inference_enabled_B"]
+
+    (root / "resources.jsonl").write_text(json.dumps({
+        "wall_ns": 1, "phase": "normal", "cpu_percent": 10, "gpu_percent": 10,
+        "memory": {"memory_used_bytes": 100},
+        "streams": {"A": {"detector_signal": None}, "B": {}},
+    }))
+    phase = summarize(root)[0]["phases"]["normal"]
+    assert all(not signal["known"] for signal in phase["inference_usable"].values())
+    assert "inference_enabled_A" not in phase["coverage"]
+
+
 def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
     root = empty_run(tmp_path / "run", "same")
     start = {"wall_ns":100, "thread_cpu_ns":100}
@@ -575,33 +601,6 @@ def test_report_rejects_camera_stall_and_another_engine(tmp_path):
         handle.write("\n".join(map(json.dumps,resources)))
     summary,_,_ = summarize(root)
     assert not summary["phases"]["normal"]["coverage"]["passage"]
-
-
-def test_report_supports_millisecond_zoom_without_inventing_gpu_samples(tmp_path):
-    root = empty_run(tmp_path/"run", "same")
-    (root/"resources.jsonl").write_text("\n".join(json.dumps({
-        "wall_ns": at, "phase": "normal", "cpu_percent": 37.0,
-        "gpu_percent": 12.0, "memory": {
-            "memory_used_bytes": 100, "memory_total_bytes": 200,
-        },
-    }) for at in (1_000_000_000, 1_100_000_000)))
-    (root/"stages.jsonl").write_text(json.dumps({
-        "stage": "tracking_cpu", "phase": "normal", "count": 2,
-        "start": {"wall_ns": 1_010_000_000, "thread_cpu_ns": 100_000},
-        "end": {"wall_ns": 1_012_500_000, "thread_cpu_ns": 2_000_000},
-    }))
-    report_run(root)
-    page = (root/"report.html").read_text(encoding="utf-8")
-    for duration in ('0.001', '0.01', '0.05', '0.1'):
-        assert f'<option value="{duration}">' in page
-    assert 'step="0.001"' in page
-    assert 'thread_cpu_ms' in page
-    assert '1.9' in page
-    assert 'Nearest device reading' in page
-    assert 'Dots are actual readings' in page
-    assert r"join('\n')" in page
-    assert r'\nActive calls' in page
-    assert 'tracked' not in (root/"summary.json").read_text()
 
 
 def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_path):

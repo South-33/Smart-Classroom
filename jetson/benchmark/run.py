@@ -827,6 +827,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                         slot:{key:stream.get(key) for key in (
                             "processed", "capture_health", "stages", "frame_index",
                             "recognition_progress",
+                            "detector_signal",
                         )}
                         for slot,stream in status.get("streams",{}).items()
                     },

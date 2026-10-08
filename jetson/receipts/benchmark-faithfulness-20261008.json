@@ -1,0 +1,274 @@
+{
+  "date": "2026-10-08",
+  "purpose": "Matched stage-tracing cost diagnostic; not workload acceptance",
+  "source_commit": "9836438d",
+  "source_provenance_sha256": "90ed6c9c0d1fa62162c00153269f852575184ddd4def9db6d40fb78a9a952aac",
+  "probe_sha256": "0e5cb42c8f2d15228dcf1716f646447378bfcdd027f22083e5a2eef3ce856887",
+  "matched": {
+    "fields_equal": [
+      "scenario_sha256",
+      "settings",
+      "resolved_settings",
+      "software",
+      "service_settings",
+      "provenance"
+    ],
+    "scenario_sha256": "bbd908907ccba4369e81428f27d2fd04de9a51a0fee4722e870ef0e9a5e0e8fb",
+    "warmup_seconds": 20,
+    "phase_seconds": 15,
+    "phases": [
+      "quiet",
+      "normal",
+      "busy",
+      "overload"
+    ],
+    "sample_ms": 100,
+    "gpu_hz_all_phase_samples": 918000000,
+    "oc3_counter_all_phase_samples": 11,
+    "cpu_max_khz_checked_during_run": 1574400,
+    "cpu_governor_checked_during_run": "performance",
+    "post_run_privileged_memory_hz": 3199000000
+  },
+  "difference": "Temporary Trace subclass disabled should_measure() for stage intervals only. Complete call counters, synthetic inputs, resource/status sampling, clients and production engine remained active. No permanent mode was added.",
+  "runs": [
+    {
+      "run": "jetson/benchmark/output/faithfulness-sampled-b-20261008",
+      "method": {
+        "stage_trace": "sampled",
+        "sample_every_calls": 8,
+        "fully_traced_stages": [
+          "detector",
+          "face_id",
+          "pad",
+          "pose"
+        ],
+        "counts": "complete even when stage intervals are sampled"
+      },
+      "collection_sha256": "54c7ababfd0657c599b1bee081f5d5c283ce009362dcedf1270a599021ce3fb4",
+      "verified_files": 33,
+      "services_restored": true,
+      "recorded_pairs": 463,
+      "recording_dropped_pairs": 0,
+      "completed_work": {
+        "detector": 3680,
+        "pose": 2804,
+        "pad": 166,
+        "face_id": 180,
+        "enrollment_requested": 28,
+        "enrollment_completed": 16,
+        "completed_runs": 1
+      },
+      "phases": {
+        "quiet": {
+          "reported_fps_per_camera": 29.883333333333333,
+          "status_fps_after_first_three_seconds": 30.181818181818183,
+          "steady_status_samples": 11
+        },
+        "normal": {
+          "reported_fps_per_camera": 27.92808219178082,
+          "status_fps_after_first_three_seconds": 27.59090909090909,
+          "steady_status_samples": 11
+        },
+        "busy": {
+          "reported_fps_per_camera": 19.18978102189781,
+          "status_fps_after_first_three_seconds": 18.0,
+          "steady_status_samples": 10
+        },
+        "overload": {
+          "reported_fps_per_camera": 11.235507246376812,
+          "status_fps_after_first_three_seconds": 10.1,
+          "steady_status_samples": 10
+        }
+      },
+      "both_camera_inference_usable_in_all_saved_phase_samples": true,
+      "phase_client_failures": 0
+    },
+    {
+      "run": "jetson/benchmark/output/faithfulness-minimal-a-20261008",
+      "method": {
+        "stage_trace": "disabled diagnostic",
+        "sample_every_calls": null,
+        "fully_traced_stages": [],
+        "counts": "complete; no stage intervals"
+      },
+      "collection_sha256": "30b5b9a95527ec819272f04838cfe6917d13d8e32d20b7fde695daf5d1aac720",
+      "verified_files": 33,
+      "services_restored": true,
+      "recorded_pairs": 459,
+      "recording_dropped_pairs": 0,
+      "completed_work": {
+        "detector": 3754,
+        "pose": 2878,
+        "pad": 171,
+        "face_id": 182,
+        "enrollment_requested": 28,
+        "enrollment_completed": 16,
+        "completed_runs": 1
+      },
+      "phases": {
+        "quiet": {
+          "reported_fps_per_camera": 30.016666666666666,
+          "status_fps_after_first_three_seconds": 30.227272727272727,
+          "steady_status_samples": 11
+        },
+        "normal": {
+          "reported_fps_per_camera": 28.163265306122447,
+          "status_fps_after_first_three_seconds": 27.75,
+          "steady_status_samples": 10
+        },
+        "busy": {
+          "reported_fps_per_camera": 19.610714285714284,
+          "status_fps_after_first_three_seconds": 18.4,
+          "steady_status_samples": 10
+        },
+        "overload": {
+          "reported_fps_per_camera": 11.273722627737227,
+          "status_fps_after_first_three_seconds": 10.15,
+          "steady_status_samples": 10
+        }
+      },
+      "both_camera_inference_usable_in_all_saved_phase_samples": true,
+      "phase_client_failures": 0
+    },
+    {
+      "run": "jetson/benchmark/output/faithfulness-minimal-b-20261008",
+      "method": {
+        "stage_trace": "disabled diagnostic",
+        "sample_every_calls": null,
+        "fully_traced_stages": [],
+        "counts": "complete; no stage intervals"
+      },
+      "collection_sha256": "5f786434bec1d5e9ac5b871d534875fbfe4d9e6f50a43ac6ed77141973034033",
+      "verified_files": 33,
+      "services_restored": true,
+      "recorded_pairs": 457,
+      "recording_dropped_pairs": 0,
+      "completed_work": {
+        "detector": 3748,
+        "pose": 2872,
+        "pad": 194,
+        "face_id": 197,
+        "enrollment_requested": 28,
+        "enrollment_completed": 16,
+        "completed_runs": 1
+      },
+      "phases": {
+        "quiet": {
+          "reported_fps_per_camera": 30.06040268456376,
+          "status_fps_after_first_three_seconds": 30.09090909090909,
+          "steady_status_samples": 11
+        },
+        "normal": {
+          "reported_fps_per_camera": 28.02027027027027,
+          "status_fps_after_first_three_seconds": 27.55,
+          "steady_status_samples": 10
+        },
+        "busy": {
+          "reported_fps_per_camera": 20.118705035971225,
+          "status_fps_after_first_three_seconds": 18.85,
+          "steady_status_samples": 10
+        },
+        "overload": {
+          "reported_fps_per_camera": 11.221428571428572,
+          "status_fps_after_first_three_seconds": 10.181818181818182,
+          "steady_status_samples": 11
+        }
+      },
+      "both_camera_inference_usable_in_all_saved_phase_samples": true,
+      "phase_client_failures": 0
+    },
+    {
+      "run": "jetson/benchmark/output/faithfulness-sampled-c-20261008",
+      "method": {
+        "stage_trace": "sampled",
+        "sample_every_calls": 8,
+        "fully_traced_stages": [
+          "detector",
+          "face_id",
+          "pad",
+          "pose"
+        ],
+        "counts": "complete even when stage intervals are sampled"
+      },
+      "collection_sha256": "fa79d38cc65f68d4a7386589b7d0d4ee799ac3c3970b7ef2f4239071052ed504",
+      "verified_files": 33,
+      "services_restored": true,
+      "recorded_pairs": 457,
+      "recording_dropped_pairs": 0,
+      "completed_work": {
+        "detector": 3658,
+        "pose": 2782,
+        "pad": 232,
+        "face_id": 239,
+        "enrollment_requested": 28,
+        "enrollment_completed": 16,
+        "completed_runs": 1
+      },
+      "phases": {
+        "quiet": {
+          "reported_fps_per_camera": 29.802013422818792,
+          "status_fps_after_first_three_seconds": 30.09090909090909,
+          "steady_status_samples": 11
+        },
+        "normal": {
+          "reported_fps_per_camera": 27.503424657534246,
+          "status_fps_after_first_three_seconds": 27.045454545454547,
+          "steady_status_samples": 11
+        },
+        "busy": {
+          "reported_fps_per_camera": 19.166666666666668,
+          "status_fps_after_first_three_seconds": 18.0,
+          "steady_status_samples": 11
+        },
+        "overload": {
+          "reported_fps_per_camera": 11.196428571428571,
+          "status_fps_after_first_three_seconds": 10.05,
+          "steady_status_samples": 10
+        }
+      },
+      "both_camera_inference_usable_in_all_saved_phase_samples": true,
+      "phase_client_failures": 0
+    }
+  ],
+  "mean_reported_fps_per_camera": {
+    "normal": {
+      "sampled": 27.715753424657535,
+      "minimal": 28.091767788196357,
+      "observed_difference": 0.3760143635388218
+    },
+    "busy": {
+      "sampled": 19.17822384428224,
+      "minimal": 19.864709660842756,
+      "observed_difference": 0.6864858165605163
+    },
+    "overload": {
+      "sampled": 11.215967908902691,
+      "minimal": 11.247575599582898,
+      "observed_difference": 0.03160769068020741
+    }
+  },
+  "observed_remaining_harness_cost": {
+    "sampled_b_resource_sampler_cpu_ms_per_read": 2.5830978593563763,
+    "sampled_b_status_sampler_cpu_ms_per_read": 38.53341010526316,
+    "sampled_b_overload_scene_input_cpu_ms_per_sampled_frame": 0.03413894736842105,
+    "sampled_b_overload_synthetic_rows_cpu_ms_per_sampled_copy": 1.8402765128205123
+  },
+  "live_difference": {
+    "observed_after_restoration": "A/B dispatch 30 FPS; inside vision unavailable due to darkness. Inside inference was disabled in the earlier direct status check.",
+    "normal_demand": "4 people and 2 eligible faces per camera: 8 people and 4 faces total. The user screenshot had about 3-4 people total.",
+    "face_work": "Confirmed live names stop new face work; random synthetic crops usually remain unknown.",
+    "encoding": "Moving random texture costs encoding and bytes differently from a real room; the earlier measurement-cost receipt contains the isolated comparison."
+  },
+  "limits": [
+    "Four short screens, not the unchanged seven-phase benchmark. Each run completed 16 of 28 requested enrollment images; overload enrollment timed out.",
+    "Minimal runs intentionally lack stage-interval coverage. They cannot establish the complete-work or 30-FPS target.",
+    "Actual PAD/ID counts vary with asynchronous admission. Matching requested demand does not guarantee identical completed model counts; observed FPS deltas are not an exact isolated cost attribution.",
+    "Input-generation source and settings match. Time-based motion and asynchronous capture do not replay identical per-frame pixels or track histories.",
+    "Reported FPS averages published two-second rates and includes transitions. A separate status mean excludes the first three seconds of each phase; neither invents a corrected live rate.",
+    "The probe excludes interval logging only. Resource sampling, counters, adapters, synthetic encoding and local clients still consume compute.",
+    "Unprivileged EMC samples were null. The privileged post-run check confirmed 3199 MHz; it is not a per-phase EMC measurement.",
+    "The aborted initial sampled-a probe had an incorrect multiprocessing entry point. It produced no valid comparison and is excluded.",
+    "Current darkness does not explain earlier lit-room screenshots by default. Their actual scene demand and tracing method must be compared separately."
+  ],
+  "decision": "Keep the existing sampled method. Removing intervals does not explain the hard-scene deficit (mean overload difference below 0.04 FPS). Keep demand and required production work unchanged, expose inference state, and report remaining harness costs. Do not subtract CPU time to claim corrected FPS."
+}

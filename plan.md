@@ -7,13 +7,14 @@ repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
 
 ## Work now
 
-- [ ] Check compute-benchmark faithfulness against live work. Measure the same
-  controlled demand with normal sampled tracing and minimal diagnostic tracing.
-  Keep models, pixels, counts, clocks and service settings equal. Count completed
-  work; report measurement cost without inventing corrected FPS. Current live
-  30 FPS includes unusable inside-camera frames whose inference is disabled;
-  it is not the same work as two active benchmark cameras. Earlier lit-room
-  screenshots need their own demand comparison, not this explanation by default.
+- [x] Check compute-benchmark faithfulness against live work. Four matched short
+  runs retained the same requested demand, input generator, models and settings.
+  Removing stage intervals changed mean overload rate by only 0.03 FPS; retain
+  sampled tracing. Reports expose disabled inference and remaining harness cost.
+  Current dark-room live 30 FPS dispatch does not run both cameras' inference.
+  Earlier lit-room screenshots still need their own demand comparison.
+  The owner receipt records varying face completions and incomplete enrollment;
+  these short diagnostics do not replace full acceptance.
 
 - [x] Decide the inherited Kalman trial from its completed full comparison.
   Keep it only if the gain justifies maintaining an upstream override.

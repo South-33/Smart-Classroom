@@ -250,6 +250,15 @@ and resource samples. `coverage_complete` means requested work finished.
 Neither proves correct names. Inspect unknown-track admission, queue age,
 completed PAD/ID work and recording/client failures, not just crop counts.
 
+Compare active work before comparing live and benchmark FPS. A camera can
+dispatch 30 frames per second while low-light protection disables its inference.
+Reports now show each camera's usable and disabled status samples; observed
+disabled inference prevents a complete-work claim. Older runs without these
+fields report unknown. One-second samples do not prove every individual frame.
+Normal demand is four people and two eligible faces **per camera**, not per room.
+Confirmed live identities stop new face work; random synthetic faces usually
+remain unknown. These are different workloads even with similar visible counts.
+
 Standard capacity runs sample stage intervals; counts remain complete and
 model stages stay fully traced. Detailed tracing is diagnostic. A matched short
 normal comparison measured 25.35 FPS/camera with detailed tracing and
@@ -257,6 +266,15 @@ normal comparison measured 25.35 FPS/camera with detailed tracing and
 [measurement cost](receipts/benchmark-measurement-cost-20261008.json).
 Synthetic texture also changes encoding cost. Raw FPS includes these costs;
 never subtract CPU measurements to invent corrected live FPS.
+
+The later [matched tracing check](receipts/benchmark-faithfulness-20261008.json)
+compared sampled intervals with no stage intervals across two repeats each.
+Mean normal/busy/overload rates were 27.72/19.18/11.22 with sampled tracing and
+28.09/19.86/11.25 without intervals. This did not explain the hard-scene deficit.
+Keep sampled tracing; no permanent diagnostic mode was added. These 15-second
+phases did not finish overload enrollment and are not full acceptance. Actual
+face-model completion counts varied. Polling, counters, controlled rows and
+synthetic encoding remained active; their total cost was not removed or inferred.
 
 Device polling defaults to 100 ms; `--sample-ms 10` or `50` is available for
 diagnosis. Resource plots retain actual timestamps and gaps. Stage calls support
