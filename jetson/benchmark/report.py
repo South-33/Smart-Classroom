@@ -220,6 +220,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     if not restored:
         missing.append("Pilot service restoration is unconfirmed")
     summary = {"run":str(root.resolve()),"scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
+        "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
         "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "counts":counts,"recorder_error":recorder.get("last_error"),
@@ -341,6 +342,12 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
     if not left["coverage_complete"] or not right["coverage_complete"]:
         reasons.append("At least one run has incomplete coverage")
     changes = {}
+    if left["sampling_schema_version"] != right["sampling_schema_version"]:
+        changes["sampling_schema_version"] = {
+            "reference":left["sampling_schema_version"],
+            "candidate":right["sampling_schema_version"],
+        }
+        reasons.append("Resource sampling methods differ; do not attribute throughput changes to production code")
     settings_field = "resolved_settings" if left.get("resolved_settings") and right.get("resolved_settings") else "settings"
     for field in (settings_field,"recording_policy","service_settings","software","semantic_replacements","omitted","added_costs","viewer_delivery_trace"):
         if left.get(field) != right.get(field):

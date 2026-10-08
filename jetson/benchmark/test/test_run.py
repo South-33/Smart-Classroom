@@ -349,9 +349,25 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
     assert [row["gpu_percent"] for row in resources] == [0, 20, 40, 60]
     assert all("status_sampler_cost_previous" not in row for row in resources)
     summary, _, _ = summarize(root)
+    assert summary["sampling_schema_version"] == 2
     assert summary["status_sample_count"] == 2
     assert summary["sampler_cpu_ms"]["mean"] == pytest.approx(0.2)
     assert summary["status_sampler_cpu_ms"]["mean"] == pytest.approx(3.0)
+
+
+def test_sampler_method_change_is_not_reported_as_a_pipeline_fps_win(tmp_path):
+    old = empty_run(tmp_path / "old", "same")
+    new = empty_run(tmp_path / "new", "same")
+    (new / "status.jsonl").write_text("")
+    result = json.loads((new / "result.json").read_text())
+    result["sampling_schema_version"] = 2
+    (new / "result.json").write_text(json.dumps(result))
+    comparison = compare_runs(old, new)
+    assert comparison["comparable"] is False
+    assert comparison["changed_inputs"]["sampling_schema_version"] == {
+        "reference": 1, "candidate": 2,
+    }
+    assert any("sampling methods differ" in reason for reason in comparison["reasons"])
 
 
 def test_new_run_requires_recovery_of_interrupted_service_state(tmp_path,monkeypatch):

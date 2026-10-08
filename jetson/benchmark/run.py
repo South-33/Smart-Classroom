@@ -897,6 +897,7 @@ def run(config: Path, root: Path, definition: dict) -> dict:
     engine = BenchmarkEngine(config_path=config,registry_path=root/"registry.json",attendance_path=root/"attendance.sqlite",
         ipc_dir=default_ipc_dir(),capture_factory=capture,enrollment_env_paths=[])
     result = {"scope":"full-device synthetic scene", "source":"real camera capture and decode, then moving seeded texture",
+        "sampling_schema_version":2,
         "semantic_replacements":["detector boxes","pose landmarks","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
