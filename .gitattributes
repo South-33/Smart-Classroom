@@ -1,6 +1,3 @@
 # The repo deploys to Linux/Jetson; PowerShell also handles LF correctly.
 * text=auto eol=lf
 
-# Keep the vendored upstream SFSORT source byte-for-byte; its original file
-# intentionally contains trailing whitespace that should not fail repo checks.
-pipeline/src/smartcampus/person/vendor/sfsort.py -whitespace

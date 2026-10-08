@@ -37,7 +37,7 @@ def test_prepare_builds_selected_models_once(
 ) -> None:
     selected = _selected(tmp_path, pad_enabled=pad_enabled)
     paths = [tmp_path / name for name in ("detect.pt", "pose.pt", "face.pt", "pad.onnx")]
-    for path in paths:
+    for path in paths[:(4 if pad_enabled else 3)]:
         path.write_bytes(b"selected source")
     selected_configs = []
     calls = []
