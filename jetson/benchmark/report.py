@@ -342,10 +342,10 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
     if not left["coverage_complete"] or not right["coverage_complete"]:
         reasons.append("At least one run has incomplete coverage")
     changes = {}
-    if left["sampling_schema_version"] != right["sampling_schema_version"]:
+    if left.get("sampling_schema_version", 1) != right.get("sampling_schema_version", 1):
         changes["sampling_schema_version"] = {
-            "reference":left["sampling_schema_version"],
-            "candidate":right["sampling_schema_version"],
+            "reference":left.get("sampling_schema_version", 1),
+            "candidate":right.get("sampling_schema_version", 1),
         }
         reasons.append("Resource sampling methods differ; do not attribute throughput changes to production code")
     settings_field = "resolved_settings" if left.get("resolved_settings") and right.get("resolved_settings") else "settings"
