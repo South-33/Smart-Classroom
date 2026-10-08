@@ -66,7 +66,8 @@ Compact output does not guarantee correct detection. Overlap filtering can remov
 The recognition face-safety precheck compares overlapping person boxes, but its
 result is only needed for **already-confirmed** identities. Its laptop-screened
 path skips that check when no track is confirmed and uses NumPy pairwise box
-geometry for eight or more people. For 30 integer source-pixel boxes, the
+geometry for sixteen or more people. Smaller groups retain the cheap scalar
+path rather than allocating a NumPy matrix. For 30 integer source-pixel boxes, the
 isolated laptop median dropped from 0.443 to 0.037 ms; randomized overlap sets
 and small-group behavior match the original scalar path. This is not a Jetson
 throughput result. Source pixels, tracker decisions and identity thresholds do

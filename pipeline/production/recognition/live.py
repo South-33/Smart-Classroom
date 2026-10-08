@@ -364,11 +364,12 @@ class RecognitionPipeline:
     @staticmethod
     def _overlapping_track_ids(tracks: list[PersonTrack]) -> set[int]:
         """Return tracks whose body boxes overlap enough to taint face sampling."""
-        if len(tracks) >= 8:
+        if len(tracks) >= 16:
             # Face-heavy frames can contain dozens of people. Comparing each
             # pair in Python spends quadratic interpreter time before any
             # actual face crop starts. Integer pixel boxes permit the same
             # intersection-over-smaller scores in a bounded NumPy matrix.
+            # Keep the low-allocation scalar route for ordinary small crowds.
             boxes = np.asarray([track.bbox for track in tracks], dtype=np.int64)
             widths = np.maximum(0, boxes[:, 2] - boxes[:, 0])
             heights = np.maximum(0, boxes[:, 3] - boxes[:, 1])
@@ -541,12 +542,11 @@ class RecognitionPipeline:
             quality_ms += (time.perf_counter() - quality_started) * 1000.0
             return metrics, face_bbox
 
+        has_locked_identity = False
         for track in tracks:
-            self._state_for(track)
-
-        for track in tracks:
-            state = self.states[track.track_id]
+            state = self._state_for(track)
             labels[track.track_id] = state.locked_label or state.unknown_label
+            has_locked_identity |= state.locked_label is not None
 
         if not self.face_acquisition_enabled:
             return PreparedRecognition(
@@ -566,7 +566,7 @@ class RecognitionPipeline:
         # Until a track is locked this pairwise work has no consumer.
         overlapping_track_ids = (
             self._overlapping_track_ids(tracks)
-            if any(self.states[track.track_id].locked_label is not None for track in tracks)
+            if has_locked_identity
             else set()
         )
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)

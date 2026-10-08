@@ -23,7 +23,7 @@ def _reference(tracks: list[PersonTrack]) -> set[int]:
 
 def test_dense_body_overlap_matches_scalar_reference() -> None:
     rng = np.random.default_rng(20261008)
-    for n in (0, 1, 2, 3, 4, 7, 8, 9, 16, 30, 50, 60):
+    for n in (0, 1, 2, 3, 4, 7, 8, 9, 12, 15, 16, 17, 30, 50, 60):
         for _ in range(45):
             tracks = []
             for index in range(n):
