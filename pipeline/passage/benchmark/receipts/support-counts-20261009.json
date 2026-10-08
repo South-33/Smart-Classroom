@@ -1,0 +1,171 @@
+{
+  "date": "2026-10-09",
+  "decision": "Rejected; production settlement, neural inputs and thresholds remain unchanged.",
+  "source_commit": "e55f23aa",
+  "purpose": "Reviewed-observation quality comparison, not fresh-pixel or Jetson capacity acceptance.",
+  "change": "Use raw live counts instead of min(MAX_PEOPLE, count) for settlement edges; retain the eight-slot neural input and all other settlement rules.",
+  "baseline_source_sha256": "f0035138d9d1aab4330a900b72254b8d57c77fb89cccbea8c485b097022cfe60",
+  "candidate_source_sha256": "4706b27261b82b8df5cda166e5cd7bff63b116099e26ceb351ea487774498fdc",
+  "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "selection_manifest_sha256": "8a86d9f33231ca21e58de79a95838c912b4c0187dd3a679aaf754a536e5b4849",
+  "canonical_manifest_sha256": "44d7785954dfe445929f8ddd2c6a80dce25dcdf897ca785f2ab8b5d78081fe03",
+  "selection_recipe": "Use the canonical 248-session manifest, resolving ground_truth, trace_dir and source_dir to absolute paths in the primary checkout. Reuse existing frozen observations and labels.",
+  "session_count": 248,
+  "aggregate_session_count": 222,
+  "matched_truth_and_source_selections": 248,
+  "reports": [
+    {
+      "path": "pipeline/passage/benchmark/output/support-counts-baseline-20261009.json",
+      "sha256": "a12d48d4051cf6180ffced3a944c86d500e3dae58e2d212768e9bb0b83900a81",
+      "overall": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 10,
+        "emitted_events": 307,
+        "f1": 0.886179,
+        "fn": 34,
+        "fp": 22,
+        "precision_on_reviewed_event_coverage": 0.908333,
+        "recall": 0.865079,
+        "tp": 218,
+        "truth_events": 252,
+        "unlabelled_emitted_events": 67,
+        "wrong_direction": 6
+      }
+    },
+    {
+      "path": "pipeline/passage/benchmark/output/support-counts-candidate-20261009.json",
+      "sha256": "1c082469123a6e8b95713a874c5b1d435fb2cd087999d0efe6275b12d18e891d",
+      "overall": {
+        "ambiguous_emitted_events": 0,
+        "duplicates": 10,
+        "emitted_events": 314,
+        "f1": 0.889336,
+        "fn": 31,
+        "fp": 24,
+        "precision_on_reviewed_event_coverage": 0.902041,
+        "recall": 0.876984,
+        "tp": 221,
+        "truth_events": 252,
+        "unlabelled_emitted_events": 69,
+        "wrong_direction": 6
+      }
+    }
+  ],
+  "changes": [
+    {
+      "session_id": "20260923_083353_8a514ddc",
+      "before": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "unlabelled_emitted_events": 0
+      },
+      "after": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "unlabelled_emitted_events": 0
+      }
+    },
+    {
+      "session_id": "20260923_092139_8c05a946",
+      "before": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "unlabelled_emitted_events": 1
+      },
+      "after": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "unlabelled_emitted_events": 2
+      }
+    },
+    {
+      "session_id": "20260926_095707_df070208",
+      "before": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "unlabelled_emitted_events": 0
+      },
+      "after": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "unlabelled_emitted_events": 0
+      }
+    },
+    {
+      "session_id": "20260926_100059_24f86057",
+      "before": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 1,
+        "unlabelled_emitted_events": 1
+      },
+      "after": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 0,
+        "unlabelled_emitted_events": 1
+      }
+    },
+    {
+      "session_id": "20260929_082205_ad0ff099",
+      "before": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "unlabelled_emitted_events": 0
+      },
+      "after": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "unlabelled_emitted_events": 0
+      }
+    },
+    {
+      "session_id": "20260929_082235_cfe7af5f",
+      "before": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "unlabelled_emitted_events": 0
+      },
+      "after": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "unlabelled_emitted_events": 0
+      }
+    },
+    {
+      "session_id": "20260929_090342_126b2373",
+      "before": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unlabelled_emitted_events": 4
+      },
+      "after": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "unlabelled_emitted_events": 5
+      }
+    }
+  ],
+  "synthetic_check": "The candidate preserves delayed support checks for destination populations 0, 8 and 30; 75 scene-crossing checks passed. Those trial test changes are not retained.",
+  "reason": "Three recovered crossings are offset by two new false events. Precision falls from 90.8333% to 90.2041%; recall rises from 86.5079% to 87.6984%. A small F1 increase does not justify more false events against the 99% precision goal.",
+  "next": "Keep the existing count cap. Investigate the new false-event mechanisms alongside the recovered crossings before another settlement or synthetic-model trial. Do not repeat this uncapping trial alone.",
+  "limits": [
+    "Recorded observations are evaluated, not fresh detector/pose/tracker outputs.",
+    "Only reviewed intervals support scores; unreviewed predictions are counted separately.",
+    "This inspected suite supports diagnosis, not broad unseen-day accuracy.",
+    "Both runs use the same 248 source selections, truth hashes and model; no real data entered training.",
+    "No device throughput, clock or capacity claim is made."
+  ]
+}

@@ -78,8 +78,10 @@ replayed 1,943 pairs from three labeled sessions on the Jetson: five matched
 crossings, three misses and five unreviewed predictions. Counts match historical
 observation replay on those sessions, but event times and one missed-event ID
 differ. One miss formed a proposal that expired; its destination support count
-caps at eight and hides further arrivals. An eight-to-nine synthetic case
-reproduces this limit; changing settlement still needs matched negative checks.
+caps at eight and hides further arrivals. Removing this cap recovered three
+crossings but added two false events across the matched reviewed suite; precision
+fell to 90.2%. The [count trial](benchmark/receipts/support-counts-20261009.json)
+is rejected. Inspect those false-event mechanisms before changing settlement.
 Another miss stayed below the model threshold; overlapping truth intervals need
 timing and person review. These encoded 960x540/15 FPS recordings do not establish native-camera accuracy.
 
