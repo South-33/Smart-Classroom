@@ -505,8 +505,6 @@ try {
         "/pipeline/production/recording/data/",
         "**/node_modules/**",
         "**/target/**",
-        "/pipeline/src/smartcampus/person/models/",
-        "/pipeline/src/smartcampus/face/models/",
         "/*.engine",
         "/*.engine.json",
         "/*.onnx",
