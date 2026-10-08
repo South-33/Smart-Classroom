@@ -255,7 +255,6 @@ def _project_face(
 MAX_PENDING_FACES_PER_STREAM = 8
 # Overlap is only a crop-contamination warning now. It can suppress face/body
 # sampling, but it never decides whether an existing hard identity is safe.
-BODY_CROP_OVERLAP_RATIO = 0.15
 
 
 class RecognitionPipeline:
@@ -360,47 +359,6 @@ class RecognitionPipeline:
             lineage.current_track_id = None
             if score is not None:
                 lineage.score = score
-
-    @staticmethod
-    def _overlapping_track_ids(tracks: list[PersonTrack]) -> set[int]:
-        """Return tracks whose body boxes overlap enough to taint face sampling."""
-        if len(tracks) >= 8:
-            # Face-heavy frames can contain dozens of people. Comparing each
-            # pair in Python spends quadratic interpreter time before any
-            # actual face crop starts. Integer pixel boxes permit the same
-            # intersection-over-smaller scores in a bounded NumPy matrix.
-            boxes = np.asarray([track.bbox for track in tracks], dtype=np.int64)
-            widths = np.maximum(0, boxes[:, 2] - boxes[:, 0])
-            heights = np.maximum(0, boxes[:, 3] - boxes[:, 1])
-            areas = widths * heights
-            left = np.maximum(boxes[:, None, 0], boxes[None, :, 0])
-            top = np.maximum(boxes[:, None, 1], boxes[None, :, 1])
-            right = np.minimum(boxes[:, None, 2], boxes[None, :, 2])
-            bottom = np.minimum(boxes[:, None, 3], boxes[None, :, 3])
-            intersection = np.maximum(0, right - left) * np.maximum(0, bottom - top)
-            smaller = np.minimum(areas[:, None], areas[None, :])
-            overlapping = (
-                (smaller > 0)
-                & (intersection / np.maximum(1, smaller) >= BODY_CROP_OVERLAP_RATIO)
-            )
-            np.fill_diagonal(overlapping, False)
-            return {
-                tracks[int(index)].track_id
-                for index in np.flatnonzero(overlapping.any(axis=1))
-            }
-
-        overlapping: set[int] = set()
-        for index, first in enumerate(tracks):
-            for second in tracks[index + 1 :]:
-                if (
-                    _intersection_over_smaller(first.bbox, second.bbox)
-                    < BODY_CROP_OVERLAP_RATIO
-                ):
-                    continue
-                overlapping.add(first.track_id)
-                overlapping.add(second.track_id)
-        return overlapping
-
 
     def _sync_store_revision(self) -> None:
         if self.enrollment_store.revision == self._store_revision:
@@ -539,10 +497,7 @@ class RecognitionPipeline:
             return metrics, face_bbox
 
         for track in tracks:
-            self._state_for(track)
-
-        for track in tracks:
-            state = self.states[track.track_id]
+            state = self._state_for(track)
             labels[track.track_id] = state.locked_label or state.unknown_label
 
         if not self.face_acquisition_enabled:
@@ -559,28 +514,11 @@ class RecognitionPipeline:
                 face_attempts=0,
             )
 
-        # Only established identities can be suppressed by body overlap.
-        # Until a track is locked this pairwise work has no consumer.
-        overlapping_track_ids = (
-            self._overlapping_track_ids(tracks)
-            if any(self.states[track.track_id].locked_label is not None for track in tracks)
-            else set()
-        )
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
         if harvest_for_track is not None:
             for track in tracks:
                 state = self.states[track.track_id]
-                if (
-                    (
-                        state.locked_label is not None
-                        and track.track_id in overlapping_track_ids
-                    )
-                    or (
-                        state.locked_label is not None
-                        and not self._should_check(state)
-                    )
-                    or track.pose_keypoints is None
-                ):
+                if not self._should_check(state) or track.pose_keypoints is None:
                     continue
                 harvest_started = time.perf_counter()
                 opportunity, rejection = harvest_for_track(frame, track)
@@ -664,10 +602,6 @@ class RecognitionPipeline:
         face_attempts = 0
         for track in ordered_tracks:
             state = self.states[track.track_id]
-            if state.locked_label is not None and track.track_id in overlapping_track_ids:
-                # Keep the already-safe hard lock, but never run face verification
-                # while another person's pixels are inside the body crop.
-                continue
             if (
                 track.pose_keypoints is None
             ):

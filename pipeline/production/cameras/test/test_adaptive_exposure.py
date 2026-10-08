@@ -5,8 +5,100 @@ import time
 
 import numpy as np
 
+from pipeline.production.cameras import adaptive_exposure as metering
 from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureController
 from pipeline.production.config import AdaptiveExposureConfig, CameraProfile
+
+
+def test_metering_grid_indices_match_numpy_lower_bounds() -> None:
+    """The scalar mapping must preserve searchsorted even outside the ROI."""
+    rng = np.random.default_rng(20261008)
+    for _ in range(2500):
+        origin = int(rng.integers(0, 2000))
+        stride = int(rng.integers(1, 80))
+        count = int(rng.integers(1, 80))
+        value = int(rng.integers(-300, 3000))
+        expected = int(np.searchsorted(origin + stride * np.arange(count), value))
+        assert metering._sample_start_index(value, origin, stride, count) == expected
+
+
+def test_single_region_quantile_matches_float32_numpy_for_all_percentiles() -> None:
+    rng = np.random.default_rng(20261008)
+    for value in rng.uniform(0, 255, size=1000):
+        for quantile in (0., 0.25, 0.35, 0.5, 0.75, 1.):
+            expected = float(
+                np.quantile(np.asarray([value], dtype=np.float32), quantile)
+            )
+            assert metering._linear_quantile([float(value)], quantile) == expected
+
+
+def test_face_weight_grid_cache_is_bounded_and_source_immutable() -> None:
+    """Reuse the same Gaussian weights for varied ROIs without changing pixels."""
+    cached = metering._gaussian_sample_weights
+    assert cached.cache_info().maxsize == 128
+    first = cached(48, 50, 0.45)
+    assert first is cached(48, 50, 0.45)
+    assert not first.flags.writeable
+    for height in range(38, 108):
+        for width in (42, 43):
+            result = cached(height, width, 0.45)
+            assert not result.flags.writeable
+    assert cached.cache_info().currsize <= 128
+    np.testing.assert_array_equal(cached(48, 50, 0.45), cached.__wrapped__(48, 50, 0.45))
+
+
+def test_inside_scene_uses_the_single_room_sample_only_once(monkeypatch) -> None:
+    """Room metering must not repeat the same mask and percentile on one frame."""
+    original = metering._inside_room_sample_stats
+    calls = []
+
+    def counted(frame, config, snapshots):
+        calls.append(frame)
+        return original(frame, config, snapshots)
+
+    monkeypatch.setattr(metering, "_inside_room_sample_stats", counted)
+    controller = AdaptiveExposureController(
+        0,
+        _inside_profile(),
+        setter=lambda *_args: None,
+        getter=lambda *_args: 100,
+    )
+    frame = np.full((384, 640, 3), 105, dtype=np.uint8)
+    try:
+        result = controller.observe(frame, [], now=10., captured_at=10.)
+        assert len(calls) == 1
+        assert calls[0] is frame
+        assert result["adaptive_exposure_source"] == "scene"
+    finally:
+        controller.close()
+
+
+def test_dense_metering_pixels_match_original_numpy_grid_indices(monkeypatch) -> None:
+    """Test the complete room/background sample, not only index formulas."""
+    rng = np.random.default_rng(2410)
+    configuration = AdaptiveExposureConfig()
+
+    def reference_index(value: int, origin: int, stride: int, count: int) -> int:
+        return int(np.searchsorted(origin + stride * np.arange(count), value))
+
+    for width, height in ((640, 384), (1920, 1080)):
+        for _ in range(4):
+            frame = rng.integers(0, 256, (height, width, 3), dtype=np.uint8)
+            people = []
+            for _ in range(30):
+                x1 = int(rng.integers(-50, width + 50))
+                y1 = int(rng.integers(-50, height + 50))
+                x2 = x1 + int(rng.integers(1, max(2, width // 3)))
+                y2 = y1 + int(rng.integers(1, max(2, height // 3)))
+                people.append(SimpleNamespace(bbox=(x1, y1, x2, y2)))
+            actual_room = metering._inside_room_sample_stats(frame, configuration, people)
+            actual_scene = metering._scene_sample_stats(frame, 37.5, snapshots=people)
+            with monkeypatch.context() as patch:
+                patch.setattr(metering, "_sample_start_index", reference_index)
+                old_room = metering._inside_room_sample_stats(frame, configuration, people)
+                old_scene = metering._scene_sample_stats(frame, 37.5, snapshots=people)
+            assert actual_room == old_room
+            assert actual_scene == old_scene
 
 
 def _profile(**overrides: object) -> CameraProfile:

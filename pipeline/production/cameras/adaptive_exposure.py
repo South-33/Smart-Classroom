@@ -346,16 +346,17 @@ class AdaptiveExposureController:
             else self.config.person_meter_percentile
         )
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
+        room_sample: _RegionSample | None = None
         if source == "scene":
-            scene_sample = (
-                _inside_room_sample_stats(frame, self.config, snapshots)
-                if self._inside_policy
-                else _scene_sample_stats(
+            if self._inside_policy:
+                room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
+                scene_sample = room_sample
+            else:
+                scene_sample = _scene_sample_stats(
                     frame,
                     meter_percentile,
                     snapshots=snapshots if self.config.metering_mode == "scene" else (),
                 )
-            )
             samples = [] if scene_sample is None else [scene_sample]
         else:
             for region in regions:
@@ -399,6 +400,7 @@ class AdaptiveExposureController:
             self._update_inside_control(
                 frame=frame,
                 snapshots=snapshots,
+                scene_room_sample=room_sample,
                 close_face_reversal_only=(settling and urgent_close_face_reversal),
                 source=source,
                 regions=regions,
@@ -655,6 +657,7 @@ class AdaptiveExposureController:
         *,
         frame: np.ndarray,
         snapshots: Sequence[ExposureTrack],
+        scene_room_sample: _RegionSample | None,
         close_face_reversal_only: bool,
         source: str,
         regions: Sequence[_MeteringRegion],
@@ -663,7 +666,13 @@ class AdaptiveExposureController:
         clipped_fraction: float,
         highlight_luma: float,
     ) -> None:
-        room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
+        # Scene selection already sampled these exact native-frame pixels.
+        # Do not mask and percentile the room a second time in the same update.
+        room_sample = (
+            scene_room_sample
+            if source == "scene"
+            else _inside_room_sample_stats(frame, self.config, snapshots)
+        )
         room_luma = None if room_sample is None else float(room_sample.measured_luma)
         scene_clipped_fraction = 0.0 if room_sample is None else room_sample.clipped_fraction
 
@@ -1719,6 +1728,16 @@ def _region_sample_stats(
     return _RegionSample(measured, clipped, highlight)
 
 
+def _sample_start_index(value: int, origin: int, stride: int, count: int) -> int:
+    """Lower bound in a regularly spaced sample grid, clamped to its length.
+
+    The sample coordinates are ``origin + stride * np.arange(count)``.
+    Integer arithmetic avoids allocating coordinates and calling NumPy four
+    times per tracked person during room/background metering.
+    """
+    return max(0, min(count, (int(value) - origin + stride - 1) // stride))
+
+
 def _inside_room_sample_stats(
     frame: np.ndarray,
     config: AdaptiveExposureConfig,
@@ -1748,8 +1767,6 @@ def _inside_room_sample_stats(
     keep = np.ones(luma.shape, dtype=bool)
     if snapshots:
         height, width = frame.shape[:2]
-        sample_x = np.arange(x1, x2, stride_x)[: luma.shape[1]]
-        sample_y = np.arange(y1, y2, stride_y)[: luma.shape[0]]
         for snapshot in snapshots:
             person = _clip_bbox(snapshot.bbox, width, height)
             if person is None:
@@ -1757,10 +1774,10 @@ def _inside_room_sample_stats(
             bx1, by1, bx2, by2 = person
             pad_x = round((bx2 - bx1) * 0.03)
             pad_y = round((by2 - by1) * 0.03)
-            left = int(np.searchsorted(sample_x, bx1 - pad_x))
-            right = int(np.searchsorted(sample_x, bx2 + pad_x))
-            top = int(np.searchsorted(sample_y, by1 - pad_y))
-            bottom = int(np.searchsorted(sample_y, by2 + pad_y))
+            left = _sample_start_index(bx1 - pad_x, x1, stride_x, luma.shape[1])
+            right = _sample_start_index(bx2 + pad_x, x1, stride_x, luma.shape[1])
+            top = _sample_start_index(by1 - pad_y, y1, stride_y, luma.shape[0])
+            bottom = _sample_start_index(by2 + pad_y, y1, stride_y, luma.shape[0])
             keep[top:bottom, left:right] = False
 
     all_values = luma[keep]
@@ -1817,8 +1834,6 @@ def _scene_sample_stats(
     keep = np.ones(luma.shape, dtype=bool)
     if snapshots:
         height, width = frame.shape[:2]
-        sample_x = np.arange(x1, x2, stride_x)[: luma.shape[1]]
-        sample_y = np.arange(y1, y2, stride_y)[: luma.shape[0]]
         for snapshot in snapshots:
             bbox = _clip_bbox(snapshot.bbox, width, height)
             if bbox is None:
@@ -1826,10 +1841,10 @@ def _scene_sample_stats(
             bx1, by1, bx2, by2 = bbox
             pad_x = round((bx2 - bx1) * 0.05)
             pad_y = round((by2 - by1) * 0.05)
-            left = int(np.searchsorted(sample_x, bx1 - pad_x))
-            right = int(np.searchsorted(sample_x, bx2 + pad_x))
-            top = int(np.searchsorted(sample_y, by1 - pad_y))
-            bottom = int(np.searchsorted(sample_y, by2 + pad_y))
+            left = _sample_start_index(bx1 - pad_x, x1, stride_x, luma.shape[1])
+            right = _sample_start_index(bx2 + pad_x, x1, stride_x, luma.shape[1])
+            top = _sample_start_index(by1 - pad_y, y1, stride_y, luma.shape[0])
+            bottom = _sample_start_index(by2 + pad_y, y1, stride_y, luma.shape[0])
             keep[top:bottom, left:right] = False
 
     values = luma[keep]
@@ -1865,7 +1880,7 @@ def _weighted_array_quantiles(
     return tuple(results)
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=128)
 def _gaussian_sample_weights(height: int, width: int, sigma: float) -> np.ndarray:
     gy = np.linspace(-1.0, 1.0, height, dtype=np.float32)
     gx = np.linspace(-1.0, 1.0, width, dtype=np.float32)
@@ -1886,6 +1901,10 @@ def _linear_quantile(values: Sequence[float], quantile: float) -> float:
     if not values:
         raise ValueError("values must not be empty")
     q = max(0.0, min(1.0, float(quantile)))
+    if len(values) == 1:
+        # Match the existing float32 conversion but avoid the full NumPy
+        # quantile machinery for the common one-region/one-face observation.
+        return float(np.float32(values[0]))
     return float(np.quantile(np.asarray(values, dtype=np.float32), q))
 
 
