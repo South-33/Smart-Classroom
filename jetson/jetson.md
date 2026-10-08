@@ -118,6 +118,8 @@ The recorder reads the paired 960x540 recording IPC stream. It does not open cam
 
 The recorder uses one root, `pipeline/production/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/production/config.json:recording`; the recorder and benchmark use the same reader. The old `recorder.env` selectors and audit mutation commands are retired. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space.
 
+Recorder shutdown lets the parent drain and close its encoders before forced cleanup (`KillMode=mixed`, with the existing 10-second timeout). Benchmark clients copy these installed stop settings. A zero service exit does not prove each video closed successfully; reports inspect session state and errors. See the [Jetson shutdown check](receipts/recording-shutdown-20261008.json).
+
 Change recording policy in that config and use normal deployment. Research audits remain paused (`validation_audit_interval_seconds: 0`); their saved duration, weekday scope and dimensions are retained. Before starting a research collection, bind its declared policy to the selected settings and collector source. An ordinary deployment does not require that research step. Persisted audit counters and schedules are data, not another policy source.
 
 Check recorder state with:
@@ -218,6 +220,8 @@ Warmup starts after both cameras publish fresh processed frames for this engine.
 Passage coverage requires its actual inference counter to advance in every phase. Reports show the counter difference between that phase's first and last saved samples, plus sampled worker lag. Calls submitted to a stopped worker do not establish completed model work.
 
 The runner checks the selected recording reserve before pausing the pilot. Reports read actual written pairs from the saved timing index and include the effective recorder policy with each setting's config/default source. Comparisons show recorder-policy changes as changed inputs so setting trials stay explicit. A new run refuses to start when an earlier run still needs service recovery. `report.html` shows device load and stage calls over time; one-second and five-second windows help inspect pauses and overlap.
+
+Reports inspect every saved recording manifest for failed or unfinished sessions, including the final short file. Older report results can miss a shutdown encoder error even with zero process exits and zero dropped pairs. Rebuild their reports from the retained manifests before making a complete-recording claim; raw evidence remains unchanged.
 
 Reports distinguish physical camera delivery, unique source images, prepared frames and processed frames. Missing source-rate telemetry stays unknown. A slow prepared-frame counter does not establish a slow physical camera.
 

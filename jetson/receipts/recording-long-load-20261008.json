@@ -1,0 +1,601 @@
+{
+  "date": "2026-10-08",
+  "decision": "Keep the selected recording policy, 24-GiB floor and 3-GiB working allowance. Current space checks and early cleanup handle event writing; do not add quotas or reduce useful footage to fit a benchmark.",
+  "question": "Can sustained candidate recording rotate files, keep paired pixels and metadata, and close cleanly alongside enrollment and one/three viewers?",
+  "scenario": {
+    "version": 2,
+    "seed": 20261007,
+    "warmup_seconds": 20,
+    "phase_seconds": 45,
+    "sample_ms": 100,
+    "phases": [
+      {
+        "name": "normal",
+        "people": 4,
+        "faces": 2,
+        "enrollment_images": 0,
+        "viewers": 1
+      },
+      {
+        "name": "recording",
+        "people": 9,
+        "faces": 0,
+        "enrollment_images": 0,
+        "viewers": 1
+      },
+      {
+        "name": "recording_with_enrollment",
+        "people": 9,
+        "faces": 0,
+        "enrollment_images": 8,
+        "viewers": 1
+      },
+      {
+        "name": "busy",
+        "people": 12,
+        "faces": 6,
+        "enrollment_images": 8,
+        "viewers": 3
+      },
+      {
+        "name": "overload",
+        "people": 30,
+        "faces": 20,
+        "enrollment_images": 12,
+        "viewers": 3
+      },
+      {
+        "name": "recovery",
+        "people": 2,
+        "faces": 1,
+        "enrollment_images": 0,
+        "viewers": 1
+      }
+    ]
+  },
+  "method": "Run the complete production workload on the Jetson with unchanged selected settings. Warmup uses recording demand, so post-roll can carry into the first normal phase. Real capture/decode, models, recorder and local clients run. Each saved video is fully decoded read-only on the laptop; compare frame count with its paired video, samples, timing and manifest. Do not repair retained source evidence for this check.",
+  "run": "jetson/benchmark/output/long-recording-shutdown-check",
+  "source_digest_sha256": "fe9e869595a065e595d96493c0d5bb06ff03639270600f85f3e9576369b6d49d",
+  "artifacts_digest_sha256": "92fb1632c8d2ab7741e86fd3fc9a8d413fa28bb60bb1d082b9e80ba01cb1f697",
+  "coverage_complete": true,
+  "missing_work": [],
+  "services_restored": true,
+  "enrollment_requested": 100,
+  "enrollment_completed": 100,
+  "recording_written_pairs": 2526,
+  "recording_dropped_pairs": 0,
+  "recording_failures": [],
+  "trace_drops": 0,
+  "storage": {
+    "preflight": {
+      "free_bytes": 29946888192,
+      "reserve_bytes": 25769803776,
+      "estimated_run_bytes": 1353848386,
+      "required_free_bytes": 28734264898,
+      "settings": {
+        "root": "/home/jetsonnum/SmartCampus2/pipeline/production/recording/data",
+        "background_fps": 2.0,
+        "event_fps": 15.0,
+        "degraded_event_fps": 5.0,
+        "background_chunk_seconds": 30.0,
+        "pre_roll_chunks": 2,
+        "event_chunk_seconds": 60.0,
+        "event_post_roll_seconds": 10.0,
+        "validation_audit_interval_seconds": 0.0,
+        "validation_audit_duration_seconds": 300.0,
+        "validation_audit_jitter_seconds": 0.0,
+        "validation_audit_min_retention_seconds": 604800,
+        "validation_audit_require_passage_input_usable": true,
+        "validation_audit_output_width": 480,
+        "validation_audit_output_height": 270,
+        "validation_audit_local_utc_offset_minutes": 420,
+        "validation_audit_weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "validation_audit_local_windows": [
+          "08:00-11:00",
+          "14:00-17:00"
+        ],
+        "status_poll_seconds": 0.25,
+        "retention_check_seconds": 1800.0,
+        "health_suspend_seconds": 30.0,
+        "temperature_degrade_c": 65.0,
+        "temperature_suspend_c": 70.0,
+        "recording_reserve_bytes": 25769803776,
+        "recording_working_bytes": 3221225472,
+        "enabled": true,
+        "origins": {
+          "pre_roll_chunks": "config",
+          "validation_audit_require_passage_input_usable": "config",
+          "status_poll_seconds": "default",
+          "validation_audit_local_windows": "config",
+          "event_chunk_seconds": "config",
+          "validation_audit_duration_seconds": "config",
+          "event_fps": "config",
+          "validation_audit_weekdays": "config",
+          "degraded_event_fps": "config",
+          "background_chunk_seconds": "config",
+          "event_post_roll_seconds": "config",
+          "enabled": "default",
+          "temperature_degrade_c": "default",
+          "recording_working_bytes": "config",
+          "validation_audit_interval_seconds": "config",
+          "validation_audit_output_height": "config",
+          "validation_audit_jitter_seconds": "config",
+          "recording_reserve_bytes": "config",
+          "root": "default",
+          "health_suspend_seconds": "default",
+          "background_fps": "config",
+          "temperature_suspend_c": "default",
+          "validation_audit_output_width": "config",
+          "retention_check_seconds": "default",
+          "validation_audit_min_retention_seconds": "default",
+          "validation_audit_local_utc_offset_minutes": "config"
+        }
+      }
+    },
+    "minimum_sampled_free_bytes": 28960714752,
+    "maximum_sampled_free_bytes": 29944995840,
+    "free_samples": 2558,
+    "recording_video_bytes": 772321273,
+    "source_bytes": 1003533672,
+    "recorder_modes": {
+      "starting": 9,
+      "event": 1948,
+      "background": 610
+    },
+    "peak_synthetic_event_mib_per_wall_minute": 234.2375335927071,
+    "allocation_reason": "At the observed peak event rate, half the 3-GiB allowance lasts about 6.6 minutes. Existing cleanup took about five seconds in earlier device checks, and current free-space checks wake it before the unchanged hard floor. Keep the same allowance and evidence order; this sample rate is not a maximum guarantee."
+  },
+  "phases": {
+    "normal": {
+      "processed_fps": {
+        "A": 16.861778846153847,
+        "B": 16.900240384615383
+      },
+      "written_fps": 5.066666666666666,
+      "written_pairs": 228,
+      "pair_gap_ms": {
+        "samples": 227,
+        "mean": 196.59092218502207,
+        "p50": 74.865,
+        "p95": 536.0731,
+        "max": 570.384
+      },
+      "stop_reasons": [],
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "recording": {
+      "processed_fps": {
+        "A": 14.395939086294415,
+        "B": 14.426395939086294
+      },
+      "written_fps": 12.333333333333334,
+      "written_pairs": 555,
+      "pair_gap_ms": {
+        "samples": 554,
+        "mean": 80.84614004693141,
+        "p50": 74.2390005,
+        "p95": 131.2829,
+        "max": 264.927
+      },
+      "stop_reasons": [],
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "recording_with_enrollment": {
+      "processed_fps": {
+        "A": 14.164102564102564,
+        "B": 14.175641025641026
+      },
+      "written_fps": 12.088888888888889,
+      "written_pairs": 544,
+      "pair_gap_ms": {
+        "samples": 543,
+        "mean": 82.69541765561695,
+        "p50": 75.877,
+        "p95": 134.39809999999997,
+        "max": 274.495787
+      },
+      "stop_reasons": [],
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "busy": {
+      "processed_fps": {
+        "A": 10.943152454780362,
+        "B": 10.948320413436692
+      },
+      "written_fps": 10.333333333333334,
+      "written_pairs": 465,
+      "pair_gap_ms": {
+        "samples": 464,
+        "mean": 96.75406861853449,
+        "p50": 92.7435,
+        "p95": 140.87459999999993,
+        "max": 271.630839
+      },
+      "stop_reasons": [],
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "overload": {
+      "processed_fps": {
+        "A": 5.898172323759791,
+        "B": 5.950391644908616
+      },
+      "written_fps": 5.622222222222222,
+      "written_pairs": 253,
+      "pair_gap_ms": {
+        "samples": 252,
+        "mean": 178.06194047619047,
+        "p50": 171.9865,
+        "p95": 243.51844999999994,
+        "max": 386.985
+      },
+      "stop_reasons": [],
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    },
+    "recovery": {
+      "processed_fps": {
+        "A": 18.55294117647059,
+        "B": 18.568235294117645
+      },
+      "written_fps": 5.088888888888889,
+      "written_pairs": 229,
+      "pair_gap_ms": {
+        "samples": 228,
+        "mean": 196.17702923245614,
+        "p50": 72.452,
+        "p95": 522.7506,
+        "max": 565.13
+      },
+      "stop_reasons": [],
+      "client_failures": {
+        "preview": 0,
+        "status": 0,
+        "attendance": 0
+      }
+    }
+  },
+  "paired_video_checks": [
+    {
+      "session": "20261008_081817_6f59b1d3",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 414,
+        "b": 414,
+        "samples": 414,
+        "timing": 414
+      },
+      "declared_pairs": 414,
+      "video_bytes": 117059658,
+      "seconds": 31.595,
+      "target_fps": 15.0,
+      "retention_class": "event"
+    },
+    {
+      "session": "20261008_081849_eda00c94",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 60,
+        "b": 60,
+        "samples": 60,
+        "timing": 60
+      },
+      "declared_pairs": 60,
+      "video_bytes": 29721696,
+      "seconds": 30.046,
+      "target_fps": 2.0,
+      "retention_class": "context"
+    },
+    {
+      "session": "20261008_081919_8bfec38c",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 7,
+        "b": 7,
+        "samples": 7,
+        "timing": 7
+      },
+      "declared_pairs": 7,
+      "video_bytes": 3806498,
+      "seconds": 3.239,
+      "target_fps": 2.0,
+      "retention_class": "context"
+    },
+    {
+      "session": "20261008_081922_fa7a8770",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 732,
+        "b": 732,
+        "samples": 732,
+        "timing": 732
+      },
+      "declared_pairs": 732,
+      "video_bytes": 208286617,
+      "seconds": 60.049,
+      "target_fps": 15.0,
+      "retention_class": "event"
+    },
+    {
+      "session": "20261008_082022_bef6c09f",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 677,
+        "b": 677,
+        "samples": 677,
+        "timing": 677
+      },
+      "declared_pairs": 677,
+      "video_bytes": 206115124,
+      "seconds": 59.987,
+      "target_fps": 15.0,
+      "retention_class": "event"
+    },
+    {
+      "session": "20261008_082122_8961cace",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 410,
+        "b": 410,
+        "samples": 410,
+        "timing": 410
+      },
+      "declared_pairs": 410,
+      "video_bytes": 126758282,
+      "seconds": 59.919,
+      "target_fps": 15.0,
+      "retention_class": "event"
+    },
+    {
+      "session": "20261008_082222_1fd0683d",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 160,
+        "b": 160,
+        "samples": 160,
+        "timing": 160
+      },
+      "declared_pairs": 160,
+      "video_bytes": 48107959,
+      "seconds": 11.752,
+      "target_fps": 15.0,
+      "retention_class": "event"
+    },
+    {
+      "session": "20261008_082234_eb2c9f9d",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 60,
+        "b": 60,
+        "samples": 60,
+        "timing": 60
+      },
+      "declared_pairs": 60,
+      "video_bytes": 29622007,
+      "seconds": 30.07,
+      "target_fps": 2.0,
+      "retention_class": "background"
+    },
+    {
+      "session": "20261008_082304_70a45df2",
+      "state": "complete",
+      "complete_marker": true,
+      "counts": {
+        "a": 6,
+        "b": 6,
+        "samples": 6,
+        "timing": 6
+      },
+      "declared_pairs": 6,
+      "video_bytes": 2843432,
+      "seconds": 4.098,
+      "target_fps": 2.0,
+      "retention_class": "background"
+    }
+  ],
+  "collection": {
+    "files": 70,
+    "sha256": "b09ac0d76432edca6ee357f2fdba0412a8106bd2f787fba3780ac534edb80b73",
+    "released": true
+  },
+  "before_fix": {
+    "run": "jetson/benchmark/output/long-recording-check",
+    "coverage_complete": false,
+    "recording_failures": [
+      {
+        "session": "20261008_080903_64835a08",
+        "error": "recording encoder failed: "
+      }
+    ],
+    "paired_video_checks": [
+      {
+        "session": "20261008_080416_08ec7074",
+        "state": "complete",
+        "counts": {
+          "a": 429,
+          "b": 429,
+          "samples": 429,
+          "timing": 429
+        },
+        "declared_pairs": 429,
+        "paired_prefix": 429,
+        "video_bytes": 120766760,
+        "seconds": 31.535,
+        "target_fps": 15.0,
+        "retention_class": "event"
+      },
+      {
+        "session": "20261008_080448_69795bfc",
+        "state": "complete",
+        "counts": {
+          "a": 60,
+          "b": 60,
+          "samples": 60,
+          "timing": 60
+        },
+        "declared_pairs": 60,
+        "paired_prefix": 60,
+        "video_bytes": 30180240,
+        "seconds": 30.125,
+        "target_fps": 2.0,
+        "retention_class": "context"
+      },
+      {
+        "session": "20261008_080518_6c0ca758",
+        "state": "complete",
+        "counts": {
+          "a": 7,
+          "b": 7,
+          "samples": 7,
+          "timing": 7
+        },
+        "declared_pairs": 7,
+        "paired_prefix": 7,
+        "video_bytes": 3353042,
+        "seconds": 3.24,
+        "target_fps": 2.0,
+        "retention_class": "context"
+      },
+      {
+        "session": "20261008_080521_c1fb3388",
+        "state": "complete",
+        "counts": {
+          "a": 758,
+          "b": 758,
+          "samples": 758,
+          "timing": 758
+        },
+        "declared_pairs": 758,
+        "paired_prefix": 758,
+        "video_bytes": 216763400,
+        "seconds": 60.003,
+        "target_fps": 15.0,
+        "retention_class": "event"
+      },
+      {
+        "session": "20261008_080621_ad71b40d",
+        "state": "complete",
+        "counts": {
+          "a": 674,
+          "b": 674,
+          "samples": 674,
+          "timing": 674
+        },
+        "declared_pairs": 674,
+        "paired_prefix": 674,
+        "video_bytes": 205863086,
+        "seconds": 60.021,
+        "target_fps": 15.0,
+        "retention_class": "event"
+      },
+      {
+        "session": "20261008_080721_cc2f2680",
+        "state": "complete",
+        "counts": {
+          "a": 415,
+          "b": 415,
+          "samples": 415,
+          "timing": 415
+        },
+        "declared_pairs": 415,
+        "paired_prefix": 415,
+        "video_bytes": 130332875,
+        "seconds": 59.996,
+        "target_fps": 15.0,
+        "retention_class": "event"
+      },
+      {
+        "session": "20261008_080821_f0f35d33",
+        "state": "complete",
+        "counts": {
+          "a": 157,
+          "b": 157,
+          "samples": 157,
+          "timing": 157
+        },
+        "declared_pairs": 157,
+        "paired_prefix": 157,
+        "video_bytes": 48830477,
+        "seconds": 11.378,
+        "target_fps": 15.0,
+        "retention_class": "event"
+      },
+      {
+        "session": "20261008_080833_719b589d",
+        "state": "complete",
+        "counts": {
+          "a": 60,
+          "b": 60,
+          "samples": 60,
+          "timing": 60
+        },
+        "declared_pairs": 60,
+        "paired_prefix": 60,
+        "video_bytes": 30636260,
+        "seconds": 30.085,
+        "target_fps": 2.0,
+        "retention_class": "background"
+      },
+      {
+        "session": "20261008_080903_64835a08",
+        "state": "failed",
+        "counts": {
+          "a": 6,
+          "b": 6,
+          "samples": 6,
+          "timing": 6
+        },
+        "declared_pairs": 6,
+        "paired_prefix": 6,
+        "video_bytes": 3256319,
+        "seconds": 4.254,
+        "target_fps": 2.0,
+        "retention_class": "background"
+      }
+    ],
+    "minimum_sampled_free_gib": 26.53302001953125
+  },
+  "limits": [
+    "This is about five minutes of seeded high-motion texture, not a sustained worst-case storage guarantee.",
+    "The scenario differs from the fixed reference; its rates cannot establish an optimization gain.",
+    "Written FPS is actual useful saved pairs, not the selected 15-FPS event target.",
+    "The shutdown fix controls closure, not inference throughput. Loaded 30 FPS remains unmet.",
+    "Cloud and physical classroom delivery, external network transport and separate engine service controls remain omitted as declared by the runner."
+  ],
+  "service_shutdown_settings": {
+    "KillMode": "mixed",
+    "TimeoutStopSec": "10"
+  }
+}
