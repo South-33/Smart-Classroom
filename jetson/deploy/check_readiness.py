@@ -192,7 +192,6 @@ def _project_import_info() -> dict[str, Any]:
         "pipeline.production.config",
         "pipeline.production.engine",
         "ui.dashboard.terminal.app",
-        "ui.dashboard.client.client",
         "pipeline.production.cameras.camera_reader_process",
         "pipeline.production.tracking.tracker",
         "pipeline.production.recognition.adaface_embedder",
