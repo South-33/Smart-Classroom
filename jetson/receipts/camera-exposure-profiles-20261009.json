@@ -34,13 +34,13 @@
     "firmware_low_light": "enabled; exits to manual 80/100, then clear-background adaptation resumes"
   },
   "verification": {
-    "camera_tests": "180 passed, 1 skipped across adaptive exposure, edge runtime and production config after the final highlight-only face-brake simplification",
+    "camera_tests": "182 passed, 1 skipped across adaptive exposure, edge runtime and production config after the archive-calibrated 235 close-face ceiling",
     "recording_metadata_tests": "108 passed, 1 skipped across recording edge/lease and edge-runtime coverage; a later repository-wide verify also passed all recording tests",
-    "full_verify": "PASS after the final highlight-only inside face brake, archive-calibrated outside profile and compact recording exposure metadata; repository-wide Python, Passage, production, camera, recognition, recording, tracking, Jetson, web/dashboard and native-shell checks all passed",
+    "full_verify": "PASS after the final archive-calibrated inside 235 face brake, archive-calibrated outside profile and compact recording exposure metadata; repository-wide Python, Passage, production, camera, recognition, recording, tracking, Jetson, web/dashboard and native-shell checks all passed",
     "live_health": "PASS with detector/pose/face TensorRT, recorder active, and both cameras about 30 FPS",
-    "live_inside": "final 30-second soak: stable at shutter 200, gain 100, room p40 about 50.9..51.1, zero exposure changes and zero direction reversals",
+    "live_inside": "final ~60-second soak after deploying ceiling 235: stable at shutter 200, gain 100, room p40 about 51.1..51.8, zero exposure changes, zero direction reversals and one unchanged engine PID",
     "live_outside": "after removing the accidental hard floor, the live clear scene converged monotonically to gain 100 / shutter about 30, then held; final 30-second soak stayed at shutter 29 / gain 100 with p25 about 241.1..241.9, zero exposure changes and zero direction reversals; a saved live sample recorded gain 100 / shutter 30 / p25 237.61 / clipped fraction 0.674; after setting startup to 30/100, a restart came up at p25 241.76 / gain 100 / shutter 27 after only three small corrections instead of a fully clipped white state",
-    "archive_calibration": "633 decoded retained outside samples across all local hours; 204 daylight empty scenes had p25 median 231.48 and interquartile range 227.19..235.16, supporting the existing target 233",
+    "archive_calibration": "outside: 633 decoded retained samples across all local hours; 204 daylight empty scenes had p25 median 231.48 and interquartile range 227.19..235.16, supporting target 233. inside: 767 broad real frames plus 459 exact production-valid close-face candidates / 120 representative decoded close faces support room p40 target 115 and center-weighted p90 face ceiling 235",
     "person_validation": "95 daylight person samples had person-box median-luma median 146.16 and median clipped fraction 0.07; subjects are generally usable around the retained target range",
     "recording_exposure_metadata": "verified in a live new recording sample: gain, shutter, firmware_low_light, metered_luma and clipped_fraction persist per camera/sample",
     "subject_hold_branch": "verified by behavior tests; while Camera B has a tracked person the manual exposure loop is frozen, then held for two clear seconds"
