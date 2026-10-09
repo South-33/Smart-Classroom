@@ -220,8 +220,6 @@ class BatchedPersonTracker:
         self.forensic_trace_enabled = bool(enabled)
 
     def _configure_tracker(self) -> None:
-        from ultralytics.trackers.track_tracker import TRACKTRACK
-
         if str(self._tracker_cfg.tracker_type).strip().lower() != "tracktrack":
             raise ValueError(
                 "Production tracking requires TrackTrack; "
@@ -232,7 +230,16 @@ class BatchedPersonTracker:
         if str(getattr(self._tracker_cfg, "gmc_method", "none")).strip().lower() != "none":
             raise ValueError("Production TrackTrack must keep GMC disabled for fixed cameras")
         self.tracker_type = "tracktrack"
-        self._tracker_type = TRACKTRACK
+        if bool(getattr(self._tracker_cfg, "native_core", False)):
+            from pipeline.production.tracking.native_tracktrack import NativeTrackTrack
+
+            self._tracker_type = NativeTrackTrack
+            self.tracker_backend = "native"
+        else:
+            from ultralytics.trackers.track_tracker import TRACKTRACK
+
+            self._tracker_type = TRACKTRACK
+            self.tracker_backend = "python"
 
     def _make_tracker(self, rate: int):
         del rate
@@ -320,6 +327,7 @@ class BatchedPersonTracker:
             "lost_match_thr", "iou_weight", "reid_weight", "conf_weight",
             "angle_weight", "penalty_p", "penalty_q", "reduce_step",
             "tai_thr", "min_track_len", "gmc_method", "with_reid", "model",
+            "native_core",
         )
         return {
             name: getattr(self._tracker_cfg, name)

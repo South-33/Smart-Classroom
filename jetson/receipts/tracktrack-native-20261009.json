@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "recorded_at_local": "2026-10-09",
+  "decision": "Accept the same-process native motion-only TrackTrack core in production. Keep tracker calls serial; A/B tracker parallelism is no longer justified because native tracking is already sub-millisecond. Continue loaded-capacity work at the new measured bottlenecks instead.",
+  "scope": "Performance/implementation equivalence only. This receipt makes no physical-person identity-accuracy claim.",
+  "implementation": {
+    "binding": "C++17 shared library behind a plain C ABI loaded with ctypes.CDLL",
+    "build": "Hash-addressed local build with g++ -O3 -std=c++17 -ffp-contract=off -DNDEBUG; Windows uses a static runtime DLL and Jetson uses a PIC shared object.",
+    "production_specialization": {
+      "tracker_type": "tracktrack",
+      "native_core": true,
+      "with_reid": false,
+      "gmc_method": "none",
+      "lost_match_thr": 0.0
+    },
+    "source_sha256": {
+      "pipeline/production/tracking/native_tracktrack.cpp": "363298e19058d70c23293300e53c5cc043f1e1b7e517c6b35411b09ad8462a3b",
+      "pipeline/production/tracking/native_tracktrack.py": "7f6b339bd8054704699bde57920a004e85e07f6146e2213e8e89e47fbc8766de",
+      "pipeline/production/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+    },
+    "runtime_provenance": "Live engine health/recording evidence reports tracker_backend=native and the hash-addressed .so path; /proc/<engine>/maps confirmed that exact .so was mapped into the production process."
+  },
+  "semantic_equivalence": {
+    "frozen_detector_replay": {
+      "frames": 2316,
+      "windows": "PASS exact",
+      "jetson": "PASS exact",
+      "compared": [
+        "output rows",
+        "raw numeric track IDs",
+        "tracked-pool order",
+        "activation state",
+        "lost-pool order",
+        "detection-index attachment"
+      ]
+    },
+    "behavior_cases": {
+      "low_score_recovery": "PASS exact",
+      "crossing_dropout_frames": [0, 1, 2, 3, 5],
+      "crossing_result": "PASS exact"
+    },
+    "bounded_state_test": "1250 create/expire cycles retain at most the pinned 1000 removed-track history and do not grow native ownership without bound."
+  },
+  "isolated_dense_jetson": {
+    "people": 30,
+    "warmup_frames": 10,
+    "timed_frames_per_trial": 180,
+    "trials": 6,
+    "alternating_order": true,
+    "outputs_exact_all_trials": true,
+    "python_median_cpu_ms": 11.481792,
+    "native_median_cpu_ms": 0.220704,
+    "median_speedup": 52.0235,
+    "result_path_at_measurement": "/tmp/native-tracktrack-dense-20261009.jsonl"
+  },
+  "full_appliance_acceptance": {
+    "run": "jetson/benchmark/output/capacity-native-tracktrack-full-20261009",
+    "scenario_sha256": "c0d5ef826f16c4dd87d5646a9da3895a70e3d57f2693c29053bbbc170307b668",
+    "coverage_complete": true,
+    "missing_work": [],
+    "services_restored": true,
+    "recording_written_pairs": 1321,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "loaded_30fps_met": false,
+    "processed_fps_per_camera": {
+      "quiet": 29.93601927384662,
+      "normal": 27.574824933819524,
+      "enrollment_only": 29.915734831062306,
+      "enrollment": 27.40753947759784,
+      "busy": 22.21759190288638,
+      "overload": 16.112446299529783,
+      "recovery": 28.49056543496906
+    },
+    "tracking_wall_p50_ms": {
+      "normal": 0.177094,
+      "enrollment": 0.181222,
+      "busy": 0.377068,
+      "overload": 0.463888,
+      "recovery": 0.305994
+    },
+    "tracking_thread_cpu_p50_ms": {
+      "normal": 0.167776,
+      "enrollment": 0.172704,
+      "busy": 0.243424,
+      "overload": 0.35264,
+      "recovery": 0.184464
+    },
+    "tracking_plus_pose_wall_p50_ms": {
+      "normal": 19.178646,
+      "enrollment": 18.902174,
+      "busy": 21.441333,
+      "overload": 24.191199,
+      "recovery": 18.511206
+    }
+  },
+  "historical_comparison": {
+    "short_reference_receipt": "tracktrack-kalman-batching-20261009.json",
+    "short_reference_fps": {
+      "normal": 26.677059822030233,
+      "busy": 17.622776185033157,
+      "overload": 10.211006967477312
+    },
+    "full_reference_receipt": "detector-pairwise-nms-20261008.json",
+    "full_reference_fps": {
+      "normal": 27.1404,
+      "busy": 18.7365,
+      "overload": 10.5091
+    },
+    "full_native_minus_reference_fps": {
+      "normal": 0.4344249338195243,
+      "busy": 3.481091902886379,
+      "overload": 5.603346299529783
+    }
+  },
+  "rejected_evidence": {
+    "run": "jetson/benchmark/output/capacity-native-tracktrack-20261009",
+    "reason": "Invalid ownership: a live service/benchmark owner overlapped the run, and the benchmark monitor correctly rejected the result. Do not use its throughput numbers."
+  },
+  "new_limit": {
+    "finding": "TrackTrack is no longer a material loaded-capacity limiter. In the accepted overload phase its p50 wall cost is about 0.46 ms while input preparation, detector, pose, preview/recording and face/enrollment work dominate the device.",
+    "next_rule": "Do not add native tracker parallelism. Profile/optimize the new full-appliance limiter while preserving the accepted native tracker semantics."
+  }
+}

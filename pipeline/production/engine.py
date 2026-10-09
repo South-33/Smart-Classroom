@@ -775,10 +775,16 @@ class ProductionEngine:
             "config_sha256": self.effective_config_sha256,
             "runtime_source_sha256": sha256_file(Path(__file__)),
             "tracking_policy": self.tracker.base.tracker_settings(),
+            "tracker_backend": getattr(self.tracker, "tracker_backend", None),
+            "tracker_runtime_artifact": getattr(
+                self.tracker, "tracker_runtime_artifact", None
+            ),
             "perception_sources": {
                 relative: sha256_file(Path(__file__).parent / relative)
                 for relative in (
                     "tracking/tracktrack.yaml", "tracking/tracker.py",
+                    "tracking/native_tracktrack.py",
+                    "tracking/native_tracktrack.cpp",
                     "pose/topdown_pose.py", "pose/yolo_pose_frame.py",
                     "recognition/pose_face_crop.py", "recognition/live.py",
                 )
@@ -1818,6 +1824,16 @@ class ProductionEngine:
                 None
                 if self.tracker is None
                 else getattr(self.tracker, "detector_runtime_artifact", None)
+            ),
+            "tracker_backend": (
+                None
+                if self.tracker is None
+                else getattr(self.tracker, "tracker_backend", None)
+            ),
+            "tracker_runtime_artifact": (
+                None
+                if self.tracker is None
+                else getattr(self.tracker, "tracker_runtime_artifact", None)
             ),
             "human_pose_backend": (
                 configured_pose_backend

@@ -86,6 +86,18 @@ class PoseEnricher:
         return self.base.tracker_type
 
     @property
+    def tracker_backend(self) -> str:
+        return str(getattr(self.base, "tracker_backend", "python"))
+
+    @property
+    def tracker_runtime_artifact(self) -> str | None:
+        trackers = tuple(getattr(self.base, "trackers", ()) or ())
+        if not trackers:
+            return None
+        path = getattr(trackers[0], "library_path", None)
+        return None if path is None else str(path)
+
+    @property
     def frame_rates(self):
         return self.base.frame_rates
 

@@ -1,0 +1,314 @@
+from __future__ import annotations
+
+import ctypes
+from dataclasses import dataclass
+import hashlib
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+from typing import Any
+
+import numpy as np
+
+
+_ABI_VERSION = 1
+_SOURCE = Path(__file__).with_suffix(".cpp")
+_ROOT = Path(__file__).resolve().parents[3]
+_OUTPUT_DIR = _ROOT / "output" / "native-tracktrack"
+_DLL_CACHE: dict[Path, ctypes.CDLL] = {}
+
+
+class _Config(ctypes.Structure):
+    _fields_ = [
+        ("high_thresh", ctypes.c_float),
+        ("low_thresh", ctypes.c_float),
+        ("new_track_thresh", ctypes.c_float),
+        ("track_buffer", ctypes.c_int),
+        ("match_thresh", ctypes.c_float),
+        ("conf_weight", ctypes.c_float),
+        ("angle_weight", ctypes.c_float),
+        ("penalty_low", ctypes.c_float),
+        ("reduce_step", ctypes.c_float),
+        ("tai_thresh", ctypes.c_float),
+        ("min_track_len", ctypes.c_int),
+    ]
+
+
+@dataclass(slots=True, frozen=True)
+class NativeTrackState:
+    track_id: int
+    is_activated: bool = True
+    association_stage: str | None = None
+    association_cost: float | None = None
+    association_margin: float | None = None
+    association_reciprocal: bool | None = None
+
+
+def _source_key() -> str:
+    digest = hashlib.sha256()
+    digest.update(_SOURCE.read_bytes())
+    digest.update(f"abi={_ABI_VERSION}\n".encode())
+    digest.update(platform.system().encode())
+    digest.update(platform.machine().encode())
+    return digest.hexdigest()[:20]
+
+
+def _library_path() -> Path:
+    extension = ".dll" if sys.platform == "win32" else ".so"
+    return _OUTPUT_DIR / f"tracktrack-native-{_source_key()}{extension}"
+
+
+def _compiler() -> str:
+    configured = os.environ.get("CXX", "").strip()
+    candidates = [configured] if configured else []
+    candidates.append("g++")
+    for candidate in candidates:
+        path = shutil.which(candidate)
+        if path:
+            return path
+    raise RuntimeError(
+        "Native TrackTrack requires a C++17 compiler. Install g++ or set CXX."
+    )
+
+
+def build_native_tracktrack() -> Path:
+    """Build the hash-addressed native TrackTrack library if needed."""
+    output = _library_path()
+    if output.is_file():
+        return output
+    _OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = output.with_name(output.name + f".tmp-{os.getpid()}")
+    compiler = _compiler()
+    command = [
+        compiler,
+        "-O3",
+        "-std=c++17",
+        "-ffp-contract=off",
+        "-DNDEBUG",
+    ]
+    if sys.platform == "win32":
+        command.extend(["-shared", "-static"])
+    else:
+        command.extend(["-fPIC", "-shared"])
+    command.extend(["-o", str(temporary), str(_SOURCE)])
+    try:
+        completed = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout).strip()
+            raise RuntimeError(
+                "Native TrackTrack build failed"
+                + (f": {detail}" if detail else f" (exit {completed.returncode})")
+            )
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return output
+
+
+def _load_library() -> tuple[ctypes.CDLL, Path]:
+    path = build_native_tracktrack().resolve()
+    cached = _DLL_CACHE.get(path)
+    if cached is not None:
+        return cached, path
+
+    dll = ctypes.CDLL(str(path))
+    float_p = ctypes.POINTER(ctypes.c_float)
+    int64_p = ctypes.POINTER(ctypes.c_int64)
+    uint8_p = ctypes.POINTER(ctypes.c_uint8)
+
+    dll.tt_abi_version.argtypes = []
+    dll.tt_abi_version.restype = ctypes.c_int
+    dll.tt_create.argtypes = [ctypes.POINTER(_Config)]
+    dll.tt_create.restype = ctypes.c_void_p
+    dll.tt_destroy.argtypes = [ctypes.c_void_p]
+    dll.tt_reset.argtypes = [ctypes.c_void_p]
+    dll.tt_update.argtypes = [
+        ctypes.c_void_p,
+        float_p,
+        ctypes.c_int,
+        float_p,
+        ctypes.c_int,
+    ]
+    dll.tt_update.restype = ctypes.c_int
+    dll.tt_copy_tracked_state.argtypes = [
+        ctypes.c_void_p,
+        int64_p,
+        uint8_p,
+        ctypes.c_int,
+    ]
+    dll.tt_copy_tracked_state.restype = ctypes.c_int
+    dll.tt_copy_lost_ids.argtypes = [ctypes.c_void_p, int64_p, ctypes.c_int]
+    dll.tt_copy_lost_ids.restype = ctypes.c_int
+    dll.tt_storage_count.argtypes = [ctypes.c_void_p]
+    dll.tt_storage_count.restype = ctypes.c_int
+    dll.tt_removed_count.argtypes = [ctypes.c_void_p]
+    dll.tt_removed_count.restype = ctypes.c_int
+
+    version = int(dll.tt_abi_version())
+    if version != _ABI_VERSION:
+        raise RuntimeError(
+            f"Native TrackTrack ABI mismatch: expected {_ABI_VERSION}, got {version}"
+        )
+    _DLL_CACHE[path] = dll
+    return dll, path
+
+
+def _validate_config(args: object) -> None:
+    if str(getattr(args, "tracker_type", "")).strip().lower() != "tracktrack":
+        raise ValueError("NativeTrackTrack requires tracker_type: tracktrack")
+    if bool(getattr(args, "with_reid", False)):
+        raise ValueError("NativeTrackTrack production path does not support body ReID")
+    if str(getattr(args, "gmc_method", "none")).strip().lower() != "none":
+        raise ValueError("NativeTrackTrack production path requires gmc_method: none")
+    if float(getattr(args, "lost_match_thr", 0.0)) != 0.0:
+        raise ValueError("NativeTrackTrack production path requires lost_match_thr: 0")
+
+
+class NativeTrackTrack:
+    """Stateful motion-only TrackTrack core with the production TRACKTRACK surface."""
+
+    _state_capacity = 4096
+    _output_capacity = 256
+
+    def __init__(self, args: object, frame_rate: int = 30):
+        del frame_rate
+        _validate_config(args)
+        self.args = args
+        self._dll, self.library_path = _load_library()
+        native_config = _Config(
+            float(args.track_high_thresh),
+            float(args.track_low_thresh),
+            float(args.new_track_thresh),
+            int(args.track_buffer),
+            float(args.match_thresh),
+            float(getattr(args, "conf_weight", 0.1)),
+            float(getattr(args, "angle_weight", 0.05)),
+            float(getattr(args, "penalty_p", 0.2)),
+            float(getattr(args, "reduce_step", 0.05)),
+            float(getattr(args, "tai_thr", 0.55)),
+            int(getattr(args, "min_track_len", 3)),
+        )
+        self._handle = self._dll.tt_create(ctypes.byref(native_config))
+        if not self._handle:
+            raise RuntimeError("Native TrackTrack allocation failed")
+        self._output = np.empty((self._output_capacity, 8), dtype=np.float32)
+        self._id_buffer = np.empty(self._state_capacity, dtype=np.int64)
+        self._activation_buffer = np.empty(self._state_capacity, dtype=np.uint8)
+        self.tracked_stracks: tuple[NativeTrackState, ...] = ()
+        self.lost_stracks: tuple[NativeTrackState, ...] = ()
+        self.removed_stracks: tuple[NativeTrackState, ...] = ()
+        self.frame_id = 0
+
+    def close(self) -> None:
+        handle = getattr(self, "_handle", None)
+        if handle:
+            self._dll.tt_destroy(handle)
+            self._handle = None
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    @staticmethod
+    def _rows(results: object) -> np.ndarray:
+        raw: Any = getattr(results, "data", results)
+        if hasattr(raw, "detach"):
+            raw = raw.detach()
+        if hasattr(raw, "cpu"):
+            raw = raw.cpu()
+        if hasattr(raw, "numpy") and not isinstance(raw, np.ndarray):
+            raw = raw.numpy()
+        values = np.asarray(raw, dtype=np.float32)
+        if values.size == 0:
+            return np.empty((0, 6), dtype=np.float32)
+        return np.ascontiguousarray(values.reshape(-1, 6), dtype=np.float32)
+
+    def _refresh_state(self) -> None:
+        int64_p = ctypes.POINTER(ctypes.c_int64)
+        uint8_p = ctypes.POINTER(ctypes.c_uint8)
+        tracked_count = self._dll.tt_copy_tracked_state(
+            self._handle,
+            self._id_buffer.ctypes.data_as(int64_p),
+            self._activation_buffer.ctypes.data_as(uint8_p),
+            len(self._id_buffer),
+        )
+        if tracked_count < 0:
+            raise RuntimeError(
+                f"Native TrackTrack tracked-state copy failed: {tracked_count}"
+            )
+        self.tracked_stracks = tuple(
+            NativeTrackState(int(track_id), bool(activated))
+            for track_id, activated in zip(
+                self._id_buffer[:tracked_count],
+                self._activation_buffer[:tracked_count],
+                strict=True,
+            )
+        )
+        lost_count = self._dll.tt_copy_lost_ids(
+            self._handle,
+            self._id_buffer.ctypes.data_as(int64_p),
+            len(self._id_buffer),
+        )
+        if lost_count < 0:
+            raise RuntimeError(f"Native TrackTrack lost-state copy failed: {lost_count}")
+        self.lost_stracks = tuple(
+            NativeTrackState(int(track_id), True)
+            for track_id in self._id_buffer[:lost_count]
+        )
+
+    def update(
+        self,
+        results: object,
+        img: object | None = None,
+        feats: object | None = None,
+    ) -> np.ndarray:
+        del img, feats
+        values = self._rows(results)
+        if len(values) > self._output_capacity:
+            raise RuntimeError(
+                f"Native TrackTrack input exceeds capacity: {len(values)} > "
+                f"{self._output_capacity}"
+            )
+        float_p = ctypes.POINTER(ctypes.c_float)
+        input_pointer = (
+            values.ctypes.data_as(float_p)
+            if len(values)
+            else ctypes.cast(0, float_p)
+        )
+        count = self._dll.tt_update(
+            self._handle,
+            input_pointer,
+            len(values),
+            self._output.ctypes.data_as(float_p),
+            len(self._output),
+        )
+        if count < 0:
+            raise RuntimeError(f"Native TrackTrack update failed: {count}")
+        self.frame_id += 1
+        self._refresh_state()
+        return self._output[:count].copy()
+
+    def reset(self) -> None:
+        self._dll.tt_reset(self._handle)
+        self.tracked_stracks = ()
+        self.lost_stracks = ()
+        self.removed_stracks = ()
+        self.frame_id = 0
+
+    @property
+    def storage_count(self) -> int:
+        return int(self._dll.tt_storage_count(self._handle))
+
+    @property
+    def removed_count(self) -> int:
+        return int(self._dll.tt_removed_count(self._handle))

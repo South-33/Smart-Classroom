@@ -4,6 +4,7 @@
 # Identity safety wins over raw coverage: missing briefly is safer than a
 # relaxed rebind onto the wrong body after an ambiguous overlap.
 tracker_type: tracktrack
+native_core: true
 track_high_thresh: 0.25
 track_low_thresh: 0.05
 new_track_thresh: 0.30
