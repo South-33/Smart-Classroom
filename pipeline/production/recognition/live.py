@@ -998,8 +998,6 @@ class RecognitionPipeline:
             if state.locked_label is not None:
                 pending_faces.pop(track_id, None)
                 continue
-            if pending.detection is None and not self._should_check(state):
-                continue
             self._last_attempted_track_id = track_id
             pending_faces.pop(track_id, None)
             if pending.detection is not None:
