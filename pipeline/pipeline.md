@@ -1,4 +1,4 @@
-# Pipeline
+﻿# Pipeline
 
 This document owns the live pipeline and its engineering decisions. [Passage](passage/passage.md) owns model development and review. [Jetson](../jetson/jetson.md) owns deployment, services and device measurements. [Dashboard](../ui/dashboard/dashboard.md) owns its UI, API and transport behavior.
 
@@ -280,3 +280,4 @@ work. Background capture, preparation, recording and clients also share device
 resources. Hot-path headroom alone is not free CPU/GPU capacity.
 
 Use source-frame model outputs to investigate detection or identity. A screen recording can locate a visible fault but cannot prove detector output. Call a metric recall, false-positive rate or ID-switch rate only when the needed labels exist. Check that historical footage still exists before using an old dataset.
+

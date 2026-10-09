@@ -1,0 +1,42 @@
+﻿{
+  "date": "2026-10-09",
+  "scope": "Camera reader concurrent native-frame leases on the Jetson pilot",
+  "question": "Does allowing the parent to hold more than one protected five-slot camera-ring lease improve complete loaded capacity?",
+  "candidate": "Per-slot borrowed-bitmask; the capture child may publish a newer free slot while downstream owners still retain an older native frame. Ring exhaustion drops the unpublished write instead of blocking capture.",
+  "verification": {
+    "camera_tests": "87 passed",
+    "candidate_run": "jetson/benchmark/output/multilease-candidate-20261009",
+    "reference_run": "jetson/benchmark/output/tracktrack-batched-reference-repeat-20261009",
+    "scenario": "5-second warmup and 10-second phases; diagnostic only, not acceptance",
+    "services_restored_by_runner": true,
+    "post_restore_health": "PASS after restoring the baseline camera-reader source and refreshing telemetry"
+  },
+  "prepared_fps_A_mean": {
+    "reference": {"normal": 27.283505154639176, "busy": 19.940217391304348, "overload": 12.324468085106384},
+    "candidate": {"normal": 30.05851063829787, "busy": 30.1144578313253, "overload": 30.0625}
+  },
+  "processed_fps_per_camera": {
+    "reference": {"normal": 26.568010690229997, "busy": 17.931308472252702, "overload": 10.283579793123238},
+    "candidate": {"normal": 28.953588489434196, "busy": 17.38896154815754, "overload": 9.151869126673734},
+    "candidate_minus_reference": {"normal": 2.3855777992041993, "busy": -0.5423469240951633, "overload": -1.1317106664495036}
+  },
+  "sampled_system_cpu_percent_mean": {
+    "reference": {"normal": 46.82542706093885, "busy": 58.40017995444463, "overload": 54.05921445602436},
+    "candidate": {"normal": 48.694598054843986, "busy": 63.38040840774003, "overload": 63.740237519474135}
+  },
+  "frame_age_ms_A_mean": {
+    "reference": {"normal": 43.648855670103096, "busy": 48.22138043478261, "overload": 34.11203191489361},
+    "candidate": {"normal": 26.26652127659575, "busy": 21.611313253012046, "overload": 25.097124999999995}
+  },
+  "coverage": {
+    "reference_missing_work": ["overload: enrollment did not complete"],
+    "candidate_missing_work": ["busy: enrollment did not complete", "overload: enrollment did not complete"]
+  },
+  "measurement_limits": [
+    "Both runs are short diagnostics and have incomplete coverage, so they are not acceptance runs.",
+    "The candidate source digest also contained an unimported scratch OpenCV tracker probe; the runtime candidate was selectively deployed only in camera_reader_process.py.",
+    "Physical capture and unique-frame delivery stayed about 29.96 FPS in both runs; the change affects parent preparation/backpressure rather than sensor delivery."
+  ],
+  "decision": "Reject concurrent native-frame leases for the current pipeline. They prove the one-lease owner can throttle prepared FPS, but removing that throttle feeds enough extra preparation work to increase dense CPU pressure, reduce busy/overload processed FPS, and worsen enrollment completion. Keep the single outstanding production lease while dense CPU capacity is the primary limit.",
+  "next": "Do not retry ring multi-leasing as a capacity optimization unless downstream dense CPU work is first reduced enough that preparation is again the limiting stage."
+}
