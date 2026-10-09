@@ -409,6 +409,13 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "capture_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_delivered_fps") for row in phase) for slot in ("A","B")},
             "unique_frame_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_unique_fps") for row in phase) for slot in ("A","B")},
             "prepared_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture",{}).get("current_2s") for row in phase) for slot in ("A","B")},
+            # These are deliberately separate accounting domains. ``read_ms``
+            # includes source cadence/blocking, capture CPU includes native
+            # worker threads, and detector preparation is parent critical-path
+            # wall time. They must not be added as one frame latency.
+            "detector_prepare_ms":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_stages",{}).get("detector_prepare_ms",{}).get("current_2s") for row in phase) for slot in ("A","B")},
+            "capture_process_cpu_ms_per_frame":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_cpu",{}).get("all_threads_ms") for row in phase) for slot in ("A","B")},
+            "capture_read_wall_ms":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_stages",{}).get("read_ms",{}).get("current_2s") for row in phase) for slot in ("A","B")},
             "frame_age_ms":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("latest_frame_age_ms") for row in phase) for slot in ("A","B")},
             "recording_target_fps":stats((row.get("recorder") or {}).get("effective_fps") for row in phase),
             "recording_written_pairs":len(pairs),
