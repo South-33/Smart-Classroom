@@ -18,6 +18,7 @@ import time
 from typing import Any, Mapping
 
 from pipeline.passage.review.package import (
+    CROSSING_GUIDANCE,
     map_refinement_time,
     map_review_decisions,
     map_video_time,
@@ -67,38 +68,22 @@ REVIEW_SCHEMA: dict[str, Any] = {
 
 
 def review_prompt(*, refinement: bool = False) -> str:
-    """Short prompt that steers tool choice without hand-holding reasoning."""
-    if refinement:
-        return (
-            "Use your native file/media viewer to watch `review.mp4`. This is a slowed temporal "
-            "refinement of one short suspicious doorway interval. Do NOT run code, ffmpeg, "
-            "OpenCV, screenshots, or frame extraction; use the normal file viewer on the MP4 "
-            "itself. LEFT=outside, RIGHT=inside. Decide whether a real person crossing occurs. "
-            "A crossing requires coherent source-to-destination threshold traversal supported by both views. "
-            "The camera fields can overlap and saved frames can be slightly skewed, so brief simultaneous "
-            "visibility in both views is allowed. One-sided appearance/disappearance, doorway approach, "
-            "or visual resemblance without motion continuity is not enough. "
-            "Report entry (outside->inside), exit (inside->outside), or unknown with times in "
-            "THIS SLOWED VIDEO'S PLAYER seconds. Start/end must tightly bound the doorway "
-            "transfer itself, not the person's approach before it or walking after it. "
-            "Ambiguous=UNKNOWN. Return ONLY one JSON object "
-            "with keys crossings, hard_negatives, notes, and tooling_feedback; no markdown. "
-            "Keep tooling_feedback to one short concrete review-tool issue, or `none`."
-        )
+    """Keep native-video tool qualification separate from normal image/video review."""
+    scope = (
+        "This is a slowed refinement of one short doorway interval. "
+        "Start/end must bound the transfer itself, not the approach or later walking. "
+        if refinement else
+        "Find every crossing and clear no-crossing interval. "
+    )
     return (
-        "Use your native file/media viewer to watch `review.mp4`. Do NOT run code, ffmpeg, "
-        "OpenCV, screenshots, or frame extraction to inspect it; use the normal file viewer "
-        "on the MP4 itself. LEFT=outside, RIGHT=inside. Find every real person crossing and "
-        "report entry (outside->inside) or exit (inside->outside) with VIDEO PLAYER seconds. "
-        "A crossing requires coherent source-to-destination threshold traversal supported by both views. "
-        "The camera fields can overlap and saved frames can be slightly skewed, so brief simultaneous "
-        "visibility in both views is allowed. One-sided appearance/disappearance, doorway approach, "
-        "or visual resemblance without motion continuity is not enough. "
-        "Report clear tempting no-crossing intervals too. Ambiguous=UNKNOWN. Return ONLY one "
-        "JSON object with keys crossings, hard_negatives, notes, and tooling_feedback; no markdown. "
-        "Each crossing must include direction, start_seconds, end_seconds, description. Each "
-        "hard_negative must include start_seconds, end_seconds, description. Keep tooling_feedback "
-        "to one short concrete review-tool issue, or `none`."
+        "This diagnostic checks the native video viewer. Watch `review.mp4` with that viewer. "
+        "Do not run code, ffmpeg, OpenCV, screenshots or frame extraction for this diagnostic. "
+        "Left is outside; right is inside. " + scope + CROSSING_GUIDANCE +
+        "Report times in this video's player seconds. Return only one JSON object with "
+        "keys crossings, hard_negatives, notes and tooling_feedback. Each crossing needs "
+        "direction, start_seconds, end_seconds and description. Each hard negative needs "
+        "start_seconds, end_seconds and description. Keep tooling_feedback to one concrete "
+        "viewer issue, or none."
     )
 
 

@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 from statistics import median
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 
 import cv2
@@ -36,17 +36,25 @@ from pipeline.production.recording.writer import (
     passage_review_windows,
 )
 from pipeline.production.recording.sidecars import open_jsonl_text, samples_path
+from pipeline.production.recording.timing import load_timing_rows
+from pipeline.production.recording.library import SITE_TIME_ZONE
 
 
 PACKAGE_FILENAME = "package.json"
 VIDEO_FILENAME = "review.mp4"
 PACKAGE_SCHEMA_VERSION = 14
 REFINEMENT_SCHEMA_VERSION = 2
-REVIEW_TIMEZONE = timezone(timedelta(hours=7))
+CROSSING_GUIDANCE = (
+    "Pixels decide crossing truth; metadata and model predictions do not. "
+    "Label a crossing only when visible motion supports entry (outside to inside) or exit "
+    "(inside to outside). A crossing can occur outside one view. The views can overlap, "
+    "and paired frames can be slightly skewed. Appearance, disappearance or resemblance "
+    "alone does not prove a crossing or the same person. Leave unclear events unknown. "
+)
 REVIEW_HINT = (
     "Left is outside; right is inside. Use video for motion and images for exact-frame checks. "
-    "You can use both for the same review. Pixels decide crossing truth; metadata and model "
-    "predictions do not. F is the original source-frame number. Save crossings with truth "
+    "You can use both for the same review. " + CROSSING_GUIDANCE +
+    "F is the original source-frame number. Save crossings with truth "
     "set to entry or exit and integer start_frame/end_frame. Keep the media name. Optional tracks use "
     "{ref,start_frame,end_frame} only for portions visibly belonging to that person. "
     "Use refine or image zoom for unclear spans. Fetch neighboring footage or defer clipped "
@@ -129,28 +137,17 @@ def _probe(path: Path) -> dict[str, Any]:
     }
 
 
-def _timing_rows(session: Path) -> list[dict[str, Any]]:
-    path = session / "timing.jsonl"
-    if not path.is_file():
-        return []
-    rows: list[dict[str, Any]] = []
-    with path.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            raw = line.strip()
-            if not raw:
-                continue
-            try:
-                value = json.loads(raw)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(value, dict):
-                if int(value.get("sample_index", len(rows))) != len(rows) or int(value.get("video_index", len(rows))) != len(rows):
-                    raise ValueError("source timing index is not contiguous with the saved frames")
-                rows.append(value)
+def _timing_rows(session: Path, manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    timing = dict(manifest.get("timing") or {})
+    timing.setdefault("index_file", "timing.jsonl")
+    rows = load_timing_rows(session, {"timing": timing})
+    for index, row in enumerate(rows):
+        if int(row.get("sample_index", index)) != index or int(row.get("video_index", index)) != index:
+            raise ValueError("source timing index is not contiguous with the saved frames")
     return rows
 
 
-def _timing_summary(session: Path, raw_rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _timing_summary(raw_rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Record source-timing diagnostics while keeping labels on media time."""
     skews: list[float] = []
     encoded: list[float] = []
@@ -193,7 +190,7 @@ def _source_clock(manifest: Mapping[str, Any], rows: list[dict[str, Any]], indic
         offset = rows[index].get("pair_source_offset_ms") if rows else None
         if wall_ns is not None and offset is not None:
             unix_ns = int(wall_ns) + round(float(offset) * 1_000_000)
-            recorded = datetime.fromtimestamp(unix_ns // 1_000_000_000, REVIEW_TIMEZONE) + timedelta(microseconds=(unix_ns % 1_000_000_000) // 1_000)
+            recorded = datetime.fromtimestamp(unix_ns // 1_000_000_000, SITE_TIME_ZONE) + timedelta(microseconds=(unix_ns % 1_000_000_000) // 1_000)
             at = recorded.isoformat(timespec="milliseconds")
         clock.append({"frame": index, "recorded_at": at})
     return clock
@@ -408,16 +405,16 @@ def prepare_review_video(
     if int(inside_meta["frame_count"]) != int(outside_meta["frame_count"]):
         raise ValueError("paired cameras have different encoded frame counts")
     target_width = min(camera_width, int(inside_meta["width"]), int(outside_meta["width"]))
-    raw_timing = _timing_rows(session)
-    timing = _timing_summary(session, raw_timing)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+    raw_timing = _timing_rows(session, manifest)
+    timing = _timing_summary(raw_timing)
     timing_rows = int(timing.get("source_timing_row_count") or 0)
     if timing_rows and int(inside_meta["frame_count"]) != timing_rows:
         raise ValueError(
             "paired video frame count does not match the source timing index; "
             "refusing metadata/video-misaligned review media"
         )
-    manifest_path = session / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
     if (manifest_path.is_file() and samples_path(session).is_file()
             and (manifest.get("review_summary") or {}).get("version", 0) < REVIEW_SUMMARY_VERSION):
         manifest["review_summary"] = build_recording_review_summary(session)

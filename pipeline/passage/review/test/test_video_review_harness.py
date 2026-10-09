@@ -66,12 +66,15 @@ def _write_timing(path: Path, *, frames: int = 20, fps: float = 10.0) -> None:
     )
 
 
-def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path) -> None:
+@pytest.mark.parametrize("timing_filename", ["timing.jsonl", "capture-times.jsonl"])
+def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path, timing_filename: str) -> None:
     session = tmp_path / "20261002_010203_abcd1234"
     session.mkdir()
     _write_video(session / "camera_a.mp4")
     _write_video(session / "camera_b.mp4", offset=40)
-    _write_timing(session / "timing.jsonl")
+    _write_timing(session / timing_filename)
+    if timing_filename != "timing.jsonl":
+        (session / "manifest.json").write_text(json.dumps({"timing": {"index_file": timing_filename}}))
     output = tmp_path / "package"
 
     package = prepare_review_video(

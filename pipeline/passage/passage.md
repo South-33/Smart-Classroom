@@ -209,6 +209,11 @@ For a review/labeling request, follow this loop. Inventory and completion come f
 
 One package owns each review's source frames, media and saved labels. Pull and inspect return the same instructions for video and images; they are views of one task. The video packet includes the image command, and image pages include the video path. Pull joins retained windows in one encode. `inspect --session ID --format image` returns chronological paired frames, 12 per page; open them in order and follow the returned next-page command. Switching views does not create another label set or require another download.
 
+Review uses the recording timing reader and the manifest's index filename, with
+`timing.jsonl` as the older-session default. Video and image review share crossing
+rules. The separate native-video viewer diagnostic uses those rules too; its
+video-only tool requirement does not restrict normal review.
+
 Review timing comes from the recording's saved timestamps and frame bounds.
 The device's current timezone or NTP state cannot validate old footage and does
 not block its review. Source binding and timing checks still apply when saving.
