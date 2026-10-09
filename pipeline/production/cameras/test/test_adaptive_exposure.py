@@ -398,7 +398,7 @@ def test_outside_production_profile_spends_small_shutter_range_before_more_gain(
     assert 80 < writes[0][2] <= 120
 
 
-def test_outside_production_low_light_exits_to_daylight_start() -> None:
+def test_outside_production_low_light_exits_to_daylight_floor() -> None:
     from pathlib import Path
 
     from pipeline.production.config import load_production_config
@@ -496,7 +496,7 @@ def test_outside_production_profile_can_slowly_relearn_bright_empty_background()
 
     assert writes
     assert writes[0][1] == "gain"
-    assert 100 <= writes[0][2] < 1000
+    assert 300 <= writes[0][2] < 1000
 
 
 def test_subject_evidence_preempts_recent_scene_metering() -> None:
