@@ -174,5 +174,16 @@
     "acquired": true,
     "gpu_profile": "turbo",
     "note": "All three replays acquired the same reversible clock lease used by production."
+  },
+  "review_follow_up": {
+    "date": "2026-10-09",
+    "session_id": "20261005_164720_450c2743",
+    "event_id": "exit-00011067-00012400",
+    "source_clip_sha256": "fa81bb1e0347be93f16c8da7c245595a141745e93a11aff2b9bfc0005cf0e7c0",
+    "inspection": "Existing Passage review tools; source refinements 38..58 and 58..126 overview seconds at inspection_fps=8. No custom extraction or new labels.",
+    "finding": "The saved same-person link joins inside T8 to outside T7, but inspected frames 165..216 show different people in those tracks. Inside T8 remains visible after the labeled 166..185 crossing interval; outside T13 appears by frame 229 as inside T8 disappears.",
+    "limits": "Selected source frames were inspected, not the complete session. This establishes a wrong track-ownership link, not corrected crossing bounds or a new accuracy score. Saved truth and previous metrics remain unchanged.",
+    "next": "Review the complete transition before correcting labels through the existing save tool. Do not lower the model threshold to fit unverified timing.",
+    "scope": "Later Passage accuracy work; not a repo-cleanup gate."
   }
 }

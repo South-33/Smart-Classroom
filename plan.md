@@ -1,26 +1,33 @@
 # Repo overhaul plan
 
-Updated 2026-10-09. This is the only active plan. The repo/tool cleanup and
-regression review are complete. The user has deferred the large performance pass.
-**Loaded 30 FPS per camera remains a target, not a condition for closing the
-repo cleanup.** Do not claim that capacity or real-result accuracy is proved.
+Updated 2026-10-09. This is the only plan. Repo structure, tool cleanup, scoped
+regression checks and the benchmark method review are complete. Full local
+verification passed. No further repo-cleanup defect is currently established.
+Passage model accuracy, named-identity accuracy, field coverage and the large
+performance pass are later work. They must not become repo-cleanup gates.
+**Loaded 30 FPS per camera remains a target, not a condition for closing this
+pass.** Do not claim that capacity or real-result accuracy is proved.
 
-## Next work
+## Scope of this pass
 
-Continue the remaining acceptance work below. Cleanup decisions and completed
-checks are in owner documents and receipts. Do not restart rejected marginal
-trials without new evidence. Preserve the unrelated
-`SmartCampus2-committed-restore` worktree.
+1. Check changed code/config and existing behavior tests for regressions. Identity
+   checks cover fair queues, locked names and tracker retirement. Camera checks
+   cover capture, exposure policy and recovery; useful room lighting is not a
+   cleanup requirement. Simplify a real redundant path rather than adding gates.
+2. Review benchmark faithfulness last. Compare actual workload, enabled stages,
+   recognition demand and measurement cost with live operation. Lower controlled
+   benchmark FPS alone does not prove a production regression. Fix demonstrated
+   runner defects; do not reduce required work or invent corrected FPS.
+3. Verify the integrated changes, push a clean checkpoint, check deployed bytes
+   and restore intended services. Close this pass without starting model training
+   or an open-ended optimization campaign.
 
-For Passage, inspect the three known misses from the full-session pixel check:
-proposal expiry, a below-threshold score, and overlapping event timing. Use the
-existing review tools and pair logs. The eight-person support cap hides further
-arrivals, but its removal recovered three crossings and added two false events
-on the matched 248-session suite. That trial is rejected; do not repeat uncapping
-alone. Inspect those false-event mechanisms alongside the recovered crossings.
-Keep neural inputs and thresholds unchanged. Reproduce other confirmed
-mechanisms synthetically before model work; do not lower thresholds by guess.
-Named identity truth and useful room lighting still require field evidence.
+These checks are complete; they are not a new pending acceptance list. A general
+cleanup continuation must not restart Passage model tuning or field collection.
+Later benchmark work should isolate workload and harness costs before treating
+lower controlled FPS as a live regression; the total harness cost is not proved.
+Completed decisions live with their owners. Do not restart rejected marginal
+trials without new evidence. Preserve `SmartCampus2-committed-restore`.
 
 ## Worker needs; simple provision
 
@@ -85,33 +92,21 @@ before releasing duplicate synthetic media. Preserve real footage.
 - Dashboard redesign and expanded classroom policy remain separate. Do not
   actuate room lights during this pass without user permission.
 
-## Remaining acceptance work
+## Later work; not repo-cleanup gates
 
-- [ ] Reach **30 processed FPS per camera** in unchanged normal, busy and overload
-  compute phases with requested enrollment, recording, viewers and restoration.
-  Prioritize hard scenes. Do not silently omit required work or change model
-  pixels, quality thresholds or track semantics.
-- [x] Extend fixed-window results to the shared Passage runtime. All 710 saved
-  pairs completed on the Jetson. Reuse existing crossing truth and scoring;
-  verify source hashes, map label clocks, exclude clipped and unreviewed spans.
-  Three selected sessions have existing source-bound crossing labels. These
-  short windows found one matched and two missed events. A later full-session
-  check completed 1,943 pairs: five of eight reviewed crossings matched, three
-  missed, and five predictions remained unreviewed. This is not full accuracy.
-- [ ] Complete real-result acceptance: crossing quality with sufficient context,
-  track switches, time to correct identity and locked-name retention. Named
-  identity truth is absent. Never infer a name from appearance or treat a model
-  prediction as a correct identity. Keep results and evidence gaps explicit.
-  Current reviewed-observation replay: 248 sessions, 222 eligible for scoring,
-  218/252 matched crossings, 34 misses and 22 false events; precision 90.8%,
-  recall 86.5%. This is historical observation replay, not fresh pixel accuracy.
-  A fresh 180-pair check confirmed one track after 1166.6 ms with no subsequent
-  name change; its name remains unverified.
-- [ ] Validate indoor image quality under useful room lighting. Do not lower
-  thresholds to hide physical darkness.
-- [ ] Expand evidence where needed: original 30 FPS paired recordings, sustained
-  crowds in both views, repeated crossings, real indoor night, confirmed
-  identities and severe weather/camera interruptions.
+- Passage accuracy and truth review belong to model development. Its owner holds
+  the misses, false events and rejected count-cap trial. Check visual truth before
+  changing a model: the Oct 9 follow-up found an incorrect same-person track link
+  in one saved exit label. Its event timing still needs a complete review.
+- Identity quality requires known names to score correct identification. Existing
+  behavior checks can verify locking, queue progress and retirement without that
+  field evidence. Never infer a correct name from appearance or a model output.
+- Useful-light image quality and broader recording coverage are field work. Do
+  not change exposure thresholds to hide darkness or collect footage as a gate
+  for unrelated cleanup.
+- Loaded capacity remains **30 processed FPS per camera** under the unchanged
+  declared demand. Review benchmark/live differences first; deeper performance
+  work comes after this pass. Preserve required stages, pixels and track semantics.
 
 The curated selection has five windows, 710 pairs and about 56 seconds. Videos
 remain under `pipeline/production/recording/data`; the manifest is at
@@ -127,6 +122,6 @@ while developing and full verification at integration. Keep tests for actual
 failures, exact pixels/geometry, buffer ownership, durable data and recovery.
 Remove duplicate default checks and tests that merely restate implementation.
 
-When cleanup finishes, leave only genuine later tasks here. Keep the plan while
+After a pass, leave only genuine later tasks here. Keep the plan while
 agreed work remains. Keep docs short and current: each pipeline stage states
 what runs, why, measured cost and useful rejected alternatives.

@@ -82,8 +82,11 @@ caps at eight and hides further arrivals. Removing this cap recovered three
 crossings but added two false events across the matched reviewed suite; precision
 fell to 90.2%. The [count trial](benchmark/receipts/support-counts-20261009.json)
 is rejected. Inspect those false-event mechanisms before changing settlement.
-Another miss stayed below the model threshold; overlapping truth intervals need
-timing and person review. These encoded 960x540/15 FPS recordings do not establish native-camera accuracy.
+Another labeled miss stayed below the model threshold, but follow-up pixel
+inspection found a wrong same-person track link and inside visibility beyond
+its saved crossing interval. Verify that event's timing before treating the low
+score as a model failure. Overlapping truth intervals also need timing and person
+review. These encoded 960x540/15 FPS recordings do not establish native-camera accuracy.
 
 ### Inputs and current direction
 
