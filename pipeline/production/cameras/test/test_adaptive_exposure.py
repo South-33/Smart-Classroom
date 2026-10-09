@@ -340,6 +340,70 @@ def test_outside_production_profile_freezes_exposure_while_person_is_present() -
     assert writes == []
 
 
+def test_inside_production_profile_uses_archive_calibrated_limits() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["inside"]
+
+    assert profile.adaptive_exposure.scene_target_luma == 115
+    assert profile.adaptive_exposure.close_face_height_ratio == 0.10
+    assert profile.adaptive_exposure.close_face_highlight_target_luma == 235
+
+
+def test_inside_production_profile_brakes_only_near_real_washout() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["inside"]
+    profile.uvc_controls["exposure_time_absolute"] = 70
+    profile.uvc_controls["gain"] = 0
+    snapshot = SimpleNamespace(
+        bbox=(80, 10, 220, 195),
+        face_bbox=(100, 20, 200, 100),
+        face_age_frames=0,
+        pose_keypoints=None,
+        pose_direction="FRONT",
+    )
+
+    safe_writes: list[tuple[int, str, int]] = []
+    safe_controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: safe_writes.append(args),
+    )
+    safe_frame = np.full((200, 300, 3), 115, dtype=np.uint8)
+    safe_frame[20:100, 100:200] = 230
+    safe = safe_controller.observe(safe_frame, [snapshot], now=1.0)
+    safe_controller.close()
+
+    assert safe["adaptive_exposure_decision"] == "deadband"
+    assert safe_writes == []
+
+    hot_writes: list[tuple[int, str, int]] = []
+    hot_controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: hot_writes.append(args),
+    )
+    hot_frame = np.full((200, 300, 3), 115, dtype=np.uint8)
+    hot_frame[20:100, 100:200] = 245
+    hot = hot_controller.observe(hot_frame, [snapshot], now=1.0)
+    _wait_for_write(hot_writes)
+    hot_controller.close()
+
+    assert hot["adaptive_exposure_source"] == "face"
+    assert hot["adaptive_exposure_target_luma"] == 235.0
+    assert hot["adaptive_exposure_decision"] == "darken_face"
+    assert hot_writes == [(0, "exposure_time_absolute", 67)]
+
+
 def test_outside_production_profile_waits_after_person_leaves_before_metering() -> None:
     from pathlib import Path
 

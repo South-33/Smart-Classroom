@@ -8,9 +8,9 @@
   "inside_policy": {
     "normal_meter": "lower useful-room background, with tracked people masked",
     "subject_rule": "face is never a positive exposure target",
-    "face_brake": "only a current close recognition face whose p90 highlight exceeds the safety ceiling can temporarily reduce exposure",
+    "face_brake": "only a current close recognition face whose inset Gaussian-weighted p90 highlight exceeds the archive-calibrated 235 safety ceiling can temporarily reduce exposure",
     "close_face_height_ratio": 0.1,
-    "close_face_p90_ceiling": 190,
+    "close_face_p90_ceiling": 235,
     "room_p40_target": 115,
     "meter_interval_seconds": 0.2,
     "post_write_settle_seconds": 0.45,

@@ -149,7 +149,7 @@ Current policy:
 | Startup shutter reference | `70` or 7 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
 | Close-face threshold | face height at least `10%` of frame |
-| Close-face p90 highlight ceiling | `190` |
+| Close-face p90 highlight ceiling | `235` |
 | Useful-room p40 target | `115` after person masking and saturated-sample rejection |
 | Meter interval | `0.2 s` |
 | Deadband | `10` luma |
@@ -160,7 +160,7 @@ The inside gain response is close to linear with `gain + 63`. That calibration i
 
 The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A close face owns only one upper safety bound: p90 highlight `190`. If that
+A close face owns only one upper safety bound: p90 highlight `235`. If that
 ceiling is exceeded, the controller makes one bounded darkening move (at most
 25%) and waits for fresh post-write evidence before touching another actuator.
 If the face is safely below the ceiling, ordinary room control continues; near
@@ -169,7 +169,20 @@ face-midtone target, because making one face perfect at the cost of a dark room
 hurts YOLO, pose and tracking for everyone else. A face never asks for more
 exposure on its own.
 
-On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference showed face p90 samples reaching roughly `209..255`; the p90 ceiling therefore remains `190` as a conservative anti-washout brake. The room remains the only source of positive exposure requests.
+On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. A later retained-recording audit decoded `767` real inside frames (`333` empty-room and `212` usable person frames). Its contact sheets confirmed that p40 below about `40` is visibly poor for the occupied room, `50..80` is usable but dim, and roughly `90..120` is the useful bright-room range. The room target therefore stays `115` with a `10`-luma deadband.
+
+A targeted close-face audit found `459` exact production-valid large-face
+candidates and decoded `120` representative recordings with zero decode
+failures. The final comparison used the exact live face meter: a 15% inset ROI,
+Gaussian center weighting and weighted p90. With that metric, a ceiling of `190`
+would brake `28/120` representative close faces, while `235` brakes only `8/120`.
+Repeated meaningful center-face clipping appeared only as weighted p90 approached
+the high `240`s (`246.91`, `249.21`, `250.71` for >2% weighted clipping).
+Contact-sheet review also showed `190..230` faces as bright but generally usable
+and repeated obvious washout near the mid/high `240`s. The `235` ceiling keeps a
+small pre-saturation safety margin without sacrificing room brightness for
+ordinary bright faces. The room remains the only source of positive exposure
+requests; `235` is only the close-face anti-washout brake.
 
 Earlier exposure pumping came from foreground contamination: a close dark body could move room p40 from background to clothing and falsely request more exposure. Person masking removes that feedback path. Diagnose ROI stability before changing UVC controls.
 

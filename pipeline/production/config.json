@@ -115,7 +115,7 @@
           "target_shutter_exposure": 70,
           "extended_shutter_exposure": 150,
           "max_shutter_exposure": 200,
-          "close_face_highlight_target_luma": 190,
+          "close_face_highlight_target_luma": 235,
           "close_face_height_ratio": 0.1,
           "scene_target_luma": 115,
           "deadband_luma": 10,

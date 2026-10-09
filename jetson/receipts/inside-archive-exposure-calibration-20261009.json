@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "purpose": "Calibrate the inside-camera room/face exposure compromise from retained real recordings.",
+  "privacy": "Aggregate image statistics only. No identity labels or names are recorded in this receipt.",
+  "broad_archive_audit": {
+    "decoded_frames": 767,
+    "decode_failures": 0,
+    "empty_room_frames": 333,
+    "usable_person_frames": 212,
+    "pose_face_geometry_frames": 13,
+    "close_face_frames_in_broad_sample": 5,
+    "empty_room_p40": {
+      "p10": 16.15,
+      "p25": 16.74,
+      "median": 22.15,
+      "p75": 63.78,
+      "p90": 90.72
+    },
+    "person_room_p40": {
+      "p10": 22.37,
+      "p25": 45.97,
+      "median": 64.54,
+      "p75": 89.68,
+      "p90": 108.74
+    },
+    "visual_review": "Representative real-frame contact sheets showed p40 below about 40 as visibly too dark for the occupied room, roughly 50..80 as usable but dim, and roughly 90..120 as the useful bright-room range. Bright windows were intentionally allowed to clip."
+  },
+  "person_pipeline_evidence": {
+    "track_confidence_by_room_p40": {
+      "0_40_median": 0.67,
+      "40_60_median": 0.58,
+      "60_80_median": 0.71,
+      "80_100_median": 0.72,
+      "100_120_median": 0.67,
+      "120_145_median": 0.73
+    },
+    "pose_confidence_by_room_p40": {
+      "0_40_median": 0.47,
+      "40_60_median": 0.64,
+      "60_80_median": 0.57,
+      "80_100_median": 0.53,
+      "100_120_median": 0.64,
+      "120_145_median": 0.81
+    },
+    "interpretation": "The archive is observational, so confidence is confounded by person size/pose and must not be read as a causal curve. The real frames nevertheless confirm that very dark rooms lose useful person detail, while the 90..120 room range is visually strong for distant detection/pose."
+  },
+  "targeted_close_face_audit": {
+    "cheap_session_candidates": 1156,
+    "exact_production_valid_close_face_candidates": 459,
+    "decoded_representative_close_faces": 120,
+    "decode_failures": 0,
+    "close_face_definition": "Production pose-face geometry with face height >= 10% of frame height.",
+    "exact_live_meter": "15% inset face ROI, Gaussian center weighting sigma 0.45, weighted p90 highlight; this matches the production exposure controller.",
+    "live_weighted_face_p90": {
+      "p10": 42.16,
+      "p25": 48.41,
+      "median": 97.57,
+      "p75": 175.05,
+      "p90": 227.8
+    },
+    "brake_counts_by_candidate_ceiling": {
+      "190": 28,
+      "200": 22,
+      "210": 19,
+      "220": 17,
+      "230": 11,
+      "235": 8,
+      "240": 4
+    },
+    "center_weighted_clipping_evidence": {
+      "live_clip250_over_2_percent_weighted_p90_values": [246.91, 249.21, 250.71],
+      "live_clip250_over_5_percent_weighted_p90_values": [249.21, 250.71],
+      "note": "One frame had 1.2% center-weighted clipping at weighted p90 140.63 because the raw face box included a bright background edge. Its weighted face midtone was 98.53; this is exactly the local-highlight contamination the inset/center-weighted meter is designed to ignore."
+    },
+    "visual_review": "Real close-face contact sheets showed faces at weighted/high full-face p90 values in the 190..230 region as bright but usable, 230..240 as mostly usable, and repeated obvious washout once highlights approached the mid/high 240s."
+  },
+  "new_recording_metadata": {
+    "fields": ["gain", "shutter", "firmware_low_light", "metered_luma", "clipped_fraction"],
+    "historical_limit": "Only recordings created after the metadata change contain exact applied exposure state, so the older archive establishes image sweet spots but cannot causally attribute every historical frame to a shutter/gain pair.",
+    "current_endpoint_samples": "New samples recorded the current dark-room physical endpoint at shutter 200 / gain 100 with room p40 around 49..56."
+  },
+  "decision": {
+    "room_p40_target": 115,
+    "room_deadband_luma": 10,
+    "close_face_height_ratio": 0.1,
+    "close_face_weighted_p90_ceiling": 235,
+    "policy": "Room-first. Keep the occupied room as bright as the camera safely allows for YOLO/pose/tracking. A current large recognition face may only reduce exposure when its center-weighted p90 exceeds 235. There is no separate face-midtone target.",
+    "why_235": "190 would brake 28/120 representative close faces and needlessly darken the room. 235 brakes only 8/120, gives a small pre-saturation safety margin before the consistently washed-out high-240s cases, and remains simpler than adding clipping or multi-threshold rules."
+  },
+  "verification": {
+    "focused_tests": "182 passed, 1 skipped across adaptive exposure, production config and edge runtime",
+    "full_verify": "PASS; repository-wide Python, Passage, production, camera, recognition, recording, tracking, Jetson, web/dashboard and native-shell checks all passed",
+    "deployed_config": {
+      "room_p40_target": 115,
+      "close_face_weighted_p90_ceiling": 235,
+      "close_face_height_ratio": 0.1
+    },
+    "jetson_health": "PASS after deployment; TensorRT detector/pose/face active, both cameras 30 FPS, recorder active",
+    "live_inside_state_at_verification": "room-first scene metering; physical endpoint shutter 200 / gain 100, room p40 about 52 under the current lighting",
+    "live_outside_state_at_verification": "background-only profile held near shutter 28 / gain 100, p25 about 242 versus target 233"
+  }
+}
