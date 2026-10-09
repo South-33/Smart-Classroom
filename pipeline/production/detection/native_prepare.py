@@ -116,7 +116,8 @@ def prepare_bgr_1080p_640(frame: np.ndarray) -> np.ndarray | None:
     if (
         frame.shape != (1080, 1920, 3)
         or frame.dtype != np.uint8
-        or not frame.flags.c_contiguous
+        or frame.strides[1:] != (3, 1)
+        or frame.strides[0] < 1920 * 3
     ):
         return None
     dll = _try_library()

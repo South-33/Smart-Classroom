@@ -304,6 +304,27 @@ def test_native_1080p_detector_prepare_matches_generic_pixels() -> None:
     assert np.array_equal(native, expected)
 
 
+def test_native_1080p_detector_prepare_accepts_row_strided_view() -> None:
+    from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
+
+    rng = np.random.default_rng(20261011)
+    storage = rng.integers(0, 256, (1080, 3840, 3), dtype=np.uint8)
+    frame = storage[:, 733:2653]
+    assert not frame.flags.c_contiguous
+    native = prepare_bgr_1080p_640(frame)
+    if native is None:
+        pytest.skip("native detector preparation compiler is unavailable")
+    expected = np.empty((384, 640, 3), dtype=np.uint8)
+    expected.fill(114)
+    cv2.resize(
+        frame,
+        (640, 360),
+        dst=expected[12:372],
+        interpolation=cv2.INTER_LINEAR,
+    )
+    assert np.array_equal(native, expected)
+
+
 def test_native_detector_prepare_declines_other_geometry() -> None:
     from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
 
