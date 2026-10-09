@@ -33,8 +33,45 @@
       "numba": false
     }
   },
-  "best_remaining_software_architecture": "If loaded TrackTrack capacity is pursued further without changing tracking semantics, use a same-process native/upstream TrackTrack core with independent per-camera state that releases the GIL and reduces per-track CPU work. It must preserve the frozen-row association outputs and prove complete-device benefit before production integration.",
-  "boundary": "Implementing that architecture requires a new cross-platform native-extension build/deployment path or an upstream native implementation. It is a major architecture project, not a contained Jetson tuning patch. The measured marginal Python/native-library seams do not justify adding that infrastructure by themselves.",
+  "research_after_authorization": {
+    "upstream_check": "Current Ultralytics TrackTrack remains a Python/NumPy stateful tracker. There is no upstream native implementation to enable or adopt directly.",
+    "production_specialization": {
+      "with_reid": false,
+      "gmc_method": "none",
+      "lost_match_thr": 0.0,
+      "recovered_loose_nms_detections": "not used by the SmartCampus direct tracker adapter",
+      "conclusion": "The native core should implement only the selected motion-only production path, not generic Ultralytics tracker features."
+    },
+    "native_boundary": "Move the complete stateful motion-only TrackTrack update core native: track state, XYWH Kalman predict/correct, HMIoU/confidence/angle cost, iterative association, unconfirmed/lost transitions, track-aware initialization/NMS, duplicate-pool cleanup, history/velocity and output rows. Tiny helper-only seams are already measured as too small.",
+    "binding_probe": {
+      "method": "Disposable C++17 shared library with a C ABI, loaded through ctypes.CDLL with a preallocated contiguous float32 30-row input/output buffer. No Python C API or NumPy C API is used.",
+      "windows_gpp": "MinGW-w64 g++ 13.2.0; fully static runtime DLL",
+      "jetson_gpp": "Ubuntu g++ 11.4.0; PIC shared object",
+      "windows_median_us_per_call": 0.637,
+      "jetson_median_us_per_call": 1.542,
+      "two_native_calls_python_threads_windows_speedup": 1.719,
+      "two_native_calls_python_threads_jetson_speedup": 1.664,
+      "finding": "FFI overhead is negligible relative to the roughly 10 ms dense TrackTrack update and CDLL calls can execute concurrently without the Python GIL. Plain C ABI plus ctypes is the lowest-dependency cross-platform binding."
+    },
+    "numeric_contract": "Keep Kalman mean/covariance in float64; keep association boxes/costs/velocity in the same effective float32 domains as pinned Ultralytics. Do not use fast-math; preserve first-index tie behavior and pool ordering. Acceptance is exact discrete tracking/lifecycle output over the frozen replay, with tight internal-state diagnostics used only to explain a mismatch.",
+    "id_contract": "Phase 1 keeps tracker calls serial and uses one native process-global ID counter so raw ID allocation order matches current A-then-B production calls. Do not introduce camera-parallel updates until the serial native core is exact and fast. A later parallel pair path must preserve deterministic ID allocation or prove that a deliberate ID-namespace change is safe.",
+    "capacity_bound": {
+      "target_pair_period_ms": 33.333,
+      "complete_reference_tracking_plus_pose_overload_ms": 66.38,
+      "tracking_cpu_per_camera_ms": 14.08,
+      "optimistic_zero_tracker_overload_stage_ms": 38.22,
+      "interpretation": "Even deleting all measured tracker CPU cannot by itself put the complete overload tracking+pose stage below the 30 FPS pair period. Native TrackTrack is a necessary large bottleneck reduction, not a promise that the 30-person overload case reaches 30 FPS without a later pose/other-path optimization."
+    },
+    "acceptance_gates": [
+      "Exact selected behavior on existing TrackTrack unit/crossing tests.",
+      "Exact per-frame output rows, numeric IDs, active/lost lifecycle state and detection-index attachment across the 2,316-frame frozen production-detector replay.",
+      "No material mixed-density replay regression and a large dense Jetson tracker reduction; reject the native infrastructure if the improvement is only marginal.",
+      "Only after the serial native core passes those gates, evaluate same-process A/B concurrency with deterministic ID behavior.",
+      "Final retention requires the unchanged complete Jetson workload to finish requested work with no recording/client regressions and a meaningful processed-FPS improvement."
+    ]
+  },
+  "best_remaining_software_architecture": "Use a same-process stateful native motion-only TrackTrack core behind a plain C ABI/ctypes wrapper. Keep one independent tracker state per camera but preserve the current process-global raw-ID allocation order during the first serial integration. The native call owns the whole TrackTrack update hot path so Python no longer constructs thousands of temporary track objects/arrays per dense frame.",
+  "boundary": "This is a major architecture project, but the research removes the need for pybind11/Cython or a generic tracker rewrite. The smallest justified implementation is one standard-C++ shared library, one thin ctypes wrapper, production TrackTrack configuration validation, and parity/performance tests. Build/deploy integration is added only after the off-path prototype proves exactness and substantial speed.",
   "production_state": "No trial code retained; selected serial TrackTrack restored. Jetson health passed after recovery at 30 FPS/camera quiet live operation.",
-  "decision_needed": "Choose whether to fund/scope a native TrackTrack implementation, change hardware/capacity target, or retain the current measured loaded rates."
+  "decision_needed": "Resolved: proceed with a bounded native TrackTrack prototype using the acceptance gates above. Do not integrate or add permanent build/deployment machinery until the off-path native core proves exact replay parity and substantial Jetson speed."
 }
