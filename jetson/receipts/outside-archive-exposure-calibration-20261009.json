@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-09",
+  "camera": "B / Arducam B0497 / outside",
+  "method": "Read-only stratified archive review using the production central-scene p25 meter. Up to 20 empty and 10 person samples were selected per local hour across retained days. Empty samples required no B tracks and no active/lost B tracker lifecycle. Person samples used stored B track boxes. Saved camera_b.mp4 frames were decoded at the matching sample index.",
+  "archive": {
+    "manifests_available": 12561,
+    "decoded_samples": 633,
+    "decode_failures": 0,
+    "empty_samples": 480,
+    "person_samples": 153
+  },
+  "daylight": {
+    "selection": "local hours 07..17 with scene p25 > 100",
+    "empty_samples": 204,
+    "empty_scene_p25": {
+      "p10": 224.38,
+      "p25": 227.19,
+      "median": 231.48,
+      "p75": 235.16,
+      "p90": 237.66
+    },
+    "empty_scene_clipped_fraction": {
+      "p10": 0.56,
+      "p25": 0.58,
+      "median": 0.61,
+      "p75": 0.64,
+      "p90": 0.66
+    },
+    "person_samples": 95,
+    "person_scene_p25": {
+      "p10": 208.03,
+      "p25": 216.96,
+      "median": 222.17,
+      "p75": 226.20,
+      "p90": 230.49
+    },
+    "person_box_median_luma": {
+      "p10": 59.74,
+      "p25": 93.66,
+      "median": 146.16,
+      "p75": 173.49,
+      "p90": 197.14
+    },
+    "person_box_clipped_fraction": {
+      "p10": 0.02,
+      "p25": 0.04,
+      "median": 0.07,
+      "p75": 0.14,
+      "p90": 0.23
+    }
+  },
+  "decision": "Keep the existing outside background p25 target at 233. The retained daylight empty-scene distribution is centered almost exactly on that target, and historical person frames at those scene levels are generally usable rather than fully clipped. Remove the accidental 80/300 hard floor; allow clear empty scenes to darken below it. Use gain 100 / shutter 30 as the daylight startup because the operator-approved live image is usable there and the earlier live calibration reached p25 226.81 at gain 100 / shutter 38. Keep the new freeze-on-person and two-second post-person hold so subjects never steer exposure.",
+  "recording_metadata_follow_up": "Future recording samples persist only applied gain, applied shutter, firmware low-light state, metered luma and metered clipped fraction so later visual calibration can be tied to the exact camera state without bloating sidecars."
+}

@@ -177,12 +177,12 @@ Preserving a generously exposed backlit person is more useful than protecting
 those highlights. The controller therefore stays background-only: tracked
 people freeze the exposure loop completely, followed by a short two-second hold
 after the last tracked person leaves. Only clear-background frames are allowed
-to retune the camera. The `80 / 300` setting is the known-good daylight floor.
-Empty-background evidence may slowly move the camera brighter as outdoor light
-falls, then return toward that floor as the exterior brightens again; a person
-can never cause that movement. Because people move, shutter gets a small motion-safe
-preference before extra gain, but long shutter is still avoided to protect face
-detail.
+to retune the camera. The controller targets the existing background p25 value
+of `233`; it is allowed to move both brighter and darker while the scene is
+clear. A person can never cause that movement. The startup gain is kept low so
+an engine restart does not begin from a blown-out frame. Because people move,
+shutter gets a small motion-safe preference before extra gain, but long shutter
+is still avoided to protect face detail.
 
 The outside camera meters the central background only when no person is tracked.
 While a person is present, exposure is frozen. A dark silhouette, glowing edge
@@ -192,9 +192,9 @@ Current policy:
 
 | Setting | Value |
 | --- | ---: |
-| Startup / daylight-floor shutter / gain | `80 / 300` |
-| Gain range | `300..16000` |
-| Shutter range | `80..180` (8..18 ms) |
+| Daylight startup shutter / gain | `30 / 100` |
+| Gain range | `100..16000` |
+| Shutter range | `5..180` (0.5..18 ms) |
 | Normal shutter target | `80` or 8 ms |
 | Shutter-before-more-gain bound | `120` or 12 ms |
 | Manual shutter ceiling | `180` or 18 ms |
@@ -206,7 +206,16 @@ Current policy:
 | Brighten / darken damping | `0.40 / 0.20` |
 | Background clipping | ignored |
 
-At 8 ms, the measured gain response for gain `100, 130, 170, 220, 260, 300` produced background p25 luma `119, 143, 172, 196, 213, 224`. That is why gain `300` is a useful daylight starting point.
+At 8 ms, the measured gain response for gain `100, 130, 170, 220, 260, 300`
+produced background p25 luma `119, 143, 172, 196, 213, 224` in that calibration
+scene. The earlier live daylight calibration also reached p25 `226.81` at gain
+`100` and shutter `38` (3.8 ms). A broader archive review is more representative:
+204 retained daylight empty scenes had p25 median `231.48` and interquartile
+range `227.19..235.16`. Together with the operator-approved daylight image near
+gain `100` / shutter `30`, this supports keeping the existing target at `233`
+and starting close to that useful daylight state instead of booting over-bright.
+See [outside-archive-exposure-calibration-20261009.json](../../../jetson/receipts/outside-archive-exposure-calibration-20261009.json)
+for the stratified archive result.
 
 When any person is tracked, Camera B makes no manual exposure correction at all;
 the subject is not merely masked from the histogram. This prevents a glowing
@@ -218,14 +227,13 @@ motion smear of a long exposure. Above 12 ms, gain is preferred; the 18 ms
 range remains an emergency step after gain is exhausted. Brightening uses a
 moderate `0.40` response while ordinary darkening uses `0.20`. Because only
 clear-background frames can steer Camera B, this still favors useful brightness
-while letting a cloud-to-sun change settle back toward the daylight floor in
-about two minutes instead of many minutes.
+while letting a cloud-to-sun change settle back toward the `233` target without
+subject-driven pumping.
 If gain reaches
 `16000` and shutter reaches `180` while the scene is still severely dark, the
 camera can enter its firmware low-light auto mode. It returns to manual mode
-after ambient p25 recovers to `170`. Camera B then restores the known-good
-daylight floor (`80 / 300`) instead of leaving low-light at maximum gain and
-slowly walking down from a noisy overexposed state.
+after ambient p25 recovers to `170`, restores manual `80 / 100`, and then lets
+clear-background metering settle normally toward the `233` target.
 
 The `233` target and 18 ms ceiling belong to **manual adaptive control**. Bright
 background clipping is not a reason to darken this camera. Firmware low-light
