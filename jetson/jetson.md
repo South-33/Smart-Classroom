@@ -62,6 +62,14 @@ The appliance normally runs:
 
 Only the engine may open production cameras or own live inference models. Everything else is a client.
 
+### Whole-appliance performance budget
+
+Do not optimize only the inference thread. The October 9 [whole-appliance runtime audit](receipts/whole-appliance-runtime-audit-20261009.json) sampled the complete Jetson and the accepted full workload. Under busy/overload the largest non-engine costs are the event recorder and its software FFmpeg encoders, the demand-active remote preview encoder, the two camera capture/decode processes, and the physical terminal/X11/GNOME display stack. The full GNOME session exists only to host the X11 terminal; the terminal contract itself is `DISPLAY=:0`/`xcb`, not a GNOME Shell API.
+
+The same audit keeps resource use distinct from critical-path time. The overload engine still spends about 43.6 ms p50 in the model batch, including roughly 24.1 ms detector and 9.4 ms pose, while the whole system averages only about 59% CPU and 29% GPU. Background CPU reduction may improve contention, power and determinism, but it is not a 30-FPS claim by itself. Test each subsystem against the unchanged full appliance before retaining it.
+
+Work the ranked audit queue rather than accumulating unrelated micro-optimizations: hardware/offloaded recording first, demand-active remote preview encoding, minimal display session, detector/pose architecture, detector input conversion, camera decode/copy, terminal rendering, then smaller metering/OS cleanup. Preserve camera quality, recording evidence, 30-FPS preview policy and existing correctness contracts unless a separately qualified design replaces them.
+
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session and the GNOME power settings. `configure_terminal_session.sh` owns
 desktop idle behavior; the fullscreen terminal disables X11 blanking on startup.

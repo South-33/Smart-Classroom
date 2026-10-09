@@ -1,0 +1,230 @@
+{
+  "date": "2026-10-09",
+  "purpose": "Inventory the complete Jetson appliance before further optimization. This includes SmartCampus, cameras, recorder/encoders, remote preview, physical display, desktop/session services, kernel camera/GPU workers, network, storage, and platform services rather than only the inference pipeline.",
+  "device": {
+    "cpu_cores": 6,
+    "production_cpu_khz": 1574400,
+    "production_gpu_mhz": 918,
+    "production_memory_mhz": 3199,
+    "quiet_power_w": 10.2,
+    "quiet_temperature_c": 59.0,
+    "quiet_gpu_percent_range_observed": [28, 58],
+    "root_filesystem": {
+      "size_gib": 228,
+      "used_gib": 192,
+      "free_gib": 27,
+      "used_percent": 88
+    }
+  },
+  "sources": {
+    "quiet_live_sample": "12-second /proc CPU delta on the running production appliance at about 17:36 local time. CPU percentages below are percent of one CPU core unless explicitly named system_cpu_percent.",
+    "loaded_reference": "jetson/benchmark/output/capacity-native-multilease2-confirmed-full-20261009",
+    "loaded_reference_note": "The benchmark preserves the complete appliance workload and physical terminal. It also injects benchmark scene-generation work into the engine process, so engine+benchmark CPU is not a pure production-engine number. Remote preview is active in all measured phases and uses three viewers in busy/overload. Recorder event load is active in busy/overload.",
+    "camera_cpu_reference": "jetson/receipts/camera-total-cpu-20261008.json"
+  },
+  "quiet_live_cpu_percent_one_core": {
+    "engine_parent": 57.21,
+    "camera_inside_child": 21.57,
+    "camera_outside_child": 32.56,
+    "physical_terminal": 16.57,
+    "xorg": 13.41,
+    "gnome_shell": 4.58,
+    "recorder_parent": 1.75,
+    "recorder_ffmpeg_a": 1.50,
+    "recorder_ffmpeg_b": 1.92,
+    "remote_server_idle": 0.67,
+    "tailscaled_idle": 0.25,
+    "kernel_uvc_workers_approx": 6.0,
+    "gpu_irq_and_worker_approx": 2.0
+  },
+  "quiet_live_memory_mib": {
+    "engine_parent_rss": 2160.4,
+    "camera_children_rss_total": 257.1,
+    "physical_terminal_rss": 151.8,
+    "xorg_rss": 160.6,
+    "gnome_shell_rss": 277.6,
+    "remote_server_rss": 226.1,
+    "recorder_and_ffmpeg_rss_approx": 207.4,
+    "system_used_gib": 3.6,
+    "system_available_gib": 3.4,
+    "swap_used_mib": 232
+  },
+  "loaded_cpu_percent_one_core_medians": {
+    "normal": {
+      "system_cpu_percent_all_cores": 44.26,
+      "system_gpu_percent": 51.25,
+      "engine_plus_benchmark": 100.66,
+      "camera_children_total": 52.93,
+      "remote_preview": 32.61,
+      "recorder_parent": 2.71,
+      "recorder_ffmpeg_total": 0.0,
+      "physical_terminal": 16.85,
+      "xorg": 15.50,
+      "gnome_shell": 4.49,
+      "kernel_uvc_workers": 7.20
+    },
+    "busy": {
+      "system_cpu_percent_all_cores": 61.82,
+      "system_gpu_percent": 41.10,
+      "engine_plus_benchmark": 116.90,
+      "camera_children_total": 53.33,
+      "remote_preview": 38.52,
+      "recorder_parent": 16.81,
+      "recorder_ffmpeg_total": 79.64,
+      "physical_terminal": 15.22,
+      "xorg": 12.99,
+      "gnome_shell": 4.19,
+      "kernel_uvc_workers": 7.59
+    },
+    "overload": {
+      "system_cpu_percent_all_cores": 59.02,
+      "system_gpu_percent": 28.70,
+      "engine_plus_benchmark": 117.47,
+      "camera_children_total": 52.96,
+      "remote_preview": 30.11,
+      "recorder_parent": 24.73,
+      "recorder_ffmpeg_total": 70.88,
+      "physical_terminal": 11.82,
+      "xorg": 9.03,
+      "gnome_shell": 3.20,
+      "kernel_uvc_workers": 7.21
+    }
+  },
+  "io_and_transport": {
+    "quiet_nvme_read_mib_s": 0.0,
+    "quiet_nvme_write_mib_s": 0.244,
+    "quiet_iowait_percent": 0.0,
+    "wifi_quiet_rx_mib_s": 0.002,
+    "wifi_quiet_tx_mib_s": 0.004,
+    "tailscale_quiet_rx_mib_s": 0.001,
+    "tailscale_quiet_tx_mib_s": 0.002,
+    "usb_xhci_camera_irq_per_second": 9627,
+    "inside_camera_transport": "USB2 480M, YUYV/OpenCV V4L2, 1920x1080@30",
+    "outside_camera_transport": "USB3 5G, MJPEG/GStreamer, 1920x1080@30"
+  },
+  "storage": {
+    "recording_data_gib_approx": 159,
+    "benchmark_output_gib_approx": 5.0,
+    "retention_policy": "24 GiB hard reserve plus 3 GiB working allowance; cleanup refills near 27 GiB free",
+    "live_retention_status": {
+      "disk_free_bytes": 28962689024,
+      "disk_total_bytes": 244404748288,
+      "reserve_bytes": 25769803776,
+      "storage_pressure": false,
+      "cleanup_needed": false,
+      "last_cleanup_seconds": 4.943,
+      "last_error": null
+    },
+    "interpretation": "The filesystem is intentionally highly utilized by retained evidence. Do not delete recordings merely to lower the percentage. Preserve the reserve/working-space policy and treat storage as healthy while retention remains current and storage_pressure is false."
+  },
+  "desktop_and_session": {
+    "boot_target": "graphical.target",
+    "display_manager": "GDM automatic login",
+    "session_type": "X11 GNOME",
+    "terminal_requirement": "SmartCampus terminal explicitly requires DISPLAY=:0, XAUTHORITY from GDM and QT_QPA_PLATFORM=xcb; it does not consume a GNOME Shell API.",
+    "running_user_services_count": 45,
+    "running_system_services_count": 38,
+    "observation": "A complete Ubuntu GNOME session is running to host one fullscreen appliance UI. Most helper services are CPU-idle, but Xorg, GNOME Shell and the terminal itself have continuous CPU cost and the session holds several hundred MiB of memory."
+  },
+  "direct_display_trial": {
+    "candidate": "Stop GDM/Xorg/GNOME and run the existing PySide terminal directly with QT_QPA_PLATFORM=eglfs and a 90-degree EGLFS rotation.",
+    "result": "REJECTED",
+    "evidence": [
+      "The terminal repeatedly aborted with nvbufsurftransform: Could not get EGL display connection.",
+      "Qt reported that EGL device integration eglfs_kms could not be loaded and then reported Could not open display.",
+      "smartcampus-terminal.service reached restart count 11 during the failed direct-display attempt.",
+      "The normal GDM/Xorg xcb path was restored and the full appliance returned to health PASS."
+    ],
+    "decision": "Do not remove Xorg/GDM by switching the current Qt build straight to eglfs. A future display simplification must first prove a supported DRM/KMS/Qt platform path off the production appliance, or use a minimal X session that preserves the known-good xcb terminal contract."
+  },
+  "pipeline_critical_path_overload_ms": {
+    "batch_cycle_p50": 57.452,
+    "batch_total_p50": 49.364,
+    "batch_model_p50": 43.576,
+    "detector_total_p50": 24.112,
+    "detector_preprocess_p50": 10.822,
+    "detector_inference_p50": 8.461,
+    "detector_postprocess_p50": 3.936,
+    "pose_total_p50": 9.382,
+    "tracking_p50": 1.845,
+    "recognition_sync_p50": 3.654,
+    "inside_exposure_p50_approx": 3.006,
+    "camera_wait_p50": 0.034
+  },
+  "architecture_findings": [
+    "Preview rendering, recording publication, Passage and status serialization are already off the inference thread; their worker wall times should not be added directly to batch_total_ms.",
+    "Remote camera previews are JPEG-encoded once per camera and shared across viewers, but that single encoder still costs about 30-39% of one CPU core when active.",
+    "Recorder event mode is a major appliance CPU consumer: recorder plus two software MPEG-4 FFmpeg encoders consume roughly one CPU core in busy/overload.",
+    "The physical display path continuously costs about 24-36% of one core across Terminal + Xorg + GNOME Shell. GNOME Shell is not required by the terminal's API contract.",
+    "Camera capture/decode remains a fixed roughly 53% CPU cost plus about 7% kernel UVC work. Earlier decoder/backend worker-count trials were not decisive enough to replace the qualified camera path.",
+    "The separate detector and pose models both consume the same full-frame tensor. The pose model already returns person boxes and keypoints; the detect model's non-person classes are used only as auxiliary display-device evidence/priority for PAD. This makes a one-person-model architecture a high-potential research candidate, but it needs replay/tracking/recognition qualification before production use.",
+    "Under overload, detector preprocess is larger than detector TensorRT inference. A model rewrite is therefore not automatically the right fix; transfer/layout/normalization and shared-memory contention must be addressed or removed by architecture.",
+    "GPU utilization is not saturated on average in overload because the workload is serialized and intermittently blocked; moving non-preemptible GPU calls to arbitrary threads would add contention, not free compute."
+  ],
+  "ranked_optimization_queue": [
+    {
+      "rank": 1,
+      "owner": "recording video path",
+      "measured_cost": "about 95% of one CPU core in overload across recorder + two FFmpeg encoders",
+      "question": "Can resize + encoding move to Jetson hardware/VIC/NVENC while preserving 960x540, event/background cadence, fragmented files, browser/review compatibility and zero recording drops?",
+      "preferred_method": "First benchmark installed hardware encoder/scaler paths off-path with byte-valid playback. Then run unchanged full appliance acceptance. Do not lower evidence FPS as the first optimization."
+    },
+    {
+      "rank": 2,
+      "owner": "remote preview transport",
+      "measured_cost": "about 30-39% of one CPU core whenever preview demand is active",
+      "question": "Can camera preview encoding use Jetson hardware JPEG or another equally compatible single-encode transport without changing 30 FPS / selected quality or multiplying work per viewer?",
+      "preferred_method": "Benchmark current OpenCV JPEG against installed hardware paths. Keep the current demand-gated, encode-once-for-all-viewers ownership."
+    },
+    {
+      "rank": 3,
+      "owner": "display/session",
+      "measured_cost": "Terminal + Xorg + GNOME Shell about 24-36% of one CPU core continuously, plus several hundred MiB RSS",
+      "question": "Can the appliance boot a minimal dedicated X session containing only Xorg + SmartCampus terminal, then optionally qualify direct Qt DRM/EGL to remove Xorg too?",
+      "preferred_method": "First remove GNOME session complexity without changing the known-good xcb/Xorg terminal rendering. The direct eglfs attempt on this image is rejected because Qt could not acquire the EGL/KMS display. Keep a reversible recovery path."
+    },
+    {
+      "rank": 4,
+      "owner": "person detector + pose architecture",
+      "measured_cost": "about 24.1 ms detector + 9.4 ms pose on the overload critical path",
+      "question": "Can the pose model's person boxes become TrackTrack observations so one full-frame model produces both person geometry and keypoints, with the general detector run less often only for PAD display-device evidence?",
+      "preferred_method": "Offline replay first: compare pose-box tracking lifecycle and passage/face geometry against the accepted detector-owned replay. Only then prototype live scheduling."
+    },
+    {
+      "rank": 5,
+      "owner": "detector input conversion",
+      "measured_cost": "about 10.8 ms p50 overload preprocess versus about 8.5 ms TensorRT inference",
+      "question": "If the two-model architecture remains, can host upload + BGR/HWC to RGB/NCHW + uint8 to FP16 normalization be fused or avoided?",
+      "preferred_method": "Prefer removing duplicated model/input work before adding a custom CUDA kernel. Jetson has CUDA runtime/headers but no nvcc in PATH, so a new fused native kernel carries build/runtime maintenance cost."
+    },
+    {
+      "rank": 6,
+      "owner": "camera capture/decode",
+      "measured_cost": "about 53% CPU in the two capture children plus about 7% kernel UVC work; about 9.6k xHCI IRQ/s",
+      "question": "Can the two qualified 1080p30 camera paths reduce decode/color-convert/copy CPU without changing exposure controls, unique-frame delivery or image quality?",
+      "preferred_method": "Revisit only with a materially different zero-copy/hardware decode path; do not repeat worker-count/backend trials already shown inconclusive."
+    },
+    {
+      "rank": 7,
+      "owner": "physical terminal renderer",
+      "measured_cost": "about 12-17% CPU by itself",
+      "question": "Can the terminal avoid per-frame QPixmap conversion/scaling or use a lower-copy presentation surface while retaining the 30 FPS preview contract?",
+      "preferred_method": "Profile Qt paint/copy cost after GNOME removal so compositor/session overhead is not confused with terminal work."
+    },
+    {
+      "rank": 8,
+      "owner": "inside exposure metering",
+      "measured_cost": "about 3 ms on Camera A in overload; Camera B is about 0.14 ms",
+      "question": "Can room/face metering reuse a sampled luma plane or avoid repeated percentile work while preserving the 0.2 s control cadence and urgent close-face brake?",
+      "preferred_method": "Only optimize after higher-cost paths; do not weaken the calibrated exposure policy."
+    },
+    {
+      "rank": 9,
+      "owner": "idle OS/session helpers",
+      "measured_cost": "mostly zero measurable CPU but non-zero memory/startup/attack surface",
+      "question": "After the display/session design is settled, which Evolution/GVFS/portal/audio/update/print/desktop helpers can be removed from the appliance boot?",
+      "preferred_method": "Consolidate through the minimal session rather than individually masking dozens of services first."
+    }
+  ],
+  "decision": "Use this whole-appliance inventory as the optimization queue. Do not equate large CPU percentage with critical-path impact; each candidate must show an appliance-level gain under the unchanged workload before retention. Keep the current accepted native TrackTrack and two-lease camera design as the baseline."
+}
