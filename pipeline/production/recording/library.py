@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import threading
+import time
 from typing import Any, BinaryIO, Mapping, Sequence
 
 import cv2
@@ -208,12 +209,13 @@ class RecordingLibrary:
         return [path for path in paths if path.is_file()]
 
     def _store_generation(self, root: Path) -> str:
-        """Cheap recording-store generation used to avoid archive-wide re-stat loops.
+        """Cheap store generation with a bounded check for in-place manifest edits.
 
         Session creation/restoration changes the recording-root mtime. The live
         recorder session changes when a chunk rolls or closes. Operator metadata
-        writes use this library and explicitly clear caches, so none of those
-        paths need to stat every historical manifest on every UI poll.
+        writes use this library and explicitly clear caches. Other tools can
+        rewrite a finalized manifest without changing the root directory, so
+        recheck saved manifest fingerprints once per minute, not on every poll.
         """
 
         try:
@@ -223,7 +225,7 @@ class RecordingLibrary:
         status = read_recorder_status(path=self.recorder_status_path, max_age_seconds=5.0)
         session = "" if status is None else str(status.get("session") or "")
         mode = "" if status is None else str(status.get("mode") or "")
-        return f"{root}:{root_mtime_ns}:{mode}:{session}:{self._metadata_generation}"
+        return f"{root}:{root_mtime_ns}:{mode}:{session}:{self._metadata_generation}:{int(time.monotonic() // 60)}"
 
     def _invalidate_metadata_caches(self) -> None:
         self._metadata_generation += 1

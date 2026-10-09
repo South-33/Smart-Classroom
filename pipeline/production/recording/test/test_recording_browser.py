@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 import shutil
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -1335,6 +1336,39 @@ def test_compact_calendar_refreshes_when_recording_store_changes(tmp_path):
         assert len(calendar.month("2026-08")["days"]) == 2
         shutil.rmtree(second)
         assert len(calendar.month("2026-08")["days"]) == 1
+    finally:
+        library.close()
+
+
+def test_catalog_and_calendar_refresh_manifest_rewritten_without_new_session(tmp_path, monkeypatch):
+    from pipeline.production.attendance.calendar import AttendanceCalendar
+    from pipeline.production.recording import library as recording_library
+
+    clock = [120.0]
+    monkeypatch.setattr(recording_library, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    root = tmp_path / "recordings"
+    session = _make_recording(root)
+    library = RecordingLibrary(root=root)
+    calendar = AttendanceCalendar(library, tmp_path / "attendance.sqlite", tmp_path / "cache")
+    try:
+        assert library.list_day("2026-08-25", include_days=False)["recordings"][0]["known_labels"] == ["Alice"]
+        assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice"]
+
+        root_mtime_ns = root.stat().st_mtime_ns
+        manifest_path = session / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["review_summary"]["known_labels"].append("Charlie")
+        manifest["review_summary"]["cameras"]["A"]["known_labels"].append("Charlie")
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        assert root.stat().st_mtime_ns == root_mtime_ns
+
+        # Frequent remote polls use the cheap cached snapshot.
+        assert library.list_day("2026-08-25", include_days=False)["recordings"][0]["known_labels"] == ["Alice"]
+        assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice"]
+
+        clock[0] += 60.0
+        assert library.list_day("2026-08-25", include_days=False)["recordings"][0]["known_labels"] == ["Alice", "Charlie"]
+        assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice", "Charlie"]
     finally:
         library.close()
 

@@ -209,6 +209,11 @@ The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and oper
 
 `attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence, adds exact footage links and applies journal precedence. The dashboard route calls it. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
 
+The recording day catalog and attendance calendar reuse cached manifests on
+ordinary dashboard polls. Once per minute, when requested, they recheck file
+fingerprints so separate review-summary backfills cannot remain stale forever.
+Library-owned operator corrections still invalidate caches immediately.
+
 Manual passage identity corrections also belong to the attendance journal. The recording browser writes one correction keyed by the stable passage event ID and applies it when reading recording or attendance evidence. A confirmed correction keeps enough passage facts to remain useful after footage retention removes the clip. Unconfirmed passages stay review-only and do not become attendance. Recording manifests keep the original automatic evidence; new operator edits are not copied across event/context manifests.
 
 The [storage measurement](../jetson/receipts/recording-storage-20261008.json) found about 165 GiB of closed recordings, 93% video. Retained background from the prior 24 hours occupied about 22 GiB. Historical background averaged about 20.8 MiB per recorded minute and events 83.3 MiB/minute; these mixed-scene retained figures are not a live write-rate guarantee. Measure encoder cost and useful visual detail before reducing coverage or adding quotas. Metadata-only cleanup cannot address the main cost. Keep enough working space above the reserve for a complete benchmark; duplicate cleanup is temporary relief.
