@@ -500,6 +500,7 @@ cd '$($JetsonDefaults.RemotePath)'
     Write-Host "Jetson connection and checkout are ready."
 }
 
+try {
 switch ($Action) {
     "deploy" {
         $phaseCount = 7
@@ -1297,5 +1298,18 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
     }
     "help" {
         Show-Help
+    }
+}
+}
+finally {
+    if ($null -ne $jetsonOperationMutex) {
+        try {
+            if ($jetsonOperationMutexLocked) {
+                $jetsonOperationMutex.ReleaseMutex()
+            }
+        }
+        finally {
+            $jetsonOperationMutex.Dispose()
+        }
     }
 }
