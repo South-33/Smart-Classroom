@@ -46,6 +46,7 @@ class PoseFaceGeometry:
 
     bbox: tuple[int, int, int, int]
     confidence: float
+    score: float
     source_landmarks: np.ndarray
     landmarks: np.ndarray
     transform: np.ndarray
@@ -425,11 +426,34 @@ def pose_face_geometry(
         PoseFaceGeometry(
             bbox=bbox,
             confidence=float(confidence.min()),
+            score=float(confidence.min()) * eye_span,
             source_landmarks=source,
             landmarks=landmarks,
             transform=transform,
         ),
         None,
+    )
+
+
+def copy_pose_face_opportunity(
+    frame: np.ndarray,
+    geometry: PoseFaceGeometry,
+) -> PoseFaceOpportunity | None:
+    """Copy pixels only after queue policy accepts this geometry."""
+    x1, y1, x2, y2 = geometry.bbox
+    crop = frame[y1:y2, x1:x2].copy()
+    if crop.size == 0:
+        return None
+    transform = np.asarray(geometry.transform, dtype=np.float64).copy()
+    transform[:, 2] += transform[:, 0] * x1 + transform[:, 1] * y1
+    return PoseFaceOpportunity(
+        bbox=geometry.bbox,
+        frame_shape=tuple(int(value) for value in frame.shape),
+        confidence=geometry.confidence,
+        landmarks=geometry.landmarks,
+        transform=transform,
+        crop=crop,
+        score=geometry.score,
     )
 
 
@@ -439,34 +463,12 @@ def harvest_pose_face(
     face_config: FaceConfig,
     calibration: PoseFaceCalibration | None = None,
 ) -> tuple[PoseFaceOpportunity | None, str | None]:
-    """Copy only the pose-derived face ROI so recognition can finish later."""
-    geometry, rejection = pose_face_geometry(
-        track,
-        frame.shape,
-        face_config,
-        calibration,
-    )
+    """Compatibility path: validate geometry, then copy its ROI."""
+    geometry, rejection = pose_face_geometry(track, frame.shape, face_config, calibration)
     if geometry is None:
         return None, rejection
-    x1, y1, x2, y2 = geometry.bbox
-    crop = frame[y1:y2, x1:x2].copy()
-    if crop.size == 0:
-        return None, "Pose face crop unavailable"
-    transform = np.asarray(geometry.transform, dtype=np.float64).copy()
-    transform[:, 2] += transform[:, 0] * x1 + transform[:, 1] * y1
-    eye_span = float(np.linalg.norm(geometry.source_landmarks[0] - geometry.source_landmarks[1]))
-    return (
-        PoseFaceOpportunity(
-            bbox=geometry.bbox,
-            frame_shape=tuple(int(value) for value in frame.shape),
-            confidence=geometry.confidence,
-            landmarks=geometry.landmarks,
-            transform=transform,
-            crop=crop,
-            score=geometry.confidence * eye_span,
-        ),
-        None,
-    )
+    opportunity = copy_pose_face_opportunity(frame, geometry)
+    return (opportunity, None) if opportunity is not None else (None, "Pose face crop unavailable")
 
 
 def materialize_pose_face(
@@ -657,32 +659,46 @@ class PoseKeypointFaceEmbedder:
             "pose_rejected": self.pose_rejected,
         }
 
-    def harvest_for_track(
+    def geometry_for_track(
         self,
-        frame: np.ndarray,
         track: PersonTrack,
-    ) -> tuple[PoseFaceOpportunity | None, str | None]:
-        """Preserve a cheap pose-derived face opportunity for later AdaFace work."""
+        frame_shape: tuple[int, ...],
+    ) -> tuple[PoseFaceGeometry | None, str | None]:
+        """Validate and score one pose face without touching frame pixels."""
         self._reset_last_call()
         self.pose_attempts += 1
-        calibration = self.calibration.for_stream(self.stream_index)
         started = time.perf_counter()
-        opportunity, rejection = harvest_pose_face(
-            frame,
-            track,
-            self.face_config,
-            calibration,
+        geometry, rejection = pose_face_geometry(
+            track, frame_shape, self.face_config, self.calibration.for_stream(self.stream_index)
         )
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         self.last_pose_detection_ms = elapsed_ms
         self.pose_detection_ms += elapsed_ms
         self.pose_detection_samples += 1
         self.last_selected_path = "pose"
-        if opportunity is None:
+        if geometry is None:
             self.pose_rejected += 1
         else:
             self.pose_accepted += 1
-        return opportunity, rejection
+        return geometry, rejection
+
+    @staticmethod
+    def copy_opportunity(
+        frame: np.ndarray, geometry: PoseFaceGeometry
+    ) -> PoseFaceOpportunity | None:
+        return copy_pose_face_opportunity(frame, geometry)
+
+    def harvest_for_track(
+        self,
+        frame: np.ndarray,
+        track: PersonTrack,
+    ) -> tuple[PoseFaceOpportunity | None, str | None]:
+        """Compatibility path for callers that still need eager pixels."""
+        geometry, rejection = self.geometry_for_track(track, frame.shape)
+        if geometry is None:
+            return None, rejection
+        opportunity = self.copy_opportunity(frame, geometry)
+        return (opportunity, None) if opportunity is not None else (None, "Pose face crop unavailable")
 
     def materialize_opportunity(self, opportunity: PoseFaceOpportunity) -> _FaceDetection:
         return materialize_pose_face(opportunity, self.face_config)

@@ -12,6 +12,7 @@ from pipeline.production.recognition.pose_face_crop import (
     ADAFACE_LANDMARKS,
     _solve_three_point_landmarks,
     _ordered_pose_eye_nose,
+    copy_pose_face_opportunity,
     pose_face_geometry,
     align_from_three_points,
     pose_face_detection,
@@ -53,6 +54,26 @@ def _pose_points(confidence: float = 0.95) -> tuple[tuple[float, float, float], 
     points[5] = (235.0, 420.0, confidence)
     points[6] = (405.0, 420.0, confidence)
     return tuple(tuple(float(value) for value in point) for point in points)
+
+
+def test_split_pose_harvest_preserves_crop_transform_and_score() -> None:
+    frame = np.arange(720 * 1280 * 3, dtype=np.uint8).reshape(720, 1280, 3)
+    track = PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=_pose_points())
+    geometry, rejection = pose_face_geometry(track, frame.shape, FaceConfig())
+
+    assert rejection is None and geometry is not None
+    opportunity = copy_pose_face_opportunity(frame, geometry)
+    assert opportunity is not None
+    x1, y1, x2, y2 = geometry.bbox
+    expected_transform = geometry.transform.astype(np.float64, copy=True)
+    expected_transform[:, 2] += expected_transform[:, 0] * x1 + expected_transform[:, 1] * y1
+    expected_score = geometry.confidence * float(
+        np.linalg.norm(geometry.source_landmarks[0] - geometry.source_landmarks[1])
+    )
+
+    np.testing.assert_array_equal(opportunity.crop, frame[y1:y2, x1:x2])
+    np.testing.assert_array_equal(opportunity.transform, expected_transform)
+    assert opportunity.score == expected_score
 
 
 def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None:

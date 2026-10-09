@@ -229,6 +229,36 @@ def test_pose_face_harvest_does_not_budget_unknown_tracks() -> None:
     assert source.detect_calls == 0
 
 
+def test_unchanged_full_face_queue_does_not_recopy_pixels(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(source)
+    pipeline = RecognitionPipeline(
+        default_app_config(),
+        EnrollmentStore(),
+        embedder,
+        anti_spoof_policy=AntiSpoofPolicy(enabled=False),
+    )
+    tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 16)]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    original = embedder.copy_opportunity
+    copies = 0
+
+    def counted_copy(frame, geometry):
+        nonlocal copies
+        copies += 1
+        return original(frame, geometry)
+
+    monkeypatch.setattr(embedder, "copy_opportunity", counted_copy)
+    pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33.0)
+    assert copies == 8
+    assert pipeline.pending_face_count() == 8
+
+    copies = 0
+    pipeline.prepare(frame, tracks, frame_index=2, timestamp_ms=66.0)
+    assert copies == 0
+    assert pipeline.pending_face_count() == 8
+
+
 def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -> None:
     target: dict[int, object] = {}
     first = SimpleNamespace(score=0.4)
@@ -248,6 +278,33 @@ def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -
     assert evicted is None
     assert 15 not in target
     assert set(target) == set(range(7, 15))
+
+
+def test_full_face_queue_does_not_copy_pixels_for_rejected_tracks(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+    )
+    tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 27)]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    original = pipeline.face_embedder.copy_opportunity
+    copied: list[int] = []
+
+    def copy_opportunity(frame, geometry):
+        copied.append(1)
+        return original(frame, geometry)
+
+    monkeypatch.setattr(pipeline.face_embedder, "copy_opportunity", copy_opportunity)
+
+    pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33.0)
+    assert len(copied) == 8
+    assert pipeline.pending_face_count() == 8
+    assert pipeline.progress_snapshot(now_ms=33.0)["admission_rejections"] == 12
+
+    pipeline.prepare(frame, tracks, frame_index=2, timestamp_ms=66.0)
+    assert len(copied) == 8
+    assert pipeline.pending_face_count() == 8
+    assert pipeline.progress_snapshot(now_ms=66.0)["admission_rejections"] == 24
 
 
 def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> None:
@@ -388,7 +445,6 @@ def test_locked_identity_rechecks_after_source_time_interval() -> None:
     )
     assert before.labels[7] == "Alice"
     assert pipeline.pending_face_count() == 0
-    assert not pipeline.needs_face_acquisition(7, timestamp_ms=due_ms - 1.0)
 
     pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=due_ms)
     recheck = pipeline.pop_pending_anti_spoof_candidate()

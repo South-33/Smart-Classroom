@@ -563,8 +563,9 @@ class RecognitionPipeline:
                 face_path_metrics=face_path_metrics,
             )
 
-        harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
-        if harvest_for_track is not None:
+        geometry_for_track = getattr(self.face_embedder, "geometry_for_track", None)
+        copy_opportunity = getattr(self.face_embedder, "copy_opportunity", None)
+        if geometry_for_track is not None and copy_opportunity is not None:
             # Give every persistent unknown track one queue opportunity before
             # tracks that already had a turn can consume newly freed slots.
             # The partition is stable, so tracker order remains unchanged
@@ -596,11 +597,13 @@ class RecognitionPipeline:
                     continue
                 self._last_harvest_track_id = track.track_id
                 harvest_started = time.perf_counter()
-                opportunity, rejection = harvest_for_track(frame, track)
+                geometry, rejection = geometry_for_track(track, frame.shape)
+                bbox = None if geometry is None else geometry.bbox
+                score = None if geometry is None else float(geometry.score)
                 elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
                 face_candidate_ms += elapsed_ms
                 face_path_metrics["pose_face_ms"] += elapsed_ms
-                if opportunity is None:
+                if bbox is None or score is None:
                     state.last_face_rejection = rejection
                     continue
                 state.last_face_rejection = None
@@ -608,8 +611,7 @@ class RecognitionPipeline:
                     state.first_eligible_frame_index = int(frame_index)
                     state.first_eligible_timestamp_ms = float(timestamp_ms)
                 face_path_metrics["pose_candidates"] += 1.0
-                current_pose_face_bboxes[track.track_id] = opportunity.bbox
-                anti_spoof_crop = None
+                current_pose_face_bboxes[track.track_id] = bbox
                 anti_spoof_priority = 0.0
                 if self.anti_spoof_policy.enabled:
                     for auxiliary in auxiliary_detections or ():
@@ -617,8 +619,7 @@ class RecognitionPipeline:
                         if auxiliary_bbox is None:
                             continue
                         overlap = _intersection_over_smaller(
-                            opportunity.bbox,
-                            tuple(int(value) for value in auxiliary_bbox),
+                            bbox, tuple(int(value) for value in auxiliary_bbox)
                         )
                         if overlap <= anti_spoof_priority:
                             continue
@@ -628,13 +629,26 @@ class RecognitionPipeline:
                             state.pad_device_class = str(
                                 getattr(auxiliary, "class_name", "display")
                             )
-                    existing_pad = self._pending_faces.get(track.track_id)
-                    if existing_pad is not None and opportunity.score <= existing_pad.score:
-                        continue
+                existing = self._pending_faces.get(track.track_id)
+                if existing is not None and score <= existing.score:
+                    continue
+                if existing is None and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM:
+                    state.admission_rejections += 1
+                    continue
+                copy_started = time.perf_counter()
+                opportunity = copy_opportunity(frame, geometry)
+                copy_ms = (time.perf_counter() - copy_started) * 1000.0
+                face_candidate_ms += copy_ms
+                face_path_metrics["pose_face_ms"] += copy_ms
+                if opportunity is None:
+                    state.last_face_rejection = "Pose face crop unavailable"
+                    continue
+                anti_spoof_crop = None
+                if self.anti_spoof_policy.enabled:
                     pad_prepare_started = time.perf_counter()
                     anti_spoof_crop = expanded_face_crop(
                         frame,
-                        opportunity.bbox,
+                        bbox,
                         scale=self.anti_spoof_policy.crop_scale,
                         output_size=self.anti_spoof_policy.input_size,
                     )
@@ -648,8 +662,8 @@ class RecognitionPipeline:
                         evidence=state,
                         opportunity=opportunity,
                         detection=None,
-                        face_bbox=opportunity.bbox,
-                        score=float(opportunity.score),
+                        face_bbox=bbox,
+                        score=score,
                         selected_path="pose",
                         frame_index=frame_index,
                         timestamp_ms=timestamp_ms,
