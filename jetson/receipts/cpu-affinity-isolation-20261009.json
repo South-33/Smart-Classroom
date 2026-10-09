@@ -1,0 +1,20 @@
+{
+  "date": "2026-10-09",
+  "result": "REJECT_CPU_AFFINITY_ISOLATION",
+  "method": "Matched short whole-appliance benchmark. Candidate pinned benchmark engine/camera work to CPUs 0-3 and benchmark recorder/remote plus physical terminal to CPUs 4-5. Short runs are comparison evidence only, not acceptance evidence.",
+  "reference": {
+    "run": "jetson/benchmark/output/capacity-affinity-reference-short-20261009",
+    "busy_fps": {"A": 26.35211267605634, "B": 26.35211267605634},
+    "overload_fps": {"A": 19.651515151515152, "B": 19.734848484848484},
+    "recording_dropped_pairs": 0,
+    "services_restored": true
+  },
+  "candidate": {
+    "run": "jetson/benchmark/output/capacity-affinity-candidate-short-v2-20261009",
+    "busy_fps": {"A": 23.614285714285714, "B": 23.614285714285714},
+    "overload_fps": {"A": 17.48507462686567, "B": 17.48507462686567},
+    "recording_dropped_pairs": 0,
+    "services_restored": true
+  },
+  "decision": "Reject CPU isolation. Restricting latency-sensitive inference/camera work to four cores and appliance clients to two cores reduced busy and overload throughput. Keep normal 0-5 affinity and pursue work reduction instead of CPU partitioning."
+}
