@@ -7,7 +7,7 @@
       "people": 30,
       "method": "Production inference thread limits, Jetson services intentionally paused, 1,500 repeated correction batches. The expensive 4x4 solve is stacked, while covariance correction keeps the original per-track multi_dot operation order.",
       "serial_us_per_30": 2423.897,
-      "batched_us_per_30": 582.870,
+      "batched_us_per_30": 582.87,
       "speedup": 4.159,
       "mean_array_equal": true,
       "covariance_array_equal": true,
@@ -39,6 +39,58 @@
       "laptop_candidate_ms_per_frame": 0.7739756477385276,
       "speedup": 1.036777341130836,
       "finding": "Replacing only NumPy solve with OpenCV LU keeps the fixed replay byte-identical but saves only about 3.7% tracker time on the laptop."
+    },
+    "full_appliance_short_diagnostic": {
+      "reference_run": "jetson/benchmark/output/capacity-baseline-20261009",
+      "candidate_run": "jetson/benchmark/output/kalman-batch-candidate-20261009",
+      "candidate_collection_verified_files": 34,
+      "scenario": "5-second warmup and 10-second phases; diagnostic only, not acceptance",
+      "processed_fps_per_camera": {
+        "reference": {
+          "normal": 26.67704350731847,
+          "busy": 17.622776185033157,
+          "overload": 10.211006967477312
+        },
+        "candidate": {
+          "normal": 26.84003647806673,
+          "busy": 18.210765088063688,
+          "overload": 10.452881122619662
+        },
+        "candidate_minus_reference": {
+          "normal": 0.16299297074825958,
+          "busy": 0.5879889030305314,
+          "overload": 0.24187415514234978
+        }
+      },
+      "sampled_tracking_cpu_thread_ms_mean": {
+        "reference": {
+          "normal": 3.064966787878788,
+          "busy": 5.9711134545454545,
+          "overload": 12.963959384615386
+        },
+        "candidate": {
+          "normal": 3.0692819104477613,
+          "busy": 5.4198448695652175,
+          "overload": 11.476200615384615
+        },
+        "reduction_percent": {
+          "normal": -0.14078855882022623,
+          "busy": 9.232257755219653,
+          "overload": 11.476114087462562
+        }
+      },
+      "candidate_missing_work": [
+        "Recording session still active at report time",
+        "overload: enrollment did not complete"
+      ],
+      "candidate_services_restored_by_runner": true,
+      "post_restore_health": "passed after engine/recorder warmup on the original serial tracker",
+      "comparison_limits": [
+        "The built-in compare marks the runs non-comparable because at least one run has incomplete coverage.",
+        "The candidate observed 918 MHz GPU in busy/overload while the reference included 816 MHz samples, so the small FPS gains cannot be assigned solely to Kalman batching.",
+        "The candidate source digest differs because the temporary benchmark module and tracker import seam were present only for the trial."
+      ],
+      "finding": "Busy/overload sampled TrackTrack CPU fell by about 9.2%/11.5%, but complete throughput improved only about 0.59/0.24 FPS per camera; normal improved about 0.16 FPS. Loaded 30 FPS remained unmet, so the whole-tracker Python copy is rejected."
     }
   },
   "excluded_evidence": [
