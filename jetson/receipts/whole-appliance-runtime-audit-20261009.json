@@ -99,8 +99,8 @@
     "tailscale_quiet_rx_mib_s": 0.001,
     "tailscale_quiet_tx_mib_s": 0.002,
     "usb_xhci_camera_irq_per_second": 9627,
-    "inside_camera_transport": "USB2 480M, YUYV/OpenCV V4L2, 1920x1080@30",
-    "outside_camera_transport": "USB3 5G, MJPEG/GStreamer, 1920x1080@30"
+    "inside_camera_transport": "USB2 480M, MJPEG/GStreamer jpegdec, 1920x1080@30",
+    "outside_camera_transport": "USB3 5G, YUYV/OpenCV V4L2, 1920x1080@30"
   },
   "storage": {
     "recording_data_gib_approx": 159,
