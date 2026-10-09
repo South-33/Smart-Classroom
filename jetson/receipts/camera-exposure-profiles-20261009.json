@@ -36,7 +36,7 @@
   "verification": {
     "camera_tests": "180 passed, 1 skipped across adaptive exposure, edge runtime and production config after the final highlight-only face-brake simplification",
     "recording_metadata_tests": "108 passed, 1 skipped across recording edge/lease and edge-runtime coverage; a later repository-wide verify also passed all recording tests",
-    "full_verify": "PASS for the archive-calibrated outside range and compact recording exposure metadata before the final highlight-only face-brake simplification; that final simplification was then rechecked by the focused camera suite and live Jetson soak",
+    "full_verify": "PASS after the final highlight-only inside face brake, archive-calibrated outside profile and compact recording exposure metadata; repository-wide Python, Passage, production, camera, recognition, recording, tracking, Jetson, web/dashboard and native-shell checks all passed",
     "live_health": "PASS with detector/pose/face TensorRT, recorder active, and both cameras about 30 FPS",
     "live_inside": "final 30-second soak: stable at shutter 200, gain 100, room p40 about 50.9..51.1, zero exposure changes and zero direction reversals",
     "live_outside": "after removing the accidental hard floor, the live clear scene converged monotonically to gain 100 / shutter about 30, then held; final 30-second soak stayed at shutter 29 / gain 100 with p25 about 241.1..241.9, zero exposure changes and zero direction reversals; a saved live sample recorded gain 100 / shutter 30 / p25 237.61 / clipped fraction 0.674; after setting startup to 30/100, a restart came up at p25 241.76 / gain 100 / shutter 27 after only three small corrections instead of a fully clipped white state",
