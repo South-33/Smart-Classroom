@@ -24,6 +24,13 @@ POSE_NOSE = 0
 POSE_LEFT_EYE = 1
 POSE_RIGHT_EYE = 2
 MIN_POSE_EYE_SPAN_PX = 20.0
+DEFAULT_TARGET_EYE_NOSE = (
+    (38.2946, 51.6963),
+    (73.5318, 51.5014),
+    (56.0252, 71.7366),
+)
+_DEFAULT_TARGET_POINTS = np.asarray(DEFAULT_TARGET_EYE_NOSE, dtype=np.float32)
+_DEFAULT_TARGET_POINTS.setflags(write=False)
 
 # AdaFace uses the ArcFace 112x112 landmark convention.  The source landmarks
 # are intentionally kept to eyes+nose for the pose experiment; the two mouth
@@ -73,11 +80,7 @@ class PoseFaceCalibration:
     min_eye_span_ratio: float = 0.025
     max_nose_offset_ratio: float | None = None
     max_calibration_disagreement_ratio: float | None = None
-    target_eye_nose: tuple[tuple[float, float], ...] = (
-        (38.2946, 51.6963),
-        (73.5318, 51.5014),
-        (56.0252, 71.7366),
-    )
+    target_eye_nose: tuple[tuple[float, float], ...] = DEFAULT_TARGET_EYE_NOSE
     # Optional diagnostic model fitted from pose points to the five-point alignment
     # landmarks.  It is deliberately not populated by the production config.
     # The tuple form keeps this calibration immutable and JSON-friendly.
@@ -272,6 +275,31 @@ def align_from_three_points(
     return aligned, predicted.astype(np.float32)
 
 
+def _solve_ordered_three_point_landmarks(
+    source: np.ndarray,
+    calibration: PoseFaceCalibration,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Solve already validated image-ordered eye/nose points."""
+    target = (
+        _DEFAULT_TARGET_POINTS
+        if calibration.target_eye_nose == DEFAULT_TARGET_EYE_NOSE
+        else calibration.target_points()
+    )
+    transform, _inliers = cv2.estimateAffinePartial2D(
+        source,
+        target,
+        method=cv2.LMEDS,
+        refineIters=0,
+    )
+    if transform is None or not np.isfinite(transform).all():
+        return None
+    inverse = cv2.invertAffineTransform(transform)
+    predicted = cv2.transform(ADAFACE_LANDMARKS[None, :, :], inverse)[0]
+    if not np.isfinite(predicted).all():
+        return None
+    return transform, predicted.astype(np.float32)
+
+
 def _solve_three_point_landmarks(
     source_landmarks: np.ndarray,
     calibration: PoseFaceCalibration,
@@ -286,19 +314,7 @@ def _solve_three_point_landmarks(
     if ordered is None:
         return None
     source, _confidence = ordered
-    transform, _inliers = cv2.estimateAffinePartial2D(
-        source,
-        calibration.target_points(),
-        method=cv2.LMEDS,
-        refineIters=0,
-    )
-    if transform is None or not np.isfinite(transform).all():
-        return None
-    inverse = cv2.invertAffineTransform(transform)
-    predicted = cv2.transform(ADAFACE_LANDMARKS[None, :, :], inverse)[0]
-    if not np.isfinite(predicted).all():
-        return None
-    return transform, predicted.astype(np.float32)
+    return _solve_ordered_three_point_landmarks(source, calibration)
 
 
 def predict_three_point_landmarks(
@@ -320,21 +336,21 @@ def _solve_calibrated_pose(
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Return the alignment transform and five landmarks without touching pixels."""
     if calibration.landmark_coefficients is None:
-        return _solve_three_point_landmarks(source_landmarks, calibration)
+        return _solve_ordered_three_point_landmarks(source_landmarks, calibration)
     ordered = _normalize_eye_nose(np.asarray(source_landmarks, dtype=np.float32))
     if ordered is None:
         return None
     source, _confidence = ordered
     predicted = calibration.predict_landmarks(source, person_bbox)
     if predicted is None:
-        return _solve_three_point_landmarks(source, calibration)
+        return _solve_ordered_three_point_landmarks(source, calibration)
     transform, _inliers = cv2.estimateAffinePartial2D(
         predicted,
         ADAFACE_LANDMARKS,
         method=cv2.LMEDS,
     )
     if transform is None or not np.isfinite(transform).all():
-        return _solve_three_point_landmarks(source, calibration)
+        return _solve_ordered_three_point_landmarks(source, calibration)
     return transform, predicted.astype(np.float32)
 
 
@@ -346,10 +362,12 @@ def _predicted_face_bbox(
     """Build a conservative source-frame face box around predicted points."""
     if eye_span <= 0.0 or landmarks.shape != (5, 2):
         return None
-    x_min = float(landmarks[:, 0].min()) - eye_span * 0.34
-    x_max = float(landmarks[:, 0].max()) + eye_span * 0.34
-    y_min = float(landmarks[:, 1].min()) - eye_span * 0.62
-    y_max = float(landmarks[:, 1].max()) + eye_span * 0.44
+    minimum = landmarks.min(axis=0)
+    maximum = landmarks.max(axis=0)
+    x_min = float(minimum[0]) - eye_span * 0.34
+    x_max = float(maximum[0]) + eye_span * 0.34
+    y_min = float(minimum[1]) - eye_span * 0.62
+    y_max = float(maximum[1]) + eye_span * 0.44
     height, width = frame_shape[:2]
     box = clamp_box(
         (round(x_min), round(y_min), round(x_max), round(y_max)),
@@ -387,7 +405,8 @@ def pose_face_geometry(
     if float(confidence.min()) < calibration.min_keypoint_confidence:
         return None, "Pose face keypoints below confidence"
     track_width = max(1.0, float(track.bbox[2] - track.bbox[0]))
-    eye_span = float(np.linalg.norm(source[0] - source[1]))
+    eye_delta = source[0] - source[1]
+    eye_span = float(np.sqrt(np.dot(eye_delta, eye_delta)))
     if eye_span < max(
         MIN_POSE_EYE_SPAN_PX,
         track_width * calibration.min_eye_span_ratio,
