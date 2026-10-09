@@ -7,8 +7,10 @@ controls and a research-state deployment gate, and shared recording timing and
 review rules. Repeated tests were combined and historical recognition evidence
 was moved into its owner's output without data loss. Full verification passed;
 deployed bytes matched all 550 files and all five services were active.
-Passage model accuracy, named-identity accuracy, field coverage and the large
-performance pass are later work. They must not become repo-cleanup gates.
+Passage model accuracy, field coverage and the large performance pass are later
+work. Quantitative named-identity accuracy is a separate biometric/model-
+validation study, not a current implementation blocker. They must not become
+repo-cleanup gates.
 **Loaded 30 FPS per camera remains a target, not a condition for closing this
 pass.** Do not claim that capacity or real-result accuracy is proved.
 
@@ -25,8 +27,12 @@ See `jetson/receipts/benchmark-usefulness-20261009.json`.
 The final full source-manifest sync recorded 551 deployed files from `1e75c7b1`.
 Jetson alignment verified 551/551 exact bytes; health passed with all five
 intended services active and zero reported restarts. Full `dev.ps1 verify` and
-all 40 benchmark tests passed before deployment. Inside-camera image brightness
-remains degraded; the current live 30 FPS does not prove loaded capacity.
+all 40 benchmark tests passed before deployment. Camera exposure calibration is
+now closed with retained real-frame evidence for both cameras. The inside camera
+can still report degraded useful-room brightness because the current room is
+physically dark at the selected motion-safe endpoint; that physical-light limit
+is accepted and out of scope. The current live 30 FPS does not prove loaded
+capacity.
 No benchmark follow-up is needed for repository-cleanup closure. Do not restart
 model tuning or settled marginal trials.
 
@@ -142,12 +148,16 @@ before releasing duplicate synthetic media. Preserve real footage.
   the misses, false events and rejected count-cap trial. Check visual truth before
   changing a model: the Oct 9 follow-up found an incorrect same-person track link
   in one saved exit label. Its event timing still needs a complete review.
-- Identity quality requires known names to score correct identification. Existing
-  behavior checks can verify locking, queue progress and retirement without that
-  field evidence. Never infer a correct name from appearance or a model output.
-- Useful-light image quality and broader recording coverage are field work. Do
-  not change exposure thresholds to hide darkness or collect footage as a gate
-  for unrelated cleanup.
+- Quantitative named-identity accuracy requires human-confirmed names and belongs
+  to a separate model-validation study if requested. The current scope treats the
+  selected face model as a component; deterministic crop/preprocess/embedding/
+  matching/locking behavior remains covered by implementation tests. Never infer
+  a correct name from appearance or a model output.
+- Camera exposure calibration is complete. Camera A keeps the useful occupied
+  room bright for detector/pose/tracking and uses one archive-calibrated close-
+  face anti-washout ceiling. Camera B meters only clear background and freezes
+  around people. Remaining inside useful-light shortage is a physical room/
+  camera limit, not a reason to add more exposure gates or lower health targets.
 - Loaded capacity remains **30 processed FPS per camera** under the unchanged
   declared demand. Review benchmark/live differences first; deeper performance
   work comes after this pass. Preserve required stages, pixels and track semantics.

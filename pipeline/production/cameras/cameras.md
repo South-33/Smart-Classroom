@@ -183,6 +183,9 @@ and repeated obvious washout near the mid/high `240`s. The `235` ceiling keeps a
 small pre-saturation safety margin without sacrificing room brightness for
 ordinary bright faces. The room remains the only source of positive exposure
 requests; `235` is only the close-face anti-washout brake.
+See [inside-archive-exposure-calibration-20261009.json](../../../jetson/receipts/inside-archive-exposure-calibration-20261009.json)
+for the retained real-frame distributions, exact live-meter comparison and the
+final verification receipt.
 
 Earlier exposure pumping came from foreground contamination: a close dark body could move room p40 from background to clothing and falsely request more exposure. Person masking removes that feedback path. Diagnose ROI stability before changing UVC controls.
 
