@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-09",
+  "scope": "Next-step feasibility for loaded TrackTrack capacity on the Jetson pilot",
+  "current_production": "Pinned Ultralytics 8.4.173 TrackTrack, serial in-process CPU association, motion-only, no GMC or body ReID.",
+  "capacity_context": {
+    "target_pair_period_ms": 33.333,
+    "complete_reference_tracking_plus_pose_overload_ms_per_two_camera_batch": 66.38,
+    "source": "jetson/receipts/benchmark-primary-limit-20261008.json",
+    "interpretation": "Tracking plus same-frame pose alone exceeded the entire 30 FPS pair period in the complete reference. A marginal tracker optimization cannot close loaded capacity."
+  },
+  "measured_rejected_paths": {
+    "python_threads": "Exact-output two-camera thread execution was slightly slower than serial.",
+    "spawned_processes": "About 1.98x faster isolated pair wall time, but complete-device CPU reached 98-99%, memory rose about 0.75 GiB, throughput fell and recording work dropped.",
+    "box_reuse": "About 3.1% isolated tracker CPU reduction and less than 0.3 FPS/camera complete-device gain; rejected upstream-logic duplication.",
+    "python_batched_kalman": "Exact-order correction kernel was about 4.16x faster, but the Python whole-tracker implementation reduced complete busy/overload tracker CPU only about 9%/11% and improved processed throughput by only about 0.59/0.24 FPS/camera in the short diagnostic.",
+    "opencv_lu_kalman": "Exact measured outputs and about 4% dense Jetson tracker CPU reduction; too small to retain.",
+    "bytetrack": "About 49% faster on frozen-row replay but increased the physical-continuity fragmentation proxy from 1 excess ID to 5 on overlap/crossing evidence; rejected for semantics."
+  },
+  "native_toolchain_check": {
+    "project_build_backend": "setuptools.build_meta with no existing native Python extension",
+    "development_environment": {
+      "pybind11": false,
+      "cython": false,
+      "cffi": false,
+      "numba": false,
+      "gpp_available": true
+    },
+    "jetson_environment": {
+      "gpp": "/usr/bin/g++ 11.4.0",
+      "pybind11": false,
+      "cython": true,
+      "cffi": false,
+      "numba": false
+    }
+  },
+  "best_remaining_software_architecture": "If loaded TrackTrack capacity is pursued further without changing tracking semantics, use a same-process native/upstream TrackTrack core with independent per-camera state that releases the GIL and reduces per-track CPU work. It must preserve the frozen-row association outputs and prove complete-device benefit before production integration.",
+  "boundary": "Implementing that architecture requires a new cross-platform native-extension build/deployment path or an upstream native implementation. It is a major architecture project, not a contained Jetson tuning patch. The measured marginal Python/native-library seams do not justify adding that infrastructure by themselves.",
+  "production_state": "No trial code retained; selected serial TrackTrack restored. Jetson health passed after recovery at 30 FPS/camera quiet live operation.",
+  "decision_needed": "Choose whether to fund/scope a native TrackTrack implementation, change hardware/capacity target, or retain the current measured loaded rates."
+}
