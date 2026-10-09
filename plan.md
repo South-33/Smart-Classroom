@@ -12,20 +12,23 @@ performance pass are later work. They must not become repo-cleanup gates.
 **Loaded 30 FPS per camera remains a target, not a condition for closing this
 pass.** Do not claim that capacity or real-result accuracy is proved.
 
-Benchmark usefulness update: code and measurement checks passed. Reports use
-completed-frame counter intervals, label sampled timings, and show phase demand
-and completed work. Cached synthetic geometry removed avoidable harness work.
+Benchmark usefulness checkpoint closed: code, measurement and deployment checks
+passed. Reports use completed-frame counter intervals, label sampled timings,
+and show phase demand and completed work. Cached synthetic geometry removed
+avoidable harness work.
 One matched full pair measured normal/busy/overload at 26.60/17.46/9.75 before
 and 26.72/17.75/10.25 FPS per camera after. Both completed coverage and restored
 services, with no recording drops or OC3 increase. This is a harness improvement,
 not a production speed gain; total harness cost and loaded 30 FPS remain unproved.
 See `jetson/receipts/benchmark-usefulness-20261009.json`.
 
-Next agent: finish the benchmark checkpoint. Full `dev.ps1 verify` and all 40
-benchmark tests passed. Full source-manifest sync, alignment and final Jetson
-health remain. Owner notes and the receipt already record the result; close
-this measurement pass after those checks. Do not restart model tuning or
-settled marginal trials.
+The final full source-manifest sync recorded 551 deployed files from `1e75c7b1`.
+Jetson alignment verified 551/551 exact bytes; health passed with all five
+intended services active and zero reported restarts. Full `dev.ps1 verify` and
+all 40 benchmark tests passed before deployment. Inside-camera image brightness
+remains degraded; the current live 30 FPS does not prove loaded capacity.
+No benchmark follow-up is needed for repository-cleanup closure. Do not restart
+model tuning or settled marginal trials.
 
 ## Scope of this pass
 

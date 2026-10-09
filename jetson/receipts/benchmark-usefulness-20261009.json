@@ -605,7 +605,7 @@
     "benchmark_tests_passed": 40,
     "full_dev_verify": "passed",
     "exact_geometry": "Existing decoder test compares original scalar boxes/landmarks at a frozen time, including empty, 30/3 and 30/30 layouts; cached repeat is exact.",
-    "deployment": "Selective benchmark source sync only. Final full source-manifest sync and alignment remain to do."
+    "deployment": "Full source-manifest sync from commit 1e75c7b1 completed: 551 files. Alignment PASS (551/551 deployed SHA-256 hashes match); Jetson health PASS with all five intended services active and zero reported restarts. Engine, recorder, remote bridge and telemetry were current. Inside-camera brightness was degraded; live 30 FPS is not loaded benchmark capacity."
   },
   "limits": [
     "One matched full seven-phase pair; small changes may include run variation. Face-model completion counts vary even under matching requested demand.",
