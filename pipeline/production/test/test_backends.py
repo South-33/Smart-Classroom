@@ -98,45 +98,30 @@ def test_create_face_embedder_requires_tensorrt_runner_on_jetson(
     assert captured["require_tensorrt"] is True
 
 
-def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-    shared_source = object()
-
-    class DummyAdaFace:
-        def __init__(self, **kwargs) -> None:
-            captured.update(kwargs)
-
-    monkeypatch.setattr(factory, "AdaFaceEmbedder", DummyAdaFace)
+def test_face_embedder_factory_shares_model_worker_without_taking_ownership(monkeypatch) -> None:
     monkeypatch.setattr(factory, "is_jetson", lambda: False)
-
-    factory.create_face_embedder(make_config("adaface"), shared_embedding_source=shared_source)
-
-    assert captured["shared_embedding_source"] is shared_source
-
-
-def test_shared_adaface_source_reuses_model_and_executor() -> None:
     model = object()
     model_lock = threading.RLock()
-    model_executor = object()
-    source = SimpleNamespace(
-        model_path="shared.pt",
-        backend_id=ADAFACE_MS1MV2_BACKEND_ID,
-        model=model,
-        _model_lock=model_lock,
-        _model_executor=model_executor,
-        batch_seconds={1: .008, 4: .015},
-    )
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        source = SimpleNamespace(
+            model_path="shared.pt",
+            backend_id=ADAFACE_MS1MV2_BACKEND_ID,
+            model=model,
+            _model_lock=model_lock,
+            _model_executor=executor,
+            batch_seconds={1: .008, 4: .015},
+        )
 
-    shared = AdaFaceEmbedder(
-        model_path=None,
-        face_config=FaceConfig(),
-        shared_embedding_source=source,
-    )
+        shared = factory.create_face_embedder(
+            make_config("adaface"), shared_embedding_source=source,
+        )
+        assert shared.model is model
+        assert shared._model_lock is model_lock
+        assert shared._model_executor is executor
+        assert shared.batch_seconds is source.batch_seconds
 
-    assert shared.model is model
-    assert shared._model_lock is model_lock
-    assert shared._model_executor is model_executor
-    assert shared.batch_seconds is source.batch_seconds
+        shared.close()
+        assert executor.submit(lambda: "still running").result() == "still running"
 
 
 def test_adaface_forward_uses_one_persistent_model_thread() -> None:

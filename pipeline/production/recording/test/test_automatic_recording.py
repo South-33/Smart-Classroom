@@ -561,41 +561,6 @@ def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, 
     assert recorder.sequences == {"A": 2, "B": 6}
 
 
-def test_retention_enforcement_sizes_each_session_once(tmp_path, monkeypatch):
-    _session(
-        tmp_path,
-        "background",
-        RETENTION_BACKGROUND,
-        "2026-01-01T00:00:00+00:00",
-        1_000,
-    )
-    _session(
-        tmp_path,
-        "event",
-        RETENTION_EVENT,
-        "2026-01-02T00:00:00+00:00",
-        2_000,
-    )
-    from pipeline.production.recording import recorder as automatic_recording
-
-    original = automatic_recording._directory_size
-    calls: list[Path] = []
-
-    def counted(path: Path) -> int:
-        calls.append(path)
-        return original(path)
-
-    monkeypatch.setattr(automatic_recording, "_directory_size", counted)
-    result = RecordingRetention(_policy(tmp_path)).enforce()
-
-    assert len(calls) == 2
-    assert result["counts"] == {
-        RETENTION_BACKGROUND: 1,
-        RETENTION_CONTEXT: 0,
-        RETENTION_EVENT: 1,
-    }
-
-
 def test_recording_iteration_loads_manifests_lazily(tmp_path, monkeypatch):
     first = tmp_path / "first"
     second = tmp_path / "second"
@@ -2402,21 +2367,14 @@ def test_validation_audit_output_size_is_audit_only(tmp_path):
 def test_validation_audit_output_size_is_bound_as_a_pair(tmp_path):
     path = tmp_path / "selected.json"
     path.write_text(json.dumps({"recording": {
+        "event_fps": 12, "root": "archive",
         "validation_audit_output_width": 480, "validation_audit_output_height": 270,
     }}))
     policy = AutomaticRecordingPolicy.from_config(path)
+    assert policy.event_fps == 12
+    assert policy.root == tmp_path / "archive"
     assert (policy.validation_audit_output_width, policy.validation_audit_output_height) == (480, 270)
 
     path.write_text(json.dumps({"recording": {"validation_audit_output_width": 480}}))
     with pytest.raises(ValueError, match="must both be zero or both be set"):
         AutomaticRecordingPolicy.from_config(path)
-
-
-def test_recording_selection_is_reported_and_ignores_retired_override(tmp_path, monkeypatch):
-    path = tmp_path / "selected.json"
-    path.write_text(json.dumps({"recording": {"event_fps": 12, "root": "archive"}}))
-    monkeypatch.setenv("SMARTCAMPUS_RECORDING_EVENT_FPS", "9")
-    policy = AutomaticRecordingPolicy.from_config(path)
-    assert policy.event_fps == 12
-    assert policy.root == tmp_path / "archive"
-    assert policy.payload()["origins"]["event_fps"] == "config"

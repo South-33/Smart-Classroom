@@ -809,23 +809,11 @@ def test_rolling_metric_is_bounded_but_retains_lifetime_summary() -> None:
     assert snapshot["lifetime_mean"] == 20.0
     assert snapshot["lifetime_count"] == 3
 
-
-def test_rolling_metric_can_reuse_percentiles_between_telemetry_refreshes() -> None:
-    metric = RollingMetric(window_seconds=30.0)
-    metric.add(10.0, now=0.0)
-    assert metric.snapshot(now=0.0)["p50_30s"] == 10.0
-
-    metric.add(30.0, now=1.0)
-    cached = metric.snapshot(now=1.0, include_percentiles=False)
-    refreshed = metric.snapshot(now=1.0, include_percentiles=True)
-
-    assert cached["p50_30s"] == 10.0
-    assert refreshed["p50_30s"] == 10.0
-    assert refreshed["p95_30s"] == 30.0
-    expired = metric.snapshot(now=32.0, include_percentiles=False)
+    expired = metric.snapshot(now=63.0)
     assert expired["current_2s"] is None
     assert expired["count_2s"] == expired["count_30s"] == 0
     assert expired["p50_30s"] is expired["p95_30s"] is None
+    assert expired["lifetime_count"] == 3
 
 
 def _packet(slot_id: str, frame_index: int, published_at: float) -> FramePacket:

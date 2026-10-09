@@ -1259,23 +1259,6 @@ def test_manual_passage_identity_survives_active_recording_finalization(tmp_path
         library.close()
 
 
-def test_day_only_catalog_never_scans_archive_days(tmp_path, monkeypatch):
-    _make_recording(tmp_path)
-    library = RecordingLibrary(root=tmp_path)
-    def forbidden_scan():
-        raise AssertionError("Dashboard day loads must not scan the whole archive")
-    monkeypatch.setattr(library, "list_days", forbidden_scan)
-    try:
-        cold = library.list_day("2026-08-25", include_days=False)
-        warm = library.list_day("2026-08-25", include_days=False)
-        assert cold["recordings"] == warm["recordings"]
-        assert "days" not in cold
-        assert "days" not in warm
-        assert cold["revision"] == warm["revision"]
-    finally:
-        library.close()
-
-
 def test_day_catalog_legacy_dates_are_lazy_and_do_not_leak_to_compact_reads(tmp_path, monkeypatch):
     _make_recording(tmp_path)
     library = RecordingLibrary(root=tmp_path)
@@ -1286,7 +1269,11 @@ def test_day_catalog_legacy_dates_are_lazy_and_do_not_leak_to_compact_reads(tmp_
     monkeypatch.setattr(library, "list_days", days)
     try:
         compact = library.list_day("2026-08-25", include_days=False)
+        warm = library.list_day("2026-08-25", include_days=False)
+        assert compact["recordings"] == warm["recordings"]
+        assert compact["revision"] == warm["revision"]
         assert "days" not in compact
+        assert calls == []  # Neither a cold nor a cached day load scans the archive.
         assert library.list_day("2026-08-25")["days"] == ["2026-08-25"]
         assert "days" not in compact  # Another response may still be serializing it.
         assert library.list_day("2026-08-25")["days"] == ["2026-08-25"]
