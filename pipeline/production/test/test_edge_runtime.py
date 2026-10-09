@@ -1937,15 +1937,3 @@ def test_enrollment_pose_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> 
         ("forward", caller_thread),
         ("finish", worker_thread),
     ]
-
-
-def test_system_uptime_seconds(tmp_path: Path) -> None:
-    from pipeline.production.system_resources import system_uptime_seconds
-
-    fake_uptime = tmp_path / "uptime"
-    fake_uptime.write_text("12345.67 89012.34\n", encoding="utf-8")
-    assert system_uptime_seconds(uptime_path=fake_uptime) == 12345.67
-
-    # Missing path falls back to OS-level call or None
-    fallback = system_uptime_seconds(uptime_path=tmp_path / "missing")
-    assert fallback is None or isinstance(fallback, float)

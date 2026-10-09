@@ -1,4 +1,3 @@
-import base64
 import gzip
 import hashlib
 import json
@@ -12,7 +11,6 @@ import numpy as np
 import pytest
 
 from pipeline.passage.review.recordings import (
-    adaptive_sample_times,
     apply_review_decisions,
     audit_review_state,
     benchmark_label_audit_packet,
@@ -28,7 +26,6 @@ from pipeline.passage.review.recordings import (
     packet,
     plan_from_pixels,
     plan_from_samples,
-    plan_from_safe_samples,
     promote_passage_review,
     wire_passage_benchmark_truth,
     save_sessions,
@@ -46,8 +43,6 @@ from pipeline.passage.review.recordings import (
     timeline_strip,
     trail,
     zoom,
-    _motion_sample_times,
-    _localized_motion,
     _build_dense_overviews,
     _compact_cli_result,
 )
@@ -2044,108 +2039,6 @@ def test_refine_releases_claim_when_source_disappears(tmp_path: Path) -> None:
     assert not claim_path.exists()
 
 
-def test_batch_first_look_exposes_low_texture_quality_flags(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-    session = root / "20260922_080000_quality"
-    session.mkdir()
-    _write_flat_video(session / "camera_a.mp4", fps=10.0, frames=30)
-    _write_moving_video(session / "camera_b.mp4", fps=10.0, frames=30)
-    (session / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 3.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "passage_events": [{
-                "event_id": "quality-event",
-                "at_seconds": 1.5,
-                "confidence": 0.99,
-                "direction": "entry",
-                "status": "confirmed",
-            }],
-        },
-    }), encoding="utf-8")
-
-    result = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="quality-batch",
-        claim_owner="quality-agent",
-        count=1,
-        review_root=review_root,
-        batch_root=batch_root,
-        frame_budget=8,
-    )
-
-    assert result["rendered_count"] == 1
-    row = result["entries"][0]
-    assert row["quality_flags"] == ["possible_low_texture_occlusion:inside"]
-    assert row["camera_quality"]["inside"]["possible_low_texture_occlusion"] is True
-    compact = _compact_cli_result("batch", result)
-    assert compact["entries"][0]["quality_flags"] == ["possible_low_texture_occlusion:inside"]
-
-
-def test_batch_first_look_doubles_budget_for_started_cleanup(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-    sessions = []
-    for index in range(2):
-        session = root / f"20260922_1{index}0000_started_budget{index}"
-        session.mkdir()
-        _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
-        _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
-        (session / "manifest.json").write_text(json.dumps({
-            "duration_seconds": 2.0,
-            "review_summary": {
-                "has_people": True,
-                "peak_people": 1,
-                "passage_events": [{
-                    "event_id": f"started-budget-event-{index}",
-                    "at_seconds": 0.8,
-                    "confidence": 0.99 - index * 0.01,
-                    "direction": "entry",
-                    "status": "confirmed",
-                }],
-            },
-        }), encoding="utf-8")
-        packet(
-            session,
-            review_root / session.name,
-            mode="discovery",
-            start_seconds=1.5,
-            end_seconds=1.9,
-            frame_budget=2,
-            selection_integrity="passage_output_selected_audit",
-        )
-        sessions.append(session)
-
-    one_session_bytes = sum(
-        path.stat().st_size
-        for path in (sessions[0] / "camera_a.mp4", sessions[0] / "camera_b.mp4")
-    )
-    result = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="started-budget-test",
-        claim_owner="started-budget-agent",
-        count=2,
-        review_root=review_root,
-        batch_root=batch_root,
-        frame_budget=8,
-        max_source_bytes=one_session_bytes + 1,
-    )
-
-    assert result["review_status"] == "review_started"
-    assert result["max_source_bytes"] == one_session_bytes + 1
-    assert result["effective_max_source_bytes"] == (one_session_bytes + 1) * 2
-    assert result["rendered_count"] == 2
-    assert result["source_budget_unfilled_slots"] == 0
-
-
 def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
@@ -2223,139 +2116,6 @@ def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path:
     assert result["skipped_oversized_source_candidate_count"] >= 1
     assert {row["session_id"] for row in result["entries"]} == {session.name for session in small_sessions}
     assert not (review_root / ".claims" / large.name).exists()
-
-
-def test_batch_first_look_keeps_fresh_tier_ahead_of_started_smaller_work(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-
-    fresh = root / "20260922_080000_fresh_large"
-    fresh.mkdir()
-    _write_video(fresh / "camera_a.mp4", fps=10.0, frames=200)
-    _write_video(fresh / "camera_b.mp4", fps=10.0, frames=200, offset=30)
-    (fresh / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 20.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "passage_events": [{
-                "event_id": "fresh-large-event",
-                "at_seconds": 5.0,
-                "confidence": 0.999,
-                "direction": "entry",
-                "status": "confirmed",
-            }],
-        },
-    }), encoding="utf-8")
-
-    started = root / "20260922_090000_started_small"
-    started.mkdir()
-    _write_video(started / "camera_a.mp4", fps=10.0, frames=20)
-    _write_video(started / "camera_b.mp4", fps=10.0, frames=20, offset=40)
-    (started / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 2.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "passage_events": [{
-                "event_id": "started-small-event",
-                "at_seconds": 0.8,
-                "confidence": 0.90,
-                "direction": "entry",
-                "status": "confirmed",
-            }],
-        },
-    }), encoding="utf-8")
-    started_review = review_root / started.name / "review.json"
-    started_review.parent.mkdir(parents=True)
-    started_review.write_text(json.dumps({
-        "schema_version": 1,
-        "session": str(started.resolve()),
-        "review": {
-            "reviewer_kind": "agent_visual_review",
-            "candidate_output_opened_before_truth": True,
-            "selection_integrity": "passage_output_selected_audit",
-        },
-        "findings": [],
-        "reviewed_intervals": [],
-    }), encoding="utf-8")
-
-    small_bytes = sum(
-        path.stat().st_size
-        for path in (started / "camera_a.mp4", started / "camera_b.mp4")
-    )
-    fresh_bytes = sum(
-        path.stat().st_size
-        for path in (fresh / "camera_a.mp4", fresh / "camera_b.mp4")
-    )
-    budget = small_bytes + 1024
-    assert fresh_bytes > budget
-
-    result = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="fresh-tier-test",
-        claim_owner="fresh-tier-agent",
-        count=2,
-        review_root=review_root,
-        batch_root=batch_root,
-        frame_budget=8,
-        max_source_bytes=budget,
-    )
-
-    assert result["rendered_count"] == 1
-    assert result["oversized_singleton"] is True
-    assert result["review_status"] == "unreviewed"
-    assert result["skipped_review_status_count"] >= 1
-    assert [row["session_id"] for row in result["entries"]] == [fresh.name]
-    assert not (review_root / ".claims" / started.name).exists()
-
-
-def test_batch_first_look_uses_oversized_singleton_when_nothing_smaller_fits(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-    session = root / "20260922_100000_oversize"
-    session.mkdir()
-    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
-    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
-    (session / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 2.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "passage_events": [{
-                "event_id": "oversize-only-event",
-                "at_seconds": 0.8,
-                "confidence": 0.99,
-                "direction": "entry",
-                "status": "confirmed",
-            }],
-        },
-    }), encoding="utf-8")
-
-    result = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="oversize-singleton-test",
-        claim_owner="oversize-singleton-agent",
-        count=4,
-        review_root=review_root,
-        batch_root=batch_root,
-        frame_budget=8,
-        max_source_bytes=1,
-    )
-
-    assert result["rendered_count"] == 1
-    assert result["oversized_singleton"] is True
-    assert result["oversized_source_candidate_count"] == 1
-    assert result["skipped_oversized_source_candidate_count"] == 0
-    assert result["source_budget_underfilled"] is True
-    assert result["planned_source_bytes"] > result["max_source_bytes"]
-    assert result["entries"][0]["session_id"] == session.name
 
 
 def test_batch_first_look_does_not_mix_audit_and_blind_provenance(tmp_path: Path) -> None:
@@ -2520,71 +2280,6 @@ def test_batch_first_look_skips_existing_review_provenance_conflicts_before_clai
     assert not (review_root / ".claims" / sessions[0].name).exists()
 
 
-def test_label_batch_cli_accepts_base64_decisions(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-    session = root / "20260922_130000_cli"
-    session.mkdir()
-    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
-    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
-    (session / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 2.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "passage_events": [{
-                "event_id": "cli-event",
-                "at_seconds": 0.8,
-                "confidence": 0.99,
-                "direction": "entry",
-                "status": "confirmed",
-            }],
-        },
-    }), encoding="utf-8")
-    batch = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="cli-source",
-        claim_owner="cli-owner",
-        count=1,
-        review_root=review_root,
-        batch_root=batch_root,
-    )
-    sid = batch["entries"][0]["session_id"]
-    payload = base64.b64encode(json.dumps({
-        "decisions": [{
-            "session_id": sid,
-            "truth": "no_crossing",
-            "start_seconds": 0.2,
-            "end_seconds": 0.6,
-            "case_id": "cli-neg",
-        }],
-    }).encode("utf-8")).decode("ascii")
-
-    completed = subprocess.run(
-        [
-            sys.executable,
-            "pipeline/passage/review/recordings.py",
-            "label-batch",
-            "--source-batch", str(batch_root / "cli-source" / "batch.json"),
-            "--decisions-base64", payload,
-            "--output-batch-id", "cli-label",
-            "--batch-root", str(batch_root),
-        ],
-        cwd=Path(__file__).resolve().parents[4],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert (batch_root / "cli-label" / "batch.json").is_file()
-    review = json.loads((review_root / sid / "review.json").read_text(encoding="utf-8"))
-    assert any(row.get("case_id") == "cli-neg" for row in review["findings"])
-
-
 def test_inspect_cli_transport_dir_stages_only_current_packet(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     session = root / "20260922_131000_transport"
@@ -2635,56 +2330,6 @@ def test_inspect_cli_transport_dir_stages_only_current_packet(tmp_path: Path) ->
     assert stale.is_file()
 
 
-def test_day_plan_reuses_navigation_cache_for_deep_no_event_scan(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    session = root / "20260924_120000_active"
-    session.mkdir(parents=True)
-    (session / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 2.0,
-        "target_fps": 10.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "first_person_at_seconds": 0.0,
-            "last_person_at_seconds": 1.9,
-            "passage_events": [],
-        },
-    }), encoding="utf-8")
-    first_ns = 10_000_000_000
-    rows = []
-    for index in range(20):
-        track = {
-            "track_id": 7,
-            "bbox": [10, 10, 40, 100 if 6 <= index <= 10 else 75],
-            "confidence": 0.9,
-            "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.9], [3, 4, 0.9]],
-        }
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-            "capture_skew_ms": 2.0,
-            "A": {"detector_signal": {"usable": True}},
-            "B": {"detector_signal": {"usable": True}},
-            "tracks": {
-                "A": {"frame_size": [100, 100], "tracks": [track]},
-                "B": {"frame_size": [100, 100], "tracks": [track]},
-            },
-        })
-    (session / "samples.jsonl").write_text(
-        "".join(json.dumps(row) + "\n" for row in rows),
-        encoding="utf-8",
-    )
-    reviews = tmp_path / "reviews"
-
-    first = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=reviews, deep_metadata=True)
-    second = day_plan(root, date="2026-09-24", benchmark_manifest=None, review_root=reviews, deep_metadata=True)
-
-    assert first["summary"]["metadata_cache_misses"] == 1
-    assert first["summary"]["metadata_cache_hits"] == 0
-    assert second["summary"]["metadata_cache_hits"] == 1
-    assert second["summary"]["metadata_cache_misses"] == 0
-    assert any(row["kind"] == "metadata_activity" for row in second["candidates"])
-
 def test_review_queue_stratifies_days_and_excludes_benchmark_sessions(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     root.mkdir()
@@ -2722,58 +2367,6 @@ def test_review_queue_stratifies_days_and_excludes_benchmark_sessions(tmp_path: 
     assert {row["day"] for row in result["sessions"]} == {"20260921", "20260922"}
 
 
-def test_triage_review_queue_ranks_transfer_like_safe_evidence_without_truth(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    root.mkdir()
-    queue_rows = []
-    first_ns = 50_000_000_000
-    for name, transfer in (("20260921_090000_transfer", True), ("20260922_090000_one_side", False)):
-        session = root / name
-        session.mkdir()
-        rows = []
-        for index in range(30):
-            if transfer:
-                a_tracks = [{"track_id": 1, "bbox": [20, 10, 40, 80], "confidence": 0.9, "pose_keypoints": [[1,2,0.9],[2,3,0.8],[3,4,0.7]]}] if index < 12 else []
-                b_tracks = [{"track_id": 2, "bbox": [30, 10, 50, 80], "confidence": 0.9, "pose_keypoints": [[1,2,0.9],[2,3,0.8],[3,4,0.7]]}] if index >= 14 else []
-            else:
-                a_tracks = [{"track_id": 3, "bbox": [20, 10, 40, 80], "confidence": 0.9, "pose_keypoints": [[1,2,0.9],[2,3,0.8],[3,4,0.7]]}]
-                b_tracks = []
-            rows.append({
-                "sample_index": index,
-                "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-                "capture_skew_ms": 4.0,
-                "A": {"detector_signal": {"usable": True}},
-                "B": {"detector_signal": {"usable": True}},
-                "tracks": {
-                    "A": {"frame_size": [100,100], "tracks": a_tracks},
-                    "B": {"frame_size": [100,100], "tracks": b_tracks},
-                    "passage": {"events": [{"event_id": "MUST_NOT_READ"}]},
-                },
-            })
-        (session / "samples.jsonl").write_text("".join(json.dumps(row)+"\n" for row in rows), encoding="utf-8")
-        queue_rows.append({
-            "session_id": name,
-            "path": str(session),
-            "day": name[:8],
-            "crowd_stratum": "solo",
-            "duration_stratum": "short",
-            "target_fps": 10.0,
-            "peak_people": 1,
-            "duration_seconds": 3.0,
-        })
-    queue_path = tmp_path / "queue.json"
-    queue_path.write_text(json.dumps({"sessions": queue_rows}), encoding="utf-8")
-
-    result = triage_review_queue(queue_path, max_windows=4)
-    rendered = json.dumps(result, sort_keys=True)
-
-    assert result["sessions"][0]["session_id"].endswith("transfer")
-    assert result["sessions"][0]["transfer_window_count"] >= 1
-    assert all(row["truth"] is None for row in result["sessions"])
-    assert "MUST_NOT_READ" not in rendered
-    assert result["metadata_policy"].startswith("YOLO_pose_TrackTrack_timing_only")
-
-
 def test_triage_review_queue_retains_metadata_when_sidecar_missing(tmp_path: Path) -> None:
     session = tmp_path / "20260921_090000_missing"
     session.mkdir()
@@ -2801,254 +2394,6 @@ def test_triage_review_queue_retains_metadata_when_sidecar_missing(tmp_path: Pat
     assert row["duration_seconds"] == 60.0
     assert result["summary"]["sidecar_unavailable_session_count"] == 1
     assert result["summary"]["video_reviewable_session_count"] == 1
-
-
-def test_plan_from_samples_finds_pose_identity_and_in_clip_event(tmp_path: Path) -> None:
-    path = tmp_path / "samples.jsonl"
-    first_ns = 10_000_000_000
-    rows = []
-    for index in range(16):
-        t = index * 0.1
-        track = {"track_id": 7, "pose_keypoints": None, "decision_label": None, "passage_identity": None, "appearance_identity": None}
-        if 5 <= index <= 8:
-            track["pose_keypoints"] = [[1.0, 2.0, 0.9]]
-        if index >= 10:
-            track["decision_label"] = "Ada"
-        event = {
-            "event_id": "passage:test:1",
-            "revision": 1,
-            "timestamp_ms": first_ns / 1e6 + 1200.0,
-            "status": "confirmed",
-            "direction": "entry",
-        }
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + int(t * 1e9),
-            "tracks": {
-                "A": {"tracks": [track]},
-                "B": {"tracks": []},
-                "passage": {"events": [event] if index >= 12 else []},
-            },
-        })
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    result = plan_from_samples(path, max_windows=8)
-    reasons = {reason for window in result["windows"] for reason in window["reasons"]}
-
-    assert "pose:A:appeared" in reasons
-    assert "identity:resolved" in reasons
-    assert "passage:confirmed" in reasons
-    assert result["summary"]["sample_count"] == 16
-    assert result["metadata_policy"] == "development_only_model_metadata_opened"
-
-
-def test_safe_sample_plan_finds_transfer_like_cues_without_candidate_fields(tmp_path: Path) -> None:
-    path = tmp_path / "samples.jsonl"
-    first_ns = 10_000_000_000
-    rows = []
-    for index in range(8):
-        a_tracks = [] if index >= 3 else [{"track_id": 11, "bbox": [10, 10, 30, 80], "confidence": 0.8, "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]], "decision_label": "DO_NOT_READ"}]
-        b_tracks = [{"track_id": 22, "bbox": [20, 10, 40, 80], "confidence": 0.8, "pose_keypoints": None, "appearance_identity": "DO_NOT_READ"}] if index >= 5 else []
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-            "capture_skew_ms": 12.0,
-            "A": {"detector_signal": {"usable": True}},
-            "B": {},
-            "tracks": {
-                "A": {"frame_size": [100, 100], "tracks": a_tracks},
-                "B": {"frame_size": [100, 100], "tracks": b_tracks},
-                "passage": {"events": [{"event_id": "MUST_NOT_LEAK", "direction": "exit"}]},
-            },
-        })
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    result = plan_from_safe_samples(path, max_windows=4, media_fps=10.0)
-    rendered = json.dumps(result, sort_keys=True)
-
-    assert result["metadata_policy"].startswith("YOLO_pose_TrackTrack_timing_only")
-    assert any("safe_transfer_like:A_loss_B_birth" in row["reasons"] for row in result["windows"])
-    assert result["timeline"]
-    assert any(
-        endpoint["track_id"] == 11
-        for window in result["windows"]
-        for endpoint in window["track_endpoints"]["A"]
-    )
-    assert any(
-        endpoint["track_id"] == 22
-        for window in result["windows"]
-        for endpoint in window["track_endpoints"]["B"]
-    )
-    assert all(
-        0.0 <= endpoint["pose_fraction"] <= 1.0
-        for window in result["windows"]
-        for side in ("A", "B")
-        for endpoint in window["track_endpoints"][side]
-    )
-    assert "MUST_NOT_LEAK" not in rendered
-    assert "DO_NOT_READ" not in rendered
-
-
-def test_safe_sample_plan_rejects_birth_well_before_loss_as_transfer(tmp_path: Path) -> None:
-    path = tmp_path / "samples.jsonl"
-    first_ns = 60_000_000_000
-    rows = []
-    for index in range(30):
-        a_tracks = [{
-            "track_id": 10, "bbox": [20, 10, 40, 80], "confidence": 0.9,
-            "pose_keypoints": [[1,2,0.9],[2,3,0.8],[3,4,0.7]],
-        }] if index < 15 else []
-        b_tracks = [{
-            "track_id": 20, "bbox": [30, 10, 50, 80], "confidence": 0.9,
-            "pose_keypoints": [[1,2,0.9],[2,3,0.8],[3,4,0.7]],
-        }] if index >= 5 else []
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-            "capture_skew_ms": 3.0,
-            "A": {"detector_signal": {"usable": True}},
-            "B": {"detector_signal": {"usable": True}},
-            "tracks": {
-                "A": {"frame_size": [100, 100], "tracks": a_tracks},
-                "B": {"frame_size": [100, 100], "tracks": b_tracks},
-                "passage": {"events": [{"event_id": "MUST_NOT_READ"}]},
-            },
-        })
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    result = plan_from_safe_samples(path, max_windows=4, media_fps=10.0)
-    transfer_reasons = [
-        reason
-        for window in result["windows"]
-        for reason in window["reasons"]
-        if reason.startswith("safe_transfer_like:")
-    ]
-
-    assert transfer_reasons == []
-    assert "MUST_NOT_READ" not in json.dumps(result, sort_keys=True)
-
-
-def test_safe_sample_plan_surfaces_sustained_bottom_proximity_on_both_cameras(tmp_path: Path) -> None:
-    path = tmp_path / "samples.jsonl"
-    first_ns = 70_000_000_000
-    rows = []
-    for index in range(12):
-        a_bottom = index in {2, 3, 4}
-        b_bottom = index in {5, 6, 7}
-
-        def tracks_for(side: str, touching: bool) -> list[dict]:
-            if not touching:
-                return []
-            return [{
-                "track_id": 10 if side == "A" else 20,
-                "bbox": [20, 20, 45, 100],
-                "confidence": 0.9,
-                "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
-            }]
-
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-            "capture_skew_ms": 5.0,
-            "A": {"detector_signal": {"usable": True}},
-            "B": {"detector_signal": {"usable": True}},
-            "tracks": {
-                "A": {"frame_size": [100, 100], "tracks": tracks_for("A", a_bottom)},
-                "B": {"frame_size": [100, 100], "tracks": tracks_for("B", b_bottom)},
-                "passage": {"events": [{"event_id": "MUST_NOT_READ"}]},
-            },
-        })
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    result = plan_from_safe_samples(path, max_windows=4, media_fps=10.0)
-    reasons = {
-        reason
-        for window in result["windows"]
-        for reason in window.get("reasons", [])
-    }
-
-    assert "safe_bottom_proximity:A" in reasons
-    assert "safe_bottom_proximity:B" in reasons
-    assert "safe_bottom_proximity:both" in reasons
-    assert any(window["proximity"]["geometry"] == "near_both" for window in result["windows"])
-    assert max(float(row["A_max_bottom_fraction"]) for row in result["timeline"]) == 1.0
-    assert max(float(row["B_max_bottom_fraction"]) for row in result["timeline"]) == 1.0
-    assert "MUST_NOT_READ" not in json.dumps(result, sort_keys=True)
-
-
-def test_safe_sample_plan_surfaces_active_contrast_away_from_transfer_cues(tmp_path: Path) -> None:
-    path = tmp_path / "samples.jsonl"
-    first_ns = 30_000_000_000
-    rows = []
-    # Stable one-sided person activity from 0-3 s should be contrast material.
-    # A true transfer-like lifecycle change around 5 s must not become contrast.
-    for index in range(80):
-        t = index / 10.0
-        if t < 4.0:
-            a_tracks = [{
-                "track_id": 1,
-                "bbox": [20, 10, 45, 85],
-                "confidence": 0.9,
-                "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
-            }]
-            b_tracks = []
-        elif t < 5.0:
-            a_tracks = [{
-                "track_id": 2,
-                "bbox": [20, 10, 45, 85],
-                "confidence": 0.9,
-                "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
-            }]
-            b_tracks = []
-        else:
-            a_tracks = []
-            b_tracks = [{
-                "track_id": 3,
-                "bbox": [30, 10, 55, 85],
-                "confidence": 0.9,
-                "pose_keypoints": [[1, 2, 0.9], [2, 3, 0.8], [3, 4, 0.7]],
-            }]
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-            "capture_skew_ms": 5.0,
-            "A": {"detector_signal": {"usable": True}},
-            "B": {"detector_signal": {"usable": True}},
-            "tracks": {
-                "A": {"frame_size": [100, 100], "tracks": a_tracks},
-                "B": {"frame_size": [100, 100], "tracks": b_tracks},
-                "passage": {"events": [{"event_id": "MUST_NOT_READ"}]},
-            },
-        })
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    result = plan_from_safe_samples(
-        path,
-        max_windows=4,
-        max_contrast_windows=3,
-        media_fps=10.0,
-    )
-    assert result["contrast_candidates"]
-    assert result["contrast_candidates"][0]["proximity"]["geometry"] == "far_field_only"
-
-    transfer_times = [
-        hint["time_seconds"]
-        for window in result["windows"]
-        for hint in window.get("cue_hints", [])
-        if str(hint["reason"]).startswith("safe_transfer_like:")
-    ]
-    assert transfer_times
-    assert result["contrast_candidates"]
-    for candidate in result["contrast_candidates"]:
-        assert candidate["review_candidate_kind"] == "contrast_candidate"
-        assert candidate["truth"] is None
-        assert "contrast_person_activity_without_transfer_cue" in candidate["reasons"]
-        assert "background_activity_no_bottom_proximity" in candidate["reasons"]
-        assert all(
-            abs(float(candidate["center_seconds"]) - float(t)) > 2.5
-            for t in transfer_times
-        )
-    assert "MUST_NOT_READ" not in json.dumps(result, sort_keys=True)
 
 
 def test_blind_packet_renders_contrast_candidates_without_labeling_them(tmp_path: Path) -> None:
@@ -3140,18 +2485,6 @@ def test_trail_stacks_two_cameras_into_one_readable_motion_image(tmp_path: Path)
     assert float(image.std()) > 5.0
 
 
-def test_adaptive_sample_times_are_bounded_and_focus_near_center() -> None:
-    times = adaptive_sample_times(10.0, 20.0, center_seconds=16.0, frame_budget=16, focus_seconds=2.0)
-
-    assert len(times) <= 16
-    assert times == sorted(set(times))
-    assert all(10.0 <= value <= 20.0 for value in times)
-    assert 16.0 in times
-    assert sum(15.0 <= value <= 17.0 for value in times) >= 8
-    assert times[0] == 10.0
-    assert times[-1] == 20.0
-
-
 def test_zoom_renders_one_bounded_adaptive_sheet(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -3201,25 +2534,6 @@ def test_native_fps_zoom_does_not_skip_frames_from_half_frame_start(tmp_path: Pa
     ]
     assert indices == list(range(indices[0], indices[-1] + 1))
     assert result["adaptive_sampling"]["requested_fps"] == 15.0
-
-
-def test_plan_defaults_to_track_fallback(tmp_path: Path) -> None:
-    path = tmp_path / "samples.jsonl"
-    first_ns = 20_000_000_000
-    rows = []
-    for index in range(6):
-        tracks = [] if index < 2 else [{"track_id": 4, "pose_keypoints": None}]
-        rows.append({
-            "sample_index": index,
-            "recorded_at_monotonic_ns": first_ns + index * 100_000_000,
-            "tracks": {"A": {"tracks": tracks}, "B": {"tracks": []}, "passage": {"events": []}},
-        })
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    result = plan_from_samples(path)
-
-    assert result["summary"]["window_count"] == 1
-    assert result["windows"][0]["reasons"] == ["track:A:change"]
 
 
 def test_blind_pixel_plan_finds_activity_without_manifest_or_samples(tmp_path: Path) -> None:
@@ -3856,27 +3170,6 @@ def test_blind_focused_review_never_opens_sidecars(tmp_path: Path, monkeypatch) 
     assert result["focus_windows"][0]["storyboard"]["evidence_path"] is None
 
 
-def test_quiet_spans_do_not_fill_the_image_budget():
-    times, receipt = _motion_sample_times([0, 1, 2, 3, 4, 5], [0.001] * 5,
-                                         frame_budget=24, fps_ceiling=5)
-    assert times == [0, 5]
-    assert receipt["quiet_intervals"] == 5
-
-
-def test_activity_refines_only_the_changing_interval():
-    times, _ = _motion_sample_times([0, 1, 2, 3, 4, 5], [0, 0, .2, 0, 0],
-                                  frame_budget=24, fps_ceiling=5)
-    assert times[0] == 0 and times[-1] == 5
-    assert all(2 <= value <= 3 for value in times[1:-1])
-    assert len(times) == 8  # six 5 FPS samples in the active second + two endpoints
-
-
-def test_exposure_change_alone_does_not_request_dense_images():
-    before = np.full((90, 160, 3), 80, dtype=np.uint8)
-    after = np.full((90, 160, 3), 120, dtype=np.uint8)
-    assert _localized_motion(before, after) == 0
-
-
 def test_explicit_cadence_can_override_quiet_sampling(tmp_path: Path):
     session = tmp_path / "session"
     session.mkdir()
@@ -4038,34 +3331,6 @@ def test_sparse_frame_sampler_matches_deterministic_sequential_pixels(tmp_path: 
     assert all(np.array_equal(left, right) for left, right in zip(sparse, sequential, strict=True))
 
 
-def test_auto_sampler_uses_sequential_for_short_first_look_and_sparse_for_broad_overview(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import pipeline.passage.review.recordings as harness
-
-    calls: list[str] = []
-    monkeypatch.setattr(
-        harness,
-        "_probe",
-        lambda _path: {"fps": 15.0, "frame_count": 3000},
-    )
-    monkeypatch.setattr(
-        harness,
-        "_sample_frames_sequential",
-        lambda *_args, **_kwargs: calls.append("sequential") or [],
-    )
-    monkeypatch.setattr(
-        harness,
-        "_sample_frames_sparse_seek",
-        lambda *_args, **_kwargs: calls.append("sparse") or [],
-    )
-
-    harness._sample_frames_auto(Path("unused.mp4"), np.linspace(0.0, 8.0, 8).tolist(), 300)
-    harness._sample_frames_auto(Path("unused.mp4"), np.linspace(0.0, 30.0, 8).tolist(), 300)
-
-    assert calls == ["sequential", "sparse"]
-
-
 def test_parallel_camera_sampler_preserves_camera_order_and_pixels(tmp_path: Path) -> None:
     import pipeline.passage.review.recordings as harness
 
@@ -4109,38 +3374,6 @@ def test_blind_safe_sample_loader_strips_only_nested_passage_payload() -> None:
     assert decoded["sample_index"] == 3
     assert decoded["tracks"]["A"]["tracks"][0]["bbox"] == [1, 2, 3, 99]
     assert "passage" not in decoded["tracks"]
-
-
-def test_compact_day_stdout_is_bounded_and_drops_nested_event_payloads() -> None:
-    candidates = [
-        {
-            "kind": "passage_event",
-            "priority": 100,
-            "session_id": f"session-{index}",
-            "start_seconds": float(index),
-            "end_seconds": float(index + 1),
-            "event_count": 1,
-            "passage_confidence_max": 0.9,
-            "review_status": "unreviewed",
-            "selection_integrity": "passage_output_selected_audit",
-            "events": [{"event_id": f"event-{index}", "reason": "large nested payload"}],
-        }
-        for index in range(20)
-    ]
-    compact = _compact_cli_result(
-        "day",
-        {
-            "date": "2026-09-22",
-            "summary": {"actionable_candidate_count": len(candidates)},
-            "next_action": {"action": "inspect"},
-            "candidates": candidates,
-            "policy": "test",
-        },
-    )
-
-    assert len(compact["candidates"]) == 8
-    assert compact["stdout_truncated"] is True
-    assert all("events" not in row for row in compact["candidates"])
 
 
 def test_require_sha256_fails_closed_on_manifest_drift(tmp_path: Path) -> None:

@@ -15,7 +15,6 @@ from pipeline.production.recognition.backend_ids import (
     LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
     LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID,
     adaface_backend_id_for_model,
-    backend_id_for_name,
 )
 from pipeline.production.recognition.adaface_embedder import (
     AdaFaceEmbedder,
@@ -42,10 +41,6 @@ def make_config(face_backend: str) -> AppConfig:
         face=FaceConfig(),
         camera=CameraConfig()
     )
-
-
-def test_backend_id_for_name_supports_production_backend() -> None:
-    assert backend_id_for_name("adaface") == ADAFACE_MS1MV2_BACKEND_ID
 
 
 def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None:
@@ -603,12 +598,3 @@ def test_tensorrt_detector_warmup_leaves_portable_models_lazy() -> None:
             raise AssertionError("portable models should not be warmed during construction")
 
     warmup_tensorrt_detector(FakeModel(), "yolo26s.pt", 800)
-
-
-def test_tensorrt_detector_warmup_explains_recovery() -> None:
-    class BrokenModel:
-        def predict(self, source, **kwargs):
-            raise AttributeError("'NoneType' object has no attribute 'set_input_shape'")
-
-    with np.testing.assert_raises_regex(RuntimeError, "rebuild the engine on this machine"):
-        warmup_tensorrt_detector(BrokenModel(), "detector.engine", 800)

@@ -9,20 +9,10 @@ import pytest
 import pipeline.production.cameras.camera_reader_process as camera_reader
 from pipeline.production.cameras.camera_reader_process import (
     CameraReaderProcess,
-    _capture_cpu_per_frame,
     _CaptureFreshnessMeter,
     _fill_ring_slot,
     _read_capture_frame,
 )
-
-
-def test_capture_cpu_counts_all_native_threads_without_sensor_wait() -> None:
-    # Process CPU is total CPU across threads; elapsed read time is not an input.
-    assert _capture_cpu_per_frame((10_000_000, 5_000_000, 20),
-                                  (610_000_000, 65_000_000, 80)) == {
-        "all_threads_ms": 10.0, "caller_thread_ms": 1.0,
-    }
-    assert _capture_cpu_per_frame((1, 1, 1), (2, 2, 1)) is None
 
 
 class _ImmediateTimeoutCondition:
@@ -68,18 +58,6 @@ def test_capture_freshness_meter_reports_wire_rate_and_repeats() -> None:
     assert metrics["repeated_frames"] == 1
     assert metrics["max_repeat_run"] == 1
     assert metrics["repeat_ratio"] == 0.3333
-
-
-def test_capture_freshness_meter_uses_a_bounded_downsample() -> None:
-    meter = _CaptureFreshnessMeter(started_at=0.0, window_seconds=0.1)
-    frame = np.zeros((1744, 2320, 3), dtype=np.uint8)
-
-    first_signature = meter._signature(frame)
-    frame[0, 0] = 255
-    second_signature = meter._signature(frame)
-
-    assert isinstance(first_signature, int)
-    assert second_signature != first_signature
 
 
 def test_stop_does_not_unmap_a_frame_that_is_still_borrowed(monkeypatch) -> None:

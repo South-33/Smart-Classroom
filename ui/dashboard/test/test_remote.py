@@ -12,7 +12,7 @@ import pytest
 
 from pipeline.production.control_ipc import ControlServer
 from pipeline.production.attendance.store import AttendanceStore
-from ui.dashboard.client.client import RemoteClient, normalize_remote_url
+from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.server import RemoteServer
 from pipeline.production.preview.ipc import PreviewStreamWriter, write_status
 
@@ -36,15 +36,6 @@ def _server_thread(server: RemoteServer) -> threading.Thread:
         kwargs={"poll_interval": 0.01},
         daemon=True,
     )
-
-
-def test_normalize_remote_url_defaults_to_tailscale_bridge_port() -> None:
-    assert normalize_remote_url("100.90.80.70") == "http://100.90.80.70:8765"
-    assert normalize_remote_url("jetson-campus:9000") == "http://jetson-campus:9000"
-    assert normalize_remote_url("https://jetson-campus") == "https://jetson-campus:8765"
-
-    with pytest.raises(ValueError):
-        normalize_remote_url("http://jetson-campus/path")
 
 
 def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:

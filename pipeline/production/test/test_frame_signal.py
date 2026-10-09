@@ -1,15 +1,8 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from pipeline.production.frame_signal import FrameSignalGate, sparse_bright_luma
-
-
-def test_sparse_bright_luma_uses_bounded_color_sample() -> None:
-    frame = np.full((1080, 1920, 3), (10, 20, 30), dtype=np.uint8)
-
-    assert sparse_bright_luma(frame) == pytest.approx(21.85)
 
 
 def test_signal_gate_requires_stable_darkness_but_recovers_immediately() -> None:

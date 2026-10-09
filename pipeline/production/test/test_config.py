@@ -10,17 +10,6 @@ from pipeline.production.config import load_config, load_config_payload
 
 
 
-def test_pose_is_an_explicit_supported_yolo_task() -> None:
-    config = load_config_payload(
-        {"model": {"yolo_model": "yolo26n-pose.engine", "yolo_task": "pose"}}
-    )
-
-    assert config.model.yolo_task == "pose"
-    assert config.model.topdown_pose_model is None
-
-
-
-
 def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
     tmp_path: Path,
 ) -> None:

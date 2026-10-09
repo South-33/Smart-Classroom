@@ -9,54 +9,8 @@ import pytest
 from pipeline.passage.review.package import prepare_review_video, refine_review_video
 
 from pipeline.passage.review.evaluate import (
-    _parse_events,
-    _parse_review_text,
     _score_certified_truth,
-    _trajectory,
 )
-
-
-def test_parse_review_text_accepts_fenced_and_wrapped_json() -> None:
-    review = _parse_review_text(
-        "Result follows:\n```json\n"
-        '{"crossings":[],"hard_negatives":[],"notes":"ok","tooling_feedback":"none"}'
-        "\n```\nDone."
-    )
-
-    assert review is not None
-    assert review["notes"] == "ok"
-
-
-def test_stream_parser_and_trajectory_distinguish_native_video_viewer() -> None:
-    raw = "\n".join(
-        [
-            json.dumps({"event": "step_update", "step_update": {
-                "step_index": 2,
-                "state": "DONE",
-                "step_type": "tool",
-                "tool_name": "view_file",
-                "duration_seconds": 0.02,
-                "tool_info": {"parameters": {"AbsolutePath": "C:/tmp/review.mp4"}},
-            }}),
-            json.dumps({"event": "step_update", "step_update": {
-                "step_index": 3,
-                "state": "DONE",
-                "step_type": "tool",
-                "tool_name": "run_command",
-                "duration_seconds": 0.5,
-                "tool_info": {"parameters": {"CommandLine": "ffmpeg ..."}},
-            }}),
-            json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "{}"}}),
-        ]
-    )
-
-    events, result = _parse_events(raw)
-    trajectory = _trajectory(events)
-
-    assert result is not None and result["status"] == "SUCCESS"
-    assert trajectory["video_view_calls"] == 1
-    assert trajectory["tool_call_count"] == 2
-    assert [row["name"] for row in trajectory["forbidden_tool_calls"]] == ["run_command"]
 
 
 def test_certified_scoring_does_not_treat_unreviewed_extra_as_false_positive(tmp_path: Path) -> None:

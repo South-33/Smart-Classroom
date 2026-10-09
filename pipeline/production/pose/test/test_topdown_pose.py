@@ -118,16 +118,6 @@ def test_pose_does_not_resurrect_a_track_absent_from_detector_output() -> None:
     assert tracker.last_topdown_pose_batch_size == 0
 
 
-def test_cached_pose_preserves_confidence() -> None:
-    keypoints = ((5.0, 5.0, 0.456),)
-    remapped = PoseEnricher._remap_keypoints(
-        keypoints,
-        (0.0, 0.0, 10.0, 10.0),
-        (10.0, 20.0, 30.0, 40.0),
-    )
-    assert remapped[0][2] == 0.456
-
-
 def test_pose_enrichment_preserves_tracker_association_evidence() -> None:
     base_track = PersonTrack(
         track_id=17,

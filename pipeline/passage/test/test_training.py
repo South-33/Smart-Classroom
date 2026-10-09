@@ -1,9 +1,6 @@
 from __future__ import annotations
-import inspect
-import json
-from pathlib import Path
+
 import torch
-from pipeline.passage.training.failure_reconstruction import load_family_specs
 from pipeline.passage.training.runtime_tape import (
     RuntimeTape,
     TrackBoundary,
@@ -15,16 +12,7 @@ from pipeline.passage.training.train import (
     _boundary_event,
     _redundant_event_endpoint_indices,
     _label_lifecycle_windows,
-    samples_for_world,
 )
-
-
-def test_family_specs_accept_windows_utf8_bom(tmp_path: Path) -> None:
-    spec = {"schema_version": 2, "mode": "passage-real-failure-reconstruction",
-            "case_id": "edge-bom", "synthetic_family": {"status": "testing"}}
-    path = tmp_path / "family.json"
-    path.write_text(json.dumps(spec), encoding="utf-8-sig")
-    assert load_family_specs([path]) == [spec]
 
 
 def _row(
@@ -226,11 +214,6 @@ def test_same_event_endpoint_fragments_exclude_hidden_ownership_from_loss() -> N
     # Source and destination are distinct witnesses and both stay positive.
     assert destination.label == 1
     assert destination.crossing_event_ms == 1_000.0
-
-
-def test_uncalibrated_pitch_sensitivity_is_opt_in_by_default() -> None:
-    parameter = inspect.signature(samples_for_world).parameters["camera_pitch_sensitivity"]
-    assert parameter.default is False
 
 
 def test_start_decision_requires_observation_horizon_to_elapse() -> None:

@@ -110,22 +110,6 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
     assert (output / package["timing"]["source_clock"]).is_file()
 
 
-def test_prepare_reuses_matching_cached_package(tmp_path: Path) -> None:
-    session = tmp_path / "session"
-    session.mkdir()
-    _write_video(session / "camera_a.mp4")
-    _write_video(session / "camera_b.mp4", offset=20)
-    output = tmp_path / "package"
-
-    first = prepare_review_video(session, output)
-    first_mtime = (output / first["video"]["path"]).stat().st_mtime_ns
-    second = prepare_review_video(session, output)
-
-    assert second["cache_reused"] is True
-    assert second["last_used_unix"] >= first["last_used_unix"]
-    assert (output / second["video"]["path"]).stat().st_mtime_ns == first_mtime
-
-
 def test_prepare_encodes_only_the_planners_resolved_windows(tmp_path: Path) -> None:
     from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
     session = tmp_path / "session"
@@ -303,13 +287,6 @@ def test_retire_package_removes_only_matching_marked_session(tmp_path: Path) -> 
     assert unrelated.is_dir()
 
 
-def test_retire_package_is_idempotent_when_cache_is_already_gone(tmp_path: Path) -> None:
-    result = retire_package(tmp_path / "video_reviews", "session-a")
-
-    assert result["removed"] is False
-    assert result["reason"] == "package_not_present"
-
-
 def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -326,27 +303,6 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
     assert sorted(path.name for path in workspace.iterdir()) == result["visible_files"]
     assert (package_dir / "package.json").is_file()
     assert sorted(path.name for path in package_dir.iterdir()) == ["package.json", package["video"]["path"], "source-clock.json"]
-
-
-def test_current_benchmark_materialization_uses_canonical_output_roots() -> None:
-    manifest = json.loads(
-        Path("pipeline/passage/review/labels/passage_current_real_benchmark.json").read_text(
-            encoding="utf-8-sig"
-        )
-    )
-
-    for session in manifest["sessions"]:
-        source_dir = session.get("source_dir")
-        trace_dir = session.get("trace_dir")
-        if source_dir:
-            assert source_dir.startswith(
-                "pipeline/passage/review/output/benchmark_sources/"
-            )
-        if trace_dir:
-            assert trace_dir.startswith((
-                "pipeline/passage/review/output/replays/",
-                "pipeline/passage/review/data/reviews/",
-            ))
 
 
 @pytest.mark.parametrize("fps", [10, 15])

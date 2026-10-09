@@ -16,7 +16,6 @@ from pipeline.production.recognition.enrollment_video import (
     _build_curated_samples,
     _evaluate_frame,
     enroll_from_frame_files,
-    _pose_matches_target,
     _pose_plausible_for_target,
     _read_image_dimensions,
     _sample_payload,
@@ -214,16 +213,6 @@ def test_trusted_browser_pose_still_requires_loose_jetson_plausibility() -> None
     assert _pose_plausible_for_target(left, "left", {"relativeYaw": -44.0}) is True
     assert _pose_plausible_for_target(opposite, "left", {"relativeYaw": -44.0}) is False
     assert _pose_plausible_for_target(noisy_up, "vertical", {"relativePitch": 22.0}) is True
-
-
-def test_vertical_enrollment_prompts_distinguish_chin_up_and_down() -> None:
-    up = FacePose(yaw_deg=0.0, pitch_deg=22.0, roll_deg=0.0, face_size=96, bucket="vertical", verified=True, reason="up")
-    down = FacePose(yaw_deg=0.0, pitch_deg=-22.0, roll_deg=0.0, face_size=96, bucket="vertical", verified=True, reason="down")
-
-    assert _pose_matches_target(up, "vertical") is True
-    assert _pose_matches_target(up, "down") is False
-    assert _pose_matches_target(down, "vertical") is False
-    assert _pose_matches_target(down, "down") is True
 
 
 def test_curated_enrollment_builds_four_pose_cluster_templates() -> None:

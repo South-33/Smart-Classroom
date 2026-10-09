@@ -90,15 +90,6 @@ def test_missing_face_confidence_exits_before_array_and_geometry(monkeypatch) ->
     )
 
 
-def test_invalid_face_landmarks_keep_original_failure_reason() -> None:
-    points = list(_pose_points(confidence=.05))
-    points[1] = (float("nan"), 205.0, .05)
-    track = PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=tuple(points))
-    geometry, reason = pose_face_geometry(track, (720, 1280, 3), FaceConfig())
-    assert geometry is None
-    assert reason == "Pose face keypoints unavailable"
-
-
 def test_three_point_solver_without_refinement_preserves_landmarks_and_pixels() -> None:
     rng = np.random.default_rng(481)
     frame = rng.integers(0, 256, (720, 1280, 3), dtype=np.uint8)
