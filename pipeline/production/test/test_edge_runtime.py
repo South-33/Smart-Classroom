@@ -111,7 +111,6 @@ def test_inside_exposure_uses_only_current_recognition_face(
     face_age_frames,
     expected,
 ) -> None:
-    frame = np.zeros((200, 300, 3), dtype=np.uint8)
     snapshot = SimpleNamespace(
         bbox=(40, 20, 180, 190),
         pose_keypoints=((80.0, 60.0, 0.9),),
@@ -129,7 +128,7 @@ def test_inside_exposure_uses_only_current_recognition_face(
         lambda item, **changes: SimpleNamespace(**(vars(item) | changes)),
     )
 
-    refreshed = _refresh_exposure_metering_faces(stream, frame, [snapshot])
+    refreshed = _refresh_exposure_metering_faces(stream, [snapshot])
 
     assert refreshed[0].metering_face_bbox == expected
 

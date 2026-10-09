@@ -164,7 +164,6 @@ def _update_bottom_contact(stream: StreamRuntime, packet: FramePacket, tracked_r
 
 def _refresh_exposure_metering_faces(
     stream: StreamRuntime,
-    frame: Any,
     snapshots: list[RecognitionSnapshot],
 ) -> list[RecognitionSnapshot]:
     """Give Camera A only current recognition-owned face ROIs for exposure.
@@ -1224,7 +1223,6 @@ class ProductionEngine:
                     stream.stage_metrics.add("matching_ms", item.match_ms)
                 snapshots = _refresh_exposure_metering_faces(
                     stream,
-                    packet.frame,
                     snapshots,
                 )
                 snapshot_tuple = tuple(snapshots)
