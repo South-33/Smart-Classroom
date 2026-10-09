@@ -149,7 +149,6 @@ Current policy:
 | Startup shutter reference | `70` or 7 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
 | Close-face threshold | face height at least `10%` of frame |
-| Close-face p50 upper target | `90` |
 | Close-face p90 highlight ceiling | `190` |
 | Useful-room p40 target | `115` after person masking and saturated-sample rejection |
 | Meter interval | `0.2 s` |
@@ -157,13 +156,20 @@ Current policy:
 | Post-write settle | `0.45 s` |
 | Maximum actuator step | `12%` per decision |
 
-The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so normal room corrections use a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp. The one exception is a newly available close face after a completed brighten: it may reverse that brighten immediately if the face is already above its midtone or highlight ceiling. An unsettled face frame may not stack another brighten.
+The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so normal room corrections use a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp. The one exception is a newly available close face after a completed brighten: it may reverse that brighten immediately if its p90 highlight is already unsafe. An unsettled face frame may not stack another brighten.
 
 The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A close face owns the upper exposure bound. The face p50 is capped around `90` with the normal `10`-luma deadband, while p90 remains a separate `190` highlight ceiling. If either limit is exceeded, the stricter proportional reduction wins; the safety path may drop gain straight to zero and reduce shutter in the same write with a 35% per-write cap. If the face is clearly below both limits, ordinary room brightening may continue toward the room target. Near either face limit, room brightening holds. A face never asks for more exposure on its own.
+A close face owns only one upper safety bound: p90 highlight `190`. If that
+ceiling is exceeded, the controller makes one bounded darkening move (at most
+25%) and waits for fresh post-write evidence before touching another actuator.
+If the face is safely below the ceiling, ordinary room control continues; near
+the ceiling, room brightening holds. The controller does not chase a separate
+face-midtone target, because making one face perfect at the cost of a dark room
+hurts YOLO, pose and tracking for everyone else. A face never asks for more
+exposure on its own.
 
-On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame, while face p90 samples reached roughly `209..255`. Camera A therefore keeps the conservative close-face p50 target at `90` and the independent p90 ceiling at `190`; the room remains the only source of positive exposure requests.
+On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference showed face p90 samples reaching roughly `209..255`; the p90 ceiling therefore remains `190` as a conservative anti-washout brake. The room remains the only source of positive exposure requests.
 
 Earlier exposure pumping came from foreground contamination: a close dark body could move room p40 from background to clothing and falsely request more exposure. Person masking removes that feedback path. Diagnose ROI stability before changing UVC controls.
 

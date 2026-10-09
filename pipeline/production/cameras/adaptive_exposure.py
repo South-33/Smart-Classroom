@@ -717,24 +717,14 @@ class AdaptiveExposureController:
 
         close_face = source == "face" and self._inside_face_is_close(frame.shape, regions)
         if close_face:
-            # A close front-facing face is not a second brightness mode. It is
-            # an upper exposure bound for recognition. Pose-derived geometry is
-            # allowed to provide this ROI before a recognition face is found.
-            # The face may force less light, but it may never request more than
-            # the room baseline.
-            face_target = float(self.config.close_face_target_luma)
+            # A close current recognition face is not a second brightness
+            # target. It is only an upper safety bound: keep the room as bright
+            # as possible for detector/pose/tracking, and reduce exposure only
+            # when the bright end of the face is becoming unusable.
             face_highlight_target = float(self.config.close_face_highlight_target_luma)
-            face_midtone = float(raw_measured_luma)
             face_highlight = float(highlight_luma)
 
             darken_candidates: list[tuple[float, str, float, float]] = []
-            if face_midtone > face_target + self.config.deadband_luma:
-                darken_candidates.append((
-                    face_target / max(8.0, face_midtone),
-                    "close_face_midtone",
-                    face_midtone,
-                    face_target,
-                ))
             if face_highlight > face_highlight_target:
                 darken_candidates.append((
                     face_highlight_target / max(8.0, face_highlight),
@@ -756,14 +746,13 @@ class AdaptiveExposureController:
                 # clearly below both limits. Near either limit, hold and wait
                 # for the next fresh frame rather than stepping into clipping.
                 face_has_headroom = (
-                    face_midtone < face_target - self.config.deadband_luma
-                    and face_highlight
+                    face_highlight
                     < face_highlight_target - self.config.deadband_luma
                 )
                 if room_luma is None or (direction > 0 and not face_has_headroom):
                     control_source = "face"
-                    measured_luma = face_midtone
-                    target_luma = face_target
+                    measured_luma = face_highlight
+                    target_luma = face_highlight_target
                     direction = 0
                     decision = "close_face_hold"
 
@@ -771,8 +760,8 @@ class AdaptiveExposureController:
                 # We bypassed settle only to undo an unsafe brighten. Do not
                 # stack another room correction on top of an unsettled frame.
                 control_source = "face"
-                measured_luma = face_midtone
-                target_luma = face_target
+                measured_luma = face_highlight
+                target_luma = face_highlight_target
                 direction = 0
                 decision = "close_face_settling_hold"
 

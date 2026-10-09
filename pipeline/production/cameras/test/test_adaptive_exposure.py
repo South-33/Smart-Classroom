@@ -2261,11 +2261,10 @@ def test_inside_pose_never_owns_room_exposure() -> None:
     assert writes == []
 
 
-def test_inside_close_face_holds_room_brightening_near_face_limit() -> None:
+def test_inside_close_face_holds_room_brightening_near_highlight_limit() -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 35
     profile.adaptive_exposure.scene_target_luma = 115
-    profile.adaptive_exposure.close_face_target_luma = 100
     profile.adaptive_exposure.close_face_highlight_target_luma = 190
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
@@ -2277,7 +2276,7 @@ def test_inside_close_face_holds_room_brightening_near_face_limit() -> None:
         setter=lambda *args: writes.append(args),
     )
     frame = np.full((200, 300, 3), 50, dtype=np.uint8)
-    frame[20:100, 100:200] = 105
+    frame[20:100, 100:200] = 185
     snapshot = SimpleNamespace(
         bbox=(50, 10, 250, 195),
         face_bbox=(100, 20, 200, 100),
@@ -2290,7 +2289,7 @@ def test_inside_close_face_holds_room_brightening_near_face_limit() -> None:
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_target_luma"] == 100.0
+    assert telemetry["adaptive_exposure_target_luma"] == 190.0
     assert telemetry["adaptive_exposure_decision"] == "close_face_hold"
     assert writes == []
 
@@ -2299,7 +2298,6 @@ def test_inside_dark_close_face_does_not_block_room_brightening_with_headroom() 
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 35
     profile.adaptive_exposure.scene_target_luma = 115
-    profile.adaptive_exposure.close_face_target_luma = 100
     profile.adaptive_exposure.close_face_highlight_target_luma = 190
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
@@ -2331,11 +2329,10 @@ def test_inside_dark_close_face_does_not_block_room_brightening_with_headroom() 
     assert writes[0][2] > 35
 
 
-def test_inside_close_face_midtone_caps_room_exposure() -> None:
+def test_inside_close_face_safe_highlights_do_not_darken_good_room() -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 70
     profile.adaptive_exposure.scene_target_luma = 115
-    profile.adaptive_exposure.close_face_target_luma = 90
     profile.adaptive_exposure.close_face_highlight_target_luma = 190
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
@@ -2360,12 +2357,10 @@ def test_inside_close_face_midtone_caps_room_exposure() -> None:
     _wait_for_write(writes)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_measured_luma"] == 125.0
-    assert telemetry["adaptive_exposure_target_luma"] == 90.0
-    assert telemetry["adaptive_exposure_decision"] == "darken_face"
-    assert writes and writes[0][1] == "exposure_time_absolute"
-    assert writes[0][2] < 70
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert telemetry["adaptive_exposure_target_luma"] == 115.0
+    assert telemetry["adaptive_exposure_decision"] == "deadband"
+    assert writes == []
 
 
 def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
@@ -2373,7 +2368,6 @@ def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
     profile.uvc_controls["exposure_time_absolute"] = 110
     profile.adaptive_exposure.scene_target_luma = 150
     profile.adaptive_exposure.face_target_luma = 112
-    profile.adaptive_exposure.close_face_target_luma = 100
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
     profile.adaptive_exposure.deadband_luma = 10
@@ -2407,7 +2401,6 @@ def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> No
     profile.uvc_controls["exposure_time_absolute"] = 70
     profile.adaptive_exposure.scene_target_luma = 115
     profile.adaptive_exposure.face_target_luma = 105
-    profile.adaptive_exposure.close_face_target_luma = 90
     profile.adaptive_exposure.close_face_highlight_target_luma = 200
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
@@ -2449,7 +2442,6 @@ def test_inside_close_face_can_reverse_recent_room_brighten_before_full_settle()
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 70
     profile.adaptive_exposure.scene_target_luma = 115
-    profile.adaptive_exposure.close_face_target_luma = 90
     profile.adaptive_exposure.close_face_highlight_target_luma = 190
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
@@ -2474,7 +2466,7 @@ def test_inside_close_face_can_reverse_recent_room_brighten_before_full_settle()
     # the normal 450 ms room-control settle window.
     clock_now[0] = 1.05
     hot_face = np.full((200, 300, 3), 50, dtype=np.uint8)
-    hot_face[20:100, 100:200] = 140
+    hot_face[20:100, 100:200] = 220
     snapshot = SimpleNamespace(
         bbox=(80, 10, 220, 195),
         face_bbox=(100, 20, 200, 100),
@@ -2498,7 +2490,6 @@ def test_inside_normal_distance_face_highlight_does_not_override_room() -> None:
     profile.uvc_controls["exposure_time_absolute"] = 70
     profile.adaptive_exposure.scene_target_luma = 115
     profile.adaptive_exposure.face_target_luma = 105
-    profile.adaptive_exposure.close_face_target_luma = 90
     profile.adaptive_exposure.close_face_highlight_target_luma = 200
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
