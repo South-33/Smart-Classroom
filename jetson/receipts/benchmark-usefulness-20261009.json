@@ -1,0 +1,620 @@
+{
+  "date": "2026-10-09",
+  "purpose": "Make compute comparisons useful without duplicating production or hiding harness cost",
+  "decision": "Keep cached synthetic geometry. It removes repeated harness work, preserves frozen-time boxes and landmarks, and improves busy/overload throughput in one full matched pair. This is not a production optimization.",
+  "changes": [
+    "Use existing completed-frame counters between published snapshots within each phase; retain observed duration and excluded edges.",
+    "Retain historical rolling-rate diagnostics and identify legacy fallback.",
+    "Label sampled stage intervals as samples rather than total calls/items.",
+    "Show phase demand, throughput basis, recording rate and completed face-model items in the CLI.",
+    "Cache static synthetic box/landmark layouts; compute the moving offsets once per call."
+  ],
+  "isolated_geometry_thread_cpu_us_median": {
+    "method": "Jetson, 7 repeats of 300 calls, warmed cache, 384x640 layout; not whole-pipeline performance",
+    "4_people_2_faces": [
+      63.8135466667,
+      30.42432
+    ],
+    "12_people_6_faces": [
+      187.6474666667,
+      33.57344
+    ],
+    "30_people_20_faces": [
+      465.5816533333,
+      42.0426666667
+    ]
+  },
+  "comparison": {
+    "comparable": true,
+    "reasons": [],
+    "changed_inputs": {
+      "source": {
+        "reference_digest": "722b7cf2be4275c4092ea731a05a6d2cdda5bd8cdaa58083817d43f1039188aa",
+        "candidate_digest": "b545dc6b947323a9408cae6ca4de5356c4eb700150bf046d5c2aae7963e3d767",
+        "files": [
+          {
+            "path": "jetson/benchmark/report.py",
+            "reference_sha256": "28bedb74e4fa0c03bfbfa2f4024d946670d60f23cde9ddf4d3210c33d632d8da",
+            "candidate_sha256": "fc97715572c8a424254612029435535330076f33f41d33a4638b25754585e273"
+          },
+          {
+            "path": "jetson/benchmark/run.py",
+            "reference_sha256": "08c4075036fc6f6cf1968cb9560c569b741b65946c02cd6a4d1f115072c281c3",
+            "candidate_sha256": "166172a54eee6d3899130a75b30bb79667c19aa4929b55919cf6323caece5364"
+          }
+        ]
+      }
+    },
+    "measurement_note": "Benchmark source changed; throughput changes can include measurement overhead"
+  },
+  "runs": [
+    {
+      "path": "jetson/benchmark/output/harness-reference-20261009",
+      "collection_manifest_sha256": "92d35a252464ff09d5e57663088a2f73b5d571b62780dd214e958b7827c76535",
+      "collected_files_verified": 65,
+      "raw_files_reverified": 63,
+      "raw_mismatches": [],
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "loaded_30fps_met": false,
+      "recording_written_pairs": 1197,
+      "recording_dropped_pairs": 0,
+      "recording_failures": [],
+      "completed_work": {
+        "enrollment_requested": 176,
+        "enrollment_completed": 176,
+        "detector": 11212,
+        "pose": 7794,
+        "pad": 337,
+        "face_id": 470
+      },
+      "phases": {
+        "quiet": {
+          "throughput": {
+            "A": {
+              "fps": 30.031314947323715,
+              "frames": 882,
+              "observed_seconds": 29.369343352,
+              "status_samples": 28,
+              "start_gap_seconds": 0.083090485,
+              "end_gap_seconds": 0.547566163,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 30.031314947323715,
+              "frames": 882,
+              "observed_seconds": 29.369343352,
+              "status_samples": 28,
+              "start_gap_seconds": 0.083090485,
+              "end_gap_seconds": 0.547566163,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 30.031772575250837,
+          "controlled_output_thread_cpu_ms_mean": 0.16591348672566375,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "normal": {
+          "throughput": {
+            "A": {
+              "fps": 26.59850802234064,
+              "frames": 737,
+              "observed_seconds": 27.70832106,
+              "status_samples": 26,
+              "start_gap_seconds": 0.999674064,
+              "end_gap_seconds": 1.292004876,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 26.59850802234064,
+              "frames": 737,
+              "observed_seconds": 27.70832106,
+              "status_samples": 26,
+              "start_gap_seconds": 0.999674064,
+              "end_gap_seconds": 1.292004876,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 27.12457337883959,
+          "controlled_output_thread_cpu_ms_mean": 0.37933120000000004,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment_only": {
+          "throughput": {
+            "A": {
+              "fps": 29.918468791332273,
+              "frames": 846,
+              "observed_seconds": 28.276848187,
+              "status_samples": 27,
+              "start_gap_seconds": 0.292643552,
+              "end_gap_seconds": 1.430508261,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 29.918468791332273,
+              "frames": 846,
+              "observed_seconds": 28.276848187,
+              "status_samples": 27,
+              "start_gap_seconds": 0.292643552,
+              "end_gap_seconds": 1.430508261,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 29.96655518394649,
+          "controlled_output_thread_cpu_ms_mean": 0.16582593103448276,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment": {
+          "throughput": {
+            "A": {
+              "fps": 26.437296984587324,
+              "frames": 775,
+              "observed_seconds": 29.314645913,
+              "status_samples": 27,
+              "start_gap_seconds": 0.160800213,
+              "end_gap_seconds": 0.524553874,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 26.437296984587324,
+              "frames": 775,
+              "observed_seconds": 29.314645913,
+              "status_samples": 27,
+              "start_gap_seconds": 0.160800213,
+              "end_gap_seconds": 0.524553874,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 26.95017182130584,
+          "controlled_output_thread_cpu_ms_mean": 0.40166859405940597,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "busy": {
+          "throughput": {
+            "A": {
+              "fps": 17.458277013980467,
+              "frames": 498,
+              "observed_seconds": 28.525151686,
+              "status_samples": 25,
+              "start_gap_seconds": 0.544705521,
+              "end_gap_seconds": 0.930142793,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 17.458277013980467,
+              "frames": 498,
+              "observed_seconds": 28.525151686,
+              "status_samples": 25,
+              "start_gap_seconds": 0.544705521,
+              "end_gap_seconds": 0.930142793,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 18.3584229390681,
+          "controlled_output_thread_cpu_ms_mean": 0.9171402105263157,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "overload": {
+          "throughput": {
+            "A": {
+              "fps": 9.748373517134835,
+              "frames": 288,
+              "observed_seconds": 29.54338993,
+              "status_samples": 26,
+              "start_gap_seconds": 0.17496933,
+              "end_gap_seconds": 0.28164074,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 9.748373517134835,
+              "frames": 288,
+              "observed_seconds": 29.54338993,
+              "status_samples": 26,
+              "start_gap_seconds": 0.17496933,
+              "end_gap_seconds": 0.28164074,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 10.441818181818181,
+          "controlled_output_thread_cpu_ms_mean": 3.941217684210525,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "recovery": {
+          "throughput": {
+            "A": {
+              "fps": 28.000316043973328,
+              "frames": 788,
+              "observed_seconds": 28.14253949,
+              "status_samples": 26,
+              "start_gap_seconds": 1.344406602,
+              "end_gap_seconds": 0.513053908,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 28.000316043973328,
+              "frames": 788,
+              "observed_seconds": 28.14253949,
+              "status_samples": 26,
+              "start_gap_seconds": 1.344406602,
+              "end_gap_seconds": 0.513053908,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 27.199658703071673,
+          "controlled_output_thread_cpu_ms_mean": 0.2945153523809524,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        }
+      }
+    },
+    {
+      "path": "jetson/benchmark/output/harness-candidate-20261009",
+      "collection_manifest_sha256": "f38891d890529851409fd66228e41958296714f26b8f8f3b269d4e6ff46c5414",
+      "collected_files_verified": 65,
+      "raw_files_reverified": 63,
+      "raw_mismatches": [],
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "loaded_30fps_met": false,
+      "recording_written_pairs": 1210,
+      "recording_dropped_pairs": 0,
+      "recording_failures": [],
+      "completed_work": {
+        "enrollment_requested": 176,
+        "enrollment_completed": 176,
+        "detector": 11292,
+        "pose": 7874,
+        "pad": 418,
+        "face_id": 539
+      },
+      "phases": {
+        "quiet": {
+          "throughput": {
+            "A": {
+              "fps": 29.918328986623322,
+              "frames": 881,
+              "observed_seconds": 29.446831753,
+              "status_samples": 28,
+              "start_gap_seconds": 0.282079981,
+              "end_gap_seconds": 0.271088266,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 29.918328986623322,
+              "frames": 881,
+              "observed_seconds": 29.446831753,
+              "status_samples": 28,
+              "start_gap_seconds": 0.282079981,
+              "end_gap_seconds": 0.271088266,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 30.046822742474916,
+          "controlled_output_thread_cpu_ms_mean": 0.27971256637168146,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "normal": {
+          "throughput": {
+            "A": {
+              "fps": 26.718003607904645,
+              "frames": 751,
+              "observed_seconds": 28.108387551,
+              "status_samples": 26,
+              "start_gap_seconds": 1.264978193,
+              "end_gap_seconds": 0.626634256,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 26.718003607904645,
+              "frames": 751,
+              "observed_seconds": 28.108387551,
+              "status_samples": 26,
+              "start_gap_seconds": 1.264978193,
+              "end_gap_seconds": 0.626634256,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 27.26541095890411,
+          "controlled_output_thread_cpu_ms_mean": 0.31173488,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment_only": {
+          "throughput": {
+            "A": {
+              "fps": 29.93088963596883,
+              "frames": 866,
+              "observed_seconds": 28.933319742,
+              "status_samples": 27,
+              "start_gap_seconds": 0.41319914,
+              "end_gap_seconds": 0.653481118,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 29.93088963596883,
+              "frames": 866,
+              "observed_seconds": 28.933319742,
+              "status_samples": 27,
+              "start_gap_seconds": 0.41319914,
+              "end_gap_seconds": 0.653481118,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 30.02173913043478,
+          "controlled_output_thread_cpu_ms_mean": 0.2889106440677966,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "enrollment": {
+          "throughput": {
+            "A": {
+              "fps": 26.687906753222414,
+              "frames": 780,
+              "observed_seconds": 29.226720822,
+              "status_samples": 27,
+              "start_gap_seconds": 0.36363702,
+              "end_gap_seconds": 0.409642158,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 26.687906753222414,
+              "frames": 780,
+              "observed_seconds": 29.226720822,
+              "status_samples": 27,
+              "start_gap_seconds": 0.36363702,
+              "end_gap_seconds": 0.409642158,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 27.294520547945204,
+          "controlled_output_thread_cpu_ms_mean": 0.3145502266009852,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "busy": {
+          "throughput": {
+            "A": {
+              "fps": 17.74516268415718,
+              "frames": 501,
+              "observed_seconds": 28.233046319,
+              "status_samples": 25,
+              "start_gap_seconds": 0.672632074,
+              "end_gap_seconds": 1.094321607,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 17.74516268415718,
+              "frames": 501,
+              "observed_seconds": 28.233046319,
+              "status_samples": 25,
+              "start_gap_seconds": 0.672632074,
+              "end_gap_seconds": 1.094321607,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 18.758064516129032,
+          "controlled_output_thread_cpu_ms_mean": 0.4600385882352941,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "overload": {
+          "throughput": {
+            "A": {
+              "fps": 10.252023201728484,
+              "frames": 302,
+              "observed_seconds": 29.45760013,
+              "status_samples": 26,
+              "start_gap_seconds": 0.022248965,
+              "end_gap_seconds": 0.520150905,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 10.252023201728484,
+              "frames": 302,
+              "observed_seconds": 29.45760013,
+              "status_samples": 26,
+              "start_gap_seconds": 0.022248965,
+              "end_gap_seconds": 0.520150905,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 11.008960573476703,
+          "controlled_output_thread_cpu_ms_mean": 0.5811892000000001,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        },
+        "recovery": {
+          "throughput": {
+            "A": {
+              "fps": 27.92763065045393,
+              "frames": 786,
+              "observed_seconds": 28.144170547,
+              "status_samples": 26,
+              "start_gap_seconds": 1.077030441,
+              "end_gap_seconds": 0.778799012,
+              "basis": "completed_counter_delta"
+            },
+            "B": {
+              "fps": 27.92763065045393,
+              "frames": 786,
+              "observed_seconds": 28.144170547,
+              "status_samples": 26,
+              "start_gap_seconds": 1.077030441,
+              "end_gap_seconds": 0.778799012,
+              "basis": "completed_counter_delta"
+            }
+          },
+          "rolling_fps_A": 27.16156462585034,
+          "controlled_output_thread_cpu_ms_mean": 0.312298819047619,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3_counter": {
+            "first": 11,
+            "last": 11
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          }
+        }
+      }
+    }
+  ],
+  "validation": {
+    "benchmark_tests_passed": 40,
+    "full_dev_verify": "passed",
+    "exact_geometry": "Existing decoder test compares original scalar boxes/landmarks at a frozen time, including empty, 30/3 and 30/30 layouts; cached repeat is exact.",
+    "deployment": "Selective benchmark source sync only. Final full source-manifest sync and alignment remain to do."
+  },
+  "limits": [
+    "One matched full seven-phase pair; small changes may include run variation. Face-model completion counts vary even under matching requested demand.",
+    "Both runs use the new counter method. Old published rolling means are not the same measurement.",
+    "Status publication timestamps bound an observed interval, not exact full-phase frame completion times.",
+    "Counter FPS still describes dispatch completion; separately inspect inference-enabled samples and completed model work.",
+    "Synthetic registry begins empty; eligible faces generally stay unknown. Sustained unknown faces, both-camera crowds, enrollment and viewers differ from ordinary live scenes.",
+    "Moving random texture changes encoding load; local viewers consume Jetson CPU. Engine cgroup controls and external network/cloud/actuation are omitted.",
+    "Total harness and observer cost remains unmeasured. Do not subtract nested CPU timings to claim corrected live FPS.",
+    "Summary and HTML were regenerated after collection; all 63 retained raw files per run were independently reverified with zero mismatches."
+  ]
+}

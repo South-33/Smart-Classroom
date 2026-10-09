@@ -67,6 +67,26 @@ def _recording_policy(root: Path) -> dict | None:
     return dict(settings) if isinstance(settings, dict) else None
 
 
+def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run_id: str) -> dict:
+    """Use completed-frame counters between published snapshots inside one phase."""
+    points = {}
+    for row in samples:
+        at = row.get("status_published_at_ns")
+        count = (row.get("streams", {}).get(slot, {}).get("processed") or {}).get("lifetime_count")
+        if (isinstance(at, int) and isinstance(count, int) and not isinstance(count, bool)
+                and start <= at < end and row.get("status_run_id") == run_id):
+            points[at] = count
+    ordered = sorted(points.items())
+    if len(ordered) < 2 or any(b[1] < a[1] for a, b in zip(ordered, ordered[1:])):
+        return {"fps": None, "frames": None, "observed_seconds": None, "status_samples": len(ordered)}
+    first, last = ordered[0], ordered[-1]
+    seconds = (last[0] - first[0]) / 1e9
+    frames = last[1] - first[1]
+    return {"fps": frames / seconds, "frames": frames, "observed_seconds": seconds,
+            "status_samples": len(ordered), "start_gap_seconds": (first[0] - start) / 1e9,
+            "end_gap_seconds": (end - last[0]) / 1e9}
+
+
 def summarize(root: Path) -> tuple[dict,list,list]:
     from pipeline.production.recording.timing import load_timing_rows
 
@@ -143,8 +163,12 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         for stage, stage_events in stages[name].items():
             if stage in ("preview_delivery", "client_failure"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
-            timing[stage] = {"calls":len(stage_events),"items":sum(event["count"] for event in stage_events),
-                "intervals_sampled": bool(sampled_trace and stage not in fully_traced),
+            sampled = any(event.get("intervals_sampled", sampled_trace and stage not in fully_traced
+                                    and stage != "enrollment_request") for event in stage_events)
+            timing[stage] = {"calls":None if sampled else len(stage_events),
+                "items":None if sampled else sum(event["count"] for event in stage_events),
+                "interval_samples":len(stage_events), "sampled_items":sum(event["count"] for event in stage_events),
+                "intervals_sampled": sampled,
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
@@ -345,7 +369,16 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         for key, value in checks.items():
             if not value:
                 missing.append(f"{name}: {key} did not complete")
-        phases[name] = {"requested":definition,"coverage":checks,
+        status_fps = {slot:stats(row.get("streams",{}).get(slot,{}).get("processed",{}).get("current_2s")
+                                for row in phase) for slot in ("A", "B")}
+        throughput = {}
+        for slot in ("A", "B"):
+            measured = counted_throughput(status_samples or resources, slot, phase_start, phase_end, result.get("run_id"))
+            measured["basis"] = "completed_counter_delta" if measured["fps"] is not None else "published_rolling_rate"
+            if measured["fps"] is None:
+                measured["fps"] = status_fps[slot]["mean"]
+            throughput[slot] = measured
+        phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
             "face_work": {
                 "usable_crop_attempts":None if crop_intervals_sampled else usable_crops,
                 "total_crop_attempts":None if crop_intervals_sampled else len(crop_events),
@@ -371,7 +404,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "oc3_counter": {"first":oc3[0], "last":oc3[-1]} if oc3 else None,
             "board_power_w":stats(row.get("power",{}).get("board_power_w") for row in phase),
             "memory_used_mib":stats(row["memory"]["memory_used_bytes"]/1024**2 for row in phase),
-            "processed_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("processed",{}).get("current_2s") for row in phase) for slot in ("A","B")},
+            "processed_fps":status_fps,
             "inference_usable":inference_usable,
             "capture_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_delivered_fps") for row in phase) for slot in ("A","B")},
             "unique_frame_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_unique_fps") for row in phase) for slot in ("A","B")},
@@ -407,7 +440,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         missing.append("Pilot service restoration is unconfirmed")
     loaded_fps_met = all(
         phase_name in phases and all(
-            (phases[phase_name]["processed_fps"][slot]["mean"] or 0) >= 30.0
+            (phases[phase_name]["throughput"][slot]["fps"] or 0) >= 30.0
             for slot in ("A", "B")
         )
         for phase_name in ("normal", "busy", "overload")
@@ -461,14 +494,16 @@ def report_run(root: Path) -> dict:
             for slot in ("A", "B")
         )
         fps = " / ".join(
-            f'{phase["processed_fps"][slot]["mean"]:.2f}'
-            if phase["processed_fps"][slot]["mean"] is not None else "unknown"
+            f'{phase["throughput"][slot]["fps"]:.2f}'
+            if phase["throughput"][slot]["fps"] is not None else "unknown"
             for slot in ("A", "B")
         )
+        basis = " / ".join(phase["throughput"][slot]["basis"] for slot in ("A", "B"))
         demand = phase["requested"]
         phase_rows.append(
             f'<tr><td>{html.escape(name)}</td><td>{demand["people"]} / {demand["faces"]}</td>'
-            f'<td>{fps}</td><td>{disabled}</td>'
+            f'<td>{demand["enrollment_images"]}</td><td>{demand["viewers"]}</td>'
+            f'<td title="{html.escape(basis)}">{fps}</td><td>{disabled}</td>'
             f'<td>{"Complete" if all(phase["coverage"].values()) else "Incomplete"}</td></tr>'
         )
     body = r"""<!doctype html><meta charset="utf-8"><title>Compute benchmark</title>
@@ -483,8 +518,9 @@ table{border-collapse:collapse}th,td{text-align:left;padding:8px 14px;border-bot
 </style>
 <h1>Compute benchmark</h1>
 <p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the video benchmark for real results.</p>
-<table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
-<p>FPS is the mean of published two-second rates and includes phase transitions. Disabled inference can leave camera dispatch at 30 FPS while skipping model work. Zero disabled samples means none were observed in the one-second status samples; unknown means the run did not save this evidence. Complete phase work does not establish the whole-run target.</p>
+<table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Enrollment images per request</th><th>Viewers</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
+<p>FPS uses completed-frame counter changes between saved status snapshots inside each phase. The summary records frame counts, observed seconds and excluded edges. Older runs without valid counters fall back to published two-second rates; hover over FPS for its basis. Rolling rates remain in the summary as diagnostics. Zero disabled samples means none were observed in the one-second status samples, not proof that every frame ran inference. Complete phase work does not establish the whole-run target.</p>
+<p>The synthetic registry starts empty. Eligible faces generally remain unknown and keep requesting recognition work; live confirmed names stop that work. Enrollment and extra viewers add demand too. A normal phase is not a claim about an ordinary room.</p>
 <p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>
 <div class="controls">
 <label>Window <select id="window"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="5" selected>5 s</option><option value="30">30 s</option><option value="0">Full run</option></select></label>
@@ -593,6 +629,12 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         reasons.append("Measurement scope differs")
     differences = {}
     for name in left["phases"].keys() & right["phases"].keys():
+        first_basis = {slot:left["phases"][name]["throughput"][slot]["basis"] for slot in ("A", "B")}
+        second_basis = {slot:right["phases"][name]["throughput"][slot]["basis"] for slot in ("A", "B")}
+        if first_basis != second_basis:
+            changes.setdefault("fps_basis", {})[name] = {"reference":first_basis,"candidate":second_basis}
+            if "Throughput methods differ" not in reasons:
+                reasons.append("Throughput methods differ")
         before = left["phases"][name]["gpu_clock_steps_hz"]
         after = right["phases"][name]["gpu_clock_steps_hz"]
         if before != after:
@@ -603,7 +645,7 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             differences[name][field] = None if a is None or b is None else b-a
         differences[name]["processed_fps"] = {}
         for slot in ("A","B"):
-            a,b = left["phases"][name]["processed_fps"][slot]["mean"],right["phases"][name]["processed_fps"][slot]["mean"]
+            a,b = left["phases"][name]["throughput"][slot]["fps"],right["phases"][name]["throughput"][slot]["fps"]
             differences[name]["processed_fps"][slot] = None if a is None or b is None else b-a
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
             "measurement_note":"Benchmark source changed; throughput changes can include measurement overhead"

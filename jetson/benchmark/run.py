@@ -408,6 +408,7 @@ class Scene:
         self.definition, self.trace = definition, trace
         self.started: float | None = None
         self.textures: dict[tuple[int, ...], np.ndarray] = {}
+        self.geometry_layouts: dict[tuple[int, ...], tuple[np.ndarray, ...]] = {}
         self.model_inputs = threading.local()
         self.rng = np.random.default_rng(definition["seed"])
         self.lock = threading.Lock()
@@ -458,23 +459,28 @@ class Scene:
 
     def geometry(self, shape: tuple[int, int], count: int, faces: int):
         height, width = shape
-        columns = min(8, max(1, count))
-        rows = max(1, math.ceil(count / columns))
-        boxes, points = [], []
-        for index in range(count):
-            row, column = divmod(index, columns)
-            x = 8 + column * (width - 75) / max(1, columns - 1)
-            y = 5 + row * (height - 145) / max(1, rows - 1)
-            dx = math.sin((time.monotonic() - (self.started or time.monotonic())) * .8 + index) * 3
-            x += dx
-            box = [x, y, min(width-1, x+58), min(height-1, y+135)]
-            boxes.append(box)
-            body = [[x+29, y+60, .9] for _ in range(17)]
-            # COCO nose, eyes and ears. Head confidence controls face demand.
-            head = .99 if index < faces else 0.0
-            body[:5] = [[x+29,y+22,head],[x+41,y+17,head],[x+17,y+17,head],[x+51,y+20,head],[x+7,y+20,head]]
-            points.append(body)
-        return np.asarray(boxes, dtype=np.float32).reshape(-1,4), np.asarray(points,dtype=np.float32).reshape(-1,17,3)
+        key = (height, width, count, faces)
+        if key not in self.geometry_layouts:
+            columns = min(8, max(1, count))
+            rows = max(1, math.ceil(count / columns))
+            x = np.array([8 + (i % columns) * (width - 75) / max(1, columns - 1) for i in range(count)])
+            y = np.array([5 + (i // columns) * (height - 145) / max(1, rows - 1) for i in range(count)])
+            boxes = np.column_stack((x, y, x + 58, np.minimum(height - 1, y + 135)))
+            points = np.empty((count, 17, 3))
+            points[:, :, 0] = [29, 41, 17, 51, 7] + [29] * 12
+            points[:, :, 1] = y[:, None] + np.array([22, 17, 17, 20, 20] + [60] * 12)
+            points[:, :, 2] = .9
+            points[:faces, :5, 2] = .99
+            points[faces:, :5, 2] = 0
+            self.geometry_layouts[key] = (x, boxes, points)
+        base_x, base_boxes, base_points = self.geometry_layouts[key]
+        now = time.monotonic()
+        elapsed = now - (self.started or now)
+        x = base_x + np.fromiter((math.sin(elapsed * .8 + i) * 3 for i in range(count)), float, count)
+        boxes, points = base_boxes.copy(), base_points.copy()
+        boxes[:, 0], boxes[:, 2] = x, np.minimum(width - 1, x + 58)
+        points[:, :, 0] += x[:, None]
+        return boxes.astype(np.float32), points.astype(np.float32)
 
     def model_rows(self, output, *_args):
         """Seed copied model rows before production filters and decodes them."""
@@ -521,6 +527,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         event = None if start is None else {
             "stage": stage, "phase": scene.phase()["name"],
             "start": start, "end": stage_marker(), "count": count,
+            "intervals_sampled": stage not in FULL_TRACE_STAGES,
         }
         if event is not None and stage == "face_crop":
             # A crop call is only an attempt. Count accepted source faces

@@ -263,6 +263,21 @@ Normal demand is four people and two eligible faces **per camera**, not per room
 Confirmed live identities stop new face work; random synthetic faces usually
 remain unknown. These are different workloads even with similar visible counts.
 
+Capacity FPS now uses completed-frame counter changes between published status
+snapshots inside each phase. Reports retain the frame count, observed seconds
+and gaps at the phase edges. This is an observed interval, not an exact count
+over the entire phase. Repeated reads of one snapshot do not add frames. Rolling
+two-second FPS remains a diagnostic; it can mix work across phase boundaries.
+Old runs without a usable counter interval use that rolling rate and identify
+the fallback. Comparison identifies different FPS methods.
+
+The CLI shows demand, FPS basis, recording rate and PAD/identity item counts for
+each phase. Enrollment counts are images per repeated request, using the selected
+retry interval. Model items can include enrollment and pending work from a prior
+phase. The scenario preserves production queues at transitions; it does not reset
+them to make each scene an isolated model test. Inspect the saved recognition and
+client results before treating a throughput gain as more completed useful work.
+
 Standard capacity runs sample stage intervals; counts remain complete and
 model stages stay fully traced. Detailed tracing is diagnostic. A matched short
 normal comparison measured 25.35 FPS/camera with detailed tracing and
@@ -270,6 +285,19 @@ normal comparison measured 25.35 FPS/camera with detailed tracing and
 [measurement cost](receipts/benchmark-measurement-cost-20261008.json).
 Synthetic texture also changes encoding cost. Raw FPS includes these costs;
 never subtract CPU measurements to invent corrected live FPS.
+
+Sampled intervals are timing evidence, not total calls or items. Reports keep
+their sample counts and leave those totals unknown; fully traced model and
+enrollment calls retain totals. Synthetic box/landmark layouts now cache fixed
+geometry and apply the same moving offsets. This removes repeated Python work
+from the harness without changing production or the selected scene demand.
+
+The [usefulness check](receipts/benchmark-usefulness-20261009.json) measured
+normal/busy/overload at 26.60/17.46/9.75 before this cache and
+26.72/17.75/10.25 FPS per camera after it, using the same counter method.
+Both full runs completed coverage and restored services. This one comparison
+shows a harness improvement; it does not establish a production speed gain
+or remove all measurement cost.
 
 The later [matched tracing check](receipts/benchmark-faithfulness-20261008.json)
 compared sampled intervals with no stage intervals across two repeats each.

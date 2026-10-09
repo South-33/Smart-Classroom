@@ -16,13 +16,24 @@ from pipeline.production.config import PRODUCTION_CONFIG_PATH
 
 def show_summary(summary: dict) -> None:
     # Full source manifests and stage measurements stay in the saved files.
-    print(json.dumps({
+    output = {
         key:summary.get(key) for key in (
             "run", "purpose", "coverage_complete",
             "loaded_30fps_met", "compute_target_met", "missing_work",
             "services_restored", "sampling_gap_ms",
         )
-    }, indent=2))
+    }
+    output["phases"] = {
+        name: {
+            "demand":phase["requested"],
+            "processed_fps":{slot:values["fps"] for slot,values in phase["throughput"].items()},
+            "fps_basis":{slot:values["basis"] for slot,values in phase["throughput"].items()},
+            "recording_fps":phase["recording_written_fps"],
+            "face_work":{key:phase["face_work"][key] for key in ("pad_items", "face_id_items")},
+        }
+        for name, phase in summary.get("phases", {}).items()
+    }
+    print(json.dumps(output, indent=2))
 
 
 def main() -> int:

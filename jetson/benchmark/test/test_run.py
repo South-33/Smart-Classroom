@@ -1,6 +1,7 @@
 """Keep benchmark claims honest and protect pilot restoration."""
 import gzip
 import json
+import math
 import sys
 import threading
 from types import SimpleNamespace
@@ -9,7 +10,7 @@ import numpy as np
 import pytest
 
 from jetson.benchmark import run as benchmark
-from jetson.benchmark.report import summarize, compare_runs, resource_rows
+from jetson.benchmark.report import summarize, compare_runs, resource_rows, counted_throughput
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
 from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
@@ -63,7 +64,7 @@ def test_synthetic_enrollment_reaches_real_crop(tmp_path):
 
 
 @pytest.mark.parametrize("people,faces", [(30, 3), (30, 30), (0, 0)])
-def test_controlled_people_and_faces_pass_production_decoding(tmp_path, people, faces):
+def test_controlled_people_and_faces_pass_production_decoding(tmp_path, monkeypatch, people, faces):
     from pipeline.production.tracking.tracker import split_prepared_end2end_rows
 
     trace = benchmark.Trace(tmp_path)
@@ -72,7 +73,23 @@ def test_controlled_people_and_faces_pass_production_decoding(tmp_path, people, 
             {"name": "controlled", "seconds": 30, "people": people, "faces": faces}
         ]}
         scene = benchmark.Scene(definition, trace)
-        scene.started = benchmark.time.monotonic()
+        scene.started = 10.0
+        monkeypatch.setattr(benchmark.time, "monotonic", lambda: 10.125)
+        expected_boxes, expected_points = [], []
+        columns = min(8, max(1, people))
+        rows = max(1, math.ceil(people / columns))
+        for index in range(people):
+            row, column = divmod(index, columns)
+            x = 8 + column * (640 - 75) / max(1, columns - 1) + math.sin(.125 * .8 + index) * 3
+            y = 5 + row * (384 - 145) / max(1, rows - 1)
+            expected_boxes.append([x, y, min(639, x + 58), min(383, y + 135)])
+            head = .99 if index < faces else 0
+            expected_points.append([[x+29,y+22,head],[x+41,y+17,head],[x+17,y+17,head],
+                                    [x+51,y+20,head],[x+7,y+20,head]] + [[x+29,y+60,.9]] * 12)
+        for _ in range(2):  # A cached layout must retain the same geometry and confidence.
+            boxes, points = scene.geometry((384, 640), people, faces)
+            np.testing.assert_array_equal(boxes, np.asarray(expected_boxes, dtype=np.float32).reshape(-1, 4))
+            np.testing.assert_array_equal(points, np.asarray(expected_points, dtype=np.float32).reshape(-1, 17, 3))
         prepared = [np.zeros((384, 640, 3), dtype=np.uint8) for _ in range(3)]
         scene.enrollment_frames.add(id(prepared[-1]))
         scene.model_inputs.frames = prepared
@@ -381,19 +398,34 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
 
 def test_dispatched_fps_does_not_hide_disabled_camera_inference(tmp_path):
     root = empty_run(tmp_path / "run", "same")
-    (root / "resources.jsonl").write_text(json.dumps({
-        "wall_ns": 1, "phase": "normal", "cpu_percent": 10, "gpu_percent": 10,
+    result = json.loads((root / "result.json").read_text())
+    result.update(run_id="benchmark", measurement_start_wall_ns=0)
+    (root / "result.json").write_text(json.dumps(result))
+    scenario = json.loads((root / "scenario.json").read_text())
+    scenario["phase_seconds"] = 30
+    (root / "scenario.json").write_text(json.dumps(scenario))
+    def sample(at, count):
+        return {
+        "wall_ns": at + 100_000_000, "status_published_at_ns": at,
+        "status_run_id": "benchmark", "phase": "normal", "cpu_percent": 10, "gpu_percent": 10,
         "memory": {"memory_used_bytes": 100}, "streams": {
-            "A": {"processed": {"current_2s": 30}, "detector_signal": {"usable": False}},
-            "B": {"processed": {"current_2s": 30}, "detector_signal": {"usable": True}},
+            "A": {"processed": {"current_2s": 30, "lifetime_count": count}, "detector_signal": {"usable": False}},
+            "B": {"processed": {"current_2s": 30, "lifetime_count": count}, "detector_signal": {"usable": True}},
         },
-    }))
+        }
+    samples = [sample(-1, 0), sample(1_000_000_000, 100), sample(1_000_000_000, 100), sample(11_000_000_000, 300)]
+    (root / "resources.jsonl").write_text("\n".join(json.dumps(row) for row in samples))
     summary, _, _ = summarize(root)
     phase = summary["phases"]["normal"]
     assert phase["processed_fps"]["A"]["mean"] == 30
-    assert phase["inference_usable"]["A"]["disabled_samples"] == 1
+    assert phase["throughput"]["A"]["fps"] == 20
+    assert phase["throughput"]["A"]["frames"] == 200
+    assert phase["throughput"]["A"]["observed_seconds"] == 10
+    assert phase["throughput"]["A"]["status_samples"] == 2
+    assert phase["inference_usable"]["A"]["disabled_samples"] == 4
     assert not phase["coverage"]["inference_enabled_A"]
     assert phase["coverage"]["inference_enabled_B"]
+    assert counted_throughput(samples + [sample(20_000_000_000, 1)], "A", 0, 30_000_000_000, "benchmark")["fps"] is None
 
     (root / "resources.jsonl").write_text(json.dumps({
         "wall_ns": 1, "phase": "normal", "cpu_percent": 10, "gpu_percent": 10,
