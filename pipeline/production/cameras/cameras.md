@@ -89,6 +89,46 @@ ms comparison was caller-only, **not an 11-times difference in total CPU**.
 Ring publication was about 0.08–0.09 ms wall, while sensor-plus-read wall
 remained about 33 ms. The latter must not be counted as active CPU.
 
+**Benchmark accounting rule:** process-wide capture CPU per delivered frame is a
+resource-cost measurement, not camera-to-model critical-path latency. Native
+decoder/converter threads overlap the camera cadence and parent engine work. Keep
+source delivery/cadence, blocking read wall time, capture-process CPU, parent
+resize/letterbox latency, GPU input conversion and model execution as separate
+lanes. A 30 FPS appliance can therefore coexist with a capture process reporting
+more than 10 ms of aggregate CPU per frame. Future benchmark reports must not add
+these overlapping measurements into a synthetic per-frame latency.
+
+### Native camera ingest target
+
+The current production contract makes a 1920x1080 BGR frame the universal
+interchange format. That is simple, but it forces every source to pay full-frame
+color materialization before consumers with much smaller needs:
+
+- detector: 384x640 letterboxed model input;
+- exposure and the inside signal guard: luma statistics only;
+- preview: 640x360;
+- recording: 960x540;
+- recognition/PAD: small source-space face ROIs.
+
+The preferred structural direction is a small Jetson-native ingest adapter, not a
+new JPEG codec. Preserve camera-native ownership (MJPEG or YUYV/DMABUF where the
+driver permits), then materialize only the required views. For the outside YUYV
+source, test direct Y-plane metering plus hardware/fused YUYV->detector conversion
+instead of full 1080p YUYV->BGR followed by another resize. For the inside MJPEG
+source, test NVIDIA's JPEG decode-to-hardware-buffer path followed by one hardware
+scale/color transform. Recognition should request color only for accepted face
+ROIs; exposure can already consume a 2-D luma image. Preview already reuses detector
+content, and recording should receive one purpose-sized view rather than causing an
+extra full-resolution copy.
+
+The ideal endpoint is one native source buffer with explicit derived views, with no
+full-resolution BGR copy unless a product consumer actually needs it. TensorRT should
+continue to own a persistent device input buffer; the ingest path should write the
+qualified detector tensor into that buffer (or a stream-ordered staging buffer)
+without rebuilding generic Python/OpenCV intermediates. Keep the current BGR path as
+the correctness reference until pixel parity, recognition/exposure decisions,
+recordings and full-appliance throughput all qualify the replacement.
+
 An isolated trial changed only supported GStreamer decoder/converter thread
 limits (4/4, 2/4, 4/2, 2/2, then 4/4 again). Every variant retained 1080p,
 BGR, the production decoder and direct destination writes at about 30 FPS;

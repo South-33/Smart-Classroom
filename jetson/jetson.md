@@ -68,6 +68,15 @@ Do not optimize only the inference thread. The October 9 [whole-appliance runtim
 
 The same audit keeps resource use distinct from critical-path time. The overload engine still spends about 43.6 ms p50 in the model batch, including roughly 24.1 ms detector and 9.4 ms pose, while the whole system averages only about 59% CPU and 29% GPU. Background CPU reduction may improve contention, power and determinism, but it is not a 30-FPS claim by itself. Test each subsystem against the unchanged full appliance before retaining it.
 
+Benchmark timing must distinguish **elapsed wait**, **aggregate resource cost**, and
+**critical-path compute**. Camera `read_ms` includes waiting for the next source
+frame; capture-process CPU includes parallel native decode/color-conversion threads.
+Neither should be presented as an additive camera-to-YOLO latency. Report source
+cadence, capture CPU, parent resize/letterbox, GPU input conversion and model
+execution as separate overlapping lanes, and use end-to-end processed FPS to validate
+the appliance. Stage measurements exist to locate removable or overlap-friendly work,
+not to manufacture a corrected FPS number by subtraction.
+
 Work the ranked audit queue rather than accumulating unrelated micro-optimizations: hardware/offloaded recording first, demand-active remote preview encoding, minimal display session, detector/pose architecture, detector input conversion, camera decode/copy, terminal rendering, then smaller metering/OS cleanup. Preserve camera quality, recording evidence, 30-FPS preview policy and existing correctness contracts unless a separately qualified design replaces them.
 
 For a blank physical display with healthy services, check `xset q` in the terminal's
