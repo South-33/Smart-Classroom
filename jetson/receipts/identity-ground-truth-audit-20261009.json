@@ -1,0 +1,30 @@
+{
+  "date": "2026-10-09",
+  "scope": "Existing named-identity truth on the pilot Jetson",
+  "question": "Does retained production evidence already contain human-confirmed names that can score real-video recognition accuracy without new field labeling?",
+  "attendance_journal": {
+    "path": "~/.local/state/smartcampus/attendance.sqlite3",
+    "access": "SQLite read-only URI",
+    "database_bytes": 638976,
+    "attendance_events": 2002,
+    "distinct_passage_event_ids": 251,
+    "manual_identity_corrections": 0,
+    "corrections_with_attendance_event": 0
+  },
+  "recording_archive": {
+    "root": "pipeline/production/recording/data",
+    "manifest_files": 12385,
+    "manifest_parse_errors": 0,
+    "legacy_manual_identity_label_manifests": 0,
+    "legacy_manual_identity_label_entries": 0,
+    "linked_events_with_manual_identity_source": 0,
+    "linked_events_with_identity_labeled_at": 0
+  },
+  "existing_replay_evidence": {
+    "receipt": "jetson/receipts/video-full-context-20261009.json",
+    "finding": "Existing reviewed real-video labels score crossing intervals only; named identity truth is absent."
+  },
+  "privacy": "The audit reported aggregate counts only and did not print identity labels.",
+  "decision": "Existing retained evidence cannot establish real-video named-identity accuracy. No operator corrections or legacy manual name labels exist to form a human-truth denominator.",
+  "next": "A defensible named-identity accuracy claim requires new human-confirmed identity labels on retained or newly collected real footage. Model predictions, attendance rows and gallery matches must not be treated as ground truth."
+}

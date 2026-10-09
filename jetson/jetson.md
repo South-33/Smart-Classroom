@@ -347,7 +347,10 @@ Each window starts with empty history; pending evidence at its end stays pending
 Existing source-bound review labels score complete crossing intervals only.
 The shared scorer maps saved-video labels to capture time, preserving gaps.
 Unreviewed spans and clipped labels remain unscored. Named identity truth needs
-separate evidence. The [replay receipt](receipts/video-passage-20261008.json) records the completed
+separate evidence. A read-only audit of the live attendance journal and 12,385
+retained recording manifests found zero operator identity corrections and zero
+legacy manual name labels; see the [identity-truth audit](receipts/identity-ground-truth-audit-20261009.json).
+The [replay receipt](receipts/video-passage-20261008.json) records the completed
 710-pair run and reviewed crossing results.
 
 For more context, supply a selection with complete source-session bounds using
