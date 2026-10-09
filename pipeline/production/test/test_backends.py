@@ -5,6 +5,7 @@ from pathlib import Path
 import threading
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 import torch
@@ -280,6 +281,34 @@ def test_prepared_detector_frame_matches_ultralytics_letterbox(shape, max_side) 
     retained = prepared.copy()
     prepare_detector_frame(np.zeros_like(frame), max_side)
     assert np.array_equal(prepared, retained)
+
+
+def test_native_1080p_detector_prepare_matches_generic_pixels() -> None:
+    from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
+
+    frame = np.random.default_rng(20261010).integers(
+        0, 256, (1080, 1920, 3), dtype=np.uint8
+    )
+    native = prepare_bgr_1080p_640(frame)
+    if native is None:
+        pytest.skip("native detector preparation compiler is unavailable")
+    expected = np.empty((384, 640, 3), dtype=np.uint8)
+    expected.fill(114)
+    cv2.resize(
+        frame,
+        (640, 360),
+        dst=expected[12:372],
+        interpolation=cv2.INTER_LINEAR,
+    )
+    assert native.flags.c_contiguous
+    assert np.array_equal(native, expected)
+
+
+def test_native_detector_prepare_declines_other_geometry() -> None:
+    from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
+
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    assert prepare_bgr_1080p_640(frame) is None
 
 
 def test_detector_coordinate_restore_undoes_centered_letterbox() -> None:
