@@ -12,7 +12,10 @@ from pipeline.production.recognition.pose_face_crop import (
     PoseKeypointFaceEmbedder,
 )
 from pipeline.production.config import AntiSpoofPolicy, default_app_config
-from pipeline.production.recognition.live import RecognitionPipeline
+from pipeline.production.recognition.live import (
+    LOCKED_IDENTITY_RECHECK_SECONDS,
+    RecognitionPipeline,
+)
 from pipeline.production.recognition.identity import EnrollmentStore
 from pipeline.production.types import FaceObservation, MatchResult, PersonTrack
 
@@ -86,6 +89,28 @@ def _track(*, face: bool = True) -> PersonTrack:
         class_name="person",
         pose_keypoints=_pose_points(face=face),
     )
+
+
+def _lock_state(
+    pipeline: RecognitionPipeline,
+    track_id: int,
+    label: str,
+    *,
+    score: float = 0.9,
+    timestamp_ms: float = 33.0,
+):
+    state = pipeline.states[track_id]
+    state.locked_label = label
+    state.locked_score = score
+    state.decision_status = "accepted"
+    state.decision_label = label
+    state.decision_score = score
+    state.scores_by_label[label] = [score]
+    state.last_match_timestamp_ms = timestamp_ms
+    pipeline._pending_faces.pop(track_id, None)
+    pipeline._approved_faces.pop(track_id, None)
+    pipeline._localize_hard_identity(label=label, track_id=track_id, score=score)
+    return state
 
 
 def test_unmatched_faces_keep_trying_on_new_frames() -> None:
@@ -178,7 +203,6 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     )
 
     assert prepared.candidates == []
-    assert prepared.face_attempts == 1
     assert pipeline.pending_face_count() == 1
     candidate = pipeline.pop_pending_candidate()
     assert candidate is not None
@@ -186,7 +210,7 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     assert source.detect_calls == 0
 
 
-def test_pose_face_attempt_budget_rotates_across_unknown_tracks() -> None:
+def test_pose_face_harvest_does_not_budget_unknown_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
         default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
@@ -198,21 +222,10 @@ def test_pose_face_attempt_budget_rotates_across_unknown_tracks() -> None:
     ]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
-    attempted: list[int] = []
-    for frame_index in range(1, 4):
-        prepared = pipeline.prepare(
-            frame,
-            tracks,
-            frame_index=frame_index,
-            timestamp_ms=frame_index * 33.0,
-            face_attempt_budget=1,
-        )
-        assert prepared.face_attempts == 1
-        candidate = pipeline.pop_pending_candidate()
-        assert candidate is not None
-        attempted.append(candidate.track.track_id)
+    prepared = pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33.0)
 
-    assert attempted == [7, 8, 9]
+    assert pipeline.pending_face_count() == 3
+    assert {pipeline.pop_pending_candidate().track.track_id for _ in range(3)} == {7, 8, 9}
     assert source.detect_calls == 0
 
 
@@ -336,18 +349,18 @@ def test_each_face_crop_gets_pad_even_after_spoof_or_live_verdict() -> None:
     assert pipeline.states[7].pad_checks == 3
 
 
-def test_known_identity_discards_unused_pending_pad_crop() -> None:
+def test_identity_lock_clears_prelock_pad_crop() -> None:
     pipeline = _anti_spoof_pipeline()
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
-    state = pipeline.states[7]
-    state.locked_label = "Alice"
-    state.pad_status = "live"
+
+    _lock_state(pipeline, 7, "Alice")
+
     assert pipeline.pop_pending_anti_spoof_candidate() is None
     assert pipeline.approved_face_count() == 0
 
 
-def test_successful_identity_lock_clears_future_pad_and_identity_work() -> None:
+def test_locked_identity_rechecks_after_source_time_interval() -> None:
     pipeline = _anti_spoof_pipeline()
     pipeline.config.face.min_track_face_hits = 1
     pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
@@ -356,7 +369,7 @@ def test_successful_identity_lock_clears_future_pad_and_identity_work() -> None:
         is_known=True, status="accepted",
     ))
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
     first = pipeline.pop_pending_anti_spoof_candidate()
     assert first is not None
     assert pipeline.resolve_anti_spoof(
@@ -364,17 +377,56 @@ def test_successful_identity_lock_clears_future_pad_and_identity_work() -> None:
     ) == "live"
     candidate = pipeline.pop_pending_candidate()
     assert candidate is not None
-    # A fresher crop may already be waiting when this previous sample locks.
-    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.)
-    assert pipeline.pending_anti_spoof_count() == 1
     pipeline.resolve_candidate(candidate, _observation())
-    assert pipeline.states[7].locked_label == "Alice"
+    state = pipeline.states[7]
+    assert state.locked_label == "Alice"
     assert pipeline.pending_face_count() == 0
-    for index in (3, 180, 361):
-        prepared = pipeline.prepare(frame, [_track()], frame_index=index, timestamp_ms=index*33.)
-        assert prepared.labels[7] == "Alice"
-        assert pipeline.pending_face_count() == 0
-    assert not pipeline.needs_face_acquisition(7)
+
+    due_ms = 33.0 + LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+    before = pipeline.prepare(
+        frame, [_track()], frame_index=2, timestamp_ms=due_ms - 1.0
+    )
+    assert before.labels[7] == "Alice"
+    assert pipeline.pending_face_count() == 0
+    assert not pipeline.needs_face_acquisition(7, timestamp_ms=due_ms - 1.0)
+
+    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=due_ms)
+    recheck = pipeline.pop_pending_anti_spoof_candidate()
+    assert recheck is not None
+    assert pipeline.resolve_anti_spoof(
+        recheck, AntiSpoofResult(live_score=.99, spoof_score=.005, predicted_class=1)
+    ) == "live"
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    pipeline.resolve_candidate(candidate, _observation())
+    assert state.locked_label == "Alice"
+    assert state.decision_reason == "Locked identity reverified"
+    assert state.last_match_timestamp_ms == due_ms
+
+
+def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    _lock_state(pipeline, 7, "Alice", timestamp_ms=33.0)
+    pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
+        best_label="Bob", best_score=.92, second_label="Alice",
+        second_score=.20, score_margin=.72, accepted_label="Bob",
+        is_known=True, status="accepted",
+    ))
+
+    due_ms = 33.0 + LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+    prepared = pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=due_ms)
+    assert len(prepared.candidates) == 1
+    pipeline.resolve(prepared, [_observation()])
+
+    state = pipeline.states[7]
+    assert state.locked_label is None
+    assert state.decision_status == "unknown"
+    assert "contradicted by Bob" in state.decision_reason
+    assert pipeline.hard_identity("Alice").current_track_id is None
 
 
 def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
@@ -468,8 +520,7 @@ def test_side_by_side_overlap_keeps_hard_identities_when_association_is_clear() 
         frame,
         [first, second],
         frame_index=1,
-        timestamp_ms=33.0,
-        face_attempt_budget=0,
+        timestamp_ms=33.0
     )
     for track_id, label in ((144, "Alice"), (152, "Bob")):
         state = pipeline.states[track_id]
@@ -500,8 +551,7 @@ def test_side_by_side_overlap_keeps_hard_identities_when_association_is_clear() 
         frame,
         [first_overlap, second_overlap],
         frame_index=2,
-        timestamp_ms=66.0,
-        face_attempt_budget=0,
+        timestamp_ms=66.0
     )
 
     assert overlapping.labels[144] == "Alice"
@@ -523,15 +573,10 @@ def test_low_association_margin_does_not_revoke_owned_names() -> None:
         frame,
         [foreground, background],
         frame_index=1,
-        timestamp_ms=33.0,
-        face_attempt_budget=0,
+        timestamp_ms=33.0
     )
     for track_id, label in ((21, "Foreground"), (22, "Background")):
-        state = pipeline.states[track_id]
-        state.locked_label = label
-        state.locked_score = 0.9
-        state.decision_status = "accepted"
-        state.decision_label = label
+        state = _lock_state(pipeline, track_id, label, timestamp_ms=33.0)
         state.scores_by_label[label] = [0.88, 0.9, 0.92]
 
     foreground = replace(
@@ -554,8 +599,7 @@ def test_low_association_margin_does_not_revoke_owned_names() -> None:
         frame,
         [foreground, background],
         frame_index=2,
-        timestamp_ms=66.0,
-        face_attempt_budget=0,
+        timestamp_ms=66.0
     )
 
     assert {track.track_id for track in prepared.tracks} == {21, 22}
@@ -567,7 +611,7 @@ def test_low_association_margin_does_not_revoke_owned_names() -> None:
     # A non-reciprocal match is diagnostic too; it is not a second tracker.
     background = replace(background, association_margin=-0.02, association_reciprocal=False)
     after = pipeline.prepare(frame, [foreground, background], frame_index=3,
-                             timestamp_ms=99.0, face_attempt_budget=0)
+                             timestamp_ms=99.0)
     snapshot = {v.track_id: v for v in pipeline.resolve(after, [])}[22]
     assert snapshot.is_known and snapshot.label == "Background"
     assert snapshot.association_ambiguous  # Exposed without revoking identity.
@@ -603,7 +647,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
         association_reciprocal=True,
     )
     pipeline.prepare(
-        frame, [moving, stationary], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0
+        frame, [moving, stationary], frame_index=1, timestamp_ms=33.0
     )
     state = pipeline.states[7]
     state.locked_label = "Alice"
@@ -621,8 +665,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
         frame,
         [stationary],  # The tracker expired the moving track.
         frame_index=2,
-        timestamp_ms=66.0,
-        face_attempt_budget=0,
+        timestamp_ms=66.0
     )
 
     assert all(label != "Alice" for label in overlapped.labels.values())
@@ -669,26 +712,26 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(default_app_config(), EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
     state = pipeline.states[7]
     state.locked_label = "Known"
     state.locked_score = 0.9
     pipeline.prepare(
-        frame, [], frame_index=2, timestamp_ms=66.0, lost_track_ids=(7,), face_attempt_budget=0,
+        frame, [], frame_index=2, timestamp_ms=66.0, lost_track_ids=(7,),
     )
     assert pipeline.states[7] is state
     recovered = pipeline.prepare(
-        frame, [_track()], frame_index=3, timestamp_ms=99.0, face_attempt_budget=0,
+        frame, [_track()], frame_index=3, timestamp_ms=99.0,
     )
     assert recovered.labels[7] == "Known"
-    pipeline.prepare(frame, [], frame_index=4, timestamp_ms=132.0, face_attempt_budget=0)
+    pipeline.prepare(frame, [], frame_index=4, timestamp_ms=132.0)
     assert 7 not in pipeline.states
     retired = pipeline.progress_snapshot(now_ms=132.0)["recent_retirements"][-1]
     assert retired["track_id"] == 7
     assert retired["confirmed"] is True
     assert retired["first_seen_frame_index"] == 1
     reused = pipeline.prepare(
-        frame, [_track()], frame_index=5, timestamp_ms=165.0, face_attempt_budget=0,
+        frame, [_track()], frame_index=5, timestamp_ms=165.0,
     )
     assert reused.labels[7].startswith("Unknown-")
 
@@ -704,19 +747,17 @@ def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:
         frame,
         [_track()],
         frame_index=1,
-        timestamp_ms=33.0,
-        face_attempt_budget=0,
+        timestamp_ms=33.0
     )
     pipeline.states[7].locked_label = "Known"
     pipeline.states[7].locked_score = 0.9
-    pipeline.prepare(frame, [], frame_index=2, timestamp_ms=66.0, face_attempt_budget=0)
+    pipeline.prepare(frame, [], frame_index=2, timestamp_ms=66.0)
     replacement = replace(_track(), track_id=8)
     prepared = pipeline.prepare(
         frame,
         [replacement],
         frame_index=3,
-        timestamp_ms=99.0,
-        face_attempt_budget=0,
+        timestamp_ms=99.0
     )
 
     assert pipeline.states[8].locked_label is None
@@ -733,13 +774,8 @@ def test_one_enrolled_identity_cannot_hard_lock_two_clear_tracks() -> None:
     first = replace(_track(), track_id=7, bbox=(100, 100, 300, 650))
     second = replace(_track(), track_id=8, bbox=(500, 100, 700, 650))
 
-    pipeline.prepare(frame, [first, second], frame_index=1, timestamp_ms=33.0, face_attempt_budget=0)
-    owner = pipeline.states[7]
-    owner.locked_label = "Known"
-    owner.locked_score = 0.9
-    owner.decision_status = "accepted"
-    owner.decision_label = "Known"
-    owner.last_check_sequence = pipeline._sequence
+    pipeline.prepare(frame, [first, second], frame_index=1, timestamp_ms=33.0)
+    _lock_state(pipeline, 7, "Known", timestamp_ms=33.0)
 
     pipeline._matcher = SimpleNamespace(
         match=lambda *_args: MatchResult(

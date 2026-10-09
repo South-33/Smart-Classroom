@@ -244,27 +244,6 @@ class ProcessedModelBatch:
     timeline: dict[str, dict[str, object]] | None = None
 
 
-@dataclass(slots=True)
-class RecognitionWorkScheduler:
-    """Bound and fairly rotate synchronous face work across camera streams."""
-
-    max_face_attempts_per_batch: int
-    next_pipeline_index: int = 0
-
-    def __post_init__(self) -> None:
-        if self.max_face_attempts_per_batch < 1:
-            raise ValueError("max_face_attempts_per_batch must be positive")
-
-    def order(self, pipeline_count: int) -> list[int]:
-        if pipeline_count <= 0:
-            return []
-        start = self.next_pipeline_index % pipeline_count
-        self.next_pipeline_index = (start + 1) % pipeline_count
-        return [(start + offset) % pipeline_count for offset in range(pipeline_count)]
-
-    def reset(self) -> None:
-        self.next_pipeline_index = 0
-
 
 def pop_pending_recognition_batch(
     recognition_pipelines: Sequence[RecognitionPipeline],
@@ -348,7 +327,6 @@ def process_model_batch(
     frame_indices: Sequence[int],
     timestamps_ms: Sequence[float],
     detector_frames: Sequence[np.ndarray] | None = None,
-    recognition_scheduler: RecognitionWorkScheduler | None = None,
     trace_timeline: bool = False,
     inference_enabled: Sequence[bool] | None = None,
 ) -> ProcessedModelBatch:
@@ -403,7 +381,6 @@ def process_model_batch(
                 if detector_frames is None
                 else [detector_frames[index] for index in active]
             ),
-            recognition_scheduler=recognition_scheduler,
             trace_timeline=trace_timeline,
         )
         active_by_index = {source: output for output, source in enumerate(active)}
@@ -501,17 +478,7 @@ def process_model_batch(
     prepared: list[PreparedRecognition | None] = [None] * count
     all_candidates: list[Any] = []
     prepare_started = time.perf_counter()
-    order = (
-        recognition_scheduler.order(count)
-        if recognition_scheduler is not None
-        else list(range(count))
-    )
-    remaining_attempts = (
-        recognition_scheduler.max_face_attempts_per_batch
-        if recognition_scheduler is not None
-        else None
-    )
-    for index in order:
+    for index in range(count):
         pipeline = recognition_pipelines[index]
         prepare_kwargs = {
             "frame_index": int(frame_indices[index]),
@@ -523,16 +490,12 @@ def process_model_batch(
         lost_track_ids = getattr(tracked[index], "tracker_lost_ids", ())
         if lost_track_ids:
             prepare_kwargs["lost_track_ids"] = lost_track_ids
-        if recognition_scheduler is not None:
-            prepare_kwargs["face_attempt_budget"] = remaining_attempts
         item = pipeline.prepare(
             frames[index],
             tracked[index].person_tracks,
             **prepare_kwargs,
         )
         prepared[index] = item
-        if remaining_attempts is not None:
-            remaining_attempts -= item.face_attempts
     completed_prepared = [item for item in prepared if item is not None]
     if len(completed_prepared) != count:
         raise RuntimeError("recognition preparation did not cover every stream")

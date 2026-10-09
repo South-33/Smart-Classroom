@@ -23,7 +23,7 @@ Inside and outside cameras
 
 One engine owns cameras, models and live state. The recorder, dashboard, terminal and telemetry read its published frames or status. They do not open cameras or load another live model.
 
-Target 30 FPS on each camera. Use the newest complete pair and bounded queues. Do not wait to fill a batch. Optional work yields to waiting camera frames. Keep BLAS/OMP at one thread unless Jetson evidence supports a change.
+Target 30 FPS on each camera. Use the newest complete pair and bounded queues. Do not wait to fill a batch. Fresh ancillary work yields to camera inference; work that has made no progress for 0.5 seconds gets one bounded turn so recognition and enrollment cannot starve. Keep BLAS/OMP at one thread unless Jetson evidence supports a change.
 
 ## Cameras and exposure
 
@@ -125,15 +125,15 @@ Enrollment permits its profile capture sweep and uses validated browser MediaPip
 
 ## PAD and identity
 
-- **Current:** MiniFASNetV2 PAD checks selected crops from **unidentified tracks** before AdaFace identity matching. Strong spoof evidence blocks that crop only. Inconclusive results permit matching; unavailable pixels wait for another crop. Threshold, runner-up separation and repeated strong matches confirm identity. Once confirmed, the name stays with its TrackTrack ID until TrackTrack retires that track; there is no periodic locked-track face ID.
-- **Why:** each new identity decision refers to its own source crop. Repeatedly recognizing an already-locked track wastes GPU time needed by unknown people. A new track ID needs its own checks; old identity is never copied solely by spatial proximity.
+- **Current:** MiniFASNetV2 PAD checks selected crops before AdaFace identity matching. Threshold, runner-up separation and repeated strong matches confirm a new identity. Confirmed tracks keep their name through ordinary TrackTrack continuity, then request a source-timed face recheck every six seconds. A strong matching face reinforces the lock; a strong contradictory identity revokes it and returns the track to unknown. A single recheck never relabels a track directly.
+- **Why:** tracker continuity avoids redundant recognition on every frame, while sparse re-verification can still catch an ID switch. Every recheck uses fresh PAD and face evidence; a new tracker ID never inherits identity by spatial proximity.
 - **Measured cost:** [AdaFace batch measurements](../jetson/receipts/adaface-batching-20261007.json) compare one to four faces at 612 MHz. Startup measures the device budget. [Attendance and recognition evidence](../jetson/receipts/attendance-recognition-20261005.json) records historical pixel sampling and its accuracy limits. PAD accuracy still needs labeled truth.
 - **Other attempts:** PAD shadow routes and separate calibration/cache helpers are retired. Fixed time allowances cannot replace measured device costs.
-- **Next:** finish throughput work for fixed-size batched YOLO/pose, CPU tracker matching and per-person face eligibility first. Then size the opportunistic PAD/AdaFace batches and measure time-to-first-identity per unknown track, with no duplicate identity work after confirmation.
+- **Next:** finish throughput work for fixed-size batched YOLO/pose and recognition plumbing without weakening this policy. Measure time-to-first-identity and re-verification latency separately from the core camera cycle.
 
-Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. The AdaFace owner sets the measured four-crop Jetson limit. PAD and live identity can try one item after 0.5 seconds without service if no camera frame is waiting. This can exceed the predicted next deadline; it prevents a timing spike from permanently blocking a crop. Queued camera frames still win.
+Cleared faces get the next identity slot before another PAD sample. Live identity uses at most two ready faces per call; enrollment can use up to four when time permits. The AdaFace owner sets the measured four-crop Jetson limit. Fresh PAD and identity work uses measured slack; after 0.5 seconds without progress, one item may run even when a camera pair is ready. That bounded exception prevents a timing spike from starving recognition indefinitely.
 
-Enrollment uses that same one-item rule when its request has made no progress for 0.5 seconds. In that case it gets one slot before pending live faces, provided no camera frame is waiting. Successful work restarts the delay. Continuous face work must not block an enrollment request forever.
+Enrollment uses the same bounded-progress rule. A request that has made no progress for 0.5 seconds gets one item before pending live faces, then successful work restarts the delay. Continuous face work must not block enrollment forever.
 
 A face identity has one local owner. An enrollment revision clears stale match evidence. This rule does not improve physical tracking. Record candidate scores, margins, PAD scores, crop source frames and decision reasons; a visible face alone does not prove accepted identity.
 
@@ -145,7 +145,7 @@ A face identity has one local owner. An enrollment revision clears stale match e
 - **Other attempts:** earlier runs found missing pose startup costs, a CPU reserve that stayed at its busy-scene value and enrollment blocked by continuous live faces. Startup costs, reserve updates and one-item fairness now address those causes. Short phases can still end before enrollment finishes; preserve that result rather than counting a later completion in the earlier phase.
 - **Next:** measure whether live-face work leaves useful enrollment capacity without losing camera freshness.
 
-After 0.5 seconds without progress, enrollment gets one item before pending live faces when no camera frame is waiting. Each completed item restarts the delay. This can exceed the predicted next deadline; waiting cameras still take priority. The device benchmark must check completed enrollment and camera freshness together.
+After 0.5 seconds without progress, enrollment gets one bounded item before pending live faces even if a camera pair is ready. Each completed item restarts the delay. The device benchmark must check completed enrollment and camera freshness together.
 
 Convex subscriptions use the async Python iterator. Its synchronous iterator can hold the GIL while waiting and stop inference. Local synthetic enrollment does not measure cloud download, claims or subscription transport.
 

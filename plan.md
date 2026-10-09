@@ -113,13 +113,14 @@ before releasing duplicate synthetic media. Preserve real footage.
 - Clocks: **GPU 918 / CPU 1574.4 / memory 3199 MHz**. Online Super firmware
   recovery succeeded on L4T 36.5.2. Keep verified recovery backups, OC3 fallback
   and gradual recovery. Do not raise electrical limits.
-- Each processed pair runs detection, TrackTrack and same-frame pose. Unknown
-  tracks get bounded, fair face harvesting and PAD/AdaFace work. Confirmed names
-  stay on their TrackTrack ID until retirement. Preserve quality thresholds.
+- Each processed pair runs detection, TrackTrack and same-frame pose. Face
+  harvesting is not capped for throughput; deferred PAD/AdaFace service remains
+  fair across streams. Confirmed names are reverified from fresh source evidence
+  every six seconds and revoked on a strong contradictory identity.
 - Accept optimizations only for a useful measured improvement. Do not skip
   required frames or stages, or add gates for marginal speed. Retain decisions
   and reusable comparisons with the owner; remove rejected trial code.
-- Fair admission, bounded face harvesting and exact dense NMS are accepted.
+- Fair face admission, deferred model batching and exact dense NMS are accepted.
   Latest accepted full normal/busy/overload rates: **27.14 / 18.74 / 10.51 FPS
   per camera**. Coverage passed; 30 FPS did not. Receipts hold exact comparisons.
 - Preview: 640x360, 30 FPS, JPEG 72. Recording: 2 FPS background, 15 FPS events,

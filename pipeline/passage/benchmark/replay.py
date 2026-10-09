@@ -63,7 +63,6 @@ from pipeline.production.inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
-    RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
     pop_pending_anti_spoof_batch,
@@ -1723,16 +1722,6 @@ def _arguments() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
-        "--max-face-attempts-per-batch",
-        type=int,
-        default=DEFERRED_ANTI_SPOOF_BATCH_SIZE,
-        help=(
-            "Fresh face-harvest attempt budget across both streams. The default "
-            "matches the live production scheduler; use zero only for an intentional "
-            "unbounded replay comparison."
-        ),
-    )
-    parser.add_argument(
         "--scene-name",
         default="unlabelled",
         help="Human-readable workload label stored in the report (for example easy-empty or hard-entry).",
@@ -2121,11 +2110,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         )
         for index in range(2)
     ]
-    recognition_scheduler = (
-        RecognitionWorkScheduler(args.max_face_attempts_per_batch)
-        if args.max_face_attempts_per_batch > 0
-        else None
-    )
 
     passage_runtime = None
     passage_snapshot: dict[str, Any] = {
@@ -2330,8 +2314,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         nonlocal passage_runtime, passage_snapshot
         nonlocal deferred_recognition_start_index, deferred_anti_spoof_start_index
         tracker.reset()
-        if recognition_scheduler is not None:
-            recognition_scheduler.reset()
         for pipeline_embedder in pipeline_embedders:
             if isinstance(pipeline_embedder, PoseKeypointFaceEmbedder):
                 pipeline_embedder.reset_path_metrics()
@@ -2690,7 +2672,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 batch_frame_indices,
                 batch_timestamps_ms,
                 detector_frames=detector_frames,
-                recognition_scheduler=recognition_scheduler,
                 trace_timeline=pair_log_handle is not None,
             )
             mark_pair("pipeline_end")
