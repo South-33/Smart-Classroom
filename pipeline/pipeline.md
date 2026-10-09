@@ -255,7 +255,7 @@ resize/IPC do not belong in that synchronous submit cost, but recording can
 retain native camera leases. Physical camera delivery stayed near 30 FPS while
 prepared and processed rates collapsed under load. Improve tracking/recognition
 and exposure CPU first; measure lease duration and reader-to-YOLO timing before
-any further ring design. A short [multi-lease ring trial](../jetson/receipts/camera-multilease-20261009.json) raised prepared FPS to about 30 in dense phases, but increased CPU pressure and reduced busy/overload processed FPS, so production keeps one outstanding native-frame lease. The benchmark also injects synthetic scenes after
+any further ring design. The original [multi-lease ring trial](../jetson/receipts/camera-multilease-20261009.json) raised prepared FPS to about 30 in dense phases but hurt busy/overload throughput while Python TrackTrack still dominated CPU, so it was correctly rejected for that runtime. After the accepted native TrackTrack core removed that CPU bottleneck, the same bounded five-slot/three-lease design was re-tested and [accepted](../jetson/receipts/camera-multilease-native-20261009.json): the unchanged full workload completed all requested work with zero recording drops, busy/overload improved from about `22.22/16.11` to `23.85/16.56` FPS per camera, prepared FPS stayed near 30, and mean frame age fell from roughly `50/44` ms to `25/29` ms. Production therefore keeps bounded multi-lease ownership now; do not widen the ring or lease count without new evidence. The benchmark also injects synthetic scenes after
 real capture: its `scene_input` stage is benchmark work, not an independent
 production decoding cost. Never sum concurrent model stage walls as a batch.
 

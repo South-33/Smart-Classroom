@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "recorded_at_local": "2026-10-09",
+  "decision": "Accept bounded concurrent camera-frame leases after native TrackTrack removed the dense CPU bottleneck that caused the earlier multi-lease rejection.",
+  "supersedes_for_current_runtime": "camera-multilease-20261009.json",
+  "historical_note": "The earlier rejection remains valid for the old Python-heavy tracker runtime. Its own next-step condition was to retry only after downstream dense CPU work was materially reduced; native TrackTrack now satisfies that condition.",
+  "implementation": {
+    "ring_slots": 5,
+    "max_active_leases": 3,
+    "writer_rule": "Never write the published slot or any slot protected by an active reader lease; reserve at least one free writer slot.",
+    "camera_reader_sha256": "ee42389fedbbee6dc6980851a52508992b04827dafbf5be73cb56be56c644c4b",
+    "camera_reader_test_sha256": "3b95925a0e60305f60b4219a176264b9640b8a3380375856c8fe6d770fbca4f8"
+  },
+  "verification": {
+    "focused_camera_reader_tests": "10 passed",
+    "full_repository_verify": "PASS after acceptance: all local verification checks passed, including 96 camera tests and 11 production tracking tests",
+    "short_repeat_1": "jetson/benchmark/output/capacity-native-multilease-short-20261009",
+    "short_repeat_2": "jetson/benchmark/output/capacity-native-multilease2-owned2-20261009",
+    "full_candidate": "jetson/benchmark/output/capacity-native-multilease-full-20261009",
+    "full_reference": "jetson/benchmark/output/capacity-native-tracktrack-full-20261009",
+    "scenario_sha256": "c0d5ef826f16c4dd87d5646a9da3895a70e3d57f2693c29053bbbc170307b668",
+    "coverage_complete": true,
+    "missing_work": [],
+    "recording_written_pairs": 1299,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "post_run_health": "PASS with engine, recorder, remote and terminal active; quiet live cameras about 30 FPS."
+  },
+  "full_duration_comparison": {
+    "processed_fps_per_camera": {
+      "normal": {"single_lease": 27.574824933819524, "multi_lease": 29.48227197041918, "delta": 1.907447036599656},
+      "enrollment": {"single_lease": 27.40753947759784, "multi_lease": 29.247964942545664, "delta": 1.840425464947824},
+      "busy": {"single_lease": 22.21759190288638, "multi_lease": 23.846252656744028, "delta": 1.6286607538576483},
+      "overload": {"single_lease": 16.112446299529783, "multi_lease": 16.558446709360965, "delta": 0.44600040983118205},
+      "recovery": {"single_lease": 28.49056543496906, "multi_lease": 29.494374273591568, "delta": 1.0038088386225077}
+    },
+    "prepared_fps_A_mean": {
+      "normal": {"single_lease": 27.85, "multi_lease": 29.93},
+      "enrollment": {"single_lease": 27.83, "multi_lease": 29.98},
+      "busy": {"single_lease": 22.83, "multi_lease": 29.95},
+      "overload": {"single_lease": 16.82, "multi_lease": 29.8},
+      "recovery": {"single_lease": 27.72, "multi_lease": 29.98}
+    },
+    "frame_age_ms_A_mean": {
+      "normal": {"single_lease": 41.97, "multi_lease": 23.62},
+      "enrollment": {"single_lease": 34.8, "multi_lease": 27.69},
+      "busy": {"single_lease": 50.38, "multi_lease": 24.96},
+      "overload": {"single_lease": 43.54, "multi_lease": 29.15},
+      "recovery": {"single_lease": 38.02, "multi_lease": 23.36}
+    },
+    "system_cpu_percent_mean": {
+      "normal": {"single_lease": 44.95, "multi_lease": 45.93},
+      "enrollment": {"single_lease": 45.87, "multi_lease": 46.4},
+      "busy": {"single_lease": 59.92, "multi_lease": 62.2},
+      "overload": {"single_lease": 57.41, "multi_lease": 60.65},
+      "recovery": {"single_lease": 50.88, "multi_lease": 50.07}
+    }
+  },
+  "interpretation": "Native TrackTrack changed the tradeoff. The extra preparation work now fits within available CPU headroom, so allowing up to three protected frame leases keeps prepared camera pairs near 30 FPS, lowers frame age and improves completed useful-work throughput without dropping recordings or failing full coverage.",
+  "remaining_limit": "Loaded 30 FPS is still not met in busy or overload. Multi-lease fixes camera-preparation starvation; it does not remove the remaining model/recognition/full-cycle bottlenecks."
+}

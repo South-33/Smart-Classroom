@@ -106,7 +106,7 @@ def test_camera_child_reconnects_after_layout_change(monkeypatch) -> None:
     initial = np.full((12, 16, 3), 20, dtype=np.uint8)
     recovered = np.full_like(initial, 90)
     stop = Event()
-    seq, slot, stamp, leased = [SimpleNamespace(value=value) for value in (0, -1, 0, -1)]
+    seq, slot, stamp, leased = [SimpleNamespace(value=value) for value in (0, -1, 0, 0)]
     ready, errors, metrics, commands, replies = [Queue() for _ in range(5)]
     regions = []
     real_shared_memory = shared_memory.SharedMemory
@@ -208,3 +208,64 @@ def test_opencv_video_reader_can_write_exact_pixels_into_shared_memory(tmp_path)
         del slots
         region.close()
         region.unlink()
+
+
+def test_reader_can_prepare_newest_frame_while_previous_lease_is_held() -> None:
+    reader = CameraReaderProcess(0, {})
+    reader._slots = np.zeros((camera_reader._FRAME_SLOT_COUNT, 2, 2, 3), dtype=np.uint8)
+
+    def publish(slot: int, sequence: int) -> None:
+        with reader._metadata_lock:
+            reader._slots[slot].fill(sequence)
+            reader._published_slot.value = slot
+            reader._published_seq.value = sequence
+            reader._published_at_ns.value = sequence * 1_000_000_000
+
+    publish(0, 1)
+    first, seq, _ = reader._borrow_latest(0)
+    assert first is not None and seq == 1
+    assert reader._protected_slots_mask.value == 1
+
+    publish(1, 2)
+    second, seq, _ = reader._borrow_latest(1)
+    assert second is not None and seq == 2
+    assert reader._protected_slots_mask.value == 0b11
+    assert np.all(first.frame == 1)
+    assert reader._active_leases == 2
+
+    publish(2, 3)
+    blocked, _, _ = reader._borrow_latest(2)
+    assert blocked is None
+    first.release()
+    third, seq, _ = reader._borrow_latest(2)
+    assert third is not None and seq == 3
+    assert reader._protected_slots_mask.value == 0b110
+    assert np.all(second.frame == 2)
+    second.release()
+    third.release()
+    assert reader._protected_slots_mask.value == 0
+    assert reader._active_leases == 0
+
+
+def test_two_consumers_of_same_camera_slot_keep_it_pinned_until_both_release() -> None:
+    reader = CameraReaderProcess(0, {})
+    reader._slots = np.zeros((camera_reader._FRAME_SLOT_COUNT, 2, 2, 3), dtype=np.uint8)
+    reader._published_slot.value = 2
+    reader._published_seq.value = 1
+    first, _, _ = reader._borrow_latest(0)
+    second, _, _ = reader._borrow_latest(0)
+    assert first is not None and second is not None
+    assert reader._pin_counts == {2: 2}
+    assert reader._protected_slots_mask.value == 1 << 2
+    first.release()
+    assert reader._pin_counts == {2: 1}
+    assert reader._protected_slots_mask.value == 1 << 2
+    second.release()
+    assert reader._pin_counts == {}
+    assert reader._protected_slots_mask.value == 0
+
+
+def test_writer_never_reuses_published_or_pinned_camera_slot() -> None:
+    assert camera_reader._next_write_slot(0, 0b01110) == 4
+    assert camera_reader._next_write_slot(4, 0b00111) == 3
+    assert camera_reader._next_write_slot(0, 0b11110) is None
