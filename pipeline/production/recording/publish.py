@@ -31,6 +31,7 @@ class RecordingPublishItem:
     recording_unavailable_reason: str | None = None
     detector_signal: Mapping[str, Any] | None = None
     tracker_lifecycle: Mapping[str, Any] | None = None
+    exposure: Mapping[str, Any] | None = None
     lease: FrameLease | None = None
     person_tracks: tuple[PersonTrack, ...] = ()
     detection_rows: np.ndarray | None = None
@@ -313,6 +314,8 @@ class RecordingPublisher:
                         metadata["detector_signal"] = dict(item.detector_signal)
                     if item.tracker_lifecycle is not None:
                         metadata["tracker_lifecycle"] = dict(item.tracker_lifecycle)
+                    if item.exposure is not None:
+                        metadata["exposure"] = dict(item.exposure)
                     if item.detection_rows is not None:
                         # Decode was already paid for by tracking. Convert only
                         # requested recordings here, without another GPU copy.

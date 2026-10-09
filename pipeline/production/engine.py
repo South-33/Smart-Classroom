@@ -1234,6 +1234,7 @@ class ProductionEngine:
                     now=time.monotonic(),
                     captured_at=packet.captured_at,
                 )
+                exposure_telemetry = stream.exposure.telemetry()
                 exposure_ms = (time.perf_counter() - exposure_started) * 1000.0
                 stream.stage_metrics.add(
                     "exposure_ms",
@@ -1326,6 +1327,23 @@ class ProductionEngine:
                         ),
                         detector_signal=detector_signal,
                         tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
+                        exposure={
+                            "gain": exposure_telemetry.get(
+                                "adaptive_exposure_exposure"
+                            ),
+                            "shutter": exposure_telemetry.get(
+                                "adaptive_exposure_shutter_exposure"
+                            ),
+                            "firmware_low_light": exposure_telemetry.get(
+                                "adaptive_exposure_firmware_low_light_active"
+                            ),
+                            "metered_luma": exposure_telemetry.get(
+                                "adaptive_exposure_measured_luma"
+                            ),
+                            "clipped_fraction": exposure_telemetry.get(
+                                "adaptive_exposure_scene_clipped_fraction"
+                            ),
+                        },
                         lease=recording_lease,
                     )
                 )

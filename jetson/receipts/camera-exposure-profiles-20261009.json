@@ -8,14 +8,13 @@
   "inside_policy": {
     "normal_meter": "lower useful-room background, with tracked people masked",
     "subject_rule": "face is never a positive exposure target",
-    "face_brake": "only current recognition-owned face geometry can temporarily reduce exposure",
+    "face_brake": "only a current close recognition face whose p90 highlight exceeds the safety ceiling can temporarily reduce exposure",
     "close_face_height_ratio": 0.1,
-    "close_face_p50_target": 90,
     "close_face_p90_ceiling": 190,
     "room_p40_target": 115,
     "meter_interval_seconds": 0.2,
     "post_write_settle_seconds": 0.45,
-    "actuator_order": "shutter to 150, then gain, then emergency shutter to 200"
+    "actuator_order": "room brightening uses shutter to 150, then gain, then emergency shutter to 200; face safety reverses one actuator at a time with fresh evidence between steps"
   },
   "outside_policy": {
     "normal_meter": "clear central background only",
@@ -35,16 +34,17 @@
     "firmware_low_light": "enabled; exits to manual 80/100, then clear-background adaptation resumes"
   },
   "verification": {
-    "tests": "199 passed, 1 skipped across adaptive exposure, edge runtime, production config and recording metadata tests",
-    "full_verify": "PASS for the archive-calibrated outside range and compact recording exposure metadata; the final 30/100 startup refinement was then rechecked by the 199 passed / 1 skipped focused suite and a live Jetson restart",
+    "camera_tests": "180 passed, 1 skipped across adaptive exposure, edge runtime and production config after the final highlight-only face-brake simplification",
+    "recording_metadata_tests": "108 passed, 1 skipped across recording edge/lease and edge-runtime coverage; a later repository-wide verify also passed all recording tests",
+    "full_verify": "PASS for the archive-calibrated outside range and compact recording exposure metadata before the final highlight-only face-brake simplification; that final simplification was then rechecked by the focused camera suite and live Jetson soak",
     "live_health": "PASS with detector/pose/face TensorRT, recorder active, and both cameras about 30 FPS",
-    "live_inside": "no tracks during final soak; stable at shutter 200, gain 100, room luma about 64 and no exposure change or control reversal",
-    "live_outside": "after removing the accidental hard floor, the live clear scene converged monotonically to gain 100 / shutter 30-32, p25 about 238-242, then held without reversal; a saved live sample recorded gain 100 / shutter 30 / p25 237.61 / clipped fraction 0.674; after setting startup to 30/100, a restart came up at p25 241.76 / gain 100 / shutter 27 after only three small corrections instead of a fully clipped white state",
+    "live_inside": "final 30-second soak: stable at shutter 200, gain 100, room p40 about 50.9..51.1, zero exposure changes and zero direction reversals",
+    "live_outside": "after removing the accidental hard floor, the live clear scene converged monotonically to gain 100 / shutter about 30, then held; final 30-second soak stayed at shutter 29 / gain 100 with p25 about 241.1..241.9, zero exposure changes and zero direction reversals; a saved live sample recorded gain 100 / shutter 30 / p25 237.61 / clipped fraction 0.674; after setting startup to 30/100, a restart came up at p25 241.76 / gain 100 / shutter 27 after only three small corrections instead of a fully clipped white state",
     "archive_calibration": "633 decoded retained outside samples across all local hours; 204 daylight empty scenes had p25 median 231.48 and interquartile range 227.19..235.16, supporting the existing target 233",
     "person_validation": "95 daylight person samples had person-box median-luma median 146.16 and median clipped fraction 0.07; subjects are generally usable around the retained target range",
     "recording_exposure_metadata": "verified in a live new recording sample: gain, shutter, firmware_low_light, metered_luma and clipped_fraction persist per camera/sample",
     "subject_hold_branch": "verified by behavior tests; while Camera B has a tracked person the manual exposure loop is frozen, then held for two clear seconds"
   },
   "recovery_note": "An intermediate config-only trial was rejected because the deployed config validator was older than the local matching code. The pre-trial config backup was restored immediately and health returned PASS before the matched code/config set was deployed.",
-  "decision": "Keep the two-profile design. Camera A is room-first with a temporary close-face brake. Camera B targets background p25 233 only on clear scenes, freezes exposure around tracked people, and retains the original lower gain/shutter range so bright daylight can actually reach the target. Do not add subject HDR logic or a separate recording exposure mode."
+  "decision": "Keep the two-profile design. Camera A is room-first; a close face is only a p90 anti-washout safety brake, not a second brightness target, so room detail remains available to YOLO/pose/tracking. Camera B targets background p25 233 only on clear scenes, freezes exposure around tracked people, and retains the original lower gain/shutter range so bright daylight can actually reach the target. Do not add subject HDR logic or a separate recording exposure mode."
 }

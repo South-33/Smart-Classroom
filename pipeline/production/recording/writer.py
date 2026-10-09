@@ -1014,6 +1014,22 @@ class DualPreviewRecorder:
                     if isinstance(value, int)
                 ],
             }
+        exposure = metadata.get("exposure")
+        if isinstance(exposure, Mapping):
+            compact_exposure: dict[str, Any] = {}
+            for key in ("gain", "shutter"):
+                value = exposure.get(key)
+                if isinstance(value, (int, float)):
+                    compact_exposure[key] = int(value)
+            low_light = exposure.get("firmware_low_light")
+            if isinstance(low_light, bool):
+                compact_exposure["firmware_low_light"] = low_light
+            for key in ("metered_luma", "clipped_fraction"):
+                value = exposure.get(key)
+                if isinstance(value, (int, float)):
+                    compact_exposure[key] = round(float(value), 4)
+            if compact_exposure:
+                payload["exposure"] = compact_exposure
         detections = metadata.get("detections")
         if isinstance(detections, list):
             # Native pixels; rows are [x1, y1, x2, y2, confidence, class_id].

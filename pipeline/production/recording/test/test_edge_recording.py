@@ -76,6 +76,14 @@ def _recording_frame(
                 "active_track_ids": [99],
                 "lost_track_ids": [41],
             },
+            "exposure": {
+                "gain": 300,
+                "shutter": 80,
+                "firmware_low_light": False,
+                "metered_luma": 226.81234,
+                "clipped_fraction": 0.53726,
+                "ignored_internal_field": "not persisted",
+            },
             "detections": [[1, 2, 3, 4, .9, 0]],
         },
     )
@@ -124,6 +132,13 @@ def test_recorder_persists_frame_identity_and_availability_metadata(tmp_path, mo
         "tracker_lifecycle": {
             "active_track_ids": [99],
             "lost_track_ids": [41],
+        },
+        "exposure": {
+            "gain": 300,
+            "shutter": 80,
+            "firmware_low_light": False,
+            "metered_luma": 226.8123,
+            "clipped_fraction": 0.5373,
         },
         "detections": [[1, 2, 3, 4, .9, 0]],
     }
