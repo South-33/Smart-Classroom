@@ -1,0 +1,47 @@
+{
+  "date": "2026-10-09",
+  "scope": "Inside/outside adaptive exposure policy and live Jetson stability",
+  "physical_scene": {
+    "inside": "Camera A sees a darker occupied room toward bright exterior windows/door light. Blown windows are acceptable. The lower occupied room owns normal exposure; a current close recognition face may only pull exposure down when it is too bright.",
+    "outside": "Camera B looks toward a much brighter exterior. A person is commonly darker than the sunlit background and may show bright edge flare. The background may clip. Subjects must not steer exposure in either direction."
+  },
+  "inside_policy": {
+    "normal_meter": "lower useful-room background, with tracked people masked",
+    "subject_rule": "face is never a positive exposure target",
+    "face_brake": "only current recognition-owned face geometry can temporarily reduce exposure",
+    "close_face_height_ratio": 0.1,
+    "close_face_p50_target": 90,
+    "close_face_p90_ceiling": 190,
+    "room_p40_target": 115,
+    "meter_interval_seconds": 0.2,
+    "post_write_settle_seconds": 0.45,
+    "actuator_order": "shutter to 150, then gain, then emergency shutter to 200"
+  },
+  "outside_policy": {
+    "normal_meter": "clear central background only",
+    "tracked_person_behavior": "freeze manual exposure immediately",
+    "post_person_hold_seconds": 2.0,
+    "startup_shutter_gain": [80, 300],
+    "gain_range": [100, 16000],
+    "shutter_range": [5, 180],
+    "shutter_before_more_gain": 120,
+    "background_p25_target": 233,
+    "meter_interval_seconds": 1.5,
+    "post_write_settle_seconds": 1.0,
+    "direction_hold_seconds": 3.0,
+    "brighten_filter_speed": 0.4,
+    "darken_filter_speed": 0.05,
+    "background_clipping": "ignored",
+    "firmware_low_light": "enabled; exits to manual 80/300, then clear-background adaptation resumes"
+  },
+  "verification": {
+    "tests": "179 passed, 1 skipped across adaptive exposure, edge runtime and production config tests",
+    "full_verify": "PASS; all local repository verification checks completed successfully",
+    "live_health": "PASS with detector/pose/face TensorRT, recorder active, and both cameras about 30 FPS",
+    "live_inside": "no tracks during soak; stable at shutter 200, gain 100, room luma about 64 and no control reversals",
+    "live_outside": "no tracks during soak; shutter stayed 80 while gain moved monotonically 286 to 268 over about 30 seconds; processed rate stayed 30.0 to 30.5 FPS; no reversal observed",
+    "subject_hold_branch": "verified by behavior tests; no person entered Camera B during the final live sample"
+  },
+  "recovery_note": "An intermediate config-only trial was rejected because the deployed config validator was older than the local matching code. The pre-trial config backup was restored immediately and health returned PASS before the matched code/config set was deployed.",
+  "decision": "Keep the two-profile design. Camera A is room-first with a temporary close-face brake. Camera B is clear-background-only and freezes exposure around tracked people. Do not add subject HDR logic or a separate recording exposure mode."
+}

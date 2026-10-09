@@ -88,7 +88,9 @@ class AdaptiveExposureController:
     ) -> None:
         self.camera_index = int(camera_index)
         self.config = profile.adaptive_exposure
-        self._inside_policy = str(profile.role).strip().lower() == "inside_cam"
+        role = str(profile.role).strip().lower()
+        self._inside_policy = role == "inside_cam"
+        self._outside_policy = role == "outside_cam"
         self._enabled = bool(self.config.enabled)
         self._clock = clock
         self._setter = setter or _set_uvc_control
@@ -263,6 +265,27 @@ class AdaptiveExposureController:
                 self._telemetry.source = "stale_frame"
                 self._telemetry.stale_frames = self._stale_frames
             return
+
+        # Camera B looks into a much brighter exterior. A tracked person can
+        # become a backlit silhouette with bright edge flare; using any frame
+        # containing that person to steer exposure makes the controller chase
+        # the subject/sun interaction instead of the slowly changing ambient
+        # light. Freeze manual metering while any person is tracked, then keep
+        # a short grace period after the last sighting so one dropped tracker
+        # frame cannot reopen the loop. Day/night adaptation resumes from a
+        # clear background frame. Firmware low-light, once active, remains the
+        # camera's own night behavior and is intentionally not toggled here.
+        if self._outside_policy and self.config.metering_mode == "scene":
+            if snapshots:
+                self._last_subject_at = current_time
+            if current_time - self._last_subject_at < self.config.subject_hold_seconds:
+                self._last_source = "subject_hold"
+                self._prev_luma_source = "subject_hold"
+                with self._lock:
+                    self._telemetry.source = "subject_hold"
+                    self._telemetry.decision = "outside_subject_hold"
+                    self._telemetry.control_direction = "hold"
+                return
 
         previous_source = self._last_source
         if self.config.metering_mode == "scene":
@@ -1129,7 +1152,12 @@ class AdaptiveExposureController:
             )
             recovered_with_subject = firmware_has_headroom and not subject_underexposed
             if dwell_elapsed and (recovered_with_subject or recovered_without_subject):
-                return self._leave_firmware_low_light_commands(), self._max_exposure
+                restored_exposure = (
+                    self._min_exposure
+                    if self._outside_policy and self.config.metering_mode == "scene"
+                    else self._max_exposure
+                )
+                return self._leave_firmware_low_light_commands(), restored_exposure
             return (), self._exposure
 
         dark_scene = scene_luma <= self.config.firmware_low_light_enable_scene_luma
@@ -1186,9 +1214,14 @@ class AdaptiveExposureController:
             commands.append(
                 (self._shutter_control_name, self._target_shutter_exposure)
             )
+        restored_exposure = (
+            int(self.config.initial_exposure)
+            if self._outside_policy and self.config.metering_mode == "scene"
+            else self._max_exposure
+        )
         commands.extend(
             [
-                (self.config.control_name, self._max_exposure),
+                (self.config.control_name, restored_exposure),
                 (
                     self.config.firmware_low_light_backlight_control,
                     self.config.firmware_low_light_normal_backlight_value,
@@ -1298,10 +1331,7 @@ class AdaptiveExposureController:
         if hard_subject_clip or subject_transition:
             effective_filter_speed = 1.0
         elif error < 0:
-            effective_filter_speed = max(
-                self.config.filter_speed,
-                self.config.darken_filter_speed,
-            )
+            effective_filter_speed = self.config.darken_filter_speed
         else:
             effective_filter_speed = self.config.filter_speed
         filtered = self._exposure + effective_filter_speed * (raw_target - self._exposure)

@@ -21,7 +21,7 @@ from pipeline.production.engine import (
     ProductionEngine,
     _camera_role,
     _engine_manifest_evidence,
-    _refresh_pose_metering_faces,
+    _refresh_exposure_metering_faces,
     _sync_exposure_if_capture_changed,
     _update_bottom_contact,
 )
@@ -97,43 +97,41 @@ def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> 
     assert stream.last_bottom_contact_at_ns == 8_125_000_000
 
 
-@pytest.mark.parametrize("current_bbox", [None, (70, 35, 130, 105)])
-def test_inside_exposure_uses_current_face_or_solves_current_pose(monkeypatch, current_bbox) -> None:
+@pytest.mark.parametrize(
+    ("current_bbox", "face_age_frames", "expected"),
+    [
+        ((70, 35, 130, 105), 4, (70, 35, 130, 105)),
+        (None, 0, (20, 20, 40, 40)),
+        (None, 4, None),
+    ],
+)
+def test_inside_exposure_uses_only_current_recognition_face(
+    monkeypatch,
+    current_bbox,
+    face_age_frames,
+    expected,
+) -> None:
     frame = np.zeros((200, 300, 3), dtype=np.uint8)
     snapshot = SimpleNamespace(
         bbox=(40, 20, 180, 190),
         pose_keypoints=((80.0, 60.0, 0.9),),
         pose_direction="FRONT",
         metering_face_bbox=(20, 20, 40, 40),
+        face_bbox=(20, 20, 40, 40),
+        face_age_frames=face_age_frames,
         current_pose_face_bbox=current_bbox,
     )
     stream = SimpleNamespace(
         profile=SimpleNamespace(role="inside_cam"),
-        recognition_face_embedder=SimpleNamespace(
-            calibration=SimpleNamespace(for_stream=lambda _index: object()),
-            face_config=object(),
-            stream_index=0,
-        ),
-    )
-    calls = []
-
-    def geometry(*_args, **_kwargs):
-        calls.append(True)
-        return SimpleNamespace(bbox=(70, 35, 130, 105)), None
-
-    monkeypatch.setattr(
-        "pipeline.production.engine.pose_face_geometry",
-        geometry,
     )
     monkeypatch.setattr(
         "pipeline.production.engine.replace",
         lambda item, **changes: SimpleNamespace(**(vars(item) | changes)),
     )
 
-    refreshed = _refresh_pose_metering_faces(stream, frame, [snapshot])
+    refreshed = _refresh_exposure_metering_faces(stream, frame, [snapshot])
 
-    assert refreshed[0].metering_face_bbox == (70, 35, 130, 105)
-    assert len(calls) == (1 if current_bbox is None else 0)
+    assert refreshed[0].metering_face_bbox == expected
 
 
 def test_exposure_resyncs_once_per_capture_state() -> None:

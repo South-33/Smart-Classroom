@@ -59,7 +59,6 @@ from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureContro
 from pipeline.production.cameras.camera_reader_process import CameraReaderProcess
 from pipeline.production.config import AppConfig
 from pipeline.production.recognition.identity import EnrollmentRegistry
-from pipeline.production.recognition.pose_face_crop import pose_face_geometry
 from pipeline.production.jetson_performance import JetsonPerformanceLease
 from pipeline.production.config import (
     DEFAULT_FACE_PATH_MODE,
@@ -163,31 +162,23 @@ def _update_bottom_contact(stream: StreamRuntime, packet: FramePacket, tracked_r
         stream.last_bottom_contact_at_ns = int(packet.captured_at * 1_000_000_000)
 
 
-def _refresh_pose_metering_faces(
+def _refresh_exposure_metering_faces(
     stream: StreamRuntime,
     frame: Any,
     snapshots: list[RecognitionSnapshot],
 ) -> list[RecognitionSnapshot]:
-    """Give Camera A a current pose-derived face ROI for exposure only."""
+    """Give Camera A only current recognition-owned face ROIs for exposure.
+
+    The room owns normal indoor exposure.  A face is allowed to pull exposure
+    down only while the recognition path is actively working with a current
+    usable face opportunity.  Do not solve an extra exposure-only face, and do
+    not keep a projected/stale face alive after recognition work is finished.
+    """
     if str(getattr(stream.profile, "role", "")).strip().lower() != "inside_cam":
         return snapshots
-    embedder = stream.recognition_face_embedder
-    calibration = getattr(embedder, "calibration", None)
-    face_config = getattr(embedder, "face_config", None)
-    if calibration is None or face_config is None:
-        return snapshots
-    for_stream = getattr(calibration, "for_stream", None)
-    if callable(for_stream):
-        calibration = for_stream(getattr(embedder, "stream_index", None))
 
     refreshed: list[RecognitionSnapshot] = []
     for snapshot in snapshots:
-        if (
-            snapshot.pose_keypoints is None
-            or str(snapshot.pose_direction or "").upper() == "AWAY"
-        ):
-            refreshed.append(snapshot)
-            continue
         current_pose_face_bbox = getattr(snapshot, "current_pose_face_bbox", None)
         if current_pose_face_bbox is not None:
             refreshed.append(
@@ -199,19 +190,19 @@ def _refresh_pose_metering_faces(
                 )
             )
             continue
-        geometry, _rejection = pose_face_geometry(
-            snapshot,
-            frame.shape,
-            face_config,
-            calibration,
+        current_face_bbox = (
+            getattr(snapshot, "face_bbox", None)
+            if getattr(snapshot, "face_age_frames", None) == 0
+            else None
         )
-        if geometry is None:
-            refreshed.append(snapshot)
-            continue
         refreshed.append(
             replace(
                 snapshot,
-                metering_face_bbox=tuple(int(value) for value in geometry.bbox),
+                metering_face_bbox=(
+                    None
+                    if current_face_bbox is None
+                    else tuple(int(value) for value in current_face_bbox)
+                ),
             )
         )
     return refreshed
@@ -1231,7 +1222,7 @@ class ProductionEngine:
                     )
                 if item.match_ms > 0.0:
                     stream.stage_metrics.add("matching_ms", item.match_ms)
-                snapshots = _refresh_pose_metering_faces(
+                snapshots = _refresh_exposure_metering_faces(
                     stream,
                     packet.frame,
                     snapshots,

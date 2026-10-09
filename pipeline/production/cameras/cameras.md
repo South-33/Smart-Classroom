@@ -118,9 +118,24 @@ Dense tracked-body exclusion now marks the exact sample-grid rectangles directly
 
 ### Inside ELP
 
+**Physical scene model.** Camera A looks across the darker indoor room toward a
+bright exterior. The useful occupied area is mostly in the lower part of the
+frame; windows and outdoor light can be completely white without being a
+problem. Normal exposure therefore belongs to the darker occupied-room
+background, not the windows and not a person's clothing. A person near the
+door can receive much stronger sunlight than the room. Only while the
+recognition path has a current, large, usable frontal face may that face pull
+exposure down temporarily. After that recognition opportunity is gone or the
+identity is settled, the room target owns exposure again.
+
 The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. Current tracked person boxes are removed from that room histogram, so a close body or dark clothing cannot make the controller think the room itself became dark. A tracked close face is only an upper exposure bound for recognition: it may darken the camera, but it can never request more light than the room baseline. Person brightness and pose/body brightness are not exposure targets.
 
-Recognition face re-checks stay sparse after identity locks, but exposure no longer waits for them. On Camera A, current pose eyes+nose refresh the metering face geometry immediately before exposure runs. When recognition already solved a usable pose face for that same frame, exposure reuses its bbox instead of solving the same geometry again. Tracks without a current recognition face still use the exposure-side pose solve, and the runtime-projected `metering_face_bbox` remains the fallback between usable pose faces. None of this geometry carries identity authority; it is only an ROI for the close-face exposure ceiling.
+Recognition face re-checks stay sparse after identity locks. Exposure reuses a
+face only when recognition has a current usable face opportunity on that frame
+(or a face crop produced on that frame). It does not solve a second
+exposure-only face and does not keep projected/stale face geometry after the
+recognition opportunity is gone. None of this geometry carries identity
+authority; it is only a temporary ROI for the close-face exposure ceiling.
 
 The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Current tracked bodies plus a small box margin are masked before the histogram is built. If fewer than 20% of the original room samples remain, the controller holds its current exposure instead of estimating from a tiny background sliver. Saturated samples are then omitted while at least 20% of the original room samples remain as real midtones; otherwise the unmasked samples are used so genuine whole-room overexposure can still recover.
 
@@ -154,7 +169,24 @@ Earlier exposure pumping came from foreground contamination: a close dark body c
 
 ### Outside B0497
 
-The outside camera meters the central background and excludes tracked people with a small margin. A dark silhouette should not cause the camera to brighten the sky and wash out the scene.
+**Physical scene model.** Camera B looks outward toward the much brighter
+exterior. A walking person is commonly darker than the sunlit background. The
+door may be open to the exterior or closed behind bars, but the same rule
+applies: sky, doorway and other background highlights may clip completely.
+Preserving a generously exposed backlit person is more useful than protecting
+those highlights. The controller therefore stays background-only: tracked
+people freeze the exposure loop completely, followed by a short two-second hold
+after the last tracked person leaves. Only clear-background frames are allowed
+to retune the camera. The `80 / 300` setting is a known-good startup reference,
+not a permanent floor. Empty-background evidence may slowly move the camera
+brighter or darker as outdoor light changes over minutes or hours; a person can
+never cause that movement. Because people move, shutter gets a small motion-safe
+preference before extra gain, but long shutter is still avoided to protect face
+detail.
+
+The outside camera meters the central background only when no person is tracked.
+While a person is present, exposure is frozen. A dark silhouette, glowing edge
+or sun flare therefore cannot steer the camera in either direction.
 
 Current policy:
 
@@ -162,17 +194,48 @@ Current policy:
 | --- | ---: |
 | Startup shutter / gain | `80 / 300` |
 | Gain range | `100..16000` |
+| Shutter range | `5..180` (0.5..18 ms) |
 | Normal shutter target | `80` or 8 ms |
+| Shutter-before-more-gain bound | `120` or 12 ms |
 | Manual shutter ceiling | `180` or 18 ms |
 | Background p25 target | `233` |
-| Post-write settle | `0.2 s` |
-| Background clipping brake | starts at `68%` |
+| Meter interval | `1.5 s` |
+| Hold after last tracked person | `2.0 s` |
+| Post-write settle | `1.0 s` |
+| Direction hold | `3.0 s` |
+| Brighten / darken damping | `0.40 / 0.20` |
+| Background clipping | ignored |
 
 At 8 ms, the measured gain response for gain `100, 130, 170, 220, 260, 300` produced background p25 luma `119, 143, 172, 196, 213, 224`. That is why gain `300` is a useful daylight starting point.
 
-The controller spends gain before extending shutter past 8 ms. If gain reaches `16000` and shutter reaches `180` while the scene is still severely dark, the camera can enter its firmware low-light auto mode. It returns to manual mode after ambient p25 recovers to `170`.
+When any person is tracked, Camera B makes no manual exposure correction at all;
+the subject is not merely masked from the histogram. This prevents a glowing
+backlit outline, flare or partial mask from steering the loop. After two clear
+seconds, slow ambient metering resumes. The controller may extend shutter from
+8 ms to 12 ms before requesting more
+gain. That small range reduces unnecessary gain noise without accepting the
+motion smear of a long exposure. Above 12 ms, gain is preferred; the 18 ms
+range remains an emergency step after gain is exhausted. Brightening uses a
+moderate `0.40` response while ordinary darkening uses `0.20`. Because only
+clear-background frames can steer Camera B, this still favors useful brightness
+without taking many minutes to recover after a cloud-to-sun change.
+If gain reaches
+`16000` and shutter reaches `180` while the scene is still severely dark, the
+camera can enter its firmware low-light auto mode. It returns to manual mode
+after ambient p25 recovers to `170`. Camera B then restores the known-good
+daylight floor directly (`80 / 300`) instead of leaving low-light at maximum
+gain and slowly walking down from a noisy overexposed state.
 
-The `233` target and 18 ms ceiling belong to **manual adaptive control**. Firmware low-light auto uses its own metering and shutter, so it can remain below our target at dawn or dusk and can exceed the manual shutter ceiling. The existing health log now preserves luma, applied manual controls, limits, and firmware gain/shutter readbacks; use those together with fresh-frame rate before changing limits. A dark frame alone cannot distinguish an exhausted manual limit from firmware metering. The Oct 3 inspection confirmed healthy daylight feedback and dark retained dawn/dusk footage, but old logs lacked exposure fields, so the historical actuator state could not be recovered.
+The `233` target and 18 ms ceiling belong to **manual adaptive control**. Bright
+background clipping is not a reason to darken this camera. Firmware low-light
+auto uses its own metering and shutter, so it can remain below our target at
+dawn or dusk and can exceed the manual shutter ceiling. The existing health log
+preserves luma, applied manual controls, limits, and firmware gain/shutter
+readbacks; use those together with fresh-frame rate before changing limits. A
+dark frame alone cannot distinguish an exhausted manual limit from firmware
+metering. The Oct 3 inspection confirmed healthy daylight feedback and dark
+retained dawn/dusk footage, but old logs lacked exposure fields, so the
+historical actuator state could not be recovered.
 
 The B0497 can continue reporting about 30 fresh FPS at long exposure values because the camera firmware clamps or changes behavior. That does not make those values safe for face recognition.
 
@@ -203,6 +266,10 @@ Thirty FPS cadence and motion-safe exposure are different constraints. A camera 
 - On Aug 31, a manual gain-0 shutter sweep under the live room lighting was monotonic and repeatable in both directions. The visible pumping was therefore controller feedback/ROI instability rather than random ELP UVC behavior.
 
 These measurements explain the policy. They are not a second copy of the policy itself. `pipeline/production/config.json` remains authoritative.
+
+The [October 9 exposure-profile receipt](../../../jetson/receipts/camera-exposure-profiles-20261009.json)
+records the real room/outdoor geometry, final two-profile policy, focused tests
+and the live Jetson stability soak.
 
 ## Calibration and diagnostics
 

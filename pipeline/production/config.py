@@ -622,7 +622,7 @@ def _validate_exposure(config: AdaptiveExposureConfig) -> None:
         raise ValueError("adaptive exposure bounds are invalid")
     if not config.min_exposure <= config.initial_exposure <= config.max_exposure:
         raise ValueError("adaptive initial exposure is outside its bounds")
-    if not 0 < config.filter_speed <= config.darken_filter_speed <= 1:
+    if not 0 < config.filter_speed <= 1 or not 0 < config.darken_filter_speed <= 1:
         raise ValueError("adaptive filter speeds are invalid")
     if not 0 < config.min_step_ratio <= 1 <= config.max_step_ratio:
         raise ValueError("adaptive step ratios must straddle 1")

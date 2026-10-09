@@ -305,6 +305,200 @@ def test_scene_metering_excludes_tracked_person_pixels() -> None:
     assert writes == []
 
 
+def test_outside_production_profile_freezes_exposure_while_person_is_present() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["outside"]
+    profile.uvc_controls.update(
+        {"gain": 1000, "exposure_time_absolute": 120}
+    )
+    writes: list[tuple[int, str, int]] = []
+    frame = np.full((200, 300, 3), 245, dtype=np.uint8)
+    frame[20:190, 70:230] = 10
+    snapshot = SimpleNamespace(
+        bbox=(70, 20, 230, 190),
+        face_bbox=(120, 30, 180, 90),
+        face_age_frames=0,
+    )
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "subject_hold"
+    assert telemetry["adaptive_exposure_decision"] == "outside_subject_hold"
+    # Camera B does not meter at all while a person is present. The current
+    # empty-scene baseline stays frozen regardless of silhouette/glow/background.
+    assert writes == []
+
+
+def test_outside_production_profile_waits_after_person_leaves_before_metering() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["outside"]
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+    person = SimpleNamespace(bbox=(20, 10, 140, 115))
+
+    first = controller.observe(
+        np.full((120, 160, 3), 120, dtype=np.uint8), [person], now=1.0
+    )
+    grace = controller.observe(
+        np.full((120, 160, 3), 120, dtype=np.uint8), [], now=2.5
+    )
+    resumed = controller.observe(
+        np.full((120, 160, 3), 120, dtype=np.uint8), [], now=3.1
+    )
+    _wait_for_write(writes)
+    controller.close()
+
+    assert first["adaptive_exposure_source"] == "subject_hold"
+    assert grace["adaptive_exposure_source"] == "subject_hold"
+    assert resumed["adaptive_exposure_source"] == "scene"
+    assert writes and writes[0][1] == "exposure_time_absolute"
+
+
+def test_outside_production_profile_spends_small_shutter_range_before_more_gain() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["outside"]
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    controller.observe(np.full((120, 160, 3), 120, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes
+    assert writes[0][1] == "exposure_time_absolute"
+    assert 80 < writes[0][2] <= 120
+
+
+def test_outside_production_low_light_exits_to_daylight_floor() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["outside"]
+    profile.uvc_controls.update(
+        {
+            "gain": 16_000,
+            "exposure_time_absolute": 180,
+            "auto_exposure": 0,
+            "backlight_compensation": 1,
+        }
+    )
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    controller.observe(np.full((120, 160, 3), 220, dtype=np.uint8), [], now=10.0)
+    _wait_for_write(writes, 4)
+    controller.close()
+
+    assert writes == [
+        (0, "auto_exposure", 1),
+        (0, "exposure_time_absolute", 80),
+        (0, "gain", 300),
+        (0, "backlight_compensation", 0),
+    ]
+
+
+def test_outside_production_enters_low_light_only_from_clear_background() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["outside"]
+    profile.uvc_controls.update(
+        {
+            "gain": 16_000,
+            "exposure_time_absolute": 180,
+            "auto_exposure": 1,
+            "backlight_compensation": 0,
+        }
+    )
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+    dark = np.full((120, 160, 3), 20, dtype=np.uint8)
+    person = SimpleNamespace(bbox=(20, 10, 140, 115))
+
+    held = controller.observe(dark, [person], now=1.0)
+    first_clear = controller.observe(dark, [], now=3.1)
+    controller.observe(dark, [], now=4.7)
+    _wait_for_write(writes, 2)
+    controller.close()
+
+    assert held["adaptive_exposure_source"] == "subject_hold"
+    assert first_clear["adaptive_exposure_source"] == "scene"
+    assert writes == [
+        (0, "backlight_compensation", 1),
+        (0, "auto_exposure", 0),
+    ]
+
+
+def test_outside_production_profile_can_slowly_relearn_bright_empty_background() -> None:
+    from pathlib import Path
+
+    from pipeline.production.config import load_production_config
+
+    profile = load_production_config(
+        Path("pipeline/production/config.json")
+    ).app.camera.profiles["outside"]
+    profile.uvc_controls.update(
+        {"gain": 1000, "exposure_time_absolute": 120}
+    )
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    controller.observe(np.full((120, 160, 3), 255, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes
+    assert writes[0][1] == "gain"
+    assert 300 <= writes[0][2] < 1000
+
+
 def test_subject_evidence_preempts_recent_scene_metering() -> None:
     clock = [1.0]
     writes: list[tuple[int, str, int]] = []
@@ -1164,6 +1358,7 @@ def test_fast_profile_corrects_scene_overexposure_in_one_command() -> None:
         _profile(
             scene_target_luma=110,
             filter_speed=1.0,
+            darken_filter_speed=1.0,
             min_step_ratio=0.05,
             max_step_ratio=20.0,
         ),
@@ -1573,6 +1768,37 @@ def test_shutter_correction_uses_the_configured_response_filter() -> None:
     # The raw correction is capped at 1.22 (20 -> 25 after ceiling). Applying
     # the configured 0.4 response filter makes the physical step 20 -> 22.
     assert writes == [(0, "exposure_time_absolute", 22)]
+
+
+def test_scene_darkening_can_be_slower_than_brightening() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=100,
+        min_exposure=1,
+        max_exposure=1000,
+        shutter_control_name=None,
+        scene_target_luma=100,
+        filter_speed=0.25,
+        darken_filter_speed=0.08,
+        min_step_ratio=0.50,
+        max_step_ratio=2.00,
+        min_change_ratio=0.0,
+        post_write_settle_seconds=0.0,
+    )
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    controller.observe(np.full((120, 160, 3), 200, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    # Raw target ratio is 0.5. With 0.08 darkening damping the gain only
+    # moves 100 -> 96, rather than applying the 0.25 brighten damping (88).
+    assert writes == [(0, "gain", 96)]
 
 
 def test_settle_window_uses_frame_capture_time_not_delayed_observation_time() -> None:
