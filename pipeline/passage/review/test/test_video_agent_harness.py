@@ -2087,58 +2087,6 @@ def test_batch_first_look_exposes_low_texture_quality_flags(tmp_path: Path) -> N
     assert compact["entries"][0]["quality_flags"] == ["possible_low_texture_occlusion:inside"]
 
 
-def test_batch_first_look_respects_source_byte_budget(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-    sessions = []
-    for index in range(3):
-        session = root / f"20260922_1{index}0000_budget{index}"
-        session.mkdir()
-        _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
-        _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
-        (session / "manifest.json").write_text(json.dumps({
-            "duration_seconds": 2.0,
-            "review_summary": {
-                "has_people": True,
-                "peak_people": 1,
-                "passage_events": [{
-                    "event_id": f"budget-event-{index}",
-                    "at_seconds": 0.8,
-                    "confidence": 0.99 - index * 0.01,
-                    "direction": "entry",
-                    "status": "confirmed",
-                }],
-            },
-        }), encoding="utf-8")
-        sessions.append(session)
-    one_session_bytes = sum(
-        path.stat().st_size
-        for path in (sessions[0] / "camera_a.mp4", sessions[0] / "camera_b.mp4")
-    )
-
-    result = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="budget-test",
-        claim_owner="budget-agent",
-        count=3,
-        review_root=review_root,
-        batch_root=batch_root,
-        frame_budget=8,
-        max_source_bytes=one_session_bytes + 1,
-    )
-
-    assert result["rendered_count"] == 1
-    assert result["planned_count"] == 1
-    assert result["planned_source_bytes"] <= one_session_bytes + 1
-    assert result["skipped_source_budget_count"] >= 2
-    assert result["source_budget_unfilled_slots"] == 2
-    assert result["source_budget_underfilled"] is True
-    assert len(list((review_root / ".claims").glob("*/claim.json"))) == 1
-
-
 def test_batch_first_look_doubles_budget_for_started_cleanup(tmp_path: Path) -> None:
     root = tmp_path / "recordings"
     review_root = tmp_path / "reviews"
@@ -2196,42 +2144,6 @@ def test_batch_first_look_doubles_budget_for_started_cleanup(tmp_path: Path) -> 
     assert result["effective_max_source_bytes"] == (one_session_bytes + 1) * 2
     assert result["rendered_count"] == 2
     assert result["source_budget_unfilled_slots"] == 0
-
-
-def test_batch_first_look_raises_default_budget_for_candidate_blind(tmp_path: Path) -> None:
-    root = tmp_path / "recordings"
-    review_root = tmp_path / "reviews"
-    batch_root = tmp_path / "batches"
-    root.mkdir()
-    session = root / "20260922_120000_blind_budget"
-    session.mkdir()
-    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
-    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
-    (session / "manifest.json").write_text(json.dumps({
-        "duration_seconds": 2.0,
-        "review_summary": {
-            "has_people": True,
-            "peak_people": 1,
-            "first_person_at_seconds": 0.2,
-            "last_person_at_seconds": 1.8,
-            "passage_events": [],
-        },
-    }), encoding="utf-8")
-
-    result = batch_first_look(
-        root,
-        date="2026-09-22",
-        batch_id="blind-default-budget-test",
-        claim_owner="blind-budget-agent",
-        count=1,
-        review_root=review_root,
-        batch_root=batch_root,
-        frame_budget=8,
-    )
-
-    assert result["selection_integrity"] == "candidate_blind_navigation"
-    assert result["max_source_bytes"] == 96 * 1024 * 1024
-    assert result["effective_max_source_bytes"] == 384 * 1024 * 1024
 
 
 def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path: Path) -> None:
@@ -2305,6 +2217,7 @@ def test_batch_first_look_defers_oversized_leader_to_fill_smaller_work(tmp_path:
     )
 
     assert result["rendered_count"] == 2
+    assert result["planned_source_bytes"] <= budget
     assert result["oversized_singleton"] is False
     assert result["oversized_source_candidate_count"] >= 1
     assert result["skipped_oversized_source_candidate_count"] >= 1

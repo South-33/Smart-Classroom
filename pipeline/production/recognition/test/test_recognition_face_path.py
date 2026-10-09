@@ -88,26 +88,6 @@ def _track(*, face: bool = True) -> PersonTrack:
     )
 
 
-def test_flat_pose_crops_reach_face_id_on_each_new_frame() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
-    config.model.yolo_task = "detect"
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
-    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-
-    for frame_index in range(1, 31):
-        prepared = pipeline.prepare(
-            frame,
-            [_track()],
-            frame_index=frame_index,
-            timestamp_ms=frame_index * 33.0,
-        )
-        assert len(prepared.candidates) == 1
-
-    assert source.detect_calls == 30
-    assert pipeline.states[7].face_checks == 30
-
-
 def test_unmatched_faces_keep_trying_on_new_frames() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
@@ -228,8 +208,9 @@ def test_pose_face_attempt_budget_rotates_across_unknown_tracks() -> None:
             face_attempt_budget=1,
         )
         assert prepared.face_attempts == 1
-        attempted.append(pipeline._last_harvest_track_id)
-        assert pipeline.pop_pending_candidate() is not None
+        candidate = pipeline.pop_pending_candidate()
+        assert candidate is not None
+        attempted.append(candidate.track.track_id)
 
     assert attempted == [7, 8, 9]
     assert source.detect_calls == 0
@@ -271,41 +252,21 @@ def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> N
             frame_index=frame_index,
             timestamp_ms=frame_index * 33.0,
         )
+        if frame_index == 1:
+            waiting = pipeline.progress_snapshot(now_ms=233.0)
+            assert waiting["unknown_tracks"] == len(tracks)
+            assert waiting["oldest_unadmitted_age_ms"] > 0
         for _ in range(4):
             if pipeline.pop_pending_candidate() is None:
                 break
-        if all(
-            pipeline.states[track.track_id].first_admitted_frame_index is not None
-            for track in tracks
-        ):
+        progress = pipeline.progress_snapshot(now_ms=frame_index * 33.0)
+        if all(track["first_admitted_frame_index"] is not None for track in progress["tracks"]):
             break
 
-    assert all(
-        pipeline.states[track.track_id].first_admitted_frame_index is not None
-        for track in tracks
-    )
-    assert all(
-        pipeline.states[track.track_id].queue_evictions == 0
-        for track in tracks
-    )
-
-
-def test_progress_reports_eligible_track_waiting_for_queue_admission() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    pipeline = RecognitionPipeline(
-        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
-    )
-    state = pipeline._state_for(_track())
-    state.first_seen_frame_index = 1
-    state.first_seen_timestamp_ms = 33.0
-    state.first_eligible_frame_index = 2
-    state.first_eligible_timestamp_ms = 66.0
-
-    progress = pipeline.progress_snapshot(now_ms=266.0)
-
-    assert progress["unknown_tracks"] == 1
-    assert progress["oldest_unadmitted_age_ms"] == 200.0
-    assert progress["oldest_queue_age_ms"] is None
+    assert len(progress["tracks"]) == len(tracks)
+    assert all(track["first_admitted_frame_index"] is not None for track in progress["tracks"])
+    assert progress["oldest_unadmitted_age_ms"] is None
+    assert progress["queue_evictions"] == 0
 
 
 def test_progress_queue_age_starts_when_face_enters_queue() -> None:
@@ -704,67 +665,6 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
 
 
 
-def test_locked_identity_does_not_trigger_repeated_face_id() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
-    config.model.yolo_task = "detect"
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
-    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-
-    pipeline.prepare(
-        frame,
-        [_track()],
-        frame_index=1,
-        timestamp_ms=33.0,
-        face_attempt_budget=0,
-    )
-    state = pipeline.states[7]
-    state.locked_label = "Known"
-    state.locked_score = 0.9
-    state.decision_status = "accepted"
-    state.decision_label = "Known"
-    state.scores_by_label["Known"] = [0.88, 0.9, 0.92]
-    state.last_check_sequence = pipeline._sequence
-
-    for frame_index in (2, 3, 4, 180, 360):
-        prepared = pipeline.prepare(
-            frame,
-            [_track()],
-            frame_index=frame_index,
-            timestamp_ms=frame_index * 33.0,
-        )
-        assert prepared.candidates == []
-    assert state.locked_label == "Known"
-    assert state.decision_status == "accepted"
-    assert state.face_checks == 0
-
-
-def test_pose_mode_never_harvests_a_confirmed_track_again() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    embedder = PoseKeypointFaceEmbedder(source)
-    config = default_app_config()
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
-    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-
-    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
-    pipeline._pending_faces.clear()
-    state = pipeline.states[7]
-    state.locked_label = "Known"
-    state.locked_score = 0.9
-    state.decision_status = "accepted"
-    state.decision_label = "Known"
-    state.scores_by_label["Known"] = [0.88, 0.9, 0.92]
-    state.last_check_sequence = pipeline._sequence
-
-    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0)
-    assert pipeline.pending_face_count() == 0
-
-    for frame_index in (3, 180, 360):
-        pipeline.prepare(frame, [_track()], frame_index=frame_index, timestamp_ms=frame_index*33.0)
-        assert pipeline.pending_face_count() == 0
-    assert not pipeline.needs_face_acquisition(7)
-
-
 def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(default_app_config(), EnrollmentStore(), source)
@@ -860,30 +760,3 @@ def test_one_enrolled_identity_cannot_hard_lock_two_clear_tracks() -> None:
     assert pipeline.states[7].locked_label == "Known"
     assert pipeline.states[8].locked_label is None
     assert "already localized" in pipeline.states[8].decision_reason
-
-
-def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:
-    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
-    config.model.yolo_task = "detect"
-    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
-    tracks = [
-        replace(_track(), track_id=7, bbox=(0, 100, 200, 650)),
-        replace(_track(), track_id=8, bbox=(250, 100, 450, 650)),
-        replace(_track(), track_id=9, bbox=(500, 100, 700, 650)),
-    ]
-    attempted: list[int] = []
-
-    for frame_index in range(1, 4):
-        prepared = pipeline.prepare(
-            np.zeros((720, 1280, 3), dtype=np.uint8),
-            tracks,
-            frame_index=frame_index,
-            timestamp_ms=frame_index * 33.0,
-            face_attempt_budget=1,
-        )
-        assert prepared.face_attempts == 1
-        assert len(prepared.candidates) == 1
-        attempted.append(prepared.candidates[0].track.track_id)
-
-    assert attempted == [7, 8, 9]

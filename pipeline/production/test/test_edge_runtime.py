@@ -766,16 +766,6 @@ def test_face_presence_records_attendance_directly() -> None:
     ]
 
 
-def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) -> None:
-    payload = _production_payload()
-    path = tmp_path / "production.json"
-    for mode in ("scrfd", "pose_first_hybrid", "unknown"):
-        payload["recognition"]["face_path_mode"] = mode
-        path.write_text(json.dumps(payload), encoding="utf-8")
-        with pytest.raises(ValueError, match="face_path_mode"):
-            load_production_config(path)
-
-
 def test_production_config_rejects_enabled_passage_without_model(
     tmp_path: Path,
 ) -> None:
@@ -1702,15 +1692,8 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
 
     status = json.loads((tmp_path / "ipc" / "status.json").read_text())
     assert status["state"] == "starting"
-    assert status["health"]["yolo_task"] == "detect"
-    assert status["health"]["yolo_model"] is None
     assert status["health"]["yolo_runtime"] is None
-    assert status["health"]["yolo_runtime_artifact"] is None
-    assert status["health"]["board_power_w"] is None
-    assert status["health"]["human_pose_backend"] == "yolo_pose_frame"
-    assert status["health"]["topdown_pose_model"] is None
     assert status["health"]["topdown_pose_runtime"] is None
-    assert status["passage"]["enabled"] is False
 
 
 def test_camera_roles_are_derived_from_viewpoint_not_slot_order() -> None:

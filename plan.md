@@ -78,7 +78,7 @@ observations, source models and recovery backups are durable data.
 | Recording and attendance | One policy reader, shared timing reader and campus day for playback/review, durable corrections, and owner queries behind thin HTTP routes. Read-only APIs already supply agent inspection; another ledger or CLI is unnecessary. |
 | Experiments and docs | Trials belong to the smallest changed owner. Integrate accepted code; keep useful evidence and lessons; delete rejected machinery. Owner docs describe current stages and alternatives. |
 | Dependencies and languages | Keep Python with native inference/image libraries, TypeScript UI/backend and the small native launcher. The laptop and NVIDIA runtime have different dependency constraints. A new language needs measured benefit. |
-| Tests and gates | Keep behavior, pixel/geometry, buffer ownership, data and recovery checks. Obsolete-selector checks were removed; repeated recorder and attendance checks were combined. Accuracy campaigns and electrical/environment diagnostics are not routine deployment requirements. |
+| Tests and gates | Keep behavior, pixel/geometry, buffer ownership, data and recovery checks. Obsolete-selector checks and repeated recorder, attendance and identity-lock tests were removed or combined. Review byte budgets are checked through actual work selection, not fixed default numbers; recognition queue progress uses published status, not private counters. Accuracy campaigns and electrical/environment diagnostics are not routine deployment requirements. |
 | Benchmark tools | Compute and video purposes are separate and reuse production. Automatic setting sweeps from the first plan are still later work; individual runs and comparison already work. |
 
 ## Two benchmark purposes
