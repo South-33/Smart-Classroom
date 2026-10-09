@@ -10,6 +10,10 @@ The laptop can open that same URL in the small Tauri wrapper under `desktop`. It
 
 The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.production.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
+Saved-footage frame requests have a ten-second timeout. A stalled decode or
+connection releases playback's one pending request so its existing retry logic
+can recover instead of leaving the viewer waiting indefinitely.
+
 Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the browser's local timezone. A remote viewer therefore sees the same day boundary as the Jetson.
 
 ## Streaming

@@ -291,7 +291,7 @@ async function recordingFrame(
   try {
     const response = await request(
       `/api/v1/recordings/${encodeURIComponent(sessionId)}/frame/${slot}?${query}`,
-      { headers: { Accept: "image/jpeg" } },
+      { headers: { Accept: "image/jpeg" }, signal: AbortSignal.timeout(10_000) },
     );
     return {
       dataUrl: await blobDataUrl(await response.blob()),

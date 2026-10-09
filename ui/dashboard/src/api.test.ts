@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { apiGet, getLaunchConfig, setConnection, streamPreview } from "./api";
+import { apiGet, getLaunchConfig, recordingFramePair, setConnection, streamPreview } from "./api";
 
 const jsonResponse = (payload: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(payload), {
@@ -87,6 +87,29 @@ it("releases a stalled status request so polling can recover", async () => {
   await assertion;
   expect(await apiGet("/api/v1/status")).toEqual({ state: "running" });
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("times out a stalled saved-frame request instead of blocking playback", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+    return controller.signal;
+  });
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => {
+    if (!init?.signal) return Promise.reject(new Error("Saved-frame request has no deadline"));
+    return new Promise((_resolve, reject) => {
+      init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+    });
+  });
+
+  const pending = recordingFramePair("session", 5, true, false, {
+    boxes: false, pose: false, labels: false,
+  });
+  const result = expect(pending).rejects.toMatchObject({ name: "TimeoutError" });
+  await vi.advanceTimersByTimeAsync(10_000);
+  await result;
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 it("parses fragmented binary preview frames from one streaming request", async () => {
