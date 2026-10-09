@@ -42,6 +42,12 @@ $exclusiveJetsonActions = @(
     "engine-deploy",
     "recorder-deploy",
     "sync",
+    # Arbitrary remote command surfaces can stop/start/unmask services. They
+    # must never overlap a benchmark or deploy that owns cameras and IPC.
+    "exec",
+    "script",
+    "run",
+    "shell",
     "check",
     "soak",
     "benchmark",
