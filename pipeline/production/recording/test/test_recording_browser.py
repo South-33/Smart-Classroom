@@ -331,13 +331,8 @@ def test_source_indexed_recording_crossing_local_midnight_appears_on_both_days(t
     assert occurred.date().isoformat() == "2026-08-26"
 
 
-
-
-
-
-
-
-def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -> None:
+@pytest.mark.parametrize("explicit_path", [True, False])
+def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path, monkeypatch, explicit_path) -> None:
     _make_recording(tmp_path)
     status_path = tmp_path / "recorder-status.json"
     status_path.write_text(json.dumps({
@@ -354,7 +349,12 @@ def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -
         "root": "C:/private/recordings",
     }), encoding="utf-8")
 
-    library = RecordingLibrary(root=tmp_path, recorder_status_path=status_path)
+    monkeypatch.setattr(
+        "pipeline.production.recording.status.default_recorder_status_path",
+        lambda: status_path,
+    )
+    options = {"recorder_status_path": status_path} if explicit_path else {}
+    library = RecordingLibrary(root=tmp_path, **options)
     try:
         recorder = library.list_day("2026-08-25")["recorder"]
     finally:
@@ -365,37 +365,6 @@ def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -
     assert recorder["effective_fps"] == pytest.approx(2.0)
     assert recorder["writer_pairs"] == 85
     assert "root" not in recorder
-
-
-def test_catalog_uses_default_recorder_status_path_when_not_explicit(tmp_path, monkeypatch) -> None:
-    _make_recording(tmp_path)
-    status_path = tmp_path / "default-recorder-status.json"
-    status_path.write_text(json.dumps({
-        "mode": "background",
-        "session": "20260825_120000_deadbeef",
-        "session_age_seconds": 4.0,
-        "effective_fps": 2.0,
-        "health_allowed": True,
-        "health_reasons": [],
-        "writer_pairs": 8,
-        "writer_drops": 0,
-        "source_age_seconds": 0.02,
-        "last_error": None,
-    }), encoding="utf-8")
-    monkeypatch.setattr(
-        "pipeline.production.recording.status.default_recorder_status_path",
-        lambda: status_path,
-    )
-
-    library = RecordingLibrary(root=tmp_path)
-    try:
-        recorder = library.list_day("2026-08-25")["recorder"]
-    finally:
-        library.close()
-
-    assert recorder["recording"] is True
-    assert recorder["mode"] == "background"
-    assert recorder["writer_drops"] == 0
 
 
 def test_catalog_keeps_review_timing_when_finalized_passage_has_richer_metadata(tmp_path) -> None:
@@ -1144,7 +1113,6 @@ def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypat
 
     assert np.count_nonzero(frame) > 0
     assert labels == []
-
 
 
 def test_recording_paths_cannot_escape_library(tmp_path) -> None:

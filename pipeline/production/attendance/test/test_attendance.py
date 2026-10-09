@@ -27,33 +27,18 @@ def _event(kind: str, occurred_at: float, *, event_id: str, passage_id: str | No
     }
 
 
-def test_attendance_merge_keeps_journal_time_for_duplicate_passage() -> None:
-    journal = [_event("entered", 100.0, event_id="journal:p1", passage_id="p1")]
-    recording = [_event("entered", 101.0, event_id="recording:p1", passage_id="p1")]
-
-    assert merge_attendance_evidence(journal, recording) == journal
-
-
-def test_attendance_merge_keeps_independent_recording_sighting() -> None:
-    journal = [_event("seen_inside", 100.0, event_id="journal:inside")]
-    recording = [_event("seen_inside", 1_900.0, event_id="recording:inside")]
-
-    assert merge_attendance_evidence(journal, recording) == [journal[0], recording[0]]
-
-
-def test_attendance_merge_deduplicates_coincident_recording_presence() -> None:
-    journal = [_event("seen_inside", 100.0, event_id="journal:inside")]
-    recording = [_event("seen_inside", 101.0, event_id="recording:inside")]
-
-    assert merge_attendance_evidence(journal, recording) == journal
-
-
-def test_attendance_merge_uses_recording_when_journal_has_no_fact() -> None:
-    recording = [
-        _event("entered", 100.0, event_id="recording:p1", passage_id="p1"),
-        _event("exited", 700.0, event_id="recording:p2", passage_id="p2"),
+def test_attendance_merge_keeps_journal_facts_and_fills_recording_gaps() -> None:
+    journal = [
+        _event("entered", 100.0, event_id="journal:p1", passage_id="p1"),
+        _event("seen_inside", 200.0, event_id="journal:inside"),
     ]
-
+    recording = [
+        _event("entered", 101.0, event_id="recording:p1", passage_id="p1"),
+        _event("seen_inside", 201.0, event_id="recording:duplicate"),
+        _event("exited", 700.0, event_id="recording:p2", passage_id="p2"),
+        _event("seen_inside", 1900.0, event_id="recording:inside"),
+    ]
+    assert merge_attendance_evidence(journal, recording) == journal + recording[2:]
     assert merge_attendance_evidence([], recording) == recording
 
 

@@ -199,6 +199,12 @@ Fragmented MP4 commits about one second at a time. Interrupted-session recovery 
 
 `recording/timing.py` owns parsed timing and sample lookup. Review backfill and attendance recovery build one sample-time lookup per file, then use it for each saved sample. The viewer caches that index using file size and modification time. Seeking still uses the nearest source observation, with encoded order breaking ties and unsaved video tails excluded.
 
+Paired recording frames retain capture timestamps, dispatch IDs and measured
+camera skew. A shared dispatch is not hardware-synchronized exposure. Transfers
+keep these source records unchanged; laptop download time is not capture time.
+Playback and Passage review use the same timing reader. Neither browser arrival
+order nor encoded FPS replaces source timing.
+
 The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Attendance and recording day boundaries are explicitly the campus day at UTC+07:00, so Python, SQLite queries and browsers in other timezones resolve the same date. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
 
 `attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence, adds exact footage links and applies journal precedence. The dashboard route calls it. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
