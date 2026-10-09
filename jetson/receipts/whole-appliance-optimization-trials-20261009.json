@@ -1,0 +1,91 @@
+{
+  "date": "2026-10-09",
+  "purpose": "Record bounded whole-appliance optimization trials performed after the complete Jetson runtime inventory. Every retained change still requires the unchanged full appliance workload; isolated wins are not 30-FPS claims.",
+  "baseline": {
+    "runtime": "native TrackTrack plus bounded two-lease camera ring",
+    "full_run": "jetson/benchmark/output/capacity-native-multilease2-confirmed-full-20261009",
+    "processed_fps_mean_camera_a": {
+      "normal": 30.01858108108108,
+      "enrollment": 29.77364864864865,
+      "busy": 25.26909090909091,
+      "overload": 17.99811320754717,
+      "recovery": 29.35593220338983
+    }
+  },
+  "recording_encoder_offload": {
+    "result": "REJECTED_CURRENT_IMAGE",
+    "source": "retained real 960x540 recording frames, 60 frames at 15 FPS",
+    "hardware_paths": {
+      "h264_v4l2m2m": "failed: no valid encoder device",
+      "mpeg4_v4l2m2m": "failed: no valid encoder device",
+      "h264_omx": "failed to initialize encoder",
+      "gstreamer_nvv4l2_encoder": "not installed/exposed on this image"
+    },
+    "software_probe": {
+      "mpeg4_q3_cpu_ms_per_frame": 14.195383333333329,
+      "mpeg4_q3_mean_psnr_db": 57.86806619214678,
+      "x264_ultrafast_crf20_cpu_ms_per_frame": 12.42258333333334,
+      "x264_ultrafast_crf20_mean_psnr_db": 56.85835073277629,
+      "x264_ultrafast_crf23_cpu_ms_per_frame": 12.678500000000009,
+      "x264_ultrafast_crf23_mean_psnr_db": 56.5737385456699
+    },
+    "prior_receipt": "recording-codec-20261008.json",
+    "decision": "Keep fragmented MPEG-4 Q3. Software H.264 saves only modest CPU and the prior retained-detail/recovery study did not justify replacing the codec. Revisit hardware offload only if the Jetson image gains a qualified NVIDIA encoder path."
+  },
+  "remote_preview_hardware_jpeg": {
+    "result": "REJECTED",
+    "frame": "640x360 live preview A",
+    "quality_setting": 72,
+    "trials": 120,
+    "opencv_jpeg": {
+      "median_ms": 1.7101295015891083,
+      "p95_ms": 1.7519709945190698,
+      "bytes": 5085,
+      "psnr_db": 46.905625200022385
+    },
+    "nvjpeg_i420": {
+      "median_ms": 0.8849779987940565,
+      "p95_ms": 1.8038450070889667,
+      "bytes": 4968,
+      "psnr_db": 25.467543958421683
+    },
+    "nvjpeg_vic_bgrx": {
+      "median_ms": 2.300664011272602,
+      "p95_ms": 4.726644008769654,
+      "bytes": 4910,
+      "psnr_db": 25.623995183826565
+    },
+    "decision": "Keep the current OpenCV JPEG encoder. The only faster NVIDIA path is not quality-equivalent at the selected setting, while the VIC/NVMM path is slower. Preserve demand-gated encode-once sharing across viewers."
+  },
+  "direct_display": {
+    "result": "REJECTED_IMPLEMENTATION_PROMISING_DIRECTION",
+    "candidate": "Stop GDM/Xorg/GNOME and run the physical Qt terminal with QT_QPA_PLATFORM=eglfs.",
+    "runtime_failures": [
+      "nvbufsurftransform: Could not get EGL display connection",
+      "Qt failed to load EGL device integration eglfs_kms",
+      "Could not open display",
+      "terminal restart count reached 11 during the failed attempt"
+    ],
+    "short_benchmark": {
+      "x11_reference": "jetson/benchmark/output/capacity-native-multilease-short-20261009",
+      "direct_candidate": "jetson/benchmark/output/capacity-native-multilease-directdisplay-valid-short-20261009",
+      "x11_processed_fps_mean_camera_a": {
+        "normal": 29.8333,
+        "busy": 25.7692,
+        "overload": 18.5647,
+        "recovery": 27.5
+      },
+      "direct_processed_fps_mean_camera_a": {
+        "normal": 30.1667,
+        "busy": 26.9045,
+        "overload": 20.2059,
+        "recovery": 27.7602
+      },
+      "direct_prepared_fps_mean_camera_a_overload": 22.8353,
+      "coverage_complete": false,
+      "recording_dropped_pairs": 0
+    },
+    "decision": "The lower desktop overhead is worth pursuing, but not with the current direct eglfs path. Restore and keep the known-good GDM/Xorg/xcb terminal. The next display experiment should be a minimal dedicated X session, or a separately qualified DRM/KMS Qt build, with a reversible recovery path."
+  },
+  "next": "Evaluate the higher-value detector/pose architecture before more sub-millisecond micro-optimizations. The pose model already returns person boxes and keypoints; test whether it can own person tracking while the general detector runs at lower cadence only for PAD display-device evidence."
+}
