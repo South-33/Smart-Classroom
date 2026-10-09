@@ -18,6 +18,12 @@ Each camera preview is JPEG-encoded once at the selected rate. Viewers share the
 
 Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
 
+Live cameras display their latest frames independently; browser arrival does not
+make them a synchronized pair. The stream preserves device timestamps as integer
+strings. Source age is measured on the Jetson when sending, so it excludes later
+network and browser delay. Do not subtract a Jetson monotonic timestamp from a
+laptop or browser clock, or call stream duration frame latency.
+
 A stream reconnects after five seconds without a complete frame. A stalled GET expires after ten seconds. Mark the last image as reconnecting so an old frame does not appear live. Compare delivered gaps with engine frame counters before blaming inference.
 
 Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.

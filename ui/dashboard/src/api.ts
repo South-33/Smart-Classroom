@@ -13,7 +13,6 @@ export interface PreviewPacket {
   capturedAtNs: string;
   publishedAtNs: string;
   sourceAgeMs: number;
-  requestMs: number;
 }
 
 interface RecordingFramePacket {
@@ -222,7 +221,6 @@ export async function streamPreview(
     if (!response.body) throw new Error("Preview streaming is unavailable in this browser");
 
     bytes = new StreamBytes(response.body);
-    const started = performance.now();
     while (!signal.aborted) {
       const header = await bytes.read(PREVIEW_HEADER_BYTES);
       if (
@@ -234,8 +232,8 @@ export async function streamPreview(
       const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
       const sequence = u64(view, 8);
       const frameIndex = u64(view, 16);
-      const capturedAtNs = u64(view, 24);
-      const publishedAtNs = u64(view, 32);
+      const capturedAtNs = view.getBigUint64(24, false);
+      const publishedAtNs = view.getBigUint64(32, false);
       const sourceAgeNs = u64(view, 40);
       const jpegBytes = view.getUint32(48, false);
       if (!sequence || !capturedAtNs || !publishedAtNs || jpegBytes <= 0 || jpegBytes > MAX_PREVIEW_JPEG_BYTES) {
@@ -251,7 +249,6 @@ export async function streamPreview(
         capturedAtNs: String(capturedAtNs),
         publishedAtNs: String(publishedAtNs),
         sourceAgeMs: sourceAgeNs / 1_000_000,
-        requestMs: performance.now() - started,
       });
     }
   } catch (reason) {

@@ -95,8 +95,8 @@ it("parses fragmented binary preview frames from one streaming request", async (
   const view = new DataView(bytes.buffer);
   view.setBigUint64(8, 7n, false);
   view.setBigUint64(16, 42n, false);
-  view.setBigUint64(24, 1_000_000_000n, false);
-  view.setBigUint64(32, 1_000_500_000n, false);
+  view.setBigUint64(24, 9_007_199_254_740_993n, false);
+  view.setBigUint64(32, 9_007_199_255_240_993n, false);
   view.setBigUint64(40, 12_000_000n, false);
   view.setUint32(48, 3, false);
   bytes.set([0xff, 0xd8, 0xff], 52);
@@ -123,7 +123,10 @@ it("parses fragmented binary preview frames from one streaming request", async (
   });
 
   expect(frames).toHaveLength(1);
-  expect(frames[0]).toMatchObject({ sequence: 7, frameIndex: 42, sourceAgeMs: 12 });
+  expect(frames[0]).toMatchObject({
+    sequence: 7, frameIndex: 42, sourceAgeMs: 12,
+    capturedAtNs: "9007199254740993", publishedAtNs: "9007199255240993",
+  });
   expect(objectUrl).toHaveBeenCalledTimes(1);
 });
 
