@@ -24,10 +24,7 @@ DEFAULT_TOPDOWN_POSE_BACKEND = _SELECTED_MODEL["topdown_pose_backend"]
 DEFAULT_TOPDOWN_POSE_MODEL_SOURCE = _selected_path("model", "topdown_pose_model")
 DEFAULT_TOPDOWN_POSE_ENGINE = _selected_path("model", "topdown_pose_engine_path")
 DEFAULT_TOPDOWN_POSE_INPUT = tuple(_SELECTED_MODEL["topdown_pose_input"])
-DEFAULT_TOPDOWN_DETECT_EVERY = _SELECTED_MODEL["topdown_detect_every"]
-DEFAULT_TOPDOWN_POSE_SCHEDULE = _SELECTED_MODEL["topdown_pose_schedule"]
 DEFAULT_TOPDOWN_POSE_CACHE_FRAMES = _SELECTED_MODEL["topdown_pose_cache_frames"]
-DEFAULT_TOPDOWN_ADAPTIVE_CONFIRM = _SELECTED_MODEL["topdown_adaptive_confirm"]
 DEFAULT_FACE_PATH_MODE = _SELECTED_POLICY["recognition"]["face_path_mode"]
 DEFAULT_ADAFACE_MODEL_SOURCE = _selected_path("model", "adaface_model_path")
 DEFAULT_DETECTOR_NMS = False
@@ -59,10 +56,7 @@ class ModelConfig:
     topdown_pose_model: str | None = DEFAULT_TOPDOWN_POSE_MODEL_SOURCE
     topdown_pose_engine_path: str | None = DEFAULT_TOPDOWN_POSE_ENGINE
     topdown_pose_input: tuple[int, int] = DEFAULT_TOPDOWN_POSE_INPUT
-    topdown_detect_every: int = DEFAULT_TOPDOWN_DETECT_EVERY
-    topdown_pose_schedule: str = DEFAULT_TOPDOWN_POSE_SCHEDULE
     topdown_pose_cache_frames: int = DEFAULT_TOPDOWN_POSE_CACHE_FRAMES
-    topdown_adaptive_confirm: bool = DEFAULT_TOPDOWN_ADAPTIVE_CONFIRM
     face_backend: str = "adaface"
     adaface_model_path: str | None = None
     adaface_engine_path: str | None = None
@@ -352,17 +346,8 @@ def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
             int(value)
             for value in payload.get("topdown_pose_input", default.topdown_pose_input)
         ),
-        topdown_detect_every=int(
-            payload.get("topdown_detect_every", default.topdown_detect_every)
-        ),
-        topdown_pose_schedule=str(
-            payload.get("topdown_pose_schedule", default.topdown_pose_schedule)
-        ).strip().lower(),
         topdown_pose_cache_frames=int(
             payload.get("topdown_pose_cache_frames", default.topdown_pose_cache_frames)
-        ),
-        topdown_adaptive_confirm=bool(
-            payload.get("topdown_adaptive_confirm", default.topdown_adaptive_confirm)
         ),
         face_backend=str(payload.get("face_backend", default.face_backend)),
         adaface_model_path=(
@@ -575,10 +560,6 @@ def _validate(config: AppConfig) -> None:
         )
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
         raise ValueError("model.topdown_pose_input must contain two values >= 32")
-    if model.topdown_detect_every < 1:
-        raise ValueError("model.topdown_detect_every must be >= 1")
-    if model.topdown_pose_schedule not in {"all", "skip"}:
-        raise ValueError("model.topdown_pose_schedule must be 'all' or 'skip'")
     if model.topdown_pose_cache_frames < 0:
         raise ValueError("model.topdown_pose_cache_frames must be >= 0")
     if (

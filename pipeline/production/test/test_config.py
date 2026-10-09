@@ -135,8 +135,6 @@ def test_unknown_device_profile_is_rejected() -> None:
         ({"model": {"detector_iou": 0}}, "detector_iou"),
         ({"model": {"detector_max_side": 16}}, "detector_max_side"),
         ({"model": {"topdown_pose_input": [16, 256]}}, "topdown_pose_input"),
-        ({"model": {"topdown_detect_every": 0}}, "topdown_detect_every"),
-        ({"model": {"topdown_pose_schedule": "sometimes"}}, "topdown_pose_schedule"),
         ({"model": {"topdown_pose_cache_frames": -1}}, "topdown_pose_cache_frames"),
         (
             {"model": {"yolo_task": "pose", "topdown_pose_model": "rtmpose-t.onnx"}},

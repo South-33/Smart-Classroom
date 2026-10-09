@@ -55,7 +55,7 @@ def test_enrollment_fills_spare_pose_slots_without_publishing_student_tracks(act
 
     queue = LowPriorityGpuQueue()
     pose = PoseRunner()
-    tracker = PoseEnricher(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
+    tracker = PoseEnricher(Base(), pose_runner=pose)
     tracker.enrollment_gpu_queue = queue
     tracker.enrollment_pose_capacity = lambda camera_count: maximum - camera_count
     student_frames = [np.full((384, 640, 3), value, dtype=np.uint8) for value in (201, 202)]
@@ -112,7 +112,7 @@ def test_pose_does_not_resurrect_a_track_absent_from_detector_output() -> None:
             return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640))]
 
     pose = SimpleNamespace(last_timeline=None, last_preprocess_worker_timelines=[])
-    tracker = PoseEnricher(Base(), pose_runner=pose, detect_every=1, pose_schedule="all")
+    tracker = PoseEnricher(Base(), pose_runner=pose)
     result = tracker.track_frames([np.zeros((384, 640, 3), dtype=np.uint8)])
     assert result[0].person_tracks == []
     assert tracker.last_topdown_pose_batch_size == 0
@@ -213,8 +213,6 @@ def test_full_frame_pose_runs_for_small_far_tracked_person() -> None:
     tracker = PoseEnricher(
         Base(),
         pose_runner=runner,
-        detect_every=1,
-        pose_schedule="all",
     )
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
 
@@ -281,8 +279,6 @@ def test_pose_inference_overlaps_same_frame_tracking() -> None:
     tracker = PoseEnricher(
         Base(),
         pose_runner=PoseRunner(),
-        detect_every=1,
-        pose_schedule="all",
     )
     frame = np.zeros((384, 640, 3), dtype=np.uint8)
     try:

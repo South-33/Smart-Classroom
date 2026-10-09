@@ -92,6 +92,8 @@ Health reports pose model-call time, excluding idle updates and detector result
 decoding. Call counts distinguish a quiet interval from a cheaper model call.
 Pose runs for camera images with person detections and ready enrollment images;
 turning off the preview's Pose overlay does not disable inference.
+There are no detector-spacing, pose-schedule or confirmation switches. Their
+only accepted values described the fixed path and added config work.
 
 - **Current:** YOLO26n-pose uses FP16 TensorRT on whole-camera tensors. Pose boxes associate landmarks with existing tracks. They do not replace detector boxes, create IDs or appear as another person box. Ready enrollment images can share a call, up to four total images.
 - **Why:** sharing the detector tensor removes another camera preparation path. After detection, pose GPU work overlaps same-frame TrackTrack CPU work. Both finish before recognition and publication; no extra frame of delay is added.

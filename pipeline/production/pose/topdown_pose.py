@@ -23,7 +23,7 @@ class _PoseCacheEntry:
 class PoseEnricher:
     """Detector/tracker adapter plus the shared full-frame pose runner.
 
-    Pose runs for every camera frame that currently has tracked people. The
+    Pose runs on camera images with person detections and ready enrollment images. The
     pose network sees the whole frame; tracker boxes only associate returned
     poses back to existing tracks. Fresh poses are cached briefly for flicker.
     """
@@ -33,15 +33,10 @@ class PoseEnricher:
         base_tracker: BatchedPersonTracker,
         *,
         pose_runner: Any,
-        detect_every: int = 1,
-        pose_schedule: str = "all",
         pose_cache_frames: int = 2,
-        adaptive_confirm: bool = True,
     ) -> None:
         if getattr(base_tracker, "task", None) != "detect":
             raise ValueError("PoseEnricher requires a detect-task base tracker")
-        if detect_every != 1 or pose_schedule != "all" or not adaptive_confirm:
-            raise ValueError("Production processes YOLO every frame and enriches all current tracks")
         if pose_cache_frames < 0:
             raise ValueError("pose_cache_frames must be non-negative")
         self.base = base_tracker
@@ -49,10 +44,7 @@ class PoseEnricher:
         self.enrollment_gpu_queue = None
         self.enrollment_pose_capacity = None
         self.pose_backend = str(getattr(self.pose, "backend_name", "yolo_pose_frame"))
-        self.detect_every = int(detect_every)
-        self.pose_schedule = pose_schedule
         self.pose_cache_frames = int(pose_cache_frames)
-        self.adaptive_confirm = bool(adaptive_confirm)
         self._pair_index = 0
         self._pose_cache: dict[tuple[int, int], _PoseCacheEntry] = {}
         self.last_topdown_pose_preprocess_ms = 0.0

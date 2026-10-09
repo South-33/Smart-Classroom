@@ -18,10 +18,7 @@
       640,
       384
     ],
-    "topdown_detect_every": 1,
-    "topdown_pose_schedule": "all",
-    "topdown_pose_cache_frames": 2,
-    "topdown_adaptive_confirm": true
+    "topdown_pose_cache_frames": 2
   },
   "face": {
     "min_face_size": 50,

@@ -1564,29 +1564,10 @@ def _arguments() -> argparse.Namespace:
         help="Optional top-down pose input override; defaults to the loaded production config.",
     )
     parser.add_argument(
-        "--topdown-detect-every",
-        type=int,
-        choices=tuple(range(1, 7)),
-        default=None,
-        help="Optional detector cadence override; defaults to the loaded production config.",
-    )
-    parser.add_argument(
-        "--topdown-pose-schedule",
-        choices=("all", "skip"),
-        default=None,
-        help="Optional pose schedule override; defaults to the loaded production config.",
-    )
-    parser.add_argument(
         "--topdown-pose-cache-frames",
         type=int,
         default=None,
         help="Optional pose-cache override; defaults to the loaded production config.",
-    )
-    parser.add_argument(
-        "--topdown-adaptive-confirm",
-        action=argparse.BooleanOptionalAction,
-        default=None,
-        help="Optional adaptive-confirm override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--target-label",
@@ -1998,14 +1979,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         config.model.topdown_pose_model = str(args.topdown_pose_model.expanduser().resolve())
     if args.topdown_pose_input is not None:
         config.model.topdown_pose_input = tuple(int(value) for value in args.topdown_pose_input)
-    if args.topdown_detect_every is not None:
-        config.model.topdown_detect_every = int(args.topdown_detect_every)
-    if args.topdown_pose_schedule is not None:
-        config.model.topdown_pose_schedule = str(args.topdown_pose_schedule)
     if args.topdown_pose_cache_frames is not None:
         config.model.topdown_pose_cache_frames = int(args.topdown_pose_cache_frames)
-    if args.topdown_adaptive_confirm is not None:
-        config.model.topdown_adaptive_confirm = bool(args.topdown_adaptive_confirm)
     topdown_pose_model = (
         None
         if config.model.topdown_pose_model is None
@@ -3267,10 +3242,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             else {
                 "model": str(topdown_pose_model),
                 "input": list(config.model.topdown_pose_input),
-                "detect_every": config.model.topdown_detect_every,
-                "schedule": config.model.topdown_pose_schedule,
                 "cache_frames": config.model.topdown_pose_cache_frames,
-                "adaptive_confirm": config.model.topdown_adaptive_confirm,
             }
         ),
         "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,

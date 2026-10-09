@@ -57,10 +57,7 @@ def attach_pose(config: AppConfig, base: BatchedPersonTracker):
     return PoseEnricher(
         base,
         pose_runner=pose_runner,
-        detect_every=config.model.topdown_detect_every,
-        pose_schedule=config.model.topdown_pose_schedule,
         pose_cache_frames=config.model.topdown_pose_cache_frames,
-        adaptive_confirm=config.model.topdown_adaptive_confirm,
     )
 
 
