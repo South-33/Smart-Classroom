@@ -3,12 +3,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Iterable
 
 
 PROVENANCE_SCHEMA_VERSION = 1
 SOURCE_SUFFIXES = frozenset({".py", ".yaml", ".yml"})
+EXCLUDED_SOURCE_DIRS = frozenset(
+    {"__pycache__", "output", "data", "experiment", "test", "tests"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +33,13 @@ def _sha256(path: Path) -> str | None:
     except OSError:
         return None
     return digest.hexdigest()
+
+
+def _file_size(path: Path) -> int | None:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return None
 
 
 def _canonical_digest(value: object) -> str:
@@ -60,12 +71,24 @@ def build_source_manifest(
     root = source_root.expanduser().resolve()
     candidates: dict[str, Path] = {}
     if root.is_dir():
-        for path in root.rglob("*"):
-            if not path.is_file() or path.suffix.lower() not in SOURCE_SUFFIXES:
-                continue
-            if any(part in {"__pycache__", "output", "data", "experiment", "test", "tests"} for part in path.relative_to(root).parts):
-                continue
-            candidates[_display_path(path, repo_root=repo_root)] = path
+        # Prune volatile runtime trees before descending into them. Recorder
+        # retention can delete recording/data directories while provenance is
+        # captured; walking excluded directories first made that cleanup race
+        # able to abort an otherwise valid capacity run.
+        for directory, dirnames, filenames in os.walk(
+            root,
+            topdown=True,
+            onerror=lambda _error: None,
+        ):
+            dirnames[:] = [
+                name for name in dirnames if name not in EXCLUDED_SOURCE_DIRS
+            ]
+            parent = Path(directory)
+            for filename in filenames:
+                path = parent / filename
+                if path.suffix.lower() not in SOURCE_SUFFIXES:
+                    continue
+                candidates[_display_path(path, repo_root=repo_root)] = path
     for path in extra_files:
         resolved = path.expanduser().resolve()
         candidates[_display_path(resolved, repo_root=repo_root)] = resolved
@@ -76,7 +99,7 @@ def build_source_manifest(
         files.append(
             {
                 "path": display_path,
-                "bytes": path.stat().st_size if path.is_file() else None,
+                "bytes": _file_size(path),
                 "sha256": digest,
                 "status": "ok" if digest is not None else "missing",
             }
@@ -128,7 +151,7 @@ def build_artifact_manifest(
                 "name": spec.name,
                 "path": _display_path(path, repo_root=repo_root),
                 "required": bool(spec.required),
-                "bytes": path.stat().st_size if path.is_file() else None,
+                "bytes": _file_size(path),
                 "sha256": digest,
                 "status": "ok" if digest is not None else "missing",
             }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pipeline.production.runtime_provenance as runtime_provenance
 from pipeline.production.runtime_provenance import (
     ArtifactSpec,
     build_runtime_provenance,
@@ -29,6 +30,38 @@ def test_source_manifest_excludes_trials_and_tracks_runtime_changes(tmp_path: Pa
     source.write_text("VALUE = 2\n", encoding="utf-8")
     third = build_source_manifest(source_root=package, repo_root=tmp_path)
     assert third["digest_sha256"] != first["digest_sha256"]
+
+
+def test_source_manifest_prunes_runtime_data_before_descending(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    package = tmp_path / "pipeline" / "production"
+    package.mkdir(parents=True)
+    live = package / "live"
+    live.mkdir()
+    source = live / "runtime.py"
+    source.write_text("VALUE = 1\n", encoding="utf-8")
+
+    def fake_walk(root, *, topdown, onerror):
+        assert Path(root) == package
+        assert topdown is True
+        assert callable(onerror)
+        dirnames = ["data", "live"]
+        yield str(package), dirnames, []
+        # Top-down os.walk uses the caller-mutated list to decide where it
+        # descends next. If data remains here, provenance would still race
+        # recorder retention inside the excluded runtime tree.
+        assert dirnames == ["live"]
+        yield str(live), [], ["runtime.py"]
+
+    monkeypatch.setattr(runtime_provenance.os, "walk", fake_walk)
+    manifest = build_source_manifest(source_root=package, repo_root=tmp_path)
+
+    assert manifest["complete"] is True
+    assert [entry["path"] for entry in manifest["files"]] == [
+        "pipeline/production/live/runtime.py"
+    ]
 
 
 def test_missing_required_artifact_is_explicit_and_incomplete(tmp_path: Path) -> None:
