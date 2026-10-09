@@ -1,0 +1,72 @@
+{
+  "date": "2026-10-09",
+  "scope": "TrackTrack camera-parallel CPU execution on Jetson Orin Nano",
+  "question": "Can independent per-camera TrackTrack owners run concurrently and materially improve complete loaded throughput without changing tracking semantics?",
+  "isolated_probe": {
+    "method": "Production TrackTrack configuration, 30 moving detections per camera, two cameras, three 120-pair trials with services intentionally paused. Spawned worker processes include parent/child IPC in the timed path.",
+    "serial_ms_per_pair_trials": [24.176, 24.435, 24.637],
+    "process_ms_per_pair_trials": [12.320, 12.342, 12.408],
+    "speedup_trials": [1.962, 1.980, 1.986],
+    "median_serial_ms_per_pair": 24.435,
+    "median_process_ms_per_pair": 12.342,
+    "median_speedup": 1.980,
+    "normalized_tracking_outputs_exact": true,
+    "note": "Each worker owns one TrackTrack instance, so raw numeric IDs are per-camera. SmartCampus already scopes raw IDs by camera/stream; parity comparison normalized numeric labels while preserving associations, boxes, confidences and lifecycle order."
+  },
+  "complete_device_trial": {
+    "candidate_run": "jetson/benchmark/output/tracker-process-candidate-20261009",
+    "reference_run": "jetson/benchmark/output/capacity-baseline-20261009",
+    "method": "Same short compute scenario shape: 5-second warmup and 10-second phases. Real production engine, models, recorder, enrollment and viewers. Candidate changed only TrackTrack ownership/execution.",
+    "counter_fps_per_camera": {
+      "reference": {
+        "normal": 26.67704350731847,
+        "busy": 17.622776185033157,
+        "overload": 10.211006967477312
+      },
+      "candidate": {
+        "normal": 24.118745161911352,
+        "busy": 16.793383488996025,
+        "overload": 9.835530715851203
+      }
+    },
+    "sampled_system_cpu_percent_mean": {
+      "reference": {
+        "normal": 45.88428247284581,
+        "busy": 57.738842582421995,
+        "overload": 51.335625297938186
+      },
+      "candidate": {
+        "normal": 97.70902268550655,
+        "busy": 98.20907823448796,
+        "overload": 99.0794289686302
+      }
+    },
+    "sampled_memory_used_mib_mean": {
+      "reference": {
+        "normal": 3919.404317010309,
+        "busy": 3952.572328629032,
+        "overload": 3958.7704454787236
+      },
+      "candidate": {
+        "normal": 4676.0064835695875,
+        "busy": 4672.306459407217,
+        "overload": 4686.627710459184
+      }
+    },
+    "reference_missing_work": [
+      "busy: enrollment did not complete",
+      "overload: enrollment did not complete"
+    ],
+    "candidate_missing_work": [
+      "enrollment: enrollment did not complete",
+      "busy: enrollment did not complete",
+      "overload: enrollment did not complete",
+      "Recording: 58 dropped pair(s)"
+    ],
+    "candidate_services_restored_by_runner": false,
+    "recovery": "The rejected candidate was removed locally and from the Jetson, the original serial source was selectively restored, intended services were restarted explicitly, and jetson health passed."
+  },
+  "excluded_attempt": "An earlier live probe was accidentally launched more than once and caused transient recorder pressure. Its timing was discarded and is not used in this decision.",
+  "decision": "Reject process-owned parallel TrackTrack. The isolated tracker pair is nearly twice as fast, but separate Python processes duplicate runtime memory and consume enough CPU to starve the complete appliance. Keep the selected serial in-process TrackTrack implementation.",
+  "next": "Do not retry Python threads or spawned TrackTrack processes for capacity. A future major tracking speed change must reduce per-track CPU work itself, preferably in compiled/native code, and must prove complete-device benefit before integration."
+}
