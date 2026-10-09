@@ -65,6 +65,27 @@ function pipelineCard(label: string): HTMLElement {
   return card;
 }
 
+it("shows actual pose calls separately from idle camera updates", async () => {
+  const status = statusWithTracks(0);
+  status.health = { ...status.health, global_stages: {
+    pose_decode_ms: { current_2s: 6, p50_30s: 6, p95_30s: 7, count_2s: 1 },
+    pose_batch_size: { current_2s: 1 },
+  } };
+  await act(async () => root.render(<HealthPage status={status} />));
+  const pose = pipelineCard("Pose");
+  expect(pose.querySelector(":scope > strong")?.textContent).toBe("6.00 ms");
+  expect(pose.querySelector(":scope > small")?.textContent).toBe("1 call in last 2 s");
+  expect(pose.textContent).toContain("Images per call1.0");
+
+  status.health.global_stages!.pose_decode_ms = {
+    current_2s: null, p50_30s: 6, p95_30s: 7, count_2s: 0,
+  };
+  await act(async () => root.render(<HealthPage status={status} />));
+  expect(pose.querySelector(":scope > strong")?.textContent).toBe("Idle");
+  expect(pose.querySelector(":scope > small")?.textContent).toBe("No model calls in last 2 s");
+  expect(pose.textContent).toContain("p95 / 30s7.00 ms");
+});
+
 it("shows zero recognition work when there are no person tracks or face candidates", async () => {
   await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
 

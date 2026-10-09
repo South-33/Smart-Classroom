@@ -153,6 +153,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const posePre = metric(status, "pose_preprocess_ms");
   const poseInfer = metric(status, "pose_inference_ms");
   const posePost = metric(status, "pose_postprocess_ms");
+  const poseCalls = finiteNumber(pose.count_2s);
 
   const tracking = metric(status, "tracking_ms");
   const recognition = metric(status, "recognition_ms");
@@ -335,13 +336,15 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
           <PipelineMetric
             label="Pose"
             value={pose}
-            subvalue="Runs alongside CPU tracking"
+            display={poseCalls === 0 ? "Idle" : undefined}
+            subvalue={poseCalls === 0 ? "No model calls in last 2 s" : poseCalls != null ? `${poseCalls} ${poseCalls === 1 ? "call" : "calls"} in last 2 s` : "Runs alongside CPU tracking"}
             details={[
-              { label: "Batch", value: fmt(poseBatch.current_2s, 0) },
+              { label: "Images per call", value: fmt(poseBatch.current_2s, 1) },
               { label: "Tensor setup", value: fmtMetric(posePre) },
               { label: "Model execution / wait", value: fmtMetric(poseInfer) },
               { label: "Result copy / decode", value: fmtMetric(posePost) },
               { label: "Input", value: "Reuses the YOLO camera tensor when possible" },
+              { label: "When used", value: "Person detections or enrollment images" },
             ]}
           />
           <PipelineMetric label="Tracking" value={tracking} subvalue="CPU updates for camera batch" warn={12} bad={18} />

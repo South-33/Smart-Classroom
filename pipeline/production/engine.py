@@ -1066,23 +1066,17 @@ class ProductionEngine:
                 value = self.tracker.last_predict_breakdown_ms.get(component)
                 if value is not None:
                     self.global_metrics.add(f"yolo_{component}_ms", value)
-            self.global_metrics.add("pose_decode_ms", self.tracker.last_pose_decode_ms)
-            self.global_metrics.add(
-                "pose_preprocess_ms",
-                float(getattr(self.tracker, "last_topdown_pose_preprocess_ms", 0.0)),
-            )
-            self.global_metrics.add(
-                "pose_inference_ms",
-                float(getattr(self.tracker, "last_topdown_pose_inference_ms", 0.0)),
-            )
-            self.global_metrics.add(
-                "pose_postprocess_ms",
-                float(getattr(self.tracker, "last_topdown_pose_postprocess_ms", 0.0)),
-            )
-            self.global_metrics.add(
-                "pose_batch_size",
-                float(getattr(self.tracker, "last_topdown_pose_batch_size", 0)),
-            )
+            # Model-call costs exclude idle camera updates and detector decoding.
+            # Otherwise occasional pose calls appear cheap with a rounded zero batch.
+            pose_batch_size = int(getattr(self.tracker, "last_topdown_pose_batch_size", 0))
+            if any(inference_enabled) and pose_batch_size > 0:
+                pose_ms = 0.0
+                for component in ("preprocess", "inference", "postprocess"):
+                    elapsed_ms = float(getattr(self.tracker, f"last_topdown_pose_{component}_ms", 0.0))
+                    self.global_metrics.add(f"pose_{component}_ms", elapsed_ms)
+                    pose_ms += elapsed_ms
+                self.global_metrics.add("pose_decode_ms", pose_ms)
+                self.global_metrics.add("pose_batch_size", pose_batch_size)
             self.global_metrics.add(
                 "pose_fresh_count",
                 float(getattr(self.tracker, "last_topdown_pose_fresh_instances", 0)),

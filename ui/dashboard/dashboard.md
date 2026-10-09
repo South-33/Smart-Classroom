@@ -47,6 +47,13 @@ CUDA kernel timer. Each card averages its own calls over two seconds. Do not
 add these averages as if they came from one camera cycle. Percentiles remain
 in the card details.
 
+Pose counts only real model calls. Idle camera updates do not lower its mean or
+percentiles. The card shows call count over two seconds, mean images per call,
+and Idle when no call occurred. A brief person detection or an enrollment image
+can trigger Pose even when the displayed preview looks empty. Timing variation
+alone does not prove a pose or detection error. Overlay switches change drawing,
+not model execution.
+
 Camera resize/pad is CPU image work per frame, before dispatch. YOLO tensor
 setup/upload is a separate batch step; queued GPU conversions can finish in
 the model-execution interval. Pose reuses that tensor where possible. Keep these

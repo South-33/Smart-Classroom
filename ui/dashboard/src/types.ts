@@ -1,6 +1,8 @@
 export type UnknownRecord = Record<string, unknown>;
 
 export interface MetricWindow {
+  count_2s?: number;
+  count_30s?: number;
   current_2s?: number | null;
   p50_30s?: number | null;
   p95_30s?: number | null;

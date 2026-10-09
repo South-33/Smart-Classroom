@@ -62,7 +62,8 @@ class RollingMetric:
                     break
                 recent_two_sum += value
                 recent_two_count += 1
-            recompute_percentiles = include_percentiles or self._cached_p50 is None
+            window_count = len(self.samples)
+            recompute_percentiles = include_percentiles or self._cached_p50 is None or not window_count
             recent = (
                 [value for _sample_at, value in self.samples]
                 if recompute_percentiles
@@ -87,6 +88,8 @@ class RollingMetric:
                 self._cached_p95 = cached_p95
 
         return {
+            "count_2s": recent_two_count,
+            "count_30s": window_count,
             "current_2s": (
                 None
                 if not recent_two_count

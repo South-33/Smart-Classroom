@@ -253,7 +253,7 @@ input::placeholder { color: #a1a19b; }
 .pipeline-metric.warn > strong { color: var(--warning); }
 .pipeline-metric.bad { background: var(--danger-soft); }
 .pipeline-metric.bad > strong { color: var(--danger); }
-.pipeline-hover { display: none; position: absolute; z-index: 90; top: 100%; left: 0; right: 0; width: 100%; box-sizing: border-box; padding: 11px 13px 9px; background: #fff; border: 1px solid var(--rule-dark); box-shadow: 0 14px 34px rgba(20,20,18,.14); }
+.pipeline-hover { display: none; position: absolute; z-index: 90; top: 100%; left: auto; right: 0; width: max(100%, 260px); max-width: calc(100vw - 24px); box-sizing: border-box; padding: 11px 13px 9px; background: #fff; border: 1px solid var(--rule-dark); box-shadow: 0 14px 34px rgba(20,20,18,.14); }
 .pipeline-metric:hover .pipeline-hover,
 .pipeline-metric:focus .pipeline-hover,
 .pipeline-metric:focus-within .pipeline-hover { display: block; }
@@ -264,10 +264,10 @@ input::placeholder { color: #a1a19b; }
 .pipeline-hover-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid #ecece8; }
 .pipeline-hover-row span,
 .resource-stat .pipeline-hover-row span,
-.pipeline-metric .pipeline-hover-row span { display: inline-block; color: var(--muted); font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pipeline-metric .pipeline-hover-row span { display: inline-block; color: var(--muted); font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: normal; min-width: 0; white-space: normal; }
 .pipeline-hover-row strong,
 .resource-stat .pipeline-hover-row strong,
-.pipeline-metric .pipeline-hover-row strong { display: inline-block; margin: 0; font: 700 13px "SFMono-Regular", Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; color: var(--ink); text-transform: none; letter-spacing: normal; }
+.pipeline-metric .pipeline-hover-row strong { display: inline-block; margin: 0; font: 700 13px "SFMono-Regular", Consolas, monospace; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; max-width: 60%; text-align: right; flex: 0 0 60%; color: var(--ink); text-transform: none; letter-spacing: normal; }
 .resource-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .resource-stat { position: relative; min-width: 0; background: var(--soft); padding: 11px 13px; min-height: 72px; cursor: default; display: flex; flex-direction: column; justify-content: space-between; }
 .resource-stat span,

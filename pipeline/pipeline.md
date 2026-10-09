@@ -88,6 +88,11 @@ A confirmed name follows its physical track ID, including short lost states. Mis
 
 ## Pose
 
+Health reports pose model-call time, excluding idle updates and detector result
+decoding. Call counts distinguish a quiet interval from a cheaper model call.
+Pose runs for camera images with person detections and ready enrollment images;
+turning off the preview's Pose overlay does not disable inference.
+
 - **Current:** YOLO26n-pose uses FP16 TensorRT on whole-camera tensors. Pose boxes associate landmarks with existing tracks. They do not replace detector boxes, create IDs or appear as another person box. Ready enrollment images can share a call, up to four total images.
 - **Why:** sharing the detector tensor removes another camera preparation path. After detection, pose GPU work overlaps same-frame TrackTrack CPU work. Both finish before recognition and publication; no extra frame of delay is added.
 - **Measured cost:** [same-frame overlap evidence](../jetson/receipts/same-frame-tracker-pose-overlap-20261007.json) records the accepted overlap. [Pose matching](../jetson/receipts/benchmark-pose-matching-20261007.json) now computes box overlaps once while preserving scalar scores and greedy tie order. Isolated 30-person matching fell from about 4.5 to 1.5 ms per camera. In the complete fixed workload, overload tracking/pose CPU fell from about 45.8 to 39.9 ms per pair and processing rose from about 5.7 to 6.0 FPS per camera. Normal rate stayed within the reference range; loaded 30 FPS remains unmet.
