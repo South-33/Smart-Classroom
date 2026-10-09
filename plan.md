@@ -1,8 +1,12 @@
 # Repo overhaul plan
 
-Updated 2026-10-09. This is the only plan. Repo structure, tool cleanup, scoped
-regression checks and the benchmark method review are complete. Full local
-verification passed. No further repo-cleanup defect is currently established.
+Updated 2026-10-09. This is the only plan. The repeat review uses the first plan
+at `2905631b` as its scope reference. The repeat cleanup review is complete.
+It fixed misleading Pose timing and timestamp rounding, removed obsolete Pose
+controls and a research-state deployment gate, and shared recording timing and
+review rules. Repeated tests were combined and historical recognition evidence
+was moved into its owner's output without data loss. Full verification passed;
+deployed bytes matched all 550 files and all five services were active.
 Passage model accuracy, named-identity accuracy, field coverage and the large
 performance pass are later work. They must not become repo-cleanup gates.
 **Loaded 30 FPS per camera remains a target, not a condition for closing this
@@ -22,8 +26,9 @@ pass.** Do not claim that capacity or real-result accuracy is proved.
    and restore intended services. Close this pass without starting model training
    or an open-ended optimization campaign.
 
-These checks are complete; they are not a new pending acceptance list. A general
-cleanup continuation must not restart Passage model tuning or field collection.
+The checks above are complete. Reopen cleanup for a demonstrated fault or a
+useful simplification, not to repeat settled reviews. A general cleanup
+continuation must not restart Passage model tuning or field collection.
 Later benchmark work should isolate workload and harness costs before treating
 lower controlled FPS as a live regression; the total harness cost is not proved.
 Completed decisions live with their owners. Do not restart rejected marginal
@@ -44,6 +49,19 @@ Do not add another CLI framework, inference loop, config route or handbook.
 After an experiment, integrate accepted code, retain useful evidence with the
 owner, and remove the trial. Git holds rejected code. Recordings, labels,
 observations, source models and recovery backups are durable data.
+
+## Coverage of the first plan
+
+| Area | Current shape and decision |
+| --- | --- |
+| Folders and names | Owner code, tests, evidence and output stay together. Jetson has benchmark, deploy, hardware, test and receipts. Do not add empty experiment or archive folders. |
+| Commands | `dev.ps1` dispatches to existing owners. Capture, review, replay and device operations have different jobs. Keep them; do not merge their implementation just to reduce the command count. |
+| Config and deployment | One production selection; builders read it. Remove controls with only one supported value. Selective deploy checks sent bytes and service isolation, without requiring optional research state. |
+| Recording and attendance | One policy reader, shared timing reader and campus day for playback/review, durable corrections, and owner queries behind thin HTTP routes. Read-only APIs already supply agent inspection; another ledger or CLI is unnecessary. |
+| Experiments and docs | Trials belong to the smallest changed owner. Integrate accepted code; keep useful evidence and lessons; delete rejected machinery. Owner docs describe current stages and alternatives. |
+| Dependencies and languages | Keep Python with native inference/image libraries, TypeScript UI/backend and the small native launcher. The laptop and NVIDIA runtime have different dependency constraints. A new language needs measured benefit. |
+| Tests and gates | Keep behavior, pixel/geometry, buffer ownership, data and recovery checks. Obsolete-selector checks were removed; repeated recorder and attendance checks were combined. Accuracy campaigns and electrical/environment diagnostics are not routine deployment requirements. |
+| Benchmark tools | Compute and video purposes are separate and reuse production. Automatic setting sweeps from the first plan are still later work; individual runs and comparison already work. |
 
 ## Two benchmark purposes
 
@@ -87,6 +105,14 @@ before releasing duplicate synthetic media. Preserve real footage.
   camera resize/pad and model tensor setup/upload. All-thread capture CPU includes
   the calling thread. Camera-read wall time includes sensor wait. Recording
   targets and preview encoding are not measured network delivery.
+- Pose timing counts executed model calls, not idle updates or detector decoding.
+  Health shows recent call count and Idle. Brief detections or enrollment can
+  trigger real calls between displayed previews; variation alone is not a bug.
+- Camera pairs retain source timestamps, dispatch IDs and measured skew. Shared
+  dispatch is not simultaneous exposure. Live previews arrive independently;
+  playback and review use recorded alignment. Transfers do not rewrite source
+  time. The browser preserves integer timestamps; device source age excludes
+  subsequent network/browser delay.
 - Real footage is evaluation-only, never Passage training input. Review labels
   describe visible source frames; model predictions are not truth labels.
 - Dashboard redesign and expanded classroom policy remain separate. Do not
@@ -107,6 +133,10 @@ before releasing duplicate synthetic media. Preserve real footage.
 - Loaded capacity remains **30 processed FPS per camera** under the unchanged
   declared demand. Review benchmark/live differences first; deeper performance
   work comes after this pass. Preserve required stages, pixels and track semantics.
+- When repeated setting trials justify automation, add a thin serial sweep over
+  the existing compute runner and comparison. Keep trial settings under owner
+  output, preserve production selection, and restore services after failure.
+  Do not add another pipeline, profile registry or model-promotion gate.
 
 The curated selection has five windows, 710 pairs and about 56 seconds. Videos
 remain under `pipeline/production/recording/data`; the manifest is at
