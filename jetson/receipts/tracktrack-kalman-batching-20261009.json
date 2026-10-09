@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-09",
+  "scope": "TrackTrack matched-track Kalman correction batching",
+  "question": "Can TrackTrack reduce dense-scene CPU by batching the per-match Kalman correction while preserving selected association behavior?",
+  "valid_evidence": {
+    "exact_order_kernel_jetson": {
+      "people": 30,
+      "method": "Production inference thread limits, Jetson services intentionally paused, 1,500 repeated correction batches. The expensive 4x4 solve is stacked, while covariance correction keeps the original per-track multi_dot operation order.",
+      "serial_us_per_30": 2423.897,
+      "batched_us_per_30": 582.870,
+      "speedup": 4.159,
+      "mean_array_equal": true,
+      "covariance_array_equal": true,
+      "estimated_saved_ms_per_30_track_camera_update": 1.841027
+    },
+    "fixed_detector_replay_python_prototype": {
+      "frames": 2316,
+      "source": "pipeline/production/tracking/benchmark/output/detections-yolo26n-nmsfalse-384x640-v4.json",
+      "outputs_exact": true,
+      "mismatches": 0,
+      "laptop_baseline_mean_ms": 0.9798557857815128,
+      "laptop_candidate_mean_ms": 1.5342351471316005,
+      "speedup": 0.6386607604534722,
+      "finding": "The full Python TrackTrack override is slower on the mixed-density fixed replay because stacking/list construction and duplicated private update logic outweigh the batched solve saving on ordinary scenes."
+    },
+    "dense_laptop_python_prototype": {
+      "people": 30,
+      "frames": 300,
+      "baseline_ms_per_frame": 2.7302153332857415,
+      "candidate_ms_per_frame": 2.5969866666127928,
+      "speedup": 1.051300465408938,
+      "finding": "Even at 30 people the Python-level whole-tracker copy gains only about five percent on the laptop."
+    },
+    "opencv_solver_replay": {
+      "frames": 2316,
+      "outputs_exact": true,
+      "mismatched_frames": 0,
+      "laptop_baseline_ms_per_frame": 0.8024404141623671,
+      "laptop_candidate_ms_per_frame": 0.7739756477385276,
+      "speedup": 1.036777341130836,
+      "finding": "Replacing only NumPy solve with OpenCV LU keeps the fixed replay byte-identical but saves only about 3.7% tracker time on the laptop."
+    }
+  },
+  "excluded_evidence": [
+    "Later Jetson whole-tracker probes were contaminated by overlapping stale scratch benchmark processes and service-control shells. Their timings are discarded and no acceptance claim uses them.",
+    "The pure fully-vectorized covariance expression was faster but changed floating-point operation order by about 5.7e-14; the exact-order kernel above is the relevant result."
+  ],
+  "decision": "Do not integrate the current Python batched-TrackTrack prototype and do not copy upstream TrackTrack.update into production for this optimization. The kernel result is promising, but the maintainable implementation would need to batch or compile the correction without duplicating the tracker algorithm. Production remains the selected serial in-process TrackTrack.",
+  "next": "If tracking CPU is revisited, target a small upstream/native batched Kalman correction seam or another compiled same-process kernel. Require fixed-row exact output and complete-device gain before retention."
+}
