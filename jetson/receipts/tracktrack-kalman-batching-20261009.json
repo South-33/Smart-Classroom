@@ -91,12 +91,60 @@
         "The candidate source digest differs because the temporary benchmark module and tracker import seam were present only for the trial."
       ],
       "finding": "Busy/overload sampled TrackTrack CPU fell by about 9.2%/11.5%, but complete throughput improved only about 0.59/0.24 FPS per camera; normal improved about 0.16 FPS. Loaded 30 FPS remained unmet, so the whole-tracker Python copy is rejected."
+    },
+    "opencv_solver_jetson_ab": {
+      "people": 30,
+      "method": "Six alternating dense TrackTrack trials at the selected 1574.4 MHz CPU clock with the production performance lease. The first baseline trial was a startup outlier; the five stable trials are the decision evidence.",
+      "stable_baseline_thread_ms_per_frame": [
+        10.0833,
+        10.1501,
+        10.1795,
+        10.2386,
+        10.2033
+      ],
+      "stable_candidate_thread_ms_per_frame": [
+        9.7322,
+        9.7348,
+        9.7798,
+        9.7294,
+        9.769
+      ],
+      "stable_median_baseline_ms_per_frame": 10.1795,
+      "stable_median_candidate_ms_per_frame": 9.7348,
+      "stable_median_speedup": 1.043,
+      "outputs_exact_all_trials": true,
+      "cpu_khz": 1574400,
+      "oc3_fallback": null,
+      "finding": "Replacing only the per-track NumPy solve with OpenCV LU is maintainable and exact in the measured output, but saves only about four percent of whole dense TrackTrack CPU on Jetson. That is too small to justify a production specialization."
+    },
+    "opencv_multilease_combination": {
+      "run": "jetson/benchmark/output/multilease-opencv-combined-20261009",
+      "scenario": "5-second warmup and 10-second phases; diagnostic only, combining the already-rejected camera multi-lease trial with the OpenCV Kalman seam",
+      "processed_fps_per_camera": {
+        "quiet": 28.41495576843709,
+        "normal": 24.169587448119735,
+        "enrollment_only": 29.76679581090995,
+        "enrollment": 22.188064160154422,
+        "busy": 13.960020262941743,
+        "overload": 6.409564335492937,
+        "recovery": 25.12356496126974
+      },
+      "missing_work": [
+        "enrollment: enrollment did not complete",
+        "busy: enrollment did not complete",
+        "overload: enrollment did not complete",
+        "Recording: 40 dropped pair(s)"
+      ],
+      "oc3": "OC3 counter increased once and the benchmark performance lease fell back the GPU profile as designed.",
+      "services_restored_by_runner": true,
+      "post_restore_health": "PASS after baseline files were restored and the engine warmed up",
+      "finding": "Reject the combination. It increased device pressure, triggered the safety fallback, regressed throughput, and dropped recording pairs. Because two rejected changes were combined, this run is not attribution evidence for the OpenCV solver alone."
     }
   },
   "excluded_evidence": [
     "Later Jetson whole-tracker probes were contaminated by overlapping stale scratch benchmark processes and service-control shells. Their timings are discarded and no acceptance claim uses them.",
     "The pure fully-vectorized covariance expression was faster but changed floating-point operation order by about 5.7e-14; the exact-order kernel above is the relevant result."
   ],
-  "decision": "Do not integrate the current Python batched-TrackTrack prototype and do not copy upstream TrackTrack.update into production for this optimization. The kernel result is promising, but the maintainable implementation would need to batch or compile the correction without duplicating the tracker algorithm. Production remains the selected serial in-process TrackTrack.",
-  "next": "If tracking CPU is revisited, target a small upstream/native batched Kalman correction seam or another compiled same-process kernel. Require fixed-row exact output and complete-device gain before retention."
+  "decision": "Do not integrate the Python batched-TrackTrack prototype or the OpenCV Kalman specialization. The exact-order batching kernel is promising for a future native/upstream seam, but the Python whole-tracker copy is too costly and the smaller OpenCV-only seam saves only about four percent of dense tracker CPU.",
+  "next": "If tracking CPU is revisited, target a small upstream/native batched Kalman correction seam or another compiled same-process kernel. Require fixed-row exact output and complete-device gain before retention; do not retry camera multi-leasing until dense CPU work is materially lower."
 }
