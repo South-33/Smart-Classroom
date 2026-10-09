@@ -1,4 +1,4 @@
-﻿{
+{
   "date": "2026-10-09",
   "scope": "Camera reader concurrent native-frame leases on the Jetson pilot",
   "question": "Does allowing the parent to hold more than one protected five-slot camera-ring lease improve complete loaded capacity?",

@@ -1,4 +1,4 @@
-﻿# Pipeline
+# Pipeline
 
 This document owns the live pipeline and its engineering decisions. [Passage](passage/passage.md) owns model development and review. [Jetson](../jetson/jetson.md) owns deployment, services and device measurements. [Dashboard](../ui/dashboard/dashboard.md) owns its UI, API and transport behavior.
 
@@ -254,7 +254,7 @@ resize/IPC do not belong in that synchronous submit cost, but recording can
 retain native camera leases. Physical camera delivery stayed near 30 FPS while
 prepared and processed rates collapsed under load. Improve tracking/recognition
 and exposure CPU first; measure lease duration and reader-to-YOLO timing before
-any further ring design. The benchmark also injects synthetic scenes after
+any further ring design. A short [multi-lease ring trial](../jetson/receipts/camera-multilease-20261009.json) raised prepared FPS to about 30 in dense phases, but increased CPU pressure and reduced busy/overload processed FPS, so production keeps one outstanding native-frame lease. The benchmark also injects synthetic scenes after
 real capture: its `scene_input` stage is benchmark work, not an independent
 production decoding cost. Never sum concurrent model stage walls as a batch.
 
@@ -280,4 +280,3 @@ work. Background capture, preparation, recording and clients also share device
 resources. Hot-path headroom alone is not free CPU/GPU capacity.
 
 Use source-frame model outputs to investigate detection or identity. A screen recording can locate a visible fault but cannot prove detector output. Call a metric recall, false-positive rate or ID-switch rate only when the needed labels exist. Check that historical footage still exists before using an old dataset.
-
