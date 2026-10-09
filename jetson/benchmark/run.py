@@ -267,6 +267,9 @@ def recover(root: Path) -> None:
         raise RuntimeError("The recorded process ID is in use. Stop the running benchmark or inspect the device first.")
     if not set(state["active"]) <= set(UNITS):
         raise ValueError("Recovery state contains an unknown pilot service")
+    runtime_masked_units = state.get("runtime_masked_units", [])
+    if any(unit not in UNITS[:3] for unit in runtime_masked_units):
+        raise ValueError("Recovery state contains an unknown runtime-masked pilot service")
     clients = state.get("client_units", [])
     if any(not re.fullmatch(r"smartcampus-benchmark-(recorder|remote)-[0-9a-f]{12}\.service", unit) for unit in clients):
         raise ValueError("Recovery state contains an unknown benchmark client")
@@ -312,7 +315,8 @@ class PilotServices:
             raise RuntimeError("Start the benchmark through its CLI so it owns a separate process group")
         self.state = {"active":self.active,"restored":False, "pid":os.getpid(),
             "start_ticks":process_identity(os.getpid()),
-            "boot_id":Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+            "boot_id":Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+            "runtime_masked_units":[]}
         self.save()
         try:
             # These remain real service processes and consume the benchmark IPC.
@@ -320,6 +324,17 @@ class PilotServices:
             # already active. Start clients first, then pause all pilot writers.
             subprocess.run(["systemctl", "--user", "start", *UNITS[3:]], check=True)
             subprocess.run(["systemctl", "--user", "stop", *UNITS[:3]], check=True)
+            # Recovery timers, terminal dependencies, or another service action
+            # must not reactivate a production IPC/camera owner while the
+            # benchmark owns the physical cameras. Runtime masks disappear on
+            # reboot and are explicitly removed by normal or interrupted-run
+            # recovery before the original service state is restored.
+            subprocess.run(
+                ["systemctl", "--user", "mask", "--runtime", *UNITS[:3]],
+                check=True,
+            )
+            self.state["runtime_masked_units"] = list(UNITS[:3])
+            self.save()
             if any(subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
                    for unit in UNITS[:3]):
                 raise RuntimeError("A pilot writer is still active; cameras cannot be shared with the benchmark")
@@ -330,6 +345,15 @@ class PilotServices:
 
     def restore(self) -> None:
         results = []
+        runtime_masked_units = list(self.state.get("runtime_masked_units", []))
+        if runtime_masked_units:
+            unmask = subprocess.run(
+                ["systemctl", "--user", "unmask", *runtime_masked_units],
+            ).returncode
+            results.append(unmask)
+            if unmask == 0:
+                self.state["runtime_masked_units"] = []
+                self.save()
         # Start first: client Wants dependencies can activate an unwanted
         # engine. Stop previously inactive units after all starts have settled.
         for action, units in (("start",self.active),("stop",[unit for unit in UNITS if unit not in self.active])):

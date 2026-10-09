@@ -352,14 +352,23 @@ def test_restore_preserves_previous_service_state(tmp_path,monkeypatch,failed,in
 
 def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch):
     active = set(benchmark.UNITS)
+    masked = set()
     def systemctl(args,**_):
         action = args[2]
         if action == "is-active":
             return SimpleNamespace(returncode=0 if args[-1] in active else 3)
+        if action == "mask":
+            units = [value for value in args[3:] if not value.startswith("-")]
+            masked.update(units)
+            return SimpleNamespace(returncode=0)
+        if action == "unmask":
+            masked.difference_update(args[3:])
+            return SimpleNamespace(returncode=0)
         units = args[3:]
         if action == "start":
-            active.update(units)
-            if benchmark.UNITS[3] in units:
+            allowed = [unit for unit in units if unit not in masked]
+            active.update(allowed)
+            if benchmark.UNITS[3] in allowed and benchmark.UNITS[0] not in masked:
                 active.add(benchmark.UNITS[0])
         else:
             active.difference_update(units)
@@ -370,7 +379,47 @@ def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch):
     monkeypatch.setattr(benchmark.Path,"read_text",lambda *_: "test-boot")
     with benchmark.PilotServices(tmp_path/"services.json"):
         assert active == set(benchmark.UNITS[3:])
+        assert masked == set(benchmark.UNITS[:3])
+        # An outside recovery/start attempt cannot steal the cameras or IPC.
+        systemctl(["systemctl","--user","start",*benchmark.UNITS[:3]])
+        assert active == set(benchmark.UNITS[3:])
     assert active == set(benchmark.UNITS)
+    assert not masked
+
+
+def test_recovery_unmasks_benchmark_pilot_before_restoring(tmp_path, monkeypatch):
+    masked = set(benchmark.UNITS[:3])
+    active = set()
+    services = benchmark.PilotServices(tmp_path/"services.json")
+    services.active = list(benchmark.UNITS)
+    services.state = {
+        "active": list(benchmark.UNITS),
+        "restored": False,
+        "runtime_masked_units": list(benchmark.UNITS[:3]),
+    }
+
+    def systemctl(args, **_):
+        action = args[2]
+        if action == "unmask":
+            masked.difference_update(args[3:])
+            return SimpleNamespace(returncode=0)
+        if action == "is-active":
+            return SimpleNamespace(returncode=0 if args[-1] in active else 3)
+        units = args[3:]
+        if action == "start":
+            assert not masked.intersection(units)
+            active.update(units)
+        elif action == "stop":
+            active.difference_update(units)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(benchmark.subprocess, "run", systemctl)
+    services.restore()
+    assert not masked
+    assert active == set(benchmark.UNITS)
+    state = json.loads(services.state_path.read_text())
+    assert state["runtime_masked_units"] == []
+    assert state["restored"] is True
 
 
 def empty_run(root,workload):
