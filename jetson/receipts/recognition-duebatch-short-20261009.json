@@ -1,0 +1,28 @@
+{
+  "date": "2026-10-09",
+  "result": "REJECT_RECOGNITION_DUE_BATCH",
+  "run": "jetson/benchmark/output/recognition-duebatch-source15-short-v1-20261009",
+  "candidate": "Service deferred face/PAD work when its defer deadline becomes due even when nominal scheduler capacity is unavailable; run together with the preview-source 15 FPS trial config.",
+  "coverage_complete": false,
+  "services_restored": true,
+  "recording_dropped_pairs": 0,
+  "recording_failures": 0,
+  "processed_fps": {
+    "normal": {"A": 29.633333333333333, "B": 29.706666666666667},
+    "enrollment": {"A": 28.736842105263158, "B": 28.736842105263158},
+    "busy": {"A": 25.08695652173913, "B": 25.08695652173913},
+    "overload": {"A": 18.866666666666667, "B": 18.866666666666667},
+    "recovery": {"A": 25.105263157894736, "B": 25.105263157894736}
+  },
+  "overload_recognition": {
+    "tracks_observed": 120,
+    "eligible_tracks": 80,
+    "admitted_tracks": 71,
+    "eligible_without_admission": 9,
+    "pad_completed_tracks": 55,
+    "identity_completed_tracks": 38,
+    "tracks_with_admission_rejection": 26,
+    "oldest_queue_age_ms_max": 3031.698
+  },
+  "decision": "Reject. Throughput is below both the valid short baseline and the preview-source-only candidate, while recognition work still builds multi-second queue age under overload. Deadline-forced service does not close the camera capacity gap."
+}

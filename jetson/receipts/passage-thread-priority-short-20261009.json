@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-09",
+  "result": "REJECT_PASSAGE_THREAD_NICE_15",
+  "run": "jetson/benchmark/output/capacity-passage-nice15-short-20261009",
+  "candidate": "Apply nice 15 only to the Passage worker native thread, leaving the inference thread at normal priority.",
+  "services_restored": true,
+  "recording_dropped_pairs": 0,
+  "recording_failures": 0,
+  "processed_fps": {
+    "normal": {"A": 25.956521739130434, "B": 26.036231884057973},
+    "enrollment": {"A": 15.06875, "B": 17.2},
+    "busy": {"A": 15.0, "B": 15.0},
+    "overload": {"A": 15.10897435897436, "B": 15.10897435897436},
+    "recovery": {"A": 15.243055555555555, "B": 15.243055555555555}
+  },
+  "loaded_delivery_regressions": {
+    "busy_recording_written_fps": 0.0,
+    "overload_recording_written_fps": 0.0,
+    "busy_preview_failures": 18,
+    "overload_preview_failures": 24
+  },
+  "decision": "Reject. The candidate materially degraded appliance throughput and client/recording delivery. Do not demote the Passage worker using per-thread nice in this implementation."
+}
