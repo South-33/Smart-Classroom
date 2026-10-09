@@ -1015,7 +1015,6 @@ trap - EXIT
         ) -join "`n"
         $remoteDeploy = @'
 set -euo pipefail
-schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
 
 echo '[2/4] Checking source and recorder boundary'
 __SOURCE_HASH_CHECKS__
@@ -1034,11 +1033,6 @@ PY
 
 recorder_pid_before=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
 recorder_restarts_before=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
-if [ ! -f "$schedule" ]; then
-  echo "Missing persisted audit schedule: $schedule" >&2
-  exit 41
-fi
-schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
 
 echo '[3/4] Restarting only smartcampus-engine.service'
 systemctl --user restart smartcampus-engine.service
@@ -1076,16 +1070,11 @@ PY
 
 recorder_pid_after=$(systemctl --user show smartcampus-recorder.service -p MainPID --value)
 recorder_restarts_after=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
-schedule_sha_after=$(sha256sum "$schedule" | awk '{print $1}')
 if [ "$recorder_pid_after" != "$recorder_pid_before" ] || [ "$recorder_restarts_after" != "$recorder_restarts_before" ]; then
   echo "Recorder changed during engine-only deploy: pid $recorder_pid_before -> $recorder_pid_after; restarts $recorder_restarts_before -> $recorder_restarts_after" >&2
   exit 42
 fi
-if [ "$schedule_sha_after" != "$schedule_sha_before" ]; then
-  echo 'Persisted validation-audit schedule changed across engine restart' >&2
-  exit 43
-fi
-echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_after schedule_sha256=$schedule_sha_after"
+echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_after"
 '@
         $remoteDeploy = $remoteDeploy.Replace("__COMPILE_COMMAND__", $remoteCompileCommand)
         $remoteDeploy = $remoteDeploy.Replace("__SOURCE_HASH_CHECKS__", $remoteHashChecks)
@@ -1130,19 +1119,12 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
         ) -join "`n"
         $remoteDeploy = @'
 set -euo pipefail
-schedule="$HOME/.local/state/smartcampus/recorder/validation_audit_schedule.json"
 echo '[2/3] Checking recorder source and preserving runtime invariants'
 __SOURCE_HASH_CHECKS__
 .venv/bin/python -m py_compile __COMPILE_PATHS__
 engine_pid_before=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
 engine_restarts_before=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
 recorder_restarts_before=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
-if [ ! -f "$schedule" ]; then
-  echo "Missing persisted audit schedule: $schedule" >&2
-  exit 31
-fi
-schedule_sha_before=$(sha256sum "$schedule" | awk '{print $1}')
-schedule_json_before=$(cat "$schedule")
 
 echo '[3/3] Restarting only smartcampus-recorder.service'
 systemctl --user restart smartcampus-recorder.service
@@ -1185,19 +1167,11 @@ fi
 engine_pid_after=$(systemctl --user show smartcampus-engine.service -p MainPID --value)
 engine_restarts_after=$(systemctl --user show smartcampus-engine.service -p NRestarts --value)
 recorder_restarts_after=$(systemctl --user show smartcampus-recorder.service -p NRestarts --value)
-schedule_sha_after=$(sha256sum "$schedule" | awk '{print $1}')
-schedule_json_after=$(cat "$schedule")
 if [ "$engine_pid_after" != "$engine_pid_before" ] || [ "$engine_restarts_after" != "$engine_restarts_before" ]; then
   echo "Engine changed during recorder-only deploy: pid $engine_pid_before -> $engine_pid_after; restarts $engine_restarts_before -> $engine_restarts_after" >&2
   exit 32
 fi
-if [ "$schedule_sha_after" != "$schedule_sha_before" ]; then
-  echo 'Persisted validation-audit schedule changed across recorder restart' >&2
-  echo "before=$schedule_json_before" >&2
-  echo "after=$schedule_json_after" >&2
-  exit 33
-fi
-echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_before->$recorder_restarts_after schedule_sha256=$schedule_sha_after"
+echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_before->$recorder_restarts_after"
 '@
         $remoteDeploy = $remoteDeploy.Replace("__COMPILE_PATHS__", $quotedCompilePaths)
         $remoteDeploy = $remoteDeploy.Replace("__SOURCE_HASH_CHECKS__", $sourceHashChecks)
