@@ -176,5 +176,30 @@
     "interpretation": "When pose and detector agree, box geometry is usually close (matched median IoU about 0.88-0.91). But no pose confidence threshold simultaneously preserves detector-owned person coverage and controls extra pose boxes. The failure is strongest on dense inside scenes: even the permissive 0.01 pose threshold matches only about 68% of detector boxes at IoU 0.50 while producing many extras. Raising the threshold improves precision but loses much more coverage.",
     "decision": "Keep the detector as the authority for person existence and TrackTrack observations. Keep pose as a track decorator. Do not replace the detector with the current pose model or reduce detector cadence on the assumption that pose can carry person tracking."
   },
-  "next": "Continue the whole-appliance queue at detector input conversion and other measured critical-path costs. Avoid retrying pose-owned person tracking with the current models unless a materially different pose model is introduced."
+  "detector_input_conversion": {
+    "result": "NO_REWRITE_JUSTIFIED",
+    "loaded_observation": "The accepted overload benchmark reports about 10.8 ms p50 in the detector preprocess bucket, larger than detector TensorRT inference. This initially made input conversion look like a major rewrite target.",
+    "isolated_exact_path": {
+      "shape": [2, 384, 640, 3],
+      "input": "uint8 BGR HWC",
+      "model_tensor_dtype": "float32 on the current detector engine path",
+      "warmup": 30,
+      "trials": 180,
+      "gpu_elapsed_ms_median": {
+        "host_to_cuda_copy": 0.33792001008987427,
+        "bgr_hwc_to_rgb_nchw": 0.23041599988937378,
+        "normalize_cast": 0.21745599806308746,
+        "complete_sequence": 0.6848959922790527
+      },
+      "cpu_enqueue_ms_median": {
+        "host_to_cuda_copy": 0.3760640029213391,
+        "bgr_hwc_to_rgb_nchw": 0.1536859999760054,
+        "normalize_cast": 0.1476379984524101,
+        "complete_sequence": 0.5028049999964423
+      }
+    },
+    "interpretation": "The exact conversion kernels are already sub-millisecond in isolation. Therefore the large loaded preprocess wall bucket is dominated by appliance contention/queueing or synchronization around the conversion, not by ten milliseconds of useful conversion compute. Even a perfect fused kernel could only remove a fraction of a millisecond from the intrinsic path.",
+    "decision": "Do not add a custom CUDA/NVRTC fused preprocessor now. It would add a new native GPU build/runtime surface for a sub-millisecond intrinsic path. Reduce the larger competing camera/display/recording/model workloads first, then remeasure the loaded preprocess bucket."
+  },
+  "next": "Continue the whole-appliance queue at camera capture/decode and other measured shared-resource consumers. Avoid retrying pose-owned person tracking with the current models or adding a custom detector preprocessing kernel without new evidence."
 }
