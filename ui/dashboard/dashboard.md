@@ -12,7 +12,9 @@ The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its 
 
 Saved-footage frame requests have a ten-second timeout. A stalled decode or
 connection releases playback's one pending request so its existing retry logic
-can recover instead of leaving the viewer waiting indefinitely.
+can recover instead of leaving the viewer waiting indefinitely. When neither
+requested camera has a saved frame, the viewer reports unavailable footage
+instead of advancing a blank frame as successful playback.
 
 Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the browser's local timezone. A remote viewer therefore sees the same day boundary as the Jetson.
 

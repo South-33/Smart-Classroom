@@ -329,6 +329,9 @@ export async function recordingFramePair(
     includeB ? recordingFrame(sessionId, "B", atSeconds, overlays) : Promise.resolve(null),
   ]);
   const reference = cameraA ?? cameraB;
+  if ((includeA || includeB) && !reference) {
+    throw new Error("No recording frame is available at this moment");
+  }
   return {
     cameraA,
     cameraB,

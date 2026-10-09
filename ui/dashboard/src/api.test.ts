@@ -112,6 +112,35 @@ it("times out a stalled saved-frame request instead of blocking playback", async
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
+it("reports missing footage instead of treating an empty camera pair as played", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    jsonResponse({ error: "recording not available" }, { status: 404 }),
+  );
+  await expect(recordingFramePair("removed-session", 3, true, true, {
+    boxes: false, pose: false, labels: false,
+  })).rejects.toThrow("No recording frame is available");
+});
+
+it("still displays retained footage when only one camera frame is missing", async () => {
+  const available = new Response(null, {
+    headers: { "X-SmartCampus-At-Seconds": "3" },
+  });
+  vi.spyOn(available, "blob").mockResolvedValue(
+    new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
+  );
+  vi.spyOn(globalThis, "fetch").mockImplementation((path) => Promise.resolve(
+    String(path).includes("/frame/A?")
+      ? jsonResponse({ error: "camera unavailable" }, { status: 404 })
+      : available,
+  ));
+  const packet = await recordingFramePair("session", 3, true, true, {
+    boxes: false, pose: false, labels: false,
+  });
+  expect(packet.cameraA).toBeNull();
+  expect(packet.cameraB?.atSeconds).toBe(3);
+  expect(packet.cameraB?.dataUrl).toMatch(/^data:image\/jpeg;base64,/);
+});
+
 it("parses fragmented binary preview frames from one streaming request", async () => {
   const bytes = new Uint8Array(55);
   bytes.set([0x53, 0x43, 0x4a, 0x46, 2], 0);
