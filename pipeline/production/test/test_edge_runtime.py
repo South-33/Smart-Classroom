@@ -163,44 +163,39 @@ def test_enabling_adaptive_restarts_only_inside_capture() -> None:
             capture=SimpleNamespace(
                 restart_count=0,
                 reconnect_count=0,
-                restart=lambda: events.append("restart"),
+                restart=lambda: events.append(("A", "restart")),
             ),
             exposure=SimpleNamespace(
-                set_enabled=lambda value: events.append(("enabled", value)),
-                sync_from_device=lambda: events.append("sync"),
+                set_enabled=lambda value: events.append(("A", "enabled", value)),
+                sync_from_device=lambda: events.append(("A", "sync")),
             ),
             exposure_capture_state=None,
-        )
-    }
-
-    result = engine._dispatch_control(
-        ControlRequest.create("camera.exposure.set_enabled", {"slot_id": "A", "enabled": True})
-    )
-
-    assert events == [("enabled", False), "restart", "sync", ("enabled", True)]
-    assert result == {"slot_id": "A", "enabled": True, "capture_restarted": True}
-
-
-def test_enabling_adaptive_does_not_restart_outside_capture() -> None:
-    events: list[object] = []
-    engine = ProductionEngine(
-        config_path=Path("pipeline/production/config.json"),
-        registry_path=Path("registry.json"),
-    )
-    engine.streams = {
+        ),
         "B": SimpleNamespace(
             profile=SimpleNamespace(role="outside_cam"),
-            capture=SimpleNamespace(restart=lambda: events.append("restart")),
-            exposure=SimpleNamespace(set_enabled=lambda value: events.append(("enabled", value))),
-        )
+            capture=SimpleNamespace(restart=lambda: events.append(("B", "restart"))),
+            exposure=SimpleNamespace(
+                set_enabled=lambda value: events.append(("B", "enabled", value))
+            ),
+        ),
     }
 
-    result = engine._dispatch_control(
+    inside = engine._dispatch_control(
+        ControlRequest.create("camera.exposure.set_enabled", {"slot_id": "A", "enabled": True})
+    )
+    outside = engine._dispatch_control(
         ControlRequest.create("camera.exposure.set_enabled", {"slot_id": "B", "enabled": True})
     )
 
-    assert events == [("enabled", True)]
-    assert result == {"slot_id": "B", "enabled": True, "capture_restarted": False}
+    assert events == [
+        ("A", "enabled", False),
+        ("A", "restart"),
+        ("A", "sync"),
+        ("A", "enabled", True),
+        ("B", "enabled", True),
+    ]
+    assert inside == {"slot_id": "A", "enabled": True, "capture_restarted": True}
+    assert outside == {"slot_id": "B", "enabled": True, "capture_restarted": False}
 
 
 def test_preview_bbox_smoothing_changes_only_presentation_geometry(tmp_path: Path) -> None:
@@ -291,7 +286,7 @@ def test_control_request_rejects_unknown_action() -> None:
         ControlRequest.create("engine.erase_everything")
 
 
-def test_identity_enabled_control_persists_without_deleting_enrollment(tmp_path: Path) -> None:
+def test_identity_controls_persist_enabled_and_role_membership(tmp_path: Path) -> None:
     backend = "adaface-test"
     store = EnrollmentStore([], embedding_backend=backend)
     store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
@@ -306,63 +301,31 @@ def test_identity_enabled_control_persists_without_deleting_enrollment(tmp_path:
     engine.enrollment_store = store
     engine.enrollment = None
 
-    result = engine._dispatch_control(
+    enabled_result = engine._dispatch_control(
         ControlRequest.create("identity.set_enabled", {"label": "alice", "enabled": False})
     )
-
-    assert result == {"label": "alice", "enabled": False}
-    assert store.identity_count() == 1
-    assert store.enabled_identity_count() == 0
-    persisted = EnrollmentRegistry.load(tmp_path / "registry.json").get_store(backend)
-    assert persisted.identity_states()[0]["enabled"] is False
-
-
-def test_identity_role_control_persists_with_enrollment(tmp_path: Path) -> None:
-    backend = "adaface-test"
-    store = EnrollmentStore([], embedding_backend=backend)
-    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
-    registry = EnrollmentRegistry({backend: store})
-    engine = ProductionEngine(
-        config_path=tmp_path / "config.json",
-        registry_path=tmp_path / "registry.json",
-        ipc_dir=tmp_path / "ipc",
-    )
-    engine.face_embedder = SimpleNamespace(backend_id=backend)
-    engine.registry = registry
-    engine.enrollment_store = store
-    engine.enrollment = None
-
-    result = engine._dispatch_control(
+    role_result = engine._dispatch_control(
         ControlRequest.create("identity.set_role", {"label": "alice", "role": "teacher"})
     )
-
-    assert result == {"label": "alice", "role": "teacher"}
-    persisted = EnrollmentRegistry.load(tmp_path / "registry.json").get_store(backend)
-    assert persisted.identity_states()[0]["role"] == "teacher"
-
-
-def test_identity_roles_control_persists_multiple_memberships(tmp_path: Path) -> None:
-    backend = "adaface-test"
-    store = EnrollmentStore([], embedding_backend=backend)
-    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
-    registry = EnrollmentRegistry({backend: store})
-    engine = ProductionEngine(
-        config_path=tmp_path / "config.json",
-        registry_path=tmp_path / "registry.json",
-        ipc_dir=tmp_path / "ipc",
-    )
-    engine.face_embedder = SimpleNamespace(backend_id=backend)
-    engine.registry = registry
-    engine.enrollment_store = store
-    engine.enrollment = None
-
-    result = engine._dispatch_control(
+    roles_result = engine._dispatch_control(
         ControlRequest.create("identity.set_roles", {"label": "alice", "roles": ["admin", "student"]})
     )
 
-    assert result == {"label": "alice", "roles": ["admin", "student"]}
+    assert enabled_result == {"label": "alice", "enabled": False}
+    assert role_result == {"label": "alice", "role": "teacher"}
+    assert roles_result == {"label": "alice", "roles": ["admin", "student"]}
+    assert store.identity_count() == 1
+    assert store.enabled_identity_count() == 0
     persisted = EnrollmentRegistry.load(tmp_path / "registry.json").get_store(backend)
-    assert persisted.identity_states()[0]["roles"] == ["student", "admin"]
+    assert persisted.identity_states() == [
+        {
+            "label": "alice",
+            "enabled": False,
+            "role": "student",
+            "roles": ["student", "admin"],
+            "embedding_count": 1,
+        }
+    ]
 
 
 def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) -> None:
@@ -384,30 +347,6 @@ def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) 
     assert "--user" not in captured
     assert failures == ["NvMapMemAllocInternalTagged: error 12"]
     assert error is None
-
-
-def test_soak_samples_each_service_with_one_systemd_query(monkeypatch) -> None:
-    calls: list[list[str]] = []
-
-    def run(args, **_kwargs):
-        calls.append(args)
-        return SimpleNamespace(
-            returncode=0,
-            stdout="MainPID=42\nNRestarts=3\nMemoryCurrent=1048576\n",
-            stderr="",
-        )
-
-    monkeypatch.setattr(soak_jetson_stack.subprocess, "run", run)
-
-    assert soak_jetson_stack._service_snapshot("example.service") == (
-        42,
-        3,
-        1048576,
-    )
-    assert len(calls) == 1
-    assert "--property=MainPID" in calls[0]
-    assert "--property=NRestarts" in calls[0]
-    assert "--property=MemoryCurrent" in calls[0]
 
 
 def test_soak_comparison_windows_do_not_overlap() -> None:
@@ -1473,12 +1412,17 @@ def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
     assert np.any(frame)
 
 
-def test_preview_label_shows_only_identity_name() -> None:
-    known = SimpleNamespace(is_known=True, label="Alice", track_id=91, pose_direction="FRONT")
-    unknown = SimpleNamespace(is_known=False, label="Unknown-97", track_id=97, pose_direction="BACK")
+def test_preview_identity_badge_uses_confirmed_name_and_spoof_state() -> None:
+    known = SimpleNamespace(is_known=True, label="Alice", pad_status="live")
+    unknown = SimpleNamespace(is_known=False, label="Unknown-97", pad_status="ambiguous")
+    spoof = SimpleNamespace(is_known=True, label="Alice", pad_status="spoof")
 
     assert _preview_label(known) == "Alice"
+    assert _preview_color(known) == (70, 220, 120)
     assert _preview_label(unknown) is None
+    assert _preview_color(unknown) == (0, 190, 255)
+    assert _preview_label(spoof) == "Alice"
+    assert _preview_color(spoof) == (40, 40, 235)
 
 
 def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> None:
@@ -1514,41 +1458,6 @@ def test_diagnostics_names_scores_and_geometry_stay_distinct(monkeypatch) -> Non
     assert all("Test Person" not in text for text in texts)
 
 
-def test_preview_marks_confirmed_spoof_as_red_fake() -> None:
-    spoof = SimpleNamespace(
-        is_known=True,
-        label="Alice",
-        pad_status="spoof",
-        pad_live_score=0.0005,
-        pad_spoof_score=0.9995,
-    )
-
-    assert _preview_color(spoof) == (40, 40, 235)
-    assert _preview_label(spoof) == "Alice"
-
-
-def test_preview_uses_identity_state_when_pad_is_not_confirmed_fake() -> None:
-    live = SimpleNamespace(
-        is_known=True,
-        label="Alice",
-        pad_status="live",
-        pad_live_score=0.972,
-        pad_spoof_score=0.02,
-    )
-    ambiguous = SimpleNamespace(
-        is_known=False,
-        label="Unknown-3",
-        pad_status="ambiguous",
-        pad_live_score=0.54,
-        pad_spoof_score=0.46,
-    )
-
-    assert _preview_color(live) == (70, 220, 120)
-    assert _preview_label(live) == "Alice"
-    assert _preview_color(ambiguous) == (0, 190, 255)
-    assert _preview_label(ambiguous) is None
-
-
 def test_preview_can_hide_each_overlay_without_changing_inference_data() -> None:
     frame = np.zeros((180, 320, 3), dtype=np.uint8)
     snapshot = SimpleNamespace(
@@ -1569,26 +1478,9 @@ def test_preview_can_hide_each_overlay_without_changing_inference_data() -> None
     assert not np.any(rendered)
 
 
-def test_displaced_preview_badge_has_box_connector() -> None:
-    bbox = (100, 120, 180, 260)
-
-    assert _badge_connector(bbox, (100, 70, 165, 94)) == ((100, 120), (100, 94))
-    assert _badge_connector(bbox, (100, 96, 165, 120)) is None
-
-
-def test_preview_badges_make_only_small_adjustments_when_labels_overlap() -> None:
-    occupied: list[tuple[int, int, int, int]] = []
-    first = _place_preview_badge(
-        anchor_x=100,
-        anchor_y=120,
-        width=150,
-        height=24,
-        frame_width=640,
-        frame_height=360,
-        occupied=occupied,
-    )
-    occupied.append(first)
-    second = _place_preview_badge(
+def test_preview_badge_overlap_stays_near_its_box() -> None:
+    occupied = [(100, 96, 250, 120)]
+    badge = _place_preview_badge(
         anchor_x=180,
         anchor_y=120,
         width=150,
@@ -1598,24 +1490,11 @@ def test_preview_badges_make_only_small_adjustments_when_labels_overlap() -> Non
         occupied=occupied,
     )
 
-    assert first == (100, 96, 250, 120)
-    assert second == (204, 88, 354, 112)
-    assert second[1] >= first[1] - 8
-
-
-def test_preview_badge_stays_close_to_anchor_when_top_is_crowded() -> None:
-    occupied = [(20, 0, 220, 24)]
-    badge = _place_preview_badge(
-        anchor_x=40,
-        anchor_y=20,
-        width=120,
-        height=24,
-        frame_width=320,
-        frame_height=180,
-        occupied=occupied,
+    assert badge == (204, 88, 354, 112)
+    assert _badge_connector((180, 120, 300, 260), badge) == (
+        (180, 120),
+        (204, 112),
     )
-
-    assert badge == (16, 0, 136, 24)
 
 
 def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:

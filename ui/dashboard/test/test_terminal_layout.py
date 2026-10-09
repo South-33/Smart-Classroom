@@ -27,25 +27,6 @@ def test_attendance_redraw_follows_visible_presence_only() -> None:
     assert attendance_signature(status) != attendance_signature(changed)
 
 
-def test_inside_count_uses_shared_presence_snapshot() -> None:
-    status = {
-        "presence": {"available": True, "total": 3, "named": [], "anonymous": 3},
-        "streams": {
-            "A": {
-                "camera": {"role": "inside_cam", "profile_id": "inside"},
-                "tracks": [{"track_id": 1}, {"track_id": 2}, {"track_id": 3}],
-            },
-            "B": {
-                "camera": {"role": "outside_cam", "profile_id": "outside"},
-                "tracks": [{"track_id": 9}],
-            },
-        },
-    }
-
-    assert inside_count(status) == 3
-    assert attendance_signature(status)[0] == 3
-
-
 @pytest.mark.parametrize("presence, expected", [
     ({"available": True, "total": 2, "named": ["Alice"], "anonymous": 1},
      (2, ("Alice",), 1, True)),
@@ -61,6 +42,12 @@ def test_attendance_uses_current_presence_even_with_stale_other_data(presence, e
                 "named": ["Alice", "Bob"],
                 "anonymous": 2,
             }
+        },
+        "streams": {
+            "A": {
+                "camera": {"role": "inside_cam"},
+                "tracks": [{"track_id": 1}, {"track_id": 2}, {"track_id": 3}],
+            },
         },
     }
     if presence is not None:

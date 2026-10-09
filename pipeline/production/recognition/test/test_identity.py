@@ -148,52 +148,26 @@ def test_identity_enabled_state_persists_and_legacy_records_default_enabled(tmp_
     assert legacy.identity_states()[0]["enabled"] is True
 
 
-def test_identity_role_persists_and_reenrollment_preserves_it(tmp_path) -> None:
-    store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
-    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test-rgb-v1")
-    assert store.set_role("alice", "teacher") is True
-    path = tmp_path / "identities.json"
-    store.save(path)
-
-    reloaded = EnrollmentStore.load(path)
-    assert reloaded.identity_states()[0]["role"] == "teacher"
-
-    reloaded.replace_samples(
-        "alice",
-        [EnrollmentSample(embedding=np.array([0.0, 1.0], dtype=np.float32))],
-        "adaface-test-rgb-v1",
-    )
-    assert reloaded.identity_states()[0]["role"] == "teacher"
-
-
 def test_identity_can_be_student_and_admin_at_the_same_time(tmp_path) -> None:
     store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
     store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test-rgb-v1")
 
-    assert store.set_roles("alice", ["admin", "student"]) is True
-    assert store.identity_states()[0]["roles"] == ["student", "admin"]
+    assert store.set_roles("alice", ["admin", "staff", "student"]) is True
+    assert store.identity_states()[0]["roles"] == ["student", "staff", "admin"]
     # Keep the legacy scalar for older clients while roles[] is the source of truth.
     assert store.identity_states()[0]["role"] == "student"
 
     path = tmp_path / "identities.json"
     store.save(path)
     reloaded = EnrollmentStore.load(path)
-    assert reloaded.identity_states()[0]["roles"] == ["student", "admin"]
+    assert reloaded.identity_states()[0]["roles"] == ["student", "staff", "admin"]
 
     reloaded.replace_samples(
         "alice",
         [EnrollmentSample(embedding=np.array([0.0, 1.0], dtype=np.float32))],
         "adaface-test-rgb-v1",
     )
-    assert reloaded.identity_states()[0]["roles"] == ["student", "admin"]
-
-
-def test_identity_supports_staff_role() -> None:
-    store = EnrollmentStore([], embedding_backend="adaface-test")
-    store.add("alice", [np.array([1.0], dtype=np.float32)], "adaface-test")
-
-    assert store.set_roles("alice", ["staff", "admin"]) is True
-    assert store.identity_states()[0]["roles"] == ["staff", "admin"]
+    assert reloaded.identity_states()[0]["roles"] == ["student", "staff", "admin"]
 
 
 def test_identity_role_rejects_unknown_values() -> None:

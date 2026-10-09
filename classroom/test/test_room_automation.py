@@ -64,16 +64,28 @@ def status(
     }
 
 
-def test_room_automation_pauses_when_shared_presence_projection_is_missing(tmp_path) -> None:
-    current = {"value": status(live_total=1, live_known=("Alice",))}
-    current["value"].pop("presence")
-    controller = FakeController()
-    room = automation(tmp_path, controller, current, empty_minutes=1)
+def test_room_automation_pauses_for_every_unavailable_presence_source(tmp_path) -> None:
+    missing_projection = status(live_total=1, live_known=("Alice",))
+    missing_projection.pop("presence")
+    cases = {
+        "missing_projection": missing_projection,
+        "dark_inside_camera": status(detector_usable=False),
+        "camera_outage": None,
+    }
 
-    room.tick(now=0)
+    for name, unavailable_status in cases.items():
+        case_root = tmp_path / name
+        current = {"value": unavailable_status}
+        controller = FakeController()
+        room = automation(case_root, controller, current, empty_minutes=0)
 
-    assert room.snapshot()["inside"] is None
-    assert room.snapshot()["state"] == "presence unavailable - automation paused"
+        room.tick(now=0)
+        room.tick(now=600)
+
+        snapshot = room.snapshot()
+        assert controller.actions == [], name
+        assert snapshot["inside"] is None, name
+        assert snapshot["state"] == "presence unavailable - automation paused", name
 
 
 def automation(tmp_path, controller, current, **policy):
@@ -117,18 +129,6 @@ def test_inactive_room_shuts_down_once_after_timeout(tmp_path) -> None:
     assert controller.actions == shutdown_actions()
     assert room.snapshot()["has_saved_room_state"] is True
     assert room.snapshot()["state"] == "access inactive — room switched off"
-
-
-def test_dark_inside_camera_pauses_instead_of_starting_empty_countdown(tmp_path) -> None:
-    current = {"value": status(detector_usable=False)}
-    controller = FakeController()
-    room = automation(tmp_path, controller, current, empty_minutes=0)
-
-    room.tick(now=0)
-    room.tick(now=10)
-
-    assert controller.actions == []
-    assert room.snapshot()["state"] == "presence unavailable - automation paused"
 
 
 def test_lights_and_ac_use_separate_empty_room_deadlines(tmp_path) -> None:
@@ -191,99 +191,54 @@ def test_zero_minute_quick_test_requires_three_continuous_seconds(tmp_path) -> N
     assert controller.actions == shutdown_actions()
 
 
-def test_camera_outage_pauses_instead_of_declaring_room_inactive(tmp_path) -> None:
-    current = {"value": None}
-    controller = FakeController()
-    room = automation(tmp_path, controller, current, empty_minutes=0)
+def test_open_mode_applies_each_arrival_action_without_changing_eligibility(tmp_path) -> None:
+    preset = {
+        "front_light": False,
+        "back_light": True,
+        "ac_power": True,
+        "ac_temperature": 24,
+        "ac_mode": "cool",
+        "ac_fan": "high",
+    }
+    cases = {
+        "restore": ({}, restore_actions()),
+        "nothing": ({"arrival_action": "nothing"}, []),
+        "preset": (
+            {"arrival_action": "preset", "arrival_setup": preset},
+            [
+                {"target": "light", "load": "front", "state": False},
+                {"target": "light", "load": "back", "state": True},
+                {
+                    "target": "ac",
+                    "power": True,
+                    "temperature": 24,
+                    "mode": "cool",
+                    "fan": "high",
+                },
+            ],
+        ),
+    }
 
-    room.tick(now=0)
-    room.tick(now=600)
+    for name, (policy, expected_actions) in cases.items():
+        current = {"value": status()}
+        controller = FakeController()
+        room = automation(
+            tmp_path / name,
+            controller,
+            current,
+            empty_minutes=0,
+            access_mode="open",
+            **policy,
+        )
+        room.tick(now=0)
+        room.tick(now=3)
+        controller.actions.clear()
 
-    assert controller.actions == []
-    assert "paused" in room.snapshot()["state"]
+        current["value"] = status(live_total=1)
+        room.tick(now=4)
 
-
-def test_open_mode_restores_saved_setup_for_any_inside_presence(tmp_path) -> None:
-    current = {"value": status()}
-    controller = FakeController()
-    room = automation(
-        tmp_path,
-        controller,
-        current,
-        empty_minutes=0,
-        access_mode="open",
-    )
-    room.tick(now=0)
-    room.tick(now=3)
-    controller.actions.clear()
-
-    current["value"] = status(live_total=1)
-    room.tick(now=4)
-
-    assert controller.actions == restore_actions()
-    assert room.snapshot()["eligible"] is True
-
-
-def test_arrival_can_be_configured_to_do_nothing(tmp_path) -> None:
-    current = {"value": status()}
-    controller = FakeController()
-    room = automation(
-        tmp_path,
-        controller,
-        current,
-        empty_minutes=0,
-        access_mode="open",
-        arrival_action="nothing",
-    )
-    room.tick(now=0)
-    room.tick(now=3)
-    controller.actions.clear()
-
-    current["value"] = status(live_total=1)
-    room.tick(now=4)
-
-    assert controller.actions == []
-    assert room.snapshot()["eligible"] is True
-
-
-def test_arrival_can_apply_a_fixed_setup(tmp_path) -> None:
-    current = {"value": status()}
-    controller = FakeController()
-    room = automation(
-        tmp_path,
-        controller,
-        current,
-        empty_minutes=0,
-        access_mode="open",
-        arrival_action="preset",
-        arrival_setup={
-            "front_light": False,
-            "back_light": True,
-            "ac_power": True,
-            "ac_temperature": 24,
-            "ac_mode": "cool",
-            "ac_fan": "high",
-        },
-    )
-    room.tick(now=0)
-    room.tick(now=3)
-    controller.actions.clear()
-
-    current["value"] = status(live_total=1)
-    room.tick(now=4)
-
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": False},
-        {"target": "light", "load": "back", "state": True},
-        {
-            "target": "ac",
-            "power": True,
-            "temperature": 24,
-            "mode": "cool",
-            "fan": "high",
-        },
-    ]
-    assert room.snapshot()["last_action"] == "arrival setup applied"
+        assert controller.actions == expected_actions, name
+        assert room.snapshot()["eligible"] is True, name
 
 
 def test_live_known_presence_cannot_keep_a_physically_empty_room_active(tmp_path) -> None:

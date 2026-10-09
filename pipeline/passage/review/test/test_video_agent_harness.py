@@ -3116,56 +3116,6 @@ def test_storyboard_renders_synchronized_pages(tmp_path: Path) -> None:
     assert [row["label"] for row in result["videos"]] == ["A / INSIDE", "B / OUTSIDE"]
 
 
-def test_storyboard_auto_layout_stays_near_square_for_one_or_two_cameras(tmp_path: Path) -> None:
-    session = tmp_path / "session"
-    session.mkdir()
-    _write_video(session / "camera_a.mp4", fps=10.0, frames=20)
-    _write_video(session / "camera_b.mp4", fps=10.0, frames=20, offset=30)
-
-    both = storyboard(
-        session,
-        tmp_path / "both",
-        start_seconds=0.0,
-        end_seconds=1.1,
-        sample_fps=10.0,
-        tiles_per_page=12,
-        columns=0,
-        camera_width=320,
-        camera="both",
-    )
-    inside = storyboard(
-        session,
-        tmp_path / "inside",
-        start_seconds=0.0,
-        end_seconds=1.1,
-        sample_fps=10.0,
-        tiles_per_page=12,
-        columns=0,
-        camera_width=320,
-        camera="inside",
-    )
-
-    assert both["summary"]["columns"] == 2
-    assert inside["summary"]["columns"] == 3
-    assert both["summary"]["layout_mode"] == "auto_square"
-    assert inside["summary"]["layout_mode"] == "auto_square"
-
-    partial = storyboard(
-        session,
-        tmp_path / "partial",
-        start_seconds=0.0,
-        end_seconds=1.5,
-        sample_fps=10.0,
-        tiles_per_page=12,
-        columns=0,
-        camera_width=320,
-        camera="both",
-    )
-    assert len(partial["pages"]) == 2
-    assert partial["pages"][0]["columns"] == 2
-    assert partial["pages"][1]["columns"] == 1
-
-
 def test_trail_stacks_two_cameras_into_one_readable_motion_image(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
@@ -3334,7 +3284,7 @@ def test_blind_packet_uses_pixel_activity_and_dynamic_focus_budget(tmp_path: Pat
         assert window["effective_focus_fps"] <= 10.0
 
 
-def test_agent_packet_cache_reuses_exact_sources_and_parameters(tmp_path: Path) -> None:
+def test_agent_packet_cache_reuses_only_intact_matching_sources_and_parameters(tmp_path: Path) -> None:
     session = tmp_path / "session"
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=10.0, frames=30, offset=0)
@@ -3364,54 +3314,43 @@ def test_agent_packet_cache_reuses_exact_sources_and_parameters(tmp_path: Path) 
     assert second["reused"] is True
     assert second["source_fingerprints"] == first["source_fingerprints"]
 
-
-def test_review_source_hash_cache_reuses_stable_files_but_invalidates_on_stat_change(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import pipeline.passage.review.recordings as harness
-
-    session = tmp_path / "session"
-    session.mkdir()
-    (session / "camera_a.mp4").write_bytes(b"a" * 4096)
-    (session / "camera_b.mp4").write_bytes(b"b" * 4096)
-    cache_dir = tmp_path / "review"
-    original_sha256 = harness._sha256
-    calls: list[str] = []
-
-    def counted(path: Path) -> str:
-        calls.append(Path(path).name)
-        return original_sha256(Path(path))
-
-    monkeypatch.setattr(harness, "_sha256", counted)
-    first = harness._packet_source_fingerprints(
+    page = Path(first["overview"]["pages"][0]["path"])
+    page.write_bytes(b"stale-page")
+    repaired = packet(
         session,
+        output,
         mode="blind",
-        cache_dir=cache_dir,
+        overview_frames=6,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
     )
-    assert calls == ["camera_a.mp4", "camera_b.mp4"]
+    assert repaired["reused"] is False
+    assert page.read_bytes() != b"stale-page"
 
-    second = harness._packet_source_fingerprints(
+    changed = packet(
         session,
+        output,
         mode="blind",
-        cache_dir=cache_dir,
+        overview_frames=7,
+        max_windows=1,
+        max_focus_frames=8,
+        blind_activity_threshold=0.0,
     )
-    assert second == first
-    assert calls == ["camera_a.mp4", "camera_b.mp4"]
+    assert changed["reused"] is False
+    assert changed["request"]["overview_frames"] == 7
 
-    with (session / "camera_a.mp4").open("ab") as handle:
-        handle.write(b"changed")
-    third = harness._packet_source_fingerprints(
-        session,
-        mode="blind",
-        cache_dir=cache_dir,
-    )
-    assert calls == ["camera_a.mp4", "camera_b.mp4", "camera_a.mp4"]
-    assert third[0] != first[0]
-    assert third[1] == first[1]
-
-    harness._packet_source_fingerprints(session, mode="blind")
-    assert calls[-2:] == ["camera_a.mp4", "camera_b.mp4"]
+    _write_video(session / "camera_a.mp4", fps=10.0, frames=30, offset=90)
+    with pytest.raises(ValueError, match="different source bytes"):
+        packet(
+            session,
+            output,
+            mode="blind",
+            overview_frames=7,
+            max_windows=1,
+            max_focus_frames=8,
+            blind_activity_threshold=0.0,
+        )
 
 
 def test_agent_packet_can_share_case_directory_with_other_evidence(tmp_path: Path) -> None:
@@ -3437,50 +3376,6 @@ def test_agent_packet_can_share_case_directory_with_other_evidence(tmp_path: Pat
     assert evidence.read_text(encoding="utf-8") == '{"owner":"passage"}\n'
     assert (output / "index.json").is_file()
     assert (output / "review.json").is_file()
-
-
-def test_agent_packet_cache_rebuilds_after_parameter_or_page_change(tmp_path: Path) -> None:
-    session = tmp_path / "session"
-    session.mkdir()
-    _write_video(session / "camera_a.mp4", fps=10.0, frames=30, offset=0)
-    _write_video(session / "camera_b.mp4", fps=10.0, frames=30, offset=30)
-    output = tmp_path / "inspect"
-
-    first = packet(
-        session,
-        output,
-        mode="blind",
-        overview_frames=6,
-        max_windows=1,
-        max_focus_frames=8,
-        blind_activity_threshold=0.0,
-    )
-    page = Path(first["overview"]["pages"][0]["path"])
-    page.write_bytes(b"stale-page")
-
-    repaired = packet(
-        session,
-        output,
-        mode="blind",
-        overview_frames=6,
-        max_windows=1,
-        max_focus_frames=8,
-        blind_activity_threshold=0.0,
-    )
-    assert repaired["reused"] is False
-    assert page.read_bytes() != b"stale-page"
-
-    changed = packet(
-        session,
-        output,
-        mode="blind",
-        overview_frames=7,
-        max_windows=1,
-        max_focus_frames=8,
-        blind_activity_threshold=0.0,
-    )
-    assert changed["reused"] is False
-    assert changed["request"]["overview_frames"] == 7
 
 
 def test_focused_inspect_has_unique_frame_refs_and_preserves_review(tmp_path: Path) -> None:

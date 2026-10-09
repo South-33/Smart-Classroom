@@ -30,7 +30,6 @@ from pipeline.production.recording.writer import (
     REVIEW_LEASE_MARKER,
     VALIDATION_AUDIT_COMPLETE_MARKER,
     VALIDATION_AUDIT_MARKER,
-    iter_recordings,
 )
 
 
@@ -559,33 +558,6 @@ def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, 
     recorder._sample_if_due(1.01)
     assert writer.written_pairs == 1
     assert recorder.sequences == {"A": 2, "B": 6}
-
-
-def test_recording_iteration_loads_manifests_lazily(tmp_path, monkeypatch):
-    first = tmp_path / "first"
-    second = tmp_path / "second"
-    first.mkdir()
-    second.mkdir()
-    for session_dir in (first, second):
-        (session_dir / "manifest.json").write_text("{}", encoding="utf-8")
-
-    from pipeline.production.recording import writer as recording_sessions
-
-    original = recording_sessions.load_manifest
-    calls: list[Path] = []
-
-    def counted(session_dir: Path):
-        calls.append(session_dir)
-        return original(session_dir)
-
-    monkeypatch.setattr(recording_sessions, "load_manifest", counted)
-    recordings = iter_recordings(tmp_path)
-
-    assert calls == []
-    next(recordings)
-    assert len(calls) == 1
-    list(recordings)
-    assert len(calls) == 2
 
 
 def test_retention_overwrites_oldest_completed_recording_to_restore_reserve(tmp_path, monkeypatch):

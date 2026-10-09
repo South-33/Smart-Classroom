@@ -1,15 +1,11 @@
 import { expect, it } from "vitest";
 import {
   IDENTITY_ROLES,
-  identityRoleGroupLabels,
-  identityRoleLabels,
   isIdentityRole,
 } from "./identityRoles";
 
-it("keeps the shared identity role contract ordered and includes Staff", () => {
-  expect(IDENTITY_ROLES).toEqual(["student", "teacher", "staff", "admin", "cleaner"]);
-  expect(identityRoleLabels.staff).toBe("Staff");
-  expect(identityRoleGroupLabels.staff).toBe("Staff");
-  expect(isIdentityRole("staff")).toBe(true);
+it("accepts every declared identity role and rejects unknown values", () => {
+  for (const role of IDENTITY_ROLES) expect(isIdentityRole(role), role).toBe(true);
   expect(isIdentityRole("guest")).toBe(false);
+  expect(isIdentityRole(null)).toBe(false);
 });

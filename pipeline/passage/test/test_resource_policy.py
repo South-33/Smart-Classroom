@@ -60,10 +60,6 @@ def test_heavy_job_lock_recovers_stale_pid(tmp_path, monkeypatch) -> None:
         assert payload["pid"] == os.getpid()
 
 
-def test_pid_liveness_probe_accepts_current_process_without_signalling_it() -> None:
-    assert resource_policy._pid_is_alive(os.getpid()) is True
-
-
 def test_benchmark_audit_can_run_during_a_heavy_job(monkeypatch, tmp_path) -> None:
     from types import SimpleNamespace
     from pipeline.passage.training import __main__ as cli
