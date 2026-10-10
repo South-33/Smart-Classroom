@@ -43,6 +43,16 @@ def test_prepare_builds_selected_models_once(
     calls = []
     counter = tmp_path / "oc3_event_cnt"
     counter.write_text("82", encoding="utf-8")
+    lease_events = []
+
+    class Lease:
+        def acquire(self):
+            lease_events.append("acquire")
+            return True
+
+        def release(self):
+            lease_events.append("release")
+            return True
 
     def read_config(config_path):
         selected_configs.append(config_path)
@@ -61,6 +71,16 @@ def test_prepare_builds_selected_models_once(
     monkeypatch.setattr(
         prepare_models, "discover_oc3_counter_paths", lambda: (counter,)
     )
+    monkeypatch.setattr(
+        prepare_models,
+        "JetsonPerformanceLease",
+        lambda **kwargs: (
+            lease_events.append(
+                (kwargs["initial_gpu_profile"], kwargs["monitor_interval_seconds"])
+            )
+            or Lease()
+        ),
+    )
     monkeypatch.setattr(prepare_models, "run_monitored_build", launch)
     config = tmp_path / "config.json"
     prepare_models.prepare(config, force=True)
@@ -76,6 +96,7 @@ def test_prepare_builds_selected_models_once(
         str(path) for path in paths[:(4 if pad_enabled else 3)]
     ]
     assert all(command[-1] == "--force" for command in calls)
+    assert lease_events == [("balanced", 0.1), "acquire", "release"]
 
 
 def test_prepare_rejects_missing_source_before_starting_any_build(
@@ -187,3 +208,34 @@ def test_seed_candidate_does_not_alias_selected_engine(tmp_path: Path) -> None:
 
     assert output.read_bytes() == b"selected-engine"
     assert output_manifest.read_bytes() == b"selected-manifest"
+
+
+def test_prepare_refuses_build_when_balanced_profile_cannot_activate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = _selected(tmp_path, pad_enabled=False)
+    for name in ("detect.pt", "pose.pt", "face.pt"):
+        (tmp_path / name).write_bytes(b"selected source")
+    counter = tmp_path / "oc3_event_cnt"
+    counter.write_text("82", encoding="utf-8")
+
+    class Lease:
+        def acquire(self):
+            return False
+
+        def release(self):
+            pytest.fail("an unacquired lease must not be released")
+
+    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+    monkeypatch.setattr(
+        prepare_models, "discover_oc3_counter_paths", lambda: (counter,)
+    )
+    monkeypatch.setattr(prepare_models, "JetsonPerformanceLease", lambda **_kwargs: Lease())
+    monkeypatch.setattr(
+        prepare_models,
+        "run_monitored_build",
+        lambda *_args, **_kwargs: pytest.fail("build must not start"),
+    )
+
+    with pytest.raises(RuntimeError, match="balanced Jetson model-build profile"):
+        prepare_models.prepare(tmp_path / "config.json")

@@ -10,6 +10,7 @@ import sys
 import time
 
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
+from pipeline.production.jetson_performance import JetsonPerformanceLease
 
 
 OC3_COUNTER_ROOT = Path("/sys/class/hwmon")
@@ -154,39 +155,62 @@ def prepare(config_path: Path, *, force: bool = False) -> None:
             raise ValueError(f"Selected model has no engine destination: {source}")
     oc3_paths = discover_oc3_counter_paths()
     oc3_baseline = read_oc3_counters(oc3_paths)
-    for index, (module, source, output, options) in enumerate(builds):
-        output_path = Path(output).expanduser().resolve()
-        candidate = _candidate_path(output_path, index)
-        candidate_manifest = _manifest_path(candidate)
-        candidate.unlink(missing_ok=True)
-        candidate_manifest.unlink(missing_ok=True)
-        seed_candidate(output_path, candidate)
-        command = [
-            sys.executable, "-m", module,
-            "--model", source,
-            "--output", str(candidate),
-            *options,
-        ]
-        if force:
-            command.append("--force")
-        try:
-            # Separate processes release CUDA memory between model exports.
-            run_monitored_build(
-                command,
-                oc3_paths=oc3_paths,
-                oc3_baseline=oc3_baseline,
-            )
-            # Recheck after process exit before making its bytes selectable.
-            current = read_oc3_counters(oc3_paths)
-            if current != oc3_baseline:
-                raise RuntimeError(
-                    f"OC3 hardware overcurrent changed after model build: "
-                    f"{oc3_baseline} -> {current}"
-                )
-            promote_candidate(candidate, output_path)
-        finally:
+    performance = JetsonPerformanceLease(
+        enabled=True,
+        initial_gpu_profile="balanced",
+        monitor_interval_seconds=0.1,
+        overcurrent_paths=oc3_paths,
+    )
+    if not performance.acquire():
+        raise RuntimeError("Could not activate the balanced Jetson model-build profile")
+    failed = False
+    try:
+        for index, (module, source, output, options) in enumerate(builds):
+            output_path = Path(output).expanduser().resolve()
+            candidate = _candidate_path(output_path, index)
+            candidate_manifest = _manifest_path(candidate)
             candidate.unlink(missing_ok=True)
             candidate_manifest.unlink(missing_ok=True)
+            seed_candidate(output_path, candidate)
+            command = [
+                sys.executable, "-m", module,
+                "--model", source,
+                "--output", str(candidate),
+                *options,
+            ]
+            if force:
+                command.append("--force")
+            try:
+                # Separate processes release CUDA memory between model exports.
+                run_monitored_build(
+                    command,
+                    oc3_paths=oc3_paths,
+                    oc3_baseline=oc3_baseline,
+                )
+                # Recheck after process exit before making its bytes selectable.
+                current = read_oc3_counters(oc3_paths)
+                if current != oc3_baseline:
+                    raise RuntimeError(
+                        f"OC3 hardware overcurrent changed after model build: "
+                        f"{oc3_baseline} -> {current}"
+                    )
+                promote_candidate(candidate, output_path)
+            finally:
+                candidate.unlink(missing_ok=True)
+                candidate_manifest.unlink(missing_ok=True)
+    except BaseException:
+        failed = True
+        raise
+    finally:
+        restored = performance.release()
+        if not restored:
+            if failed:
+                print(
+                    "warning: model build failed and the performance profile could not be restored",
+                    file=sys.stderr,
+                )
+            else:
+                raise RuntimeError("Model build completed but the performance profile could not be restored")
 
 
 def main() -> None:
