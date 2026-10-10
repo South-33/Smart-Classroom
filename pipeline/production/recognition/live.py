@@ -564,7 +564,6 @@ class RecognitionPipeline:
             )
 
         geometry_for_track = getattr(self.face_embedder, "geometry_for_track", None)
-        geometry_for_tracks = getattr(self.face_embedder, "geometry_for_tracks", None)
         copy_opportunity = getattr(self.face_embedder, "copy_opportunity", None)
         if geometry_for_track is not None and copy_opportunity is not None:
             # Give every persistent unknown track one queue opportunity before
@@ -592,35 +591,18 @@ class RecognitionPipeline:
                 return values
 
             ordered_tracks = rotate_after(never_admitted) + rotate_after(already_admitted)
-            eligible_tracks: list[PersonTrack] = []
             for track in ordered_tracks:
                 state = self.states[track.track_id]
                 if not self._should_check(state, timestamp_ms) or track.pose_keypoints is None:
                     continue
                 self._last_harvest_track_id = track.track_id
-                eligible_tracks.append(track)
-
-            geometries: list[tuple[Any | None, str | None]] = []
-            if geometry_for_tracks is not None and eligible_tracks:
                 harvest_started = time.perf_counter()
-                geometries = list(geometry_for_tracks(eligible_tracks, frame.shape))
+                geometry, rejection = geometry_for_track(track, frame.shape)
+                bbox = None if geometry is None else geometry.bbox
+                score = None if geometry is None else float(geometry.score)
                 elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
                 face_candidate_ms += elapsed_ms
                 face_path_metrics["pose_face_ms"] += elapsed_ms
-                if len(geometries) != len(eligible_tracks):
-                    raise RuntimeError("pose geometry batch did not cover every eligible track")
-            else:
-                for track in eligible_tracks:
-                    harvest_started = time.perf_counter()
-                    geometries.append(geometry_for_track(track, frame.shape))
-                    elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
-                    face_candidate_ms += elapsed_ms
-                    face_path_metrics["pose_face_ms"] += elapsed_ms
-
-            for track, (geometry, rejection) in zip(eligible_tracks, geometries, strict=True):
-                state = self.states[track.track_id]
-                bbox = None if geometry is None else geometry.bbox
-                score = None if geometry is None else float(geometry.score)
                 if bbox is None or score is None:
                     state.last_face_rejection = rejection
                     continue

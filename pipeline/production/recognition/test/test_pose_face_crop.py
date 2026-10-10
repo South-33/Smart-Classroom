@@ -13,7 +13,6 @@ from pipeline.production.recognition.pose_face_crop import (
     _solve_three_point_landmarks,
     _ordered_pose_eye_nose,
     copy_pose_face_opportunity,
-    pose_face_geometries,
     pose_face_geometry,
     align_from_three_points,
     pose_face_detection,
@@ -94,50 +93,6 @@ def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None
         assert from_array is not None
         np.testing.assert_array_equal(actual[0], from_array[0])
         np.testing.assert_array_equal(actual[1], from_array[1])
-
-
-def test_pose_face_geometry_batch_preserves_scalar_order_and_values() -> None:
-    tracks = [
-        PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=_pose_points()),
-        PersonTrack(8, (190, 150, 450, 650), .9, pose_keypoints=_pose_points(.2)),
-    ]
-    profile = list(_pose_points())
-    profile[0] = (390.0, 220.0, 0.95)
-    tracks.append(
-        PersonTrack(9, (190, 150, 450, 650), .9, pose_keypoints=tuple(profile))
-    )
-    mirrored = list(_pose_points())
-    mirrored[1], mirrored[2] = mirrored[2], mirrored[1]
-    tracks.append(
-        PersonTrack(10, (190, 150, 450, 650), .9, pose_keypoints=tuple(mirrored))
-    )
-    calibration = PoseFaceCalibration(max_nose_offset_ratio=0.58)
-    expected = [
-        pose_face_geometry(track, (720, 1280, 3), FaceConfig(), calibration)
-        for track in tracks
-    ]
-    actual = pose_face_geometries(
-        tracks, (720, 1280, 3), FaceConfig(), calibration
-    )
-
-    assert [rejection for _geometry, rejection in actual] == [
-        rejection for _geometry, rejection in expected
-    ]
-    for (actual_geometry, _), (expected_geometry, _) in zip(
-        actual, expected, strict=True
-    ):
-        if expected_geometry is None:
-            assert actual_geometry is None
-            continue
-        assert actual_geometry is not None
-        assert actual_geometry.bbox == expected_geometry.bbox
-        assert actual_geometry.confidence == expected_geometry.confidence
-        assert actual_geometry.score == expected_geometry.score
-        np.testing.assert_array_equal(
-            actual_geometry.source_landmarks, expected_geometry.source_landmarks
-        )
-        np.testing.assert_array_equal(actual_geometry.landmarks, expected_geometry.landmarks)
-        np.testing.assert_array_equal(actual_geometry.transform, expected_geometry.transform)
 
 
 def test_missing_face_confidence_exits_before_array_and_geometry(monkeypatch) -> None:
