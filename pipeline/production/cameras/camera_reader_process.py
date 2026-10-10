@@ -7,7 +7,7 @@ only the latest complete BGR frame through a reader-pinned five-slot shared
 memory ring.
 
 The writer never touches the published slot or any slot pinned by a reader.
-The reader can pin up to three of five slots, so the next image can be
+The reader can pin up to two of five slots, so the next image can be
 prepared while an older image is still in inference or preview. Every pin is
 released by its final consumer; no shared-memory pixels are overwritten while
 borrowed. At least one slot remains available for the writer.

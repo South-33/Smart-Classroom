@@ -195,9 +195,11 @@ during enrollment-heavy loaded work; the complete 816 MHz seven-phase run
 `20261010T034201.715975Z` held OC3 at 83, completed coverage, restored services,
 and recorded 1,178 pairs with zero drops. The helper still checks the active
 frequency table and retains power, temperature and overcurrent protection. An
-OC3 event at the selected profile reduces GPU clocks to 612 MHz. Recovery needs
-readable counters, power at most 23W and temperature at most 65 C. Persistent
-faults restore the previous clock state. Inspect actual clocks during a run.
+OC3 event at the selected 816 MHz production profile immediately releases the
+performance lease and restores the pre-lease clock state; production does not
+step down and later retry an already faulted profile. Higher experimental
+turbo/adaptive profiles retain bounded fallback for diagnosis only. Inspect actual
+clocks and the OC3 counter during a run.
 
 The unchanged full-workload CPU sweep selected 1574.4 MHz as a working balance.
 The 1651.2 MHz setting gave less than 3% more loaded throughput and triggered
