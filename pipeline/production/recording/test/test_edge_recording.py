@@ -1,5 +1,4 @@
 import json
-import sys
 import shutil
 import time
 import threading
@@ -67,7 +66,6 @@ def test_queue_pressure_reads_peak_before_submit_counter_catches_up(tmp_path):
 def test_eight_pair_queue_keeps_independent_frame_snapshots(tmp_path):
     from pipeline.production.recording.ipc import RecordingFrame
 
-    recorder = DualPreviewRecorder(tmp_path)
     # The real recording IPC reader uses bytes-backed, read-only arrays.
     snapshots = []
     for index in range(8):
