@@ -17,7 +17,8 @@ from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
 
-def test_detector_gpu_timing_is_sampled_and_restored():
+def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
+    monkeypatch.setenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", "1")
     events = []
     samples = []
     trace = SimpleNamespace(
@@ -43,6 +44,32 @@ def test_detector_gpu_timing_is_sampled_and_restored():
     assert scene.model_inputs.frames is None
     assert samples == ["detector", "detector_gpu_execution"]
     assert events[0]["gpu_execution_ms"] == 3.25
+
+
+def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", raising=False)
+    events = []
+    samples = []
+    trace = SimpleNamespace(
+        should_measure=lambda name: samples.append(name) or True,
+        add=lambda *_: None,
+        put=events.append,
+    )
+    graphs = SimpleNamespace(measure_gpu_execution=False, last_gpu_execution_ms=9.0)
+
+    def predict(frames):
+        assert not graphs.measure_gpu_execution
+        return frames
+
+    owner = SimpleNamespace(_cuda_graphs=graphs, predict=predict)
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(frames=None),
+        phase=lambda: {"name": "quiet"},
+    )
+    benchmark.wrap(trace, scene, owner, "predict", "detector")
+    assert owner.predict([1]) == [1]
+    assert samples == ["detector"]
+    assert "gpu_execution_ms" not in events[0]
 
 
 def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():

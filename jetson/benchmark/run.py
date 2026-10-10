@@ -539,7 +539,12 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         start = stage_marker() if measured else None
         graphs = getattr(owner, "_cuda_graphs", None) if stage == "detector" else None
         previous_gpu_measure = getattr(graphs, "measure_gpu_execution", False)
-        gpu_sampled = bool(graphs is not None and measured and trace.should_measure("detector_gpu_execution"))
+        gpu_sampled = bool(
+            graphs is not None
+            and measured
+            and os.environ.get("SMARTCAMPUS_BENCHMARK_GPU_TIMING") == "1"
+            and trace.should_measure("detector_gpu_execution")
+        )
         if graphs is not None:
             graphs.last_gpu_execution_ms = None
             graphs.measure_gpu_execution = gpu_sampled
