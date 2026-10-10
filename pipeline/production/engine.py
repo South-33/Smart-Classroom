@@ -1448,7 +1448,12 @@ class ProductionEngine:
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
         if recognition_capacity or recognition_due:
-            if self._service_recognition_gpu(batch_size=recognition_capacity or 1):
+            batch_size = recognition_capacity or self._overdue_gpu_batch_size(
+                self.face_embedder,
+                recognition_count,
+                DEFERRED_RECOGNITION_BATCH_SIZE,
+            )
+            if self._service_recognition_gpu(batch_size=batch_size):
                 self._last_recognition_service_at = time.monotonic()
                 return True
 
@@ -1469,7 +1474,12 @@ class ProductionEngine:
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
         if pad_capacity or pad_due:
-            if self._service_anti_spoof(batch_size=pad_capacity or 1):
+            batch_size = pad_capacity or self._overdue_gpu_batch_size(
+                self.anti_spoof,
+                pad_count,
+                DEFERRED_ANTI_SPOOF_BATCH_SIZE,
+            )
+            if self._service_anti_spoof(batch_size=batch_size):
                 self._last_anti_spoof_service_at = time.monotonic()
                 return True
         if any(
@@ -1664,6 +1674,27 @@ class ProductionEngine:
             if seconds is not None and self.scheduler.has_nominal_slack(seconds + .002):
                 return batch
         return 0
+
+    @staticmethod
+    def _overdue_gpu_batch_size(
+        runner: Any,
+        ready_count: int,
+        max_batch_size: int,
+    ) -> int:
+        """Drain more overdue work only when the measured B1 interruption stays bounded."""
+        limit = min(max(1, int(ready_count)), max(1, int(max_batch_size)))
+        if runner is None or limit <= 1:
+            return 1
+        single = runner.batch_seconds.get(1)
+        if not isinstance(single, (int, float)) or single <= 0:
+            return 1
+        budget = float(single) * 1.20
+        selected = 1
+        for batch in range(2, limit + 1):
+            seconds = runner.batch_seconds.get(batch)
+            if isinstance(seconds, (int, float)) and 0 < seconds <= budget:
+                selected = batch
+        return selected
 
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count

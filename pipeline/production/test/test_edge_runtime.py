@@ -553,6 +553,53 @@ def test_overdue_adaface_progresses_with_waiting_camera_frame() -> None:
     assert batches == [1]
 
 
+def test_overdue_adaface_batches_only_within_single_item_budget() -> None:
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .010, 2: .0118})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 2,
+    ))}
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _required: False)
+    engine._last_recognition_service_at = 0.0
+    batches = []
+    engine._service_recognition_gpu = lambda *, batch_size: batches.append(batch_size) or True
+
+    assert engine._service_one_slack_unit() is True
+    assert batches == [2]
+
+
+def test_overdue_adaface_rejects_materially_longer_batch() -> None:
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
+    engine.face_embedder = SimpleNamespace(batch_seconds={1: .010, 2: .0121})
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 0, approved_face_count=lambda: 2,
+    ))}
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _required: False)
+    engine._last_recognition_service_at = 0.0
+    batches = []
+    engine._service_recognition_gpu = lambda *, batch_size: batches.append(batch_size) or True
+
+    assert engine._service_one_slack_unit() is True
+    assert batches == [1]
+
+
+def test_overdue_pad_uses_largest_batch_within_single_item_budget() -> None:
+    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
+    engine.anti_spoof = SimpleNamespace(
+        batch_seconds={1: .010, 2: .0110, 3: .0122, 4: .0119, 5: .0130, 6: .0118}
+    )
+    engine.streams = {"A": SimpleNamespace(recognition=SimpleNamespace(
+        pending_anti_spoof_count=lambda: 6, approved_face_count=lambda: 0,
+    ))}
+    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _required: False)
+    engine._last_anti_spoof_service_at = 0.0
+    batches = []
+    engine._service_anti_spoof = lambda *, batch_size: batches.append(batch_size) or True
+
+    assert engine._service_one_slack_unit() is True
+    assert batches == [6]
+
+
 @pytest.mark.parametrize("camera_waiting", [False, True])
 def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
     engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
