@@ -553,35 +553,6 @@ def test_overdue_adaface_progresses_with_waiting_camera_frame() -> None:
     assert batches == [1]
 
 
-@pytest.mark.parametrize(
-    "batch_seconds,expected",
-    [
-        ({1: .020, 2: .014}, 2),
-        ({1: .008, 2: .011}, 1),
-    ],
-)
-def test_overdue_adaface_uses_fastest_measured_qualified_batch(
-    batch_seconds: dict[int, float], expected: int,
-) -> None:
-    engine = ProductionEngine(
-        config_path=Path("pipeline/production/config.json"),
-        registry_path=Path("registry.json"),
-    )
-    recognition = SimpleNamespace(
-        pending_anti_spoof_count=lambda: 0,
-        approved_face_count=lambda: 2,
-    )
-    engine.streams = {"A": SimpleNamespace(recognition=recognition)}
-    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _minimum: False)
-    engine.face_embedder = SimpleNamespace(batch_seconds=batch_seconds)
-    engine._last_recognition_service_at = 0.0
-    batches = []
-    engine._service_recognition_gpu = lambda *, batch_size: batches.append(batch_size) or True
-
-    assert engine._service_one_slack_unit() is True
-    assert batches == [expected]
-
-
 @pytest.mark.parametrize("camera_waiting", [False, True])
 def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
     engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))

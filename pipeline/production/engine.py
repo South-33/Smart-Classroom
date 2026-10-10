@@ -1448,11 +1448,7 @@ class ProductionEngine:
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
         if recognition_capacity or recognition_due:
-            batch_size = recognition_capacity or self._fastest_measured_gpu_batch(
-                self.face_embedder,
-                min(recognition_count, DEFERRED_RECOGNITION_BATCH_SIZE),
-            )
-            if self._service_recognition_gpu(batch_size=batch_size):
+            if self._service_recognition_gpu(batch_size=recognition_capacity or 1):
                 self._last_recognition_service_at = time.monotonic()
                 return True
 
@@ -1668,22 +1664,6 @@ class ProductionEngine:
             if seconds is not None and self.scheduler.has_nominal_slack(seconds + .002):
                 return batch
         return 0
-
-    @staticmethod
-    def _fastest_measured_gpu_batch(runner: Any, max_batch_size: int) -> int:
-        """Pick the shortest measured qualified batch when overdue work must run."""
-        if runner is None or max_batch_size <= 1:
-            return 1
-        measured = [
-            (float(seconds), batch)
-            for batch in range(1, max_batch_size + 1)
-            if (seconds := runner.batch_seconds.get(batch)) is not None
-        ]
-        if not measured:
-            return 1
-        # Prefer the larger batch on an exact timing tie so one interruption
-        # retires more queued work without increasing the measured GPU span.
-        return min(measured, key=lambda item: (item[0], -item[1]))[1]
 
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count
