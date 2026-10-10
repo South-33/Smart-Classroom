@@ -62,7 +62,9 @@
       "services_restored": true,
       "oc3": [86, 86],
       "busy_fps_per_camera": 26.192,
-      "overload_fps_per_camera": 18.804
+      "overload_fps_per_camera": 18.804,
+      "max_board_power_w": 13.40,
+      "max_temperature_c": 62.8
     }
   },
   "gpu_screens": {
@@ -104,6 +106,6 @@
   "limits": [
     "Short 8-second screens are candidate filters only because enrollment cannot complete in every loaded phase; production selection is based on complete 30-second seven-phase runs.",
     "Synthetic benchmark demand establishes compute capacity and completed useful work, not recognition accuracy on real identities.",
-    "One 1651 MHz run raised OC3 while two later 1728 MHz full runs did not; OC3 is therefore treated as a transient protection signal and the bounded fallback/recovery policy remains required rather than being disabled."
+    "One 1651 MHz run raised OC3 while three later 1728 MHz full runs did not; OC3 is therefore treated as a transient protection signal and the bounded fallback/recovery policy remains required rather than being disabled."
   ]
 }
