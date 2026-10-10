@@ -5,6 +5,7 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -34,11 +35,23 @@ def read_oc3_counters(paths: tuple[Path, ...]) -> int:
 def _stop_process(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
-    process.terminate()
+    if os.name == "posix":
+        try:
+            os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    else:
+        process.terminate()
     try:
         process.wait(timeout=5.0)
     except subprocess.TimeoutExpired:
-        process.kill()
+        if os.name == "posix":
+            try:
+                os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            process.kill()
         process.wait(timeout=5.0)
 
 
@@ -57,7 +70,9 @@ def run_monitored_build(
             f"OC3 hardware overcurrent changed before model build: "
             f"{oc3_baseline} -> {current}"
         )
-    process = subprocess.Popen(command)
+    # A separate process group lets the OC3 guard stop any converter/helper
+    # subprocesses a builder may launch, not just its Python parent.
+    process = subprocess.Popen(command, start_new_session=True)
     try:
         while True:
             returncode = process.poll()

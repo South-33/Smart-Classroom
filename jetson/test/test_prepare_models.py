@@ -145,7 +145,13 @@ def test_monitored_build_terminates_on_oc3_increase(
             pytest.fail("graceful termination should be enough")
 
     process = Process()
-    monkeypatch.setattr(prepare_models.subprocess, "Popen", lambda _command: process)
+    popen_kwargs = {}
+
+    def popen(_command, **kwargs):
+        popen_kwargs.update(kwargs)
+        return process
+
+    monkeypatch.setattr(prepare_models.subprocess, "Popen", popen)
     monkeypatch.setattr(
         prepare_models.time,
         "sleep",
@@ -160,6 +166,7 @@ def test_monitored_build_terminates_on_oc3_increase(
             poll_seconds=0.01,
         )
     assert process.terminated is True
+    assert popen_kwargs["start_new_session"] is True
 
 
 def test_candidate_promotion_rolls_back_both_files_on_failure(
