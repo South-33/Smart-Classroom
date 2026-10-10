@@ -138,17 +138,28 @@ class YoloCudaGraphs:
             raise ValueError("YOLO engine supports neither B1 nor B2")
 
     def forward(self, model_input: torch.Tensor) -> list[torch.Tensor] | None:
+        # Diagnostic-only timing. The normal production path records no events.
+        self.last_gpu_execution_ms = None
         captured = self._batches.get(tuple(model_input.shape))
         if captured is None or model_input.dtype != captured.model_input.dtype:
             return None
         self._stream.wait_stream(torch.cuda.current_stream(model_input.device))
+        measure = bool(getattr(self, "measure_gpu_execution", False))
+        started = torch.cuda.Event(enable_timing=True) if measure else None
+        ended = torch.cuda.Event(enable_timing=True) if measure else None
         with torch.cuda.stream(self._stream):
+            if started is not None:
+                started.record(self._stream)
             # Accept detector storage or its B1 slice without binding the graph
             # to an address that the detector can replace when its batch changes.
             if captured.model_input.data_ptr() != model_input.data_ptr():
                 captured.model_input.copy_(model_input, non_blocking=True)
             captured.graph.replay()
+            if ended is not None:
+                ended.record(self._stream)
         self._stream.synchronize()
+        if started is not None and ended is not None:
+            self.last_gpu_execution_ms = started.elapsed_time(ended)
         return captured.outputs
 
     def input_buffer(

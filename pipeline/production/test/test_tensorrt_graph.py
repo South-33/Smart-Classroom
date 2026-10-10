@@ -22,6 +22,7 @@ def test_unqualified_shapes_and_dtypes_fall_back_before_cuda_access():
     graphs._batches = {(1, 3, 4, 4): SimpleNamespace(model_input=torch.zeros(1, 3, 4, 4, dtype=torch.float16))}
     assert graphs.forward(torch.zeros(1, 3, 8, 8)) is None
     assert graphs.forward(torch.zeros(1, 3, 4, 4, dtype=torch.float32)) is None
+    assert graphs.last_gpu_execution_ms is None
     assert graphs.input_buffer((1, 3, 8, 8), dtype=torch.float16) is None
     assert graphs.input_buffer((1, 3, 4, 4), dtype=torch.float32) is None
     assert graphs.input_buffer((1, 3, 4, 4), dtype=torch.float16) is graphs._batches[(1, 3, 4, 4)].model_input
