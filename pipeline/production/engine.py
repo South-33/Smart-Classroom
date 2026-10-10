@@ -784,7 +784,10 @@ class ProductionEngine:
                     "tracking/native_tracktrack.py",
                     "tracking/native_tracktrack.cpp",
                     "pose/topdown_pose.py", "pose/yolo_pose_frame.py",
-                    "recognition/pose_face_crop.py", "recognition/live.py",
+                    "recognition/pose_face_crop.py",
+                    "recognition/native_pose_geometry.py",
+                    "recognition/native_pose_geometry.cpp",
+                    "recognition/live.py",
                 )
             },
             "models": {

@@ -229,6 +229,30 @@ def test_pose_face_harvest_does_not_budget_unknown_tracks() -> None:
     assert source.detect_calls == 0
 
 
+def test_pose_face_harvest_batches_geometry_without_changing_queue_order(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(source)
+    pipeline = RecognitionPipeline(default_app_config(), EnrollmentStore(), embedder)
+    tracks = [replace(_track(), track_id=track_id) for track_id in (7, 8, 9)]
+    calls: list[list[int]] = []
+    original = embedder.geometry_for_tracks
+
+    def counted_batch(batch, frame_shape):
+        calls.append([track.track_id for track in batch])
+        return original(batch, frame_shape)
+
+    monkeypatch.setattr(embedder, "geometry_for_tracks", counted_batch)
+    pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        tracks,
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert calls == [[7, 8, 9]]
+    assert [pipeline.pop_pending_candidate().track.track_id for _ in tracks] == [7, 8, 9]
+
+
 def test_unchanged_full_face_queue_does_not_recopy_pixels(monkeypatch) -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
