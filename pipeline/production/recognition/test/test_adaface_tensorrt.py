@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 
 from pipeline.production.recognition.adaface_tensorrt import validate_engine_manifest
+from pipeline.production.tensorrt_manifest import build_device_fingerprint
 
 
 def _manifest(checkpoint: Path) -> dict[str, object]:
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "architecture": "adaface-ir101",
         "precision": "fp16",
         "input_color_space": "RGB",
@@ -18,6 +19,7 @@ def _manifest(checkpoint: Path) -> dict[str, object]:
         "maximum_batch_size": 4,
         "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
         "tensorrt_version": "10.3.0",
+        "build_device": build_device_fingerprint(),
     }
 
 
@@ -55,4 +57,21 @@ def test_engine_manifest_rejects_incompatible_tensorrt(tmp_path: Path) -> None:
             _manifest(checkpoint),
             checkpoint_path=checkpoint,
             tensorrt_version="10.4.0",
+        )
+
+
+def test_engine_manifest_rejects_different_cuda_device(tmp_path: Path) -> None:
+    checkpoint = tmp_path / "adaface.pt"
+    checkpoint.write_bytes(b"checkpoint")
+    manifest = _manifest(checkpoint)
+    manifest["build_device"] = {
+        **manifest["build_device"],
+        "cuda_device_name": "another-gpu",
+    }
+
+    with pytest.raises(RuntimeError, match="different CUDA device"):
+        validate_engine_manifest(
+            manifest,
+            checkpoint_path=checkpoint,
+            tensorrt_version="10.3.0",
         )

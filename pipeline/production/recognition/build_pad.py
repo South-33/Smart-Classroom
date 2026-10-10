@@ -13,6 +13,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
+from pipeline.production.tensorrt_manifest import (
+    TENSORRT_DEVICE_MANIFEST_SCHEMA,
+    build_device_fingerprint,
+)
 
 _SELECTED = load_production_config(PRODUCTION_CONFIG_PATH).anti_spoof
 DEFAULT_MODEL = Path(_SELECTED.model_path)
@@ -30,7 +34,7 @@ def _sha256(path: Path) -> str:
 
 def _manifest(model: Path, trt_version: str) -> dict[str, object]:
     return {
-        "schema_version": 1,
+        "schema_version": TENSORRT_DEVICE_MANIFEST_SCHEMA,
         "architecture": "minifasnetv2",
         "precision": "fp16",
         "input_color_space": "BGR",
@@ -38,6 +42,7 @@ def _manifest(model: Path, trt_version: str) -> dict[str, object]:
         "maximum_batch_size": MAX_BATCH,
         "model_sha256": _sha256(model),
         "tensorrt_version": str(trt_version),
+        "build_device": build_device_fingerprint(),
     }
 
 

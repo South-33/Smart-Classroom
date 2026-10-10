@@ -34,7 +34,7 @@ def test_yolo_manifest_binds_engine_to_build_device(tmp_path: Path, monkeypatch)
         "cuda_multiprocessor_count": 8,
     }
     monkeypatch.setattr(
-        "pipeline.production.detection.build._build_device_fingerprint",
+        "pipeline.production.detection.build.build_device_fingerprint",
         lambda: fingerprint,
     )
     args = SimpleNamespace(task="detect", imgsz=640, batch=2, dynamic=True)

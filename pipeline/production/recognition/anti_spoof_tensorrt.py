@@ -9,6 +9,10 @@ from typing import Any, Sequence
 
 import numpy as np
 import torch
+from pipeline.production.tensorrt_manifest import (
+    TENSORRT_DEVICE_MANIFEST_SCHEMA,
+    validate_build_device,
+)
 
 from pipeline.production.recognition.anti_spoof import (
     AntiSpoofResult,
@@ -17,7 +21,7 @@ from pipeline.production.recognition.anti_spoof import (
 )
 
 
-MINIFAS_TENSORRT_SCHEMA = 1
+MINIFAS_TENSORRT_SCHEMA = TENSORRT_DEVICE_MANIFEST_SCHEMA
 MINIFAS_TENSORRT_MAX_BATCH = MINIFAS_MAX_BATCH_SIZE
 
 
@@ -56,6 +60,7 @@ def validate_engine_manifest(
     built_version = str(manifest.get("tensorrt_version") or "")
     if built_version.split(".")[:2] != str(tensorrt_version).split(".")[:2]:
         raise RuntimeError("MiniFAS TensorRT engine was built by an incompatible TensorRT version")
+    validate_build_device(manifest, artifact_name="MiniFAS")
 
 
 class TensorRTMiniFasRunner:

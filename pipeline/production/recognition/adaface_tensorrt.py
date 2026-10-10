@@ -8,9 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import torch
+from pipeline.production.tensorrt_manifest import (
+    TENSORRT_DEVICE_MANIFEST_SCHEMA,
+    validate_build_device,
+)
 
 
-ADAFACE_TENSORRT_SCHEMA = 1
+ADAFACE_TENSORRT_SCHEMA = TENSORRT_DEVICE_MANIFEST_SCHEMA
 ADAFACE_TENSORRT_MAX_BATCH = 4
 
 
@@ -50,6 +54,7 @@ def validate_engine_manifest(
     built_version = str(manifest.get("tensorrt_version") or "")
     if built_version.split(".")[:2] != str(tensorrt_version).split(".")[:2]:
         raise RuntimeError("AdaFace TensorRT engine was built by an incompatible TensorRT version")
+    validate_build_device(manifest, artifact_name="AdaFace")
 
 
 class TensorRTAdaFaceRunner:

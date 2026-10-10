@@ -19,6 +19,10 @@ SRC = ROOT / "."
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
+from pipeline.production.tensorrt_manifest import (
+    TENSORRT_DEVICE_MANIFEST_SCHEMA,
+    build_device_fingerprint,
+)
 
 _SELECTED = load_production_config(PRODUCTION_CONFIG_PATH).app.model
 DEFAULT_MODEL = Path(_SELECTED.adaface_model_path)
@@ -52,7 +56,7 @@ def _model(checkpoint: Path):
 
 def _manifest(checkpoint: Path, trt_version: str) -> dict[str, object]:
     return {
-        "schema_version": 1,
+        "schema_version": TENSORRT_DEVICE_MANIFEST_SCHEMA,
         "architecture": "adaface-ir101",
         "precision": "fp16",
         "input_color_space": "RGB",
@@ -60,6 +64,7 @@ def _manifest(checkpoint: Path, trt_version: str) -> dict[str, object]:
         "maximum_batch_size": MAX_BATCH,
         "checkpoint_sha256": _sha256(checkpoint),
         "tensorrt_version": str(trt_version),
+        "build_device": build_device_fingerprint(),
     }
 
 

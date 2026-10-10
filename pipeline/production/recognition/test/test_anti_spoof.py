@@ -100,8 +100,10 @@ def test_minifas_results_treats_only_class_one_as_bona_fide() -> None:
 
 
 def _manifest(model: Path) -> dict[str, object]:
+    from pipeline.production.tensorrt_manifest import build_device_fingerprint
+
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "architecture": "minifasnetv2",
         "precision": "fp16",
         "input_color_space": "BGR",
@@ -109,6 +111,7 @@ def _manifest(model: Path) -> dict[str, object]:
         "maximum_batch_size": 6,
         "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
         "tensorrt_version": "10.3.0",
+        "build_device": build_device_fingerprint(),
     }
 
 
@@ -125,6 +128,23 @@ def test_minifas_engine_manifest_binds_model_and_tensorrt(tmp_path: Path) -> Non
     manifest = _manifest(model)
     model.write_bytes(b"changed")
     with pytest.raises(RuntimeError, match="ONNX model"):
+        validate_engine_manifest(
+            manifest,
+            model_path=model,
+            tensorrt_version="10.3.0",
+        )
+
+
+def test_minifas_engine_manifest_rejects_different_cuda_device(tmp_path: Path) -> None:
+    model = tmp_path / "minifas.onnx"
+    model.write_bytes(b"model")
+    manifest = _manifest(model)
+    manifest["build_device"] = {
+        **manifest["build_device"],
+        "cuda_multiprocessor_count": 99,
+    }
+
+    with pytest.raises(RuntimeError, match="different CUDA device"):
         validate_engine_manifest(
             manifest,
             model_path=model,
