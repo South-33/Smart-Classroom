@@ -775,6 +775,24 @@ def viewer(url: str, slot: str, viewer_index: int, scene: Scene, stop: threading
             stop.wait(.1)
 
 
+def check_oc3_increase(baseline: int | None, current: int | None) -> int:
+    """Fail closed if the OC3 counter is unavailable or increases."""
+    if baseline is None or current is None:
+        raise RuntimeError("OC3 hardware overcurrent counter unavailable during benchmark")
+    if current > baseline:
+        raise RuntimeError(f"OC3 hardware overcurrent increased during benchmark: {baseline} -> {current}")
+    return baseline
+
+
+def read_oc3_counters(paths: tuple[Path, ...]) -> int:
+    if not paths:
+        raise RuntimeError("OC3 hardware overcurrent counter unavailable during benchmark")
+    try:
+        return sum(int(path.read_text(encoding="utf-8").strip()) for path in paths)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("OC3 hardware overcurrent counter unavailable during benchmark") from exc
+
+
 def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: threading.Event,
             children: list, errors: list[str]) -> None:
     from pipeline.production.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
@@ -795,9 +813,14 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     cpu_path = Path("/proc/stat")
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
     try:
+      oc3_baseline = jetson_thermal_snapshot().get("oc3_count")
+      check_oc3_increase(oc3_baseline, oc3_baseline)
+      oc3_paths = tuple(sorted(Path("/sys/class/hwmon").glob("hwmon*/oc3_event_cnt")))
+      check_oc3_increase(oc3_baseline, read_oc3_counters(oc3_paths))
       with (root/"resources.jsonl").open("w",encoding="utf-8") as handle, \
            (root/"status.jsonl").open("w",encoding="utf-8") as status_handle:
         while not stop.is_set():
+            check_oc3_increase(oc3_baseline, read_oc3_counters(oc3_paths))
             sampler_wall_started = time.perf_counter_ns()
             sampler_cpu_started = time.thread_time_ns()
             now = time.monotonic()
@@ -847,6 +870,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 process_cpu = _process_cpu_delta(previous_processes, processes, processes_at-previous_at)
                 previous_processes, previous_at = processes, processes_at
                 clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
+                oc3_baseline = check_oc3_increase(oc3_baseline, thermal.get("oc3_count"))
                 slow_at = processes_at
                 recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
                 status_row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],
@@ -879,6 +903,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             next_sample = max(next_sample,time.monotonic())
     except BaseException as exc:
         errors.append(f"Monitor: {type(exc).__name__}: {exc}")
+        stop.set()
         engine.request_stop()
     finally:
         for event,thread in viewers:

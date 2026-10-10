@@ -1,4 +1,5 @@
 """Keep benchmark claims honest and protect pilot restoration."""
+
 import gzip
 import json
 import math
@@ -877,3 +878,40 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
     assert summary["phases"]["normal"]["preview"]["B_1"]["frames"] is None
     assert "preview_B_1" not in summary["phases"]["normal"]["coverage"]
     assert summary["phases"]["normal"]["client_failures"] is None
+
+
+def test_oc3_guard_detects_increase_and_missing_counter(tmp_path):
+    from jetson.benchmark import run as benchmark
+    import pytest
+
+    paths = (tmp_path / "oc3_a", tmp_path / "oc3_b")
+    paths[0].write_text("24\n")
+    paths[1].write_text("36\n")
+    assert benchmark.check_oc3_increase(60, benchmark.read_oc3_counters(paths)) == 60
+    paths[1].write_text("37\n")
+    with pytest.raises(RuntimeError, match="60 -> 61"):
+        benchmark.check_oc3_increase(60, benchmark.read_oc3_counters(paths))
+    with pytest.raises(RuntimeError, match="unavailable"):
+        benchmark.read_oc3_counters(())
+    paths[1].write_text("unreadable")
+    with pytest.raises(RuntimeError, match="unavailable"):
+        benchmark.read_oc3_counters(paths)
+
+
+def test_oc3_monitor_fails_closed_before_workload(tmp_path, monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    from jetson.benchmark import run as benchmark
+    from jetson.deploy import soak
+    from pipeline.production import system_resources
+
+    monkeypatch.setattr(soak, "_process_cpu_snapshot", lambda: {})
+    monkeypatch.setattr(system_resources, "jetson_thermal_snapshot", lambda: {"oc3_count": None})
+    stopped = []
+    stop = threading.Event()
+    errors = []
+    engine = SimpleNamespace(request_stop=lambda: stopped.append(True))
+    benchmark.monitor(engine, SimpleNamespace(), SimpleNamespace(), tmp_path, 0, stop, [], errors)
+    assert stopped == [True]
+    assert stop.is_set()
+    assert len(errors) == 1 and "counter unavailable" in errors[0]
