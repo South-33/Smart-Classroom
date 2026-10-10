@@ -58,14 +58,16 @@ class PoseEnricher:
         self.last_pose_preprocess_worker_timelines: list[
             dict[str, dict[str, object]]
         ] = []
-        # Detector GPU work completes before this worker starts. Pose then owns
-        # the GPU while TrackTrack performs CPU association on the same-frame
-        # detector rows, so neither model nor identity state becomes pipelined
-        # across camera frames.
+        # Pose owns an independent TensorRT context/workspace and CUDA stream.
+        # In a steady populated scene it may start as soon as the detector's
+        # immutable camera tensor is ready; otherwise it starts from the current
+        # detector rows as before. The worker is always joined on this same tick,
+        # so model or identity state is never pipelined across camera frames.
         self._pose_executor = ThreadPoolExecutor(
             max_workers=1,
             thread_name_prefix="PoseCuda",
         )
+        self._last_stream_indices: tuple[int, ...] | None = None
         self._sync_metrics()
 
     def set_forensic_trace(self, enabled: bool) -> None:
@@ -191,16 +193,32 @@ class PoseEnricher:
             stream_indices = list(range(len(frames)))
         pair_index = self._pair_index
         self.pose.last_timeline = None
+        current_stream_indices = tuple(int(index) for index in stream_indices)
+        previous_detection_counts = tuple(self.last_detection_counts)
+        early_pose_indices = (
+            list(range(len(frames)))
+            if detector_frames is not None
+            and self._last_stream_indices == current_stream_indices
+            and len(previous_detection_counts) == len(frames)
+            and all(int(count) > 0 for count in previous_detection_counts)
+            else []
+        )
         pose_future: Future | None = None
         pose_output_indices: list[int] = []
         pose_claim = None
         enrollment_frames: list[np.ndarray] = []
 
-        def start_pose(results: list[Any] | None = None) -> None:
+        def start_pose(
+            results: list[Any] | None = None,
+            *,
+            forced_output_indices: list[int] | None = None,
+        ) -> None:
             nonlocal pose_future, pose_output_indices, pose_claim, enrollment_frames
             if pose_future is not None:
                 return
-            if results is not None:
+            if forced_output_indices is not None:
+                pose_output_indices = list(forced_output_indices)
+            elif results is not None:
                 pose_output_indices = [
                     output_index
                     for output_index, result in enumerate(results)
@@ -258,11 +276,20 @@ class PoseEnricher:
 
             pose_future = self._pose_executor.submit(run_pose)
 
+        def start_early_pose() -> None:
+            pending_enrollment_pose = bool(
+                self.enrollment_gpu_queue is not None
+                and self.enrollment_gpu_queue.has_pending("pose")
+            )
+            if early_pose_indices and not pending_enrollment_pose:
+                start_pose(forced_output_indices=early_pose_indices)
+
         try:
             base_results = self.base.track_frames(
                 frames,
                 stream_indices=stream_indices,
                 detector_frames=detector_frames,
+                input_ready_callback=start_early_pose if early_pose_indices else None,
                 detections_ready_callback=start_pose,
             )
         except BaseException as exc:
@@ -275,6 +302,7 @@ class PoseEnricher:
                 self.enrollment_gpu_queue.finish_batch(pose_claim[0], [], exc)
             raise
         self._sync_metrics()
+        self._last_stream_indices = current_stream_indices
 
         rois_by_output = [
             {track.track_id: (track.bbox, track.confidence) for track in result.person_tracks}

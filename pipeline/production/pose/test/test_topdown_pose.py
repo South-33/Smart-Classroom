@@ -283,3 +283,248 @@ def test_pose_inference_overlaps_same_frame_tracking() -> None:
     assert pose_started.is_set()
     assert tracking_started.is_set()
     assert [track.track_id for track in result[0].person_tracks] == [7]
+
+
+def test_pose_starts_from_input_ready_only_after_same_stream_was_populated() -> None:
+    pose_started = threading.Event()
+    early_callback_seen = threading.Event()
+
+    class Base:
+        task = "detect"
+        trackers = []
+        tracker_type = "tracktrack"
+        frame_rates = (30,)
+        appearance_encoder = None
+        detector_max_side = 640
+        last_prepared_model_input = None
+        last_detection_counts = (1,)
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def track_frames(
+            self,
+            frames,
+            *,
+            stream_indices=None,
+            detector_frames=None,
+            input_ready_callback=None,
+            detections_ready_callback=None,
+        ):
+            self.calls += 1
+            assert detections_ready_callback is not None
+            if self.calls == 1:
+                # The first tick has no proven prior stream identity, so it
+                # preserves the existing post-detector launch.
+                assert input_ready_callback is None
+                detections_ready_callback([SimpleNamespace(boxes=[object()])])
+            else:
+                assert input_ready_callback is not None
+                input_ready_callback()
+                assert pose_started.wait(timeout=1)
+                early_callback_seen.set()
+                # The later detector callback must not launch a second pose.
+                detections_ready_callback([SimpleNamespace(boxes=[object()])])
+            self.last_detection_counts = (1,)
+            return [
+                BatchedTrackResult(
+                    person_tracks=[PersonTrack(7, (100, 100, 140, 180), .88)],
+                    detector_imgsz=(384, 640),
+                )
+            ]
+
+    class PoseRunner:
+        backend_name = "yolo_pose_frame"
+        forensic_trace_enabled = False
+        last_timeline = None
+        last_preprocess_worker_timelines = []
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def infer_frames(self, frames, *, model_input=None):
+            self.calls += 1
+            pose_started.set()
+            empty = PoseFrameDetections(
+                boxes=np.empty((0, 4), dtype=np.float32),
+                confidences=np.empty((0,), dtype=np.float32),
+                keypoints=np.empty((0, 17, 3), dtype=np.float32),
+            )
+            return ([empty], 0.0, 0.0, 0.0)
+
+        def close(self) -> None:
+            pass
+
+    base = Base()
+    runner = PoseRunner()
+    tracker = PoseEnricher(base, pose_runner=runner)
+    frame = np.zeros((384, 640, 3), dtype=np.uint8)
+    try:
+        tracker.track_frames([frame], stream_indices=[0], detector_frames=[frame])
+        pose_started.clear()
+        tracker.track_frames([frame], stream_indices=[0], detector_frames=[frame])
+    finally:
+        tracker.close()
+
+    assert early_callback_seen.is_set()
+    assert runner.calls == 2
+
+
+def test_pending_enrollment_pose_keeps_post_detector_launch() -> None:
+    pose_started = threading.Event()
+
+    class PendingQueue:
+        def has_pending(self, method=None):
+            return method in (None, "pose")
+
+        def claim_batch(self, method, capacity):
+            return None
+
+    class Base:
+        task = "detect"
+        trackers = []
+        tracker_type = "tracktrack"
+        frame_rates = (30,)
+        appearance_encoder = None
+        detector_max_side = 640
+        last_prepared_model_input = None
+        last_detection_counts = (1,)
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def track_frames(
+            self,
+            frames,
+            *,
+            stream_indices=None,
+            detector_frames=None,
+            input_ready_callback=None,
+            detections_ready_callback=None,
+        ):
+            self.calls += 1
+            assert detections_ready_callback is not None
+            if self.calls == 1:
+                assert input_ready_callback is None
+            else:
+                assert input_ready_callback is not None
+                input_ready_callback()
+                # Pending enrollment pose work must suppress the early launch.
+                assert not pose_started.is_set()
+            detections_ready_callback([SimpleNamespace(boxes=[object()])])
+            self.last_detection_counts = (1,)
+            return [
+                BatchedTrackResult(
+                    person_tracks=[PersonTrack(7, (100, 100, 140, 180), .88)],
+                    detector_imgsz=(384, 640),
+                )
+            ]
+
+    class PoseRunner:
+        backend_name = "yolo_pose_frame"
+        forensic_trace_enabled = False
+        last_timeline = None
+        last_preprocess_worker_timelines = []
+
+        def infer_frames(self, frames, *, model_input=None):
+            pose_started.set()
+            empty = PoseFrameDetections(
+                boxes=np.empty((0, 4), dtype=np.float32),
+                confidences=np.empty((0,), dtype=np.float32),
+                keypoints=np.empty((0, 17, 3), dtype=np.float32),
+            )
+            return ([empty], 0.0, 0.0, 0.0)
+
+        def close(self) -> None:
+            pass
+
+    tracker = PoseEnricher(Base(), pose_runner=PoseRunner())
+    tracker.enrollment_gpu_queue = PendingQueue()
+    frame = np.zeros((384, 640, 3), dtype=np.uint8)
+    try:
+        tracker.track_frames([frame], stream_indices=[0], detector_frames=[frame])
+        pose_started.clear()
+        tracker.track_frames([frame], stream_indices=[0], detector_frames=[frame])
+    finally:
+        tracker.close()
+
+    assert pose_started.is_set()
+
+
+def test_new_detection_after_empty_tick_keeps_post_detector_pose_launch() -> None:
+    pose_started = threading.Event()
+
+    class Base:
+        task = "detect"
+        trackers = []
+        tracker_type = "tracktrack"
+        frame_rates = (30,)
+        appearance_encoder = None
+        detector_max_side = 640
+        last_prepared_model_input = None
+        last_detection_counts = (0,)
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def track_frames(
+            self,
+            frames,
+            *,
+            stream_indices=None,
+            detector_frames=None,
+            input_ready_callback=None,
+            detections_ready_callback=None,
+        ):
+            self.calls += 1
+            assert input_ready_callback is None
+            assert detections_ready_callback is not None
+            if self.calls == 1:
+                self.last_detection_counts = (0,)
+                detections_ready_callback([SimpleNamespace(boxes=[])])
+                return [BatchedTrackResult(person_tracks=[], detector_imgsz=(384, 640))]
+            self.last_detection_counts = (1,)
+            detections_ready_callback([SimpleNamespace(boxes=[object()])])
+            return [
+                BatchedTrackResult(
+                    person_tracks=[PersonTrack(9, (100, 100, 140, 180), .88)],
+                    detector_imgsz=(384, 640),
+                )
+            ]
+
+    class PoseRunner:
+        backend_name = "yolo_pose_frame"
+        forensic_trace_enabled = False
+        last_timeline = None
+        last_preprocess_worker_timelines = []
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def infer_frames(self, frames, *, model_input=None):
+            self.calls += 1
+            pose_started.set()
+            empty = PoseFrameDetections(
+                boxes=np.empty((0, 4), dtype=np.float32),
+                confidences=np.empty((0,), dtype=np.float32),
+                keypoints=np.empty((0, 17, 3), dtype=np.float32),
+            )
+            return ([empty], 0.0, 0.0, 0.0)
+
+        def close(self) -> None:
+            pass
+
+    base = Base()
+    runner = PoseRunner()
+    tracker = PoseEnricher(base, pose_runner=runner)
+    frame = np.zeros((384, 640, 3), dtype=np.uint8)
+    try:
+        first = tracker.track_frames([frame], stream_indices=[0], detector_frames=[frame])
+        second = tracker.track_frames([frame], stream_indices=[0], detector_frames=[frame])
+    finally:
+        tracker.close()
+
+    assert first[0].person_tracks == []
+    assert [track.track_id for track in second[0].person_tracks] == [9]
+    assert pose_started.is_set()
+    assert runner.calls == 1

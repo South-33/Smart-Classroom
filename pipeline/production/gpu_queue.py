@@ -68,6 +68,16 @@ class LowPriorityGpuQueue:
             raise request.error
         return request.result
 
+    def has_pending(self, method: str | None = None) -> bool:
+        """Return whether a queued request is waiting or currently in flight."""
+        with self._condition:
+            request = self._pending
+            return bool(
+                not self._closed
+                and request is not None
+                and (method is None or request.method == method)
+            )
+
     def has_overdue_pending(self, max_defer_seconds: float) -> bool:
         """Return whether one queued request has gone too long without progress."""
         with self._condition:

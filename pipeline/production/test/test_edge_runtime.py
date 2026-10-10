@@ -1669,6 +1669,34 @@ def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None
     assert result == [(42, None)]
 
 
+def test_enrollment_gpu_queue_reports_pending_method() -> None:
+    gpu_queue = LowPriorityGpuQueue()
+    result: list[object] = []
+    worker = threading.Thread(
+        target=lambda: result.append(
+            gpu_queue.call("pose", [41], timeout=1.0)
+        )
+    )
+    worker.start()
+    deadline = time.monotonic() + 1.0
+    while not gpu_queue.has_pending("pose") and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert gpu_queue.has_pending()
+    assert gpu_queue.has_pending("pose")
+    assert not gpu_queue.has_pending("embed_detections_batch")
+
+    claim = gpu_queue.claim_batch("pose", 1)
+    assert claim is not None
+    assert gpu_queue.has_pending("pose")
+    request, items = claim
+    gpu_queue.finish_batch(request, [items[0]])
+    worker.join(timeout=1.0)
+
+    assert result == [[41]]
+    assert not gpu_queue.has_pending()
+
+
 def test_enrollment_gpu_queue_close_unblocks_pending_call() -> None:
     gpu_queue = LowPriorityGpuQueue()
     errors: list[BaseException] = []
