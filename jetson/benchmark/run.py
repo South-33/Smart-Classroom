@@ -955,7 +955,13 @@ def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threadin
         engine.request_stop()
 
 
-def run(config: Path, root: Path, definition: dict) -> dict:
+def run(
+    config: Path,
+    root: Path,
+    definition: dict,
+    *,
+    performance_overrides: dict[str, str] | None = None,
+) -> dict:
     from pipeline.production.runtime_provenance import build_runtime_provenance, ArtifactSpec
     from pipeline.production.recording.status import read_recorder_status
     from pipeline.production.recording.policy import AutomaticRecordingPolicy
@@ -967,6 +973,19 @@ def run(config: Path, root: Path, definition: dict) -> dict:
             raise ValueError("The benchmark requires 30-FPS capture on both cameras")
     root.mkdir(parents=True,exist_ok=False)
     settings = service_settings()
+    overrides = dict(performance_overrides or {})
+    allowed_override_keys = {
+        "SMARTCAMPUS_JETSON_GPU_PROFILE",
+        "SMARTCAMPUS_JETSON_CPU_MAX_KHZ",
+    }
+    unexpected = sorted(set(overrides) - allowed_override_keys)
+    if unexpected:
+        raise ValueError(
+            "Unsupported benchmark performance override(s): " + ", ".join(unexpected)
+        )
+    if overrides:
+        settings["engine"]["environment"].update(overrides)
+        settings["engine"]["benchmark_overrides"] = overrides
     (root/"service-settings.json").write_text(json.dumps(settings,indent=2))
     policy = AutomaticRecordingPolicy.from_config(config)
     free_bytes = shutil.disk_usage(root).free

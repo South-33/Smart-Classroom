@@ -12,6 +12,11 @@ import sys
 from pipeline.production.runtime_env import configure_inference_process_environment
 configure_inference_process_environment()
 from pipeline.production.config import PRODUCTION_CONFIG_PATH
+from pipeline.production.jetson_performance import (
+    CPU_MAX_FREQUENCIES_KHZ,
+    GPU_PROFILE_MHZ,
+    GPU_PROFILE_RANGES,
+)
 
 
 def show_summary(summary: dict) -> None:
@@ -54,6 +59,17 @@ def main() -> int:
     run.add_argument("--phase-seconds", type=float, help="Use a short run to check the benchmark; use the saved scenario for comparisons")
     run.add_argument("--warmup-seconds", type=float)
     run.add_argument("--sample-ms", type=float, help="Device resource polling period (minimum 10 ms; default from scenario). Stage events retain their own timestamps.")
+    run.add_argument(
+        "--gpu-profile",
+        choices=sorted({*GPU_PROFILE_MHZ, *GPU_PROFILE_RANGES}),
+        help="Benchmark-only Jetson GPU profile override; installed production settings are not changed",
+    )
+    run.add_argument(
+        "--cpu-max-khz",
+        type=int,
+        choices=sorted(CPU_MAX_FREQUENCIES_KHZ),
+        help="Benchmark-only Jetson CPU maximum override; installed production settings are not changed",
+    )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
     from pipeline.production.run import DEFAULT_REGISTRY_PATH
@@ -121,7 +137,17 @@ def main() -> int:
         if os.getpgrp() != os.getpid():
             os.setsid()
         root = args.output or Path(__file__).parent/"output"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
-        run(args.config.resolve(),root.resolve(),definition)
+        performance_overrides = {}
+        if args.gpu_profile is not None:
+            performance_overrides["SMARTCAMPUS_JETSON_GPU_PROFILE"] = args.gpu_profile
+        if args.cpu_max_khz is not None:
+            performance_overrides["SMARTCAMPUS_JETSON_CPU_MAX_KHZ"] = str(args.cpu_max_khz)
+        run(
+            args.config.resolve(),
+            root.resolve(),
+            definition,
+            performance_overrides=performance_overrides,
+        )
         summary = report_run(root)
         show_summary(summary)
         return 0 if summary["coverage_complete"] else 2
