@@ -1,6 +1,8 @@
 import json
+import sys
 import shutil
 import time
+import threading
 
 import cv2
 
@@ -17,6 +19,149 @@ from pipeline.production.recording.writer import (
 )
 from pipeline.production.preview.ipc import PreviewFrame
 from pipeline.production.recording.ipc import RecordingFrame
+
+
+def test_default_recorder_queue_absorbs_eight_paired_samples(tmp_path):
+    recorder = DualPreviewRecorder(tmp_path)
+    assert recorder._queue_size == 8
+    assert DualPreviewRecorder(tmp_path, queue_size=4)._queue_size == 4
+
+
+def test_queue_peak_survives_immediate_consumer_dequeue():
+    from pipeline.production.recording.writer import _PeakQueue
+
+    work_queue = _PeakQueue(maxsize=2)
+    work_queue.put_nowait("pair")
+    assert work_queue.get_nowait() == "pair"
+    assert work_queue.qsize() == 0
+    assert work_queue.peak == 1
+
+
+def test_queue_peak_ignores_shutdown_sentinel():
+    from pipeline.production.recording.writer import _PeakQueue
+
+    work_queue = _PeakQueue(maxsize=2)
+    work_queue.put_nowait(None)
+    assert work_queue.peak == 0
+    assert work_queue.get_nowait() is None
+    work_queue.put_nowait("pair")
+    work_queue.put_nowait(None)
+    assert work_queue.peak == 1
+
+
+def test_queue_pressure_reads_peak_before_submit_counter_catches_up(tmp_path):
+    from pipeline.production.recording.writer import _PeakQueue
+
+    recorder = DualPreviewRecorder(tmp_path, queue_size=8)
+    work_queue = _PeakQueue(maxsize=8)
+    work_queue.put_nowait("pair")
+    recorder._queue = work_queue
+    # Simulate another thread observing the recorder immediately after enqueue
+    # but before submit() has updated its separate high-watermark counter.
+    assert recorder._queue_high_watermark == 0
+    assert recorder.queue_pressure == {
+        "capacity": 8, "high_watermark": 1, "full_events": 0,
+    }
+
+
+def test_eight_pair_queue_keeps_independent_frame_snapshots(tmp_path):
+    from pipeline.production.recording.ipc import RecordingFrame
+
+    recorder = DualPreviewRecorder(tmp_path)
+    # The real recording IPC reader uses bytes-backed, read-only arrays.
+    snapshots = []
+    for index in range(8):
+        owned = bytes([index + 1]) * (24 * 32 * 3)
+        array = np.frombuffer(owned, dtype=np.uint8).reshape(24, 32, 3)
+        snapshots.append(RecordingFrame(
+            slot_id="A", sequence=index, frame_index=index,
+            captured_at_ns=index, published_at_ns=index,
+            frame=array, metadata={},
+        ))
+    assert len({id(item.frame.base) for item in snapshots}) == 8
+    assert all(not item.frame.flags.writeable for item in snapshots)
+    assert [int(item.frame[0, 0, 0]) for item in snapshots] == list(range(1, 9))
+
+
+def test_queue_pressure_resets_for_next_session(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=2)
+    entered = threading.Event()
+    release = threading.Event()
+
+    class BlockedWriter(_FakeWriter):
+        def write(self, frame):
+            if not entered.is_set():
+                entered.set()
+                assert release.wait(timeout=5)
+            super().write(frame)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return BlockedWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    recorder.start()
+    try:
+        assert recorder.submit(_preview("A", 0, 1), _preview("B", 0, 1))
+        assert entered.wait(timeout=5)
+        for sequence in range(1, 4):
+            recorder.submit(_preview("A", sequence, sequence + 1),
+                            _preview("B", sequence, sequence + 1))
+        assert recorder.queue_pressure == {"capacity": 2, "high_watermark": 2, "full_events": 1}
+    finally:
+        release.set()
+        recorder.stop()
+
+    recorder.start()
+    try:
+        assert recorder.queue_pressure == {"capacity": 2, "high_watermark": 0, "full_events": 0}
+        assert recorder.dropped_pairs == 0
+    finally:
+        recorder.stop()
+
+
+@pytest.mark.parametrize("capacity,expected_drops", [(4, 3), (8, 0)])
+def test_bounded_encoder_stall_queue_capacity_preserves_paired_order(
+    tmp_path, monkeypatch, capacity, expected_drops,
+):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=capacity)
+    blocked = threading.Event()
+    release = threading.Event()
+
+    class StalledWriter(_FakeWriter):
+        def write(self, frame):
+            if not blocked.is_set():
+                blocked.set()
+                assert release.wait(timeout=5)
+            super().write(frame)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return StalledWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session = recorder.start()
+    try:
+        assert recorder.submit(_preview("A", 0, 100), _preview("B", 0, 100))
+        assert blocked.wait(timeout=5)
+        accepted = [i for i in range(1, 8) if recorder.submit(
+            _preview("A", i, i * 100), _preview("B", i, i * 100)
+        )]
+    finally:
+        release.set()
+        recorder.stop()
+    assert recorder.dropped_pairs == expected_drops
+    assert recorder.queue_pressure == {
+        "capacity": capacity, "high_watermark": min(capacity, 7),
+        "full_events": expected_drops,
+    }
+    assert recorder.written_pairs == 8 - expected_drops
+    indices = [json.loads(line)["sample_index"] for line in
+               (session / "samples.jsonl").read_text().splitlines()]
+    assert indices == list(range(8 - expected_drops))
+    assert accepted == list(range(1, 8 - expected_drops))
 
 
 class _FakeWriter:

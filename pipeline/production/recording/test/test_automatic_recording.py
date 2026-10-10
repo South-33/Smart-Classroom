@@ -148,6 +148,24 @@ def test_periodic_deadline_stays_phase_aligned_and_skips_missed_slots():
     assert _next_periodic_deadline(10.2, 10.56, 0.1) == 10.6
 
 
+def test_status_publishes_recorder_queue_pressure(tmp_path):
+    from pipeline.production.recording.writer import DualPreviewRecorder
+
+    status_path = tmp_path / "status.json"
+    automatic = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc", status_path=status_path,
+    )
+    automatic.recorder = DualPreviewRecorder(tmp_path / "session", queue_size=8)
+    automatic.recorder._queue_high_watermark = 8
+    automatic.recorder._queue_full_events = 2
+    automatic._publish_state(force=True)
+    status = json.loads(status_path.read_text())
+    assert status["writer_queue_pressure"] == {
+        "capacity": 8, "high_watermark": 8, "full_events": 2,
+    }
+
+
 def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):
     recorder = AutomaticRecorder(
         _policy(tmp_path / "recordings"),

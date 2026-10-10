@@ -2031,6 +2031,7 @@ class AutomaticRecorder:
             ),
             "writer_pairs": 0 if recorder is None else recorder.written_pairs,
             "writer_drops": 0 if recorder is None else recorder.dropped_pairs,
+            "writer_queue_pressure": None if recorder is None else recorder.queue_pressure,
             "source_age_seconds": source_age_seconds,
             "retention_running": self._retention_running,
             "retention_run_count": self._retention_run_count,

@@ -40,6 +40,20 @@ REVIEW_LEASE_MARKER = ".review_lease.json"
 RecordableFrame = PreviewFrame | RecordingFrame
 
 
+class _PeakQueue(queue.Queue):
+    """Capture peak queued work under Queue's enqueue mutex."""
+
+    def __init__(self, maxsize: int) -> None:
+        super().__init__(maxsize=maxsize)
+        self.peak = 0
+
+    def _put(self, item: Any) -> None:
+        super()._put(item)
+        # The stop sentinel is control traffic, not a queued recording pair.
+        if item is not None:
+            self.peak = max(self.peak, self._qsize())
+
+
 class FragmentedVideoWriter:
     """Append compressed one-second MP4 fragments without a final-file dependency."""
 
@@ -637,7 +651,7 @@ class DualPreviewRecorder:
         root: Path,
         *,
         fps: float = DEFAULT_RECORDING_FPS,
-        queue_size: int = 4,
+        queue_size: int = 8,
         source: str = "shared_memory_recording",
         output_size: tuple[int, int] | None = None,
     ) -> None:
@@ -662,6 +676,8 @@ class DualPreviewRecorder:
         self._last_sequences: tuple[int, int] | None = None
         self._written_pairs = 0
         self._dropped_pairs = 0
+        self._queue_high_watermark = 0
+        self._queue_full_events = 0
         self._error: str | None = None
         self._lock = threading.Lock()
         self._review_summary = RecordingReviewSummary(self.fps)
@@ -690,6 +706,17 @@ class DualPreviewRecorder:
     def error(self) -> str | None:
         with self._lock:
             return self._error
+
+    @property
+    def queue_pressure(self) -> dict[str, int]:
+        with self._lock:
+            # The producer may be preempted after Queue.put_nowait returns but
+            # before it updates the mirrored counter in submit(). Read the
+            # enqueue-time peak as well so observers never miss that burst.
+            queue_peak = 0 if self._queue is None else self._queue.peak
+            return {"capacity": self._queue_size,
+                    "high_watermark": max(self._queue_high_watermark, queue_peak),
+                    "full_events": self._queue_full_events}
 
     def start(
         self,
@@ -741,11 +768,13 @@ class DualPreviewRecorder:
             },
         }
         _write_json(session_dir / "manifest.json", self._manifest)
-        self._queue = queue.Queue(maxsize=self._queue_size)
+        self._queue = _PeakQueue(maxsize=self._queue_size)
         self._started_monotonic = time.monotonic()
         self._last_sequences = None
         self._written_pairs = 0
         self._dropped_pairs = 0
+        self._queue_high_watermark = 0
+        self._queue_full_events = 0
         self._error = None
         self._review_summary = RecordingReviewSummary(self.fps)
         self._timing_rows = []
@@ -791,7 +820,10 @@ class DualPreviewRecorder:
         except queue.Full:
             with self._lock:
                 self._dropped_pairs += 1
+                self._queue_full_events += 1
             return False
+        with self._lock:
+            self._queue_high_watermark = max(self._queue_high_watermark, work_queue.peak)
         self._last_sequences = sequences
         return True
 
