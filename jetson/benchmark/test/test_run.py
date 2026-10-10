@@ -17,6 +17,34 @@ from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
 
+def test_detector_gpu_timing_is_sampled_and_restored():
+    events = []
+    samples = []
+    trace = SimpleNamespace(
+        should_measure=lambda name: samples.append(name) or True,
+        add=lambda *_: None,
+        put=events.append,
+    )
+    graphs = SimpleNamespace(measure_gpu_execution=False, last_gpu_execution_ms=None)
+
+    def predict(frames):
+        assert graphs.measure_gpu_execution
+        graphs.last_gpu_execution_ms = 3.25
+        return frames
+
+    owner = SimpleNamespace(_cuda_graphs=graphs, predict=predict)
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(frames=None),
+        phase=lambda: {"name": "busy"},
+    )
+    benchmark.wrap(trace, scene, owner, "predict", "detector")
+    assert owner.predict([1, 2]) == [1, 2]
+    assert not graphs.measure_gpu_execution
+    assert scene.model_inputs.frames is None
+    assert samples == ["detector", "detector_gpu_execution"]
+    assert events[0]["gpu_execution_ms"] == 3.25
+
+
 def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():
     scene = benchmark.Scene({"seed": 1, "warmup_seconds": 20}, SimpleNamespace())
     status = {"engine_run_id": "pilot", "streams": {"A": {

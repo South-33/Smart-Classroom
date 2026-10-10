@@ -537,6 +537,12 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
     def call(*args, **kwargs):
         measured = trace.should_measure(stage)
         start = stage_marker() if measured else None
+        graphs = getattr(owner, "_cuda_graphs", None) if stage == "detector" else None
+        previous_gpu_measure = getattr(graphs, "measure_gpu_execution", False)
+        gpu_sampled = bool(graphs is not None and measured and trace.should_measure("detector_gpu_execution"))
+        if graphs is not None:
+            graphs.last_gpu_execution_ms = None
+            graphs.measure_gpu_execution = gpu_sampled
         scoped_inputs = stage in {"detector", "pose"}
         previous = getattr(scene.model_inputs, "frames", None)
         if scoped_inputs:
@@ -544,6 +550,8 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         try:
             output = original(*args, **kwargs)
         finally:
+            if graphs is not None:
+                graphs.measure_gpu_execution = previous_gpu_measure
             if scoped_inputs:
                 scene.model_inputs.frames = previous
         count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
@@ -553,6 +561,10 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             "start": start, "end": stage_marker(), "count": count,
             "intervals_sampled": stage not in FULL_TRACE_STAGES,
         }
+        if event is not None and stage == "detector" and gpu_sampled:
+            gpu_ms = getattr(graphs, "last_gpu_execution_ms", None)
+            if isinstance(gpu_ms, (int, float)) and gpu_ms >= 0:
+                event["gpu_execution_ms"] = float(gpu_ms)
         if event is not None and stage == "face_crop":
             # A crop call is only an attempt. Count accepted source faces
             # separately from the PAD and face-ID model items that ran.

@@ -169,6 +169,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "items":None if sampled else sum(event["count"] for event in stage_events),
                 "interval_samples":len(stage_events), "sampled_items":sum(event["count"] for event in stage_events),
                 "intervals_sampled": sampled,
+                "gpu_execution_ms": stats(event.get("gpu_execution_ms") for event in stage_events),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
