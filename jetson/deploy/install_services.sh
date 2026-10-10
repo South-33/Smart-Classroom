@@ -230,7 +230,7 @@ MemoryMax=6500M
 CPUWeight=1000
 Environment=PYTHONUNBUFFERED=1
 Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
-Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=turbo
+Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=boosted
 Environment=SMARTCAMPUS_JETSON_CPU_MAX_KHZ=1574400
 Environment=MALLOC_ARENA_MAX=2
 Environment=PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128

@@ -189,21 +189,23 @@ The root `pyproject.toml` prototype extra describes laptop development packages;
 Performance clocks and power handling are owned by the runtime performance helper and service setup. Diagnose them with `jetson diagnose`; do not duplicate clock values into new startup scripts.
 
 The deployed Orin Nano runs L4T 36.5.2 with the **25W Super** configuration.
-Production selects **918 MHz GPU, 1574.4 MHz CPU and 3199 MHz memory** through
-its reversible performance helper. The helper checks the active frequency table
-and retains power, temperature and overcurrent protection. Historic OC3 events
-can reduce GPU clocks to 816 MHz, then 612 MHz. After 30 seconds without another
-event, the controller can raise clocks one step. Further events double the wait,
-up to five minutes. Recovery needs readable counters, power at most 23W and
-temperature at most 65 C. Persistent faults still restore the previous clock
-state. Inspect actual clocks during a run.
+Production selects **816 MHz GPU, 1574.4 MHz CPU and 3199 MHz memory** through
+its reversible performance helper. The 918 MHz profile repeatedly raised OC3
+during enrollment-heavy loaded work; the complete 816 MHz seven-phase run
+`20261010T034201.715975Z` held OC3 at 83, completed coverage, restored services,
+and recorded 1,178 pairs with zero drops. The helper still checks the active
+frequency table and retains power, temperature and overcurrent protection. An
+OC3 event at the selected profile reduces GPU clocks to 612 MHz. Recovery needs
+readable counters, power at most 23W and temperature at most 65 C. Persistent
+faults restore the previous clock state. Inspect actual clocks during a run.
 
 The unchanged full-workload CPU sweep selected 1574.4 MHz as a working balance.
 The 1651.2 MHz setting gave less than 3% more loaded throughput and triggered
-OC3 during enrollment-only. Two 1574.4 MHz runs were clean; a later repeat
-triggered OC3. Keep automatic GPU fallback/recovery. These short trials do not
-prove long-term stability or justify raising electrical limits. See the recovery
-receipt for all CPU settings, actual clocks and counter changes.
+OC3 during enrollment-only. The 1574.4 MHz CPU setting remains selected, but
+later 918 MHz GPU runs also triggered OC3 at this CPU limit. Keep the qualified
+816 MHz production GPU profile and automatic fallback/recovery. These runs do
+not justify raising electrical limits. See the recovery receipt for the earlier
+CPU settings, actual clocks and counter changes.
 
 The October 6 package update installed the standard board firmware and lowered
 the available clocks. On October 8, the matching installed **Super firmware
