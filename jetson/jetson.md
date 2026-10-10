@@ -195,7 +195,7 @@ during enrollment-heavy loaded work; the complete 816 MHz seven-phase run
 `20261010T034201.715975Z` held OC3 at 83, completed coverage, restored services,
 and recorded 1,178 pairs with zero drops. The helper still checks the active
 frequency table and retains power, temperature and overcurrent protection. An
-An OC3 event at the selected 816 MHz production profile steps the GPU down to
+OC3 event at the selected 816 MHz production profile steps the GPU down to
 612 MHz while leaving NVIDIA's electrical protection in control. After a quiet
 cooldown, recovery to 816 MHz requires an unchanged OC3 counter plus power and
 temperature margin; repeated events extend the cooldown. Higher turbo/adaptive

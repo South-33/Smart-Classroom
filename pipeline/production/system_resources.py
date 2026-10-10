@@ -224,8 +224,10 @@ def jetson_thermal_snapshot() -> dict[str, float | int | None]:
     }
 
 
-def jetson_clock_snapshot() -> dict[str, int | None]:
-    """Read active Jetson GPU and EMC rates without invoking tegrastats."""
+def jetson_clock_snapshot(
+    cpufreq_root: Path = Path("/sys/devices/system/cpu/cpufreq"),
+) -> dict[str, int | None]:
+    """Read active Jetson CPU/GPU/EMC rates without invoking tegrastats."""
     gpu_hz = _first_int(
         (
             Path("/sys/devices/platform/17000000.gpu/devfreq/17000000.gpu/cur_freq"),
@@ -238,7 +240,14 @@ def jetson_clock_snapshot() -> dict[str, int | None]:
             "/sys/class/devfreq/*memory-controller*/cur_freq",
         )
     )
+    cpu_current = _path_int_values(cpufreq_root.glob("policy*/scaling_cur_freq"))
+    cpu_maximum = _path_int_values(cpufreq_root.glob("policy*/scaling_max_freq"))
     return {
+        # Policies can expose separate clusters.  The maximum current clock is
+        # the useful active-rate sample, while the maximum configured ceiling
+        # catches any policy that escaped a benchmark CPU cap.
+        "cpu_clock_khz": max(cpu_current) if cpu_current else None,
+        "cpu_max_khz": max(cpu_maximum) if cpu_maximum else None,
         "gpu_clock_hz": gpu_hz,
         "emc_clock_hz": emc_hz,
     }
@@ -302,6 +311,16 @@ def _first_glob_int(patterns: tuple[str, ...]) -> int | None:
             except (OSError, ValueError):
                 continue
     return None
+
+
+def _path_int_values(paths) -> list[int]:
+    values: list[int] = []
+    for path in paths:
+        try:
+            values.append(int(path.read_text(encoding="utf-8").strip()))
+        except (OSError, ValueError):
+            continue
+    return values
 
 
 def system_uptime_seconds(
