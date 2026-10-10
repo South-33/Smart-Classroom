@@ -573,8 +573,6 @@ def test_prepared_end2end_input_reuses_buffers_and_preserves_rgb_normalization()
 
 
 def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> None:
-    events: list[str] = []
-
     class FakeBackend:
         end2end = True
         fp16 = False
@@ -584,8 +582,6 @@ def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> N
         device = torch.device("cpu")
 
         def inference(self, image_tensor):
-            assert events == ["input_ready"]
-            events.append("inference")
             assert image_tensor.shape == (2, 3, 32, 32)
             assert image_tensor.dtype == torch.float32
             return torch.tensor(
@@ -616,12 +612,10 @@ def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> N
         [
             np.zeros((32, 32, 3), dtype=np.uint8),
             np.zeros((32, 32, 3), dtype=np.uint8),
-        ],
-        input_ready_callback=lambda: events.append("input_ready"),
+        ]
     )
 
     assert results is not None
-    assert events == ["input_ready", "inference"]
     assert [len(result.boxes) for result in results] == [1, 1]
     assert np.allclose(results[0].boxes.data, [[1.0, 2.0, 10.0, 12.0, 0.90, 0.0]])
     assert np.allclose(results[1].boxes.data, [[7.0, 8.0, 15.0, 18.0, 0.70, 0.0]])

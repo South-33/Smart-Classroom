@@ -435,8 +435,6 @@ class BatchedPersonTracker:
     def _predict_prepared_end2end(
         self,
         model_frames: list[np.ndarray],
-        *,
-        input_ready_callback: Callable[[], None] | None = None,
     ) -> list[SimpleNamespace] | None:
         """Run the narrow production TensorRT detect path without generic predictor plumbing.
 
@@ -486,8 +484,6 @@ class BatchedPersonTracker:
             fp16=bool(getattr(backend, "fp16", False)),
         )
         self.last_prepared_model_input = image_tensor
-        if input_ready_callback is not None:
-            input_ready_callback()
         mark("preprocess_end")
         preprocess_end_ns = timeline["preprocess_end"]["wall_ns"]
 
@@ -550,22 +546,14 @@ class BatchedPersonTracker:
         self.last_predict_timeline = timeline
         return results
 
-    def predict_prepared_frames(
-        self,
-        model_frames: list[np.ndarray],
-        *,
-        input_ready_callback: Callable[[], None] | None = None,
-    ) -> list[Any]:
+    def predict_prepared_frames(self, model_frames: list[np.ndarray]) -> list[Any]:
         """Run the canonical detector seam on already-prepared equal-shape frames."""
         if not model_frames:
             return []
         shape = tuple(int(value) for value in model_frames[0].shape[:2])
         if any(tuple(int(value) for value in frame.shape[:2]) != shape for frame in model_frames):
             raise ValueError("prepared detector frames must share one batch shape")
-        results = self._predict_prepared_end2end(
-            model_frames,
-            input_ready_callback=input_ready_callback,
-        )
+        results = self._predict_prepared_end2end(model_frames)
         if results is not None:
             return results
         predict_kwargs = self._predict_kwargs(imgsz=shape)
@@ -588,7 +576,6 @@ class BatchedPersonTracker:
         stream_indices: list[int] | None = None,
         *,
         detector_frames: list[np.ndarray] | None = None,
-        input_ready_callback: Callable[[], None] | None = None,
         detections_ready_callback: Callable[[list[Any]], None] | None = None,
     ) -> list[BatchedTrackResult]:
         """Run person detection and tracking on one prepared camera batch."""
@@ -623,10 +610,7 @@ class BatchedPersonTracker:
         )
         model_frames = detector_frames if use_prepared_detector_frames else frames
         if use_prepared_detector_frames:
-            results = self.predict_prepared_frames(
-                model_frames,
-                input_ready_callback=input_ready_callback,
-            )
+            results = self.predict_prepared_frames(model_frames)
         else:
             self.last_predict_timeline = None
             predict_started = time.perf_counter()
