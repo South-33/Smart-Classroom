@@ -946,6 +946,11 @@ def test_oc3_guard_detects_increase_and_missing_counter(tmp_path):
     paths[1].write_text("37\n")
     with pytest.raises(RuntimeError, match="60 -> 61"):
         benchmark.check_oc3_increase(60, benchmark.read_oc3_counters(paths))
+    assert benchmark.check_oc3_increase(
+        60,
+        benchmark.read_oc3_counters(paths),
+        allow_increase=True,
+    ) == 61
     with pytest.raises(RuntimeError, match="unavailable"):
         benchmark.read_oc3_counters(())
     paths[1].write_text("unreadable")

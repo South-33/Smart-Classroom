@@ -70,6 +70,11 @@ def main() -> int:
         choices=sorted(CPU_MAX_FREQUENCIES_KHZ),
         help="Benchmark-only Jetson CPU maximum override; installed production settings are not changed",
     )
+    run.add_argument(
+        "--allow-oc3-fallback",
+        action="store_true",
+        help="Clock-sweep mode: record OC3 increases and allow the runtime clock fallback/recovery policy to continue; normal benchmarks still fail fast",
+    )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
     from pipeline.production.run import DEFAULT_REGISTRY_PATH
@@ -147,6 +152,7 @@ def main() -> int:
             root.resolve(),
             definition,
             performance_overrides=performance_overrides,
+            allow_oc3_fallback=args.allow_oc3_fallback,
         )
         summary = report_run(root)
         show_summary(summary)

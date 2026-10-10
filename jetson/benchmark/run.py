@@ -792,11 +792,18 @@ def viewer(url: str, slot: str, viewer_index: int, scene: Scene, stop: threading
             stop.wait(.1)
 
 
-def check_oc3_increase(baseline: int | None, current: int | None) -> int:
-    """Fail closed if the OC3 counter is unavailable or increases."""
+def check_oc3_increase(
+    baseline: int | None,
+    current: int | None,
+    *,
+    allow_increase: bool = False,
+) -> int:
+    """Require a readable OC3 counter and optionally advance after a trip."""
     if baseline is None or current is None:
         raise RuntimeError("OC3 hardware overcurrent counter unavailable during benchmark")
     if current > baseline:
+        if allow_increase:
+            return current
         raise RuntimeError(f"OC3 hardware overcurrent increased during benchmark: {baseline} -> {current}")
     return baseline
 
@@ -811,7 +818,7 @@ def read_oc3_counters(paths: tuple[Path, ...]) -> int:
 
 
 def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: threading.Event,
-            children: list, errors: list[str]) -> None:
+            children: list, errors: list[str], allow_oc3_fallback: bool = False) -> None:
     from pipeline.production.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
     from pipeline.production.recording.status import read_recorder_status
     from jetson.deploy.soak import _process_cpu_snapshot, _process_cpu_delta
@@ -837,7 +844,11 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
       with (root/"resources.jsonl").open("w",encoding="utf-8") as handle, \
            (root/"status.jsonl").open("w",encoding="utf-8") as status_handle:
         while not stop.is_set():
-            check_oc3_increase(oc3_baseline, read_oc3_counters(oc3_paths))
+            oc3_baseline = check_oc3_increase(
+                oc3_baseline,
+                read_oc3_counters(oc3_paths),
+                allow_increase=allow_oc3_fallback,
+            )
             sampler_wall_started = time.perf_counter_ns()
             sampler_cpu_started = time.thread_time_ns()
             now = time.monotonic()
@@ -887,7 +898,11 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 process_cpu = _process_cpu_delta(previous_processes, processes, processes_at-previous_at)
                 previous_processes, previous_at = processes, processes_at
                 clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
-                oc3_baseline = check_oc3_increase(oc3_baseline, thermal.get("oc3_count"))
+                oc3_baseline = check_oc3_increase(
+                    oc3_baseline,
+                    thermal.get("oc3_count"),
+                    allow_increase=allow_oc3_fallback,
+                )
                 slow_at = processes_at
                 recorder = read_recorder_status(path=root/"recorder.json", max_age_seconds=5)
                 status_row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],
@@ -961,6 +976,7 @@ def run(
     definition: dict,
     *,
     performance_overrides: dict[str, str] | None = None,
+    allow_oc3_fallback: bool = False,
 ) -> dict:
     from pipeline.production.runtime_provenance import build_runtime_provenance, ArtifactSpec
     from pipeline.production.recording.status import read_recorder_status
@@ -1090,6 +1106,7 @@ def run(
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "sampled stage tracing", "resource sampling", "loopback viewer clients"],
         "measurement_method": trace.measurement_method(),
+        "allow_oc3_fallback": bool(allow_oc3_fallback),
         "run_id":engine.run_id,"viewer_delivery_trace":True,"client_failure_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
     # Hash actual source bytes and selected artifacts once, before timing.
@@ -1114,7 +1131,7 @@ def run(
         with device_lock(root), PilotServices(root/"services.json") as services:
             try:
                 for target, args in (
-                    (monitor,(engine,scene,trace,root,port,stop,children,errors)),
+                    (monitor,(engine,scene,trace,root,port,stop,children,errors,allow_oc3_fallback)),
                     (enroll,(engine,scene,trace,stop,errors)),
                     (client_queries,(engine,scene,trace,port,stop,errors))):
                     watcher = threading.Thread(target=target,args=args,daemon=True)
