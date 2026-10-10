@@ -201,8 +201,6 @@ class BatchedPersonTracker:
         self.last_detection_records: tuple[list[list[float]], ...] = ()
         self.last_tracker_state_counts: tuple[tuple[int, int], ...] = ()
         self._prepared_input_key: tuple[object, ...] | None = None
-        self._prepared_host_uint8: torch.Tensor | None = None
-        self._prepared_host_numpy: np.ndarray | None = None
         self._prepared_cuda_uint8: torch.Tensor | None = None
         self._prepared_cuda_rgb: torch.Tensor | None = None
         self._prepared_cuda_input: torch.Tensor | None = None
@@ -381,21 +379,6 @@ class BatchedPersonTracker:
                 dtype=torch.uint8,
                 device=device,
             )
-            self._prepared_host_uint8 = None
-            self._prepared_host_numpy = None
-            if str(device).startswith("cuda"):
-                try:
-                    self._prepared_host_uint8 = torch.empty(
-                        (batch_size, height, width, 3),
-                        dtype=torch.uint8,
-                        pin_memory=True,
-                    )
-                    self._prepared_host_numpy = self._prepared_host_uint8.numpy()
-                except RuntimeError:
-                    # Keep the exact existing path on runtimes without a
-                    # pinned host allocator.
-                    self._prepared_host_uint8 = None
-                    self._prepared_host_numpy = None
             self._prepared_cuda_rgb = torch.empty(
                 (batch_size, 3, height, width),
                 dtype=torch.uint8,
@@ -428,23 +411,16 @@ class BatchedPersonTracker:
         cuda_rgb = self._prepared_cuda_rgb
         cuda_input = self._prepared_cuda_input
         rgb_index = self._prepared_rgb_index
-        host_uint8 = getattr(self, "_prepared_host_uint8", None)
-        host_numpy = getattr(self, "_prepared_host_numpy", None)
         assert cuda_uint8 is not None
         assert cuda_rgb is not None
         assert cuda_input is not None
         assert rgb_index is not None
 
-        # Pageable NumPy sources make CUDA copy_ wait on host staging. Copy the
-        # fixed camera batch into one persistent pinned tensor so H2D can remain
-        # asynchronous; CPU-only and unsupported runtimes keep the old path.
-        if host_uint8 is not None and host_numpy is not None:
-            for index, frame in enumerate(model_frames):
-                np.copyto(host_numpy[index], frame)
-            cuda_uint8.copy_(host_uint8, non_blocking=True)
-        else:
-            for index, frame in enumerate(model_frames):
-                cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
+        # The two camera frames are already detector-sized and independently
+        # owned for this model batch. Copy them straight into their persistent
+        # CUDA slots instead of allocating/copying a temporary host B2 array.
+        for index, frame in enumerate(model_frames):
+            cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
         torch.index_select(
             cuda_uint8.permute(0, 3, 1, 2),
             1,

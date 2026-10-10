@@ -572,30 +572,6 @@ def test_prepared_end2end_input_reuses_buffers_and_preserves_rgb_normalization()
     assert torch.all(second == 1.0)
 
 
-def test_prepared_end2end_input_host_staging_preserves_exact_input() -> None:
-    backend = object.__new__(BatchedPersonTracker)
-    device = torch.device("cpu")
-    shape = (2, 32, 32, 3)
-    backend._prepared_input_key = (2, 32, 32, str(device), torch.float32)
-    backend._prepared_host_uint8 = torch.empty(shape, dtype=torch.uint8)
-    backend._prepared_host_numpy = backend._prepared_host_uint8.numpy()
-    backend._prepared_cuda_uint8 = torch.empty(shape, dtype=torch.uint8)
-    backend._prepared_cuda_rgb = torch.empty((2, 3, 32, 32), dtype=torch.uint8)
-    backend._prepared_cuda_input = torch.empty((2, 3, 32, 32), dtype=torch.float32)
-    backend._prepared_rgb_index = torch.tensor([2, 1, 0], dtype=torch.long)
-
-    frames = [
-        np.full((32, 32, 3), [3, 7, 11], dtype=np.uint8),
-        np.full((32, 32, 3), [13, 17, 19], dtype=np.uint8),
-    ]
-    output = backend._prepared_end2end_input(frames, device=device, fp16=False)
-
-    assert np.array_equal(backend._prepared_host_numpy[0], frames[0])
-    assert np.array_equal(backend._prepared_host_numpy[1], frames[1])
-    assert torch.allclose(output[0, :, 0, 0], torch.tensor([11, 7, 3]) / 255.0)
-    assert torch.allclose(output[1, :, 0, 0], torch.tensor([19, 17, 13]) / 255.0)
-
-
 def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> None:
     class FakeBackend:
         end2end = True
