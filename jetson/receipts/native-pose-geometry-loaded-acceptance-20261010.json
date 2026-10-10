@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "recorded_at_local": "2026-10-10",
+  "decision": "RETAIN",
+  "candidate_commit": "973374e4",
+  "candidate": "Exact native batching for default dense live pose-face geometry",
+  "comparison": {
+    "scenario_sha256": "c0d5ef826f16c4dd87d5646a9da3895a70e3d57f2693c29053bbbc170307b668",
+    "gpu_profile": "boosted",
+    "gpu_mhz": 816,
+    "reference": {
+      "run": "jetson/benchmark/output/20261010T034201.715975Z",
+      "provenance_digest": "9bbcdb1711e2c775ea430daa37664020ff6792ffae37994ebdc5f2beaa9d14be",
+      "recognition_revision": "scalar pose-face geometry from e1506d45",
+      "processed_fps_per_camera": {
+        "busy": 21.23574144486692,
+        "overload": 13.986328125
+      },
+      "prepared_fps_camera_a": {
+        "busy": 25.089,
+        "overload": 18.539
+      },
+      "oc3": {
+        "busy": {"first": 83, "last": 83},
+        "overload": {"first": 83, "last": 83}
+      },
+      "recording_dropped_pairs": 0,
+      "recording_failures": []
+    },
+    "candidate": {
+      "run": "jetson/benchmark/output/20261010T035520.939222Z",
+      "provenance_digest": "00cf966db84dbc7ccdb114c6e51b6443630e88cc6a9203685b14a8c5d0c76848",
+      "recognition_revision": "native dense pose-face geometry from 973374e4; overdue recognition scheduler unchanged",
+      "coverage_complete": true,
+      "missing_work": [],
+      "processed_fps_per_camera": {
+        "busy": 22.615,
+        "overload": 15.848
+      },
+      "prepared_fps_camera_a": {
+        "busy": 26.218,
+        "overload": 20.463
+      },
+      "oc3": {
+        "busy": {"first": 83, "last": 83},
+        "overload": {"first": 83, "last": 83}
+      },
+      "recording_dropped_pairs": 0,
+      "recording_failures": [],
+      "recognition_progress": {
+        "busy": {
+          "eligible_tracks": 40,
+          "admitted_tracks": 40,
+          "pad_completed_tracks": 40,
+          "identity_completed_tracks": 40,
+          "tracks_with_admission_rejection": 0
+        },
+        "overload": {
+          "eligible_tracks": 120,
+          "admitted_tracks": 94,
+          "pad_completed_tracks": 58,
+          "identity_completed_tracks": 57,
+          "tracks_with_admission_rejection": 107
+        }
+      }
+    }
+  },
+  "delta_fps_per_camera": {
+    "busy": 1.379258555133079,
+    "overload": 1.861671875
+  },
+  "isolated_dense_cpu_evidence": {
+    "30_tracks_20_valid": {
+      "scalar_ms_per_stream": 2.451,
+      "native_ms_per_stream": 0.809,
+      "saving_ms_per_stream": 1.642,
+      "exact": true
+    },
+    "30_tracks_30_valid": {
+      "scalar_ms_per_stream": 3.627,
+      "native_ms_per_stream": 1.028,
+      "saving_ms_per_stream": 2.599,
+      "exact": true
+    }
+  },
+  "safety_and_correctness": {
+    "oc3_increase": false,
+    "recording_drops": 0,
+    "recording_failures": 0,
+    "native_exact_fields": [
+      "rejection reason",
+      "bbox",
+      "confidence",
+      "score",
+      "source_landmarks",
+      "landmarks",
+      "transform"
+    ],
+    "note": "The full-run FPS delta includes ordinary run-to-run appliance variance. Retention is supported by the exact isolated dense-CPU saving plus a same-scenario safe full run with complete workload and no recording loss."
+  },
+  "scheduler_followup": {
+    "experiment_commit": "9c781fda",
+    "reverted_by": "475a626e",
+    "reason_for_exclusion": "A later full run with the scheduler experiment produced 22.479 busy / 15.784 overload FPS, effectively no improvement over the native-geometry-only 22.615 / 15.848 result. Keep the simpler existing overdue B1 policy."
+  }
+}
