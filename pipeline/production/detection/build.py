@@ -47,6 +47,38 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _build_device_fingerprint() -> dict[str, Any]:
+    """Describe the CUDA device that owns a serialized TensorRT plan."""
+
+    model_path = Path("/proc/device-tree/model")
+    model = None
+    if model_path.is_file():
+        try:
+            model = model_path.read_bytes().rstrip(b"\0").decode("utf-8", errors="replace")
+        except OSError:
+            model = None
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            properties = torch.cuda.get_device_properties(0)
+            capability = torch.cuda.get_device_capability(0)
+            return {
+                "platform_model": model,
+                "cuda_device_name": str(properties.name),
+                "cuda_compute_capability": [int(capability[0]), int(capability[1])],
+                "cuda_multiprocessor_count": int(properties.multi_processor_count),
+            }
+    except (ImportError, RuntimeError):
+        pass
+    return {
+        "platform_model": model,
+        "cuda_device_name": None,
+        "cuda_compute_capability": None,
+        "cuda_multiprocessor_count": None,
+    }
+
+
 def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
     import ultralytics
 
@@ -57,7 +89,7 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
     except ImportError:
         tensorrt_version = None
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "task": str(args.task),
         "source_sha256": _sha256(model_path),
         "imgsz": int(args.imgsz),
@@ -67,6 +99,7 @@ def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
         "precision": "fp16",
         "ultralytics_version": str(ultralytics.__version__),
         "tensorrt_version": tensorrt_version,
+        "build_device": _build_device_fingerprint(),
     }
 
 

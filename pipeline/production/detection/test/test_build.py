@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 
-from pipeline.production.detection.build import _current, _export_engine
+from pipeline.production.detection.build import _current, _export_engine, _manifest
 
 
 
@@ -22,6 +22,27 @@ def test_engine_without_matching_manifest_is_rebuilt(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert _current(engine, expected) is True
+
+
+def test_yolo_manifest_binds_engine_to_build_device(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "model.pt"
+    source.write_bytes(b"source")
+    fingerprint = {
+        "platform_model": "Jetson test board",
+        "cuda_device_name": "test-gpu",
+        "cuda_compute_capability": [8, 7],
+        "cuda_multiprocessor_count": 8,
+    }
+    monkeypatch.setattr(
+        "pipeline.production.detection.build._build_device_fingerprint",
+        lambda: fingerprint,
+    )
+    args = SimpleNamespace(task="detect", imgsz=640, batch=2, dynamic=True)
+
+    manifest = _manifest(args, source)
+
+    assert manifest["schema_version"] == 2
+    assert manifest["build_device"] == fingerprint
 
 
 @pytest.mark.parametrize("task", ["detect", "pose"])
