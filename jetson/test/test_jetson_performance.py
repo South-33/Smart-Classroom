@@ -115,7 +115,7 @@ def test_activation_restores_if_board_power_is_already_over_limit(monkeypatch, t
     assert lease.acquire() is False
     assert lease.acquired is False
     assert [call[3] for call in calls] == ["activate", "boost", "restore"]
-    assert calls[-1][-1] == "--all"
+    assert calls[-1][-2:] == ["--owner-pid", str(lease.owner_pid)]
 
 
 def test_runtime_power_limit_releases_active_lease(monkeypatch, tmp_path: Path) -> None:
@@ -150,7 +150,7 @@ def test_runtime_power_limit_releases_active_lease(monkeypatch, tmp_path: Path) 
 
     assert lease.acquired is False
     assert [call[3] for call in calls] == ["activate", "boost", "restore"]
-    assert calls[-1][-1] == "--all"
+    assert calls[-1][-2:] == ["--owner-pid", str(lease.owner_pid)]
 
 
 def test_jetson_clock_lease_is_opt_in(monkeypatch, tmp_path: Path) -> None:
@@ -459,7 +459,7 @@ def test_turbo_lease_steps_918_to_816_to_612_before_restore(
     assert lease.acquired is False
     assert lease.oc3_fallback_mhz is None
     assert calls[-1][3] == "restore"
-    assert calls[-1][-1] == "--all"
+    assert calls[-1][-2:] == ["--owner-pid", str(lease.owner_pid)]
 
 
 @pytest.mark.parametrize("profile", ["turbo", "adaptive-wmark"])

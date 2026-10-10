@@ -125,6 +125,27 @@ def test_activation_and_final_restore_are_exact(profile) -> None:
     assert not profile.state_path.exists()
 
 
+def test_restore_one_owner_preserves_another_active_owner(profile) -> None:
+    profile.activate(101)
+    profile.activate(202)
+    profile.set_boost(202, enabled=True)
+
+    profile.restore(101)
+
+    status = profile.status()
+    assert status["owners"] == [202]
+    assert status["boost_owners"] == [202]
+    assert _read(PROFILE.GPU_MIN) == "816000000"
+    assert _read(PROFILE.GPU_MAX) == "816000000"
+    assert _read(PROFILE.EMC_RATE) == "3199000000"
+    assert _read(PROFILE.EMC_LOCK) == "1"
+
+    profile.restore(202)
+    assert not profile.state_path.exists()
+    assert _read(PROFILE.GPU_MIN) == "306000000"
+    assert _read(PROFILE.GPU_MAX) == "918000000"
+
+
 def test_maxn_super_ceiling_still_selects_816_mhz_boost(profile) -> None:
     PROFILE.GPU_MAX.write_text("1020000000\n", encoding="utf-8")
     PROFILE.GPU_AVAILABLE.write_text(

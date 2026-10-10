@@ -160,7 +160,7 @@ class JetsonPerformanceLease:
                         else (boosted.stderr.strip() or boosted.stdout.strip())
                     )
                     logger.warning("Jetson %s MHz GPU profile was not activated: %s", GPU_PROFILE_MHZ[self.initial_gpu_profile], detail)
-                    self._restore_all()
+                    self._run("restore")
                     self.acquired = False
                     return False
                 self._boosted = True
@@ -180,7 +180,7 @@ class JetsonPerformanceLease:
                         maximum_mhz,
                         detail,
                     )
-                    self._restore_all()
+                    self._run("restore")
                     self.acquired = False
                     return False
                 self._boosted = True
@@ -193,7 +193,7 @@ class JetsonPerformanceLease:
                         else (cpu_set.stderr.strip() or cpu_set.stdout.strip())
                     )
                     logger.warning("Jetson CPU max %s kHz was not activated: %s", self.cpu_max_khz, detail)
-                    self._restore_all()
+                    self._run("restore")
                     self.acquired = False
                     self._boosted = False
                     return False
@@ -201,7 +201,7 @@ class JetsonPerformanceLease:
             if violation is not None:
                 _kind, detail = violation
                 logger.error("Jetson performance safety limit exceeded during activation: %s", detail)
-                self._restore_all()
+                self._run("restore")
                 self.acquired = False
                 self._boosted = False
                 return False
@@ -342,14 +342,18 @@ class JetsonPerformanceLease:
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
                     logger.error("Jetson balanced-profile OC3 fallback failed: %s", fallback_detail)
-                completed = self._restore_all()
+                # Safety handling belongs to this lease only. A deploy/model-build
+                # lease can overlap the production engine briefly; clearing every
+                # helper owner here would invalidate the other live process's
+                # fallback/recovery state.
+                completed = self._run("restore")
                 if completed is not None and completed.returncode == 0:
                     self.acquired = False
                     self._boosted = False
                     self._oc3_fallback_active = False
                     self._oc3_balanced_fallback_active = False
                     logger.warning(
-                        "Jetson performance lease restored the pre-lease clock state after a safety limit"
+                        "Jetson performance lease released its clock ownership after a safety limit"
                     )
                 else:
                     detail = (
@@ -450,19 +454,6 @@ class JetsonPerformanceLease:
                     "--owner-pid",
                     str(self.owner_pid),
                 ],
-                capture_output=True,
-                check=False,
-                text=True,
-                timeout=self.timeout_seconds,
-            )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            logger.warning("Jetson performance helper failed: %s", exc)
-            return None
-
-    def _restore_all(self) -> subprocess.CompletedProcess[str] | None:
-        try:
-            return subprocess.run(
-                ["sudo", "-n", str(self.helper), "restore", "--all"],
                 capture_output=True,
                 check=False,
                 text=True,
