@@ -44,8 +44,10 @@ def validate_engine_manifest(
     model_path: str | Path,
     tensorrt_version: str,
 ) -> None:
+    schema_version = manifest.get("schema_version")
+    if schema_version not in {1, MINIFAS_TENSORRT_SCHEMA}:
+        raise RuntimeError("MiniFAS TensorRT manifest has invalid schema_version")
     expected = {
-        "schema_version": MINIFAS_TENSORRT_SCHEMA,
         "architecture": "minifasnetv2",
         "precision": "fp16",
         "input_color_space": "BGR",
@@ -60,7 +62,10 @@ def validate_engine_manifest(
     built_version = str(manifest.get("tensorrt_version") or "")
     if built_version.split(".")[:2] != str(tensorrt_version).split(".")[:2]:
         raise RuntimeError("MiniFAS TensorRT engine was built by an incompatible TensorRT version")
-    validate_build_device(manifest, artifact_name="MiniFAS")
+    # Legacy schema-1 plans remain loadable only for recovery after a stopped
+    # rebuild. The builder considers them stale and emits schema 2 next time.
+    if schema_version == MINIFAS_TENSORRT_SCHEMA:
+        validate_build_device(manifest, artifact_name="MiniFAS")
 
 
 class TensorRTMiniFasRunner:

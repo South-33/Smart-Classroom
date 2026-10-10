@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 import warnings
 from typing import Any
 
@@ -111,31 +112,37 @@ def _export_engine(args: argparse.Namespace) -> Path:
         print(f"TensorRT engine already current: {output_path}")
         return output_path
 
-    model = YOLO(str(model_path), task=args.task)
-    export_kwargs: dict[str, Any] = {
-        "format": "engine",
-        "dynamic": bool(args.dynamic),
-        "batch": int(args.batch),
-        "imgsz": int(args.imgsz),
-        "workspace": float(args.workspace),
-        "verbose": bool(args.verbose),
-    }
-    # Both YOLO26 tasks need explicit head selection. Omitting nms also turns
-    # pose into raw output, disables its CUDA graphs and leaves cold enrollment
-    # without the batch timings required for deadline admission.
-    export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
-    try:
-        exported = Path(model.export(**export_kwargs, quantize=16))
-    except (TypeError, SyntaxError, ValueError):
-        exported = Path(model.export(**export_kwargs, half=True))
+    # Ultralytics always exports beside the source .pt. Build from a temporary
+    # copy so an interrupted/unsafe build can never overwrite the selected
+    # production engine before the deployment wrapper approves the candidate.
+    with tempfile.TemporaryDirectory(prefix="smartcampus-yolo-trt-") as directory:
+        temporary_model = Path(directory) / model_path.name
+        shutil.copy2(model_path, temporary_model)
+        model = YOLO(str(temporary_model), task=args.task)
+        export_kwargs: dict[str, Any] = {
+            "format": "engine",
+            "dynamic": bool(args.dynamic),
+            "batch": int(args.batch),
+            "imgsz": int(args.imgsz),
+            "workspace": float(args.workspace),
+            "verbose": bool(args.verbose),
+        }
+        # Both YOLO26 tasks need explicit head selection. Omitting nms also turns
+        # pose into raw output, disables its CUDA graphs and leaves cold enrollment
+        # without the batch timings required for deadline admission.
+        export_kwargs["nms"] = DEFAULT_DETECTOR_NMS
+        try:
+            exported = Path(model.export(**export_kwargs, quantize=16))
+        except (TypeError, SyntaxError, ValueError):
+            exported = Path(model.export(**export_kwargs, half=True))
 
-    if not exported.is_absolute():
-        exported = ROOT_DIR / exported
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    if exported.resolve() != output_path.resolve():
-        if output_path.exists():
-            output_path.unlink()
-        shutil.move(str(exported), str(output_path))
+        if not exported.is_absolute():
+            exported = temporary_model.parent / exported
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        if exported.resolve() != output_path.resolve():
+            if output_path.exists():
+                output_path.unlink()
+            shutil.move(str(exported), str(output_path))
     manifest_path = output_path.with_suffix(output_path.suffix + ".json")
     manifest_path.write_text(
         json.dumps(

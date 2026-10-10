@@ -63,3 +63,32 @@ def test_yolo_export_selects_compact_head_for_both_tasks(tmp_path, monkeypatch, 
     _export_engine(args)
     assert options["nms"] is False
     assert json.loads(destination.with_suffix(".engine.json").read_text())["nms"] is False
+
+
+def test_yolo_export_cannot_overwrite_engine_beside_source_before_success(
+    tmp_path, monkeypatch,
+):
+    import ultralytics
+
+    source = tmp_path / "model.pt"
+    source.write_bytes(b"source")
+    active_engine = source.with_suffix(".engine")
+    active_engine.write_bytes(b"active")
+
+    class FakeYOLO:
+        def __init__(self, path, **_kwargs):
+            self.path = Path(path)
+
+        def export(self, **_kwargs):
+            self.path.with_suffix(".engine").write_bytes(b"candidate")
+            raise RuntimeError("build interrupted")
+
+    monkeypatch.setattr(ultralytics, "YOLO", FakeYOLO)
+    args = SimpleNamespace(
+        task="detect", model=str(source), output=str(active_engine), imgsz=640,
+        batch=2, dynamic=True, workspace=2, verbose=False, force=True,
+    )
+
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _export_engine(args)
+    assert active_engine.read_bytes() == b"active"

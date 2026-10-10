@@ -150,3 +150,19 @@ def test_minifas_engine_manifest_rejects_different_cuda_device(tmp_path: Path) -
             model_path=model,
             tensorrt_version="10.3.0",
         )
+
+
+def test_legacy_minifas_manifest_remains_loadable_for_rebuild_recovery(
+    tmp_path: Path,
+) -> None:
+    model = tmp_path / "minifas.onnx"
+    model.write_bytes(b"model")
+    manifest = _manifest(model)
+    manifest["schema_version"] = 1
+    manifest.pop("build_device")
+
+    validate_engine_manifest(
+        manifest,
+        model_path=model,
+        tensorrt_version="10.3.0",
+    )

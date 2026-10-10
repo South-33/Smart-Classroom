@@ -38,8 +38,10 @@ def validate_engine_manifest(
     tensorrt_version: str,
 ) -> None:
     checkpoint = Path(checkpoint_path)
+    schema_version = manifest.get("schema_version")
+    if schema_version not in {1, ADAFACE_TENSORRT_SCHEMA}:
+        raise RuntimeError("AdaFace TensorRT manifest has invalid schema_version")
     expected = {
-        "schema_version": ADAFACE_TENSORRT_SCHEMA,
         "architecture": "adaface-ir101",
         "precision": "fp16",
         "input_color_space": "RGB",
@@ -54,7 +56,11 @@ def validate_engine_manifest(
     built_version = str(manifest.get("tensorrt_version") or "")
     if built_version.split(".")[:2] != str(tensorrt_version).split(".")[:2]:
         raise RuntimeError("AdaFace TensorRT engine was built by an incompatible TensorRT version")
-    validate_build_device(manifest, artifact_name="AdaFace")
+    # Schema 1 predates device provenance. Builders treat it as stale and
+    # replace it, but accepting it here lets the pilot recover if a monitored
+    # multi-model rebuild aborts before every legacy artifact is replaced.
+    if schema_version == ADAFACE_TENSORRT_SCHEMA:
+        validate_build_device(manifest, artifact_name="AdaFace")
 
 
 class TensorRTAdaFaceRunner:

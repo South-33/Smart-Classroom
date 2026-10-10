@@ -75,3 +75,19 @@ def test_engine_manifest_rejects_different_cuda_device(tmp_path: Path) -> None:
             checkpoint_path=checkpoint,
             tensorrt_version="10.3.0",
         )
+
+
+def test_legacy_adaface_manifest_remains_loadable_for_rebuild_recovery(
+    tmp_path: Path,
+) -> None:
+    checkpoint = tmp_path / "adaface.pt"
+    checkpoint.write_bytes(b"checkpoint")
+    manifest = _manifest(checkpoint)
+    manifest["schema_version"] = 1
+    manifest.pop("build_device")
+
+    validate_engine_manifest(
+        manifest,
+        checkpoint_path=checkpoint,
+        tensorrt_version="10.3.0",
+    )

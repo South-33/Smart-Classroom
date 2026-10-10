@@ -2,11 +2,134 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import time
 
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
+
+
+OC3_COUNTER_ROOT = Path("/sys/class/hwmon")
+OC3_POLL_SECONDS = 0.1
+
+
+def discover_oc3_counter_paths(root: Path = OC3_COUNTER_ROOT) -> tuple[Path, ...]:
+    paths = tuple(sorted(root.glob("hwmon*/oc3_event_cnt")))
+    if not paths:
+        raise RuntimeError("OC3 hardware overcurrent counter unavailable during model build")
+    return paths
+
+
+def read_oc3_counters(paths: tuple[Path, ...]) -> int:
+    try:
+        return sum(int(path.read_text(encoding="utf-8").strip()) for path in paths)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("OC3 hardware overcurrent counter unreadable during model build") from exc
+
+
+def _stop_process(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5.0)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5.0)
+
+
+def run_monitored_build(
+    command: list[str],
+    *,
+    oc3_paths: tuple[Path, ...],
+    oc3_baseline: int,
+    poll_seconds: float = OC3_POLL_SECONDS,
+) -> None:
+    """Run one model builder and abort immediately if the OC3 counter changes."""
+
+    current = read_oc3_counters(oc3_paths)
+    if current != oc3_baseline:
+        raise RuntimeError(
+            f"OC3 hardware overcurrent changed before model build: "
+            f"{oc3_baseline} -> {current}"
+        )
+    process = subprocess.Popen(command)
+    try:
+        while True:
+            returncode = process.poll()
+            current = read_oc3_counters(oc3_paths)
+            if current != oc3_baseline:
+                _stop_process(process)
+                raise RuntimeError(
+                    f"OC3 hardware overcurrent changed during model build: "
+                    f"{oc3_baseline} -> {current}"
+                )
+            if returncode is not None:
+                if returncode != 0:
+                    raise subprocess.CalledProcessError(returncode, command)
+                return
+            time.sleep(max(0.01, float(poll_seconds)))
+    except BaseException:
+        _stop_process(process)
+        raise
+
+
+def _manifest_path(engine_path: Path) -> Path:
+    return engine_path.with_suffix(engine_path.suffix + ".json")
+
+
+def _candidate_path(output: Path, index: int) -> Path:
+    return output.with_name(
+        f".{output.stem}.candidate-{os.getpid()}-{index}{output.suffix}"
+    )
+
+
+def seed_candidate(output: Path, candidate: Path) -> None:
+    """Copy the selected plan aside so builders can check it without touching it."""
+
+    output_manifest = _manifest_path(output)
+    candidate_manifest = _manifest_path(candidate)
+    if output.is_file():
+        shutil.copy2(output, candidate)
+    if output_manifest.is_file():
+        shutil.copy2(output_manifest, candidate_manifest)
+
+
+def promote_candidate(candidate: Path, output: Path) -> None:
+    """Replace a stopped service's engine and manifest, rolling back on failure."""
+
+    candidate_manifest = _manifest_path(candidate)
+    output_manifest = _manifest_path(output)
+    if not candidate.is_file() or not candidate_manifest.is_file():
+        raise RuntimeError(f"Model builder did not produce candidate engine and manifest: {candidate}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    backup = output.with_name(output.name + ".previous")
+    backup_manifest = output_manifest.with_name(output_manifest.name + ".previous")
+    backup.unlink(missing_ok=True)
+    backup_manifest.unlink(missing_ok=True)
+    had_output = output.is_file()
+    had_manifest = output_manifest.is_file()
+    try:
+        if had_output:
+            os.replace(output, backup)
+        if had_manifest:
+            os.replace(output_manifest, backup_manifest)
+        os.replace(candidate, output)
+        os.replace(candidate_manifest, output_manifest)
+    except BaseException:
+        output.unlink(missing_ok=True)
+        output_manifest.unlink(missing_ok=True)
+        if had_output and backup.is_file():
+            os.replace(backup, output)
+        if had_manifest and backup_manifest.is_file():
+            os.replace(backup_manifest, output_manifest)
+        raise
+    finally:
+        backup.unlink(missing_ok=True)
+        backup_manifest.unlink(missing_ok=True)
 
 
 def prepare(config_path: Path, *, force: bool = False) -> None:
@@ -29,12 +152,41 @@ def prepare(config_path: Path, *, force: bool = False) -> None:
             raise FileNotFoundError(f"Selected model is missing: {source}. Sync its weights with -WithModels.")
         if not output:
             raise ValueError(f"Selected model has no engine destination: {source}")
-    for module, source, output, options in builds:
-        command = [sys.executable, "-m", module, "--model", source, "--output", output, *options]
+    oc3_paths = discover_oc3_counter_paths()
+    oc3_baseline = read_oc3_counters(oc3_paths)
+    for index, (module, source, output, options) in enumerate(builds):
+        output_path = Path(output).expanduser().resolve()
+        candidate = _candidate_path(output_path, index)
+        candidate_manifest = _manifest_path(candidate)
+        candidate.unlink(missing_ok=True)
+        candidate_manifest.unlink(missing_ok=True)
+        seed_candidate(output_path, candidate)
+        command = [
+            sys.executable, "-m", module,
+            "--model", source,
+            "--output", str(candidate),
+            *options,
+        ]
         if force:
             command.append("--force")
-        # Separate processes release CUDA memory between model exports.
-        subprocess.run(command, check=True)
+        try:
+            # Separate processes release CUDA memory between model exports.
+            run_monitored_build(
+                command,
+                oc3_paths=oc3_paths,
+                oc3_baseline=oc3_baseline,
+            )
+            # Recheck after process exit before making its bytes selectable.
+            current = read_oc3_counters(oc3_paths)
+            if current != oc3_baseline:
+                raise RuntimeError(
+                    f"OC3 hardware overcurrent changed after model build: "
+                    f"{oc3_baseline} -> {current}"
+                )
+            promote_candidate(candidate, output_path)
+        finally:
+            candidate.unlink(missing_ok=True)
+            candidate_manifest.unlink(missing_ok=True)
 
 
 def main() -> None:
