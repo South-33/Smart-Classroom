@@ -54,11 +54,6 @@ def prepare_detector_frame_for_shape(
         raise ValueError("detector target shape must be positive")
     if tuple(frame.shape[:2]) == (target_height, target_width):
         return frame
-    if (target_height, target_width) == (384, 640):
-        from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
-
-        if (prepared := prepare_bgr_1080p_640(frame)) is not None:
-            return prepared
     source_height, source_width = (int(value) for value in frame.shape[:2])
     gain = min(target_height / source_height, target_width / source_width)
     resized_width = int(round(source_width * gain))

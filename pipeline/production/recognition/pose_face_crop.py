@@ -454,102 +454,6 @@ def pose_face_geometry(
     )
 
 
-_NATIVE_GEOMETRY_REJECTIONS = {
-    1: "Pose face keypoints unavailable",
-    2: "Pose face keypoints below confidence",
-    3: "Pose eyes too close",
-    4: "Pose nose offset exceeds frontal gate",
-    5: "Pose face alignment unavailable",
-    6: "Pose face box unavailable",
-}
-
-
-def _native_pose_face_geometries(
-    tracks: list[PersonTrack],
-    frame_shape: tuple[int, ...],
-    calibration: PoseFaceCalibration,
-) -> list[tuple[PoseFaceGeometry | None, str | None]] | None:
-    """Use the exact native batch only for the qualified default geometry model."""
-    if (
-        calibration.target_eye_nose != DEFAULT_TARGET_EYE_NOSE
-        or calibration.landmark_coefficients is not None
-        or calibration.max_calibration_disagreement_ratio is not None
-    ):
-        return None
-    point_rows: list[np.ndarray] = []
-    box_rows: list[tuple[int, int, int, int]] = []
-    for track in tracks:
-        keypoints = track.pose_keypoints
-        if not isinstance(keypoints, (tuple, list)) or len(keypoints) <= POSE_RIGHT_EYE:
-            return None
-        try:
-            selected = np.asarray(
-                (keypoints[POSE_LEFT_EYE], keypoints[POSE_RIGHT_EYE], keypoints[POSE_NOSE]),
-                dtype=np.float32,
-            )
-        except (TypeError, ValueError):
-            return None
-        if selected.ndim != 2 or selected.shape[0] != 3 or selected.shape[1] < 3:
-            return None
-        if not all(isinstance(value, (int, np.integer)) for value in track.bbox):
-            return None
-        point_rows.append(selected[:, :3])
-        box_rows.append(tuple(int(value) for value in track.bbox))
-
-    from pipeline.production.recognition.native_pose_geometry import solve_pose_geometry
-
-    solved = solve_pose_geometry(
-        np.asarray(point_rows, dtype=np.float32),
-        np.asarray(box_rows, dtype=np.int32),
-        frame_width=int(frame_shape[1]),
-        frame_height=int(frame_shape[0]),
-        min_confidence=calibration.min_keypoint_confidence,
-        min_eye_ratio=calibration.min_eye_span_ratio,
-        max_nose_ratio=calibration.max_nose_offset_ratio,
-    )
-    if solved is None:
-        return None
-    ordered, transforms, predicted, boxes, confidence, score, status = solved
-    results: list[tuple[PoseFaceGeometry | None, str | None]] = []
-    for index, code in enumerate(status):
-        if int(code):
-            results.append((None, _NATIVE_GEOMETRY_REJECTIONS[int(code)]))
-            continue
-        results.append(
-            (
-                PoseFaceGeometry(
-                    bbox=tuple(int(value) for value in boxes[index]),
-                    confidence=float(confidence[index]),
-                    score=float(score[index]),
-                    source_landmarks=ordered[index].copy(),
-                    landmarks=predicted[index].copy(),
-                    transform=transforms[index].copy(),
-                ),
-                None,
-            )
-        )
-    return results
-
-
-def pose_face_geometries(
-    tracks: list[PersonTrack],
-    frame_shape: tuple[int, ...],
-    face_config: FaceConfig,
-    calibration: PoseFaceCalibration | None = None,
-) -> list[tuple[PoseFaceGeometry | None, str | None]]:
-    """Solve one ordered track batch without changing per-track geometry semantics."""
-    calibration = calibration or PoseFaceCalibration()
-    if not tracks:
-        return []
-    native = _native_pose_face_geometries(tracks, frame_shape, calibration)
-    if native is not None:
-        return native
-    return [
-        pose_face_geometry(track, frame_shape, face_config, calibration)
-        for track in tracks
-    ]
-
-
 def copy_pose_face_opportunity(
     frame: np.ndarray,
     geometry: PoseFaceGeometry,
@@ -796,31 +700,6 @@ class PoseKeypointFaceEmbedder:
         else:
             self.pose_accepted += 1
         return geometry, rejection
-
-    def geometry_for_tracks(
-        self,
-        tracks: list[PersonTrack],
-        frame_shape: tuple[int, ...],
-    ) -> list[tuple[PoseFaceGeometry | None, str | None]]:
-        """Validate one stream's pose faces in a single ordered geometry batch."""
-        self._reset_last_call()
-        started = time.perf_counter()
-        results = pose_face_geometries(
-            tracks,
-            frame_shape,
-            self.face_config,
-            self.calibration.for_stream(self.stream_index),
-        )
-        elapsed_ms = (time.perf_counter() - started) * 1000.0
-        accepted = sum(geometry is not None for geometry, _rejection in results)
-        self.pose_attempts += len(results)
-        self.pose_accepted += accepted
-        self.pose_rejected += len(results) - accepted
-        self.last_pose_detection_ms = elapsed_ms
-        self.pose_detection_ms += elapsed_ms
-        self.pose_detection_samples += len(results)
-        self.last_selected_path = "pose"
-        return results
 
     @staticmethod
     def copy_opportunity(

@@ -807,15 +807,10 @@ class ProductionEngine:
                 relative: sha256_file(Path(__file__).parent / relative)
                 for relative in (
                     "tracking/tracktrack.yaml", "tracking/tracker.py",
-                    "detection/prepare.py", "detection/native_prepare.py",
-                    "detection/native_prepare.cpp",
                     "tracking/native_tracktrack.py",
                     "tracking/native_tracktrack.cpp",
                     "pose/topdown_pose.py", "pose/yolo_pose_frame.py",
-                    "recognition/pose_face_crop.py",
-                    "recognition/native_pose_geometry.py",
-                    "recognition/native_pose_geometry.cpp",
-                    "recognition/live.py",
+                    "recognition/pose_face_crop.py", "recognition/live.py",
                 )
                 if (Path(__file__).parent / relative).is_file()
             },

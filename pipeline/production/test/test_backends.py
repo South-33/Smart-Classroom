@@ -283,68 +283,6 @@ def test_prepared_detector_frame_matches_ultralytics_letterbox(shape, max_side) 
     assert np.array_equal(prepared, retained)
 
 
-def test_native_1080p_detector_prepare_matches_generic_pixels() -> None:
-    from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
-
-    frame = np.random.default_rng(20261010).integers(
-        0, 256, (1080, 1920, 3), dtype=np.uint8
-    )
-    native = prepare_bgr_1080p_640(frame)
-    if native is None:
-        pytest.skip("native detector preparation compiler is unavailable")
-    expected = np.empty((384, 640, 3), dtype=np.uint8)
-    expected.fill(114)
-    cv2.resize(
-        frame,
-        (640, 360),
-        dst=expected[12:372],
-        interpolation=cv2.INTER_LINEAR,
-    )
-    assert native.flags.c_contiguous
-    assert np.array_equal(native, expected)
-
-
-def test_native_1080p_detector_prepare_accepts_row_strided_view() -> None:
-    from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
-
-    rng = np.random.default_rng(20261011)
-    storage = rng.integers(0, 256, (1080, 3840, 3), dtype=np.uint8)
-    frame = storage[:, 733:2653]
-    assert not frame.flags.c_contiguous
-    native = prepare_bgr_1080p_640(frame)
-    if native is None:
-        pytest.skip("native detector preparation compiler is unavailable")
-    expected = np.empty((384, 640, 3), dtype=np.uint8)
-    expected.fill(114)
-    cv2.resize(
-        frame,
-        (640, 360),
-        dst=expected[12:372],
-        interpolation=cv2.INTER_LINEAR,
-    )
-    assert np.array_equal(native, expected)
-
-
-def test_native_detector_prepare_declines_other_geometry() -> None:
-    from pipeline.production.detection.native_prepare import prepare_bgr_1080p_640
-
-    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-    assert prepare_bgr_1080p_640(frame) is None
-
-
-def test_native_detector_library_is_loaded_only_once(monkeypatch) -> None:
-    from pipeline.production.detection import native_prepare
-
-    library = object()
-    calls = []
-    monkeypatch.setattr(native_prepare, "_LOADED_LIBRARY", None)
-    monkeypatch.setattr(native_prepare, "_LOAD_ERROR", None)
-    monkeypatch.setattr(native_prepare, "_load_library", lambda: calls.append(1) or library)
-    assert native_prepare._try_library() is library
-    assert native_prepare._try_library() is library
-    assert calls == [1]
-
-
 def test_detector_coordinate_restore_undoes_centered_letterbox() -> None:
     bbox = detector_to_original_xyxy((0.0, 5.0, 608.0, 347.0), (352, 608), (1080, 1920))
     points = detector_to_original_points(
