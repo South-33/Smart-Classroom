@@ -246,3 +246,58 @@ def test_prepare_refuses_build_when_balanced_profile_cannot_activate(
 
     with pytest.raises(RuntimeError, match="balanced Jetson model-build profile"):
         prepare_models.prepare(tmp_path / "config.json")
+
+
+def test_prepare_can_build_only_detector_component(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = _selected(tmp_path)
+    detector = tmp_path / "detect.pt"
+    detector.write_bytes(b"selected source")
+    counter = tmp_path / "oc3_event_cnt"
+    counter.write_text("82", encoding="utf-8")
+    calls = []
+
+    class Lease:
+        def acquire(self):
+            return True
+
+        def release(self):
+            return True
+
+    def build(command, **_kwargs):
+        calls.append(command)
+        candidate = Path(command[command.index("--output") + 1])
+        candidate.write_bytes(b"engine")
+        candidate.with_suffix(candidate.suffix + ".json").write_text(
+            "{}", encoding="utf-8"
+        )
+
+    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+    monkeypatch.setattr(
+        prepare_models, "discover_oc3_counter_paths", lambda: (counter,)
+    )
+    monkeypatch.setattr(prepare_models, "JetsonPerformanceLease", lambda **_kwargs: Lease())
+    monkeypatch.setattr(prepare_models, "run_monitored_build", build)
+
+    prepare_models.prepare(
+        tmp_path / "config.json",
+        components=("detector",),
+    )
+
+    assert len(calls) == 1
+    assert calls[0][2] == "pipeline.production.detection.build"
+    assert calls[0][calls[0].index("--model") + 1] == str(detector)
+
+
+def test_prepare_rejects_disabled_selected_component(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = _selected(tmp_path, pad_enabled=False)
+    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+
+    with pytest.raises(ValueError, match="No selected model components"):
+        prepare_models.prepare(
+            tmp_path / "config.json",
+            components=("pad",),
+        )

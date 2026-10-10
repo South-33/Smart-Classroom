@@ -148,22 +148,37 @@ def promote_candidate(candidate: Path, output: Path) -> None:
         backup_manifest.unlink(missing_ok=True)
 
 
-def prepare(config_path: Path, *, force: bool = False) -> None:
+MODEL_COMPONENTS = ("detector", "pose", "adaface", "pad")
+
+
+def prepare(
+    config_path: Path,
+    *,
+    force: bool = False,
+    components: tuple[str, ...] | None = None,
+) -> None:
     config_path = config_path.expanduser().resolve()
     selected = check_production_config(config_path)
     model = selected.app.model
     builds = [
-        ("pipeline.production.detection.build", model.yolo_model, model.yolo_engine_path,
+        ("detector", "pipeline.production.detection.build", model.yolo_model, model.yolo_engine_path,
          ["--task", "detect", "--imgsz", str(model.detector_max_side)]),
-        ("pipeline.production.detection.build", model.topdown_pose_model,
+        ("pose", "pipeline.production.detection.build", model.topdown_pose_model,
          model.topdown_pose_engine_path, ["--task", "pose", "--imgsz", str(max(model.topdown_pose_input))]),
-        ("pipeline.production.recognition.build_adaface", model.adaface_model_path,
+        ("adaface", "pipeline.production.recognition.build_adaface", model.adaface_model_path,
          model.adaface_engine_path, []),
     ]
     pad = selected.anti_spoof
     if pad.enabled and pad.runtime == "tensorrt":
-        builds.append(("pipeline.production.recognition.build_pad", pad.model_path, pad.engine_path, []))
-    for _, source, output, _ in builds:
+        builds.append(("pad", "pipeline.production.recognition.build_pad", pad.model_path, pad.engine_path, []))
+    selected_components = set(MODEL_COMPONENTS if components is None else components)
+    unknown = selected_components - set(MODEL_COMPONENTS)
+    if unknown:
+        raise ValueError(f"Unknown model build component(s): {', '.join(sorted(unknown))}")
+    builds = [build for build in builds if build[0] in selected_components]
+    if not builds:
+        raise ValueError("No selected model components are enabled by production config")
+    for _, _, source, output, _ in builds:
         if not source or not Path(source).is_file():
             raise FileNotFoundError(f"Selected model is missing: {source}. Sync its weights with -WithModels.")
         if not output:
@@ -180,7 +195,7 @@ def prepare(config_path: Path, *, force: bool = False) -> None:
         raise RuntimeError("Could not activate the balanced Jetson model-build profile")
     failed = False
     try:
-        for index, (module, source, output, options) in enumerate(builds):
+        for index, (_component, module, source, output, options) in enumerate(builds):
             output_path = Path(output).expanduser().resolve()
             candidate = _candidate_path(output_path, index)
             candidate_manifest = _manifest_path(candidate)
@@ -232,8 +247,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument(
+        "--component",
+        action="append",
+        choices=MODEL_COMPONENTS,
+        help="Build only this component; repeat to select more than one.",
+    )
     args = parser.parse_args()
-    prepare(args.config, force=args.force)
+    prepare(
+        args.config,
+        force=args.force,
+        components=None if args.component is None else tuple(args.component),
+    )
 
 
 if __name__ == "__main__":
