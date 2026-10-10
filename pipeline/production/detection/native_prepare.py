@@ -19,6 +19,7 @@ _SOURCE = Path(__file__).with_suffix(".cpp")
 _ROOT = Path(__file__).resolve().parents[3]
 _OUTPUT_DIR = _ROOT / "output" / "native-detector-prepare"
 _DLL_CACHE: dict[Path, ctypes.CDLL] = {}
+_LOADED_LIBRARY: ctypes.CDLL | None = None
 _LOAD_ERROR: Exception | None = None
 _WARNED = False
 
@@ -98,11 +99,14 @@ def _load_library() -> ctypes.CDLL:
 
 
 def _try_library() -> ctypes.CDLL | None:
-    global _LOAD_ERROR, _WARNED
+    global _LOADED_LIBRARY, _LOAD_ERROR, _WARNED
+    if _LOADED_LIBRARY is not None:
+        return _LOADED_LIBRARY
     if _LOAD_ERROR is not None:
         return None
     try:
-        return _load_library()
+        _LOADED_LIBRARY = _load_library()
+        return _LOADED_LIBRARY
     except Exception as exc:
         _LOAD_ERROR = exc
         if not _WARNED:

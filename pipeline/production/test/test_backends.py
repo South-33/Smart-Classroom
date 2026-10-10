@@ -332,6 +332,19 @@ def test_native_detector_prepare_declines_other_geometry() -> None:
     assert prepare_bgr_1080p_640(frame) is None
 
 
+def test_native_detector_library_is_loaded_only_once(monkeypatch) -> None:
+    from pipeline.production.detection import native_prepare
+
+    library = object()
+    calls = []
+    monkeypatch.setattr(native_prepare, "_LOADED_LIBRARY", None)
+    monkeypatch.setattr(native_prepare, "_LOAD_ERROR", None)
+    monkeypatch.setattr(native_prepare, "_load_library", lambda: calls.append(1) or library)
+    assert native_prepare._try_library() is library
+    assert native_prepare._try_library() is library
+    assert calls == [1]
+
+
 def test_detector_coordinate_restore_undoes_centered_letterbox() -> None:
     bbox = detector_to_original_xyxy((0.0, 5.0, 608.0, 347.0), (352, 608), (1080, 1920))
     points = detector_to_original_points(
