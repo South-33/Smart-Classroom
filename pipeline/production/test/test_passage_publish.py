@@ -5,6 +5,7 @@ import time
 
 from pipeline.production.passage_publish import (
     PassageObservationBatch,
+    PassageProcessWorker,
     PassageWorker,
     PassageStreamObservation,
 )
@@ -92,6 +93,29 @@ def test_worker_processes_fifo_and_publishes_health() -> None:
         assert runtime.calls[2] == 33.0  # Advance only after both cameras.
         assert snapshot["worker"]["dropped_batches"] == 0
         assert snapshot["worker"]["compute_ms"]["lifetime_count"] == 2
+    finally:
+        worker.close()
+
+
+def test_process_worker_preserves_fifo_and_publishes_health() -> None:
+    worker = PassageProcessWorker(_Runtime, max_pending_batches=4)
+    worker.start()
+    try:
+        worker.submit(_batch(1))
+        worker.submit(_batch(2))
+        _wait_until(
+            lambda: worker.snapshot()["worker"]["processed_batches"] == 2,
+            timeout=3.0,
+        )
+
+        snapshot = worker.snapshot()
+        assert snapshot["frames"] == [1, 2]
+        assert snapshot["worker"]["submitted_batches"] == 2
+        assert snapshot["worker"]["processed_batches"] == 2
+        assert snapshot["worker"]["dropped_batches"] == 0
+        assert snapshot["worker"]["queue_depth"] == 0
+        assert snapshot["worker"]["compute_ms"]["lifetime_count"] == 2
+        assert snapshot["worker"]["state"] == "running"
     finally:
         worker.close()
 

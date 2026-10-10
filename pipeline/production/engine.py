@@ -40,6 +40,7 @@ from pipeline.production.attendance.store import AttendanceStore
 from pipeline.production.presence import live_room_presence
 from pipeline.production.passage_publish import (
     PassageObservationBatch,
+    PassageProcessWorker,
     PassageWorker,
     PassageStreamObservation,
 )
@@ -58,7 +59,7 @@ from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureContro
 from pipeline.production.cameras.camera_reader_process import CameraReaderProcess
 from pipeline.production.config import AppConfig
 from pipeline.production.recognition.identity import EnrollmentRegistry
-from pipeline.production.jetson_performance import JetsonPerformanceLease
+from pipeline.production.jetson_performance import JetsonPerformanceLease, is_jetson
 from pipeline.production.config import (
     DEFAULT_FACE_PATH_MODE,
     DEFAULT_TOPDOWN_POSE_BACKEND,
@@ -664,10 +665,19 @@ class ProductionEngine:
         if passage_policy.enabled:
             from pipeline.passage.scene_crossing import SceneCrossingRuntime
 
-            self.passage_worker = PassageWorker(SceneCrossingRuntime(
-                checkpoint_path=passage_policy.model_path,
-                run_id=self.run_id,
-            ))
+            if is_jetson():
+                self.passage_worker = PassageProcessWorker(
+                    SceneCrossingRuntime,
+                    runtime_kwargs={
+                        "checkpoint_path": passage_policy.model_path,
+                        "run_id": self.run_id,
+                    },
+                )
+            else:
+                self.passage_worker = PassageWorker(SceneCrossingRuntime(
+                    checkpoint_path=passage_policy.model_path,
+                    run_id=self.run_id,
+                ))
             self.passage_worker.start()
             self.passage = self.passage_worker
         try:
