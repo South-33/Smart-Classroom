@@ -477,6 +477,13 @@ function Invoke-Doctor {
     Write-Host "SmartCampus Jetson doctor"
     Write-Host ("Target      : {0}@{1}" -f $JetsonDefaults.User, $JetsonDefaults.HostName)
     Write-Host ("Routes      : {0}" -f ($JetsonDefaults.HostCandidates -join " -> "))
+    $configSource = if ($JetsonDefaults.ConfigFiles.Count) {
+        $JetsonDefaults.ConfigFiles -join " -> "
+    }
+    else {
+        "defaults / process environment"
+    }
+    Write-Host ("Config      : {0}" -f $configSource)
     Write-Host ("SSH key     : {0}" -f $JetsonDefaults.KeyPath)
     Write-Host ("Remote repo : {0}" -f $JetsonDefaults.RemotePath)
 

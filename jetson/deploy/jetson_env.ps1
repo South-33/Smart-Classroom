@@ -1,7 +1,6 @@
 param()
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
-$envFile = Join-Path $repoRoot ".codex\jetson.env"
 $defaults = @{
     HostName = "jetson"
     HostCandidates = @("jetson")
@@ -10,8 +9,38 @@ $defaults = @{
     RemotePath = "/home/$($env:USERNAME)/SmartCampus"
 }
 
-if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
+function Get-JetsonEnvFiles {
+    param([string]$WorktreeRoot)
+
+    # Machine-local access settings are ignored by Git. Linked worktrees do
+    # not automatically contain them, so inherit the file from Git's common
+    # checkout before applying an optional worktree-local override.
+    $candidates = @()
+    try {
+        $commonGitDir = (& git -C $WorktreeRoot rev-parse --path-format=absolute --git-common-dir 2>$null).Trim()
+        if ($LASTEXITCODE -eq 0 -and $commonGitDir) {
+            $commonRoot = Split-Path -Parent $commonGitDir
+            $shared = Join-Path $commonRoot ".codex\jetson.env"
+            if (Test-Path -LiteralPath $shared -PathType Leaf) {
+                $candidates += $shared
+            }
+        }
+    }
+    catch {
+        # Git discovery is convenience only. A normal checkout can still use
+        # its local .codex/jetson.env below.
+    }
+
+    $local = Join-Path $WorktreeRoot ".codex\jetson.env"
+    if (Test-Path -LiteralPath $local -PathType Leaf) {
+        $candidates += $local
+    }
+    return @($candidates | Select-Object -Unique)
+}
+
+$envFiles = @(Get-JetsonEnvFiles -WorktreeRoot $repoRoot)
+foreach ($envFile in $envFiles) {
+    Get-Content -LiteralPath $envFile | ForEach-Object {
         $line = $_.Trim()
         if (-not $line -or $line.StartsWith("#") -or -not $line.Contains("=")) {
             return
@@ -28,6 +57,7 @@ if (Test-Path $envFile) {
         }
     }
 }
+$defaults["ConfigFiles"] = $envFiles
 
 $processOverrides = @{
     HostName = $env:SMARTCAMPUS_JETSON_HOST
