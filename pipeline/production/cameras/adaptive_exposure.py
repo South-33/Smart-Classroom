@@ -381,6 +381,21 @@ class AdaptiveExposureController:
                     snapshots=snapshots if self.config.metering_mode == "scene" else (),
                 )
             samples = [] if scene_sample is None else [scene_sample]
+        elif (
+            self._inside_policy
+            and source == "face"
+            and regions
+            and not self._inside_face_is_close(frame.shape, regions)
+            and (room_sample := _inside_room_sample_stats(frame, self.config, snapshots))
+            is not None
+        ):
+            # Normal-distance indoor faces do not own brightness control; the
+            # masked room sample does. Keep the same subject/ROI bookkeeping
+            # without computing weighted face percentiles that are discarded
+            # by _update_inside_control below. If the room is occluded, fall
+            # through to the original face sampling path so hold behavior and
+            # telemetry remain unchanged.
+            samples = [room_sample] * len(regions)
         else:
             for region in regions:
                 sample = _region_sample_stats(
@@ -693,7 +708,7 @@ class AdaptiveExposureController:
         # Do not mask and percentile the room a second time in the same update.
         room_sample = (
             scene_room_sample
-            if source == "scene"
+            if scene_room_sample is not None
             else _inside_room_sample_stats(frame, self.config, snapshots)
         )
         room_luma = None if room_sample is None else float(room_sample.measured_luma)
