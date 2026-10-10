@@ -360,7 +360,7 @@ def test_adaptive_wmark_profile_selects_governor(monkeypatch, tmp_path: Path) ->
     assert lease.release() is True
 
 
-def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, tmp_path: Path) -> None:
+def test_jetson_lease_falls_back_after_new_overcurrent_event(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")
     counter = tmp_path / "oc3_event_cnt"
@@ -383,12 +383,15 @@ def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, t
     assert lease.acquire() is True
     counter.write_text("5\n", encoding="utf-8")
     deadline = time.monotonic() + 1.0
-    while lease.acquired and time.monotonic() < deadline:
+    while not lease._oc3_balanced_fallback_active and time.monotonic() < deadline:
         time.sleep(0.01)
 
-    assert lease.acquired is False
-    assert [call[3] for call in calls] == ["activate", "boost", "restore"]
-    assert calls[-1][-1] == "--all"
+    assert lease.acquired is True
+    assert lease._oc3_balanced_fallback_active is True
+    assert lease.oc3_fallback_mhz == 612
+    assert [call[3] for call in calls[:3]] == ["activate", "boost", "gpu-set"]
+    assert calls[2][-2:] == ["--mhz", "612"]
+    assert lease.release() is True
 
 
 def test_turbo_lease_steps_918_to_816_to_612_before_restore(

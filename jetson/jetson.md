@@ -195,11 +195,12 @@ during enrollment-heavy loaded work; the complete 816 MHz seven-phase run
 `20261010T034201.715975Z` held OC3 at 83, completed coverage, restored services,
 and recorded 1,178 pairs with zero drops. The helper still checks the active
 frequency table and retains power, temperature and overcurrent protection. An
-OC3 event at the selected 816 MHz production profile immediately releases the
-performance lease and restores the pre-lease clock state; production does not
-step down and later retry an already faulted profile. Higher experimental
-turbo/adaptive profiles retain bounded fallback for diagnosis only. Inspect actual
-clocks and the OC3 counter during a run.
+An OC3 event at the selected 816 MHz production profile steps the GPU down to
+612 MHz while leaving NVIDIA's electrical protection in control. After a quiet
+cooldown, recovery to 816 MHz requires an unchanged OC3 counter plus power and
+temperature margin; repeated events extend the cooldown. Higher turbo/adaptive
+profiles use the same bounded step-down/recovery policy. Do not raise or disable
+the hardware OC limits. Inspect actual clocks and the OC3 counter during a run.
 
 The unchanged full-workload CPU sweep selected 1574.4 MHz as a working balance.
 The 1651.2 MHz setting gave less than 3% more loaded throughput and triggered

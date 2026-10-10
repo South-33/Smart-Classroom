@@ -317,14 +317,18 @@ class JetsonPerformanceLease:
                     logger.error("Jetson boosted-profile OC3 fallback failed: %s", fallback_detail)
                 if (
                     kind == "oc3"
-                    and self.initial_gpu_profile in {"turbo", *GPU_PROFILE_RANGES}
-                    and self._oc3_fallback_active
+                    and self.initial_gpu_profile in {"boosted", "turbo", *GPU_PROFILE_RANGES}
+                    and (self.initial_gpu_profile == "boosted" or self._oc3_fallback_active)
                     and not self._oc3_balanced_fallback_active
                 ):
                     completed = self._run_gpu_set(GPU_PROFILE_MHZ["balanced"])
                     if completed is not None and completed.returncode == 0:
                         self._overcurrent_baseline = self._read_overcurrent_count()
                         self._boosted = False
+                        # For an initially boosted production profile this is
+                        # the first and only fallback step. Higher turbo/range
+                        # profiles reach this branch after first falling to the
+                        # boosted step.
                         self._oc3_fallback_active = True
                         self._oc3_balanced_fallback_active = True
                         logger.warning(
@@ -392,6 +396,8 @@ class JetsonPerformanceLease:
         if self._oc3_balanced_fallback_active:
             self._oc3_balanced_fallback_active = False
             self._boosted = True
+            if self.initial_gpu_profile == "boosted":
+                self._oc3_fallback_active = False
             logger.info("Jetson GPU recovered to the boosted profile after OC3 cooldown")
         else:
             self._oc3_fallback_active = False
