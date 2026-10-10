@@ -246,7 +246,7 @@ def test_pose_face_harvest_does_not_budget_unknown_tracks() -> None:
     ]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
-    prepared = pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33.0)
+    pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33.0)
 
     assert pipeline.pending_face_count() == 3
     assert {pipeline.pop_pending_candidate().track.track_id for _ in range(3)} == {7, 8, 9}
