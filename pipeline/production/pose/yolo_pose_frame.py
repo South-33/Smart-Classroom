@@ -96,31 +96,38 @@ def match_pose_to_tracks(
     union = (track_size[:, 0] * track_size[:, 1])[:, None] + (pose_size[:, 0] * pose_size[:, 1])[None, :] - intersection
     overlaps = np.divide(intersection, union, out=np.zeros_like(intersection), where=union > 0.0)
 
-    pairs: list[tuple[float, float, int, int]] = []
-    for track_index, (track_id, track_box) in enumerate(track_boxes.items()):
-        track_cx = (float(track_box[0]) + float(track_box[2])) * 0.5
-        track_cy = (float(track_box[1]) + float(track_box[3])) * 0.5
-        track_w = max(1.0, float(track_box[2]) - float(track_box[0]))
-        track_h = max(1.0, float(track_box[3]) - float(track_box[1]))
-        for candidate_index in np.flatnonzero(~(overlaps[track_index] < float(min_iou))):
-            candidate_index = int(candidate_index)
-            pose_box = restored_boxes[candidate_index]
-            overlap = float(overlaps[track_index, candidate_index])
-            pose_cx = (float(pose_box[0]) + float(pose_box[2])) * 0.5
-            pose_cy = (float(pose_box[1]) + float(pose_box[3])) * 0.5
-            center_distance = (
-                ((pose_cx - track_cx) / track_w) ** 2
-                + ((pose_cy - track_cy) / track_h) ** 2
-            ) ** 0.5
-            # IoU owns the match. Center distance makes overlap ties fail
-            # toward the geometrically nearer track, while confidence is only
-            # a tiny final tie breaker.
-            score = (
-                overlap * 4.0
-                - center_distance
-                + float(detections.confidences[candidate_index]) * 0.05
-            )
-            pairs.append((score, overlap, int(track_id), candidate_index))
+    track_ids = list(track_boxes)
+    track_centers = (tracks[:, :2] + tracks[:, 2:]) * 0.5
+    track_extent = np.maximum(1.0, tracks[:, 2:] - tracks[:, :2])
+    pose_centers = (pose_boxes[:, :2] + pose_boxes[:, 2:]) * 0.5
+    normalized_delta = (
+        pose_centers[None, :, :] - track_centers[:, None, :]
+    ) / track_extent[:, None, :]
+    center_distance = np.sqrt(np.sum(normalized_delta * normalized_delta, axis=2))
+    scores = (
+        overlaps * 4.0
+        - center_distance
+        + np.asarray(detections.confidences, dtype=np.float64)[None, :] * 0.05
+    )
+    eligible_track_indices, eligible_candidate_indices = np.nonzero(
+        ~(overlaps < float(min_iou))
+    )
+    # Keep the exact tuple ordering used by the scalar implementation. Python's
+    # reverse tuple sort defines the greedy tie-break order for score, IoU,
+    # track ID, then candidate index.
+    pairs = [
+        (
+            float(scores[track_index, candidate_index]),
+            float(overlaps[track_index, candidate_index]),
+            int(track_ids[track_index]),
+            int(candidate_index),
+        )
+        for track_index, candidate_index in zip(
+            eligible_track_indices,
+            eligible_candidate_indices,
+            strict=True,
+        )
+    ]
 
     matched_tracks: set[int] = set()
     matched_candidates: set[int] = set()
