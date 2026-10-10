@@ -191,10 +191,10 @@ Performance clocks and power handling are owned by the runtime performance helpe
 The deployed Orin Nano runs L4T 36.5.2 with the **25W Super** configuration.
 Production selects **816 MHz GPU, 1728 MHz CPU and 3199 MHz memory** through
 its reversible performance helper. A current-pipeline clock sweep on October 10
-qualified the higher CPU cap with two matched complete seven-phase runs. Both
+qualified the higher CPU cap with three matched complete seven-phase runs. All
 1728 MHz runs completed coverage and enrollment, restored services, recorded
-zero writer drops, and held OC3 unchanged. Their busy rates were 26.30/26.20
-FPS per camera and overload rates were 18.88/18.98, versus 24.89/17.77 at the
+zero writer drops, and held OC3 unchanged. Their busy rates were 26.30/26.20/26.19
+FPS per camera and overload rates were 18.88/18.98/18.80, versus 24.89/17.77 at the
 matched 1574.4 MHz control. The 918 MHz GPU profile did not earn promotion:
 918/1497.6 raised OC3 and fell back, 918/1420.8 was stable but slower, and the
 816-918 adaptive screen remained at 816 throughout the measured workload. The
@@ -211,9 +211,9 @@ The older pre-TrackTrack/Passage-isolation CPU sweep selected 1574.4 MHz because
 1651.2 and 1728 MHz had poor marginal return and could raise OC3 in that older,
 more CPU-heavy pipeline. Re-measuring the current workload changed that result.
 The current 1651.2 MHz full run improved loaded FPS but raised OC3 during
-enrollment-only and temporarily forced the GPU to 612 MHz, while the two 1728
+enrollment-only and temporarily forced the GPU to 612 MHz, while the three 1728
 MHz qualification runs did not raise OC3 and produced a repeatable roughly
-5.5% busy and 6.5% overload gain over the current matched 1574.4 MHz control.
+5.4% busy and 6.3% overload gain over the current matched 1574.4 MHz control.
 Keep the qualified 816 MHz GPU profile and bounded automatic fallback/recovery;
 do not raise or disable electrical limits. The matched run names, OC3 counters,
 power/thermal peaks, and rejected GPU screens are preserved in

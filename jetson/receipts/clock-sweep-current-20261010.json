@@ -54,6 +54,15 @@
       "overload_fps_per_camera": 18.976,
       "max_board_power_w": 13.44,
       "max_temperature_c": 62.8
+    },
+    "candidate_816_1728_c": {
+      "run": "jetson/benchmark/output/clock-sweep-full-816-1728-c",
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "oc3": [86, 86],
+      "busy_fps_per_camera": 26.192,
+      "overload_fps_per_camera": 18.804
     }
   },
   "gpu_screens": {
@@ -84,12 +93,12 @@
     }
   },
   "comparison": {
-    "selected_busy_mean_fps": 26.2465,
-    "selected_overload_mean_fps": 18.926,
+    "selected_busy_mean_fps": 26.2283,
+    "selected_overload_mean_fps": 18.8853,
     "control_busy_fps": 24.886,
     "control_overload_fps": 17.766,
-    "busy_gain_percent": 5.47,
-    "overload_gain_percent": 6.53
+    "busy_gain_percent": 5.39,
+    "overload_gain_percent": 6.30
   },
   "emc_decision": "Keep 3199 MHz. The current production helper has a qualified reversible EMC lock at the nvpmodel cap; the device does not expose a clean unprivileged selectable EMC rate table. Do not add a bespoke lower-memory-clock control without a separate reversible qualification path.",
   "limits": [
