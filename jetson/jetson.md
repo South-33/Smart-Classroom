@@ -215,7 +215,9 @@ enrollment-only and temporarily forced the GPU to 612 MHz, while the two 1728
 MHz qualification runs did not raise OC3 and produced a repeatable roughly
 5.5% busy and 6.5% overload gain over the current matched 1574.4 MHz control.
 Keep the qualified 816 MHz GPU profile and bounded automatic fallback/recovery;
-do not raise or disable electrical limits.
+do not raise or disable electrical limits. The matched run names, OC3 counters,
+power/thermal peaks, and rejected GPU screens are preserved in
+[the current clock-sweep receipt](receipts/clock-sweep-current-20261010.json).
 
 The October 6 package update installed the standard board firmware and lowered
 the available clocks. On October 8, the matching installed **Super firmware

@@ -1,0 +1,100 @@
+{
+  "date": "2026-10-10",
+  "decision": "SELECT_GPU_816_CPU_1728_EMC_3199",
+  "purpose": "Re-qualify the Jetson CPU/GPU balance on the current native-TrackTrack and Passage-process-isolated production pipeline without changing camera resolution, inference cadence, recognition work, recording policy, or electrical limits.",
+  "selected": {
+    "gpu_mhz": 816,
+    "cpu_max_khz": 1728000,
+    "emc_mhz": 3199,
+    "oc3_policy": "keep NVIDIA electrical limits; bounded GPU fallback and cooldown recovery remain enabled"
+  },
+  "full_runs": {
+    "control_816_1574": {
+      "run": "jetson/benchmark/output/clock-sweep-full-816-1574-a",
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "oc3": [85, 85],
+      "busy_fps_per_camera": 24.886,
+      "overload_fps_per_camera": 17.766,
+      "max_board_power_w": 12.75,
+      "max_temperature_c": 61.8
+    },
+    "candidate_816_1651": {
+      "run": "jetson/benchmark/output/clock-sweep-full-816-1651-a",
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "oc3": [85, 86],
+      "oc3_phase": "enrollment_only",
+      "fallback": "GPU 816 -> 612, recovered to 816 during enrollment",
+      "busy_fps_per_camera": 25.583,
+      "overload_fps_per_camera": 18.458,
+      "max_board_power_w": 13.15,
+      "max_temperature_c": 62.3
+    },
+    "candidate_816_1728_a": {
+      "run": "jetson/benchmark/output/clock-sweep-full-816-1728-a",
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "oc3": [86, 86],
+      "busy_fps_per_camera": 26.297,
+      "overload_fps_per_camera": 18.876,
+      "max_board_power_w": 13.40,
+      "max_temperature_c": 62.8
+    },
+    "candidate_816_1728_b": {
+      "run": "jetson/benchmark/output/clock-sweep-full-816-1728-b",
+      "coverage_complete": true,
+      "missing_work": [],
+      "services_restored": true,
+      "oc3": [86, 86],
+      "busy_fps_per_camera": 26.196,
+      "overload_fps_per_camera": 18.976,
+      "max_board_power_w": 13.44,
+      "max_temperature_c": 62.8
+    }
+  },
+  "gpu_screens": {
+    "918_cpu_1497_6": {
+      "run": "jetson/benchmark/output/clock-sweep-short-918-1498-a",
+      "result": "reject",
+      "reason": "OC3 increased during enrollment_only and the GPU fell 918 -> 816; busy/overload were slower than the 816/1574 short control."
+    },
+    "918_cpu_1420_8": {
+      "run": "jetson/benchmark/output/clock-sweep-short-918-1421-a",
+      "result": "reject",
+      "reason": "Held 918 without a new OC3 but busy/overload were slower than the 816/1574 control."
+    },
+    "918_cpu_1344": {
+      "run": "jetson/benchmark/output/clock-sweep-short-918-1344-a",
+      "result": "reject",
+      "reason": "Slower again and recorded two dropped pairs in the short workload."
+    },
+    "adaptive_816_918_cpu_1574": {
+      "run": "jetson/benchmark/output/clock-sweep-short-adaptive-1574-a",
+      "result": "reject",
+      "reason": "The governor stayed at 816 MHz throughout the measured workload; no useful GPU boost was observed."
+    },
+    "adaptive_816_918_cpu_1728": {
+      "run": "jetson/benchmark/output/clock-sweep-short-adaptive-1728-a",
+      "result": "reject",
+      "reason": "The governor again stayed at 816 MHz throughout; differences from fixed 816 are run-to-run noise."
+    }
+  },
+  "comparison": {
+    "selected_busy_mean_fps": 26.2465,
+    "selected_overload_mean_fps": 18.926,
+    "control_busy_fps": 24.886,
+    "control_overload_fps": 17.766,
+    "busy_gain_percent": 5.47,
+    "overload_gain_percent": 6.53
+  },
+  "emc_decision": "Keep 3199 MHz. The current production helper has a qualified reversible EMC lock at the nvpmodel cap; the device does not expose a clean unprivileged selectable EMC rate table. Do not add a bespoke lower-memory-clock control without a separate reversible qualification path.",
+  "limits": [
+    "Short 8-second screens are candidate filters only because enrollment cannot complete in every loaded phase; production selection is based on complete 30-second seven-phase runs.",
+    "Synthetic benchmark demand establishes compute capacity and completed useful work, not recognition accuracy on real identities.",
+    "One 1651 MHz run raised OC3 while two later 1728 MHz full runs did not; OC3 is therefore treated as a transient protection signal and the bounded fallback/recovery policy remains required rather than being disabled."
+  ]
+}
