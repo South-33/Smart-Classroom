@@ -69,10 +69,22 @@ def _linux_memory_snapshot(
     torch = sys.modules.get("torch")
     try:
         if torch is not None and torch.cuda.is_available():
-            pytorch_cuda_allocated_bytes = torch.cuda.memory_allocated()
-            pytorch_cuda_reserved_bytes = torch.cuda.memory_reserved()
-            pytorch_cuda_peak_allocated_bytes = torch.cuda.max_memory_allocated()
-            pytorch_cuda_peak_reserved_bytes = torch.cuda.max_memory_reserved()
+            # Each public convenience helper builds this same allocator-stats
+            # mapping. Read it once so a health sample does not repeat that
+            # conversion four times.
+            cuda_stats = torch.cuda.memory_stats()
+            pytorch_cuda_allocated_bytes = cuda_stats.get(
+                "allocated_bytes.all.current", 0
+            )
+            pytorch_cuda_reserved_bytes = cuda_stats.get(
+                "reserved_bytes.all.current", 0
+            )
+            pytorch_cuda_peak_allocated_bytes = cuda_stats.get(
+                "allocated_bytes.all.peak", 0
+            )
+            pytorch_cuda_peak_reserved_bytes = cuda_stats.get(
+                "reserved_bytes.all.peak", 0
+            )
     except Exception:
         pass
 

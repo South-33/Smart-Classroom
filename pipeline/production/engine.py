@@ -233,6 +233,7 @@ class CaptureWorker:
         detector_max_side: int | None = None,
         signal_gate: FrameSignalGate | None = None,
         frame_transform: Callable[[Any, float], Any] | None = None,
+        native_yuyv: bool = False,
     ) -> None:
         self.slot_id = slot_id
         self.device = device
@@ -243,6 +244,7 @@ class CaptureWorker:
         self.detector_max_side = detector_max_side
         self.signal_gate = signal_gate
         self.frame_transform = frame_transform
+        self.native_yuyv = bool(native_yuyv)
         self.ready = threading.Event()
         self._reader: CameraReaderProcess | None = None
         self._reader_lock = threading.Lock()
@@ -344,12 +346,17 @@ class CaptureWorker:
 
     def _run(self) -> None:
         from pipeline.production.detection.prepare import prepare_detector_frame
+        from pipeline.production.cameras.yuyv import (
+            is_yuyv_frame,
+            prepare_qualified_detector_frame,
+        )
 
         backoff = 0.25
         while not self.stop_event.is_set():
             reader = CameraReaderProcess(
                 self.device.index,
                 self.config_payload,
+                native_yuyv=self.native_yuyv,
                 startup_timeout=60.0,
             )
             with self._reader_lock:
@@ -397,11 +404,15 @@ class CaptureWorker:
                         inference_enabled = self.signal_gate.observe(frame)
                         detector_signal = self.signal_gate.payload()
                     detector_prepare_started = time.perf_counter()
-                    detector_frame = (
-                        prepare_detector_frame(frame, self.detector_max_side)
-                        if inference_enabled
-                        else None
-                    )
+                    if not inference_enabled:
+                        detector_frame = None
+                    elif is_yuyv_frame(frame):
+                        detector_frame = prepare_qualified_detector_frame(
+                            frame,
+                            int(self.detector_max_side or 0),
+                        )
+                    else:
+                        detector_frame = prepare_detector_frame(frame, self.detector_max_side)
                     self.capture_stage_metrics.add(
                         "detector_prepare_ms",
                         (time.perf_counter() - detector_prepare_started) * 1000.0,
@@ -860,14 +871,21 @@ class ProductionEngine:
         )
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
+            role = str(profile.role).strip().lower()
             signal_gate = (
                 FrameSignalGate(
                     reject_below=self.production_config.engine.inside_detector_reject_luma,
                     resume_above=self.production_config.engine.inside_detector_resume_luma,
                     consecutive_frames=self.production_config.engine.inside_detector_signal_frames,
                 )
-                if str(profile.role).strip().lower() == "inside_cam"
+                if role == "inside_cam"
                 else None
+            )
+            native_yuyv = (
+                role == "outside_cam"
+                and int(self.config.model.detector_max_side or 0) == 640
+                and not bool(profile.flip_vertical)
+                and not bool(profile.flip_horizontal)
             )
             capture = self.capture_factory(
                 slot_id,
@@ -878,6 +896,7 @@ class ProductionEngine:
                 self.production_config.engine.camera_stale_seconds,
                 self.config.model.detector_max_side,
                 signal_gate,
+                native_yuyv=native_yuyv,
             )
             recognition_face_embedder = PoseKeypointFaceEmbedder(
                 self.face_embedder,

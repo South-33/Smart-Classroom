@@ -17,6 +17,8 @@ from typing import Any, Sequence
 import cv2
 import numpy as np
 
+from pipeline.production.cameras.yuyv import is_yuyv_frame, materialize_region_bgr
+
 
 MINIFAS_INPUT_SIZE = (80, 80)
 MINIFAS_CROP_SCALE = 2.7
@@ -46,7 +48,7 @@ def expanded_face_crop(
     synthesized because screen/edge texture is part of the PAD evidence.
     """
 
-    if frame.ndim != 3 or frame.shape[2] != 3 or frame.size == 0:
+    if frame.ndim != 3 or frame.shape[2] not in {2, 3} or frame.size == 0:
         return None
     if scale < 1.0:
         raise ValueError("anti-spoof crop scale must be >= 1")
@@ -81,7 +83,11 @@ def expanded_face_crop(
     top = max(0, int(center_y - expanded_height / 2.0))
     right = min(width - 1, int(center_x + expanded_width / 2.0))
     bottom = min(height - 1, int(center_y + expanded_height / 2.0))
-    crop = frame[top : bottom + 1, left : right + 1]
+    crop = (
+        materialize_region_bgr(frame, (left, top, right + 1, bottom + 1))
+        if is_yuyv_frame(frame)
+        else frame[top : bottom + 1, left : right + 1]
+    )
     if crop.size == 0 or min(crop.shape[:2]) < 2:
         return None
     return cv2.resize(crop, (out_width, out_height), interpolation=cv2.INTER_LINEAR)

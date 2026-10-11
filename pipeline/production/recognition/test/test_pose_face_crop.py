@@ -76,6 +76,24 @@ def test_split_pose_harvest_preserves_crop_transform_and_score() -> None:
     assert opportunity.score == expected_score
 
 
+def test_raw_yuyv_pose_opportunity_matches_full_bgr_pixels() -> None:
+    rng = np.random.default_rng(20261012)
+    raw = rng.integers(0, 256, (720, 1280, 2), dtype=np.uint8)
+    bgr = cv2.cvtColor(raw, cv2.COLOR_YUV2BGR_YUY2)
+    track = PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=_pose_points())
+    geometry, rejection = pose_face_geometry(track, bgr.shape, FaceConfig())
+    assert rejection is None and geometry is not None
+
+    expected = copy_pose_face_opportunity(bgr, geometry)
+    actual = copy_pose_face_opportunity(raw, geometry)
+
+    assert expected is not None and actual is not None
+    assert actual.frame_shape == expected.frame_shape
+    np.testing.assert_array_equal(actual.crop, expected.crop)
+    np.testing.assert_array_equal(actual.transform, expected.transform)
+    assert actual.score == expected.score
+
+
 def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None:
     rng = np.random.default_rng(180)
     for _ in range(300):

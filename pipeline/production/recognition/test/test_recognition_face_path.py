@@ -146,6 +146,64 @@ def test_unmatched_faces_keep_trying_on_new_frames() -> None:
     assert pipeline.states[7].face_checks == 30
 
 
+def test_locked_identity_does_not_materialize_raw_yuyv_before_recheck(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    track = _track()
+    pipeline._state_for(track)
+    _lock_state(pipeline, track.track_id, "Alice", timestamp_ms=1_000.0)
+    raw = np.zeros((720, 1280, 2), dtype=np.uint8)
+
+    def unexpected_conversion(_frame):
+        raise AssertionError("raw pixels should stay unmaterialized before identity recheck")
+
+    monkeypatch.setattr(
+        "pipeline.production.recognition.live.yuyv_to_bgr",
+        unexpected_conversion,
+    )
+    prepared = pipeline.prepare(
+        raw,
+        [track],
+        frame_index=2,
+        timestamp_ms=1_000.0 + LOCKED_IDENTITY_RECHECK_SECONDS * 500.0,
+    )
+
+    assert prepared.labels[track.track_id] == "Alice"
+    assert source.detect_calls == 0
+
+
+def test_due_identity_recheck_materializes_raw_yuyv_once(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    track = _track()
+    pipeline._state_for(track)
+    _lock_state(pipeline, track.track_id, "Alice", timestamp_ms=1_000.0)
+    raw = np.zeros((720, 1280, 2), dtype=np.uint8)
+    conversions = []
+
+    def materialize(frame):
+        conversions.append(frame)
+        return np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    monkeypatch.setattr(
+        "pipeline.production.recognition.live.yuyv_to_bgr",
+        materialize,
+    )
+    pipeline.prepare(
+        raw,
+        [track],
+        frame_index=2,
+        timestamp_ms=1_000.0 + LOCKED_IDENTITY_RECHECK_SECONDS * 1_000.0,
+    )
+
+    assert conversions == [raw]
+    assert source.detect_calls == 1
+
+
 def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()

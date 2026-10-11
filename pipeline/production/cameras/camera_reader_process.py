@@ -3,7 +3,7 @@
 OpenCV camera reads can include MJPEG decode and large color conversions.  On
 Jetson those operations contend with Ultralytics preprocessing when they run in
 Python threads.  This module keeps capture in a spawned process and publishes
-only the latest complete BGR frame through a reader-pinned five-slot shared
+only the latest complete native frame through a reader-pinned five-slot shared
 memory ring.
 
 The writer never touches the published slot or any slot pinned by a reader.
@@ -239,16 +239,21 @@ def _open_valid_camera(
     camera_index: int,
     camera_cfg: Any,
     stop_event: Any,
+    native_yuyv: bool = False,
 ) -> tuple[Any, np.ndarray, Any] | None:
     """Open and probe a configured camera, remaining responsive to shutdown."""
     if sys.platform.startswith("linux"):
         from pipeline.production.cameras.linux_camera_capture import normalize_frame, open_linux_camera
 
-        opened = open_linux_camera(camera_index, camera_cfg)
+        opened = open_linux_camera(camera_index, camera_cfg, native_yuyv=native_yuyv)
         if opened is None:
             return None
         capture, frame, negotiation = opened
-        return capture, normalize_frame(frame, camera_cfg), (negotiation, time.monotonic())
+        if native_yuyv and frame.ndim == 3 and frame.shape[2] == 2:
+            normalized = frame
+        else:
+            normalized = normalize_frame(frame, camera_cfg)
+        return capture, normalized, (negotiation, time.monotonic())
 
     from pipeline.production.cameras.camera_capture import (
         frame_has_signal,
@@ -300,6 +305,7 @@ def _camera_reader_child(
     published_at_ns: Any,
     protected_slots_mask: Any,
     metadata_lock: Any,
+    native_yuyv: bool = False,
 ) -> None:
     """Capture-process entry point.  Must stay module-level for ``spawn``."""
     from pipeline.production.config import load_config_payload
@@ -320,7 +326,7 @@ def _camera_reader_child(
             if stop_event.is_set():
                 return
             try:
-                opened = _open_valid_camera(camera_index, camera_cfg, stop_event)
+                opened = _open_valid_camera(camera_index, camera_cfg, stop_event, native_yuyv)
             except Exception as exc:
                 _put_latest(
                     metrics_queue,
@@ -453,7 +459,7 @@ def _camera_reader_child(
                     if stop_event.is_set():
                         break
                     try:
-                        reopened = _open_valid_camera(camera_index, camera_cfg, stop_event)
+                        reopened = _open_valid_camera(camera_index, camera_cfg, stop_event, native_yuyv)
                     except Exception as exc:
                         reopened = None
                         _put_latest(
@@ -482,6 +488,18 @@ def _camera_reader_child(
                             )
                             break
                         candidate.release()
+                        if (
+                            native_yuyv
+                            and len(frame_shape) == 3
+                            and len(recovered.shape) == 3
+                            and recovered.shape[2] != frame_shape[2]
+                        ):
+                            error_queue.put_nowait(
+                                f"Camera {camera_index} changed pixel format from "
+                                f"{frame_shape}/{frame_dtype} to {recovered.shape}/{recovered.dtype}; "
+                                "restart required to allocate a new frame ring"
+                            )
+                            return
                         _put_latest(
                             metrics_queue,
                             {
@@ -582,6 +600,7 @@ class CameraReaderProcess:
         camera_index: int,
         config_payload: dict[str, Any],
         *,
+        native_yuyv: bool = False,
         startup_timeout: float = 60.0,
     ) -> None:
         self.camera_index = int(camera_index)
@@ -616,6 +635,7 @@ class CameraReaderProcess:
                 self._published_at_ns,
                 self._protected_slots_mask,
                 self._metadata_lock,
+                bool(native_yuyv),
             ),
             daemon=True,
             name=f"camera-reader-{self.camera_index}",

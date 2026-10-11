@@ -460,14 +460,20 @@ def copy_pose_face_opportunity(
 ) -> PoseFaceOpportunity | None:
     """Copy pixels only after queue policy accepts this geometry."""
     x1, y1, x2, y2 = geometry.bbox
-    crop = frame[y1:y2, x1:x2].copy()
+    from pipeline.production.cameras.yuyv import is_yuyv_frame, materialize_region_bgr
+
+    crop = (
+        materialize_region_bgr(frame, geometry.bbox)
+        if is_yuyv_frame(frame)
+        else frame[y1:y2, x1:x2].copy()
+    )
     if crop.size == 0:
         return None
     transform = np.asarray(geometry.transform, dtype=np.float64).copy()
     transform[:, 2] += transform[:, 0] * x1 + transform[:, 1] * y1
     return PoseFaceOpportunity(
         bbox=geometry.bbox,
-        frame_shape=tuple(int(value) for value in frame.shape),
+        frame_shape=(int(frame.shape[0]), int(frame.shape[1]), 3),
         confidence=geometry.confidence,
         landmarks=geometry.landmarks,
         transform=transform,

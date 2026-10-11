@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from pipeline.production.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.production.config import AntiSpoofPolicy, AppConfig
 from pipeline.production.recognition.anti_spoof import AntiSpoofResult, expanded_face_crop
 from pipeline.production.recognition.identity import EnrollmentStore
@@ -503,6 +504,13 @@ class RecognitionPipeline:
             and not self._approved_faces
         )
         labels: dict[int, str] = {}
+        pixel_frame: np.ndarray | None = None
+
+        def pixels() -> np.ndarray:
+            nonlocal pixel_frame
+            if pixel_frame is None:
+                pixel_frame = yuyv_to_bgr(frame) if is_yuyv_frame(frame) else frame
+            return pixel_frame
         candidates: list[FaceCandidate] = []
         face_candidate_ms = 0.0
         quality_ms = 0.0
@@ -710,7 +718,7 @@ class RecognitionPipeline:
             self._last_attempted_track_id = track.track_id
 
             detect_started = time.perf_counter()
-            detection, offset, rejection = self._detect_face(frame, track)
+            detection, offset, rejection = self._detect_face(pixels(), track)
             face_candidate_ms += (time.perf_counter() - detect_started) * 1000.0
             record_face_path_call()
             state.face_checks += 1

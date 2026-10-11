@@ -170,16 +170,20 @@ def capture_model_batch_input_metadata(
     ):
         raise ValueError("model-batch input metadata must have equal lengths")
     frame_specs: list[dict[str, object]] = []
+    pixel_formats: list[str] = []
     for frame in frames:
-        if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3:
-            raise ValueError("model-batch frames must be HWC three-channel arrays")
+        if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] not in {2, 3}:
+            raise ValueError("model-batch frames must be HWC camera arrays")
         if frame.dtype != np.uint8:
             raise ValueError("model-batch frames must use uint8 camera pixels")
+        pixel_format = "BGR/uint8/HWC" if frame.shape[2] == 3 else "YUYV/uint8/HWC2"
+        pixel_formats.append(pixel_format)
         frame_specs.append(
             {
                 "shape": [int(value) for value in frame.shape],
                 "dtype": str(frame.dtype),
                 "contiguous": bool(frame.flags.c_contiguous),
+                "pixel_format": pixel_format,
             }
         )
     normalized = {
@@ -192,7 +196,11 @@ def capture_model_batch_input_metadata(
             for value in frame_rates
         ],
         "frame_specs": frame_specs,
-        "pixel_format": "BGR/uint8/HWC",
+        "pixel_format": (
+            pixel_formats[0]
+            if pixel_formats and all(value == pixel_formats[0] for value in pixel_formats)
+            else "mixed"
+        ),
     }
     if any(not math.isfinite(value) for value in normalized["timestamps_ms"]):
         raise ValueError("model-batch timestamps must be finite")

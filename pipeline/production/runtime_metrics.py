@@ -147,23 +147,26 @@ class RollingRate:
         while self.timestamps and self.timestamps[0] < cutoff:
             self.timestamps.popleft()
 
-    @staticmethod
-    def _window_rate(timestamps: deque[float], now: float, seconds: float) -> float:
-        count = sum(timestamp >= now - seconds for timestamp in timestamps)
-        return round(count / seconds, 3)
-
     def snapshot(self, *, now: float | None = None) -> dict[str, float | int]:
         timestamp = time.monotonic() if now is None else float(now)
         with self._lock:
             self._prune(timestamp)
             lifetime_seconds = max(0.001, timestamp - self.started_at)
+            recent_seconds = min(2.0, lifetime_seconds)
+            recent_cutoff = timestamp - recent_seconds
+            recent_count = 0
+            # The deque is chronological. The full-window rate already owns
+            # every retained timestamp after _prune(), so only the 2-second
+            # tail needs a scan instead of walking the same 30-second window
+            # twice on every status snapshot.
+            for marked_at in reversed(self.timestamps):
+                if marked_at < recent_cutoff:
+                    break
+                recent_count += 1
+            window_seconds = min(self.window_seconds, lifetime_seconds)
             return {
-                "current_2s": self._window_rate(self.timestamps, timestamp, min(2.0, lifetime_seconds)),
-                "current_30s": self._window_rate(
-                    self.timestamps,
-                    timestamp,
-                    min(self.window_seconds, lifetime_seconds),
-                ),
+                "current_2s": round(recent_count / recent_seconds, 3),
+                "current_30s": round(len(self.timestamps) / window_seconds, 3),
                 "lifetime": round(self.lifetime_count / lifetime_seconds, 3),
                 "lifetime_count": self.lifetime_count,
             }

@@ -9,13 +9,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
+import msgpack
 import numpy as np
 
 from pipeline.production.ipc_paths import default_ipc_dir
 
 
 MAGIC = b"SCRI"
-VERSION = 1
+LEGACY_JSON_VERSION = 1
+VERSION = 2
 HEADER_SIZE = 160
 SLOT_COUNT = 2
 DEFAULT_MAX_WIDTH = 960
@@ -24,6 +26,25 @@ DEFAULT_CHANNELS = 3
 DEFAULT_MAX_METADATA_BYTES = 256 * 1024
 STREAM_FILENAME = "recording_{slot_id}.shm"
 REQUEST_FILENAME = "recording.request"
+
+
+def _encode_metadata(metadata: Mapping[str, Any]) -> bytes:
+    """Encode transient IPC metadata without changing Python scalar semantics."""
+    return msgpack.packb(dict(metadata), use_bin_type=True)
+
+
+def _decode_metadata(version: int, payload: bytes) -> dict[str, Any]:
+    if not payload:
+        return {}
+    if version == LEGACY_JSON_VERSION:
+        decoded = json.loads(payload.decode("utf-8"))
+    elif version == VERSION:
+        decoded = msgpack.unpackb(payload, raw=False)
+    else:
+        raise ValueError(f"Unsupported recording IPC version: {version}")
+    if not isinstance(decoded, dict):
+        raise ValueError("Recording metadata payload must decode to an object")
+    return dict(decoded)
 
 
 def request_recording_pair(ipc_dir: Path) -> int:
@@ -145,9 +166,7 @@ class RecordingStreamWriter:
             )
         contiguous = np.ascontiguousarray(array)
         frame_bytes = int(contiguous.nbytes)
-        encoded_metadata = json.dumps(
-            dict(metadata), separators=(",", ":"), ensure_ascii=False
-        ).encode("utf-8")
+        encoded_metadata = _encode_metadata(metadata)
         metadata_bytes = len(encoded_metadata)
         if metadata_bytes > self.max_metadata_bytes:
             raise ValueError(
@@ -234,9 +253,13 @@ class RecordingStreamReader:
             return None
         values = _HEADER.unpack(payload[: _HEADER.size])
         magic, version, header_size = values[:3]
-        if magic != MAGIC or version != VERSION or header_size != HEADER_SIZE:
+        if (
+            magic != MAGIC
+            or version not in (LEGACY_JSON_VERSION, VERSION)
+            or header_size != HEADER_SIZE
+        ):
             return None
-        return values[3:]
+        return (int(version), *values[3:])
 
     def read(self, *, retries: int = 2, after_sequence: int | None = None) -> RecordingFrame | None:
         try:
@@ -253,6 +276,7 @@ class RecordingStreamReader:
                 if before is None:
                     return None
                 (
+                    version,
                     sequence,
                     active_slot,
                     width,
@@ -291,7 +315,7 @@ class RecordingStreamReader:
                 # bytes owner across later publications, so a second full-frame
                 # copy adds traffic without improving writer/reader isolation.
                 frame = np.frombuffer(frame_payload, dtype=np.uint8).reshape(height, width, channels)
-                metadata = json.loads(metadata_payload.decode("utf-8")) if metadata_payload else {}
+                metadata = _decode_metadata(version, metadata_payload)
                 return RecordingFrame(
                     slot_id=self.slot_id,
                     sequence=int(sequence),
@@ -299,8 +323,8 @@ class RecordingStreamReader:
                     captured_at_ns=int(captured_at_ns),
                     published_at_ns=int(published_at_ns),
                     frame=frame,
-                    metadata=dict(metadata),
+                    metadata=metadata,
                 )
-        except (OSError, ValueError, json.JSONDecodeError):
+        except (OSError, ValueError, json.JSONDecodeError, msgpack.exceptions.UnpackException):
             self.close()
         return None

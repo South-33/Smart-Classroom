@@ -390,6 +390,21 @@ class BatchedPersonTracker:
             self._prepared_cuda_uint8 = torch.empty(
                 (batch_size, height, width, 3), dtype=torch.uint8, device=device,
             )
+            device_type = torch.device(device).type if device is not None else "cpu"
+            self._prepared_host_uint8 = (
+                torch.empty(
+                    (batch_size, height, width, 3),
+                    dtype=torch.uint8,
+                    pin_memory=True,
+                )
+                if device_type == "cuda"
+                else None
+            )
+            self._prepared_host_numpy = (
+                self._prepared_host_uint8.numpy()
+                if self._prepared_host_uint8 is not None
+                else None
+            )
             self._prepared_cuda_rgb = torch.empty(
                 (batch_size, 3, height, width), dtype=torch.uint8, device=device,
             )
@@ -420,12 +435,19 @@ class BatchedPersonTracker:
         cuda_uint8 = self._prepared_cuda_uint8
         cuda_rgb = self._prepared_cuda_rgb
         rgb_index = self._prepared_rgb_index
+        host_uint8 = self._prepared_host_uint8
+        host_numpy = self._prepared_host_numpy
 
         # The two camera frames are already detector-sized and independently
-        # owned for this model batch. Copy them straight into their persistent
-        # CUDA slots instead of allocating/copying a temporary host B2 array.
-        for index, frame in enumerate(model_frames):
-            cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
+        # owned for this model batch. CUDA uses one reusable pinned B2 staging
+        # buffer so the driver does not stage two pageable uploads itself.
+        if host_uint8 is not None and host_numpy is not None:
+            for index, frame in enumerate(model_frames):
+                np.copyto(host_numpy[index], frame)
+            cuda_uint8.copy_(host_uint8, non_blocking=True)
+        else:
+            for index, frame in enumerate(model_frames):
+                cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
         torch.index_select(
             cuda_uint8.permute(0, 3, 1, 2),
             1,

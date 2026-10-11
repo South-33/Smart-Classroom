@@ -50,13 +50,25 @@ JETSON_ADAFACE_MAX_BATCH_SIZE = 4
 logger = logging.getLogger(__name__)
 
 
-def _prepare_adaface_input(cpu_batch: torch.Tensor) -> torch.Tensor:
-    """Convert a uint8 capture batch to the active checkpoint's color order."""
-    if ADAFACE_INPUT_COLOR_SPACE == "RGB":
-        return cpu_batch[:, [2, 1, 0], :, :].contiguous()
-    if ADAFACE_INPUT_COLOR_SPACE == "BGR":
-        return cpu_batch.contiguous()
-    raise RuntimeError(f"Unsupported AdaFace input color space: {ADAFACE_INPUT_COLOR_SPACE}")
+def _prepare_adaface_input(aligned_bgrs: list[np.ndarray]) -> torch.Tensor:
+    """Build one contiguous uint8 BCHW batch in the checkpoint's color order."""
+    batch = np.empty((len(aligned_bgrs), 3, 112, 112), dtype=np.uint8)
+    for index, aligned_bgr in enumerate(aligned_bgrs):
+        if aligned_bgr.shape != (112, 112, 3) or aligned_bgr.dtype != np.uint8:
+            raise ValueError("AdaFace aligned crops must be uint8 BGR 112x112x3")
+        if ADAFACE_INPUT_COLOR_SPACE == "RGB":
+            batch[index, 0] = aligned_bgr[:, :, 2]
+            batch[index, 1] = aligned_bgr[:, :, 1]
+            batch[index, 2] = aligned_bgr[:, :, 0]
+        elif ADAFACE_INPUT_COLOR_SPACE == "BGR":
+            batch[index, 0] = aligned_bgr[:, :, 0]
+            batch[index, 1] = aligned_bgr[:, :, 1]
+            batch[index, 2] = aligned_bgr[:, :, 2]
+        else:
+            raise RuntimeError(
+                f"Unsupported AdaFace input color space: {ADAFACE_INPUT_COLOR_SPACE}"
+            )
+    return torch.from_numpy(batch)
 
 
 class AdaFaceEmbedder:
@@ -266,8 +278,8 @@ class AdaFaceEmbedder:
         return model
 
 
-    def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """Run a model forward on the embedder's single persistent CUDA thread."""
+    def _forward_model(self, model_input: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Run a prepared RGB/BGR model batch on the persistent CUDA thread."""
         def _run() -> tuple[torch.Tensor, torch.Tensor]:
             timeline: dict[str, dict[str, object]] | None = (
                 {} if bool(getattr(self, "forensic_trace_enabled", False)) else None
@@ -278,7 +290,6 @@ class AdaFaceEmbedder:
                     timeline[name] = stage_marker(scheduler_detail=True)
 
             mark("owner_start")
-            model_input = _prepare_adaface_input(cpu_batch)
             mark("input_ready")
             tensorrt_runner = getattr(self, "_tensorrt_runner", None)
             if tensorrt_runner is not None:
@@ -318,16 +329,11 @@ class AdaFaceEmbedder:
         return self._model_executor.submit(_run).result()
 
     def _encode(self, aligned_bgr: np.ndarray) -> tuple[np.ndarray, float]:
-        tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0)
-        embedding, norm = self._forward_model(tensor)
+        embedding, norm = self._forward_model(_prepare_adaface_input([aligned_bgr]))
         return embedding.squeeze(0).numpy(), float(norm.squeeze().item())
 
     def _encode_batch_once(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
-        batch = torch.stack([
-            torch.from_numpy(bgr.transpose(2, 0, 1))
-            for bgr in aligned_bgrs
-        ])
-        result, norms = self._forward_model(batch)
+        result, norms = self._forward_model(_prepare_adaface_input(aligned_bgrs))
         norm_result = norms.reshape(-1)
         return [result[i].numpy() for i in range(result.shape[0])], [float(norm_result[i].item()) for i in range(norm_result.shape[0])]
 

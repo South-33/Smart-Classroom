@@ -66,6 +66,29 @@ def test_expanded_crop_matches_released_onnx_reference(
     np.testing.assert_array_equal(actual, _reference_crop(frame, bbox))
 
 
+@pytest.mark.parametrize(
+    "bbox",
+    [
+        (90, 60, 150, 140),
+        (2, 4, 72, 94),
+        (248, 136, 318, 198),
+    ],
+)
+def test_expanded_crop_from_raw_yuyv_matches_full_bgr_exactly(
+    bbox: tuple[int, int, int, int],
+) -> None:
+    raw = np.random.default_rng(sum(bbox)).integers(
+        0, 256, (200, 320, 2), dtype=np.uint8
+    )
+    bgr = cv2.cvtColor(raw, cv2.COLOR_YUV2BGR_YUY2)
+
+    expected = expanded_face_crop(bgr, bbox)
+    actual = expanded_face_crop(raw, bbox)
+
+    assert expected is not None and actual is not None
+    np.testing.assert_array_equal(actual, expected)
+
+
 def test_prepare_minifas_batch_keeps_raw_bgr_255_scale() -> None:
     crop = np.zeros((80, 80, 3), dtype=np.uint8)
     crop[..., 0] = 12

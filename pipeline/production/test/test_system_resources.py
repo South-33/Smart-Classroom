@@ -1,6 +1,7 @@
 from pathlib import Path
+from types import SimpleNamespace
 
-from pipeline.production.system_resources import jetson_clock_snapshot
+from pipeline.production.system_resources import _linux_memory_snapshot, jetson_clock_snapshot
 
 
 def test_jetson_clock_snapshot_reports_cpu_rate_and_ceiling(tmp_path: Path) -> None:
@@ -46,3 +47,48 @@ def test_thermal_snapshot_reads_fresh_temperatures_and_all_oc3_counters(tmp_path
     assert system_resources.jetson_thermal_snapshot() == {
         "cpu_temp_c": 56.5, "gpu_temp_c": None, "oc3_count": 11,
     }
+
+
+def test_linux_memory_snapshot_reads_cuda_allocator_stats_once(tmp_path, monkeypatch):
+    meminfo = tmp_path / "meminfo"
+    status = tmp_path / "status"
+    meminfo.write_text(
+        "MemTotal: 8000000 kB\nMemAvailable: 3000000 kB\n"
+        "SwapTotal: 4000000 kB\nSwapFree: 2500000 kB\n",
+        encoding="utf-8",
+    )
+    status.write_text(
+        "VmRSS: 1000 kB\nRssAnon: 600 kB\nRssFile: 300 kB\n"
+        "RssShmem: 100 kB\nVmSwap: 50 kB\n",
+        encoding="utf-8",
+    )
+    calls = []
+
+    class FakeCuda:
+        @staticmethod
+        def is_available():
+            return True
+
+        @staticmethod
+        def memory_stats():
+            calls.append("memory_stats")
+            return {
+                "allocated_bytes.all.current": 11,
+                "reserved_bytes.all.current": 22,
+                "allocated_bytes.all.peak": 33,
+                "reserved_bytes.all.peak": 44,
+            }
+
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "torch",
+        SimpleNamespace(cuda=FakeCuda()),
+    )
+
+    snapshot = _linux_memory_snapshot(meminfo, status)
+
+    assert calls == ["memory_stats"]
+    assert snapshot["pytorch_cuda_allocated_bytes"] == 11
+    assert snapshot["pytorch_cuda_reserved_bytes"] == 22
+    assert snapshot["pytorch_cuda_peak_allocated_bytes"] == 33
+    assert snapshot["pytorch_cuda_peak_reserved_bytes"] == 44

@@ -1,8 +1,19 @@
 from __future__ import annotations
 
+import math
+import json
+
+import msgpack
 import numpy as np
 
-from pipeline.production.recording.ipc import RecordingStreamReader, RecordingStreamWriter
+from pipeline.production.recording.ipc import (
+    LEGACY_JSON_VERSION,
+    VERSION,
+    RecordingStreamReader,
+    RecordingStreamWriter,
+    _decode_metadata,
+    _encode_metadata,
+)
 
 
 def test_recording_ipc_keeps_frame_and_metadata_atomic(tmp_path):
@@ -76,3 +87,88 @@ def test_recording_ipc_rejects_metadata_overflow(tmp_path):
             raise AssertionError("Expected oversized recording metadata to fail closed")
     finally:
         writer.close()
+
+
+def test_recording_ipc_msgpack_keeps_nested_unicode_and_numeric_values(tmp_path):
+    writer = RecordingStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8)
+    reader = RecordingStreamReader("A", ipc_dir=tmp_path)
+    metadata = {
+        "label": "សាលា",
+        "track": {
+            "score": 0.1234567890123456,
+            "visible": True,
+            "reason": None,
+            "points": [[1.25, 2.5], [3.75, 4.0]],
+        },
+    }
+    try:
+        writer.publish(
+            np.zeros((8, 8, 3), dtype=np.uint8),
+            frame_index=1,
+            captured_at_ns=1,
+            metadata=metadata,
+        )
+        item = reader.read()
+        assert item is not None
+        assert item.metadata == metadata
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_recording_ipc_msgpack_preserves_nonfinite_floats(tmp_path):
+    writer = RecordingStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8)
+    reader = RecordingStreamReader("A", ipc_dir=tmp_path)
+    try:
+        writer.publish(
+            np.zeros((8, 8, 3), dtype=np.uint8),
+            frame_index=1,
+            captured_at_ns=1,
+            metadata={"nan": float("nan"), "positive_infinity": float("inf")},
+        )
+        item = reader.read()
+        assert item is not None
+        assert math.isnan(item.metadata["nan"])
+        assert math.isinf(item.metadata["positive_infinity"])
+        assert item.metadata["positive_infinity"] > 0
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_recording_ipc_v2_metadata_roundtrip_preserves_python_scalars() -> None:
+    metadata = {
+        "unicode": "សាលា",
+        "none": None,
+        "bool": True,
+        "int": 7,
+        "float": 0.1234567890123456,
+        "tuple": (1.0, 2.0),
+        "nan": float("nan"),
+        "positive_infinity": float("inf"),
+        "negative_infinity": float("-inf"),
+    }
+    decoded = _decode_metadata(VERSION, _encode_metadata(metadata))
+    assert decoded["unicode"] == metadata["unicode"]
+    assert decoded["none"] is None
+    assert decoded["bool"] is True
+    assert decoded["int"] == 7
+    assert decoded["float"] == metadata["float"]
+    assert decoded["tuple"] == [1.0, 2.0]
+    assert math.isnan(decoded["nan"])
+    assert decoded["positive_infinity"] == float("inf")
+    assert decoded["negative_infinity"] == float("-inf")
+
+
+def test_recording_ipc_reader_keeps_v1_json_metadata_compatibility() -> None:
+    metadata = {"label": "legacy", "nan": float("nan"), "points": [1.0, 2.0]}
+    payload = json.dumps(metadata, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    decoded = _decode_metadata(LEGACY_JSON_VERSION, payload)
+    assert decoded["label"] == "legacy"
+    assert math.isnan(decoded["nan"])
+    assert decoded["points"] == [1.0, 2.0]
+
+
+def test_recording_ipc_msgpack_payload_is_regular_messagepack() -> None:
+    payload = _encode_metadata({"tracks": [{"track_id": 7}]})
+    assert msgpack.unpackb(payload, raw=False) == {"tracks": [{"track_id": 7}]}

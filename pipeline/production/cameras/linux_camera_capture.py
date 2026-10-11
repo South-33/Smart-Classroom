@@ -16,7 +16,10 @@ logger = logging.getLogger(__name__)
 
 
 def frame_has_signal(frame: np.ndarray | None) -> bool:
-    return bool(frame is not None and frame.size and (frame.max() > 4 or frame.mean() > 1.0))
+    if frame is None or not frame.size:
+        return False
+    signal = frame[..., 0] if frame.ndim == 3 and frame.shape[2] == 2 else frame
+    return bool(signal.max() > 4 or signal.mean() > 1.0)
 
 
 def normalize_frame(frame: np.ndarray, camera_cfg: Any) -> np.ndarray:
@@ -166,11 +169,42 @@ def _open_gstreamer(camera_index: int, camera_cfg: Any) -> tuple[cv2.VideoCaptur
 def open_linux_camera(
     camera_index: int,
     camera_cfg: Any,
+    *,
+    native_yuyv: bool = False,
 ) -> tuple[cv2.VideoCapture, np.ndarray, dict[str, Any]] | None:
     """Open a configured Linux camera and return a validated first frame."""
     require_arducam_superspeed(camera_index)
     profile = camera_cfg.active_profile()
     apply_v4l2_controls(camera_index, camera_cfg)
+    if native_yuyv:
+        capture = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
+        if capture.isOpened():
+            capture.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+            capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
+            capture.set(cv2.CAP_PROP_BUFFERSIZE, 2)
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+            capture.set(cv2.CAP_PROP_FPS, 30.0)
+            apply_v4l2_controls(camera_index, camera_cfg)
+            frame = _probe(capture, attempts=4)
+            if frame is not None and frame.shape == (1080, 1920, 2) and frame.dtype == np.uint8:
+                info = _capture_info(
+                    backend="V4L2",
+                    profile_id=camera_cfg.profile_id,
+                    capture=capture,
+                    frame=frame,
+                    requested_fourcc="YUYV",
+                    requested_width=1920,
+                    requested_height=1080,
+                    requested_fps=30.0,
+                )
+                info["pixel_format"] = "YUYV/uint8/HWC2"
+                return capture, frame, info
+        capture.release()
+        logger.warning(
+            "Camera %s could not negotiate qualified raw 1920x1080 YUYV; using BGR capture",
+            camera_index,
+        )
     if profile.prefer_mjpeg and profile.gstreamer_mjpeg_decode:
         opened = _open_gstreamer(camera_index, camera_cfg)
         if opened is not None:

@@ -166,11 +166,11 @@ def test_adaface_input_converts_capture_bgr_to_cvlface_rgb() -> None:
     embedder._model_lock = threading.RLock()
     embedder._model_executor = None
 
-    capture_batch = torch.zeros((1, 3, 112, 112), dtype=torch.uint8)
-    capture_batch[:, 0] = 10
-    capture_batch[:, 1] = 20
-    capture_batch[:, 2] = 30
-    embedder._forward_model(capture_batch)
+    aligned_bgr = np.empty((112, 112, 3), dtype=np.uint8)
+    aligned_bgr[:, :, 0] = 10
+    aligned_bgr[:, :, 1] = 20
+    aligned_bgr[:, :, 2] = 30
+    embedder._forward_model(_prepare_adaface_input([aligned_bgr]))
 
     assert len(captured) == 1
     expected = torch.tensor(
@@ -180,8 +180,8 @@ def test_adaface_input_converts_capture_bgr_to_cvlface_rgb() -> None:
 
 
 def test_adaface_input_is_contiguous_after_channel_reorder() -> None:
-    capture_batch = torch.zeros((2, 3, 112, 112), dtype=torch.uint8)
-    prepared = _prepare_adaface_input(capture_batch)
+    crops = [np.zeros((112, 112, 3), dtype=np.uint8) for _ in range(2)]
+    prepared = _prepare_adaface_input(crops)
     assert prepared.is_contiguous()
 
 

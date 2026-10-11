@@ -1164,6 +1164,54 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
         publisher.close()
 
 
+def test_recording_publisher_materializes_raw_yuyv_only_after_request(tmp_path: Path) -> None:
+    publisher = RecordingPublisher(("A",), ipc_dir=tmp_path, max_width=6, max_height=4)
+    published: list[np.ndarray] = []
+
+    def publish(frame, *, frame_index, captured_at_ns, metadata):
+        published.append(frame.copy())
+
+    publisher.writers["A"].publish = publish  # type: ignore[method-assign]
+    raw = np.zeros((4, 6, 2), dtype=np.uint8)
+    raw[..., 0] = 96
+    raw[..., 1] = 128
+    expected = cv2.cvtColor(raw, cv2.COLOR_YUV2BGR_YUY2)
+    publisher.start()
+    try:
+        publisher.submit(
+            RecordingPublishItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=raw,
+                source_frame_size=(6, 4),
+                snapshots=(),
+            )
+        )
+        time.sleep(0.03)
+        assert published == []
+
+        request_recording_pair(tmp_path)
+        publisher.submit(
+            RecordingPublishItem(
+                slot_id="A",
+                frame_index=2,
+                captured_at=2.0,
+                frame=raw,
+                source_frame_size=(6, 4),
+                snapshots=(),
+            )
+        )
+        deadline = time.monotonic() + 1.0
+        while not published and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        assert len(published) == 1
+        np.testing.assert_array_equal(published[0], expected)
+    finally:
+        publisher.close()
+
+
 def test_recording_preserves_detector_rows_and_tracks_excluded_from_face_id(tmp_path: Path) -> None:
     from pipeline.production.recording.ipc import RecordingStreamReader
 

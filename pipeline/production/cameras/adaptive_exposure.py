@@ -11,7 +11,13 @@ from typing import Callable, Protocol, Sequence
 
 import numpy as np
 
+from pipeline.production.cameras.yuyv import is_yuyv_frame, sample_region_bgr
 from pipeline.production.config import AdaptiveExposureConfig, CameraProfile
+
+
+_LUMA_BLUE = np.float32(0.114)
+_LUMA_GREEN = np.float32(0.587)
+_LUMA_RED = np.float32(0.299)
 
 
 class ExposureTrack(Protocol):
@@ -1752,14 +1758,20 @@ def _region_sample_stats(
     crop = frame[y1:y2, x1:x2]
     if crop.size == 0:
         return None
-    stride_y = max(1, crop.shape[0] // 48)
-    stride_x = max(1, crop.shape[1] // 48)
-    sampled = crop[::stride_y, ::stride_x]
+    if is_yuyv_frame(frame):
+        sampled = sample_region_bgr(frame, bbox)
+    else:
+        stride_y = max(1, crop.shape[0] // 48)
+        stride_x = max(1, crop.shape[1] // 48)
+        sampled = crop[::stride_y, ::stride_x]
     if sampled.ndim == 2:
         luma = sampled.astype(np.float32)
     else:
-        pixels = sampled.astype(np.float32)
-        luma = (pixels[..., 0] * 0.114) + (pixels[..., 1] * 0.587) + (pixels[..., 2] * 0.299)
+        luma = (
+            sampled[..., 0] * _LUMA_BLUE
+            + sampled[..., 1] * _LUMA_GREEN
+            + sampled[..., 2] * _LUMA_RED
+        )
 
     if gaussian_weighted and luma.size >= 4:
         weights = _gaussian_sample_weights(luma.shape[0], luma.shape[1], gaussian_sigma)
@@ -1832,15 +1844,18 @@ def _inside_room_sample_stats(
         return None
     stride_y = max(1, crop.shape[0] // 48)
     stride_x = max(1, crop.shape[1] // 48)
-    sampled = crop[::stride_y, ::stride_x]
+    sampled = (
+        sample_region_bgr(frame, (x1, y1, x2, y2))
+        if is_yuyv_frame(frame)
+        else crop[::stride_y, ::stride_x]
+    )
     if sampled.ndim == 2:
         luma = sampled.astype(np.float32)
     else:
-        pixels = sampled.astype(np.float32)
         luma = (
-            (pixels[..., 0] * 0.114)
-            + (pixels[..., 1] * 0.587)
-            + (pixels[..., 2] * 0.299)
+            sampled[..., 0] * _LUMA_BLUE
+            + sampled[..., 1] * _LUMA_GREEN
+            + sampled[..., 2] * _LUMA_RED
         )
 
     # A person walking close to Camera A can cover most of the fixed lower-room
@@ -1902,15 +1917,18 @@ def _scene_sample_stats(
         return None
     stride_y = max(1, crop.shape[0] // 48)
     stride_x = max(1, crop.shape[1] // 48)
-    sampled = crop[::stride_y, ::stride_x]
+    sampled = (
+        sample_region_bgr(frame, (x1, y1, x2, y2))
+        if is_yuyv_frame(frame)
+        else crop[::stride_y, ::stride_x]
+    )
     if sampled.ndim == 2:
         luma = sampled.astype(np.float32)
     else:
-        pixels = sampled.astype(np.float32)
         luma = (
-            (pixels[..., 0] * 0.114)
-            + (pixels[..., 1] * 0.587)
-            + (pixels[..., 2] * 0.299)
+            sampled[..., 0] * _LUMA_BLUE
+            + sampled[..., 1] * _LUMA_GREEN
+            + sampled[..., 2] * _LUMA_RED
         )
 
     keep = np.ones(luma.shape, dtype=bool)
@@ -1987,7 +2005,23 @@ def _linear_quantile(values: Sequence[float], quantile: float) -> float:
         # Match the existing float32 conversion but avoid the full NumPy
         # quantile machinery for the common one-region/one-face observation.
         return float(np.float32(values[0]))
-    return float(np.quantile(np.asarray(values, dtype=np.float32), q))
+    ordered = np.sort(np.asarray(values, dtype=np.float32))
+    position = (len(ordered) - 1) * q
+    lower_index = math.floor(position)
+    upper_index = math.ceil(position)
+    lower = ordered[lower_index]
+    if lower_index == upper_index:
+        return float(lower)
+    upper = ordered[upper_index]
+    fraction = position - lower_index
+    # Match NumPy's float32 linear-quantile interpolation exactly, including
+    # its two-sided lerp that avoids avoidable precision loss near the upper
+    # endpoint. The subject list is tiny (<= current tracked faces), so sorting
+    # it directly avoids the much larger generic np.quantile dispatch path.
+    difference = np.subtract(upper, lower)
+    if fraction >= 0.5:
+        return float(np.subtract(upper, difference * (1.0 - fraction)))
+    return float(np.add(lower, difference * fraction))
 
 
 def _scene_region(frame_shape: tuple[int, ...]) -> tuple[int, int, int, int]:

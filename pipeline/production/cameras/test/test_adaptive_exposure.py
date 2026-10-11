@@ -10,6 +10,35 @@ from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureContro
 from pipeline.production.config import AdaptiveExposureConfig, CameraProfile
 
 
+def test_linear_quantile_matches_numpy_float32_reference() -> None:
+    rng = np.random.default_rng(20261012)
+    for count in (2, 3, 6, 20, 31):
+        for quantile in (0.0, 0.13, 0.35, 0.5, 0.75, 0.91, 1.0):
+            values = rng.normal(size=count).tolist()
+            expected = float(
+                np.quantile(np.asarray(values, dtype=np.float32), quantile)
+            )
+            assert metering._linear_quantile(values, quantile) == expected
+
+
+def test_direct_color_luma_matches_previous_float32_expression() -> None:
+    rng = np.random.default_rng(20261012)
+    for shape in ((48, 48, 3), (51, 85, 3), (64, 100, 3)):
+        sampled = rng.integers(0, 256, shape, dtype=np.uint8)
+        pixels = sampled.astype(np.float32)
+        expected = (
+            pixels[..., 0] * 0.114
+            + pixels[..., 1] * 0.587
+            + pixels[..., 2] * 0.299
+        )
+        actual = (
+            sampled[..., 0] * metering._LUMA_BLUE
+            + sampled[..., 1] * metering._LUMA_GREEN
+            + sampled[..., 2] * metering._LUMA_RED
+        )
+        assert np.array_equal(actual, expected)
+
+
 def test_dense_metering_pixels_match_original_numpy_grid_indices(monkeypatch) -> None:
     """Test the complete room/background sample, not only index formulas."""
     rng = np.random.default_rng(2410)

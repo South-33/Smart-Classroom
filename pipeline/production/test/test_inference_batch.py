@@ -151,8 +151,8 @@ def test_model_batch_contract_records_adapter_and_exact_input_shape() -> None:
     )
     assert manifest["pixel_format"] == "BGR/uint8/HWC"
     assert manifest["frame_specs"] == [
-        {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True},
-        {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True},
+        {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True, "pixel_format": "BGR/uint8/HWC"},
+        {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True, "pixel_format": "BGR/uint8/HWC"},
     ]
     assert isinstance(manifest["input_digest"], str)
 
@@ -191,3 +191,24 @@ def test_live_batch_metadata_is_hashed_only_when_status_finalizes_it() -> None:
     assert manifest["frame_indices"] == [12]
     assert isinstance(manifest["input_digest"], str)
     assert "input_digest" not in metadata
+
+
+def test_live_batch_metadata_reports_mixed_bgr_and_yuyv_sources() -> None:
+    metadata = capture_model_batch_input_metadata(
+        frames=[
+            np.zeros((4, 6, 3), dtype=np.uint8),
+            np.zeros((4, 6, 2), dtype=np.uint8),
+        ],
+        stream_indices=(0, 1),
+        stream_order=("A", "B"),
+        frame_indices=(1, 2),
+        timestamps_ms=(10.0, 10.0),
+        frame_rates=(30.0, 30.0),
+    )
+
+    assert metadata["pixel_format"] == "mixed"
+    assert [spec["pixel_format"] for spec in metadata["frame_specs"]] == [
+        "BGR/uint8/HWC",
+        "YUYV/uint8/HWC2",
+    ]
+    assert not any(isinstance(value, np.ndarray) for value in metadata.values())

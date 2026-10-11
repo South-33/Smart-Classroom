@@ -42,8 +42,9 @@ def decode_end2end_pose_rows(
 
     if rows.ndim != 2 or rows.shape[-1] < 7 or (rows.shape[-1] - 6) % 3 != 0:
         raise ValueError(f"unsupported end-to-end pose row shape: {rows.shape}")
-    confident = rows[rows[:, 4] > float(confidence)]
-    confident = confident[confident[:, 5] == 0.0]
+    confident = rows[
+        (rows[:, 4] > float(confidence)) & (rows[:, 5] == 0.0)
+    ]
     if confident.shape[0] > max_detections:
         order = np.argsort(-confident[:, 4], kind="stable")[:max_detections]
         confident = confident[order]
