@@ -1,0 +1,72 @@
+{
+  "date": "2026-10-11",
+  "decision": "Reject two OpenCV workers under the current pipeline; restore the installed six-worker choice.",
+  "reference": "jetson/benchmark/output/opencv-current-reference-20261011",
+  "candidate": "jetson/benchmark/output/opencv-two-workers-screen-20261011",
+  "method": "20-second warmup and 15-second quiet/normal/busy/overload phases; normal sampled tracing without GPU events. Candidate adds only cv2.setNumThreads(2) in ProductionEngine construction.",
+  "phases": {
+    "normal": {
+      "reference": {
+        "fps_per_camera": 30.027679324227275,
+        "recorded_pairs_fps": 2,
+        "pad_items": 116,
+        "face_id_items": 69
+      },
+      "candidate": {
+        "fps_per_camera": 30.06803697686004,
+        "recorded_pairs_fps": 2,
+        "pad_items": 51,
+        "face_id_items": 46
+      }
+    },
+    "busy": {
+      "reference": {
+        "fps_per_camera": 25.763483556538006,
+        "recorded_pairs_fps": 13.6,
+        "pad_items": 28,
+        "face_id_items": 39
+      },
+      "candidate": {
+        "fps_per_camera": 25.53039597463079,
+        "recorded_pairs_fps": 13.933333333333334,
+        "pad_items": 28,
+        "face_id_items": 39
+      }
+    },
+    "overload": {
+      "reference": {
+        "fps_per_camera": 16.52601427461336,
+        "recorded_pairs_fps": 12.2,
+        "pad_items": 27,
+        "face_id_items": 38
+      },
+      "candidate": {
+        "fps_per_camera": 16.173254567774524,
+        "recorded_pairs_fps": 12.133333333333333,
+        "pad_items": 27,
+        "face_id_items": 37
+      }
+    }
+  },
+  "changed_source": [
+    {
+      "path": "pipeline/production/engine.py",
+      "reference_sha256": "c305e735c694cb9f5d590a037465c39ed22e92036f28e383b9b2ee39eb36abcd",
+      "candidate_sha256": "7f61dca56ed436e83c2396b2740cc14507a5955a778a493ae510c8dadf671d75"
+    }
+  ],
+  "exact_pixel_cases": 27,
+  "opencv": "4.8.0",
+  "gpu_hz": 816000000,
+  "oc3_before_after": [
+    163,
+    163
+  ],
+  "collected_sha256_verified_files_each": 35,
+  "services_restored_each": true,
+  "limits": [
+    "Both short screens retain source loss and incomplete workload coverage; neither establishes full capacity.",
+    "Timed recognition work varies. Busy/overload PAD completion matched and identity completion differed by one; normal-face work differed materially. No isolated-normal throughput improvement is claimed.",
+    "The older one-worker trial was revisited after architecture changes and measured host-time gaps. This two-worker test also had no gain. Do not repeat worker-count tuning without new evidence."
+  ]
+}

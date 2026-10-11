@@ -172,11 +172,14 @@ with exact batch-1/2/4 outputs and about 0.01 ms isolated savings. These small
 simplifications add no scheduling or quality change and prove no loaded FPS gain.
 The short GPU diagnostic now separates detector CUDA intervals from wall time;
 overload showed about 13.1 ms outside the measured GPU intervals per sampled
-call. Its receipt records diagnostic overhead and incomplete coverage. Next,
-screen OpenCV worker contention under the current native-tracker/recording-worker
-architecture. The older one-worker rejection remains valid for its old workload;
-retain a new setting only if matched hard-scene results justify it. GPU timing
+call. Its receipt records diagnostic overhead and incomplete coverage. A matched
+two-worker OpenCV screen then failed to improve busy/overload rates (25.76/16.53
+to 25.53/16.17 FPS per camera); the original engine was restored. The 27 exact
+pixel cases passed, but there was no reason to keep the setting. GPU timing
 requests are now part of saved measurement metadata and comparison scope.
+Next, locate the remaining host waits before changing GPU scheduling. Distinguish
+interpreter contention, runnable CPU delay and driver waits; stage wall time alone
+does not identify them. Keep any heavier profiling explicitly diagnostic.
 
 - Passage accuracy and truth review belong to model development. Its owner holds
   the misses, false events and rejected count-cap trial. Check visual truth before

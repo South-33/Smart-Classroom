@@ -365,6 +365,9 @@ distinguish extra CUDA events from normal capacity tracing. The short
 detector wall time about 21.5 ms against 6.5 ms GPU execution and 1.9 ms input
 wait on the same sampled calls. The remainder includes CPU work and host waits;
 it does not identify their cause or prove a throughput improvement.
+The [current two-worker OpenCV screen](receipts/opencv-current-workers-20261011.json)
+preserved pixels but did not improve busy/overload FPS. The original six-worker
+setting remains. Do not repeat this tuning without new evidence.
 
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and
