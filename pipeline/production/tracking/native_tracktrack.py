@@ -16,8 +16,7 @@ import numpy as np
 
 _ABI_VERSION = 1
 _SOURCE = Path(__file__).with_suffix(".cpp")
-_ROOT = Path(__file__).resolve().parents[3]
-_OUTPUT_DIR = _ROOT / "output" / "native-tracktrack"
+_OUTPUT_DIR = Path(__file__).resolve().parent / "output" / "native-tracktrack"
 _DLL_CACHE: dict[Path, ctypes.CDLL] = {}
 
 

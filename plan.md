@@ -1,40 +1,36 @@
 # Repo overhaul plan
 
-Updated 2026-10-09. This is the only plan. The repeat review uses the first plan
-at `2905631b` as its scope reference. The repeat cleanup review is complete.
-It fixed misleading Pose timing and timestamp rounding, removed obsolete Pose
-controls and a research-state deployment gate, and shared recording timing and
-review rules. Repeated tests were combined and historical recognition evidence
-was moved into its owner's output without data loss. Full verification passed;
-deployed bytes matched all 550 files and all five services were active.
-Passage model accuracy, field coverage and the large performance pass are later
-work. Quantitative named-identity accuracy is a separate biometric/model-
-validation study, not a current implementation blocker. They must not become
-repo-cleanup gates.
-**Loaded 30 FPS per camera remains a target, not a condition for closing this
-pass.** Do not claim that capacity or real-result accuracy is proved.
+Updated 2026-10-11. This is the only plan. The first plan at `2905631b`
+is the scope reference. Repository cleanup is complete; later optimization
+removed more repeated work across capture, inference, tracking, recording and
+streaming. Owner documents and receipts hold the measured decisions.
 
-Benchmark usefulness checkpoint closed: code, measurement and deployment checks
-passed. Reports use completed-frame counter intervals, label sampled timings,
-and show phase demand and completed work. Cached synthetic geometry removed
-avoidable harness work.
-One matched full pair measured normal/busy/overload at 26.60/17.46/9.75 before
-and 26.72/17.75/10.25 FPS per camera after. Both completed coverage and restored
-services, with no recording drops or OC3 increase. This is a harness improvement,
-not a production speed gain; total harness cost and loaded 30 FPS remain unproved.
-See `jetson/receipts/benchmark-usefulness-20261009.json`.
+Current review: check the changes through `4e6c703d`, fix demonstrated failures
+and remove rejected experiment paths. Found model-install rollback loss after
+an early rename failure, incomplete service restoration after partial masking,
+shared-tensor pose item undercounting and silently incomplete source traversal.
+Fixes preserve production settings, pixels, inference and queue policy.
+Relevant checks and final deployment are in progress.
 
-The final full source-manifest sync recorded 551 deployed files from `1e75c7b1`.
-Jetson alignment verified 551/551 exact bytes; health passed with all five
-intended services active and zero reported restarts. Full `dev.ps1 verify` and
-all 40 benchmark tests passed before deployment. Camera exposure calibration is
-now closed with retained real-frame evidence for both cameras. The inside camera
-can still report degraded useful-room brightness because the current room is
-physically dark at the selected motion-safe endpoint; that physical-light limit
-is accepted and out of scope. The current live 30 FPS does not prove loaded
-capacity.
-No benchmark follow-up is needed for repository-cleanup closure. Do not restart
-model tuning or settled marginal trials.
+Production uses the native motion-only TrackTrack core, shared detector/pose
+input, admission-driven face pixels and a separate Passage process on Jetson.
+Direct Camera A JPEG-to-BGR decode and one-chunk preview delivery are retained.
+Fixed-size native preparation, native batched face geometry, native exposure
+metering and aggressive GPU overlap trials are rejected. Do not restore their
+hooks or tests. Git owns rejected code; recordings and labels remain durable.
+
+Current device selection is GPU 816 / CPU 1728 / memory 3199 MHz, with OC3
+fallback and bounded recovery. Recent short busy/overload runs reached roughly
+25–26 / 18–19 FPS per camera. Those runs still show source-frame misses and
+scheduler replacements. **30 FPS is a goal, not a deployment or cleanup gate.**
+Do not hide loss, skip required work, reduce quality or claim that light-scene
+30 FPS proves dense-load capacity. The current clock and appliance receipts
+own exact workloads, run names and qualification limits.
+
+Compute benchmarking measures controlled demand and completed work. Video
+replay measures actual results on fixed real recordings. Neither substitutes
+for the other. Named-identity accuracy, Passage model development and broader
+field coverage remain separate work; they are not repo-cleanup gates.
 
 ## Scope of this pass
 
@@ -56,7 +52,7 @@ continuation must not restart Passage model tuning or field collection.
 Later benchmark work should isolate workload and harness costs before treating
 lower controlled FPS as a live regression; the total harness cost is not proved.
 Completed decisions live with their owners. Do not restart rejected marginal
-trials without new evidence. Preserve `SmartCampus2-committed-restore`.
+trials without new evidence. Only the canonical worktree remains; do not recreate retired experiment trees.
 
 ## Worker needs; simple provision
 
@@ -110,7 +106,7 @@ before releasing duplicate synthetic media. Preserve real footage.
 
 ## Decisions to preserve
 
-- Clocks: **GPU 918 / CPU 1574.4 / memory 3199 MHz**. Online Super firmware
+- Clocks: **GPU 816 / CPU 1728 / memory 3199 MHz**. Online Super firmware
   recovery succeeded on L4T 36.5.2. Keep verified recovery backups, OC3 fallback
   and gradual recovery. Do not raise electrical limits.
 - Each processed pair runs detection, TrackTrack and same-frame pose. Face
@@ -120,9 +116,10 @@ before releasing duplicate synthetic media. Preserve real footage.
 - Accept optimizations only for a useful measured improvement. Do not skip
   required frames or stages, or add gates for marginal speed. Retain decisions
   and reusable comparisons with the owner; remove rejected trial code.
-- Fair face admission, deferred model batching and exact dense NMS are accepted.
-  Latest accepted full normal/busy/overload rates: **27.14 / 18.74 / 10.51 FPS
-  per camera**. Coverage passed; 30 FPS did not. Receipts hold exact comparisons.
+- Fair face admission, deferred model batching and exact native TrackTrack are
+  accepted. Historical and current rates use different workloads, clock profiles
+  and reporting methods. Compare matched runs from the appliance receipts;
+  do not treat an old rolling-rate report as the current counter-FPS baseline.
 - Preview: 640x360, 30 FPS, JPEG 72. Recording: 2 FPS background, 15 FPS events,
   5 FPS degraded. Enrollment retry: 2 seconds. Keep the 24 GiB free-space floor
   and 3 GiB working allowance.

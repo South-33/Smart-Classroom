@@ -387,9 +387,15 @@ class BatchedPersonTracker:
         input_dtype = torch.float16 if fp16 else torch.float32
         key = (batch_size, height, width, str(device), input_dtype)
         if getattr(self, "_prepared_input_key", None) != key:
-            self._prepared_cuda_uint8 = None
-            self._prepared_cuda_rgb = None
-            self._prepared_rgb_index = None
+            self._prepared_cuda_uint8 = torch.empty(
+                (batch_size, height, width, 3), dtype=torch.uint8, device=device,
+            )
+            self._prepared_cuda_rgb = torch.empty(
+                (batch_size, 3, height, width), dtype=torch.uint8, device=device,
+            )
+            self._prepared_rgb_index = torch.tensor(
+                [2, 1, 0], dtype=torch.long, device=device,
+            )
             graph_input = None
             graphs = getattr(self, "_cuda_graphs", None)
             if graphs is not None:
@@ -411,24 +417,6 @@ class BatchedPersonTracker:
         cuda_input = self._prepared_cuda_input
         assert cuda_input is not None
 
-        if self._prepared_cuda_uint8 is None:
-            self._prepared_cuda_uint8 = torch.empty(
-                (batch_size, height, width, 3),
-                dtype=torch.uint8,
-                device=device,
-            )
-        if self._prepared_cuda_rgb is None:
-            self._prepared_cuda_rgb = torch.empty(
-                (batch_size, 3, height, width),
-                dtype=torch.uint8,
-                device=device,
-            )
-        if self._prepared_rgb_index is None:
-            self._prepared_rgb_index = torch.tensor(
-                [2, 1, 0],
-                dtype=torch.long,
-                device=device,
-            )
         cuda_uint8 = self._prepared_cuda_uint8
         cuda_rgb = self._prepared_cuda_rgb
         rgb_index = self._prepared_rgb_index

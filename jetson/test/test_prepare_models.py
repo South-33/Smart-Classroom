@@ -169,8 +169,9 @@ def test_monitored_build_terminates_on_oc3_increase(
     assert popen_kwargs["start_new_session"] is True
 
 
+@pytest.mark.parametrize("failure_step", [1, 2, 3, 4, 5])
 def test_candidate_promotion_rolls_back_both_files_on_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure_step: int,
 ) -> None:
     output = tmp_path / "model.engine"
     output_manifest = output.with_suffix(".engine.json")
@@ -181,25 +182,29 @@ def test_candidate_promotion_rolls_back_both_files_on_failure(
     candidate.write_bytes(b"new-engine")
     candidate_manifest.write_bytes(b"new-manifest")
     real_replace = prepare_models.os.replace
-    failed = False
+    calls = 0
 
     def replace(source, destination):
-        nonlocal failed
-        if (
-            not failed
-            and Path(source) == candidate_manifest
-            and Path(destination) == output_manifest
-        ):
-            failed = True
-            raise OSError("simulated manifest promotion failure")
+        nonlocal calls
+        calls += 1
+        if calls == failure_step or (failure_step == 5 and calls == 4):
+            raise OSError("simulated promotion failure")
         real_replace(source, destination)
 
     monkeypatch.setattr(prepare_models.os, "replace", replace)
 
     with pytest.raises(OSError, match="promotion failure"):
         prepare_models.promote_candidate(candidate, output)
-    assert output.read_bytes() == b"old-engine"
-    assert output_manifest.read_bytes() == b"old-manifest"
+    if failure_step == 5:
+        # A second failure during rollback must retain both recovery copies.
+        assert output.with_name(output.name + ".previous").read_bytes() == b"old-engine"
+        assert output_manifest.with_name(output_manifest.name + ".previous").read_bytes() == b"old-manifest"
+        candidate.write_bytes(b"next-engine")
+        with pytest.raises(RuntimeError, match="Recover the previous model backup"):
+            prepare_models.promote_candidate(candidate, output)
+    else:
+        assert output.read_bytes() == b"old-engine"
+        assert output_manifest.read_bytes() == b"old-manifest"
 
 
 def test_seed_candidate_does_not_alias_selected_engine(tmp_path: Path) -> None:

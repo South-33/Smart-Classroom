@@ -707,18 +707,6 @@ class PoseKeypointFaceEmbedder:
     ) -> PoseFaceOpportunity | None:
         return copy_pose_face_opportunity(frame, geometry)
 
-    def harvest_for_track(
-        self,
-        frame: np.ndarray,
-        track: PersonTrack,
-    ) -> tuple[PoseFaceOpportunity | None, str | None]:
-        """Compatibility path for callers that still need eager pixels."""
-        geometry, rejection = self.geometry_for_track(track, frame.shape)
-        if geometry is None:
-            return None, rejection
-        opportunity = self.copy_opportunity(frame, geometry)
-        return (opportunity, None) if opportunity is not None else (None, "Pose face crop unavailable")
-
     def materialize_opportunity(self, opportunity: PoseFaceOpportunity) -> _FaceDetection:
         return materialize_pose_face(opportunity, self.face_config)
 

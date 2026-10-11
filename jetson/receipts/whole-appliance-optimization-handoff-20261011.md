@@ -50,7 +50,7 @@ The retained work does **not** intentionally skip frames, lower camera/preview/r
 - Hardware recording encoders on the current image: the tested V4L2/OMX/NVIDIA encoder paths were not available/usable.
 - AdaFace adaptive scheduler estimator, pinned detector output/input staging, mapped-host camera input, detector prefetch streams, asynchronous PAD/AdaFace concurrency, early detector/pose overlap variants, larger queues, and naive GPU overlap: no repeatable whole-appliance gain or worse contention/coverage.
 - Replacing the person detector with pose boxes: replay did not preserve detector-owned person coverage in dense scenes.
-- 918 MHz GPU profile: produced OC3 over-current events. The qualified 816 MHz GPU / 1574.4 MHz CPU profile remains selected.
+- 918 MHz GPU profile: produced OC3 over-current events. The qualified 816 MHz GPU / 1728 MHz CPU profile remains selected; see the current clock-sweep receipt.
 
 ## Current measured state
 

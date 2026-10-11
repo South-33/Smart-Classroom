@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import pytest
 
 import pipeline.production.runtime_provenance as runtime_provenance
 from pipeline.production.runtime_provenance import (
@@ -44,9 +45,11 @@ def test_source_manifest_excludes_trials_and_tracks_runtime_changes(tmp_path: Pa
     assert fifth["digest_sha256"] != fourth["digest_sha256"]
 
 
+@pytest.mark.parametrize("unreadable", [False, True])
 def test_source_manifest_prunes_runtime_data_before_descending(
     tmp_path: Path,
     monkeypatch,
+    unreadable: bool,
 ) -> None:
     package = tmp_path / "pipeline" / "production"
     package.mkdir(parents=True)
@@ -66,11 +69,14 @@ def test_source_manifest_prunes_runtime_data_before_descending(
         # recorder retention inside the excluded runtime tree.
         assert dirnames == ["live"]
         yield str(live), [], ["runtime.py"]
+        if unreadable:
+            onerror(PermissionError(13, "unreadable runtime folder", str(live)))
 
     monkeypatch.setattr(runtime_provenance.os, "walk", fake_walk)
     manifest = build_source_manifest(source_root=package, repo_root=tmp_path)
 
-    assert manifest["complete"] is True
+    assert manifest["complete"] is not unreadable
+    assert manifest["missing"] == (["pipeline/production/live"] if unreadable else [])
     assert [entry["path"] for entry in manifest["files"]] == [
         "pipeline/production/live/runtime.py"
     ]

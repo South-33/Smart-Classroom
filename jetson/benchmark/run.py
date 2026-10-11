@@ -358,12 +358,14 @@ class PilotServices:
             # benchmark owns the physical cameras. Runtime masks disappear on
             # reboot and are explicitly removed by normal or interrupted-run
             # recovery before the original service state is restored.
+            # Save recovery intent before systemctl, which can mask only some
+            # units before failing or being interrupted.
+            self.state["runtime_masked_units"] = list(UNITS[:3])
+            self.save()
             subprocess.run(
                 ["systemctl", "--user", "mask", "--runtime", *UNITS[:3]],
                 check=True,
             )
-            self.state["runtime_masked_units"] = list(UNITS[:3])
-            self.save()
             if any(subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
                    for unit in UNITS[:3]):
                 raise RuntimeError("A pilot writer is still active; cameras cannot be shared with the benchmark")
@@ -592,6 +594,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             graphs.last_gpu_input_wait_ms = None
             graphs.measure_gpu_execution = gpu_sampled
         scoped_inputs = stage in {"detector", "pose"}
+        count = len(args[0]) if args and isinstance(args[0], (list, tuple)) else 1
         previous = getattr(scene.model_inputs, "frames", None)
         previous_enrollment_tail = getattr(
             scene.model_inputs, "enrollment_tail", 0
@@ -599,11 +602,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         if scoped_inputs:
             scoped_frames = args[0] if args else None
             enrollment_tail = 0
-            if stage == "detector" and method == "predict_camera_frames":
-                target_shape = tuple(int(value) for value in args[1])
-                proxy = SimpleNamespace(shape=(*target_shape, 3))
-                scoped_frames = [proxy] * len(args[0])
-            elif stage == "pose" and scoped_frames is None:
+            if stage == "pose" and scoped_frames is None:
                 model_input = kwargs.get("model_input")
                 batch_size = int(getattr(model_input, "shape", [0])[0])
                 width, height = owner.input_size
@@ -619,6 +618,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 )
             scene.model_inputs.frames = scoped_frames
             scene.model_inputs.enrollment_tail = enrollment_tail
+            count = len(scoped_frames)
         try:
             output = original(*args, **kwargs)
         finally:
@@ -629,7 +629,6 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 scene.model_inputs.enrollment_tail = previous_enrollment_tail
                 if stage == "pose":
                     scene.model_inputs.pending_enrollment_tail = 0
-        count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
         trace.add(stage, count)
         event = None if start is None else {
             "stage": stage, "phase": scene.phase()["name"],
@@ -646,16 +645,9 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         if event is not None and stage == "face_crop":
             # A face-acquisition call is only an attempt. Count usable source
             # geometry separately from PAD and face-ID model items that ran.
-            if isinstance(output, list):
-                event["usable_crop"] = sum(
-                    1
-                    for item in output
-                    if isinstance(item, tuple) and item and item[0] is not None
-                )
-            else:
-                event["usable_crop"] = int(
-                    isinstance(output, tuple) and output and output[0] is not None
-                )
+            event["usable_crop"] = int(
+                isinstance(output, tuple) and output and output[0] is not None
+            )
         if event is not None and stage == "enrollment_capacity":
             scheduler = owner.scheduler
             elapsed = time.monotonic()-scheduler._last_dispatch_at if scheduler._last_dispatch_at is not None else 0
@@ -687,10 +679,7 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     from pipeline.production import tensorrt_graph
     from pipeline.production.recognition.anti_spoof import AntiSpoofResult
     wrap(trace, scene, tensorrt_graph, "copy_to_reusable_cpu", "model_output_copy", scene.model_rows)
-    if bool(getattr(engine.tracker.base, "direct_camera_input_enabled", False)):
-        wrap(trace, scene, engine.tracker.base, "predict_camera_frames", "detector")
-    else:
-        wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
+    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
     wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")
     original_prepare_mixed_input = engine.tracker.pose.prepare_mixed_input
 
@@ -719,14 +708,7 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         # ``face_crop`` is the historical acquisition-attempt trace name. The
         # live pose path now separates geometry from pixel materialization, so
         # trace the geometry decision that owns eligibility and queue admission.
-        face_attempt_method = (
-            "geometries_for_tracks"
-            if hasattr(stream.recognition_face_embedder, "geometries_for_tracks")
-            else "geometry_for_track"
-            if hasattr(stream.recognition_face_embedder, "geometry_for_track")
-            else "harvest_for_track"
-        )
-        wrap(trace, scene, stream.recognition_face_embedder, face_attempt_method, "face_crop")
+        wrap(trace, scene, stream.recognition_face_embedder, "geometry_for_track", "face_crop")
         # Synthetic lighting must not drive real shutter/gain changes. Keep
         # production metering and decisions; simulate only device readback.
         capture = stream.capture

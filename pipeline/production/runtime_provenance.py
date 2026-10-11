@@ -70,6 +70,7 @@ def build_source_manifest(
 ) -> dict[str, object]:
     root = source_root.expanduser().resolve()
     candidates: dict[str, Path] = {}
+    unreadable: list[str] = []
     if root.is_dir():
         # Prune volatile runtime trees before descending into them. Recorder
         # retention can delete recording/data directories while provenance is
@@ -78,7 +79,9 @@ def build_source_manifest(
         for directory, dirnames, filenames in os.walk(
             root,
             topdown=True,
-            onerror=lambda _error: None,
+            onerror=lambda error: unreadable.append(
+                _display_path(Path(error.filename or root), repo_root=repo_root)
+            ),
         ):
             dirnames[:] = [
                 name for name in dirnames if name not in EXCLUDED_SOURCE_DIRS
@@ -105,7 +108,7 @@ def build_source_manifest(
             }
         )
 
-    missing = [str(entry["path"]) for entry in files if entry["status"] != "ok"]
+    missing = unreadable + [str(entry["path"]) for entry in files if entry["status"] != "ok"]
     digest_payload = [
         {
             "path": entry["path"],

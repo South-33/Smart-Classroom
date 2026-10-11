@@ -124,8 +124,8 @@ def promote_candidate(candidate: Path, output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     backup = output.with_name(output.name + ".previous")
     backup_manifest = output_manifest.with_name(output_manifest.name + ".previous")
-    backup.unlink(missing_ok=True)
-    backup_manifest.unlink(missing_ok=True)
+    if backup.exists() or backup_manifest.exists():
+        raise RuntimeError(f"Recover the previous model backup before rebuilding: {backup}")
     had_output = output.is_file()
     had_manifest = output_manifest.is_file()
     try:
@@ -136,14 +136,19 @@ def promote_candidate(candidate: Path, output: Path) -> None:
         os.replace(candidate, output)
         os.replace(candidate_manifest, output_manifest)
     except BaseException:
-        output.unlink(missing_ok=True)
-        output_manifest.unlink(missing_ok=True)
-        if had_output and backup.is_file():
+        # A failed backup rename leaves the original in place. Restore only
+        # files actually moved; never delete an untouched selected artifact.
+        if backup.is_file():
             os.replace(backup, output)
-        if had_manifest and backup_manifest.is_file():
+        elif not had_output:
+            output.unlink(missing_ok=True)
+        if backup_manifest.is_file():
             os.replace(backup_manifest, output_manifest)
+        elif not had_manifest:
+            output_manifest.unlink(missing_ok=True)
         raise
-    finally:
+    else:
+        # If rollback itself fails, retain its backups for recovery.
         backup.unlink(missing_ok=True)
         backup_manifest.unlink(missing_ok=True)
 

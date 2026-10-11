@@ -16,6 +16,10 @@ Use `deploy` for a normal update. It syncs the payload, builds selected device e
 
 Model preparation reads only the selected sources in the current detection, pose and recognition owner folders. The old one-time source migration is retired after confirming that all four selected files exist on the Jetson and none remains at its old path. A missing source must stop preparation before any build starts. Device-local and alternative model inputs remain protected data; generated TensorRT engines can be rebuilt.
 
+Failed model promotion restores only files actually moved. If restoration fails,
+the `.previous` engine or manifest is retained; recover that backup before another
+build. Preparation must never delete an untouched selected artifact.
+
 For a narrow change, use the owner-specific path instead of a full deploy:
 
 ```powershell
@@ -252,7 +256,7 @@ python jetson/hardware/camera_diagnostics.py --config pipeline/production/config
 
 Production model paths come from the selected config. Compatible names and thresholds can change there. Device TensorRT artifacts are build products, rebuilt when their manifests are stale.
 
-Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. Earlier 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`; it does not describe the selected 918 MHz profile.
+Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. Earlier 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`; it does not describe the selected 816 MHz profile.
 
 After detector inference completes, same-frame pose GPU work overlaps TrackTrack CPU association and joins before recognition or publication. This keeps one-frame freshness while using independent CPU/GPU resources; `batch_model_overlap_ms` explains why tracker and pose stage walls no longer add directly to model wall time.
 
@@ -293,8 +297,9 @@ Reports now show each camera's usable and disabled status samples; observed
 disabled inference prevents a complete-work claim. Older runs without these
 fields report unknown. One-second samples do not prove every individual frame.
 Normal demand is four people and two eligible faces **per camera**, not per room.
-Confirmed live identities stop new face work; random synthetic faces usually
-remain unknown. These are different workloads even with similar visible counts.
+Confirmed live identities request only sparse rechecks; random synthetic faces
+usually remain unknown. These are different workloads even with similar visible
+counts.
 
 Capacity FPS now uses completed-frame counter changes between published status
 snapshots inside each phase. Reports retain the frame count, observed seconds
@@ -310,6 +315,10 @@ retry interval. Model items can include enrollment and pending work from a prior
 phase. The scenario preserves production queues at transitions; it does not reset
 them to make each scene an isolated model test. Inspect the saved recognition and
 client results before treating a throughput gain as more completed useful work.
+
+The October 11 review corrected pose item counts for shared input tensors.
+Earlier runs could count a multi-image pose batch as one image. Keep those runs
+unchanged, but do not use their pose item totals as complete workload evidence.
 
 Standard capacity runs sample stage intervals; counts remain complete and
 model stages stay fully traced. Detailed tracing is diagnostic. A matched short

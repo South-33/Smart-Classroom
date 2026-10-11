@@ -5,7 +5,6 @@ from pathlib import Path
 import threading
 from types import SimpleNamespace
 
-import cv2
 import numpy as np
 import pytest
 import torch

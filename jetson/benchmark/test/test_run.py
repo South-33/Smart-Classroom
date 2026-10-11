@@ -80,35 +80,11 @@ def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
     assert "gpu_execution_ms" not in events[0]
 
 
-def test_direct_detector_wrapper_scopes_prepared_geometry():
-    trace = SimpleNamespace(
-        should_measure=lambda _stage: False,
-        add=lambda *_args, **_kwargs: None,
-        put=lambda *_args, **_kwargs: None,
-    )
-    scene = SimpleNamespace(
-        model_inputs=SimpleNamespace(frames=None, enrollment_tail=0),
-        phase=lambda: {"name": "busy"},
-    )
-    source = np.zeros((1080, 1920, 3), dtype=np.uint8)
-
-    def predict_camera_frames(frames, input_shape, **_kwargs):
-        assert frames == [source]
-        assert input_shape == (384, 640)
-        assert scene.model_inputs.frames[0].shape == (384, 640, 3)
-        return ["ok"]
-
-    owner = SimpleNamespace(predict_camera_frames=predict_camera_frames)
-    benchmark.wrap(trace, scene, owner, "predict_camera_frames", "detector")
-
-    assert owner.predict_camera_frames([source], (384, 640)) == ["ok"]
-    assert scene.model_inputs.frames is None
-
-
 def test_shared_pose_wrapper_scopes_geometry_and_enrollment_tail():
+    counts = {}
     trace = SimpleNamespace(
         should_measure=lambda _stage: False,
-        add=lambda *_args, **_kwargs: None,
+        add=lambda stage, count: counts.update({stage: count}),
         put=lambda *_args, **_kwargs: None,
     )
     scene = SimpleNamespace(
@@ -136,6 +112,7 @@ def test_shared_pose_wrapper_scopes_geometry_and_enrollment_tail():
     benchmark.wrap(trace, scene, owner, "infer_frames", "pose")
 
     assert owner.infer_frames(None, model_input=model_input) == []
+    assert counts["pose"] == 3
     assert scene.model_inputs.frames is None
     assert scene.model_inputs.pending_enrollment_tail == 0
 
@@ -533,7 +510,8 @@ def test_restore_preserves_previous_service_state(tmp_path,monkeypatch,failed,in
     assert json.loads(services.state_path.read_text())["restored"] is not failed
 
 
-def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch):
+@pytest.mark.parametrize("mask_failure", [False, True])
+def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch,mask_failure):
     active = set(benchmark.UNITS)
     masked = set()
     def systemctl(args,**_):
@@ -542,6 +520,9 @@ def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch):
             return SimpleNamespace(returncode=0 if args[-1] in active else 3)
         if action == "mask":
             units = [value for value in args[3:] if not value.startswith("-")]
+            if mask_failure:
+                masked.add(units[0])
+                raise benchmark.subprocess.CalledProcessError(1, args)
             masked.update(units)
             return SimpleNamespace(returncode=0)
         if action == "unmask":
@@ -560,12 +541,17 @@ def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch):
     monkeypatch.setattr(benchmark.os,"getpgrp",benchmark.os.getpid,raising=False)
     monkeypatch.setattr(benchmark,"process_identity",lambda _: 1)
     monkeypatch.setattr(benchmark.Path,"read_text",lambda *_: "test-boot")
-    with benchmark.PilotServices(tmp_path/"services.json"):
-        assert active == set(benchmark.UNITS[3:])
-        assert masked == set(benchmark.UNITS[:3])
-        # An outside recovery/start attempt cannot steal the cameras or IPC.
-        systemctl(["systemctl","--user","start",*benchmark.UNITS[:3]])
-        assert active == set(benchmark.UNITS[3:])
+    if mask_failure:
+        with pytest.raises(benchmark.subprocess.CalledProcessError):
+            with benchmark.PilotServices(tmp_path/"services.json"):
+                pytest.fail("partially failed masking must abort the run")
+    else:
+        with benchmark.PilotServices(tmp_path/"services.json"):
+            assert active == set(benchmark.UNITS[3:])
+            assert masked == set(benchmark.UNITS[:3])
+            # An outside recovery/start attempt cannot steal the cameras or IPC.
+            systemctl(["systemctl","--user","start",*benchmark.UNITS[:3]])
+            assert active == set(benchmark.UNITS[3:])
     assert active == set(benchmark.UNITS)
     assert not masked
 

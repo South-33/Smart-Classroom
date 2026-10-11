@@ -107,27 +107,10 @@ foreach ($trackedFile in $trackedFiles) {
     [void]$trackedPaths.Add((Convert-ToSyncPath $trackedFile))
 }
 
-# Native runtime sources can be introduced during an optimization branch before
-# the branch is committed. Keep the explicit production dependencies in the
-# normal source payload so a broad sync cannot deploy their Python callers and
-# then delete the still-untracked implementation files. This is intentionally
-# a tiny allowlist rather than a blanket "all untracked production source"
-# rule, which would also package developer probes and ad-hoc experiments.
-$requiredRuntimeSourcePaths = [System.Collections.Generic.HashSet[string]]::new(
-    [System.StringComparer]::OrdinalIgnoreCase
-)
-foreach ($runtimePath in @(
-    "pipeline/production/cameras/native_exposure_metering.cpp",
-    "pipeline/production/cameras/native_exposure_metering.py"
-)) {
-    [void]$requiredRuntimeSourcePaths.Add($runtimePath)
-}
-
 function Test-SyncSourceAllowed {
     param([string]$RelativePath)
     $path = Convert-ToSyncPath $RelativePath
     if ($trackedPaths.Contains($path)) { return $true }
-    if ($requiredRuntimeSourcePaths.Contains($path)) { return $true }
     # Dashboard dist is a controlled generated deployment artifact. It is the
     # one ignored tree allowed into a normal payload so the Jetson never needs
     # Node/pnpm just to serve static UI bytes.
@@ -563,7 +546,7 @@ try {
     # data from deletion without hiding tracked owner data from transfer.
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--filter=" + (Quote-ForRemoteShell ("P " + $_)) }) -join " "
     $deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }
-$receiptCommand = if ($RecordDeploymentManifest) {
+    $receiptCommand = if ($RecordDeploymentManifest) {
         "mkdir -p '$RemotePath/jetson/deploy/output'; mv '$remoteDeploymentManifest' '$RemotePath/jetson/deploy/output/source_manifest.json';"
     }
     elseif ($Only -and $Only.Count -gt 0) {
