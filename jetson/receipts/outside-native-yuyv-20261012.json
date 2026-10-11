@@ -1,0 +1,104 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309bc2a73d462d27a9415c0c08f32e8adfd",
+  "purpose": "Keep Camera B in native 1920x1080 YUYV and derive only the pixel views each consumer needs, without changing detector, exposure, recognition, PAD, preview, recording, thresholds, cadence, or loss accounting.",
+  "qualification": {
+    "camera_role": "outside_cam",
+    "source": "1920x1080 YUYV uint8 HxWx2 at 30 FPS",
+    "detector_max_side": 640,
+    "flips": false,
+    "fallback": "If raw YUYV negotiation or qualification fails, open_linux_camera falls back to the existing BGR capture path."
+  },
+  "derived_views": {
+    "detector": "Convert source rows 1::3 and select converted columns 1::3, then build the existing 384x640 letterbox.",
+    "exposure": "Convert only the exact sampled YUYV rows/columns used by the existing metering grid.",
+    "preview": "Reuse the existing detector content path.",
+    "recognition": "Convert only accepted source-space face/PAD rectangles; the direct legacy face fallback still materializes full BGR lazily.",
+    "recording": "Materialize full BGR only after a new recording request, then use the existing 960x540 INTER_AREA resize and IPC path."
+  },
+  "pixel_and_behavior_parity": {
+    "physical_detector_frames_exact": "30/30",
+    "physical_exposure_sampled_regions_exact": "240/240",
+    "physical_exposure_region_stats_exact": "240/240",
+    "recognition_region_helper": "Seeded 1080p YUYV rectangles were byte-identical to slicing a full OpenCV YUYV->BGR conversion, including odd x boundaries.",
+    "pose_face_and_pad_tests": "Raw-YUYV pose opportunity crops and 2.7x MiniFAS PAD crops are byte-identical to the full-BGR reference.",
+    "cross_owner_tests": "514 passed, 1 skipped",
+    "recording_pixels": "Unchanged full YUYV->BGR followed by the existing INTER_AREA recording resize on requested frames."
+  },
+  "isolated_jetson_evidence": {
+    "raw_capture_cpu_ms_per_frame": {"bgr_reference": 11.58, "raw_yuyv": 1.40},
+    "detector_view_cpu_ms": {"full_bgr_reference": 12.38, "qualified_raw": 6.00},
+    "exposure_cpu_ms": {
+      "one_region_full_bgr": 1.934,
+      "one_region_sparse_raw": 0.532,
+      "six_regions_full_bgr": 4.193,
+      "six_regions_sparse_raw": 2.949,
+      "twenty_regions_full_bgr": 9.527,
+      "twenty_regions_sparse_raw": 9.566
+    },
+    "recognition_roi_cpu_ms": {
+      "one_crop_full_bgr_then_copy": 1.901,
+      "one_crop_exact_raw_roi": 0.114,
+      "six_crops_full_bgr_then_copy": 2.151,
+      "six_crops_exact_raw_roi": 0.583,
+      "twenty_crops_full_bgr_then_copy": 2.818,
+      "twenty_crops_exact_raw_roi": 2.209
+    }
+  },
+  "loaded_runs": {
+    "bgr_control": "jetson/benchmark/output/native-yuyv-control-20261012",
+    "raw_before_roi_refinement": "jetson/benchmark/output/native-yuyv-candidate-v2-20261012",
+    "raw_roi_candidate": "jetson/benchmark/output/native-yuyv-roi-candidate-20261012",
+    "raw_roi_repeat": "jetson/benchmark/output/native-yuyv-roi-candidate-repeat-20261012"
+  },
+  "camera_b_cpu_ms_per_frame": {
+    "busy": {
+      "control_capture": 6.65,
+      "control_detector_prepare": 4.33,
+      "repeat_capture": 1.47,
+      "repeat_detector_prepare": 5.37,
+      "combined_reduction": 4.14
+    },
+    "overload": {
+      "control_capture": 6.81,
+      "control_detector_prepare": 4.59,
+      "repeat_capture": 1.43,
+      "repeat_detector_prepare": 5.60,
+      "combined_reduction": 4.37
+    }
+  },
+  "processed_fps_per_camera": {
+    "control": {"quiet": 29.850, "normal": 29.786, "busy": 26.964, "overload": 18.393},
+    "candidate": {"quiet": 29.954, "normal": 30.036, "busy": 27.013, "overload": 18.492},
+    "candidate_repeat": {"quiet": 30.014, "normal": 29.989, "busy": 26.915, "overload": 18.589},
+    "claim": "Busy throughput is neutral. Overload moved modestly positive twice; do not present this as a large standalone FPS gain."
+  },
+  "recording_written_fps": {
+    "control": {"busy": 14.20, "overload": 12.67},
+    "candidate": {"busy": 13.53, "overload": 11.93},
+    "candidate_repeat": {"busy": 14.07, "overload": 12.40},
+    "note": "After ROI refinement neither candidate run reported an incomplete busy recording workload. Recording remains below its 15 FPS target under loaded conditions as before; no recording throughput improvement is claimed."
+  },
+  "recognition_progress": {
+    "busy_identity_completed": {"control": 21, "candidate": 22, "candidate_repeat": 22},
+    "overload_identity_completed": {"control": 31, "candidate": 33, "candidate_repeat": 32},
+    "busy_max_track_work_age_ms": {"control": 4852.9, "candidate": 6117.7, "candidate_repeat": 5852.0},
+    "overload_max_track_work_age_ms": {"control": 9619.4, "candidate": 10328.3, "candidate_repeat": 10242.6},
+    "note": "Identity completion was preserved or improved, but max work age did not improve. Do not claim a recognition-latency gain from native YUYV."
+  },
+  "loss_accounting": {
+    "busy_camera_b_control_missed_plus_replaced": 41,
+    "busy_camera_b_repeat_missed_plus_replaced": 42,
+    "overload_camera_b_control_missed_plus_replaced": 169,
+    "overload_camera_b_repeat_missed_plus_replaced": 169,
+    "note": "Raw capture shifts some overload loss from scheduler replacement to child-sequence miss accounting. The combined visible loss is not hidden or reduced artificially."
+  },
+  "rejected_followups": {
+    "full_bgr_reusable_recording_buffer": "Exact but only about 2.85 to 2.67 ms on a 1080p->960x540 Jetson microbench; not worth a persistent 6 MiB buffer.",
+    "stripwise_recording_conversion": "Byte-exact but slower on Jetson: about 2.57 ms full conversion+resize versus 3.37 ms stripwise.",
+    "opencv_sort_for_exposure": "Exact but slower than NumPy argsort.",
+    "full_bgr_on_inference_thread": "Rejected before final integration because it moved the removed capture work directly onto the critical recognition path."
+  },
+  "post_run_health": "PASS: all core services active, zero restarts, A/B 30 FPS live, recorder and telemetry current.",
+  "decision": "ACCEPT. Keep qualified native YUYV for Camera B with exact derived detector/exposure/recognition views and on-demand full-color recording. Claim direct CPU work removal; treat loaded FPS as neutral-to-modestly-positive supporting evidence, not the primary result."
+}

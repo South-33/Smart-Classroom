@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309bc2a73d462d27a9415c0c08f32e8adfd",
+  "purpose": "Test whether Camera B's detector view can be derived directly from source-native 1920x1080 YUYV without first materializing full-resolution BGR.",
+  "geometry": {
+    "source": [1080, 1920],
+    "detector_content": [360, 640],
+    "detector_canvas": [384, 640],
+    "scale": "exact 3:1 in both source dimensions",
+    "letterbox": "12 BGR(114,114,114) rows above and below"
+  },
+  "candidate": "Use source rows 1::3, convert those 360 YUYV rows with OpenCV COLOR_YUV2BGR_YUY2, select BGR columns 1::3, then place the 640x360 content into the existing 384x640 letterbox.",
+  "correctness": {
+    "physical_camera_frames": 30,
+    "byte_exact_frames": 30,
+    "max_absolute_channel_difference": 0,
+    "reference": "cv2.cvtColor(full_raw, COLOR_YUV2BGR_YUY2) followed by prepare_detector_frame(..., 640)"
+  },
+  "jetson_derivation_cpu_ms": {
+    "reference_median": 12.3777776,
+    "candidate_median": 5.99601056,
+    "reference_trials": [12.24603584, 12.72001888, 11.86455712, 12.50951936, 12.82169664, 11.88387264, 12.01609984, 13.2216112],
+    "candidate_trials": [5.90722336, 6.03107552, 5.85866656, 5.86632672, 5.98851168, 6.04744, 6.00350944, 6.02116224]
+  },
+  "related_capture_result": {
+    "receipt": "outside-raw-yuyv-feasibility-20261012.json",
+    "raw_capture_process_cpu_ms_per_frame_median": 1.4033646222222222,
+    "current_implicit_bgr_capture_process_cpu_ms_per_frame_median": 11.58401528888889,
+    "raw_capture_fps_median": 30.005137179536508,
+    "current_bgr_capture_fps_median": 30.00022250165022
+  },
+  "boundaries": {
+    "production_deployed": false,
+    "recording_pixels_changed": false,
+    "recognition_pixels_changed": false,
+    "exposure_pixels_changed": false,
+    "detector_pixels_changed": false,
+    "note": "The exact detector derivation is qualified in isolation only. Production still requires full BGR for some downstream consumers. Do not deploy by merely moving a full YUYV-to-BGR conversion onto the inference thread; that would move work and add latency."
+  },
+  "decision": "QUALIFIED FOR INTEGRATION STUDY. The detector branch is exact and materially cheaper. Next prove that required full-BGR materialization can overlap or be deferred without reducing downstream work, coverage, image quality, or cadence."
+}

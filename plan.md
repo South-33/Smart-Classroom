@@ -21,6 +21,10 @@ cameras processed 30 FPS in the light live workload.
 Production uses the native motion-only TrackTrack core, shared detector/pose
 input, admission-driven face pixels and a separate Passage process on Jetson.
 Direct Camera A JPEG-to-BGR decode and one-chunk preview delivery are retained.
+Qualified Camera B now stays in native YUYV through capture and materializes only
+exact detector/exposure/recognition views plus requested recording color. Physical
+pixel checks and loaded repeats are recorded in
+`jetson/receipts/outside-native-yuyv-20261012.json`.
 Fixed-size native preparation, native batched face geometry, native exposure
 metering and aggressive GPU overlap trials are rejected. Do not restore their
 hooks or tests. Git owns rejected code; recordings and labels remain durable.
@@ -170,16 +174,53 @@ CPU/GPU temperatures and OC3 counters; isolated CPU fell 1.55 to 1.03 ms per
 call. AdaFace also omits a redundant wait after its blocking output copies,
 with exact batch-1/2/4 outputs and about 0.01 ms isolated savings. These small
 simplifications add no scheduling or quality change and prove no loaded FPS gain.
+AdaFace input construction now also removes the much larger redundant CPU copy:
+aligned BGR crops are written once into the final checkpoint-order BCHW batch
+instead of stacking BGR and then copying it again through advanced channel
+indexing. TensorRT inputs, embeddings and norms were exact at batches 1/2/4.
+Matched loaded screens reduced face-ID thread CPU by about 20% in busy/overload;
+recognition completions were maintained or improved. Busy throughput was flat
+on the repeat, so this is accepted work removal rather than an FPS claim.
+The shared memory sampler now obtains PyTorch CUDA allocator statistics once
+instead of rebuilding the same mapping through four convenience helpers. An
+isolated Jetson check fell from about 0.92 to 0.18 ms thread CPU per memory
+sample with the same four current/peak counters. The matched sampler cleanup
+then reduced benchmark sampler thread CPU from 2.14 to 1.38/1.40 ms per 100 ms
+sample and repeated 26.48/26.26 busy FPS per camera versus 25.53 control.
+Overload moved in the same direction but was variable, so do not generalize
+that into a large overload gain. Completed short diagnostics also return shell success even when
+their saved coverage result is false, so operational failure is no longer
+confused with expected screening incompleteness.
 The short GPU diagnostic now separates detector CUDA intervals from wall time;
 overload showed about 13.1 ms outside the measured GPU intervals per sampled
-call. Its receipt records diagnostic overhead and incomplete coverage. A matched
+call. The follow-up harness now also samples detector completion wait, caller
+CPU/off-CPU time, internal host intervals, context switches and Linux run-queue
+delay only when extra GPU timing is requested. The boundary-corrected overload
+samples showed about 17.9 ms off-CPU but only about 1.7 ms runnable delay. The
+required CUDA completion wait was about 6.0 ms off-CPU; preprocessing was about
+6.0 ms off-CPU with about 0.8 ms run-queue delay. A temporary substep trace spread
+that preprocess wait across frame uploads, channel reorder and normalization.
+The remaining host gap is therefore mostly blocking around the detector input
+and native CUDA path, not detector-thread CPU or runnable scheduler starvation.
+The measurements do not fully separate driver/library blocking from host-lock
+or GIL reacquisition, so do not claim a narrower cause without new evidence.
+Scheduler-detail markers add about 0.37 ms to a sampled detector call before
+existing CUDA-event overhead, so this remains diagnostic and is never corrected
+out of FPS. A later direct Jetson A/B supplied the missing evidence for pinned
+transfer ownership: one detector-owned reusable B2 host buffer preserved the
+exact model input, cut isolated completed conversion from 2.12 to 1.45 ms, and
+repeatedly reduced overload detector wall time by about 6-7% and detector thread
+CPU by about 11%. The two standard loaded candidate runs improved overload FPS
+from 16.27 to 16.66 and 16.58 per camera without changing loss accounting,
+quality, thresholds, queue semantics or clocks. A matched
 two-worker OpenCV screen then failed to improve busy/overload rates (25.76/16.53
 to 25.53/16.17 FPS per camera); the original engine was restored. The 27 exact
 pixel cases passed, but there was no reason to keep the setting. GPU timing
 requests are now part of saved measurement metadata and comparison scope.
-Next, locate the remaining host waits before changing GPU scheduling. Distinguish
-interpreter contention, runnable CPU delay and driver waits; stage wall time alone
-does not identify them. Keep any heavier profiling explicitly diagnostic.
+Future GPU scheduling work must reduce the remaining measured blocking without
+weakening ordering, queue limits or output semantics. Do not remove the stream
+dependency/completion waits: current consumers require completed detector input
+and output. Keep heavier profiling explicitly diagnostic.
 
 - Passage accuracy and truth review belong to model development. Its owner holds
   the misses, false events and rejected count-cap trial. Check visual truth before

@@ -1,0 +1,21 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309bc2a73d462d27a9415c0c08f32e8adfd",
+  "purpose": "Test whether the production outside Arducam can expose source-native YUYV at 1920x1080/30 without OpenCV first materializing BGR.",
+  "camera": "Arducam B0497 (USB3 8.3MP)",
+  "mode": "1920x1080 YUYV 30 FPS via OpenCV V4L2",
+  "method": "Pause pilot camera owners with PilotServices, select Camera B through production discovery, then run three interleaved 90-frame converted/raw trials after 15-frame warmups. Process CPU uses time.process_time_ns and therefore includes native work in the probe process. Services are restored by the existing guard.",
+  "results": {
+    "raw_supported": true,
+    "raw_shape": [1080, 1920, 2],
+    "raw_dtype": "uint8",
+    "bgr_shape": [1080, 1920, 3],
+    "bgr_process_cpu_ms_per_frame_median": 11.58401528888889,
+    "raw_process_cpu_ms_per_frame_median": 1.4033646222222222,
+    "bgr_observed_fps_median": 30.00022250165022,
+    "raw_observed_fps_median": 30.005137179536508,
+    "explicit_opencv_yuyv_to_bgr_process_cpu_ms": 7.96248992
+  },
+  "interpretation": "The hardware/driver can preserve source-native YUYV at full production cadence. Most outside capture CPU is color materialization, so a native-ingest design has a real resource target. Converting the full raw frame back to BGR immediately would discard most of the benefit and move work rather than remove it.",
+  "decision": "QUALIFY FURTHER, DO NOT DEPLOY. Use this as evidence for direct derived views or a cheaper explicit conversion path. Any production change must preserve camera controls, detector/recognition/exposure semantics, recording quality, source cadence and visible loss accounting."
+}

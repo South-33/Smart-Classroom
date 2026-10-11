@@ -1,0 +1,85 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309",
+  "purpose": "Remove repeated status/benchmark sampling work without changing freshness, counters, model work, frame handling, thresholds, or workload demand.",
+  "changes": {
+    "cuda_allocator_stats": "Read torch.cuda.memory_stats() once per memory sample instead of calling four convenience helpers that each rebuild the same allocator-stat mapping.",
+    "rolling_rates": "After pruning the chronological deque, use its length for the full-window rate and scan only the 2-second tail once instead of scanning the retained window twice."
+  },
+  "isolated_checks": {
+    "jetson_cuda_allocator_cpu_ms_per_call": {
+      "before_four_helpers": 0.921027,
+      "after_one_memory_stats": 0.184896,
+      "source": "jetson/receipts/detector-host-wait-detail-20261012.json"
+    },
+    "rolling_rate_stress_case": {
+      "marks_in_30s_window": 900,
+      "old_equivalent_us": 85.7,
+      "new_equivalent_us": 31.5,
+      "note": "Laptop microcheck only; this supports work-removal semantics, not a Jetson capacity claim."
+    }
+  },
+  "whole_appliance_method": {
+    "scenario": "/tmp/smartcampus-gpu-wait-check-20261011.json",
+    "sample_ms": 100,
+    "warmup_seconds": 20,
+    "phase_seconds": 15,
+    "detector_gpu_events_requested": false,
+    "note": "Short matched capacity screens with losses and incomplete work left visible. No sampler cost is subtracted from FPS."
+  },
+  "runs": {
+    "control": "jetson/benchmark/output/pinned-upload-repeat-20261012",
+    "candidate_first": "jetson/benchmark/output/accepted-runtime-cleanup-20261012",
+    "candidate_repeat": "jetson/benchmark/output/accepted-runtime-cleanup-repeat-20261012"
+  },
+  "sampler_cost_ms": {
+    "control": {
+      "thread_cpu_mean": 2.137,
+      "thread_cpu_p50": 2.092,
+      "wall_mean": 4.333
+    },
+    "candidate_first": {
+      "thread_cpu_mean": 1.381,
+      "thread_cpu_p50": 1.327,
+      "wall_mean": 3.139
+    },
+    "candidate_repeat": {
+      "thread_cpu_mean": 1.397,
+      "thread_cpu_p50": 1.341,
+      "wall_mean": 3.433
+    },
+    "thread_cpu_reduction_percent_range": [34.63, 35.38]
+  },
+  "processed_fps_per_camera": {
+    "normal": {
+      "control": 29.829,
+      "candidate_first": 29.915,
+      "candidate_repeat": 29.972
+    },
+    "busy": {
+      "control": 25.530,
+      "candidate_first": 26.477,
+      "candidate_repeat": 26.257,
+      "gain_percent_range": [2.85, 3.71]
+    },
+    "overload": {
+      "control": 16.584,
+      "candidate_first": 16.988,
+      "candidate_repeat": 16.667,
+      "note": "Direction was positive in both runs but magnitude varied; do not claim a large overload gain from this cleanup."
+    }
+  },
+  "coverage": {
+    "control_complete": false,
+    "candidate_first_complete": false,
+    "candidate_repeat_complete": false,
+    "candidate_first_services_restored": true,
+    "candidate_repeat_services_restored": true
+  },
+  "verification": {
+    "focused_runtime_resource_tests": "5 passed",
+    "full_local_verify": "passed",
+    "production_behavior": "Current/peak CUDA allocated/reserved counters remain fresh; RollingRate outputs preserve the same inclusive window semantics."
+  },
+  "decision": "ACCEPT. Keep both work-removal changes. The benchmark sampler uses about 35% less thread CPU in two matched runs and busy throughput improved repeatably. Treat overload throughput as variable and do not generalize this into a blanket FPS claim."
+}

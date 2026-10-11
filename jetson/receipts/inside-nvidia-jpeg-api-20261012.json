@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-12",
+  "purpose": "Revisit Camera A hardware JPEG decode through NVIDIA's Multimedia API using retained physical MJPEG packets, avoiding the earlier GStreamer nvjpegdec UVC-negotiation failure.",
+  "source_camera": "16MP USB inside camera, 1920x1080 MJPEG at 30 FPS",
+  "sample": "16 consecutive physical MJPEG packets retained under /tmp for the experiment",
+  "reference": "Production GStreamer jpegdec direct to BGR",
+  "candidate": "NVIDIA Multimedia API sample JPEG decode to NV12, then OpenCV NV12-to-BGR",
+  "pixel_result": {
+    "single_retained_frame_exact": false,
+    "single_frame_bgr_mae": 0.5671373456790123,
+    "single_frame_max_abs": 2,
+    "single_frame_psnr_db": 50.59356663908525,
+    "detector_canvas_mae_range_across_16": [0.41537679036458336, 1.1735555013020833],
+    "detector_canvas_max_abs_range": [2, 3]
+  },
+  "model_parity": {
+    "frames": 16,
+    "detector_person_rows_exact_frames": 4,
+    "detector_person_rows_same_shape_but_changed_frames": 1,
+    "detector_person_row_count_changed_frames": 11,
+    "auxiliary_rows_exact_frames": 16,
+    "pose_outputs_exact_frames": 8,
+    "pose_output_count_changed_frames": 8,
+    "note": "Small decode/color differences crossed detector and pose decision boundaries on the retained physical low-light sequence. This can change tracker population and downstream recognition/Passage semantics even though the image delta is visually small."
+  },
+  "color_conversion_followup": {
+    "candidate": "Feed the same hardware-decoded NV12 through GStreamer videoconvert to BGR instead of OpenCV.",
+    "frames": 16,
+    "bgr_mae_range": [1.3558219200102881, 2.546329893261317],
+    "bgr_max_abs_range": [5, 7],
+    "exact_frames": 0,
+    "decision": "REJECT. GStreamer color conversion increases the difference from production jpegdec, so the semantic mismatch is not an OpenCV-only NV12 conversion artifact."
+  },
+  "performance": "Not pursued after the semantic parity gate failed. Starting or wrapping a persistent hardware decoder is unnecessary when its decoded pixels already alter production model outputs.",
+  "decision": "REJECT. Keep production jpegdec. The Multimedia API route is a genuinely different transport from the failed nvjpegdec GStreamer probe, but it does not preserve production perception semantics on retained physical packets.",
+  "post_test_health": "PASS: core services active with zero restarts after PilotServices restoration."
+}

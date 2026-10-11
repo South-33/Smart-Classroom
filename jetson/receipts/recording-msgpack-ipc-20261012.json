@@ -1,0 +1,99 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309bc2a73d462d27a9415c0c08f32e8adfd",
+  "purpose": "Reduce transient recording-metadata IPC CPU and bytes without changing recorded pixels, codec settings, cadence, metadata meaning, or loss accounting.",
+  "implementation": {
+    "writer": "Recording IPC version 2 encodes metadata with MessagePack.",
+    "reader": "The recorder accepts both legacy version-1 JSON metadata and version-2 MessagePack metadata.",
+    "dependency": "msgpack>=1.0.3,<2 is declared explicitly in pyproject.toml.",
+    "wire_scope": "Only transient engine-to-recorder shared-memory metadata changed. Saved recording sidecars and review formats remain owned by the recorder."
+  },
+  "dense_real_metadata_jetson": {
+    "semantic_roundtrip_equal": true,
+    "nonfinite_float_roundtrip": true,
+    "json_bytes": 121530,
+    "msgpack_bytes": 87993,
+    "json_encode_cpu_ms": 3.3563,
+    "msgpack_encode_cpu_ms": 0.5964,
+    "json_decode_cpu_ms": 2.1311,
+    "msgpack_decode_cpu_ms": 0.9927
+  },
+  "loaded_runs": {
+    "matched_v1_control": "jetson/benchmark/output/recording-msgpack-matched-json-control-20261012",
+    "candidate": "jetson/benchmark/output/recording-msgpack-candidate-20261012",
+    "candidate_repeat": "jetson/benchmark/output/recording-msgpack-candidate-repeat-20261012"
+  },
+  "recording_ipc_thread_cpu_ms": {
+    "normal": {
+      "matched_v1": 0.747,
+      "candidate": 0.364,
+      "candidate_repeat": 0.390
+    },
+    "busy": {
+      "matched_v1": 1.428,
+      "candidate": 0.577,
+      "candidate_repeat": 0.568
+    },
+    "overload": {
+      "matched_v1": 2.885,
+      "candidate": 0.943,
+      "candidate_repeat": 0.931
+    }
+  },
+  "processed_fps_per_camera": {
+    "busy": {
+      "matched_v1": 26.383,
+      "candidate": 26.878,
+      "candidate_repeat": 27.215
+    },
+    "overload": {
+      "matched_v1": 16.961,
+      "candidate": 18.386,
+      "candidate_repeat": 18.263,
+      "note": "Direction was positive twice against the same-stack JSON control, but the short overload phase is noisy. Treat this as supporting evidence rather than attributing every FPS delta to metadata encoding."
+    }
+  },
+  "recording_written_fps": {
+    "busy": {
+      "matched_v1": 13.93,
+      "candidate": 14.33,
+      "candidate_repeat": 14.4
+    },
+    "overload": {
+      "matched_v1": 12.4,
+      "candidate": 13.0,
+      "candidate_repeat": 12.73
+    }
+  },
+  "work_integrity": {
+    "busy_face_items": {
+      "matched_v1_pad_identity": [39, 38],
+      "candidate_pad_identity": [38, 38],
+      "candidate_repeat_pad_identity": [34, 39]
+    },
+    "overload_face_items": {
+      "matched_v1_pad_identity": [27, 39],
+      "candidate_pad_identity": [28, 39],
+      "candidate_repeat_pad_identity": [27, 40]
+    },
+    "note": "Recognition work remained comparable; no candidate reduced the requested synthetic people/faces, scheduler policy, recording cadence, or image content. Missing child frames and scheduler replacements remain explicit in every summary."
+  },
+  "verification": {
+    "recording_and_edge_runtime_tests": "258 passed, 1 skipped",
+    "matched_v1_services_restored": true,
+    "candidate_services_restored": true,
+    "candidate_repeat_services_restored": true,
+    "reader_first_rollout": "PASS; v2 reader consumed the live v1 JSON writer before the engine writer moved to v2",
+    "coverage_complete": false,
+    "note": "Short loaded screens keep enrollment/frame losses visible. No missing-work signal is hidden or corrected out of throughput."
+  },
+  "semantics": {
+    "recorded_pixels_changed": false,
+    "recording_codec_or_quality_changed": false,
+    "recording_cadence_changed": false,
+    "metadata_fields_changed": false,
+    "frame_scheduler_changed": false,
+    "legacy_v1_reader_compatibility": true
+  },
+  "decision": "ACCEPT. Keep recording IPC v2 MessagePack metadata with v1 JSON reader compatibility. Claim the direct metadata IPC CPU/byte reduction; treat loaded FPS gains as supporting evidence rather than a standalone causal claim."
+}

@@ -54,6 +54,8 @@ Manual dual-camera validation captures from `record.py` are durable validation i
 
 NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep the measured software `jpegdec` path unless a new end-to-end camera test proves a better option.
 
+A later packet-level check bypassed that GStreamer limitation and decoded 16 retained physical MJPEG packets with NVIDIA's Multimedia API. The resulting BGR pixels differed only slightly from `jpegdec` (about 0.57 levels MAE on one full frame), but those differences changed detector person rows on 12/16 frames and pose outputs on 8/16 frames. Because that changes tracker/downstream semantics, the hardware packet decoder is also rejected; see [the retained packet evidence](../../../jetson/receipts/inside-nvidia-jpeg-api-20261012.json).
+
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
 The retained Oct 11 ingest simplification lets `jpegdec` negotiate the required BGR output directly instead of inserting a separate `videoconvert` stage. Twelve compressed frames captured from the physical ELP decoded byte-for-byte identically through the old and direct-BGR paths. In a matched short whole-appliance A/B where `linux_camera_capture.py` was the only provenance difference, Camera A process CPU fell from about 11.61 to 10.92 ms/frame in busy and 11.69 to 10.91 ms/frame in overload; busy processed throughput rose from about 25.00 to 26.05 FPS/camera with zero recording-pair drops. A longer confirmation kept the same direction but with smaller gains. Keep direct BGR because it removes work and code-path complexity; do not claim it resolves the remaining enrollment coverage, capture misses or scheduler replacements. Evidence: [camera-direct-bgr-20261011.json](../../../jetson/receipts/camera-direct-bgr-20261011.json).
@@ -100,11 +102,12 @@ lanes. A 30 FPS appliance can therefore coexist with a capture process reporting
 more than 10 ms of aggregate CPU per frame. Future benchmark reports must not add
 these overlapping measurements into a synthetic per-frame latency.
 
-### Native camera ingest target
+### Native camera ingest
 
-The current production contract makes a 1920x1080 BGR frame the universal
-interchange format. That is simple, but it forces every source to pay full-frame
-color materialization before consumers with much smaller needs:
+Camera B now stays in qualified 1920x1080 YUYV through the capture ring instead
+of materializing a full BGR frame on every camera tick. Camera A remains on its
+qualified direct MJPEG-to-BGR path. The outside path derives only the view each
+consumer actually needs:
 
 - detector: 384x640 letterboxed model input;
 - exposure and the inside signal guard: luma statistics only;
@@ -112,24 +115,36 @@ color materialization before consumers with much smaller needs:
 - recording: 960x540;
 - recognition/PAD: small source-space face ROIs.
 
-The preferred structural direction is a small Jetson-native ingest adapter, not a
-new JPEG codec. Preserve camera-native ownership (MJPEG or YUYV/DMABUF where the
-driver permits), then materialize only the required views. For the outside YUYV
-source, test direct Y-plane metering plus hardware/fused YUYV->detector conversion
-instead of full 1080p YUYV->BGR followed by another resize. For the inside MJPEG
-source, test NVIDIA's JPEG decode-to-hardware-buffer path followed by one hardware
-scale/color transform. Recognition should request color only for accepted face
-ROIs; exposure can already consume a 2-D luma image. Preview already reuses detector
-content, and recording should receive one purpose-sized view rather than causing an
-extra full-resolution copy.
+The qualified outside path keeps camera-native ownership, derives the exact detector
+canvas from sparse source rows, meters exposure from exact sampled raw regions,
+reuses detector content for preview, and converts only accepted recognition/PAD
+rectangles. Full 1080p BGR is materialized only after a recording request. If Camera
+B cannot negotiate the qualified raw format, the opener falls back to the existing
+BGR capture path. Native YUYV is enabled only for the outside role at detector side
+640 with no configured flips.
 
-The ideal endpoint is one native source buffer with explicit derived views, with no
-full-resolution BGR copy unless a product consumer actually needs it. TensorRT should
-continue to own a persistent device input buffer; the ingest path should write the
-qualified detector tensor into that buffer (or a stream-ordered staging buffer)
-without rebuilding generic Python/OpenCV intermediates. Keep the current BGR path as
-the correctness reference until pixel parity, recognition/exposure decisions,
-recordings and full-appliance throughput all qualify the replacement.
+This is the retained endpoint for Camera B: one native source buffer with explicit
+derived views and no full-resolution BGR copy unless a real consumer needs it.
+TensorRT still owns its persistent device input buffer; the camera owner supplies
+the same detector pixels as before. Camera A remains on direct software `jpegdec`:
+both GStreamer `nvjpegdec` and the lower-level Multimedia API hardware decoder have
+now failed the physical fidelity/semantic gate, so there is no retained hardware-
+decode branch on this Jetson.
+
+Physical qualification kept the detector canvas byte-exact on 30/30 frames and
+exposure samples/statistics exact on 240/240 regions. Raw face and PAD rectangles
+also match the full-BGR reference exactly. In the matched loaded repeat, Camera B
+capture CPU fell from about 6.65 to 1.47 ms/frame in busy and 6.81 to 1.43 ms/frame
+in overload; the somewhat more expensive exact detector derivation still leaves a
+combined Camera B capture+prepare reduction of about 4.1-4.4 ms/frame. Busy
+throughput stayed effectively flat (26.96 control versus 26.92 repeat) and overload
+moved from 18.39 to 18.59 FPS/camera. Combined child-miss plus scheduler-replacement
+loss stayed 41 versus 42 in busy and 169 versus 169 in overload. Recording remains
+below its 15 FPS loaded target as before; no recording-rate gain is claimed. See the
+[accepted native-YUYV receipt](../../../jetson/receipts/outside-native-yuyv-20261012.json),
+plus the earlier [capture](../../../jetson/receipts/outside-raw-yuyv-feasibility-20261012.json)
+and [detector-view](../../../jetson/receipts/outside-yuyv-detector-exact-20261012.json)
+qualification checks.
 
 An isolated trial changed only supported GStreamer decoder/converter thread
 limits (4/4, 2/4, 4/2, 2/2, then 4/4 again). Every variant retained 1080p,
@@ -174,6 +189,14 @@ genuinely dim but usable classroom frame (measured p95 about `67`). Preview, exp
 control, and the recovery check remain alive while model work is suppressed.
 
 ## Exposure policy
+
+Small equal-subject exposure quantiles avoid the generic `np.quantile` path.
+The [Jetson check](../../../jetson/receipts/exposure-small-quantile-20261012.json)
+kept the float32 linear-quantile result exact and reduced a 2-20 subject call
+from about 133-136 us to about 11-12 us. This is a CPU work-removal result only;
+the loaded screen had different region counts and does not establish an FPS gain.
+Color metering also computes the same float32 luma plane directly from B/G/R
+channels instead of allocating a temporary three-channel float image first.
 
 The cameras need different metering because they see different scenes.
 

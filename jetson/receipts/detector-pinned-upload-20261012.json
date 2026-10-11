@@ -1,0 +1,90 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309",
+  "purpose": "Test whether one detector-owned reusable pinned B2 host staging buffer removes pageable host-to-CUDA staging work without changing detector pixels, model input, queueing, thresholds, or frame semantics.",
+  "implementation": {
+    "owner": "pipeline/production/tracking/tracker.py::_prepared_end2end_input",
+    "change": "For CUDA only, copy the two already-prepared 384x640 BGR frames into one reusable pinned uint8 B2 buffer and issue one non-blocking batch H2D copy. CPU/portable paths retain the previous direct per-frame copies.",
+    "new_threads": 0,
+    "new_queues": 0,
+    "new_settings": 0,
+    "pinned_host_bytes_at_b2_384x640": 1474560,
+    "pinned_host_mib": 1.40625
+  },
+  "isolated_jetson_check": {
+    "shape": [2, 384, 640, 3],
+    "dtype_path": "uint8 BGR -> RGB BCHW -> float16 / 255",
+    "exact_normalized_model_input": true,
+    "repeats_after_warmup": 250,
+    "direct_pageable": {
+      "enqueue_mean_ms": 0.8093,
+      "completed_wall_mean_ms": 2.1223,
+      "thread_cpu_mean_ms": 1.0039
+    },
+    "reusable_pinned_staging": {
+      "enqueue_mean_ms": 0.6157,
+      "completed_wall_mean_ms": 1.4508,
+      "thread_cpu_mean_ms": 0.8118
+    },
+    "completed_wall_delta_ms": -0.6715,
+    "completed_wall_delta_percent": -31.64
+  },
+  "whole_appliance_method": {
+    "scenario": "/tmp/smartcampus-gpu-wait-check-20261011.json",
+    "warmup_frames": 20,
+    "phase_seconds": 15,
+    "phases": ["quiet", "normal", "busy", "overload"],
+    "stage_trace": "sampled",
+    "detector_gpu_events_requested": false,
+    "note": "These are short matched screens. Coverage remained intentionally visible and incomplete under loaded demand; no losses were hidden or corrected out of FPS."
+  },
+  "runs": {
+    "control": "jetson/benchmark/output/pinned-upload-control-20261012",
+    "candidate_first": "jetson/benchmark/output/pinned-upload-candidate-20261012",
+    "candidate_repeat": "jetson/benchmark/output/pinned-upload-repeat-20261012"
+  },
+  "phase_results": {
+    "normal": {
+      "control": {"fps_per_camera": 29.94, "detector_wall_mean_ms": 9.801},
+      "candidate_first": {"fps_per_camera": 29.87, "detector_wall_mean_ms": 9.770},
+      "candidate_repeat": {"fps_per_camera": 29.83, "detector_wall_mean_ms": 9.328}
+    },
+    "busy": {
+      "control": {"fps_per_camera": 25.50, "detector_wall_mean_ms": 15.015},
+      "candidate_first": {"fps_per_camera": 25.80, "detector_wall_mean_ms": 14.545},
+      "candidate_repeat": {"fps_per_camera": 25.53, "detector_wall_mean_ms": 14.397},
+      "detector_wall_delta_percent_range": [-4.12, -3.13],
+      "throughput_conclusion": "First candidate improved about 1.2%; repeat was effectively flat. Do not claim a repeatable busy-FPS gain."
+    },
+    "overload": {
+      "control": {"fps_per_camera": 16.27, "detector_wall_mean_ms": 20.158},
+      "candidate_first": {"fps_per_camera": 16.66, "detector_wall_mean_ms": 18.773},
+      "candidate_repeat": {"fps_per_camera": 16.58, "detector_wall_mean_ms": 18.913},
+      "detector_wall_delta_percent_range": [-6.87, -6.18],
+      "throughput_delta_percent_range": [1.93, 2.40]
+    }
+  },
+  "loaded_loss_checks": {
+    "busy": {
+      "control": {"A_missed": 23, "A_replaced": 39, "B_missed": 26, "B_replaced": 36},
+      "candidate_first": {"A_missed": 22, "A_replaced": 36, "B_missed": 22, "B_replaced": 36},
+      "candidate_repeat": {"A_missed": 23, "A_replaced": 38, "B_missed": 24, "B_replaced": 37}
+    },
+    "overload": {
+      "control": {"A_missed": 151, "A_replaced": 52, "B_missed": 148, "B_replaced": 57},
+      "candidate_first": {"A_missed": 145, "A_replaced": 54, "B_missed": 144, "B_replaced": 57},
+      "candidate_repeat": {"A_missed": 147, "A_replaced": 50, "B_missed": 144, "B_replaced": 55}
+    },
+    "conclusion": "The candidate did not worsen the loaded loss/replacement pattern; overload misses were slightly lower in both candidate runs."
+  },
+  "verification": {
+    "detector_backend_tests": "31 passed",
+    "control_coverage_complete": false,
+    "candidate_first_coverage_complete": false,
+    "candidate_repeat_coverage_complete": false,
+    "control_services_restored": true,
+    "candidate_first_services_restored": true,
+    "candidate_repeat_services_restored": true
+  },
+  "decision": "ACCEPT. Keep the single-owner reusable pinned B2 staging buffer. It removes driver pageable-staging work with exact model input, no new scheduling machinery, repeatably lower detector wall time, and a small repeatable overload throughput gain. Do not generalize this into a busy-FPS claim or into cross-thread pinned-buffer ownership."
+}

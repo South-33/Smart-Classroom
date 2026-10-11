@@ -1,0 +1,71 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309",
+  "purpose": "Attribute detector wall time that was outside the earlier CUDA execution and input-wait intervals, and retain the smallest reusable harness measurement.",
+  "runs": [
+    "jetson/benchmark/output/host-wait-boundaryfix-20261012",
+    "jetson/benchmark/output/host-wait-schedstat-20261011",
+    "jetson/benchmark/output/host-wait-inputdetail-20261011"
+  ],
+  "accepted_run": "jetson/benchmark/output/host-wait-boundaryfix-20261012",
+  "method": "Existing production compute benchmark and real models; 20-second warmup then 15-second quiet/normal/busy/overload phases; --gpu-timing samples one detector call in eight. The accepted diagnostic adds Linux schedstat run-queue delay, thread CPU/off-CPU time, context switches, detector preprocess/inference/postprocess host intervals and CUDA stream-completion wait. Its outer stage interval ends when the wrapped production call returns, before trace bookkeeping. An earlier schedstat run located the same wait family before that boundary correction. A temporary second run added lightweight preprocess substep markers only to locate the blocking call family; those markers were removed.",
+  "accepted_run_overload_sample_means_ms": {
+    "detector_gpu_samples": 30,
+    "detector_wall_gpu_samples": 22.048,
+    "detector_thread_cpu_gpu_samples": 4.188,
+    "detector_process_cpu_gpu_samples": 25.331,
+    "detector_other_thread_cpu_gpu_samples": 21.142,
+    "detector_off_cpu_gpu_samples": 17.860,
+    "detector_runqueue_wait_gpu_samples": 1.678,
+    "gpu_execution": 5.960,
+    "gpu_input_wait": 0.403,
+    "gpu_completion_wait_wall": 6.344,
+    "gpu_completion_wait_off_cpu": 6.025,
+    "gpu_completion_wait_runqueue": 0.140,
+    "preprocess_wall": 7.325,
+    "preprocess_thread_cpu": 1.288,
+    "preprocess_off_cpu": 6.036,
+    "preprocess_runqueue_wait": 0.794,
+    "inference_wall": 8.840,
+    "inference_thread_cpu": 1.308,
+    "inference_off_cpu": 7.533,
+    "inference_runqueue_wait": 0.521,
+    "postprocess_wall": 1.197,
+    "postprocess_thread_cpu": 1.114,
+    "postprocess_off_cpu": 0.083,
+    "postprocess_runqueue_wait": 0.007
+  },
+  "temporary_preprocess_substep_overload_means_ms": {
+    "first_frame_upload": {"wall": 1.748, "thread_cpu": 0.455, "off_cpu": 1.293},
+    "second_frame_upload": {"wall": 0.872, "thread_cpu": 0.268, "off_cpu": 0.604},
+    "channel_reorder": {"wall": 0.505, "thread_cpu": 0.190, "off_cpu": 0.315},
+    "normalize": {"wall": 0.583, "thread_cpu": 0.123, "off_cpu": 0.460}
+  },
+  "marker_overhead": {
+    "normal_marker_median_us": 1.736,
+    "scheduler_detail_marker_median_us": 43.002,
+    "incremental_us_per_detailed_marker": 41.267,
+    "detailed_markers_per_sampled_detector_call": 9,
+    "approx_incremental_ms_per_sampled_detector_call": 0.371,
+    "note": "This excludes the pre-existing CUDA event timing overhead. It is diagnostic overhead and must not be subtracted from measured FPS."
+  },
+  "memory_sampler_work_removal": {
+    "before_four_cuda_memory_helpers_cpu_ms_per_call": 0.921027,
+    "after_one_memory_stats_cpu_ms_per_call": 0.184896,
+    "saved_cpu_ms_per_call": 0.736131,
+    "benchmark_sample_period_ms": 100,
+    "note": "Jetson isolated thread-CPU measurement, 500 iterations each. The four PyTorch convenience helpers each read the same allocator statistics; the retained path reads that mapping once and returns the same four current/peak counters. No FPS gain is claimed."
+  },
+  "device": {
+    "gpu_mhz": 816,
+    "cpu_mhz": 1728,
+    "memory_mhz": 3199,
+    "oc3_first": 163,
+    "oc3_last": 163
+  },
+  "conclusion": "The unattributed detector wall time is mostly caller-thread off-CPU blocking around the detector input and native CUDA path under loaded demand, not detector-thread CPU work and not primarily runnable scheduler delay. The required stream-completion wait is a separate, expected blocking interval. The measurements do not fully distinguish driver/library blocking from every host lock or GIL reacquisition. Preprocessing blocking is distributed across uploads and GPU preprocessing submissions, so a pinned-host buffer pool does not earn its ownership complexity from this evidence.",
+  "decision": "Keep the generic diagnostic only under --gpu-timing. Keep stream dependency and completion ordering. Remove the temporary preprocess substep instrumentation. Do not claim a capacity or FPS improvement from these diagnostic runs.",
+  "coverage_complete": false,
+  "services_restored": true,
+  "evidence_integrity": "Both closed diagnostic runs were collected and laptop source evidence was verified before device-generated duplicate evidence was released."
+}

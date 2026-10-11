@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309bc2a73d462d27a9415c0c08f32e8adfd",
+  "purpose": "Remove generic NumPy quantile overhead from tiny equal-subject exposure lists without changing exposure values.",
+  "implementation": "Sort the float32 subject list directly and perform NumPy-compatible linear interpolation for multi-subject lists. The one-value direct float32 conversion already existed before this change.",
+  "correctness": {
+    "camera_tests": "99 passed",
+    "reference": "np.quantile(np.asarray(values, dtype=np.float32), q)",
+    "random_reference_cases_exact": true,
+    "jetson_reference_values_exact": true
+  },
+  "jetson_isolated_microseconds_per_call": {
+    "count_1_generic_reference_only": {"generic_np_quantile": 139.912, "preexisting_direct_path": 1.289, "note": "Not a gain from this change; production already had the one-value direct path."},
+    "count_2": {"previous": 136.340, "candidate": 11.758},
+    "count_6": {"previous": 133.260, "candidate": 11.222},
+    "count_20": {"previous": 133.662, "candidate": 11.837}
+  },
+  "loaded_context": {
+    "diagnostic_run": "jetson/benchmark/output/exposure-breakdown-20261012-v2",
+    "candidate_screen": "jetson/benchmark/output/exposure-small-quantile-20261012",
+    "note": "The exposure breakdown observed two equal-subject quantile calls per exposure update. The candidate screen had different admitted region counts, so no whole-bucket or FPS gain is attributed to this helper."
+  },
+  "semantics": {
+    "metering_pixels_changed": false,
+    "percentiles_changed": false,
+    "exposure_thresholds_changed": false,
+    "camera_controls_changed": false,
+    "frame_cadence_changed": false
+  },
+  "decision": "ACCEPT. Keep the exact small-list quantile helper as a simple CPU work reduction; make no FPS claim."
+}

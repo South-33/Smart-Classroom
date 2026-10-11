@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-12",
+  "purpose": "Test whether replaying MiniFAS TensorRT inference from one CUDA graph per supported batch size removes meaningful PAD caller CPU without changing PAD policy, crops, model bytes, thresholds, batching, or recognition ordering.",
+  "baseline": "jetson/benchmark/output/native-yuyv-roi-candidate-repeat-20261012",
+  "candidate": "jetson/benchmark/output/pad-cudagraph-candidate-20261012",
+  "candidate_repeat": "jetson/benchmark/output/pad-cudagraph-candidate-repeat-20261012",
+  "rollback_control": "jetson/benchmark/output/pad-cudagraph-rollback-control-20261012",
+  "focused_tests": "13 passed",
+  "direct_stage_result": {
+    "busy_pad_thread_cpu_ms": {"baseline": 2.601, "candidate": 1.307, "repeat": 1.244, "rollback": 2.662},
+    "overload_pad_thread_cpu_ms": {"baseline": 2.568, "candidate": 1.317, "repeat": 1.340, "rollback": 2.491},
+    "busy_pad_items_per_30s": {"candidate": 28, "repeat": 28},
+    "busy_average_one_core_saving_percent_approx": 0.13
+  },
+  "loaded_result": {
+    "busy_fps_per_camera": {"baseline": 26.915, "candidate": 26.960, "repeat": 27.097, "rollback": 26.638},
+    "overload_fps_per_camera": {"baseline": 18.589, "candidate": 18.478, "repeat": 18.581, "rollback": 18.346},
+    "busy_identity_completed": {"baseline": 22, "candidate": 22, "repeat": 23, "rollback": 22},
+    "note": "The graph change clearly reduces CPU per PAD call, but PAD is sparse enough that the average whole-phase saving is tiny and loaded throughput stays inside run-to-run variation. Recording rates are also variable across the candidate and rollback runs, so no recording effect is attributed to the graph change."
+  },
+  "complexity": "The candidate retains a separate TensorRT execution context and torch.cuda.CUDAGraph for each supported batch size instead of the simpler shared cached context/binding path.",
+  "decision": "REJECT. The direct per-call CPU reduction is real, but the appliance-level duty cycle is too low to justify six graph/context states and their lifetime/capture complexity. Keep the existing cached TensorRT context and bindings."
+}

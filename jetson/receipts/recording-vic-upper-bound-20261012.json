@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-12",
+  "purpose": "Bound the maximum recorder CPU benefit of offloading BGR-to-YUV conversion to Jetson VIC before adding a new media path.",
+  "device_context": {
+    "l4t_multimedia_version": "36.5.2-20260716114719",
+    "nvv4l2h264enc_available": false,
+    "nvenc_device_nodes_available": false,
+    "nvvidconv_available": true,
+    "nvvidconv_default_compute": "VIC"
+  },
+  "method": "Use 120 retained real 960x540 recording frames at 15 FPS. Encode the same frames with the production MPEG-4 q:v=3, one-thread, yuv420p, one-second fragmented-MP4 settings. Compare normal BGR24 input against YUV420p preconverted outside the measured encoder. Five paired trials were summarized by the median. Decoded framemd5 output had to match exactly.",
+  "results": {
+    "decoded_output_exact": true,
+    "direct_bgr_cpu_ms_per_frame": 13.8794,
+    "preconverted_yuv420p_cpu_ms_per_frame": 12.0851,
+    "theoretical_free_conversion_saving_ms_per_frame": 1.7943,
+    "direct_bgr_wall_ms_per_frame": 11.1514,
+    "preconverted_yuv420p_wall_ms_per_frame": 9.4240,
+    "output_bytes_both": 354274
+  },
+  "interpretation": "A completely free BGR-to-YUV420 conversion can remove at most about 1.79 ms CPU per encoded frame from this software MPEG-4 path. At two cameras and 15 FPS this is about 54 ms CPU per second, roughly 5.4% of one CPU core. A real nvvidconv/VIC path would save less because nvvidconv does not accept BGR24 directly; production would first need another BGR-to-BGRx/RGBA/NVMM conversion or a broader upstream representation change.",
+  "decision": "REJECT VIC-only recording conversion. The measured upper bound is too small for the extra GStreamer/NVMM ownership and format-conversion complexity. Hardware video encode is not exposed on this Jetson, so keep the current fragmented MPEG-4 path unless the platform or upstream frame representation changes materially."
+}

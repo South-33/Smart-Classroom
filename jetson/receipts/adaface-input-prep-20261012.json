@@ -1,0 +1,85 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "eabd3309bc2a73d462d27a9415c0c08f32e8adfd",
+  "purpose": "Remove a redundant AdaFace CPU batch copy/channel reorder without changing aligned crops, model input, recognition policy, or TensorRT outputs.",
+  "implementation": "Build the final contiguous uint8 BCHW batch directly from aligned BGR crops in the selected checkpoint color order. The previous path first stacked a BGR BCHW tensor and then used PyTorch advanced indexing plus contiguous() to allocate/copy the same batch again for RGB.",
+  "semantics": {
+    "aligned_crop_pixels_changed": false,
+    "model_input_changed": false,
+    "recognition_thresholds_changed": false,
+    "recognition_queue_or_cadence_changed": false,
+    "confirmed_identity_recheck_changed": false,
+    "model_or_engine_changed": false
+  },
+  "isolated_input_construction_jetson": {
+    "exact_rgb_bchw_uint8": true,
+    "batch_1": {"previous_us": 1607.378, "direct_us": 23.473},
+    "batch_2": {"previous_us": 2388.158, "direct_us": 42.746},
+    "batch_4": {"previous_us": 3959.229, "direct_us": 83.123}
+  },
+  "same_tensorrt_runner_check": {
+    "input_exact_batches": [1, 2, 4],
+    "embedding_and_norm_outputs_exact_batches": [1, 2, 4],
+    "batch_1": {
+      "previous_wall_ms_mean": 11.897977366666666,
+      "direct_wall_ms_mean": 11.4601644,
+      "previous_thread_cpu_ms_mean": 5.161131733333334,
+      "direct_thread_cpu_ms_mean": 4.760776533333333
+    },
+    "batch_2": {
+      "previous_wall_ms_mean": 10.335399633333333,
+      "direct_wall_ms_mean": 9.807776466666667,
+      "previous_thread_cpu_ms_mean": 5.285089066666667,
+      "direct_thread_cpu_ms_mean": 4.7730581333333335
+    },
+    "batch_4": {
+      "previous_wall_ms_mean": 16.266566966666666,
+      "direct_wall_ms_mean": 15.490111833333334,
+      "previous_thread_cpu_ms_mean": 5.605002666666667,
+      "direct_thread_cpu_ms_mean": 4.8816874666666665
+    }
+  },
+  "loaded_runs": {
+    "control": "jetson/benchmark/output/adaface-input-control-20261012",
+    "candidate_first": "jetson/benchmark/output/adaface-input-candidate-20261012",
+    "candidate_repeat": "jetson/benchmark/output/adaface-input-candidate-repeat-20261012",
+    "coverage_complete": false,
+    "services_restored_all_runs": true
+  },
+  "loaded_results": {
+    "busy": {
+      "control_fps_per_camera": 26.255,
+      "candidate_first_fps_per_camera": 25.696,
+      "candidate_repeat_fps_per_camera": 26.161,
+      "control_face_id_thread_cpu_ms": 0.683,
+      "candidate_first_face_id_thread_cpu_ms": 0.524,
+      "candidate_repeat_face_id_thread_cpu_ms": 0.546,
+      "control_pad_identity_completed_tracks": [21, 20],
+      "candidate_first_pad_identity_completed_tracks": [21, 21],
+      "candidate_repeat_pad_identity_completed_tracks": [22, 22],
+      "control_oldest_queue_p95_ms": 5898.7,
+      "candidate_repeat_oldest_queue_p95_ms": 5536.0,
+      "conclusion": "Face-ID CPU reduction repeats. Busy throughput is not a reproducible gain; the repeat is effectively flat versus control while recognition completions improve."
+    },
+    "overload": {
+      "control_fps_per_camera": 16.757,
+      "candidate_first_fps_per_camera": 16.851,
+      "candidate_repeat_fps_per_camera": 17.025,
+      "control_face_id_thread_cpu_ms": 0.687,
+      "candidate_first_face_id_thread_cpu_ms": 0.548,
+      "candidate_repeat_face_id_thread_cpu_ms": 0.557,
+      "control_pad_identity_completed_tracks": [32, 32],
+      "candidate_first_pad_identity_completed_tracks": [32, 32],
+      "candidate_repeat_pad_identity_completed_tracks": [32, 32],
+      "control_oldest_queue_p95_ms": 8378.6,
+      "candidate_repeat_oldest_queue_p95_ms": 7899.1,
+      "conclusion": "Both candidate screens are faster than the single control and preserve recognition completion, but the short incomplete-coverage runs do not establish a general FPS claim."
+    }
+  },
+  "verification": {
+    "backend_tests": "31 passed",
+    "recognition_plus_backend_tests": "138 passed",
+    "note": "Loaded screens keep frame misses, scheduler replacements, recording limitations, and incomplete enrollment visible. Nothing is corrected out of throughput."
+  },
+  "decision": "ACCEPT. Keep one-pass AdaFace input construction. Claim exact model/output equivalence and repeatable face-ID CPU work reduction only; do not claim a general busy-phase or 30-FPS improvement."
+}

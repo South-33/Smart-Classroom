@@ -35,6 +35,8 @@ and checks that the recorder was not restarted.
 
 Recorder deployment accepts runtime Python files directly under `pipeline/production/recording`, including its policy reader. It follows the owner folder rather than a second filename list. Use normal `deploy` when changing the shared production config.
 
+`pipeline/production/recording/ipc.py` is shared by the engine writer and recorder reader. Its v2 reader accepts legacy v1 JSON metadata. For a selective IPC protocol rollout, deploy the backward-compatible recorder reader first, verify health, then deploy the engine writer. A normal full deploy can update both together.
+
 For read-only investigation:
 
 ```powershell
@@ -306,7 +308,10 @@ Short runs check a candidate; unchanged full runs establish acceptance. Runs sav
 settings, source/model hashes, recording manifests, service state, stage counts
 and resource samples. `coverage_complete` means requested work finished.
 `loaded_30fps_met` measures capacity; `compute_target_met` requires both.
-Neither proves correct names. Inspect unknown-track admission, queue age,
+Those qualification fields are benchmark results, not shell status: a completed
+short diagnostic exits successfully even when coverage is false; operational,
+recovery and report failures still fail the command. Neither proves correct
+names. Inspect unknown-track admission, queue age,
 completed PAD/ID work and recording/client failures, not just crop counts.
 
 Compare active work before comparing live and benchmark FPS. A camera can
@@ -358,13 +363,42 @@ existence check; a separate leaf probe saved about 3 microseconds per poll.
 Temperature polling reads only the CPU/GPU temperatures it returns; it still
 discovers all zones and reads every OC3 counter each call. The same receipt
 records 1.55 to 1.03 ms CPU per call on the device. Sensor values are not cached.
+Memory sampling also reads PyTorch allocator statistics once per sample instead
+of calling four convenience helpers that each rebuild the same mapping. An
+isolated Jetson check measured about 0.92 to 0.18 ms thread CPU per memory
+sample. The [matched runtime-sampler check](receipts/runtime-sampler-cleanup-20261012.json)
+then reduced benchmark sampler thread CPU from 2.14 to 1.38/1.40 ms per 100 ms
+sample. Busy processed rate repeated at 26.48/26.26 FPS per camera versus 25.53
+for the matched control; overload improvement was smaller and variable. The
+current/peak allocated and reserved counters remain fresh. Never subtract
+sampler cost from FPS.
 
 GPU timing requests are saved in the measurement method, so comparison reports
-distinguish extra CUDA events from normal capacity tracing. The short
-[detector wait check](receipts/detector-host-wait-20261011.json) found overload
-detector wall time about 21.5 ms against 6.5 ms GPU execution and 1.9 ms input
-wait on the same sampled calls. The remainder includes CPU work and host waits;
-it does not identify their cause or prove a throughput improvement.
+distinguish extra CUDA events from normal capacity tracing. `--gpu-timing` is a
+diagnostic: sampled detector calls now also report stream-completion wait,
+caller-thread CPU/off-CPU time, Linux run-queue delay/context switches and the
+existing preprocess/inference/postprocess boundaries. Standard capacity runs do
+not collect this scheduler detail. The [host-wait follow-up](receipts/detector-host-wait-detail-20261012.json)
+found overload sampled calls mostly off-CPU, but only about 1 ms was runnable
+run-queue delay. The boundary-corrected follow-up measured about 17.9 ms
+off-CPU against 1.7 ms runnable delay on the same GPU-timed calls. The required
+CUDA completion wait accounted for about 6.0 ms off-CPU; preprocessing accounted
+for about 6.0 ms off-CPU with about 0.8 ms run-queue delay. A temporary substep
+trace found the load-dependent
+preprocess wait across both frame uploads, channel reorder and normalization,
+not one removable Python section. This localizes the delay to blocking around
+the detector input/native CUDA path and rules out CPU run-queue starvation as
+the main cause; it does not distinguish driver/library blocking from every host
+lock or GIL reacquisition. Do not label the remainder GPU idle or pure CPU work.
+The scheduler-detail marker measured about 43 microseconds versus 1.7
+microseconds for the normal marker: roughly 0.37 ms extra on a sampled detector
+call before the already-existing CUDA-event cost. Never subtract this cost from
+FPS. A later [pinned-upload check](receipts/detector-pinned-upload-20261012.json)
+provided direct device evidence for a smaller design than the rejected pool:
+one detector-owned reusable pinned B2 buffer preserved the exact model input,
+reduced isolated completed input conversion from 2.12 to 1.45 ms, and repeated
+about a 2% overload FPS gain with 6-7% lower detector wall time. It adds no
+cross-thread ownership, queue or setting.
 The [current two-worker OpenCV screen](receipts/opencv-current-workers-20261011.json)
 preserved pixels but did not improve busy/overload FPS. The original six-worker
 setting remains. Do not repeat this tuning without new evidence.
