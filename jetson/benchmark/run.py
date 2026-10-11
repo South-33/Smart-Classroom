@@ -435,6 +435,7 @@ class Trace:
     def measurement_method(self) -> dict[str, object]:
         return {
             "stage_trace": "sampled",
+            "stage_interval_scope": "wrapped_production_call",
             "sample_every_calls": TRACE_SAMPLE_EVERY,
             "fully_traced_stages": sorted(FULL_TRACE_STAGES),
             "counts": "complete even when stage intervals are sampled",
@@ -581,7 +582,6 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
     @functools.wraps(original)
     def call(*args, **kwargs):
         measured = trace.should_measure(stage)
-        start = stage_marker() if measured else None
         graphs = getattr(owner, "_cuda_graphs", None) if stage == "detector" else None
         previous_gpu_measure = getattr(graphs, "measure_gpu_execution", False)
         gpu_sampled = bool(
@@ -594,6 +594,14 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             graphs.last_gpu_execution_ms = None
             graphs.last_gpu_input_wait_ms = None
             graphs.measure_gpu_execution = gpu_sampled
+        forensic_setter = (
+            getattr(owner, "set_forensic_trace", None)
+            if stage == "detector"
+            else None
+        )
+        previous_forensic = bool(getattr(owner, "forensic_trace_enabled", False))
+        if gpu_sampled and callable(forensic_setter):
+            forensic_setter(True)
         scoped_inputs = stage in {"detector", "pose"}
         count = len(args[0]) if args and isinstance(args[0], (list, tuple)) else 1
         previous = getattr(scene.model_inputs, "frames", None)
@@ -620,11 +628,21 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             scene.model_inputs.frames = scoped_frames
             scene.model_inputs.enrollment_tail = enrollment_tail
             count = len(scoped_frames)
+        start = (
+            stage_marker(scheduler_detail=gpu_sampled)
+            if measured
+            else None
+        )
+        end = None
         try:
             output = original(*args, **kwargs)
+            if start is not None:
+                end = stage_marker(scheduler_detail=gpu_sampled)
         finally:
             if graphs is not None:
                 graphs.measure_gpu_execution = previous_gpu_measure
+            if gpu_sampled and callable(forensic_setter):
+                forensic_setter(previous_forensic)
             if scoped_inputs:
                 scene.model_inputs.frames = previous
                 scene.model_inputs.enrollment_tail = previous_enrollment_tail
@@ -633,7 +651,9 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         trace.add(stage, count)
         event = None if start is None else {
             "stage": stage, "phase": scene.phase()["name"],
-            "start": start, "end": stage_marker(), "count": count,
+            "start": start,
+            "end": end,
+            "count": count,
             "intervals_sampled": stage not in FULL_TRACE_STAGES,
         }
         if event is not None and stage == "detector" and gpu_sampled:
@@ -643,6 +663,62 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             wait_ms = getattr(graphs, "last_gpu_input_wait_ms", None)
             if isinstance(wait_ms, (int, float)) and wait_ms >= 0:
                 event["gpu_input_wait_ms"] = float(wait_ms)
+            completion_wait = getattr(graphs, "last_gpu_completion_wait", None)
+            if isinstance(completion_wait, dict):
+                event["gpu_completion_wait"] = dict(completion_wait)
+            breakdown = getattr(owner, "last_predict_breakdown_ms", None)
+            if isinstance(breakdown, dict):
+                event["detector_breakdown_ms"] = {
+                    key: float(value)
+                    for key, value in breakdown.items()
+                    if isinstance(value, (int, float)) and value >= 0
+                }
+            timeline = getattr(owner, "last_predict_timeline", None)
+            if isinstance(timeline, dict):
+                interval_names = {
+                    "preprocess": ("predict_start", "preprocess_end"),
+                    "inference": ("preprocess_end", "inference_end"),
+                    "postprocess": ("inference_end", "postprocess_end"),
+                    "output_copy": ("inference_end", "output_copy_end"),
+                    "rows_decode": ("output_copy_end", "postprocess_end"),
+                }
+                host_intervals = {}
+                for name, (start_name, end_name) in interval_names.items():
+                    interval_start = timeline.get(start_name)
+                    interval_end = timeline.get(end_name)
+                    if not isinstance(interval_start, dict) or not isinstance(interval_end, dict):
+                        continue
+                    wall_ms = (
+                        interval_end["wall_ns"] - interval_start["wall_ns"]
+                    ) / 1_000_000.0
+                    thread_cpu_ms = (
+                        interval_end["thread_cpu_ns"]
+                        - interval_start["thread_cpu_ns"]
+                    ) / 1_000_000.0
+                    detail = {
+                        "wall_ms": wall_ms,
+                        "thread_cpu_ms": thread_cpu_ms,
+                        "off_cpu_ms": wall_ms - thread_cpu_ms,
+                        "cpu_core_start": interval_start.get("cpu_core"),
+                        "cpu_core_end": interval_end.get("cpu_core"),
+                    }
+                    for key in (
+                        "voluntary_context_switches",
+                        "involuntary_context_switches",
+                    ):
+                        if key in interval_start and key in interval_end:
+                            detail[key] = interval_end[key] - interval_start[key]
+                    if (
+                        "sched_runqueue_wait_ns" in interval_start
+                        and "sched_runqueue_wait_ns" in interval_end
+                    ):
+                        detail["runqueue_wait_ms"] = (
+                            interval_end["sched_runqueue_wait_ns"]
+                            - interval_start["sched_runqueue_wait_ns"]
+                        ) / 1_000_000.0
+                    host_intervals[name] = detail
+                if host_intervals:
+                    event["detector_host_intervals"] = host_intervals
         if event is not None and stage == "face_crop":
             # A face-acquisition call is only an attempt. Count usable source
             # geometry separately from PAD and face-ID model items that ran.
@@ -1177,8 +1253,11 @@ def run(
                 if watcher is not threading.current_thread():
                     watcher.join(timeout=5)
 
-    def capture(*args):
-        return CaptureWorker(*args,frame_transform=scene.frame)
+    def capture(*args, **kwargs):
+        # Preserve production capture options such as the qualified native-YUYV
+        # outside-camera path. The benchmark replaces only the frame transform;
+        # it must not silently narrow the real CaptureWorker constructor.
+        return CaptureWorker(*args, frame_transform=scene.frame, **kwargs)
 
     # No real identity registry, cloud enrollment or classroom actuator is used.
     for key in ("CONVEX_URL","VITE_CONVEX_URL","MODEL_WORKER_TOKEN"):

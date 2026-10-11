@@ -78,7 +78,7 @@ def main() -> int:
     run.add_argument(
         "--gpu-timing",
         action="store_true",
-        help="Sample detector graph execution and input-dependency wait (diagnostic overhead)",
+        help="Sample detector GPU intervals and host completion wait (diagnostic overhead)",
     )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
@@ -163,7 +163,10 @@ def main() -> int:
         )
         summary = report_run(root)
         show_summary(summary)
-        return 0 if summary["coverage_complete"] else 2
+        # Coverage and capacity are benchmark results, not process failures.
+        # Short diagnostic runs intentionally leave work incomplete. Keep
+        # operational failure as the shell signal and qualification in JSON.
+        return 0
     return 0
 
 

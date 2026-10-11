@@ -14,7 +14,9 @@ from jetson.benchmark import run as benchmark
 from jetson.benchmark.report import (
     compare_runs,
     counted_throughput,
+    process_cpu_summary,
     recording_mode_covered,
+    recording_mode_coverage,
     resource_rows,
     summarize,
 )
@@ -38,9 +40,71 @@ def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
         assert graphs.measure_gpu_execution
         graphs.last_gpu_execution_ms = 3.25
         graphs.last_gpu_input_wait_ms = 1.75
+        graphs.last_gpu_completion_wait = {
+            "wall_ms": 5.5,
+            "thread_cpu_ms": 0.25,
+            "voluntary_context_switches": 1,
+            "involuntary_context_switches": 0,
+        }
+        owner.last_predict_breakdown_ms = {
+            "preprocess": 0.5,
+            "inference": 5.75,
+            "postprocess": 0.75,
+        }
+        owner.last_predict_timeline = {
+            "predict_start": {
+                "wall_ns": 1_000_000,
+                "thread_cpu_ns": 100_000,
+                "cpu_core": 1,
+                "voluntary_context_switches": 10,
+                "involuntary_context_switches": 4,
+                "sched_runqueue_wait_ns": 20_000,
+            },
+            "preprocess_end": {
+                "wall_ns": 1_500_000,
+                "thread_cpu_ns": 300_000,
+                "cpu_core": 2,
+                "voluntary_context_switches": 12,
+                "involuntary_context_switches": 5,
+                "sched_runqueue_wait_ns": 120_000,
+            },
+            "inference_end": {
+                "wall_ns": 7_250_000,
+                "thread_cpu_ns": 600_000,
+                "cpu_core": 2,
+                "voluntary_context_switches": 14,
+                "involuntary_context_switches": 6,
+                "sched_runqueue_wait_ns": 220_000,
+            },
+            "output_copy_end": {
+                "wall_ns": 7_700_000,
+                "thread_cpu_ns": 800_000,
+                "cpu_core": 2,
+                "voluntary_context_switches": 14,
+                "involuntary_context_switches": 6,
+                "sched_runqueue_wait_ns": 220_000,
+            },
+            "postprocess_end": {
+                "wall_ns": 8_000_000,
+                "thread_cpu_ns": 950_000,
+                "cpu_core": 2,
+                "voluntary_context_switches": 15,
+                "involuntary_context_switches": 6,
+                "sched_runqueue_wait_ns": 220_000,
+            },
+        }
         return frames
 
-    owner = SimpleNamespace(_cuda_graphs=graphs, predict=predict)
+    owner = SimpleNamespace(
+        _cuda_graphs=graphs,
+        last_predict_breakdown_ms={},
+        last_predict_timeline=None,
+        forensic_trace_enabled=False,
+        predict=predict,
+    )
+    owner.set_forensic_trace = lambda enabled: setattr(
+        owner, "forensic_trace_enabled", bool(enabled)
+    )
     scene = SimpleNamespace(
         model_inputs=SimpleNamespace(frames=None),
         phase=lambda: {"name": "busy"},
@@ -52,6 +116,21 @@ def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
     assert samples == ["detector", "detector_gpu_execution"]
     assert events[0]["gpu_execution_ms"] == 3.25
     assert events[0]["gpu_input_wait_ms"] == 1.75
+    assert events[0]["gpu_completion_wait"]["wall_ms"] == 5.5
+    assert events[0]["detector_breakdown_ms"]["inference"] == 5.75
+    assert events[0]["detector_host_intervals"]["preprocess"] == {
+        "wall_ms": 0.5,
+        "thread_cpu_ms": 0.2,
+        "off_cpu_ms": 0.3,
+        "cpu_core_start": 1,
+        "cpu_core_end": 2,
+        "voluntary_context_switches": 2,
+        "involuntary_context_switches": 1,
+        "runqueue_wait_ms": 0.1,
+    }
+    assert not owner.forensic_trace_enabled
+    assert "native_thread_id" in events[0]["start"]
+    assert "native_thread_id" in events[0]["end"]
 
 
 def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
@@ -78,6 +157,46 @@ def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
     assert owner.predict([1]) == [1]
     assert samples == ["detector"]
     assert "gpu_execution_ms" not in events[0]
+    assert "gpu_completion_wait" not in events[0]
+    assert "voluntary_context_switches" not in events[0]["start"]
+
+
+def test_stage_interval_excludes_trace_bookkeeping(monkeypatch):
+    clock = {"wall_ns": 0}
+    events = []
+
+    def marker(*, scheduler_detail=False):
+        del scheduler_detail
+        return {
+            "wall_ns": clock["wall_ns"],
+            "process_cpu_ns": clock["wall_ns"],
+            "thread_cpu_ns": clock["wall_ns"],
+        }
+
+    def add(*_args):
+        clock["wall_ns"] = 1_000
+
+    trace = SimpleNamespace(
+        should_measure=lambda _name: True,
+        add=add,
+        put=events.append,
+    )
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(frames=None),
+        phase=lambda: {"name": "quiet"},
+    )
+
+    def predict(frames):
+        clock["wall_ns"] = 100
+        return frames
+
+    owner = SimpleNamespace(predict=predict)
+    monkeypatch.setattr(benchmark, "stage_marker", marker)
+    benchmark.wrap(trace, scene, owner, "predict", "tracking_cpu")
+
+    assert owner.predict([1]) == [1]
+    assert events[0]["start"]["wall_ns"] == 0
+    assert events[0]["end"]["wall_ns"] == 100
 
 
 def test_shared_pose_wrapper_scopes_geometry_and_enrollment_tail():
@@ -319,6 +438,7 @@ def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path
         assert models == [True] * 9
         assert trace.measurement_method() == {
             "stage_trace": "sampled",
+            "stage_interval_scope": "wrapped_production_call",
             "sample_every_calls": 8,
             "fully_traced_stages": ["detector", "face_id", "pad", "pose"],
             "counts": "complete even when stage intervals are sampled",
@@ -679,6 +799,32 @@ def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
     assert face["models_active"] is True
 
 
+def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes():
+    summary = process_cpu_summary([
+        {
+            "process_cpu": [
+                {"process":"ffmpeg", "parent_process":"python", "cpu_percent_one_core":31.0},
+                {"process":"ffmpeg", "parent_process":"python", "cpu_percent_one_core":29.0},
+                {"process":"Xorg", "parent_process":"gdm-x-session", "cpu_percent_one_core":12.0},
+            ]
+        },
+        {
+            "process_cpu": [
+                {"process":"ffmpeg", "parent_process":"python", "cpu_percent_one_core":70.0},
+            ]
+        },
+    ])
+
+    assert summary[0]["process"] == "ffmpeg"
+    assert summary[0]["parent_process"] == "python"
+    assert summary[0]["cpu_percent_one_core"]["mean"] == 65.0
+    assert summary[0]["cpu_percent_one_core"]["samples"] == 2
+    assert summary[0]["instance_count"]["mean"] == 1.5
+    assert summary[1]["process"] == "Xorg"
+    assert summary[1]["cpu_percent_one_core"]["mean"] == 12.0
+    assert summary[1]["cpu_percent_one_core"]["samples"] == 1
+
+
 def test_sampled_face_crop_intervals_are_not_reported_as_total_attempts(tmp_path):
     root = empty_run(tmp_path / "run", "same")
     result = json.loads((root / "result.json").read_text())
@@ -872,10 +1018,14 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
             "thread_cpu_ms": 3.0, "wall_ms": 5.0,
         },
         "streams": {"A": {"processed": {"current_2s": fps}}},
+        "global_stages": {"recording_prepare_ms": {"current_2s": recording_prepare}},
         "clocks": {"gpu_clock_hz":612000000 if fps == 27 else 918000000},
         "thermal": {"oc3_count":1 if fps == 27 else 2},
         "recorder": {"effective_fps": 2},
-    }) for at, fps in ((1_050_000_000, 27), (1_250_000_000, 28))))
+    }) for at, fps, recording_prepare in (
+        (1_050_000_000, 27, 1.2),
+        (1_250_000_000, 28, 2.4),
+    )))
 
     resources, status = resource_rows(root)
     assert len(resources) == 4 and len(status) == 2
@@ -889,6 +1039,7 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
     assert summary["status_sample_count"] == 2
     assert summary["sampler_cpu_ms"]["mean"] == pytest.approx(0.2)
     assert summary["status_sampler_cpu_ms"]["mean"] == pytest.approx(3.0)
+    assert summary["phases"]["normal"]["recording_prepare_current_2s_ms"]["mean"] == pytest.approx(1.8)
     assert summary["phases"]["normal"]["gpu_clock_steps_hz"] == [612000000, 918000000]
     assert summary["phases"]["normal"]["oc3_counter"] == {"first":1, "last":2}
 
@@ -1025,6 +1176,31 @@ def test_recording_workload_requires_declared_mode_and_full_rate() -> None:
     assert not recording_mode_covered([sample("background", 2.0)], "event")
     assert not recording_mode_covered([sample("event", 5.0)], "event")
     assert not recording_mode_covered([], "event")
+
+
+def test_recording_workload_allows_one_visible_phase_transition_sample() -> None:
+    def sample(mode: str, effective_fps: float) -> dict:
+        return {
+            "recorder": {
+                "mode": mode,
+                "effective_fps": effective_fps,
+                "settings": {"background_fps": 2.0, "event_fps": 15.0},
+            }
+        }
+
+    coverage = recording_mode_coverage(
+        [sample("background", 2.0), sample("event", 15.0), sample("event", 15.0)],
+        "event",
+    )
+    assert coverage == {"covered": True, "transition_samples": 1}
+    assert not recording_mode_covered(
+        [sample("background", 2.0), sample("background", 2.0), sample("event", 15.0)],
+        "event",
+    )
+    assert not recording_mode_covered(
+        [sample("event", 15.0), sample("event", 5.0)],
+        "event",
+    )
 
 
 def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_path):

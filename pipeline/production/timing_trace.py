@@ -33,8 +33,9 @@ def stage_marker(*, scheduler_detail: bool = False) -> dict[str, Any]:
     """Capture a cheap stage boundary marker on the calling thread.
 
     The three clocks are portable and always collected. Linux forensic runs can
-    additionally record the native thread, current CPU, context switches, and
-    faults without reading /proc on the measured thread.
+    additionally record the native thread, current CPU, context switches,
+    faults, and Linux scheduler run-queue delay. The schedstat read is optional
+    forensic overhead and is never used by the normal timing path.
     """
 
     marker: dict[str, Any] = {
@@ -45,7 +46,8 @@ def stage_marker(*, scheduler_detail: bool = False) -> dict[str, Any]:
     if not scheduler_detail:
         return marker
 
-    marker["native_thread_id"] = threading.get_native_id()
+    native_thread_id = threading.get_native_id()
+    marker["native_thread_id"] = native_thread_id
     marker["cpu_core"] = _current_cpu()
     if resource is not None and hasattr(resource, "RUSAGE_THREAD"):
         usage = resource.getrusage(resource.RUSAGE_THREAD)
@@ -57,4 +59,21 @@ def stage_marker(*, scheduler_detail: bool = False) -> dict[str, Any]:
                 "major_faults": int(usage.ru_majflt),
             }
         )
+    if os.name == "posix":
+        try:
+            with open(
+                f"/proc/self/task/{native_thread_id}/schedstat",
+                encoding="ascii",
+            ) as schedstat:
+                fields = schedstat.read().split()
+            if len(fields) >= 3:
+                marker.update(
+                    {
+                        "sched_runtime_ns": int(fields[0]),
+                        "sched_runqueue_wait_ns": int(fields[1]),
+                        "sched_timeslices": int(fields[2]),
+                    }
+                )
+        except (OSError, ValueError):
+            pass
     return marker

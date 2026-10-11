@@ -10,6 +10,7 @@ import torch
 
 from pipeline.production.jetson_performance import is_jetson
 from pipeline.production.config import DEFAULT_TOPDOWN_POSE_INPUT
+from pipeline.production.timing_trace import stage_marker
 
 
 def copy_to_reusable_cpu(
@@ -145,6 +146,8 @@ class YoloCudaGraphs:
         if captured is None or model_input.dtype != captured.model_input.dtype:
             return None
         measure = bool(getattr(self, "measure_gpu_execution", False))
+        if measure:
+            self.last_gpu_completion_wait = None
         wait_started = torch.cuda.Event(enable_timing=True) if measure else None
         wait_ended = torch.cuda.Event(enable_timing=True) if measure else None
         if wait_started is not None:
@@ -164,7 +167,40 @@ class YoloCudaGraphs:
             captured.graph.replay()
             if ended is not None:
                 ended.record(self._stream)
+        completion_started = stage_marker(scheduler_detail=True) if measure else None
         self._stream.synchronize()
+        if completion_started is not None:
+            completion_ended = stage_marker(scheduler_detail=True)
+            completion_wall_ms = (
+                completion_ended["wall_ns"] - completion_started["wall_ns"]
+            ) / 1_000_000.0
+            completion_thread_cpu_ms = (
+                completion_ended["thread_cpu_ns"]
+                - completion_started["thread_cpu_ns"]
+            ) / 1_000_000.0
+            self.last_gpu_completion_wait = {
+                "wall_ms": completion_wall_ms,
+                "thread_cpu_ms": completion_thread_cpu_ms,
+                "off_cpu_ms": completion_wall_ms - completion_thread_cpu_ms,
+                "cpu_core_start": completion_started.get("cpu_core"),
+                "cpu_core_end": completion_ended.get("cpu_core"),
+                "voluntary_context_switches": (
+                    completion_ended.get("voluntary_context_switches", 0)
+                    - completion_started.get("voluntary_context_switches", 0)
+                ),
+                "involuntary_context_switches": (
+                    completion_ended.get("involuntary_context_switches", 0)
+                    - completion_started.get("involuntary_context_switches", 0)
+                ),
+            }
+            if (
+                "sched_runqueue_wait_ns" in completion_started
+                and "sched_runqueue_wait_ns" in completion_ended
+            ):
+                self.last_gpu_completion_wait["runqueue_wait_ms"] = (
+                    completion_ended["sched_runqueue_wait_ns"]
+                    - completion_started["sched_runqueue_wait_ns"]
+                ) / 1_000_000.0
         if wait_started is not None and wait_ended is not None:
             self.last_gpu_input_wait_ms = wait_started.elapsed_time(wait_ended)
         if started is not None and ended is not None:

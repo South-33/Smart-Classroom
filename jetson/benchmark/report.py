@@ -35,6 +35,60 @@ def stats(values) -> dict:
             "max":max(finite)} if finite else {"samples":0,"mean":None,"p50":None,"p95":None,"max":None}
 
 
+def process_cpu_summary(rows: list[dict]) -> list[dict]:
+    """Aggregate the existing once-per-second top-process samples by identity.
+
+    Multiple matching processes in one sample are summed first (for example the
+    two event-mode FFmpeg encoders). Missing identities are not treated as zero:
+    the sampler intentionally retains only its top 20 CPU users, so an omitted
+    process is unknown rather than idle.
+    """
+
+    cpu_by_identity: dict[tuple[str, str | None], list[float]] = defaultdict(list)
+    instances_by_identity: dict[tuple[str, str | None], list[int]] = defaultdict(list)
+    for row in rows:
+        raw = row.get("process_cpu")
+        if not isinstance(raw, list):
+            continue
+        sample_cpu: dict[tuple[str, str | None], float] = defaultdict(float)
+        sample_instances: dict[tuple[str, str | None], int] = defaultdict(int)
+        for process in raw:
+            if not isinstance(process, dict):
+                continue
+            name = process.get("process")
+            value = process.get("cpu_percent_one_core")
+            if not isinstance(name, str) or not name or isinstance(value, bool):
+                continue
+            try:
+                cpu = float(value)
+            except (TypeError, ValueError):
+                continue
+            if not np.isfinite(cpu):
+                continue
+            parent = process.get("parent_process")
+            key = (name, parent if isinstance(parent, str) and parent else None)
+            sample_cpu[key] += cpu
+            sample_instances[key] += 1
+        for key, cpu in sample_cpu.items():
+            cpu_by_identity[key].append(cpu)
+            instances_by_identity[key].append(sample_instances[key])
+
+    result = [
+        {
+            "process": key[0],
+            "parent_process": key[1],
+            "cpu_percent_one_core": stats(values),
+            "instance_count": stats(instances_by_identity[key]),
+        }
+        for key, values in cpu_by_identity.items()
+    ]
+    return sorted(
+        result,
+        key=lambda row: row["cpu_percent_one_core"]["mean"] or 0.0,
+        reverse=True,
+    )
+
+
 def rows(path: Path):
     if path.is_file():
         handle = path.open(encoding="utf-8")
@@ -85,26 +139,45 @@ def _recording_policy(root: Path) -> dict | None:
     return dict(settings) if isinstance(settings, dict) else None
 
 
-def recording_mode_covered(samples: list[dict], expected_mode: str) -> bool:
-    """Require the declared recorder workload, not merely any saved frames."""
+def recording_mode_coverage(samples: list[dict], expected_mode: str) -> dict[str, object]:
+    """Require the declared recorder workload after one visible transition sample.
+
+    The recorder follows engine state asynchronously, so the first ~1 Hz status
+    sample after a synthetic phase boundary can still describe the prior mode.
+    Keep that transition visible, but do not equate it with failing the whole
+    phase when the recorder reaches the requested full rate by the next sample
+    and sustains it for the rest of the phase.
+    """
     if expected_mode not in {"background", "event"} or not samples:
-        return False
+        return {"covered": False, "transition_samples": None}
     rate_key = f"{expected_mode}_fps"
-    for row in samples:
+
+    def matches(row: dict) -> bool:
         recorder = row.get("recorder") or {}
         settings = recorder.get("settings") or {}
         expected_fps = settings.get(rate_key)
         effective_fps = recorder.get("effective_fps")
-        if (
+        return not (
             recorder.get("mode") != expected_mode
             or isinstance(expected_fps, bool)
             or not isinstance(expected_fps, (int, float))
             or isinstance(effective_fps, bool)
             or not isinstance(effective_fps, (int, float))
             or effective_fps + 1e-6 < expected_fps
-        ):
-            return False
-    return True
+        )
+
+    first_match = next((index for index, row in enumerate(samples) if matches(row)), None)
+    covered = (
+        first_match is not None
+        and first_match <= 1
+        and all(matches(row) for row in samples[first_match:])
+    )
+    return {"covered": covered, "transition_samples": first_match}
+
+
+def recording_mode_covered(samples: list[dict], expected_mode: str) -> bool:
+    """Compatibility boolean for callers that need only workload coverage."""
+    return bool(recording_mode_coverage(samples, expected_mode)["covered"])
 
 
 def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run_id: str) -> dict:
@@ -213,6 +286,116 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "gpu_input_wait_ms": stats(event.get("gpu_input_wait_ms") for event in stage_events),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
+            if stage == "detector":
+                gpu_events = [event for event in stage_events if "gpu_execution_ms" in event]
+                timing[stage].update({
+                    # Keep the wall/CPU side of the GPU diagnostic on the exact
+                    # same sampled calls as the CUDA event fields. The normal
+                    # wall_ms/thread_cpu_ms fields above can have more samples.
+                    "gpu_sample_interval_samples": len(gpu_events),
+                    "gpu_sample_wall_ms": stats(
+                        (event["end"]["wall_ns"] - event["start"]["wall_ns"]) / 1e6
+                        for event in gpu_events
+                    ),
+                    "gpu_sample_thread_cpu_ms": stats(
+                        (event["end"]["thread_cpu_ns"] - event["start"]["thread_cpu_ns"]) / 1e6
+                        for event in gpu_events
+                    ),
+                    "gpu_sample_process_cpu_ms": stats(
+                        (event["end"]["process_cpu_ns"] - event["start"]["process_cpu_ns"]) / 1e6
+                        for event in gpu_events
+                    ),
+                    "gpu_sample_other_thread_cpu_ms": stats(
+                        (
+                            (event["end"]["process_cpu_ns"] - event["start"]["process_cpu_ns"])
+                            - (event["end"]["thread_cpu_ns"] - event["start"]["thread_cpu_ns"])
+                        ) / 1e6
+                        for event in gpu_events
+                    ),
+                    "gpu_completion_wait_wall_ms": stats(
+                        (event.get("gpu_completion_wait") or {}).get("wall_ms")
+                        for event in stage_events
+                    ),
+                    "gpu_completion_wait_thread_cpu_ms": stats(
+                        (event.get("gpu_completion_wait") or {}).get("thread_cpu_ms")
+                        for event in stage_events
+                    ),
+                    "gpu_completion_wait_off_cpu_ms": stats(
+                        (event.get("gpu_completion_wait") or {}).get("off_cpu_ms")
+                        for event in stage_events
+                    ),
+                    "gpu_completion_wait_runqueue_wait_ms": stats(
+                        (event.get("gpu_completion_wait") or {}).get("runqueue_wait_ms")
+                        for event in stage_events
+                    ),
+                    "gpu_completion_wait_voluntary_switches": stats(
+                        (event.get("gpu_completion_wait") or {}).get(
+                            "voluntary_context_switches"
+                        )
+                        for event in stage_events
+                    ),
+                    "gpu_completion_wait_involuntary_switches": stats(
+                        (event.get("gpu_completion_wait") or {}).get(
+                            "involuntary_context_switches"
+                        )
+                        for event in stage_events
+                    ),
+                    "detector_voluntary_switches": stats(
+                        event["end"].get("voluntary_context_switches", 0)
+                        - event["start"].get("voluntary_context_switches", 0)
+                        for event in stage_events
+                        if "voluntary_context_switches" in event["start"]
+                        and "voluntary_context_switches" in event["end"]
+                    ),
+                    "detector_involuntary_switches": stats(
+                        event["end"].get("involuntary_context_switches", 0)
+                        - event["start"].get("involuntary_context_switches", 0)
+                        for event in stage_events
+                        if "involuntary_context_switches" in event["start"]
+                        and "involuntary_context_switches" in event["end"]
+                    ),
+                    "detector_off_cpu_ms": stats(
+                        (
+                            (event["end"]["wall_ns"] - event["start"]["wall_ns"])
+                            - (
+                                event["end"]["thread_cpu_ns"]
+                                - event["start"]["thread_cpu_ns"]
+                            )
+                        ) / 1_000_000.0
+                        for event in gpu_events
+                    ),
+                    "detector_runqueue_wait_ms": stats(
+                        (
+                            event["end"]["sched_runqueue_wait_ns"]
+                            - event["start"]["sched_runqueue_wait_ns"]
+                        ) / 1_000_000.0
+                        for event in gpu_events
+                        if "sched_runqueue_wait_ns" in event["start"]
+                        and "sched_runqueue_wait_ns" in event["end"]
+                    ),
+                })
+                for component in (
+                    "preprocess", "inference", "postprocess", "output_copy", "rows_decode"
+                ):
+                    timing[stage][f"detector_{component}_ms"] = stats(
+                        (event.get("detector_breakdown_ms") or {}).get(component)
+                        for event in stage_events
+                    )
+                    for metric in (
+                        "thread_cpu_ms",
+                        "off_cpu_ms",
+                        "runqueue_wait_ms",
+                        "voluntary_context_switches",
+                        "involuntary_context_switches",
+                    ):
+                        timing[stage][f"detector_{component}_{metric}"] = stats(
+                            (
+                                (event.get("detector_host_intervals") or {})
+                                .get(component, {})
+                                .get(metric)
+                            )
+                            for event in stage_events
+                        )
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
                            if phase_start <= event["end"]["wall_ns"] < phase_end)
                            for client in ("preview", "status", "attendance")}
@@ -266,15 +449,17 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             (row.get("recorder") or {}).get("effective_fps",0) > 0 for row in phase)
         checks["recording"] = checks["recording"] and bool(pairs)
         expected_recording_mode = definition.get("recording_mode")
+        recording_workload = None
         if expected_recording_mode is not None:
             recording_samples = (
                 [row for row in status_samples if row.get("phase") == name]
                 if status_samples else phase
             )
-            checks["recording_workload"] = recording_mode_covered(
+            recording_workload = recording_mode_coverage(
                 recording_samples,
                 str(expected_recording_mode),
             )
+            checks["recording_workload"] = bool(recording_workload["covered"])
         if definition.get("people",0):
             checks["pose"] = bool(timing.get("pose",{}).get("items"))
         if definition["faces"]:
@@ -449,6 +634,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             elif replaced > 0:
                 missing.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
         phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
+            "recording_workload": recording_workload,
             "face_work": {
                 "usable_crop_attempts":None if crop_intervals_sampled else usable_crops,
                 "total_crop_attempts":None if crop_intervals_sampled else len(crop_events),
@@ -466,6 +652,16 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "sampler_wall_ms":stats((row.get("sampler_cost_previous") or {}).get("wall_ms") for row in phase),
             "status_sampler_cpu_ms":stats((row.get("status_sampler_cost_previous") or {}).get("thread_cpu_ms") for row in status_samples if row["phase"] == name),
             "status_sampler_wall_ms":stats((row.get("status_sampler_cost_previous") or {}).get("wall_ms") for row in status_samples if row["phase"] == name),
+            "process_cpu_percent_one_core":process_cpu_summary(
+                [row for row in status_samples if row["phase"] == name]
+            ),
+            # Reuse the engine's existing rolling metric. This makes recording
+            # color materialization + resize visible without adding another
+            # benchmark hook or sampler on the Jetson.
+            "recording_prepare_current_2s_ms":stats(
+                row.get("global_stages",{}).get("recording_prepare_ms",{}).get("current_2s")
+                for row in status_samples if row["phase"] == name
+            ),
             "passage_inferences":inference_count,
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
