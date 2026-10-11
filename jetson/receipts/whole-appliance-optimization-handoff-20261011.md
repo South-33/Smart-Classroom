@@ -52,7 +52,7 @@ The retained work does **not** intentionally skip frames, lower camera/preview/r
 - Replacing the person detector with pose boxes: replay did not preserve detector-owned person coverage in dense scenes.
 - 918 MHz GPU profile: produced OC3 over-current events. The qualified 816 MHz GPU / 1728 MHz CPU profile remains selected; see the current clock-sweep receipt.
 
-## Current measured state
+## Measured state at consolidation
 
 Normal/light scenes sustain about 30 FPS per camera. Recent accepted short loaded runs are roughly 25–26 FPS/camera in busy and 18–19 FPS/camera in overload. These numbers are workload measurements, not a new hard guarantee.
 
@@ -68,6 +68,11 @@ The largest remaining appliance costs are approximately:
 - Passage process roughly 10–20% of one core depending on scene activity.
 
 Memory pressure is currently healthy by `MemAvailable` (roughly 1.9–2.0 GiB in recent live soak). Existing swap usage appears largely historical/inactive; do not treat non-zero swap occupancy alone as active pressure. Power/thermal protection and OC3 counters remain part of acceptance.
+
+Later work reduced [polling cost](polling-cost-20261011.json) and removed
+[old desktop indicator groups](desktop-indicator-cleanup-20261011.json).
+Use the Jetson owner for the latest reference; the costs above describe this
+earlier consolidation and must not be mixed with later full runs.
 
 ## Review result and later work
 

@@ -1,0 +1,205 @@
+{
+  "date": "2026-10-11",
+  "scope": "Stop old desktop power-indicator application groups already excluded from autostart. No power-mode or service setting changes.",
+  "before": {
+    "processes": 968,
+    "sampler_thread_cpu_ms_median": 30.062911999999997,
+    "memory": {
+      "memory_total_bytes": 7976849408,
+      "memory_available_bytes": 1985142784,
+      "memory_used_bytes": 5991706624,
+      "memory_available_ratio": 0.2489,
+      "swap_total_bytes": 3988414464,
+      "swap_used_bytes": 3314524160,
+      "process_rss_bytes": 31469568,
+      "memory_pressure": "normal",
+      "process_rss_anon_bytes": 17866752,
+      "process_rss_file_bytes": 13602816,
+      "process_rss_shmem_bytes": 0,
+      "process_vm_swap_bytes": 0,
+      "pytorch_cuda_allocated_bytes": null,
+      "pytorch_cuda_reserved_bytes": null,
+      "pytorch_cuda_peak_allocated_bytes": null,
+      "pytorch_cuda_peak_reserved_bytes": null
+    },
+    "clocks": {
+      "cpu_clock_khz": 1728000,
+      "cpu_max_khz": 1728000,
+      "gpu_clock_hz": 816000000,
+      "emc_clock_hz": null
+    },
+    "thermal": {
+      "cpu_temp_c": 59.5,
+      "gpu_temp_c": 58.7,
+      "oc3_count": 163
+    }
+  },
+  "after": {
+    "processes": 326,
+    "sampler_thread_cpu_ms_median": 10.013504000000001,
+    "memory": {
+      "memory_total_bytes": 7976849408,
+      "memory_available_bytes": 2926100480,
+      "memory_used_bytes": 5050748928,
+      "memory_available_ratio": 0.3668,
+      "swap_total_bytes": 3988414464,
+      "swap_used_bytes": 1479254016,
+      "process_rss_bytes": 31469568,
+      "memory_pressure": "normal",
+      "process_rss_anon_bytes": 17866752,
+      "process_rss_file_bytes": 13602816,
+      "process_rss_shmem_bytes": 0,
+      "process_vm_swap_bytes": 0,
+      "pytorch_cuda_allocated_bytes": null,
+      "pytorch_cuda_reserved_bytes": null,
+      "pytorch_cuda_peak_allocated_bytes": null,
+      "pytorch_cuda_peak_reserved_bytes": null
+    },
+    "clocks": {
+      "cpu_clock_khz": 1728000,
+      "cpu_max_khz": 1728000,
+      "gpu_clock_hz": 816000000,
+      "emc_clock_hz": null
+    },
+    "thermal": {
+      "cpu_temp_c": 59.4,
+      "gpu_temp_c": 58.2,
+      "oc3_count": 163
+    }
+  },
+  "active_indicator_groups_before": 34,
+  "full_device_fps_claim": null,
+  "decision": "Keep existing hidden autostart and stop already-running indicator application groups during terminal setup.",
+  "notes": [
+    "34 desktop indicator groups stopped. Old event-waiting children were adopted by the user systemd manager; this was not a SmartCampus service leak.",
+    "Sampler still reads every process. Its lower cost after cleanup reflects fewer actual processes, not omitted counters.",
+    "Available memory rose about 897 MiB during a quiet live check. This is not a matched loaded FPS result.",
+    "CPU/GPU clocks and OC3 counter matched before and after. EMC was unreadable to this unprivileged probe, not zero.",
+    "No physical lights, thresholds, frame policy, model inputs, electrical limits or firmware were changed.",
+    "The full run also includes the previously accepted reader changes. It is a clean-session reference, not an isolated or repeated FPS test of removing the indicator."
+  ],
+  "full_compute_run": {
+    "path": "jetson/benchmark/output/appliance-clean-session-20261011",
+    "scenario_sha256": "1d670a8aaae7bfae31f7cef1f21f644ef1f48de22f05a9bbebcaa32364209ab5",
+    "collected_sha256_verified_files": 65,
+    "coverage_complete": false,
+    "missing_work": [
+      "quiet: camera B replaced 1 scheduler frames",
+      "normal: camera A replaced 3 scheduler frames",
+      "normal: camera B replaced 5 scheduler frames",
+      "enrollment_only: camera A missed 1 child frames",
+      "enrollment_only: camera A replaced 3 scheduler frames",
+      "enrollment_only: camera B replaced 5 scheduler frames",
+      "enrollment: camera A missed 2 child frames",
+      "enrollment: camera A replaced 6 scheduler frames",
+      "enrollment: camera B replaced 10 scheduler frames",
+      "busy: camera A missed 65 child frames",
+      "busy: camera A replaced 73 scheduler frames",
+      "busy: camera B missed 55 child frames",
+      "busy: camera B replaced 84 scheduler frames",
+      "overload: camera A missed 322 child frames",
+      "overload: camera A replaced 91 scheduler frames",
+      "overload: camera B missed 320 child frames",
+      "overload: camera B replaced 95 scheduler frames",
+      "recovery: camera A missed 10 child frames",
+      "recovery: camera A replaced 6 scheduler frames",
+      "recovery: camera B missed 9 child frames",
+      "recovery: camera B replaced 8 scheduler frames"
+    ],
+    "services_restored": true,
+    "enrollment_requested": 176,
+    "enrollment_completed": 176,
+    "errors": [],
+    "client_exit_codes": [
+      0,
+      0
+    ],
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "status_sampler_cpu_ms": {
+      "samples": 215,
+      "mean": 24.786044427906972,
+      "p50": 23.481056,
+      "p95": 32.3977856,
+      "max": 151.189472
+    },
+    "phases": {
+      "normal": {
+        "processed_fps_per_camera": 29.842846798907992,
+        "recording_written_fps": 2.0,
+        "status_sampler_cpu_ms": {
+          "samples": 27,
+          "mean": 23.764086518518525,
+          "p50": 23.811584,
+          "p95": 26.355702400000002,
+          "max": 27.698944
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        }
+      },
+      "busy": {
+        "processed_fps_per_camera": 25.192145637732487,
+        "recording_written_fps": 13.966666666666667,
+        "status_sampler_cpu_ms": {
+          "samples": 26,
+          "mean": 27.475943384615384,
+          "p50": 27.784848,
+          "p95": 29.70468,
+          "max": 30.212864
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        }
+      },
+      "overload": {
+        "processed_fps_per_camera": 15.881857902616407,
+        "recording_written_fps": 12.2,
+        "status_sampler_cpu_ms": {
+          "samples": 27,
+          "mean": 36.0876077037037,
+          "p50": 32.201088,
+          "p95": 34.5666048,
+          "max": 151.189472
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        }
+      }
+    },
+    "changed_source_vs_sampler_candidate": [
+      "jetson/benchmark/report.py",
+      "pipeline/production/preview/ipc.py",
+      "pipeline/production/recording/ipc.py"
+    ],
+    "artifacts_match_sampler_candidate": true,
+    "settings_match_sampler_candidate": true
+  }
+}

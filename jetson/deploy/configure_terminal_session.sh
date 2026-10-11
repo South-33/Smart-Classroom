@@ -59,6 +59,9 @@ block_dbus_service org.freedesktop.PackageKit.service org.freedesktop.PackageKit
 systemctl --user mask --now \
   tracker-miner-fs-3.service \
   org.gnome.SettingsDaemon.PrintNotifications.service >/dev/null 2>&1 || true
+# Old indicator launches can leave event-waiting children after the UI exits.
+# Stop their application groups as well as hiding the next autostart.
+systemctl --user stop 'app-gnome-nvpmodel_indicator-*.scope' >/dev/null 2>&1 || true
 pkill -f '^/usr/bin/gnome-software( |$)' 2>/dev/null || true
 pkill -x update-notifier 2>/dev/null || true
 pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)' 2>/dev/null || true

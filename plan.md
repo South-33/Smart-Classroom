@@ -158,6 +158,13 @@ These full runs do not replace the earlier short-run rates as a matched baseline
 Continue from this evidence; inspect the largest loaded costs before adding code.
 Do not subtract sampler costs from FPS. Orin Nano has no NVENC encoder;
 an OS update cannot remove software encoding.
+Terminal setup now stops old power-indicator application groups as well as
+hiding autostart. Removing 34 groups freed about 897 MiB and left clocks,
+OC3 protection and all five services intact. The full unchanged
+`appliance-clean-session-20261011` run reached 29.84 / 25.19 / 15.88 FPS per
+camera in normal / busy / overload. Source losses remain visible; this is the
+current clean-session reference, not a proved repeatable FPS improvement.
+Do not attribute its results to sampler code alone.
 
 - Passage accuracy and truth review belong to model development. Its owner holds
   the misses, false events and rejected count-cap trial. Check visual truth before

@@ -85,7 +85,21 @@ execution as separate overlapping lanes, and use end-to-end processed FPS to val
 the appliance. Stage measurements exist to locate removable or overlap-friendly work,
 not to manufacture a corrected FPS number by subtraction.
 
-Work the ranked audit queue rather than accumulating unrelated micro-optimizations: hardware/offloaded recording first, demand-active remote preview encoding, minimal display session, detector/pose architecture, detector input conversion, camera decode/copy, terminal rendering, then smaller metering/OS cleanup. Preserve camera quality, recording evidence, 30-FPS preview policy and existing correctness contracts unless a separately qualified design replaces them.
+Use current full-device measurements to choose the next cost to reduce. Inspect
+recording, preview, capture, inference and desktop work; do not repeat rejected
+trials without new evidence. Preserve camera pixels, recording evidence,
+30-FPS preview policy and existing correctness contracts.
+
+Terminal setup hides the desktop power indicator and stops its existing
+application groups. Hiding autostart alone left 34 old groups with hundreds of
+event-waiting children. The [cleanup check](receipts/desktop-indicator-cleanup-20261011.json)
+reduced process count from 968 to 326 and freed about 897 MiB of available RAM.
+Clocks and OC3 count were unchanged; SmartCampus's own protection remains active.
+The full clean-session reference reached 29.84/25.19/15.88 FPS per camera in
+normal/busy/overload. It completed 176/176 enrollment images without recorder
+drops or measured client failures; source losses remain. Status-sampler CPU
+averaged about 25 ms per call. Models and settings matched the earlier run;
+this single follow-up is not an isolated or repeatable FPS improvement claim.
 
 The October 11 optimization consolidation is summarized in [the review handoff](receipts/whole-appliance-optimization-handoff-20261011.md). It records retained work, rejected trials, current busy/overload limits, and the next evidence-driven queue. In particular, direct MJPEG-to-BGR camera decode and one-chunk remote delivery are retained; recorder priority/codec substitutions, native exposure metering, terminal paint changes, and the minimal-X trial are rejected. Remaining capture misses and scheduler replacements under sustained overload stay visible and are not considered solved.
 
