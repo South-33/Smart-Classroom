@@ -1,0 +1,379 @@
+{
+  "date": "2026-10-11",
+  "scope": "Automatic recorder CPU scheduling and software codec alternatives under the unchanged appliance workload.",
+  "baseline": {
+    "coverage_complete": false,
+    "recording_dropped_pairs": 0,
+    "recording_written_pairs": 379,
+    "service_policy": {
+      "KillMode": "mixed",
+      "TimeoutStopSec": "10",
+      "MemoryHigh": "256M",
+      "MemoryMax": "320M",
+      "MemorySwapMax": "0",
+      "TasksMax": "32",
+      "CPUQuota": "50%",
+      "CPUWeight": "1",
+      "IOWeight": "1",
+      "Nice": "19",
+      "CPUSchedulingPolicy": "idle",
+      "IOSchedulingClass": "idle",
+      "OOMScoreAdjust": "900"
+    },
+    "phases": {
+      "normal": {
+        "processed_fps_per_camera": 29.93914051647041,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 0
+        },
+        "scheduler_replaced_frames": {
+          "A": 0,
+          "B": 1
+        }
+      },
+      "enrollment": {
+        "processed_fps_per_camera": 29.50336575106499,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 0
+        },
+        "scheduler_replaced_frames": {
+          "A": 3,
+          "B": 4
+        }
+      },
+      "busy": {
+        "processed_fps_per_camera": 24.972278847613676,
+        "recording_written_fps": 12.625,
+        "capture_missing_sequences": {
+          "A": 7,
+          "B": 6
+        },
+        "scheduler_replaced_frames": {
+          "A": 24,
+          "B": 25
+        }
+      },
+      "overload": {
+        "processed_fps_per_camera": 18.35800940972412,
+        "recording_written_fps": 11.125,
+        "capture_missing_sequences": {
+          "A": 47,
+          "B": 47
+        },
+        "scheduler_replaced_frames": {
+          "A": 35,
+          "B": 35
+        }
+      },
+      "recovery": {
+        "processed_fps_per_camera": 29.84249742677864,
+        "recording_written_fps": 14.625,
+        "capture_missing_sequences": {
+          "A": 11,
+          "B": 11
+        },
+        "scheduler_replaced_frames": {
+          "A": 8,
+          "B": 8
+        }
+      }
+    }
+  },
+  "quota100": {
+    "coverage_complete": false,
+    "recording_dropped_pairs": 0,
+    "recording_written_pairs": 378,
+    "service_policy": {
+      "KillMode": "mixed",
+      "TimeoutStopSec": "10",
+      "MemoryHigh": "256M",
+      "MemoryMax": "320M",
+      "MemorySwapMax": "0",
+      "TasksMax": "32",
+      "CPUQuota": "100%",
+      "CPUWeight": "1",
+      "IOWeight": "1",
+      "Nice": "19",
+      "CPUSchedulingPolicy": "idle",
+      "IOSchedulingClass": "idle",
+      "OOMScoreAdjust": "900"
+    },
+    "phases": {
+      "normal": {
+        "processed_fps_per_camera": 29.81056872675482,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 0
+        },
+        "scheduler_replaced_frames": {
+          "A": 0,
+          "B": 2
+        }
+      },
+      "enrollment": {
+        "processed_fps_per_camera": 29.79228355230466,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 2
+        },
+        "scheduler_replaced_frames": {
+          "A": 2,
+          "B": 1
+        }
+      },
+      "busy": {
+        "processed_fps_per_camera": 25.47758656752496,
+        "recording_written_fps": 11.875,
+        "capture_missing_sequences": {
+          "A": 5,
+          "B": 6
+        },
+        "scheduler_replaced_frames": {
+          "A": 21,
+          "B": 20
+        }
+      },
+      "overload": {
+        "processed_fps_per_camera": 18.58517407603283,
+        "recording_written_fps": 11.625,
+        "capture_missing_sequences": {
+          "A": 35,
+          "B": 34
+        },
+        "scheduler_replaced_frames": {
+          "A": 38,
+          "B": 39
+        }
+      },
+      "recovery": {
+        "processed_fps_per_camera": 29.674850226519297,
+        "recording_written_fps": 14.625,
+        "capture_missing_sequences": {
+          "A": 4,
+          "B": 3
+        },
+        "scheduler_replaced_frames": {
+          "A": 6,
+          "B": 8
+        }
+      }
+    }
+  },
+  "balanced_priority": {
+    "coverage_complete": false,
+    "recording_dropped_pairs": 0,
+    "recording_written_pairs": 395,
+    "service_policy": {
+      "KillMode": "mixed",
+      "TimeoutStopSec": "10",
+      "MemoryHigh": "256M",
+      "MemoryMax": "320M",
+      "MemorySwapMax": "0",
+      "TasksMax": "32",
+      "CPUQuota": "100%",
+      "CPUWeight": "100",
+      "IOWeight": "100",
+      "Nice": "5",
+      "CPUSchedulingPolicy": "other",
+      "IOSchedulingClass": "best-effort",
+      "OOMScoreAdjust": "900"
+    },
+    "phases": {
+      "normal": {
+        "processed_fps_per_camera": 29.864022731049985,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 0
+        },
+        "scheduler_replaced_frames": {
+          "A": 1,
+          "B": 2
+        }
+      },
+      "enrollment": {
+        "processed_fps_per_camera": 29.37995104137126,
+        "recording_written_fps": 1.875,
+        "capture_missing_sequences": {
+          "A": 1,
+          "B": 1
+        },
+        "scheduler_replaced_frames": {
+          "A": 3,
+          "B": 3
+        }
+      },
+      "busy": {
+        "processed_fps_per_camera": 25.313482376698722,
+        "recording_written_fps": 13.875,
+        "capture_missing_sequences": {
+          "A": 6,
+          "B": 6
+        },
+        "scheduler_replaced_frames": {
+          "A": 26,
+          "B": 27
+        }
+      },
+      "overload": {
+        "processed_fps_per_camera": 17.897292119142314,
+        "recording_written_fps": 11.5,
+        "capture_missing_sequences": {
+          "A": 45,
+          "B": 42
+        },
+        "scheduler_replaced_frames": {
+          "A": 30,
+          "B": 33
+        }
+      },
+      "recovery": {
+        "processed_fps_per_camera": 29.588941823542992,
+        "recording_written_fps": 15.0,
+        "capture_missing_sequences": {
+          "A": 4,
+          "B": 2
+        },
+        "scheduler_replaced_frames": {
+          "A": 6,
+          "B": 8
+        }
+      }
+    }
+  },
+  "sched_other_only": {
+    "coverage_complete": false,
+    "recording_dropped_pairs": 0,
+    "recording_written_pairs": 481,
+    "service_policy": {
+      "KillMode": "mixed",
+      "TimeoutStopSec": "10",
+      "MemoryHigh": "256M",
+      "MemoryMax": "320M",
+      "MemorySwapMax": "0",
+      "TasksMax": "32",
+      "CPUQuota": "50%",
+      "CPUWeight": "1",
+      "IOWeight": "1",
+      "Nice": "19",
+      "CPUSchedulingPolicy": "other",
+      "IOSchedulingClass": "idle",
+      "OOMScoreAdjust": "900"
+    },
+    "phases": {
+      "normal": {
+        "processed_fps_per_camera": 29.72350225595779,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 0
+        },
+        "scheduler_replaced_frames": {
+          "A": 2,
+          "B": 3
+        }
+      },
+      "enrollment": {
+        "processed_fps_per_camera": 29.757141070012263,
+        "recording_written_fps": 2.0,
+        "capture_missing_sequences": {
+          "A": 0,
+          "B": 0
+        },
+        "scheduler_replaced_frames": {
+          "A": 2,
+          "B": 2
+        }
+      },
+      "busy": {
+        "processed_fps_per_camera": 24.556181543812546,
+        "recording_written_fps": 13.0,
+        "capture_missing_sequences": {
+          "A": 14,
+          "B": 12
+        },
+        "scheduler_replaced_frames": {
+          "A": 33,
+          "B": 35
+        }
+      },
+      "overload": {
+        "processed_fps_per_camera": 18.329942077586836,
+        "recording_written_fps": 11.6,
+        "capture_missing_sequences": {
+          "A": 57,
+          "B": 59
+        },
+        "scheduler_replaced_frames": {
+          "A": 52,
+          "B": 51
+        }
+      },
+      "recovery": {
+        "processed_fps_per_camera": 29.708583809505193,
+        "recording_written_fps": 14.5,
+        "capture_missing_sequences": {
+          "A": 8,
+          "B": 10
+        },
+        "scheduler_replaced_frames": {
+          "A": 8,
+          "B": 6
+        }
+      }
+    }
+  },
+  "codec_sweep": {
+    "stress_clips": 13,
+    "mpeg4_q3": {
+      "cpu_seconds": 9.497339999999992,
+      "bytes": 5199280
+    },
+    "x264_ultrafast_crf14": {
+      "quality_no_regression_every_clip": true,
+      "cpu_seconds": 8.379005000000005,
+      "bytes": 18664141
+    },
+    "x264_ultrafast_crf16": {
+      "quality_no_regression_every_clip": false,
+      "cpu_seconds": 8.051559,
+      "bytes": 15131493
+    },
+    "x264_ultrafast_crf18": {
+      "quality_no_regression_every_clip": false,
+      "cpu_seconds": 7.888499000000004,
+      "bytes": 12410202
+    },
+    "x264_ultrafast_crf20": {
+      "quality_no_regression_every_clip": false,
+      "cpu_seconds": 7.6237269999999935,
+      "bytes": 9898814
+    },
+    "x264_ultrafast_crf22": {
+      "quality_no_regression_every_clip": false,
+      "cpu_seconds": 7.366474000000007,
+      "bytes": 7948047
+    }
+  },
+  "decision": [
+    "KEEP installed recorder policy: CPUQuota=50%, CPUWeight=1, IOWeight=1, Nice=19, SCHED_IDLE, idle I/O.",
+    "Reject quota-only and priority promotions: they trade recording/inference/capture behavior rather than producing a consistent system-wide gain.",
+    "Reject SCHED_OTHER-only: no recording cadence gain and worse busy capture/inference.",
+    "Keep MPEG-4 q:v=3: the only x264 candidate with no PSNR/SSIM regression on every stress clip (CRF14) uses about 3.59x the storage for only about 12% encoder CPU savings; lower-CPU x264 settings regress quality."
+  ],
+  "restoration_verified": {
+    "CPUQuota": "50%",
+    "CPUWeight": 1,
+    "IOWeight": 1,
+    "Nice": 19,
+    "CPUSchedulingPolicy": "idle",
+    "IOSchedulingClass": "idle",
+    "production_health": "PASS"
+  }
+}

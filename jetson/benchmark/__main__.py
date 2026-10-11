@@ -75,6 +75,11 @@ def main() -> int:
         action="store_true",
         help="Clock-sweep mode: record OC3 increases and allow the runtime clock fallback/recovery policy to continue; normal benchmarks still fail fast",
     )
+    run.add_argument(
+        "--gpu-timing",
+        action="store_true",
+        help="Sample detector graph execution and input-dependency wait (diagnostic overhead)",
+    )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
     from pipeline.production.run import DEFAULT_REGISTRY_PATH
@@ -142,6 +147,8 @@ def main() -> int:
         if os.getpgrp() != os.getpid():
             os.setsid()
         root = args.output or Path(__file__).parent/"output"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        if args.gpu_timing:
+            os.environ["SMARTCAMPUS_BENCHMARK_GPU_TIMING"] = "1"
         performance_overrides = {}
         if args.gpu_profile is not None:
             performance_overrides["SMARTCAMPUS_JETSON_GPU_PROFILE"] = args.gpu_profile

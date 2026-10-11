@@ -876,3 +876,34 @@ def test_one_enrolled_identity_cannot_hard_lock_two_clear_tracks() -> None:
     assert pipeline.states[7].locked_label == "Known"
     assert pipeline.states[8].locked_label is None
     assert "already localized" in pipeline.states[8].decision_reason
+
+
+def test_pose_pad_device_geometry_is_reused_across_faces() -> None:
+    """Crowded frames compare every face, but normalize each display only once."""
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
+        anti_spoof_policy=AntiSpoofPolicy(enabled=True, runtime="cpu", model_path="unused-in-policy-test.onnx"),
+    )
+    tracks = [
+        replace(_track(), track_id=index, bbox=(index * 180, 100, index * 180 + 170, 650))
+        for index in range(1, 4)
+    ]
+
+    class Device:
+        def __init__(self):
+            self.calls = 0
+            self.class_name = "cell phone"
+
+        @property
+        def bbox(self):
+            self.calls += 1
+            return (200, 100, 420, 420)
+
+    device = Device()
+    pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8), tracks,
+        frame_index=1, timestamp_ms=33.0, auxiliary_detections=[device],
+    )
+    assert pipeline.pending_face_count() == 3
+    assert device.calls == 1

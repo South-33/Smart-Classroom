@@ -502,9 +502,15 @@ def _camera_reader_child(
                 normalize_ms = 0.0
             else:
                 failures = 0
-                normalize_started = time.perf_counter()
-                frame = normalize_camera_frame(raw_frame, camera_cfg)
-                normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
+                if direct_read:
+                    # The active profile has no flips; normalization is an
+                    # identity transform. Keep the original pixel buffer.
+                    frame = raw_frame
+                    normalize_ms = 0.0
+                else:
+                    normalize_started = time.perf_counter()
+                    frame = normalize_camera_frame(raw_frame, camera_cfg)
+                    normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
             if write_slot is None:
                 # Capture must never wait for a consumer. A slow inference or
@@ -512,6 +518,10 @@ def _camera_reader_child(
                 # dropping this unpublished ring write preserves freshness and
                 # keeps the camera process alive under backpressure.
                 ring_no_free_slots += 1
+                # Sequence IDs count captured frames, not only publications.
+                # The next published frame now exposes this loss to the
+                # parent's independent sequence-gap accounting as well.
+                next_seq += 1
                 freshness_metrics = freshness_meter.update(frame, captured_at)
                 if freshness_metrics is not None:
                     _put_latest(
@@ -612,6 +622,7 @@ class CameraReaderProcess:
         )
         self._region: shared_memory.SharedMemory | None = None
         self._slots: np.ndarray | None = None
+        self.before_unmap_callback = None
         self._started = False
         self._stopped = False
         self._stop_lock = threading.Lock()
@@ -621,6 +632,13 @@ class CameraReaderProcess:
         self._command_lock = threading.Lock()
         self._next_command_id = 1
         self.last_copy_ms = 0.0
+
+    def mapped_frame_slots(self) -> np.ndarray:
+        """Return the stable parent mapping for this reader's complete frame ring."""
+        slots = self._slots
+        if slots is None:
+            raise RuntimeError("camera shared-memory frame ring is not mapped")
+        return slots
 
     def start(self) -> dict[str, Any]:
         if self._stop_event.is_set():
@@ -654,6 +672,10 @@ class CameraReaderProcess:
             buffer=self._region.buf,
         )
         return payload
+
+    def frame_ring(self) -> np.ndarray | None:
+        """Return the parent mapping that owns all stable camera frame slots."""
+        return self._slots
 
     def _reserve_latest(
         self,
@@ -866,6 +888,11 @@ class CameraReaderProcess:
                     leases_drained = self._active_leases == 0
                 if leases_drained:
                     try:
+                        if (
+                            self.before_unmap_callback is not None
+                            and self._slots is not None
+                        ):
+                            self.before_unmap_callback(self._slots)
                         self._region.close()
                     finally:
                         try:

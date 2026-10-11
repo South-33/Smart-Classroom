@@ -402,6 +402,49 @@ def test_empty_scene_skips_bytetrack_update_and_cpu_box_transfer() -> None:
     assert backend.last_tracking_ms >= 0.0
 
 
+def test_empty_numpy_detection_still_ages_live_tracker_state() -> None:
+    class LiveTracker:
+        tracked_stracks = [SimpleNamespace(track_id=7, is_activated=True)]
+        lost_stracks = []
+
+        def update(self, boxes, *, img):
+            assert isinstance(boxes, np.ndarray)
+            assert boxes.shape == (0, 6)
+            assert img is None
+            return np.empty((0, 7), dtype=np.float32)
+
+    backend = object.__new__(BatchedPersonTracker)
+    backend.task = "detect"
+    backend.trackers = [LiveTracker()]
+    backend.detector_max_side = 640
+    backend.detector_iou = None
+    backend.last_predict_ms = 0.0
+    backend.last_predict_breakdown_ms = {}
+    backend.last_pose_decode_ms = 0.0
+    backend.last_tracking_ms = 0.0
+    backend.last_tracking_ms_by_stream = ()
+    backend.last_detection_counts = ()
+    backend.last_tracker_state_counts = ()
+    backend.forensic_trace_enabled = False
+    backend._predict_kwargs = lambda **_kwargs: {}
+    backend.predict_prepared_frames = lambda *_args, **_kwargs: [
+        SimpleNamespace(
+            boxes=np.empty((0, 6), dtype=np.float32),
+            keypoints=None,
+            names={0: "person"},
+            auxiliary_rows=np.empty((0, 6), dtype=np.float32),
+        )
+    ]
+
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    prepared = np.zeros((384, 640, 3), dtype=np.uint8)
+    result = backend.track_frames([frame], detector_frames=[prepared])[0]
+
+    assert result.person_tracks == []
+    assert backend.last_detection_counts == (0,)
+    assert backend.last_tracker_state_counts == ((1, 0),)
+
+
 def test_active_bytetrack_receives_numpy_boxes_and_reports_per_stream_load() -> None:
     class OneBox:
         def __len__(self):
@@ -539,10 +582,6 @@ def test_prepared_detector_frames_restore_tracks_to_original_pixels() -> None:
     assert recorded.detection_frame_shape == prepared.shape[:2]
 
 
-
-
-
-
 def test_prepared_end2end_input_reuses_buffers_and_preserves_rgb_normalization() -> None:
     backend = object.__new__(BatchedPersonTracker)
     first_frames = [
@@ -605,6 +644,7 @@ def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> N
     backend.model = SimpleNamespace(predictor=FakePredictor())
     backend.confidence = 0.25
     backend.detector_iou = None
+    backend.tracker_backend = "python"
     backend.last_predict_ms = 0.0
     backend.last_predict_breakdown_ms = {}
 
@@ -620,7 +660,13 @@ def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> N
     assert np.allclose(results[0].boxes.data, [[1.0, 2.0, 10.0, 12.0, 0.90, 0.0]])
     assert np.allclose(results[1].boxes.data, [[7.0, 8.0, 15.0, 18.0, 0.70, 0.0]])
     assert backend.last_predict_ms > 0.0
-    assert set(backend.last_predict_breakdown_ms) == {"preprocess", "inference", "postprocess"}
+    assert set(backend.last_predict_breakdown_ms) == {
+        "preprocess",
+        "inference",
+        "output_copy",
+        "rows_decode",
+        "postprocess",
+    }
 
 
 def test_prepared_end2end_fast_path_rejects_unaligned_canvas() -> None:
@@ -637,6 +683,54 @@ def test_prepared_end2end_fast_path_rejects_unaligned_canvas() -> None:
     assert backend._predict_prepared_end2end(
         [np.zeros((360, 640, 3), dtype=np.uint8)]
     ) is None
+
+
+def test_native_ndarray_detector_rows_remain_available_for_bottom_contact() -> None:
+    rows = np.asarray([[0.0, 340.0, 40.0, 358.0, 0.95, 0.0]], dtype=np.float32)
+
+    class FakeTracker:
+        tracked_stracks = ()
+        lost_stracks = ()
+
+        def update(self, boxes, *, img):
+            assert isinstance(boxes, np.ndarray)
+            return np.asarray([[0.0, 340.0, 40.0, 358.0, 1.0, 0.95, 0.0]], dtype=np.float32)
+
+    backend = object.__new__(BatchedPersonTracker)
+    backend.task = "detect"
+    backend.tracker_backend = "native"
+    backend.trackers = [FakeTracker()]
+    backend.confidence = 0.18
+    backend.tracking_confidence = 0.05
+    backend.detector_iou = 0.78
+    backend.detector_max_side = 640
+    backend.forensic_trace_enabled = False
+    backend.last_predict_ms = 0.0
+    backend.last_predict_breakdown_ms = {}
+    backend.last_predict_timeline = None
+    backend.last_pose_decode_ms = 0.0
+    backend.last_tracking_ms = 0.0
+    backend.last_tracking_ms_by_stream = ()
+    backend.last_detection_counts = ()
+    backend.last_detection_records = ()
+    backend.last_tracker_state_counts = ()
+    backend.last_prepared_model_input = None
+    backend.predict_prepared_frames = lambda frames, **kwargs: [
+        SimpleNamespace(
+            boxes=rows.copy(),
+            auxiliary_rows=np.empty((0, 6), dtype=np.float32),
+            keypoints=None,
+            names={0: "person"},
+        )
+    ]
+
+    raw = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    prepared = np.zeros((384, 640, 3), dtype=np.uint8)
+    result = backend.track_frames([raw], detector_frames=[prepared])[0]
+
+    assert result.detection_rows is not None
+    np.testing.assert_array_equal(result.detection_rows, rows)
+    assert result.detection_frame_shape == (384, 640)
 
 
 def test_tensorrt_detector_warmup_reserves_requested_batch_and_shape() -> None:

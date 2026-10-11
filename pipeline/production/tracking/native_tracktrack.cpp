@@ -889,6 +889,131 @@ TT_API int tt_update(void* handle, const float* rows, int row_count, float* outp
     return static_cast<NativeTracker*>(handle)->update(rows, row_count, output, output_capacity);
 }
 
+TT_API int tt_filter_detector_rows(
+    const float* rows,
+    int row_count,
+    float normal_confidence,
+    float person_confidence,
+    float person_iou,
+    int person_limit,
+    int auxiliary_limit,
+    float* people_output,
+    int people_capacity,
+    float* auxiliary_output,
+    int auxiliary_capacity,
+    int* people_count,
+    int* auxiliary_count
+) {
+    if (
+        row_count < 0 || person_limit < 0 || auxiliary_limit < 0 ||
+        people_capacity < person_limit || auxiliary_capacity < auxiliary_limit ||
+        people_count == nullptr || auxiliary_count == nullptr
+    ) {
+        return -1;
+    }
+    if (row_count > 0 && rows == nullptr) return -1;
+    if (people_capacity > 0 && people_output == nullptr) return -1;
+    if (auxiliary_capacity > 0 && auxiliary_output == nullptr) return -1;
+
+    std::vector<int> people;
+    people.reserve(static_cast<std::size_t>(person_limit));
+    int aux_count = 0;
+    for (int index = 0; index < row_count; ++index) {
+        const float* row = rows + static_cast<std::size_t>(index) * 6;
+        const float score = row[4];
+        const float cls = row[5];
+        if (
+            aux_count < auxiliary_limit &&
+            score > normal_confidence &&
+            (cls == 62.0F || cls == 63.0F || cls == 67.0F)
+        ) {
+            std::copy_n(
+                row,
+                6,
+                auxiliary_output + static_cast<std::size_t>(aux_count) * 6
+            );
+            ++aux_count;
+        }
+        if (
+            static_cast<int>(people.size()) < person_limit &&
+            score > person_confidence &&
+            cls == 0.0F
+        ) {
+            people.push_back(index);
+        }
+    }
+
+    if (person_iou >= 0.0F && people.size() > 1) {
+        std::stable_sort(
+            people.begin(),
+            people.end(),
+            [rows](int left, int right) {
+                return rows[static_cast<std::size_t>(left) * 6 + 4] >
+                    rows[static_cast<std::size_t>(right) * 6 + 4];
+            }
+        );
+        std::vector<std::uint8_t> alive(people.size(), 1);
+        int output_count = 0;
+        for (std::size_t position = 0; position < people.size(); ++position) {
+            if (!alive[position]) continue;
+            const int current_index = people[position];
+            const float* current = rows + static_cast<std::size_t>(current_index) * 6;
+            std::copy_n(
+                current,
+                6,
+                people_output + static_cast<std::size_t>(output_count) * 6
+            );
+            ++output_count;
+
+            const float current_width = std::max(current[2] - current[0], 0.0F);
+            const float current_height = std::max(current[3] - current[1], 0.0F);
+            const float current_area = current_width * current_height;
+            for (std::size_t other_position = position + 1;
+                 other_position < people.size();
+                 ++other_position) {
+                if (!alive[other_position]) continue;
+                const int other_index = people[other_position];
+                const float* other = rows + static_cast<std::size_t>(other_index) * 6;
+                const float other_width = std::max(other[2] - other[0], 0.0F);
+                const float other_height = std::max(other[3] - other[1], 0.0F);
+                const float other_area = other_width * other_height;
+                const float overlap_width = std::max(
+                    std::min(current[2], other[2]) -
+                        std::max(current[0], other[0]),
+                    0.0F
+                );
+                const float overlap_height = std::max(
+                    std::min(current[3], other[3]) -
+                        std::max(current[1], other[1]),
+                    0.0F
+                );
+                const float intersection = overlap_width * overlap_height;
+                const float denominator = std::max(
+                    current_area + other_area - intersection,
+                    1.0e-7F
+                );
+                const float iou = intersection / denominator;
+                if (iou > person_iou) alive[other_position] = 0;
+            }
+        }
+        *people_count = output_count;
+    } else {
+        int output_count = 0;
+        for (const int index : people) {
+            const float* row = rows + static_cast<std::size_t>(index) * 6;
+            std::copy_n(
+                row,
+                6,
+                people_output + static_cast<std::size_t>(output_count) * 6
+            );
+            ++output_count;
+        }
+        *people_count = output_count;
+    }
+    *auxiliary_count = aux_count;
+    return 0;
+}
+
 TT_API int tt_copy_tracked_state(
     void* handle,
     std::int64_t* ids,

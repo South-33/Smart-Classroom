@@ -1,0 +1,96 @@
+{
+  "date": "2026-10-11",
+  "scope": "Inside 1920x1080@30 MJPEG decode simplification: remove redundant GStreamer videoconvert while preserving jpegdec max-threads=4 and BGR output",
+  "semantic_contract": {
+    "camera_resolution": [
+      1920,
+      1080
+    ],
+    "camera_fps": 30,
+    "source": "physical ELP MJPEG",
+    "output_format": "uint8 BGR",
+    "decoder": "jpegdec",
+    "decoder_max_threads": 4,
+    "frame_ring_and_lease_ownership": "unchanged",
+    "recording_quality": "unchanged"
+  },
+  "exact_replay": {
+    "physical_mjpeg_frames": 12,
+    "baseline": "jpegdec max-threads=4 ! videoconvert n-threads=4 ! video/x-raw,format=BGR",
+    "candidate": "jpegdec max-threads=4 ! video/x-raw,format=BGR",
+    "decoded_bgr_exact_every_frame": true
+  },
+  "decoder_thread_isolation": {
+    "decoded_bgr_default_vs_max_threads4_exact_frames": 12,
+    "cpu_ms_per_frame": {
+      "max_threads4_a": 10.841689333333333,
+      "default_a": 10.829570533333335,
+      "default_b": 10.823471333333332,
+      "max_threads4_b": 10.825880266666665
+    },
+    "decision": "Keep max-threads=4 because changing it has no material CPU benefit; retain only videoconvert removal."
+  },
+  "matched_short_ab": {
+    "control": "jetson/benchmark/output/camera-direct-bgr-control-short-20261011",
+    "candidate": "jetson/benchmark/output/camera-direct-bgr-candidate-short-20261011",
+    "inside_capture_cpu_ms_per_frame": {
+      "control_normal": 11.626,
+      "candidate_normal": 11.016,
+      "control_busy": 11.61,
+      "candidate_busy": 10.922,
+      "control_overload": 11.692,
+      "candidate_overload": 10.909
+    },
+    "processed_fps_A": {
+      "control_busy": 24.997,
+      "candidate_busy": 26.055,
+      "control_overload": 18.13,
+      "candidate_overload": 18.344
+    },
+    "recording_fps": {
+      "control_busy": 12.125,
+      "candidate_busy": 13.25,
+      "control_overload": 11.25,
+      "candidate_overload": 11.5
+    },
+    "recording_dropped_pairs": {
+      "control": 0,
+      "candidate": 0
+    },
+    "note": "Candidate short run did not complete enrollment, so a longer refined confirm was required before retention."
+  },
+  "refined_confirm": {
+    "run": "jetson/benchmark/output/camera-direct-bgr-refined-confirm-20261011",
+    "phase_seconds": 10,
+    "warmup_seconds": 4,
+    "processed_fps_A": {
+      "normal": 29.742,
+      "enrollment": 29.467,
+      "busy": 25.299,
+      "overload": 18.514,
+      "recovery": 29.378
+    },
+    "recording_fps": {
+      "normal": 2.0,
+      "enrollment": 2.0,
+      "busy": 13.0,
+      "overload": 11.4,
+      "recovery": 14.8
+    },
+    "inside_capture_cpu_ms_per_frame": {
+      "normal": 11.059,
+      "enrollment": 11.272,
+      "busy": 11.275,
+      "overload": 11.26,
+      "recovery": 11.142
+    },
+    "recording_dropped_pairs": 0,
+    "services_restored": true,
+    "oc3_first": 162,
+    "oc3_last": 162,
+    "enrollment_completed": true,
+    "coverage_complete": false,
+    "coverage_limit": "Scheduler replacements and capture-sequence misses remain visible under load; busy recording workload gate also remains incomplete."
+  },
+  "decision": "ACCEPT. One-line removal of redundant videoconvert; exact decoded BGR parity on captured MJPEG bytes, repeated lower inside capture CPU, useful loaded improvement, zero recording drops, no OC3 event. Does not claim overload is solved."
+}

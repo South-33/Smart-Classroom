@@ -76,6 +76,9 @@ class PoseEnricher:
     def close(self) -> None:
         self._pose_executor.shutdown(wait=True, cancel_futures=True)
         self.pose.close()
+        base_close = getattr(self.base, "close", None)
+        if callable(base_close):
+            base_close()
 
     @property
     def trackers(self):
@@ -225,18 +228,6 @@ class PoseEnricher:
             def run_pose():
                 from pipeline.production.detection.prepare import prepare_detector_frame
 
-                pose_frames = [
-                    (
-                        detector_frames[output_index]
-                        if detector_frames is not None
-                        else prepare_detector_frame(
-                            frames[output_index],
-                            getattr(self.base, "detector_max_side", None),
-                        )
-                    )
-                    for output_index in pose_output_indices
-                ]
-                pose_frames.extend(enrollment_frames)
                 pose_input = None
                 if enrollment_frames:
                     pose_input = self.pose.prepare_mixed_input(
@@ -250,11 +241,51 @@ class PoseEnricher:
                     elif len(pose_output_indices) == 1:
                         output_index = pose_output_indices[0]
                         pose_input = shared_input[output_index : output_index + 1]
-                detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
-                    pose_frames,
-                    model_input=pose_input,
+
+                # The detector and pose TensorRT engines share the exact same
+                # normalized camera tensor. When that tensor is accepted,
+                # building 384x640 CPU letterboxes solely so infer_frames can
+                # read their shapes is redundant. Enrollment images remain
+                # uploaded by prepare_mixed_input above.
+                def canonical_pose_frames():
+                    prepared = [
+                        (
+                            detector_frames[output_index]
+                            if detector_frames is not None
+                            else prepare_detector_frame(
+                                frames[output_index],
+                                getattr(self.base, "detector_max_side", None),
+                            )
+                        )
+                        for output_index in pose_output_indices
+                    ]
+                    prepared.extend(enrollment_frames)
+                    return prepared
+
+                pose_frames = None
+                if pose_input is None:
+                    pose_frames = canonical_pose_frames()
+                try:
+                    detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
+                        pose_frames,
+                        model_input=pose_input,
+                    )
+                except RuntimeError as exc:
+                    if pose_frames is not None or "shared pose model input" not in str(exc):
+                        raise
+                    # Preserve the qualified generic path if the shared tensor
+                    # seam is unexpectedly unavailable for this backend.
+                    pose_frames = canonical_pose_frames()
+                    detections, pre_ms, infer_ms, post_ms = self.pose.infer_frames(
+                        pose_frames,
+                        model_input=None,
+                    )
+                detector_shape = (
+                    tuple(int(value) for value in pose_frames[0].shape[:2])
+                    if pose_frames
+                    else (int(self.pose.input_size[1]), int(self.pose.input_size[0]))
                 )
-                return pose_frames, detections, pre_ms, infer_ms, post_ms
+                return detector_shape, detections, pre_ms, infer_ms, post_ms
 
             pose_future = self._pose_executor.submit(run_pose)
 
@@ -301,7 +332,7 @@ class PoseEnricher:
             from pipeline.production.pose.yolo_pose_frame import match_pose_to_tracks
 
             try:
-                pose_frames, pose_detections, pre_ms, infer_ms, post_ms = pose_future.result()
+                detector_shape, pose_detections, pre_ms, infer_ms, post_ms = pose_future.result()
             except BaseException as exc:
                 if pose_claim is not None:
                     self.enrollment_gpu_queue.finish_batch(pose_claim[0], [], exc)
@@ -321,7 +352,7 @@ class PoseEnricher:
                         for track_id, (bbox, _score) in stream_rois.items()
                         if track_id in tracked_ids
                     },
-                    detector_shape=tuple(int(value) for value in pose_frames[local_index].shape[:2]),
+                    detector_shape=detector_shape,
                     original_shape=tuple(int(value) for value in frames[output_index].shape[:2]),
                 )
                 for track_id, keypoints in matches.items():

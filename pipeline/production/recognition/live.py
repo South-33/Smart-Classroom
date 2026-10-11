@@ -617,6 +617,10 @@ class RecognitionPipeline:
                     face_candidate_ms += elapsed_ms
                     face_path_metrics["pose_face_ms"] += elapsed_ms
 
+            # Lazily normalize shared display geometry only when a usable face
+            # needs PAD routing. A frame with no valid faces must not touch
+            # potentially malformed auxiliary boxes (as in the original path).
+            device_regions: list[tuple[tuple[int, int, int, int], Any]] | None = None
             for track, (geometry, rejection) in zip(eligible_tracks, geometries, strict=True):
                 state = self.states[track.track_id]
                 bbox = None if geometry is None else geometry.bbox
@@ -632,12 +636,15 @@ class RecognitionPipeline:
                 current_pose_face_bboxes[track.track_id] = bbox
                 anti_spoof_priority = 0.0
                 if self.anti_spoof_policy.enabled:
-                    for auxiliary in auxiliary_detections or ():
-                        auxiliary_bbox = getattr(auxiliary, "bbox", None)
-                        if auxiliary_bbox is None:
-                            continue
+                    if device_regions is None:
+                        device_regions = [
+                            (tuple(int(value) for value in auxiliary_bbox), auxiliary)
+                            for auxiliary in (auxiliary_detections or ())
+                            if (auxiliary_bbox := getattr(auxiliary, "bbox", None)) is not None
+                        ]
+                    for auxiliary_bbox, auxiliary in device_regions:
                         overlap = _intersection_over_smaller(
-                            bbox, tuple(int(value) for value in auxiliary_bbox)
+                            bbox, auxiliary_bbox
                         )
                         if overlap <= anti_spoof_priority:
                             continue

@@ -18,6 +18,10 @@ def test_source_manifest_excludes_trials_and_tracks_runtime_changes(tmp_path: Pa
     source.write_text("VALUE = 1\n", encoding="utf-8")
     tracker = package / "person.yaml"
     tracker.write_text("tracker_type: tracktrack\n", encoding="utf-8")
+    native = package / "native.cpp"
+    native.write_text("int value() { return 1; }\n", encoding="utf-8")
+    cuda = package / "kernel.cu"
+    cuda.write_text("__global__ void kernel() {}\n", encoding="utf-8")
     output = package / "experiment" / "trial.py"
     output.parent.mkdir()
     output.write_text("one", encoding="utf-8")
@@ -30,6 +34,14 @@ def test_source_manifest_excludes_trials_and_tracks_runtime_changes(tmp_path: Pa
     source.write_text("VALUE = 2\n", encoding="utf-8")
     third = build_source_manifest(source_root=package, repo_root=tmp_path)
     assert third["digest_sha256"] != first["digest_sha256"]
+
+    native.write_text("int value() { return 2; }\n", encoding="utf-8")
+    fourth = build_source_manifest(source_root=package, repo_root=tmp_path)
+    assert fourth["digest_sha256"] != third["digest_sha256"]
+
+    cuda.write_text("__global__ void kernel() { int x = 1; }\n", encoding="utf-8")
+    fifth = build_source_manifest(source_root=package, repo_root=tmp_path)
+    assert fifth["digest_sha256"] != fourth["digest_sha256"]
 
 
 def test_source_manifest_prunes_runtime_data_before_descending(

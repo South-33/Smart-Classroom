@@ -1,0 +1,78 @@
+{
+  "date": "2026-10-11",
+  "scope": "Remote framed preview delivery: combine fixed protocol header and already-shared JPEG into one ASGI body chunk per viewer frame.",
+  "semantic_contract": {
+    "preview_fps": "unchanged",
+    "jpeg_quality": "unchanged",
+    "jpeg_bytes": "unchanged",
+    "wire_bytes": "unchanged header followed immediately by JPEG payload",
+    "source_age": "still measured on Jetson at send time",
+    "viewer_counts": "unchanged"
+  },
+  "provenance": {
+    "control": "remote-onechunk-control-short-20261011",
+    "candidate": "remote-onechunk-candidate-short-20261011",
+    "only_source_difference": "ui/dashboard/server/server.py",
+    "control_server_sha256": "118694368295d87e8385d6b9ef9498c982d546653b37b9feea6f8c27a3a34f62",
+    "candidate_server_sha256": "aaa138de10ed3f88109c58a2809985f9e8fb8bb75ebafef208ce8b21d0bf4d6d"
+  },
+  "remote_cpu_percent_one_core": {
+    "normal": {
+      "control": 31.52,
+      "candidate": 29.45
+    },
+    "busy": {
+      "control": 36.94,
+      "candidate": 33.27
+    },
+    "overload": {
+      "control": 28.41,
+      "candidate": 27.16
+    },
+    "recovery": {
+      "control": 31.92,
+      "candidate": 30.18
+    }
+  },
+  "processed_fps_A": {
+    "normal": {
+      "control": 29.821461448087145,
+      "candidate": 29.93926596938635
+    },
+    "busy": {
+      "control": 25.251740869386747,
+      "candidate": 25.592230744047885
+    },
+    "overload": {
+      "control": 18.561236189967012,
+      "candidate": 19.089566089375367
+    },
+    "recovery": {
+      "control": 29.46604445383256,
+      "candidate": 29.40939857528641
+    }
+  },
+  "recording_fps": {
+    "busy": {
+      "control": 12.75,
+      "candidate": 12.375
+    },
+    "overload": {
+      "control": 11.625,
+      "candidate": 12.0
+    },
+    "recovery": {
+      "control": 14.75,
+      "candidate": 14.75
+    }
+  },
+  "recording_dropped_pairs": {
+    "control": 0,
+    "candidate": 0
+  },
+  "coverage_complete": {
+    "control": false,
+    "candidate": false
+  },
+  "decision": "ACCEPT. One-source-file matched A/B lowers remote CPU and improves loaded throughput while preserving protocol bytes, JPEG settings, visible drop accounting, and zero recording-pair drops. It does not claim overload coverage is solved."
+}

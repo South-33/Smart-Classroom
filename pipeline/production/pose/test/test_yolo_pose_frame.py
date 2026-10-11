@@ -43,6 +43,26 @@ def test_mixed_pose_input_preserves_camera_b_and_uploads_only_the_new_image() ->
     torch.testing.assert_close(mixed[1, :, 0, 0], torch.tensor([100, 50, 25]) / 255)
 
 
+def test_mixed_pose_input_preserves_both_cameras_when_reordered() -> None:
+    runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
+    runner.enrollment_prepare_seconds = .001
+    shared = torch.stack([torch.full((3, 2, 2), .1), torch.full((3, 2, 2), .7)])
+    mixed = runner.prepare_mixed_input(shared, [1, 0], [])
+    assert mixed.data_ptr() == shared.data_ptr()
+    torch.testing.assert_close(mixed[0], torch.full((3, 2, 2), .7))
+    torch.testing.assert_close(mixed[1], torch.full((3, 2, 2), .1))
+
+
+def test_mixed_pose_input_reorders_three_aliased_cameras_without_corruption() -> None:
+    runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
+    runner.enrollment_prepare_seconds = .001
+    for indices in ([2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0]):
+        shared = torch.stack([torch.full((3, 2, 2), float(i) / 3) for i in range(3)])
+        expected = shared[indices].clone()
+        result = runner.prepare_mixed_input(shared, indices, [])
+        torch.testing.assert_close(result, expected, rtol=0, atol=0)
+
+
 def test_mixed_pose_input_borrows_b2_buffer_for_a_single_camera_tensor() -> None:
     runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
     runner.enrollment_prepare_seconds = .001

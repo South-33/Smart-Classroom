@@ -11,7 +11,13 @@ import numpy as np
 import pytest
 
 from jetson.benchmark import run as benchmark
-from jetson.benchmark.report import summarize, compare_runs, resource_rows, counted_throughput
+from jetson.benchmark.report import (
+    compare_runs,
+    counted_throughput,
+    recording_mode_covered,
+    resource_rows,
+    summarize,
+)
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
 from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
@@ -31,6 +37,7 @@ def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
     def predict(frames):
         assert graphs.measure_gpu_execution
         graphs.last_gpu_execution_ms = 3.25
+        graphs.last_gpu_input_wait_ms = 1.75
         return frames
 
     owner = SimpleNamespace(_cuda_graphs=graphs, predict=predict)
@@ -44,6 +51,7 @@ def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
     assert scene.model_inputs.frames is None
     assert samples == ["detector", "detector_gpu_execution"]
     assert events[0]["gpu_execution_ms"] == 3.25
+    assert events[0]["gpu_input_wait_ms"] == 1.75
 
 
 def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
@@ -70,6 +78,125 @@ def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
     assert owner.predict([1]) == [1]
     assert samples == ["detector"]
     assert "gpu_execution_ms" not in events[0]
+
+
+def test_direct_detector_wrapper_scopes_prepared_geometry():
+    trace = SimpleNamespace(
+        should_measure=lambda _stage: False,
+        add=lambda *_args, **_kwargs: None,
+        put=lambda *_args, **_kwargs: None,
+    )
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(frames=None, enrollment_tail=0),
+        phase=lambda: {"name": "busy"},
+    )
+    source = np.zeros((1080, 1920, 3), dtype=np.uint8)
+
+    def predict_camera_frames(frames, input_shape, **_kwargs):
+        assert frames == [source]
+        assert input_shape == (384, 640)
+        assert scene.model_inputs.frames[0].shape == (384, 640, 3)
+        return ["ok"]
+
+    owner = SimpleNamespace(predict_camera_frames=predict_camera_frames)
+    benchmark.wrap(trace, scene, owner, "predict_camera_frames", "detector")
+
+    assert owner.predict_camera_frames([source], (384, 640)) == ["ok"]
+    assert scene.model_inputs.frames is None
+
+
+def test_shared_pose_wrapper_scopes_geometry_and_enrollment_tail():
+    trace = SimpleNamespace(
+        should_measure=lambda _stage: False,
+        add=lambda *_args, **_kwargs: None,
+        put=lambda *_args, **_kwargs: None,
+    )
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(
+            frames=None,
+            enrollment_tail=0,
+            pending_enrollment_tail=1,
+        ),
+        phase=lambda: {"name": "busy"},
+    )
+    model_input = SimpleNamespace(shape=(3, 3, 384, 640))
+
+    def infer_frames(frames, *, model_input=None):
+        assert frames is None
+        assert model_input is not None
+        assert [frame.shape for frame in scene.model_inputs.frames] == [
+            (384, 640, 3),
+            (384, 640, 3),
+            (384, 640, 3),
+        ]
+        assert scene.model_inputs.enrollment_tail == 1
+        return []
+
+    owner = SimpleNamespace(input_size=(640, 384), infer_frames=infer_frames)
+    benchmark.wrap(trace, scene, owner, "infer_frames", "pose")
+
+    assert owner.infer_frames(None, model_input=model_input) == []
+    assert scene.model_inputs.frames is None
+    assert scene.model_inputs.pending_enrollment_tail == 0
+
+
+def test_pose_worker_keeps_scoped_geometry_through_output_adapter():
+    """Nested model-output instrumentation must see the pose worker's geometry."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    trace = SimpleNamespace(
+        should_measure=lambda _stage: False,
+        add=lambda *_args, **_kwargs: None,
+        put=lambda *_args, **_kwargs: None,
+    )
+    scene = benchmark.Scene(
+        {
+            "seed": 1,
+            "warmup_seconds": 0,
+            "phase_seconds": 1,
+            "phases": [{"name": "busy", "people": 0, "faces": 0}],
+        },
+        trace,
+    )
+    scene.started = 0.0
+    copied = SimpleNamespace(copy=lambda output: output)
+
+    def verify_scope(output, *_args, **_kwargs):
+        frames = getattr(scene.model_inputs, "frames", None)
+        assert frames is not None
+        assert [frame.shape for frame in frames] == [
+            (384, 640, 3),
+            (384, 640, 3),
+        ]
+        return output
+
+    benchmark.wrap(
+        trace,
+        scene,
+        copied,
+        "copy",
+        "model_output_copy",
+        verify_scope,
+    )
+
+    def infer_frames(frames, *, model_input=None):
+        assert frames is None
+        copied.copy(("buffer", ()))
+        return []
+
+    owner = SimpleNamespace(
+        input_size=(640, 384),
+        infer_frames=infer_frames,
+    )
+    benchmark.wrap(trace, scene, owner, "infer_frames", "pose")
+    model_input = SimpleNamespace(shape=(2, 3, 384, 640))
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        assert executor.submit(
+            owner.infer_frames,
+            None,
+            model_input=model_input,
+        ).result() == []
 
 
 def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():
@@ -893,6 +1020,23 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert not summary["coverage_complete"]
 
 
+def test_recording_workload_requires_declared_mode_and_full_rate() -> None:
+    def sample(mode: str, effective_fps: float) -> dict:
+        return {
+            "recorder": {
+                "mode": mode,
+                "effective_fps": effective_fps,
+                "settings": {"background_fps": 2.0, "event_fps": 15.0},
+            }
+        }
+
+    assert recording_mode_covered([sample("event", 15.0)], "event")
+    assert recording_mode_covered([sample("background", 2.0)], "background")
+    assert not recording_mode_covered([sample("background", 2.0)], "event")
+    assert not recording_mode_covered([sample("event", 5.0)], "event")
+    assert not recording_mode_covered([], "event")
+
+
 def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_path):
     root = empty_run(tmp_path/"run","same")
     result = json.loads((root/"result.json").read_text())
@@ -975,3 +1119,85 @@ def test_oc3_monitor_fails_closed_before_workload(tmp_path, monkeypatch):
     assert stopped == [True]
     assert stop.is_set()
     assert len(errors) == 1 and "counter unavailable" in errors[0]
+
+
+def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
+    import numpy as np
+    from types import SimpleNamespace
+
+    from jetson.benchmark.run import Scene
+    from pipeline.production.engine import _update_bottom_contact
+    from pipeline.production.tracking.tracker import (
+        BatchedTrackResult,
+        split_prepared_end2end_rows,
+    )
+
+    definition = {
+        "seed": 20261007,
+        "warmup_seconds": 1.0,
+        "phase_seconds": 1.0,
+        "phases": [
+            {
+                "name": "busy",
+                "people": 12,
+                "faces": 6,
+                "enrollment_images": 0,
+                "viewers": 1,
+            }
+        ],
+    }
+    scene = Scene(definition, SimpleNamespace())
+    boxes, _points = scene.geometry((384, 640), 12, 6)
+    raw = np.zeros((300, 6), dtype=np.float32)
+    raw[: len(boxes), :4] = boxes
+    raw[: len(boxes), 4] = 0.95
+    people, _auxiliary = split_prepared_end2end_rows(
+        raw,
+        confidence=0.18,
+        person_confidence=0.05,
+        person_iou=0.78,
+    )
+    result = BatchedTrackResult(
+        person_tracks=[],
+        detector_imgsz=(384, 640),
+        detection_rows=people,
+        detection_frame_shape=(384, 640),
+    )
+    stream = SimpleNamespace(last_bottom_contact_at_ns=0)
+    packet = SimpleNamespace(
+        frame=np.zeros((1080, 1920, 3), dtype=np.uint8),
+        captured_at=12.5,
+    )
+
+    _update_bottom_contact(stream, packet, result)
+
+    assert stream.last_bottom_contact_at_ns == 12_500_000_000
+
+
+def test_capture_loss_counter_delta_uses_phase_endpoints() -> None:
+    from jetson.benchmark.report import counter_delta
+
+    rows = [
+        {"streams": {"A": {"capture_health": {
+            "capture_sequence_missing_total": missing,
+            "replacements": replaced,
+            "ring_no_free_slots": replaced * 2,
+        }}}}
+        for missing, replaced in ((8, 20), (8, 22), (11, 24))
+    ]
+    assert counter_delta(rows, "A", "capture_sequence_missing_total") == 3
+    assert counter_delta(rows, "A", "replacements") == 4
+    assert counter_delta(rows, "A", "ring_no_free_slots") == 8
+    assert counter_delta(rows, "B", "replacements") is None
+    assert counter_delta(rows[:1], "A", "replacements") is None
+
+
+def test_capture_counter_delta_fails_closed_on_reset_or_missing_sample() -> None:
+    from jetson.benchmark.report import counter_delta
+
+    def sample(value):
+        return {"streams": {"A": {"capture_health": {"replacements": value}}}}
+
+    assert counter_delta([sample(5), sample(4), sample(6)], "A", "replacements") is None
+    assert counter_delta([sample(5), sample(None), sample(6)], "A", "replacements") is None
+    assert counter_delta([sample(5), sample(5), sample(5)], "A", "replacements") == 0

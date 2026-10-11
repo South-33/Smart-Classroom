@@ -31,8 +31,8 @@ SERVICES = {
 }
 
 
-def _process_cpu_snapshot() -> dict[int, tuple[str, int, int]]:
-    """Read process CPU ticks and start time; no command lines or user data."""
+def _process_cpu_snapshot() -> dict[int, tuple[str, int, int, int]]:
+    """Read process CPU ticks, start time and PPID; no command lines or user data."""
     result = {}
     with os.scandir("/proc") as entries:
         for entry in entries:
@@ -47,6 +47,7 @@ def _process_cpu_snapshot() -> dict[int, tuple[str, int, int]]:
                     value[value.index("(") + 1:end],
                     int(fields[11]) + int(fields[12]),
                     int(fields[19]),
+                    int(fields[1]),
                 )
             except (OSError, ValueError, IndexError):
                 continue
@@ -56,12 +57,19 @@ def _process_cpu_snapshot() -> dict[int, tuple[str, int, int]]:
 def _process_cpu_delta(before, after, elapsed_seconds: float) -> list[dict[str, object]]:
     ticks = os.sysconf("SC_CLK_TCK")
     rows = []
-    for pid, (name, cpu_ticks, start_ticks) in after.items():
+    for pid, (name, cpu_ticks, start_ticks, ppid) in after.items():
         previous = before.get(pid)
         if previous is None or previous[2] != start_ticks:
             continue
         percent = 100.0 * (cpu_ticks - previous[1]) / ticks / max(0.001, elapsed_seconds)
-        rows.append({"pid": pid, "process": name, "cpu_percent_one_core": round(percent, 2)})
+        parent = after.get(ppid)
+        rows.append({
+            "pid": pid,
+            "ppid": ppid,
+            "process": name,
+            "parent_process": None if parent is None else parent[0],
+            "cpu_percent_one_core": round(percent, 2),
+        })
     return sorted(rows, key=lambda row: row["cpu_percent_one_core"], reverse=True)[:20]
 
 

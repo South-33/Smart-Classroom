@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-11",
+  "scope": "Exact weighted face exposure metering native C++/ctypes replacement versus NumPy reference.",
+  "correctness": {
+    "adaptive_exposure_tests": "81 passed with native path before removal",
+    "max_abs_reference_delta": [
+      0.0,
+      5.820766091346741e-10,
+      0.0
+    ]
+  },
+  "local_20_roi_microbenchmark_ms": {
+    "numpy_reference_mean": 2.7296,
+    "numpy_reference_p50": 2.7046,
+    "numpy_reference_p95": 3.3375,
+    "native_mean": 3.4101,
+    "native_p50": 3.3992,
+    "native_p95": 3.5825
+  },
+  "decision": "REJECT and remove native C++/ctypes runtime/compiler surface. It is slower than the NumPy reference on the representative 20-face batch, so added native complexity is not justified. Retain the simpler room-first/skip-unneeded-face-metering work separately.",
+  "post_removal_tests": "80 adaptive exposure tests passed"
+}

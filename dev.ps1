@@ -64,7 +64,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload all SmartCampus services"
     Write-Host "  .\dev.ps1 jetson alignment    Verify exact deployed source payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes off-path on Jetson"
-    Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine Python only and restart only the engine"
+    Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned runtime source and restart only the engine"
     Write-Host "  .\dev.ps1 jetson check        Verify the current Jetson and cameras"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
     Write-Host "  .\dev.ps1 jetson health       Check services, acceleration, cameras, IPC, and telemetry"

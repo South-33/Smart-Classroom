@@ -77,6 +77,33 @@ def test_stop_does_not_unmap_a_frame_that_is_still_borrowed(monkeypatch) -> None
     assert reader._region is region
 
 
+def test_stop_runs_before_unmap_callback_while_ring_is_still_mapped() -> None:
+    reader = CameraReaderProcess(0, {})
+    region = _FakeSharedMemory()
+    slots = np.zeros((5, 8, 16, 3), dtype=np.uint8)
+    reader._region = region
+    reader._slots = slots
+    observed = []
+    reader.before_unmap_callback = lambda mapped: observed.append(
+        (mapped is slots, region.closed)
+    )
+
+    reader.stop()
+
+    assert observed == [(True, False)]
+    assert region.closed
+    assert region.unlinked
+    assert reader._region is None
+    assert reader._slots is None
+
+
+def test_mapped_frame_slots_returns_complete_ring() -> None:
+    reader = CameraReaderProcess(0, {})
+    slots = np.zeros((5, 8, 16, 3), dtype=np.uint8)
+    reader._slots = slots
+    assert reader.mapped_frame_slots() is slots
+
+
 @pytest.mark.parametrize("behavior", ["direct", "independent", "unsupported"])
 def test_capture_destination_preserves_pixels_and_falls_back(behavior):
     source = np.random.default_rng(72).integers(0, 256, (33, 65, 3), dtype=np.uint8)

@@ -11,7 +11,11 @@ from ultralytics.trackers.track import YAML
 from ultralytics.trackers.track_tracker import TRACKTRACK
 from ultralytics.utils import IterableSimpleNamespace
 
-from pipeline.production.tracking.native_tracktrack import NativeTrackTrack
+from pipeline.production.tracking.native_tracktrack import (
+    NativeDetectorRowFilter,
+    NativeTrackTrack,
+)
+from pipeline.production.tracking.tracker import split_prepared_end2end_rows
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -128,3 +132,116 @@ def test_native_core_bounds_retired_track_storage() -> None:
         assert native.lost_stracks == ()
     finally:
         native.close()
+
+
+def _assert_filter_parity(
+    rows: np.ndarray,
+    *,
+    confidence: float = 0.18,
+    person_confidence: float = 0.05,
+    person_iou: float | None = 0.78,
+) -> None:
+    expected_people, expected_auxiliary = split_prepared_end2end_rows(
+        rows,
+        confidence=confidence,
+        person_confidence=person_confidence,
+        person_iou=person_iou,
+    )
+    native = NativeDetectorRowFilter()
+    actual_people, actual_auxiliary = native.filter(
+        rows,
+        confidence=confidence,
+        person_confidence=person_confidence,
+        person_iou=person_iou,
+    )
+    assert np.array_equal(actual_people, expected_people)
+    assert np.array_equal(actual_auxiliary, expected_auxiliary)
+
+
+def test_native_detector_row_filter_matches_thresholds_limits_and_stable_nms() -> None:
+    rows = np.array(
+        [
+            [0, 0, 100, 100, 0.90, 0],
+            [5, 5, 105, 105, 0.90, 0],
+            [300, 20, 390, 220, 0.051, 0],
+            [400, 20, 490, 220, 0.05, 0],
+            [20, 20, 80, 80, 0.181, 67],
+            [22, 22, 82, 82, 0.18, 63],
+            [24, 24, 84, 84, 0.99, 62],
+            [26, 26, 86, 86, 0.99, 5],
+        ],
+        dtype=np.float32,
+    )
+    _assert_filter_parity(rows)
+    _assert_filter_parity(rows, person_iou=None)
+
+
+def test_native_detector_row_filter_matches_random_production_tensors() -> None:
+    rng = np.random.default_rng(20261011)
+    for _ in range(250):
+        rows = np.zeros((300, 6), dtype=np.float32)
+        xy1 = rng.uniform(-40.0, 620.0, size=(300, 2)).astype(np.float32)
+        wh = rng.uniform(0.0, 300.0, size=(300, 2)).astype(np.float32)
+        rows[:, :2] = xy1
+        rows[:, 2:4] = xy1 + wh
+        rows[:, 4] = rng.uniform(0.0, 1.0, size=300).astype(np.float32)
+        rows[:, 5] = rng.choice(
+            np.array([0.0, 0.0, 0.0, 5.0, 62.0, 63.0, 67.0], dtype=np.float32),
+            size=300,
+        )
+        _assert_filter_parity(rows)
+
+
+def test_native_detector_row_filter_matches_zero_area_and_empty_rows() -> None:
+    rows = np.array(
+        [
+            [100, 100, 100, 200, 0.8, 0],
+            [100, 100, 200, 100, 0.7, 0],
+            [100, 100, 100, 100, 0.6, 0],
+        ],
+        dtype=np.float32,
+    )
+    _assert_filter_parity(rows)
+    _assert_filter_parity(np.empty((0, 6), dtype=np.float32))
+
+
+def test_native_tracktrack_raw_numpy_rows_match_boxes_over_sequence() -> None:
+    """Removing the Ultralytics Boxes wrapper must not change tracking."""
+    rng = np.random.default_rng(20261012)
+    sequence: list[np.ndarray] = []
+    for _ in range(120):
+        count = int(rng.integers(0, 12))
+        rows = np.zeros((count, 6), dtype=np.float32)
+        if count:
+            xy1 = rng.uniform(0.0, 500.0, size=(count, 2)).astype(np.float32)
+            wh = rng.uniform(20.0, 160.0, size=(count, 2)).astype(np.float32)
+            rows[:, :2] = xy1
+            rows[:, 2:4] = xy1 + wh
+            rows[:, 4] = rng.uniform(0.05, 1.0, size=count).astype(np.float32)
+        sequence.append(rows)
+
+    def replay(*, wrap_boxes: bool) -> tuple[list[np.ndarray], tuple, tuple]:
+        native = NativeTrackTrack(_config())
+        outputs: list[np.ndarray] = []
+        try:
+            native.reset()
+            for rows in sequence:
+                value = _boxes(rows.tolist()) if wrap_boxes else rows.copy()
+                outputs.append(native.update(value, img=None).copy())
+            tracked = tuple(
+                (item.track_id, item.is_activated)
+                for item in native.tracked_stracks
+            )
+            lost = tuple(item.track_id for item in native.lost_stracks)
+            return outputs, tracked, lost
+        finally:
+            native.close()
+
+    boxed_outputs, boxed_tracked, boxed_lost = replay(wrap_boxes=True)
+    raw_outputs, raw_tracked, raw_lost = replay(wrap_boxes=False)
+
+    assert len(boxed_outputs) == len(raw_outputs)
+    for boxed, raw in zip(boxed_outputs, raw_outputs, strict=True):
+        np.testing.assert_array_equal(raw, boxed)
+    assert raw_tracked == boxed_tracked
+    assert raw_lost == boxed_lost

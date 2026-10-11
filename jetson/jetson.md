@@ -79,6 +79,8 @@ not to manufacture a corrected FPS number by subtraction.
 
 Work the ranked audit queue rather than accumulating unrelated micro-optimizations: hardware/offloaded recording first, demand-active remote preview encoding, minimal display session, detector/pose architecture, detector input conversion, camera decode/copy, terminal rendering, then smaller metering/OS cleanup. Preserve camera quality, recording evidence, 30-FPS preview policy and existing correctness contracts unless a separately qualified design replaces them.
 
+The October 11 optimization consolidation is summarized in [the review handoff](receipts/whole-appliance-optimization-handoff-20261011.md). It records retained work, rejected trials, current busy/overload limits, and the next evidence-driven queue. In particular, direct MJPEG-to-BGR camera decode and one-chunk remote delivery are retained; recorder priority/codec substitutions, native exposure metering, terminal paint changes, and the minimal-X trial are rejected. Remaining capture misses and scheduler replacements under sustained overload stay visible and are not considered solved.
+
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session and the GNOME power settings. `configure_terminal_session.sh` owns
 desktop idle behavior; the fullscreen terminal disables X11 blanking on startup.

@@ -140,11 +140,18 @@ class YoloCudaGraphs:
     def forward(self, model_input: torch.Tensor) -> list[torch.Tensor] | None:
         # Diagnostic-only timing. The normal production path records no events.
         self.last_gpu_execution_ms = None
+        self.last_gpu_input_wait_ms = None
         captured = self._batches.get(tuple(model_input.shape))
         if captured is None or model_input.dtype != captured.model_input.dtype:
             return None
-        self._stream.wait_stream(torch.cuda.current_stream(model_input.device))
         measure = bool(getattr(self, "measure_gpu_execution", False))
+        wait_started = torch.cuda.Event(enable_timing=True) if measure else None
+        wait_ended = torch.cuda.Event(enable_timing=True) if measure else None
+        if wait_started is not None:
+            wait_started.record(self._stream)
+        self._stream.wait_stream(torch.cuda.current_stream(model_input.device))
+        if wait_ended is not None:
+            wait_ended.record(self._stream)
         started = torch.cuda.Event(enable_timing=True) if measure else None
         ended = torch.cuda.Event(enable_timing=True) if measure else None
         with torch.cuda.stream(self._stream):
@@ -158,6 +165,8 @@ class YoloCudaGraphs:
             if ended is not None:
                 ended.record(self._stream)
         self._stream.synchronize()
+        if wait_started is not None and wait_ended is not None:
+            self.last_gpu_input_wait_ms = wait_started.elapsed_time(wait_ended)
         if started is not None and ended is not None:
             self.last_gpu_execution_ms = started.elapsed_time(ended)
         return captured.outputs

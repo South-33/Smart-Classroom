@@ -5,12 +5,12 @@
   "phase_seconds": 30,
   "sample_ms": 100,
   "phases": [
-    {"name": "quiet", "people": 0, "faces": 0, "enrollment_images": 0, "viewers": 1},
-    {"name": "normal", "people": 4, "faces": 2, "enrollment_images": 0, "viewers": 1},
-    {"name": "enrollment_only", "people": 0, "faces": 0, "enrollment_images": 8, "viewers": 1},
-    {"name": "enrollment", "people": 4, "faces": 2, "enrollment_images": 8, "viewers": 1},
-    {"name": "busy", "people": 12, "faces": 6, "enrollment_images": 8, "viewers": 3},
-    {"name": "overload", "people": 30, "faces": 20, "enrollment_images": 12, "viewers": 3},
+    {"name": "quiet", "people": 0, "faces": 0, "enrollment_images": 0, "viewers": 1, "recording_mode": "background"},
+    {"name": "normal", "people": 4, "faces": 2, "enrollment_images": 0, "viewers": 1, "recording_mode": "background"},
+    {"name": "enrollment_only", "people": 0, "faces": 0, "enrollment_images": 8, "viewers": 1, "recording_mode": "background"},
+    {"name": "enrollment", "people": 4, "faces": 2, "enrollment_images": 8, "viewers": 1, "recording_mode": "background"},
+    {"name": "busy", "people": 12, "faces": 6, "enrollment_images": 8, "viewers": 3, "recording_mode": "event"},
+    {"name": "overload", "people": 30, "faces": 20, "enrollment_images": 12, "viewers": 3, "recording_mode": "event"},
     {"name": "recovery", "people": 2, "faces": 1, "enrollment_images": 0, "viewers": 1}
   ]
 }

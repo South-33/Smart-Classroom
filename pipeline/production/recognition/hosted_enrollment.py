@@ -1424,10 +1424,15 @@ class HostedEnrollmentSync:
             except Exception:
                 pass
 
-    def _join_watchers(self) -> None:
+    def _join_watchers(self, timeout: float = 2.0) -> None:
         self._unsubscribe_all()
+        deadline = time.monotonic() + max(0.0, float(timeout))
         for thread in self._watch_threads:
-            thread.join(timeout=2.0)
+            # Watchers run concurrently, so their shutdown grace period should
+            # be concurrent too. A per-thread timeout serializes identical
+            # waits (two watchers used to cost up to 4 seconds) without giving
+            # either watcher any additional opportunity to finish.
+            thread.join(timeout=max(0.0, deadline - time.monotonic()))
         self._watch_threads = []
 
     def _process_subscribed_sessions(self, sessions: list[dict[str, Any]]) -> int | None:

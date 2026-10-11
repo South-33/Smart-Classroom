@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from pipeline.production.tensorrt_graph import YoloCudaGraphs, _camera_shapes
+from pipeline.production.tensorrt_graph import YoloCudaGraphs, _camera_shapes, copy_to_reusable_cpu
 
 
 @pytest.mark.parametrize("declared,profile,expected", [
@@ -36,3 +36,14 @@ def test_pose_can_capture_b4_without_expanding_the_detector_default():
     )
     assert [shape[0] for shape in _camera_shapes(engine)] == [1, 2]
     assert [shape[0] for shape in _camera_shapes(engine, max_batch_size=4)] == [1, 2, 3, 4]
+
+
+def test_reusable_output_copy_is_complete_and_preserves_buffer() -> None:
+    values = torch.arange(36, dtype=torch.float32).reshape(2, 3, 6)
+    storage, rows = copy_to_reusable_cpu(values, None)
+    torch.testing.assert_close(storage, values, rtol=0, atol=0)
+    assert rows.shape == (2, 3, 6)
+    values.fill_(7)
+    repeated, repeated_rows = copy_to_reusable_cpu(values, storage)
+    assert repeated.data_ptr() == storage.data_ptr()
+    assert (repeated_rows == 7).all()

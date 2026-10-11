@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from typing import Any
 from urllib.request import urlopen
 
@@ -101,23 +102,51 @@ def _service_resource_properties(unit: str) -> dict[str, str]:
     return properties
 
 
+def _installed_service_environment(name: str, unit: str) -> list[str]:
+    declared = subprocess.check_output(
+        ["systemctl", "--user", "show", "--value", "-p", "Environment", unit]
+    ).decode()
+    entries = shlex.split(declared)
+    if name == "remote":
+        env_path = Path.home() / ".config" / "smartcampus" / f"{name}.env"
+        entries += subprocess.check_output(
+            [
+                "bash",
+                "-c",
+                'set -a; [ ! -f "$1" ] || source "$1"; env -0',
+                "benchmark",
+                str(env_path),
+            ]
+        ).decode().split("\0")
+    return entries
+
+
 def service_settings() -> dict:
     """Read allowed compute settings, never service credentials."""
     settings = {}
     for name, unit in zip(("engine", "recorder", "remote"), UNITS[:3], strict=True):
         pid = int(subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "MainPID", unit]))
+        source = "running process"
         if pid > 0:
-            entries = Path(f"/proc/{pid}/environ").read_bytes().decode().split("\0")
-            nice = os.getpriority(os.PRIO_PROCESS, pid)
+            try:
+                entries = Path(f"/proc/{pid}/environ").read_bytes().decode().split("\0")
+                nice = os.getpriority(os.PRIO_PROCESS, pid)
+            except (OSError, UnicodeError):
+                entries = _installed_service_environment(name, unit)
+                nice = int(
+                    subprocess.check_output(
+                        ["systemctl", "--user", "show", "--value", "-p", "Nice", unit]
+                    )
+                )
+                source = "installed launch settings (process environment unreadable)"
         else:
-            # Inactive services still have their installed launch settings.
-            declared = subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "Environment", unit]).decode()
-            entries = shlex.split(declared)
-            if name == "remote":
-                env_path = Path.home()/".config"/"smartcampus"/f"{name}.env"
-                entries += subprocess.check_output(["bash", "-c",
-                    'set -a; [ ! -f "$1" ] || source "$1"; env -0', "benchmark", str(env_path)]).decode().split("\0")
-            nice = int(subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "Nice", unit]))
+            entries = _installed_service_environment(name, unit)
+            nice = int(
+                subprocess.check_output(
+                    ["systemctl", "--user", "show", "--value", "-p", "Nice", unit]
+                )
+            )
+            source = "installed launch settings"
         values = {}
         for item in entries:
             key, _, value = item.partition("=")
@@ -128,7 +157,7 @@ def service_settings() -> dict:
             "environment": values,
             "nice": nice,
             "systemd_properties": _service_resource_properties(unit),
-            "source": "running process" if pid > 0 else "installed launch settings",
+            "source": source,
         }
     return settings
 
@@ -509,14 +538,27 @@ class Scene:
     def model_rows(self, output, *_args):
         """Seed copied model rows before production filters and decodes them."""
         buffer, batches = output
-        frames = self.model_inputs.frames
+        frames = getattr(self.model_inputs, "frames", None)
+        if frames is None:
+            raise RuntimeError(
+                "benchmark model-row adapter is missing scoped input geometry"
+            )
+        enrollment_tail = int(
+            getattr(self.model_inputs, "enrollment_tail", 0) or 0
+        )
         phase = self.phase()
-        for rows, frame in zip(batches, frames, strict=True):
+        for index, (rows, frame) in enumerate(zip(batches, frames, strict=True)):
             pose = rows.shape[1] != 6
             if rows.shape[1] not in (6, 57):
                 raise ValueError(f"Unsupported synthetic model row width: {rows.shape[1]}")
             with self.lock:
-                enrollment = pose and id(frame) in self.enrollment_frames
+                enrollment = pose and (
+                    id(frame) in self.enrollment_frames
+                    or (
+                        enrollment_tail > 0
+                        and index >= len(batches) - enrollment_tail
+                    )
+                )
             count = 1 if enrollment else phase["people"]
             faces = 1 if enrollment else phase["faces"]
             if count > len(rows):
@@ -547,11 +589,36 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         )
         if graphs is not None:
             graphs.last_gpu_execution_ms = None
+            graphs.last_gpu_input_wait_ms = None
             graphs.measure_gpu_execution = gpu_sampled
         scoped_inputs = stage in {"detector", "pose"}
         previous = getattr(scene.model_inputs, "frames", None)
+        previous_enrollment_tail = getattr(
+            scene.model_inputs, "enrollment_tail", 0
+        )
         if scoped_inputs:
-            scene.model_inputs.frames = args[0]
+            scoped_frames = args[0] if args else None
+            enrollment_tail = 0
+            if stage == "detector" and method == "predict_camera_frames":
+                target_shape = tuple(int(value) for value in args[1])
+                proxy = SimpleNamespace(shape=(*target_shape, 3))
+                scoped_frames = [proxy] * len(args[0])
+            elif stage == "pose" and scoped_frames is None:
+                model_input = kwargs.get("model_input")
+                batch_size = int(getattr(model_input, "shape", [0])[0])
+                width, height = owner.input_size
+                proxy = SimpleNamespace(shape=(int(height), int(width), 3))
+                scoped_frames = [proxy] * batch_size
+                enrollment_tail = int(
+                    getattr(
+                        scene.model_inputs,
+                        "pending_enrollment_tail",
+                        0,
+                    )
+                    or 0
+                )
+            scene.model_inputs.frames = scoped_frames
+            scene.model_inputs.enrollment_tail = enrollment_tail
         try:
             output = original(*args, **kwargs)
         finally:
@@ -559,6 +626,9 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 graphs.measure_gpu_execution = previous_gpu_measure
             if scoped_inputs:
                 scene.model_inputs.frames = previous
+                scene.model_inputs.enrollment_tail = previous_enrollment_tail
+                if stage == "pose":
+                    scene.model_inputs.pending_enrollment_tail = 0
         count = len(args[0]) if args and isinstance(args[0], (list,tuple)) else 1
         trace.add(stage, count)
         event = None if start is None else {
@@ -570,12 +640,22 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             gpu_ms = getattr(graphs, "last_gpu_execution_ms", None)
             if isinstance(gpu_ms, (int, float)) and gpu_ms >= 0:
                 event["gpu_execution_ms"] = float(gpu_ms)
+            wait_ms = getattr(graphs, "last_gpu_input_wait_ms", None)
+            if isinstance(wait_ms, (int, float)) and wait_ms >= 0:
+                event["gpu_input_wait_ms"] = float(wait_ms)
         if event is not None and stage == "face_crop":
-            # A crop call is only an attempt. Count accepted source faces
-            # separately from the PAD and face-ID model items that ran.
-            event["usable_crop"] = bool(
-                isinstance(output, tuple) and output and output[0] is not None
-            )
+            # A face-acquisition call is only an attempt. Count usable source
+            # geometry separately from PAD and face-ID model items that ran.
+            if isinstance(output, list):
+                event["usable_crop"] = sum(
+                    1
+                    for item in output
+                    if isinstance(item, tuple) and item and item[0] is not None
+                )
+            else:
+                event["usable_crop"] = int(
+                    isinstance(output, tuple) and output and output[0] is not None
+                )
         if event is not None and stage == "enrollment_capacity":
             scheduler = owner.scheduler
             elapsed = time.monotonic()-scheduler._last_dispatch_at if scheduler._last_dispatch_at is not None else 0
@@ -607,8 +687,23 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     from pipeline.production import tensorrt_graph
     from pipeline.production.recognition.anti_spoof import AntiSpoofResult
     wrap(trace, scene, tensorrt_graph, "copy_to_reusable_cpu", "model_output_copy", scene.model_rows)
-    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
+    if bool(getattr(engine.tracker.base, "direct_camera_input_enabled", False)):
+        wrap(trace, scene, engine.tracker.base, "predict_camera_frames", "detector")
+    else:
+        wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
     wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")
+    original_prepare_mixed_input = engine.tracker.pose.prepare_mixed_input
+
+    @functools.wraps(original_prepare_mixed_input)
+    def prepare_mixed_input(shared_input, camera_indices, enrollment_frames):
+        scene.model_inputs.pending_enrollment_tail = len(enrollment_frames)
+        return original_prepare_mixed_input(
+            shared_input,
+            camera_indices,
+            enrollment_frames,
+        )
+
+    engine.tracker.pose.prepare_mixed_input = prepare_mixed_input
     wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose")
     wrap(trace, scene, engine.tracker, "track_frames", "tracking_and_pose")
     wrap(trace, scene, engine, "_enrollment_pose_capacity", "enrollment_capacity")
@@ -621,7 +716,17 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         wrap(trace, scene, engine.anti_spoof, "predict_batch", "pad",
              lambda output, *_: [AntiSpoofResult(.5,.5,1) for _ in output])
     for stream in engine.streams.values():
-        wrap(trace, scene, stream.recognition_face_embedder, "harvest_for_track", "face_crop")
+        # ``face_crop`` is the historical acquisition-attempt trace name. The
+        # live pose path now separates geometry from pixel materialization, so
+        # trace the geometry decision that owns eligibility and queue admission.
+        face_attempt_method = (
+            "geometries_for_tracks"
+            if hasattr(stream.recognition_face_embedder, "geometries_for_tracks")
+            else "geometry_for_track"
+            if hasattr(stream.recognition_face_embedder, "geometry_for_track")
+            else "harvest_for_track"
+        )
+        wrap(trace, scene, stream.recognition_face_embedder, face_attempt_method, "face_crop")
         # Synthetic lighting must not drive real shutter/gain changes. Keep
         # production metering and decisions; simulate only device readback.
         capture = stream.capture
@@ -914,7 +1019,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                         slot:{key:stream.get(key) for key in (
                             "processed", "capture_health", "stages", "frame_index",
                             "recognition_progress",
-                            "detector_signal",
+                            "detector_signal", "last_bottom_contact_at_ns",
                         )}
                         for slot,stream in status.get("streams",{}).items()
                     },

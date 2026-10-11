@@ -23,15 +23,26 @@ def test_process_snapshot_reads_same_stat_fields_without_globbing(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(module.os, "scandir", lambda path: Entries())
         patch.setattr("builtins.open", lambda path: io.StringIO(stat))
-        assert module._process_cpu_snapshot() == {17: ("camera (reader)", 40, 123)}
+        assert module._process_cpu_snapshot() == {17: ("camera (reader)", 40, 123, 0)}
 
 
 def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):
     monkeypatch.setattr(module.os, "sysconf", lambda _: 100, raising=False)
-    before = {10: ("engine", 1000, 1), 11: ("reused_pid", 900, 2)}
-    after = {10: ("engine", 1150, 1), 11: ("replacement", 1000, 3), 12: ("new", 500, 4)}
+    before = {10: ("engine", 1000, 1, 1), 11: ("reused_pid", 900, 2, 1)}
+    after = {
+        1: ("systemd", 0, 10, 0),
+        10: ("engine", 1150, 1, 1),
+        11: ("replacement", 1000, 3, 1),
+        12: ("new", 500, 4, 1),
+    }
     assert module._process_cpu_delta(before, after, 2) == [
-        {"pid": 10, "process": "engine", "cpu_percent_one_core": 75.0}
+        {
+            "pid": 10,
+            "ppid": 1,
+            "process": "engine",
+            "parent_process": "systemd",
+            "cpu_percent_one_core": 75.0,
+        }
     ]
 
 

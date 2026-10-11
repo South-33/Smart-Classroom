@@ -138,6 +138,22 @@ def _load_library() -> tuple[ctypes.CDLL, Path]:
         ctypes.c_int,
     ]
     dll.tt_update.restype = ctypes.c_int
+    dll.tt_filter_detector_rows.argtypes = [
+        float_p,
+        ctypes.c_int,
+        ctypes.c_float,
+        ctypes.c_float,
+        ctypes.c_float,
+        ctypes.c_int,
+        ctypes.c_int,
+        float_p,
+        ctypes.c_int,
+        float_p,
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    dll.tt_filter_detector_rows.restype = ctypes.c_int
     dll.tt_copy_tracked_state.argtypes = [
         ctypes.c_void_p,
         int64_p,
@@ -159,6 +175,62 @@ def _load_library() -> tuple[ctypes.CDLL, Path]:
         )
     _DLL_CACHE[path] = dll
     return dll, path
+
+
+class NativeDetectorRowFilter:
+    """Exact native equivalent of the production detector row split + NMS."""
+
+    def __init__(
+        self,
+        *,
+        person_capacity: int = 50,
+        auxiliary_capacity: int = 12,
+    ) -> None:
+        if person_capacity < 0 or auxiliary_capacity < 0:
+            raise ValueError("detector row capacities must be non-negative")
+        self._dll, self.library_path = _load_library()
+        self.person_capacity = int(person_capacity)
+        self.auxiliary_capacity = int(auxiliary_capacity)
+        self._people = np.empty((self.person_capacity, 6), dtype=np.float32)
+        self._auxiliary = np.empty((self.auxiliary_capacity, 6), dtype=np.float32)
+
+    def filter(
+        self,
+        rows: object,
+        *,
+        confidence: float,
+        person_confidence: float,
+        person_iou: float | None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        values = np.asarray(rows, dtype=np.float32).reshape(-1, 6)
+        if not values.flags.c_contiguous:
+            values = np.ascontiguousarray(values, dtype=np.float32)
+        float_p = ctypes.POINTER(ctypes.c_float)
+        people_count = ctypes.c_int()
+        auxiliary_count = ctypes.c_int()
+        status = int(
+            self._dll.tt_filter_detector_rows(
+                values.ctypes.data_as(float_p) if len(values) else ctypes.cast(0, float_p),
+                len(values),
+                ctypes.c_float(float(confidence)),
+                ctypes.c_float(float(person_confidence)),
+                ctypes.c_float(-1.0 if person_iou is None else float(person_iou)),
+                self.person_capacity,
+                self.auxiliary_capacity,
+                self._people.ctypes.data_as(float_p),
+                self.person_capacity,
+                self._auxiliary.ctypes.data_as(float_p),
+                self.auxiliary_capacity,
+                ctypes.byref(people_count),
+                ctypes.byref(auxiliary_count),
+            )
+        )
+        if status != 0:
+            raise RuntimeError(f"Native detector row filtering failed: {status}")
+        return (
+            self._people[: people_count.value].copy(),
+            self._auxiliary[: auxiliary_count.value].copy(),
+        )
 
 
 def _validate_config(args: object) -> None:

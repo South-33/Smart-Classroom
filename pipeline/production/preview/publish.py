@@ -70,6 +70,23 @@ def prepared_detector_content(
     return content, gain
 
 
+def preview_resize_geometry(
+    frame_shape: tuple[int, ...],
+    *,
+    max_width: int,
+    max_height: int,
+) -> tuple[tuple[int, int], float]:
+    """Return exact resize width/height and scale used by resize_preview."""
+    height, width = (int(frame_shape[0]), int(frame_shape[1]))
+    scale = min(1.0, max_width / max(1, width), max_height / max(1, height))
+    if scale >= 1.0:
+        return (width, height), 1.0
+    return (
+        (max(1, round(width * scale)), max(1, round(height * scale))),
+        scale,
+    )
+
+
 def resize_preview(
     frame: np.ndarray,
     *,
@@ -77,11 +94,13 @@ def resize_preview(
     max_height: int,
     dst: np.ndarray | None = None,
 ) -> tuple[np.ndarray, float]:
-    height, width = frame.shape[:2]
-    scale = min(1.0, max_width / max(1, width), max_height / max(1, height))
+    size, scale = preview_resize_geometry(
+        frame.shape,
+        max_width=max_width,
+        max_height=max_height,
+    )
     if scale >= 1.0:
         return np.ascontiguousarray(frame), 1.0
-    size = (max(1, round(width * scale)), max(1, round(height * scale)))
     expected_shape = (size[1], size[0], frame.shape[2])
     if dst is None or dst.shape != expected_shape or dst.dtype != frame.dtype:
         dst = np.empty(expected_shape, dtype=frame.dtype)
@@ -192,6 +211,27 @@ def annotate_preview(
     prepared_badges: list[
         tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int, tuple[str, ...]]
     ] = []
+    pending_box_color: tuple[int, int, int] | None = None
+    pending_box_contours: list[np.ndarray] = []
+
+    def flush_box_run() -> None:
+        nonlocal pending_box_color, pending_box_contours
+        if pending_box_color is None or not pending_box_contours:
+            return
+        # With pose disabled there is no geometry draw between person boxes.
+        # One native OpenCV call for a same-color run is pixel-identical to
+        # repeated thickness-1 cv2.rectangle calls, while removing dozens of
+        # Python -> OpenCV transitions in dense scenes. Flush on color changes
+        # so overlapping known/unknown/spoof boxes retain the original order.
+        cv2.polylines(
+            rendered,
+            pending_box_contours,
+            True,
+            pending_box_color,
+            1,
+        )
+        pending_box_color = None
+        pending_box_contours = []
 
     # Draw geometry first. Badges are laid out and rendered in a second pass so
     # another person's box cannot paint over a previously rendered label.
@@ -236,7 +276,20 @@ def annotate_preview(
         color = _preview_color(snapshot)
         if show_boxes:
             box_color = (255, 255, 255) if show_diagnostics else color
-            cv2.rectangle(rendered, (x1, y1), (x2, y2), box_color, 1)
+            if show_pose:
+                # Pose strokes are intentionally interleaved with each
+                # snapshot's box. Preserve that debug-view draw order exactly.
+                cv2.rectangle(rendered, (x1, y1), (x2, y2), box_color, 1)
+            else:
+                if pending_box_color is not None and box_color != pending_box_color:
+                    flush_box_run()
+                pending_box_color = box_color
+                pending_box_contours.append(
+                    np.asarray(
+                        ((x1, y1), (x2, y1), (x2, y2), (x1, y2)),
+                        dtype=np.int32,
+                    )
+                )
 
         # Normal previews only label identities. Diagnostics labels every ID
         # and keeps the detector, recognition and association evidence separate.
@@ -295,6 +348,7 @@ def annotate_preview(
             (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6, details)
         )
 
+    flush_box_run()
     occupied: list[tuple[int, int, int, int]] = []
     # Stable spatial order keeps the small overlap adjustments deterministic
     # frame to frame without sending labels into distant collision-free lanes.
@@ -555,6 +609,7 @@ class PreviewPublisher:
             frame=owned_frame,
             snapshots=item.snapshots,
             annotation_scale=item.annotation_scale,
+            lease=None,
             copy_frame=False,
             detector_boxes=item.detector_boxes,
             tracker_lost_ids=item.tracker_lost_ids,
@@ -612,13 +667,15 @@ class PreviewPublisher:
                 continue
             for item in items.values():
                 try:
+                    source_frame = item.frame
+                    annotation_scale = item.annotation_scale
                     preview, resize_scale = resize_preview(
-                        item.frame,
+                        source_frame,
                         max_width=self.max_width,
                         max_height=self.max_height,
                         dst=self._resize_buffers.get(item.slot_id),
                     )
-                    if preview is not item.frame:
+                    if preview is not source_frame:
                         self._resize_buffers[item.slot_id] = preview
                     presentation_boxes = self._presentation_boxes(
                         item.slot_id,
@@ -629,7 +686,7 @@ class PreviewPublisher:
                         # motion behind presentation smoothing.
                         smooth=not (overlays["pose"] or overlays["diagnostics"]),
                     )
-                    scale = item.annotation_scale * resize_scale
+                    scale = annotation_scale * resize_scale
                     if overlays["diagnostics"]:
                         for row in item.detector_boxes:
                             x1, y1, x2, y2 = (int(round(v * scale)) for v in row[:4])
@@ -649,7 +706,7 @@ class PreviewPublisher:
                     preview = annotate_preview(
                         preview,
                         item.snapshots,
-                        scale=item.annotation_scale * resize_scale,
+                        scale=annotation_scale * resize_scale,
                         copy=False,
                         show_boxes=overlays["boxes"],
                         show_pose=overlays["pose"],

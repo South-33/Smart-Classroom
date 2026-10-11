@@ -56,6 +56,8 @@ NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep 
 
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
+The retained Oct 11 ingest simplification lets `jpegdec` negotiate the required BGR output directly instead of inserting a separate `videoconvert` stage. Twelve compressed frames captured from the physical ELP decoded byte-for-byte identically through the old and direct-BGR paths. In a matched short whole-appliance A/B where `linux_camera_capture.py` was the only provenance difference, Camera A process CPU fell from about 11.61 to 10.92 ms/frame in busy and 11.69 to 10.91 ms/frame in overload; busy processed throughput rose from about 25.00 to 26.05 FPS/camera with zero recording-pair drops. A longer confirmation kept the same direction but with smaller gains. Keep direct BGR because it removes work and code-path complexity; do not claim it resolves the remaining enrollment coverage, capture misses or scheduler replacements. Evidence: [camera-direct-bgr-20261011.json](../../../jetson/receipts/camera-direct-bgr-20261011.json).
+
 ### Native capture storage
 
 Unflipped cameras read into an unpublished, unleased ring slot. If a backend
@@ -138,6 +140,27 @@ cannot be cleanly separated from this process-wide CPU sample alone. Recheck
 inside image quality under useful room light: an exposure endpoint warning
 is not cleared by good frame delivery.
 
+### Direct MJPEG-to-BGR decode
+
+The physical inside-camera path no longer inserts `videoconvert` after `jpegdec`.
+Jetson GStreamer `jpegdec` already negotiates the required BGR output directly, so
+the extra converter duplicated color-format work without changing the public 1080p
+BGR frame contract. Keep `jpegdec max-threads=4`; an interleaved 240-frame replay
+showed no material CPU difference between the explicit setting and the decoder
+default, so removing that setting adds no useful optimization.
+
+The acceptance probe captured 12 real ELP MJPEG frames once and decoded the same
+compressed bytes through the old and direct-BGR paths. Decoded BGR bytes were exact
+on every frame. The matched short appliance A/B reduced inside capture-process CPU
+from about 11.6-11.7 to about 10.9-11.0 ms per delivered frame, increased busy
+throughput from about 25.0 to 26.1 FPS and busy recording from 12.125 to 13.25 FPS,
+while keeping recorded-pair drops at zero. A longer refined confirm using the retained
+`max-threads=4` path completed enrollment, held 25.30 busy / 18.51 overload FPS,
+wrote 13.0 / 11.4 recording FPS, restored services, and produced no OC3 increment.
+Scheduler replacements and capture misses under busy/overload remain real unresolved
+load signals; this change is retained because it removes redundant work, not because
+it hides those signals. See `jetson/receipts/camera-direct-bgr-20261011.json`.
+
 The inside stream has one cheap pre-model darkness gate in the parent capture worker.
 It runs immediately after the raw frame lease and before detector resize, samples a
 bounded grid, averages nearby pixels to suppress sensor speckle, and uses sparse p95
@@ -155,6 +178,8 @@ control, and the recovery check remain alive while model work is suppressed.
 The cameras need different metering because they see different scenes.
 
 Dense tracked-body exclusion now marks the exact sample-grid rectangles directly, rather than allocating a full Boolean grid for each body. The [October 8 Jetson check](../../../jetson/receipts/benchmark-primary-exposure-20261008.json) matched 320 old/new metering outputs; at 30 boxes, isolated CPU fell about 21% (inside) and 22% (outside). The complete unchanged seven-phase workload finished all 96 enrollment images, eight recordings and requested clients with no measured failures, but its normal/busy/overload processed rates remained within the prior range. This is a small CPU reduction, not evidence of reaching loaded 30 FPS.
+
+A later exact C++/ctypes rewrite of weighted face-region percentile metering was removed: it matched the NumPy results but was slower on the representative dense batch, so the extra compiler/native runtime surface was not justified. Keep the simpler room-first fast path that skips face percentiles when indoor geometry proves they cannot affect the decision. Evidence: [exposure-native-metering-20261011.json](../../../jetson/receipts/exposure-native-metering-20261011.json).
 
 ### Inside ELP
 

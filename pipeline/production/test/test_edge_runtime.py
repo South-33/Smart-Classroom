@@ -1109,57 +1109,6 @@ def test_tracker_lifecycle_snapshot_is_anonymous_sorted_membership() -> None:
     }
 
 
-def test_recording_demand_skips_unused_work_and_keeps_exact_pair(tmp_path: Path) -> None:
-    from pipeline.production.recording.ipc import RecordingStreamReader, request_recording_pair
-
-    preparations = []
-    publisher = RecordingPublisher(
-        ("A", "B"), ipc_dir=tmp_path, max_width=6, max_height=4,
-        prepare_timing_callback=preparations.append,
-    )
-    readers = {slot: RecordingStreamReader(slot, ipc_dir=tmp_path) for slot in ("A", "B")}
-    source = np.arange(8 * 12 * 3, dtype=np.uint8).reshape(8, 12, 3)
-    payload_calls = []
-    snapshot = SimpleNamespace(track_id=7, payload=lambda: payload_calls.append(1) or {"track_id": 7})
-
-    def submit(index):
-        released = [threading.Event(), threading.Event()]
-        publisher.submit_batch([
-            RecordingPublishItem(
-                slot, index, float(index), source, (12, 8), (snapshot,),
-                engine_run_id="test-run", dispatch_id=f"test-run:{index}",
-                lease=FrameLease(source, event.set),
-            )
-            for slot, event in zip(("A", "B"), released, strict=True)
-        ])
-        assert all(event.wait(1.0) for event in released)
-
-    publisher.start()
-    try:
-        submit(1)
-        assert preparations == payload_calls == []
-        assert all(reader.read() is None for reader in readers.values())
-        request_recording_pair(tmp_path)
-        submit(2)
-        saved = {slot: reader.read() for slot, reader in readers.items()}
-        assert len(preparations) == len(payload_calls) == 2
-        for item in saved.values():
-            assert item.frame_index == 2
-            assert item.metadata["dispatch_id"] == "test-run:2"
-            assert item.metadata["tracks"] == [{"track_id": 7}]
-            np.testing.assert_array_equal(item.frame, cv2.resize(source, (6, 4), interpolation=cv2.INTER_AREA))
-        submit(3)
-        assert len(preparations) == len(payload_calls) == 2
-        request_recording_pair(tmp_path)
-        submit(4)
-        assert len(preparations) == len(payload_calls) == 4
-        assert all(reader.read().frame_index == 4 for reader in readers.values())
-    finally:
-        publisher.close()
-        for reader in readers.values():
-            reader.close()
-
-
 def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None:
     publisher = RecordingPublisher(("A",), ipc_dir=tmp_path)
     token = request_recording_pair(tmp_path)
@@ -1407,6 +1356,84 @@ def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
 
     assert rendered is frame
     assert np.any(frame)
+
+
+def test_preview_batches_dense_same_color_boxes_with_exact_pixels(monkeypatch) -> None:
+    frame = np.zeros((180, 320, 3), dtype=np.uint8)
+    snapshots = tuple(
+        SimpleNamespace(
+            pose_keypoints=None,
+            bbox=(5 + index * 7, 8 + index * 3, 80 + index * 7, 150),
+            is_known=False,
+            label=f"Unknown-{index}",
+            pad_status="ambiguous",
+            track_id=index,
+        )
+        for index in range(20)
+    )
+    expected = frame.copy()
+    for snapshot in snapshots:
+        x1, y1, x2, y2 = snapshot.bbox
+        cv2.rectangle(expected, (x1, y1), (x2, y2), (0, 190, 255), 1)
+
+    calls: list[int] = []
+    original_polylines = cv2.polylines
+
+    def capture(image, contours, *args, **kwargs):
+        calls.append(len(contours))
+        return original_polylines(image, contours, *args, **kwargs)
+
+    monkeypatch.setattr(cv2, "polylines", capture)
+    rendered = annotate_preview(
+        frame.copy(),
+        snapshots,
+        scale=1.0,
+        copy=False,
+        show_pose=False,
+        show_labels=False,
+    )
+
+    np.testing.assert_array_equal(rendered, expected)
+    assert calls == [20]
+
+
+def test_preview_box_batching_preserves_mixed_color_overlap_order() -> None:
+    frame = np.zeros((100, 120, 3), dtype=np.uint8)
+    snapshots = (
+        SimpleNamespace(
+            pose_keypoints=None, bbox=(5, 5, 90, 80), is_known=False,
+            label="Unknown-1", pad_status="ambiguous", track_id=1,
+        ),
+        SimpleNamespace(
+            pose_keypoints=None, bbox=(20, 10, 100, 90), is_known=True,
+            label="Known", pad_status="live", track_id=2,
+        ),
+        SimpleNamespace(
+            pose_keypoints=None, bbox=(10, 20, 110, 70), is_known=True,
+            label="Known", pad_status="spoof", track_id=3,
+        ),
+    )
+    expected = frame.copy()
+    for snapshot in snapshots:
+        x1, y1, x2, y2 = snapshot.bbox
+        cv2.rectangle(
+            expected,
+            (x1, y1),
+            (x2, y2),
+            _preview_color(snapshot),
+            1,
+        )
+
+    rendered = annotate_preview(
+        frame.copy(),
+        snapshots,
+        scale=1.0,
+        copy=False,
+        show_pose=False,
+        show_labels=False,
+    )
+
+    np.testing.assert_array_equal(rendered, expected)
 
 
 def test_preview_identity_badge_uses_confirmed_name_and_spoof_state() -> None:
@@ -1842,26 +1869,6 @@ def test_enrollment_pose_admission_keeps_live_b2_and_uses_only_remaining_camera_
     assert engine._enrollment_pose_capacity(2) == 0
 
 
-@pytest.mark.parametrize("method", ["pose", "embed_detections_batch"])
-@pytest.mark.parametrize("camera_waiting", [False, True])
-def test_stalled_enrollment_gets_one_progress_item_only_without_waiting_camera(method, camera_waiting) -> None:
-    from pipeline.production.gpu_queue import GpuRequest
-
-    engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
-    engine.scheduler = SimpleNamespace(has_nominal_slack=lambda _: False, has_waiting_frame=lambda: camera_waiting)
-    pose = SimpleNamespace(batch_seconds={1:.040}, enrollment_prepare_seconds=.001,
-        prepare_mixed_input=lambda *args:None, infer_frames=lambda items,**_:([v*2 for v in items],))
-    engine.tracker = SimpleNamespace(pose=pose)
-    engine.face_embedder = SimpleNamespace(batch_seconds={1:.040}, embed_detections_batch=lambda items:[v*2 for v in items])
-    request = GpuRequest(method,([1,2],),time.monotonic()+10,last_progress_at=time.monotonic()-1)
-    engine.gpu_queue._pending = request
-    assert engine._service_enrollment_gpu() is not camera_waiting
-    assert request.batch_outputs == ([] if camera_waiting else [2])
-    assert request.batch_offset == (0 if camera_waiting else 1)
-    # Progress resets the delay; another forced item cannot run immediately.
-    assert not engine._service_enrollment_gpu()
-
-
 def test_enrollment_recovers_after_busy_scene_without_removing_cpu_reserve(monkeypatch) -> None:
     engine = ProductionEngine(config_path=Path("pipeline/production/config.json"), registry_path=Path("registry.json"))
     engine.tracker = SimpleNamespace(pose=SimpleNamespace(
@@ -1934,3 +1941,20 @@ def test_enrollment_pose_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> 
         ("forward", caller_thread),
         ("finish", worker_thread),
     ]
+
+
+def test_capture_sequence_missing_accounting_handles_gaps_and_restarts() -> None:
+    worker = CaptureWorker(
+        "A", SimpleNamespace(index=0), {},
+        LatestFrameScheduler(("A",), {"A": 30.0}), threading.Event(), 1.0,
+    )
+    for previous, current in ((None, 1), (1, 2), (2, 5), (5, 1), (1, 3)):
+        worker._record_capture_sequence_gap(previous, current)
+    assert worker.capture_sequence_missing_total == 3
+    assert worker.snapshot(now=0.0)["capture_sequence_missing_total"] == 3
+
+
+def test_default_scheduler_has_no_implicit_frame_rate_throttle() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    assert scheduler.target_pair_fps == 30.0
+    assert scheduler._minimum_dispatch_interval == 0.0

@@ -91,3 +91,35 @@ def test_legacy_adaface_manifest_remains_loadable_for_rebuild_recovery(
         checkpoint_path=checkpoint,
         tensorrt_version="10.3.0",
     )
+
+
+def test_adaface_binding_cache_reuses_unchanged_shape_and_rebinds(monkeypatch):
+    from types import SimpleNamespace
+    from pipeline.production.recognition.adaface_tensorrt import TensorRTAdaFaceRunner
+    calls = []
+    runner = object.__new__(TensorRTAdaFaceRunner)
+    runner._bound_shape = None
+    runner._context = SimpleNamespace(
+        set_input_shape=lambda *args: calls.append(("shape", *args)) or True,
+        set_tensor_address=lambda *args: calls.append(("address", *args)) or True,
+    )
+    values = [SimpleNamespace(data_ptr=lambda n=n: n) for n in (11, 22, 33)]
+    a, b = (1, 3, 112, 112), (2, 3, 112, 112)
+    runner._bind_batch(a, *values)
+    runner._bind_batch(a, *values)
+    assert len(calls) == 4
+    runner._bind_batch(b, *values)
+    assert len(calls) == 8
+    assert runner._bound_shape == b
+
+
+def test_adaface_binding_failure_does_not_cache_shape():
+    from types import SimpleNamespace
+    from pipeline.production.recognition.adaface_tensorrt import TensorRTAdaFaceRunner
+    runner = object.__new__(TensorRTAdaFaceRunner)
+    runner._bound_shape = None
+    runner._context = SimpleNamespace(set_input_shape=lambda *_: True, set_tensor_address=lambda *_: False)
+    tensor = SimpleNamespace(data_ptr=lambda: 1)
+    with pytest.raises(RuntimeError, match="input binding"):
+        runner._bind_batch((1, 3, 112, 112), tensor, tensor, tensor)
+    assert runner._bound_shape is None

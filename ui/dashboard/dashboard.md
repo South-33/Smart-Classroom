@@ -22,6 +22,8 @@ Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the bro
 
 Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. `pipeline/production/config.json:preview` owns rate, JPEG quality and size. Server startup and the device benchmark read that same selection. The current selection retains 30 FPS and JPEG quality 72; delivered rate follows available processed frames. These settings do not change camera capture FPS.
 
+On Oct 11, framed camera delivery was simplified from two ASGI body chunks per frame (protocol header, then the already-shared JPEG) to one contiguous body chunk. The byte stream is unchanged and the client still uses exact-length reads; JPEG encoding, quality, dimensions and cadence are unchanged. In the matched short Jetson A/B, `ui/dashboard/server/server.py` was the only source difference: remote-process CPU fell from about 36.9% to 33.3% of one core in busy and 28.4% to 27.2% in overload, while processed throughput rose from about 25.25 to 25.59 FPS/camera busy and 18.56 to 19.09 overload. Recording-pair drops stayed zero. Keep the change as a small protocol-delivery work reduction; it does not remove the remaining overload misses/replacements. Evidence: [remote-onechunk-20261011.json](../../jetson/receipts/remote-onechunk-20261011.json).
+
 Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
 
 Live cameras display their latest frames independently; browser arrival does not

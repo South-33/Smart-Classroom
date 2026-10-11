@@ -109,6 +109,7 @@ class TensorRTMiniFasRunner:
                     f"MiniFAS TensorRT tensor {name} must expose float32 I/O"
                 )
         self._stream = torch.cuda.Stream()
+        self._bound_batch_size: int | None = None
         self._buffers: dict[
             int,
             tuple[
@@ -163,15 +164,26 @@ class TensorRTMiniFasRunner:
         with torch.cuda.stream(self._stream):
             cuda_uint8.copy_(host_uint8, non_blocking=True)
             model_input.copy_(cuda_uint8.permute(0, 3, 1, 2), non_blocking=True)
-            if not self._context.set_input_shape("input", shape):
-                raise RuntimeError(f"TensorRT rejected MiniFAS input shape {shape}")
-            self._context.set_tensor_address("input", model_input.data_ptr())
-            self._context.set_tensor_address("output", output.data_ptr())
+            # Addresses and shapes are stable for a cached batch. TensorRT
+            # keeps bindings until the next shape; do not reconfigure an
+            # unchanged execution context on every PAD service call.
+            self._bind_batch(batch_size, shape, model_input, output)
             if not self._context.execute_async_v3(self._stream.cuda_stream):
                 raise RuntimeError("MiniFAS TensorRT execution failed")
             host_output.copy_(output, non_blocking=True)
         self._stream.synchronize()
         return minifas_results(host_output.numpy())
+
+    def _bind_batch(self, batch_size: int, shape: tuple[int, ...], model_input: torch.Tensor, output: torch.Tensor) -> None:
+        if self._bound_batch_size == batch_size:
+            return
+        if not self._context.set_input_shape("input", shape):
+            raise RuntimeError(f"TensorRT rejected MiniFAS input shape {shape}")
+        if not self._context.set_tensor_address("input", model_input.data_ptr()):
+            raise RuntimeError("TensorRT rejected MiniFAS input binding")
+        if not self._context.set_tensor_address("output", output.data_ptr()):
+            raise RuntimeError("TensorRT rejected MiniFAS output binding")
+        self._bound_batch_size = batch_size
 
     def close(self) -> None:
         self._buffers.clear()

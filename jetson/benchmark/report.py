@@ -10,6 +10,24 @@ from pathlib import Path
 import numpy as np
 
 
+def counter_delta(rows, slot: str, key: str) -> int | None:
+    """Monotone counter increase within a phase; never conceal resets or gaps."""
+    values = [
+        row.get("streams", {}).get(slot, {}).get("capture_health", {}).get(key)
+        for row in rows
+    ]
+    if len(values) < 2 or any(
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not np.isfinite(value)
+        for value in values
+    ):
+        return None
+    if any(later < earlier for earlier, later in zip(values, values[1:])):
+        return None
+    return int(values[-1] - values[0])
+
+
 def stats(values) -> dict:
     finite = [float(value) for value in values if value is not None and np.isfinite(value)]
     return {"samples":len(finite),"mean":float(np.mean(finite)),
@@ -65,6 +83,28 @@ def _recording_policy(root: Path) -> dict | None:
     payload = json.loads(path.read_text(encoding="utf-8"))
     settings = payload.get("settings")
     return dict(settings) if isinstance(settings, dict) else None
+
+
+def recording_mode_covered(samples: list[dict], expected_mode: str) -> bool:
+    """Require the declared recorder workload, not merely any saved frames."""
+    if expected_mode not in {"background", "event"} or not samples:
+        return False
+    rate_key = f"{expected_mode}_fps"
+    for row in samples:
+        recorder = row.get("recorder") or {}
+        settings = recorder.get("settings") or {}
+        expected_fps = settings.get(rate_key)
+        effective_fps = recorder.get("effective_fps")
+        if (
+            recorder.get("mode") != expected_mode
+            or isinstance(expected_fps, bool)
+            or not isinstance(expected_fps, (int, float))
+            or isinstance(effective_fps, bool)
+            or not isinstance(effective_fps, (int, float))
+            or effective_fps + 1e-6 < expected_fps
+        ):
+            return False
+    return True
 
 
 def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run_id: str) -> dict:
@@ -170,6 +210,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "interval_samples":len(stage_events), "sampled_items":sum(event["count"] for event in stage_events),
                 "intervals_sampled": sampled,
                 "gpu_execution_ms": stats(event.get("gpu_execution_ms") for event in stage_events),
+                "gpu_input_wait_ms": stats(event.get("gpu_input_wait_ms") for event in stage_events),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
                 "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
@@ -224,6 +265,16 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             (row.get("recorder") or {}).get("health_allowed") and
             (row.get("recorder") or {}).get("effective_fps",0) > 0 for row in phase)
         checks["recording"] = checks["recording"] and bool(pairs)
+        expected_recording_mode = definition.get("recording_mode")
+        if expected_recording_mode is not None:
+            recording_samples = (
+                [row for row in status_samples if row.get("phase") == name]
+                if status_samples else phase
+            )
+            checks["recording_workload"] = recording_mode_covered(
+                recording_samples,
+                str(expected_recording_mode),
+            )
         if definition.get("people",0):
             checks["pose"] = bool(timing.get("pose",{}).get("items"))
         if definition["faces"]:
@@ -379,6 +430,24 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if measured["fps"] is None:
                 measured["fps"] = status_fps[slot]["mean"]
             throughput[slot] = measured
+        # A benchmark with replaced frames cannot certify no-skip operation,
+        # even when recording itself wrote every pair it was offered.
+        for slot in ("A", "B"):
+            missing_before = counter_delta(phase, slot, "capture_sequence_missing_total")
+            replaced = counter_delta(phase, slot, "replacements")
+            ring_full = counter_delta(phase, slot, "ring_no_free_slots")
+            if ring_full is None:
+                missing.append(f"{name}: camera {slot} unpublished ring-frame loss unverified")
+            elif ring_full > 0:
+                missing.append(f"{name}: camera {slot} discarded {ring_full} frames with no free ring slot")
+            if missing_before is None:
+                missing.append(f"{name}: camera {slot} capture sequence loss unverified")
+            elif missing_before > 0:
+                missing.append(f"{name}: camera {slot} missed {missing_before} child frames")
+            if replaced is None:
+                missing.append(f"{name}: camera {slot} scheduler replacement loss unverified")
+            elif replaced > 0:
+                missing.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
         phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
             "face_work": {
                 "usable_crop_attempts":None if crop_intervals_sampled else usable_crops,
@@ -410,6 +479,12 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "capture_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_delivered_fps") for row in phase) for slot in ("A","B")},
             "unique_frame_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture_freshness",{}).get("current_unique_fps") for row in phase) for slot in ("A","B")},
             "prepared_fps":{slot:stats(row.get("streams",{}).get(slot,{}).get("capture_health",{}).get("capture",{}).get("current_2s") for row in phase) for slot in ("A","B")},
+            # Monotone counters reveal loss before and after scheduler publish.
+            # Keep endpoint counters, not rolling samples, so no loss is hidden
+            # by reporting just the most recent two-second window.
+            "capture_ring_full_frames":{slot:counter_delta(phase, slot, "ring_no_free_slots") for slot in ("A","B")},
+            "capture_missing_sequences":{slot:counter_delta(phase, slot, "capture_sequence_missing_total") for slot in ("A","B")},
+            "scheduler_replaced_frames":{slot:counter_delta(phase, slot, "replacements") for slot in ("A","B")},
             # These are deliberately separate accounting domains. ``read_ms``
             # includes source cadence/blocking, capture CPU includes native
             # worker threads, and detector preparation is parent critical-path

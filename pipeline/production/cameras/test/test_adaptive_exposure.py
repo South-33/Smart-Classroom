@@ -2549,7 +2549,7 @@ def test_inside_close_face_can_reverse_recent_room_brighten_before_full_settle()
     assert writes[1][2] < writes[0][2]
 
 
-def test_inside_normal_distance_face_highlight_does_not_override_room() -> None:
+def test_inside_normal_distance_face_highlight_does_not_override_room(monkeypatch) -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 70
     profile.adaptive_exposure.scene_target_luma = 115
@@ -2564,6 +2564,15 @@ def test_inside_normal_distance_face_highlight_does_not_override_room() -> None:
         profile,
         setter=lambda *args: writes.append(args),
     )
+    face_sample_calls = 0
+    original_region_samples = metering._region_samples_stats
+
+    def count_region_samples(*args, **kwargs):
+        nonlocal face_sample_calls
+        face_sample_calls += 1
+        return original_region_samples(*args, **kwargs)
+
+    monkeypatch.setattr(metering, "_region_samples_stats", count_region_samples)
     frame = np.full((200, 300, 3), 115, dtype=np.uint8)
     frame[40:55, 130:170] = 105
     frame[40:44, 130:170] = 230
@@ -2581,4 +2590,27 @@ def test_inside_normal_distance_face_highlight_does_not_override_room() -> None:
     assert telemetry["adaptive_exposure_source"] == "scene"
     assert telemetry["adaptive_exposure_target_luma"] == 115.0
     assert telemetry["adaptive_exposure_decision"] == "deadband"
+    assert telemetry["adaptive_exposure_roi_count"] == 1
+    assert face_sample_calls == 0
     assert writes == []
+
+def test_recording_telemetry_is_exact_subset_of_full_telemetry() -> None:
+    from pipeline.production.cameras.adaptive_exposure import ExposureTelemetry
+
+    # Exercise the same payload mapping without depending on camera hardware.
+    state = ExposureTelemetry(
+        exposure=123, shutter_exposure=45, firmware_low_light_active=True,
+        measured_luma=67.25, scene_clipped_fraction=0.125,
+    )
+    from threading import Lock
+    controller = object.__new__(AdaptiveExposureController)
+    controller._lock = Lock()
+    controller._telemetry = state
+    full = controller.telemetry()
+    assert controller.recording_telemetry() == {
+        "gain": full["adaptive_exposure_exposure"],
+        "shutter": full["adaptive_exposure_shutter_exposure"],
+        "firmware_low_light": full["adaptive_exposure_firmware_low_light_active"],
+        "metered_luma": full["adaptive_exposure_measured_luma"],
+        "clipped_fraction": full["adaptive_exposure_scene_clipped_fraction"],
+    }

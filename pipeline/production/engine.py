@@ -257,12 +257,13 @@ class CaptureWorker:
         self.capture_rate = RollingRate()
         self.parent_copy_ms = RollingMetric()
         self.capture_stage_metrics = MetricSet(
-            ("read_ms", "normalize_ms", "shared_publish_ms", "detector_prepare_ms")
+            ("read_ms", "normalize_ms", "shared_publish_ms", "detector_prepare_ms", "capture_sequence_gap")
         )
         self.restart_count = 0
         self.reconnect_count = 0
         self._ready_generation = 0
         self._next_frame_index = 0
+        self.capture_sequence_missing_total = 0
         self.last_error: str | None = None
         self.capture_info: dict[str, Any] = {}
         self.child_metrics: dict[str, Any] = {}
@@ -321,6 +322,14 @@ class CaptureWorker:
                 time.sleep(0.05)
         raise TimeoutError(f"Camera {self.slot_id} did not recover after restart")
 
+    def _record_capture_sequence_gap(self, previous: int | None, current: int) -> None:
+        """Account for child-published frames not borrowed by the parent."""
+        missing = max(0, current - previous - 1) if previous is not None else 0
+        self.capture_stage_metrics.add("capture_sequence_gap", float(missing))
+        if missing:
+            with self._state_lock:
+                self.capture_sequence_missing_total += missing
+
     def _allocate_frame_index(self) -> int:
         frame_index = self._next_frame_index
         self._next_frame_index += 1
@@ -355,6 +364,7 @@ class CaptureWorker:
                 backoff = 0.25
                 sequence = -1
                 previous_captured_at: float | None = None
+                previous_sequence: int | None = None
                 last_frame_received_at = time.monotonic()
                 while not self.stop_event.is_set() and reader.is_alive():
                     lease, sequence, captured_at = reader.wait_frame_lease(
@@ -369,6 +379,11 @@ class CaptureWorker:
                         if error:
                             raise RuntimeError(error)
                         continue
+                    # Count frames the camera child published but the parent
+                    # never borrowed. A child restart resets the sequence;
+                    # do not mistake that reset for missing frames.
+                    self._record_capture_sequence_gap(previous_sequence, sequence)
+                    previous_sequence = sequence
                     frame = lease.frame
                     if self.frame_transform is not None:
                         try:
@@ -477,6 +492,7 @@ class CaptureWorker:
         with self._state_lock:
             state = {
                 "reader_restarts": self.restart_count,
+                "capture_sequence_missing_total": self.capture_sequence_missing_total,
                 "camera_reconnects": self.reconnect_count,
                 "last_error": self.last_error,
                 "capture_info": dict(self.capture_info),
@@ -565,6 +581,8 @@ class ProductionEngine:
                 "yolo_preprocess_ms",
                 "yolo_inference_ms",
                 "yolo_postprocess_ms",
+                "yolo_output_copy_ms",
+                "yolo_rows_decode_ms",
                 "pose_decode_ms",
                 "pose_preprocess_ms",
                 "pose_inference_ms",
@@ -799,6 +817,7 @@ class ProductionEngine:
                     "recognition/native_pose_geometry.cpp",
                     "recognition/live.py",
                 )
+                if (Path(__file__).parent / relative).is_file()
             },
             "models": {
                 **asdict(self.config.model),
@@ -1028,8 +1047,19 @@ class ProductionEngine:
             frames = [packet.frame for packet in packets]
             frame_indices = [packet.frame_index for packet in packets]
             timestamps_ms = [packet.captured_at * 1000.0 for packet in packets]
+            from pipeline.production.detection.prepare import prepare_detector_frame
+
             detector_frames = [
-                packet.detector_frame if packet.detector_frame is not None else packet.frame
+                (
+                    packet.detector_frame
+                    if packet.detector_frame is not None
+                    else prepare_detector_frame(
+                        packet.frame,
+                        self.config.model.detector_max_side,
+                    )
+                )
+                if packet.inference_enabled
+                else packet.frame
                 for packet in packets
             ]
             recognition_pipelines = [
@@ -1068,7 +1098,7 @@ class ProductionEngine:
             # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the desktop diagnostics.
             self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
-            for component in ("preprocess", "inference", "postprocess"):
+            for component in ("preprocess", "inference", "postprocess", "output_copy", "rows_decode"):
                 value = self.tracker.last_predict_breakdown_ms.get(component)
                 if value is not None:
                     self.global_metrics.add(f"yolo_{component}_ms", value)
@@ -1216,6 +1246,7 @@ class ProductionEngine:
             batch_preview_submit_ms = 0.0
             batch_recording_hotpath_ms = 0.0
             recording_items: list[RecordingPublishItem] = []
+            assert self.recording_preview is not None
             recording_dispatch_id = f"{self.run_id}:{self.batch_count}"
             total_candidate_count = sum(
                 len(item.candidates) for item in processed.prepared
@@ -1250,7 +1281,6 @@ class ProductionEngine:
                     now=time.monotonic(),
                     captured_at=packet.captured_at,
                 )
-                exposure_telemetry = stream.exposure.telemetry()
                 exposure_ms = (time.perf_counter() - exposure_started) * 1000.0
                 stream.stage_metrics.add(
                     "exposure_ms",
@@ -1313,9 +1343,8 @@ class ProductionEngine:
                 # Recording keeps the genuinely higher-detail 1080p source,
                 # but the 960x540 resize no longer belongs on the inference
                 # thread. The active batch already pins these camera pixels;
-                # give the latest-only recording worker one extra reference so
-                # it can resize and publish in parallel with the model work.
-                assert self.recording_preview is not None
+                # give the recording worker one extra reference so it can
+                # resize and publish in parallel with later engine work.
                 recording_hotpath_started = time.perf_counter()
                 detector_signal = packet.detector_signal
                 recording_available = detector_signal_usable
@@ -1332,9 +1361,21 @@ class ProductionEngine:
                         frame=packet.frame if recording_available else None,
                         source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
                         snapshots=snapshot_tuple if recording_available else (),
-                        person_tracks=tuple(tracked_result.person_tracks) if recording_available else (),
-                        detection_rows=getattr(tracked_result, "detection_rows", None) if recording_available else None,
-                        detection_frame_shape=getattr(tracked_result, "detection_frame_shape", None),
+                        person_tracks=(
+                            tuple(tracked_result.person_tracks)
+                            if recording_available
+                            else ()
+                        ),
+                        detection_rows=(
+                            getattr(tracked_result, "detection_rows", None)
+                            if recording_available
+                            else None
+                        ),
+                        detection_frame_shape=getattr(
+                            tracked_result,
+                            "detection_frame_shape",
+                            None,
+                        ),
                         engine_run_id=self.run_id,
                         dispatch_id=recording_dispatch_id,
                         recording_available=recording_available,
@@ -1343,23 +1384,7 @@ class ProductionEngine:
                         ),
                         detector_signal=detector_signal,
                         tracker_lifecycle=tracker_lifecycle_by_slot[packet.slot_id],
-                        exposure={
-                            "gain": exposure_telemetry.get(
-                                "adaptive_exposure_exposure"
-                            ),
-                            "shutter": exposure_telemetry.get(
-                                "adaptive_exposure_shutter_exposure"
-                            ),
-                            "firmware_low_light": exposure_telemetry.get(
-                                "adaptive_exposure_firmware_low_light_active"
-                            ),
-                            "metered_luma": exposure_telemetry.get(
-                                "adaptive_exposure_measured_luma"
-                            ),
-                            "clipped_fraction": exposure_telemetry.get(
-                                "adaptive_exposure_scene_clipped_fraction"
-                            ),
-                        },
+                        exposure=stream.exposure.recording_telemetry(),
                         lease=recording_lease,
                     )
                 )
@@ -1448,9 +1473,12 @@ class ProductionEngine:
             stream.recognition.approved_face_count()
             for stream in self.streams.values()
         )
-        recognition_capacity = self._gpu_batch_capacity(
-            self.face_embedder,
-            min(recognition_count, DEFERRED_RECOGNITION_BATCH_SIZE)
+        recognition_capacity = (
+            self._gpu_batch_capacity(
+                self.face_embedder,
+                min(recognition_count, DEFERRED_RECOGNITION_BATCH_SIZE),
+            )
+            if recognition_count else 0
         )
         recognition_due = (
             recognition_count > 0
@@ -1469,9 +1497,12 @@ class ProductionEngine:
             stream.recognition.pending_anti_spoof_count()
             for stream in self.streams.values()
         )
-        pad_capacity = self._gpu_batch_capacity(
-            self.anti_spoof,
-            min(pad_count, DEFERRED_ANTI_SPOOF_BATCH_SIZE)
+        pad_capacity = (
+            self._gpu_batch_capacity(
+                self.anti_spoof,
+                min(pad_count, DEFERRED_ANTI_SPOOF_BATCH_SIZE),
+            )
+            if pad_count else 0
         )
         pad_due = (
             pad_count > 0
@@ -2248,41 +2279,52 @@ class ProductionEngine:
             temporary.unlink(missing_ok=True)
 
     def _shutdown(self) -> None:
+        def timed(name: str, action: Callable[[], None]) -> None:
+            started = time.perf_counter()
+            try:
+                action()
+            finally:
+                logger.info(
+                    "Shutdown stage %s completed in %.3f s",
+                    name,
+                    time.perf_counter() - started,
+                )
+
         self.stop_event.set()
         if self.scheduler is not None:
-            self.scheduler.close()
+            timed("scheduler", self.scheduler.close)
         if self.passage_worker is not None:
-            self.passage_worker.close()
-        self._stop_status_publisher()
+            timed("passage", self.passage_worker.close)
+        timed("status_publisher", self._stop_status_publisher)
         if self.attendance is not None:
             try:
-                self.attendance.flush()
+                timed("attendance", self.attendance.flush)
             except Exception:
                 logger.exception("Could not flush final attendance history")
-        self._release_inflight_packets()
-        self.gpu_queue.close()
+        timed("inflight_packets", self._release_inflight_packets)
+        timed("gpu_queue", self.gpu_queue.close)
         if self.enrollment is not None:
-            self.enrollment.close()
+            timed("enrollment", self.enrollment.close)
         if self.control is not None:
-            self.control.stop()
-        for stream in self.streams.values():
-            stream.exposure.close()
+            timed("control", self.control.stop)
+        for slot_id, stream in self.streams.items():
+            timed(f"exposure_{slot_id}", stream.exposure.close)
         if self.preview is not None:
-            self.preview.close()
+            timed("preview", self.preview.close)
         if self.recording_preview is not None:
-            self.recording_preview.close()
-        for stream in self.streams.values():
-            stream.capture.close()
-            stream.recognition.close()
+            timed("recording_preview", self.recording_preview.close)
+        for slot_id, stream in self.streams.items():
+            timed(f"capture_{slot_id}", stream.capture.close)
+            timed(f"recognition_{slot_id}", stream.recognition.close)
         tracker_close = getattr(self.tracker, "close", None)
         if callable(tracker_close):
-            tracker_close()
+            timed("tracker", tracker_close)
         if self.face_embedder is not None:
-            self.face_embedder.close()
+            timed("face_embedder", self.face_embedder.close)
         if self.anti_spoof is not None:
-            self.anti_spoof.close()
+            timed("anti_spoof", self.anti_spoof.close)
             self.anti_spoof = None
-        self.performance.release()
+        timed("performance", self.performance.release)
         if self.streams:
             try:
                 self._publish_status("stopped", error=self.last_error)

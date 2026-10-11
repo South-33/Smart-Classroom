@@ -119,7 +119,7 @@ def gstreamer_mjpeg_pipeline(
     return (
         f"v4l2src device=/dev/video{camera_index} io-mode=2 ! "
         f"image/jpeg,width={int(width)},height={int(height)},framerate={int(fps)}/1 ! "
-        "jpegdec max-threads=4 ! videoconvert n-threads=4 ! video/x-raw,format=BGR ! "
+        "jpegdec max-threads=4 ! video/x-raw,format=BGR ! "
         "appsink drop=true max-buffers=1 sync=false"
     )
 

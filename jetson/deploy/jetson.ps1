@@ -412,7 +412,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
     Write-Host "  .\dev.ps1 jetson passage-review status|pull|save ...  Check coverage, pull review batches, and save labels"
-    Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned Python only and restart only the engine"
+    Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned runtime source and restart only the engine"
     Write-Host "  .\dev.ps1 jetson recorder-deploy <paths...>  Sync recorder Python only and restart only the recorder"
     Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
     Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
@@ -992,7 +992,7 @@ trap - EXIT
             }
         ) | Select-Object -Unique
         $unexpected = @($requested | Where-Object {
-            $production = $_ -match '^pipeline/production/.*\.(py|ya?ml)$' -or $_ -eq 'pipeline/production/config.json'
+            $production = $_ -match '^pipeline/production/.*\.(py|cpp|cu|ya?ml)$' -or $_ -eq 'pipeline/production/config.json'
             $passage = $_ -match '^pipeline/passage/[^/]+\.(py|pt)$'
             $check = $_ -eq 'jetson/deploy/check_production_runtime.py'
             $_ -match '/(test|experiment|output|data|models)/' -or -not ($production -or $passage -or $check)

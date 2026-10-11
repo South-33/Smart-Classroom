@@ -704,6 +704,11 @@ class RemoteServer:
                 if item.generation_key != generation:
                     return
                 source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
+                # The stream protocol is byte-oriented; clients use
+                # read_exact() and do not observe ASGI chunk boundaries.
+                # Sending the fixed header and JPEG as one body chunk avoids a
+                # second ASGI scheduling/send event for every viewer frame
+                # while preserving the wire bytes exactly.
                 yield STREAM_HEADER.pack(
                     STREAM_MAGIC,
                     STREAM_VERSION,
@@ -713,8 +718,7 @@ class RemoteServer:
                     item.published_at_ns,
                     source_age_ns,
                     len(item.jpeg),
-                )
-                yield item.jpeg
+                ) + item.jpeg
                 sequence = item.sequence
                 item = None
 

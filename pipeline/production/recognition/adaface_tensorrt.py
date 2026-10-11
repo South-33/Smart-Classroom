@@ -100,6 +100,7 @@ class TensorRTAdaFaceRunner:
             if name not in tensor_names:
                 raise RuntimeError(f"AdaFace TensorRT engine is missing tensor {name}")
         self._stream = torch.cuda.Stream()
+        self._bound_shape: tuple[int, ...] | None = None
         self._buffers: dict[
             tuple[int, ...],
             tuple[torch.Tensor, torch.Tensor, torch.Tensor],
@@ -125,17 +126,28 @@ class TensorRTAdaFaceRunner:
         with torch.cuda.stream(self._stream):
             model_input.copy_(rgb_cpu_batch)
             model_input.div_(255.0).sub_(0.5).div_(0.5)
-            if not self._context.set_input_shape("input", shape):
-                raise RuntimeError(f"TensorRT rejected AdaFace input shape {shape}")
-            self._context.set_tensor_address("input", model_input.data_ptr())
-            self._context.set_tensor_address("embedding", embeddings.data_ptr())
-            self._context.set_tensor_address("norm", norms.data_ptr())
+            self._bind_batch(shape, model_input, embeddings, norms)
             if not self._context.execute_async_v3(self._stream.cuda_stream):
                 raise RuntimeError("AdaFace TensorRT execution failed")
             cpu_embeddings = embeddings.cpu()
             cpu_norms = norms.cpu()
         self._stream.synchronize()
         return cpu_embeddings, cpu_norms
+
+    def _bind_batch(
+        self, shape: tuple[int, ...], model_input: torch.Tensor,
+        embeddings: torch.Tensor, norms: torch.Tensor,
+    ) -> None:
+        # Cached batch buffers retain their addresses. Rebind only when a
+        # different batch size replaces the current TensorRT context shape.
+        if self._bound_shape == shape:
+            return
+        if not self._context.set_input_shape("input", shape):
+            raise RuntimeError(f"TensorRT rejected AdaFace input shape {shape}")
+        for name, tensor in (("input", model_input), ("embedding", embeddings), ("norm", norms)):
+            if not self._context.set_tensor_address(name, tensor.data_ptr()):
+                raise RuntimeError(f"TensorRT rejected AdaFace {name} binding")
+        self._bound_shape = shape
 
     def close(self) -> None:
         self._buffers.clear()

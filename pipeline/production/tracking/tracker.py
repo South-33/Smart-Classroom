@@ -175,6 +175,13 @@ class BatchedPersonTracker:
             tracker_cfg.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         self._tracker_cfg = tracker_cfg
         self._configure_tracker()
+        self._native_row_filter = None
+        if self.tracker_backend == "native" and self.task == "detect":
+            from pipeline.production.tracking.native_tracktrack import (
+                NativeDetectorRowFilter,
+            )
+
+            self._native_row_filter = NativeDetectorRowFilter()
         self._tracker_count = max(1, int(stream_count))
         self._default_frame_rate = max(1, int(frame_rate))
         self.trackers = []
@@ -215,9 +222,14 @@ class BatchedPersonTracker:
         self._cuda_graphs = YoloCudaGraphs.for_backend(
             getattr(getattr(self.model, "predictor", None), "model", None)
         )
-
     def set_forensic_trace(self, enabled: bool) -> None:
         self.forensic_trace_enabled = bool(enabled)
+
+    def close(self) -> None:
+        for tracker in tuple(getattr(self, "trackers", ()) or ()):
+            close = getattr(tracker, "close", None)
+            if callable(close):
+                close()
 
     def _configure_tracker(self) -> None:
         if str(self._tracker_cfg.tracker_type).strip().lower() != "tracktrack":
@@ -329,11 +341,12 @@ class BatchedPersonTracker:
             "tai_thr", "min_track_len", "gmc_method", "with_reid", "model",
             "native_core",
         )
-        return {
+        settings = {
             name: getattr(self._tracker_cfg, name)
             for name in names
             if hasattr(self._tracker_cfg, name)
         }
+        return settings
 
     def cuda_graph_inputs(self) -> dict[tuple[int, ...], torch.Tensor] | None:
         graphs = getattr(self, "_cuda_graphs", None)
@@ -370,20 +383,13 @@ class BatchedPersonTracker:
         """Copy prepared camera frames into reusable CUDA model-input buffers."""
 
         batch_size = len(model_frames)
-        height, width = (int(value) for value in model_frames[0].shape[:2])
+        height, width = tuple(int(value) for value in model_frames[0].shape[:2])
         input_dtype = torch.float16 if fp16 else torch.float32
         key = (batch_size, height, width, str(device), input_dtype)
         if getattr(self, "_prepared_input_key", None) != key:
-            self._prepared_cuda_uint8 = torch.empty(
-                (batch_size, height, width, 3),
-                dtype=torch.uint8,
-                device=device,
-            )
-            self._prepared_cuda_rgb = torch.empty(
-                (batch_size, 3, height, width),
-                dtype=torch.uint8,
-                device=device,
-            )
+            self._prepared_cuda_uint8 = None
+            self._prepared_cuda_rgb = None
+            self._prepared_rgb_index = None
             graph_input = None
             graphs = getattr(self, "_cuda_graphs", None)
             if graphs is not None:
@@ -400,21 +406,32 @@ class BatchedPersonTracker:
                     device=device,
                 )
             )
+            self._prepared_input_key = key
+
+        cuda_input = self._prepared_cuda_input
+        assert cuda_input is not None
+
+        if self._prepared_cuda_uint8 is None:
+            self._prepared_cuda_uint8 = torch.empty(
+                (batch_size, height, width, 3),
+                dtype=torch.uint8,
+                device=device,
+            )
+        if self._prepared_cuda_rgb is None:
+            self._prepared_cuda_rgb = torch.empty(
+                (batch_size, 3, height, width),
+                dtype=torch.uint8,
+                device=device,
+            )
+        if self._prepared_rgb_index is None:
             self._prepared_rgb_index = torch.tensor(
                 [2, 1, 0],
                 dtype=torch.long,
                 device=device,
             )
-            self._prepared_input_key = key
-
         cuda_uint8 = self._prepared_cuda_uint8
         cuda_rgb = self._prepared_cuda_rgb
-        cuda_input = self._prepared_cuda_input
         rgb_index = self._prepared_rgb_index
-        assert cuda_uint8 is not None
-        assert cuda_rgb is not None
-        assert cuda_input is not None
-        assert rgb_index is not None
 
         # The two camera frames are already detector-sized and independently
         # owned for this model batch. Copy them straight into their persistent
@@ -508,20 +525,36 @@ class BatchedPersonTracker:
             prediction.detach(),
             getattr(self, "_prepared_output_cpu", None),
         )
+        mark("output_copy_end")
         results: list[SimpleNamespace] = []
         for frame, rows in zip(model_frames, rows_by_frame, strict=True):
-            people, auxiliary = split_prepared_end2end_rows(
-                rows,
-                confidence=self.confidence,
-                person_confidence=float(
-                    getattr(self, "tracking_confidence", self.confidence)
-                ),
-                person_iou=self.detector_iou,
-            )
-            compact = np.asarray(people, dtype=np.float32)
+            native_row_filter = getattr(self, "_native_row_filter", None)
+            if native_row_filter is not None:
+                people, auxiliary = native_row_filter.filter(
+                    rows,
+                    confidence=self.confidence,
+                    person_confidence=float(
+                        getattr(self, "tracking_confidence", self.confidence)
+                    ),
+                    person_iou=self.detector_iou,
+                )
+                compact: Any = people
+            else:
+                people, auxiliary = split_prepared_end2end_rows(
+                    rows,
+                    confidence=self.confidence,
+                    person_confidence=float(
+                        getattr(self, "tracking_confidence", self.confidence)
+                    ),
+                    person_iou=self.detector_iou,
+                )
+                compact = Boxes(
+                    np.asarray(people, dtype=np.float32),
+                    orig_shape=frame.shape[:2],
+                )
             results.append(
                 SimpleNamespace(
-                    boxes=Boxes(compact, orig_shape=frame.shape[:2]),
+                    boxes=compact,
                     keypoints=None,
                     names={0: PERSON_CLASS_NAME},
                     auxiliary_rows=np.asarray(auxiliary, dtype=np.float32),
@@ -530,6 +563,8 @@ class BatchedPersonTracker:
             )
         mark("postprocess_end")
         postprocess_end_ns = timeline["postprocess_end"]["wall_ns"]
+        output_copy_ms = (timeline["output_copy_end"]["wall_ns"] - postprocess_started_ns) / 1_000_000.0
+        rows_decode_ms = (postprocess_end_ns - timeline["output_copy_end"]["wall_ns"]) / 1_000_000.0
         preprocess_ms = (preprocess_end_ns - preprocess_started_ns) / 1_000_000.0
         inference_ms = (inference_end_ns - inference_started_ns) / 1_000_000.0
         postprocess_ms = (postprocess_end_ns - postprocess_started_ns) / 1_000_000.0
@@ -542,6 +577,8 @@ class BatchedPersonTracker:
             "preprocess": preprocess_ms,
             "inference": inference_ms,
             "postprocess": postprocess_ms,
+            "output_copy": output_copy_ms,
+            "rows_decode": rows_decode_ms,
         }
         self.last_predict_timeline = timeline
         return results
@@ -651,14 +688,27 @@ class BatchedPersonTracker:
                 # Boxes object is consumed by TrackTrack below; a second
                 # ``cpu().numpy()`` here was an avoidable device/host copy on
                 # every non-empty stream.
-                decoded_boxes = result.boxes.cpu().numpy()
-                raw_data = getattr(decoded_boxes, "data", decoded_boxes)
+                decoded_boxes = (
+                    result.boxes
+                    if isinstance(result.boxes, np.ndarray)
+                    else result.boxes.cpu().numpy()
+                )
+                # NumPy arrays expose .data as a memoryview. That is not the
+                # Ultralytics Boxes tensor payload and must not be unwrapped.
+                # Keep the native-track fast path as the actual float32 row
+                # array so downstream bottom-contact/recording evidence sees
+                # the same detector rows as the Boxes path.
+                raw_data = (
+                    decoded_boxes
+                    if isinstance(decoded_boxes, np.ndarray)
+                    else getattr(decoded_boxes, "data", decoded_boxes)
+                )
                 if isinstance(raw_data, (np.ndarray, torch.Tensor)):
                     decoded_records = np.asarray(raw_data, dtype=np.float32).reshape(-1, 6)
                     if bool(getattr(self, "forensic_trace_enabled", False)):
                         records = decoded_records.copy()
                         if use_prepared_detector_frames:
-                            detector_shape = tuple(int(value) for value in model_frame.shape[:2])
+                            detector_shape = tuple(int(value) for value in detector_imgsz)
                             original_shape = tuple(int(value) for value in frame.shape[:2])
                             for record in records:
                                 record[:4] = detector_to_original_xyxy(
@@ -694,13 +744,17 @@ class BatchedPersonTracker:
                 boxes = (
                     decoded_boxes
                     if decoded_boxes is not None
-                    else result.boxes.cpu().numpy()
+                    else (
+                        result.boxes
+                        if isinstance(result.boxes, np.ndarray)
+                        else result.boxes.cpu().numpy()
+                    )
                 )
                 pose_data = self._pose_data(result)
                 if pose_data is not None and use_prepared_detector_frames:
                     pose_data = detector_to_original_points(
                         pose_data,
-                        tuple(int(value) for value in model_frame.shape[:2]),
+                        tuple(int(value) for value in detector_imgsz),
                         tuple(int(value) for value in frame.shape[:2]),
                     )
                 output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
@@ -738,7 +792,7 @@ class BatchedPersonTracker:
                 if use_prepared_detector_frames:
                     ax1, ay1, ax2, ay2 = detector_to_original_xyxy(
                         (ax1, ay1, ax2, ay2),
-                        tuple(int(value) for value in model_frame.shape[:2]),
+                        tuple(int(value) for value in detector_imgsz),
                         tuple(int(value) for value in frame.shape[:2]),
                     )
                 class_index = int(auxiliary_class)
@@ -769,7 +823,7 @@ class BatchedPersonTracker:
                 if use_prepared_detector_frames:
                     x1, y1, x2, y2 = detector_to_original_xyxy(
                         (x1, y1, x2, y2),
-                        tuple(int(value) for value in model_frame.shape[:2]),
+                        tuple(int(value) for value in detector_imgsz),
                         tuple(int(value) for value in frame.shape[:2]),
                     )
                 bbox = (
@@ -827,8 +881,9 @@ class BatchedPersonTracker:
                     tracker_lost_ids=tracker_lost_ids,
                     detection_rows=decoded_records,
                     detection_frame_shape=(
-                        tuple(int(value) for value in model_frame.shape[:2])
-                        if use_prepared_detector_frames else None
+                        tuple(int(value) for value in detector_imgsz)
+                        if use_prepared_detector_frames
+                        else None
                     ),
                 )
             )

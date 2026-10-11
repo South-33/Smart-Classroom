@@ -370,6 +370,33 @@ class AdaptiveExposureController:
         )
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
         room_sample: _RegionSample | None = None
+        # Indoor face pixels are only an upper safety bound for a close face.
+        # When every recognized face is below that geometric threshold, face
+        # luminance cannot affect the control decision: the room remains the
+        # sole exposure signal. Meter the room first and skip the otherwise
+        # O(face_count) weighted face percentiles when that room sample exists.
+        if (
+            self._inside_policy
+            and source == "face"
+            and not self._inside_face_is_close(frame.shape, regions)
+        ):
+            room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
+            if room_sample is not None:
+                self._has_subject_metering = True
+                self._update_inside_control(
+                    frame=frame,
+                    snapshots=snapshots,
+                    scene_room_sample=room_sample,
+                    close_face_reversal_only=False,
+                    source=source,
+                    regions=regions,
+                    samples=(),
+                    raw_measured_luma=float(room_sample.measured_luma),
+                    clipped_fraction=0.0,
+                    highlight_luma=float(room_sample.highlight_luma),
+                    roi_count=len(regions),
+                )
+                return
         if source == "scene":
             if self._inside_policy:
                 room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
@@ -382,16 +409,13 @@ class AdaptiveExposureController:
                 )
             samples = [] if scene_sample is None else [scene_sample]
         else:
-            for region in regions:
-                sample = _region_sample_stats(
-                    frame,
-                    region.bbox,
-                    meter_percentile,
-                    gaussian_weighted=source == "face",
-                    gaussian_sigma=0.45,
-                )
-                if sample is not None:
-                    region_samples.append((region, sample))
+            region_samples = _region_samples_stats(
+                frame,
+                regions,
+                meter_percentile,
+                gaussian_weighted=source == "face",
+                gaussian_sigma=0.45,
+            )
             samples = [sample for _region, sample in region_samples]
         if not samples:
             if self._inside_policy and source == "scene":
@@ -431,6 +455,7 @@ class AdaptiveExposureController:
                 raw_measured_luma=raw_measured_luma,
                 clipped_fraction=clipped_fraction,
                 highlight_luma=highlight_luma,
+                roi_count=len(samples),
             )
             return
 
@@ -688,12 +713,13 @@ class AdaptiveExposureController:
         raw_measured_luma: float,
         clipped_fraction: float,
         highlight_luma: float,
+        roi_count: int,
     ) -> None:
         # Scene selection already sampled these exact native-frame pixels.
         # Do not mask and percentile the room a second time in the same update.
         room_sample = (
             scene_room_sample
-            if source == "scene"
+            if scene_room_sample is not None
             else _inside_room_sample_stats(frame, self.config, snapshots)
         )
         room_luma = None if room_sample is None else float(room_sample.measured_luma)
@@ -790,7 +816,7 @@ class AdaptiveExposureController:
                 1 if control_source == "face" or room_sample is not None else 0
             )
             self._telemetry.decision = actuator_decision
-            self._telemetry.roi_count = len(samples)
+            self._telemetry.roi_count = roi_count
             self._telemetry.clipped_fraction = round(
                 clipped_fraction if control_source == "face" else 0.0,
                 4,
@@ -864,6 +890,18 @@ class AdaptiveExposureController:
         if requested_exposure < self._exposure:
             return "darker"
         return "hold"
+
+    def recording_telemetry(self) -> dict[str, bool | float | int | None]:
+        """Snapshot only the exposure fields used by recorded-frame metadata."""
+        with self._lock:
+            state = self._telemetry
+            return {
+                "gain": state.exposure,
+                "shutter": state.shutter_exposure,
+                "firmware_low_light": state.firmware_low_light_active,
+                "metered_luma": state.measured_luma,
+                "clipped_fraction": state.scene_clipped_fraction,
+            }
 
     def telemetry(self) -> dict[str, bool | float | int | str | None]:
         with self._lock:
@@ -1745,6 +1783,31 @@ def _region_sample_stats(
         clipped = float(np.mean(luma_flat >= 250.0))
 
     return _RegionSample(measured, clipped, highlight)
+
+
+def _region_samples_stats(
+    frame: np.ndarray,
+    regions: Sequence[_MeteringRegion],
+    percentile: float,
+    *,
+    gaussian_weighted: bool = False,
+    gaussian_sigma: float = 0.45,
+) -> list[tuple[_MeteringRegion, _RegionSample]]:
+    """Sample an ordered ROI batch while preserving scalar metering semantics."""
+    if not regions:
+        return []
+    result: list[tuple[_MeteringRegion, _RegionSample]] = []
+    for region in regions:
+        sample = _region_sample_stats(
+            frame,
+            region.bbox,
+            percentile,
+            gaussian_weighted=gaussian_weighted,
+            gaussian_sigma=gaussian_sigma,
+        )
+        if sample is not None:
+            result.append((region, sample))
+    return result
 
 
 def _sample_start_index(value: int, origin: int, stride: int, count: int) -> int:

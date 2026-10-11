@@ -9,7 +9,7 @@ from typing import Iterable
 
 
 PROVENANCE_SCHEMA_VERSION = 1
-SOURCE_SUFFIXES = frozenset({".py", ".yaml", ".yml"})
+SOURCE_SUFFIXES = frozenset({".py", ".cpp", ".cu", ".yaml", ".yml"})
 EXCLUDED_SOURCE_DIRS = frozenset(
     {"__pycache__", "output", "data", "experiment", "test", "tests"}
 )

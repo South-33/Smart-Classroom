@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "recorded_at_local": "2026-10-10",
+  "decision": "Retain exact native batching for default dense live pose-face geometry; loaded throughput remains unverified after the OC3 safety stop.",
+  "commit": "973374e4",
+  "context": {
+    "previous_removal": "e1506d45",
+    "previous_reason": "The then-current eight-track check measured about 0.93 ms native versus 0.99 ms scalar, too small to justify the native layer.",
+    "changed_runtime_condition": "Recognition now preserves same-pass harvest opportunity for every eligible unknown track rather than restoring the retired face-attempt cap, so dense scenes execute substantially more exact geometry checks."
+  },
+  "implementation": {
+    "scope": "Default uncalibrated three-point pose face geometry only",
+    "solver": "Same OpenCV C++ estimateAffinePartial2D LMEDS solver and inverse-transform geometry as the scalar Python/OpenCV path",
+    "fallback": "Scalar pose_face_geometry for custom/calibrated geometry, malformed unsupported input, non-Linux hosts, or unavailable native library",
+    "library_lifetime": "Loaded native library handle is cached for the process lifetime"
+  },
+  "jetson_cpu_only_requalification": {
+    "production_source_modified": false,
+    "camera_or_gpu_stress": false,
+    "cases": {
+      "12_tracks_6_valid": {
+        "scalar_ms_per_stream": 0.788,
+        "native_ms_per_stream": 0.511,
+        "saving_ms_per_stream": 0.277,
+        "exact": true
+      },
+      "30_tracks_20_valid": {
+        "scalar_ms_per_stream": 2.451,
+        "native_ms_per_stream": 0.809,
+        "saving_ms_per_stream": 1.642,
+        "exact": true
+      },
+      "30_tracks_30_valid": {
+        "scalar_ms_per_stream": 3.627,
+        "native_ms_per_stream": 1.028,
+        "saving_ms_per_stream": 2.599,
+        "exact": true
+      }
+    },
+    "exact_fields": [
+      "rejection reason",
+      "bbox",
+      "confidence",
+      "score",
+      "source_landmarks",
+      "landmarks",
+      "transform"
+    ]
+  },
+  "local_validation": {
+    "recognition_tests": "104 passed",
+    "engine_adjacent_tests": "94 passed, 1 skipped",
+    "production_tests": "177 passed, 1 skipped",
+    "diff_check": "PASS"
+  },
+  "deployment": {
+    "method": "Selective engine-owned source deployment plus native C++ source sync; engine-only restart",
+    "recorder_restarted_by_engine_deploy": false,
+    "native_library_build": "/home/jetsonnum/SmartCampus2/output/native-pose-geometry/pose-geometry-native-1e6ca7d58101752e8b73.so",
+    "post_deploy_health": "PASS",
+    "post_deploy_temperature_c": 59.2,
+    "post_deploy_power_w": 10.64
+  },
+  "safety_limit": {
+    "loaded_acceptance_run_performed": false,
+    "reason": "A preceding shortened GPU-timing benchmark increased the Jetson OC3 hardware overcurrent counter from 82 to 83 and was correctly aborted by the fail-fast safety guard.",
+    "claim": "CPU-path equivalence and isolated latency improvement only; no loaded FPS gain is claimed."
+  }
+}

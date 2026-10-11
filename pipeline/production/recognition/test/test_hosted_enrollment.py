@@ -598,6 +598,33 @@ def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(
     assert sync.snapshot()["running"] is False
 
 
+def test_watcher_shutdown_uses_one_shared_grace_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [100.0]
+    observed: list[float] = []
+
+    class Thread:
+        def join(self, timeout: float | None = None) -> None:
+            value = 0.0 if timeout is None else float(timeout)
+            observed.append(value)
+            now[0] += value
+
+    sync = HostedEnrollmentSync(
+        runtime=SimpleNamespace(),
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    sync._watch_threads = [Thread(), Thread()]  # type: ignore[list-item]
+    monkeypatch.setattr(sync, "_unsubscribe_all", lambda: None)
+    monkeypatch.setattr(hosted.time, "monotonic", lambda: now[0])
+
+    sync._join_watchers(timeout=2.0)
+
+    assert observed == pytest.approx([2.0, 0.0])
+    assert sync._watch_threads == []
+
+
 def test_manual_retry_forces_recovery_of_a_stuck_processing_session() -> None:
     captured: dict[str, object] = {}
 

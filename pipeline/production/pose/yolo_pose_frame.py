@@ -248,9 +248,22 @@ class YoloPoseFrameRunner:
             )
             if destination_input is None:
                 return None
+        # In-place camera reordering may overwrite a later source (e.g. B,A).
+        # Snapshot only that aliased case; normal ordered camera batches keep
+        # their zero-copy path, and disjoint destination buffers need no copy.
+        aliased_reorder = (
+            destination_input is shared_input
+            and any(source < destination for destination, source in enumerate(camera_indices))
+        )
+        camera_sources = (
+            shared_input[camera_indices]
+            if aliased_reorder else shared_input
+        )
         for destination, source in enumerate(camera_indices):
             if destination_input is not shared_input or destination != source:
-                destination_input[destination].copy_(shared_input[source])
+                destination_input[destination].copy_(
+                    camera_sources[destination] if aliased_reorder else camera_sources[source]
+                )
         for index, frame in enumerate(enrollment_frames, start=len(camera_indices)):
             rgb = np.ascontiguousarray(frame[..., ::-1].transpose(2, 0, 1))
             destination_input[index].copy_(torch.from_numpy(rgb))
@@ -307,24 +320,34 @@ class YoloPoseFrameRunner:
 
     def infer_frames(
         self,
-        detector_frames: list[np.ndarray],
+        detector_frames: list[np.ndarray] | None,
         *,
         model_input: Any | None = None,
     ) -> tuple[list[PoseFrameDetections], float, float, float]:
         started_at = time.monotonic()
-        if not detector_frames:
+        if not detector_frames and model_input is None:
             self.last_timeline = None
             return [], 0.0, 0.0, 0.0
         if self.model is None:
             raise RuntimeError("YOLO pose runner is closed")
-        shape = tuple(int(value) for value in detector_frames[0].shape[:2])
-        if any(tuple(int(value) for value in frame.shape[:2]) != shape for frame in detector_frames):
-            raise ValueError("pose detector frames must share one batch shape")
         expected_shape = (self.input_size[1], self.input_size[0])
-        if shape != expected_shape:
-            raise ValueError(
-                f"pose detector frame shape must be {expected_shape}, got {shape}"
-            )
+        if detector_frames:
+            shape = tuple(int(value) for value in detector_frames[0].shape[:2])
+            if any(
+                tuple(int(value) for value in frame.shape[:2]) != shape
+                for frame in detector_frames
+            ):
+                raise ValueError("pose detector frames must share one batch shape")
+            if shape != expected_shape:
+                raise ValueError(
+                    f"pose detector frame shape must be {expected_shape}, got {shape}"
+                )
+            batch_size = len(detector_frames)
+        else:
+            shape = expected_shape
+            batch_size = int(getattr(model_input, "shape", [0])[0])
+            if batch_size <= 0:
+                raise ValueError("pose model_input must contain at least one frame")
 
         timeline: dict[str, dict[str, object]] | None = (
             {} if self.forensic_trace_enabled else None
@@ -339,7 +362,7 @@ class YoloPoseFrameRunner:
         inference_ms = 0.0
         postprocess_ms = 0.0
 
-        if model_input is not None and int(getattr(model_input, "shape", [0])[0]) == len(detector_frames):
+        if model_input is not None and int(getattr(model_input, "shape", [0])[0]) == batch_size:
             started = time.perf_counter()
             prediction = self._predict_shared_tensor(model_input)
             inference_ms += (time.perf_counter() - started) * 1000.0
@@ -356,8 +379,14 @@ class YoloPoseFrameRunner:
                 postprocess_ms += (time.perf_counter() - started) * 1000.0
                 mark("pose_postprocess_end")
                 self.last_timeline = timeline
-                self._finish_timing(len(detector_frames), started_at)
+                self._finish_timing(batch_size, started_at)
                 return output, preprocess_ms, inference_ms, postprocess_ms
+
+        if not detector_frames:
+            raise RuntimeError(
+                "shared pose model input was not accepted and no detector frames "
+                "were supplied for the canonical fallback"
+            )
 
         started = time.perf_counter()
         results = self.model.predict(
@@ -402,5 +431,5 @@ class YoloPoseFrameRunner:
         postprocess_ms += (time.perf_counter() - started) * 1000.0
         mark("pose_postprocess_end")
         self.last_timeline = timeline
-        self._finish_timing(len(detector_frames), started_at)
+        self._finish_timing(batch_size, started_at)
         return output, preprocess_ms, inference_ms, postprocess_ms
