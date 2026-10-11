@@ -309,7 +309,8 @@ def test_semantic_adapter_keeps_actual_work(tmp_path):
         trace.close()
 
 
-def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path):
+def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path, monkeypatch):
+    monkeypatch.delenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", raising=False)
     trace = benchmark.Trace(tmp_path)
     try:
         plumbing = [trace.should_measure("tracking_cpu") for _ in range(9)]
@@ -321,7 +322,10 @@ def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path
             "sample_every_calls": 8,
             "fully_traced_stages": ["detector", "face_id", "pad", "pose"],
             "counts": "complete even when stage intervals are sampled",
+            "detector_gpu_events_requested": False,
         }
+        monkeypatch.setenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", "1")
+        assert trace.measurement_method()["detector_gpu_events_requested"] is True
     finally:
         trace.close()
 

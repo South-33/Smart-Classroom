@@ -359,6 +359,13 @@ Temperature polling reads only the CPU/GPU temperatures it returns; it still
 discovers all zones and reads every OC3 counter each call. The same receipt
 records 1.55 to 1.03 ms CPU per call on the device. Sensor values are not cached.
 
+GPU timing requests are saved in the measurement method, so comparison reports
+distinguish extra CUDA events from normal capacity tracing. The short
+[detector wait check](receipts/detector-host-wait-20261011.json) found overload
+detector wall time about 21.5 ms against 6.5 ms GPU execution and 1.9 ms input
+wait on the same sampled calls. The remainder includes CPU work and host waits;
+it does not identify their cause or prove a throughput improvement.
+
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and
 enrollment calls retain totals. Synthetic box/landmark layouts now cache fixed

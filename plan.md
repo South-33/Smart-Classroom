@@ -170,6 +170,13 @@ CPU/GPU temperatures and OC3 counters; isolated CPU fell 1.55 to 1.03 ms per
 call. AdaFace also omits a redundant wait after its blocking output copies,
 with exact batch-1/2/4 outputs and about 0.01 ms isolated savings. These small
 simplifications add no scheduling or quality change and prove no loaded FPS gain.
+The short GPU diagnostic now separates detector CUDA intervals from wall time;
+overload showed about 13.1 ms outside the measured GPU intervals per sampled
+call. Its receipt records diagnostic overhead and incomplete coverage. Next,
+screen OpenCV worker contention under the current native-tracker/recording-worker
+architecture. The older one-worker rejection remains valid for its old workload;
+retain a new setting only if matched hard-scene results justify it. GPU timing
+requests are now part of saved measurement metadata and comparison scope.
 
 - Passage accuracy and truth review belong to model development. Its owner holds
   the misses, false events and rejected count-cap trial. Check visual truth before

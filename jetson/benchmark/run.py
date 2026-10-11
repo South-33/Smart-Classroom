@@ -438,6 +438,7 @@ class Trace:
             "sample_every_calls": TRACE_SAMPLE_EVERY,
             "fully_traced_stages": sorted(FULL_TRACE_STAGES),
             "counts": "complete even when stage intervals are sampled",
+            "detector_gpu_events_requested": os.environ.get("SMARTCAMPUS_BENCHMARK_GPU_TIMING") == "1",
         }
 
     def snapshot(self) -> dict:

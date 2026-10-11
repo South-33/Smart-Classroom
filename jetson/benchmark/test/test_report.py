@@ -86,3 +86,14 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
     candidate["resolved_settings"] = {"app":{"model":{"path":"/models/another.engine"}}}
     comparison = report.compare_runs(Path("reference"), Path("candidate"))
     assert "resolved_settings" in comparison["changed_inputs"]
+
+    # Extra CUDA timing belongs to the comparison's measurement scope.
+    reference["measurement_method"] = {"detector_gpu_events_requested": False}
+    candidate["measurement_method"] = {"detector_gpu_events_requested": True}
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+    assert not comparison["comparable"]
+    assert "Measurement scope differs" in comparison["reasons"]
+    assert comparison["changed_inputs"]["measurement_method"] == {
+        "reference": reference["measurement_method"],
+        "candidate": candidate["measurement_method"],
+    }
