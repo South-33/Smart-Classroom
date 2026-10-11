@@ -197,6 +197,8 @@ def jetson_thermal_snapshot() -> dict[str, float | int | None]:
         for zone in thermal_dir.glob("thermal_zone*"):
             try:
                 zone_type = (zone / "type").read_text(encoding="utf-8").strip()
+                if zone_type not in {"cpu-thermal", "gpu-thermal"}:
+                    continue
                 raw_temp = int((zone / "temp").read_text(encoding="utf-8").strip())
                 temp_c = round(raw_temp / 1000.0, 1)
                 if zone_type == "cpu-thermal":

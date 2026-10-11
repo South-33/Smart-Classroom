@@ -165,6 +165,11 @@ OC3 protection and all five services intact. The full unchanged
 camera in normal / busy / overload. Source losses remain visible; this is the
 current clean-session reference, not a proved repeatable FPS improvement.
 Do not attribute its results to sampler code alone.
+Temperature polling now skips seven unused readings while preserving fresh
+CPU/GPU temperatures and OC3 counters; isolated CPU fell 1.55 to 1.03 ms per
+call. AdaFace also omits a redundant wait after its blocking output copies,
+with exact batch-1/2/4 outputs and about 0.01 ms isolated savings. These small
+simplifications add no scheduling or quality change and prove no loaded FPS gain.
 
 - Passage accuracy and truth review belong to model development. Its owner holds
   the misses, false events and rejected count-cap trial. Check visual truth before

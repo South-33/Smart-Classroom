@@ -2,6 +2,20 @@
   "date": "2026-10-11",
   "decision": "Keep one binary process-stat read and remove redundant reader existence checks.",
   "scope": "Measurement and shared-file polling; no inference, pixels, quality, queues, clocks or scenario change.",
+  "thermal_followup": {
+    "reference_commit": "76151234",
+    "decision": "Read temperatures only for the two returned sensor types, while rediscovering all zones and reading every available OC3 counter each call.",
+    "method": "Six alternating rounds of 100 calls per variant on the live Jetson; thread CPU time per call, unchanged clock selection.",
+    "thermal_zones": 9,
+    "temperature_reads_before": 9,
+    "temperature_reads_after": 2,
+    "reference_cpu_ms_median": 1.54951968,
+    "candidate_cpu_ms_median": 1.0347976,
+    "reference_round_cpu_ms": [1.57918048, 1.57935168, 1.5670704, 1.53196896, 1.52987456, 1.49952032],
+    "candidate_round_cpu_ms": [1.00077024, 1.09294432, 1.05205888, 1.04395744, 1.02563776, 0.99752544],
+    "oc3_count_before_after": [163, 163],
+    "limit": "Temperatures change during live reads. No temperature caching, polling-rate change or whole-appliance FPS gain claimed. Recovery tests cover fresh readings, a missing GPU sensor and summed OC3 counters."
+  },
   "runs": {
     "reference": "jetson/benchmark/output/appliance-baseline-20261011",
     "candidate": "jetson/benchmark/output/appliance-sampler-candidate-20261011"

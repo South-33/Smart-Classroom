@@ -355,6 +355,9 @@ This proves cheaper measurement, not a repeatable production FPS gain.
 Comparison output includes sampler CPU deltas and identifies this helper as
 measurement code. Shared recording/preview readers also omit an unnecessary
 existence check; a separate leaf probe saved about 3 microseconds per poll.
+Temperature polling reads only the CPU/GPU temperatures it returns; it still
+discovers all zones and reads every OC3 counter each call. The same receipt
+records 1.55 to 1.03 ms CPU per call on the device. Sensor values are not cached.
 
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and
