@@ -1,0 +1,56 @@
+{
+  "date": "2026-10-12",
+  "purpose": "Close the current faithful whole-appliance optimization pass on the integrated production code. Preserve all camera/model/recognition/recording semantics and keep overload losses visible.",
+  "commit": "0b300b06dc20",
+  "final_run": "jetson/benchmark/output/final-integrated-repeat-20261012",
+  "collection_sha256": "b56f8ffa9cbda2099d9ef3bffee9b3d20f1715c33f0fa5e41d7e92ce47579e22",
+  "final_loaded_result": {
+    "quiet": {"fps_per_camera": 30.020, "cpu_percent": 39.9, "gpu_percent": 34.7, "recording_written_fps": 2.00},
+    "normal": {"fps_per_camera": 29.834, "cpu_percent": 44.9, "gpu_percent": 56.7, "recording_written_fps": 2.00},
+    "busy": {"fps_per_camera": 27.159, "cpu_percent": 62.1, "gpu_percent": 52.1, "recording_written_fps": 13.47},
+    "overload": {"fps_per_camera": 18.486, "cpu_percent": 60.5, "gpu_percent": 37.5, "recording_written_fps": 12.60}
+  },
+  "direct_acceptance_metrics": {
+    "camera_capture_cpu_ms_per_frame": {
+      "normal": {"A": 8.886, "B": 1.444},
+      "busy": {"A": 8.862, "B": 1.448},
+      "overload": {"A": 8.851, "B": 1.419}
+    },
+    "recognition_identity_completed_tracks": {"normal": 4, "busy": 22, "overload": 31},
+    "recognition_pad_completed_tracks": {"normal": 4, "busy": 24, "overload": 32},
+    "recognition_max_track_work_age_ms": {"normal": 1657.9, "busy": 6043.5, "overload": 9589.1},
+    "recording_written_pairs": 493,
+    "recording_dropped_pairs": 0,
+    "recording_failures": [],
+    "services_restored": true
+  },
+  "coverage": {
+    "coverage_complete": false,
+    "loaded_30fps_met": false,
+    "compute_target_met": false,
+    "reason": "The unchanged busy/overload source still produces visible camera child misses and latest-frame scheduler replacements when processing is slower than the 30 FPS source. Overload enrollment also does not complete. These are retained as honest capacity limits, not hidden or corrected away."
+  },
+  "retained_20261012_work": [
+    "Pinned detector host upload staging with exact detector inputs.",
+    "Direct AdaFace BCHW preparation with exact embeddings and lower face-ID caller CPU.",
+    "Small-count exposure quantiles without changing exposure decisions.",
+    "Cheaper runtime/status samplers without changing sampled meaning.",
+    "MessagePack recording metadata IPC with v1 JSON read compatibility.",
+    "Qualified Camera B native YUYV ingest with exact detector/exposure/recognition views and on-demand full-color recording.",
+    "One-pass pose row filtering with exact row order and values.",
+    "Benchmark process attribution and host-wait diagnostics that keep measurement cost and loss accounting visible."
+  ],
+  "important_rejections": [
+    "MiniFAS CUDA graphs: real per-call PAD CPU reduction but only about 0.13% of one core averaged over the busy duty cycle; six graph/context states were not worth the complexity.",
+    "NVIDIA Multimedia API decode for Camera A: small decode/color differences changed detector and pose outputs in the dark physical scene.",
+    "Direct fixed-point sparse YUYV exposure conversion and exact 3:1 NumPy detector sampling: both were slower than the retained OpenCV paths on Jetson.",
+    "Hardware/alternative recording encoders, recorder priority changes, preview hardware JPEG, minimal display stacks, detector/pose consolidation and custom detector preprocessing were previously rejected by quality, semantic, hardware, contention or complexity evidence."
+  ],
+  "verification": {
+    "local": "dev.ps1 verify passed all Python owner suites, TypeScript checks, both frontend test/builds and the native shell after integration.",
+    "deployment_alignment": "PASS: 604/604 deployed files matched commit 0b300b06dc20.",
+    "post_run_health": "PASS: engine, recorder, remote, terminal and telemetry active with zero restarts; live A/B 30.0 FPS; recorder background 2 FPS; about 2.9 GiB MemAvailable; 9.89 W and 58.8 C at the health probe.",
+    "inside_camera_note": "Inside vision remained unavailable only because the room was physically dark at the exposure endpoint; this is an existing signal gate, not a runtime failure."
+  },
+  "decision": "CLOSE THIS OPTIMIZATION PASS. The high-value measured paths across inference, recognition, cameras, exposure, recording, streaming, display/OS and the benchmark harness were either retained with Jetson evidence or rejected with explicit evidence. Do not claim 30 FPS under busy/overload and do not restart rejected marginal trials without new hardware, model, workload or implementation evidence."
+}
