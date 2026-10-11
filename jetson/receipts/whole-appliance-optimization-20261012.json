@@ -1,0 +1,110 @@
+{
+  "date": "2026-10-12",
+  "commit": "0b300b06dc2071ca98480ba7c0e6f4c310a335bf",
+  "purpose": "Close the current faithful whole-appliance optimization pass on the exact committed and fully deployed Jetson source payload.",
+  "deployment": {
+    "mode": "full deploy",
+    "alignment": "PASS",
+    "aligned_files": "604/604",
+    "models": "existing TensorRT detector, pose, AdaFace and MiniFAS engines remained current",
+    "post_benchmark_health": "PASS: all five core services active with zero restarts, A/B live at 30.0 FPS, recorder restored to background 2 FPS"
+  },
+  "verification": {
+    "tests": "707 passed, 1 skipped",
+    "git_diff_check": "PASS",
+    "working_tree_before_final_receipt": "clean",
+    "final_run": "jetson/benchmark/output/final-integrated-20261012",
+    "final_repeat": "jetson/benchmark/output/final-integrated-repeat-20261012",
+    "services_restored_after_each_run": true
+  },
+  "final_repeat_absolute_state": {
+    "quiet": {
+      "processed_fps_per_camera": 30.020,
+      "system_cpu_percent": 39.9,
+      "gpu_percent": 34.7,
+      "recording_written_fps": 2.0,
+      "camera_a_capture_cpu_ms_per_frame": 8.945,
+      "camera_b_capture_cpu_ms_per_frame": 1.444
+    },
+    "normal": {
+      "processed_fps_per_camera": 29.834,
+      "system_cpu_percent": 44.9,
+      "gpu_percent": 56.7,
+      "recording_written_fps": 2.0,
+      "camera_a_capture_cpu_ms_per_frame": 8.886,
+      "camera_b_capture_cpu_ms_per_frame": 1.444,
+      "identity_completed_tracks": 4
+    },
+    "busy": {
+      "processed_fps_per_camera": 27.159,
+      "system_cpu_percent": 62.1,
+      "gpu_percent": 52.1,
+      "recording_written_fps": 13.47,
+      "camera_a_capture_cpu_ms_per_frame": 8.862,
+      "camera_b_capture_cpu_ms_per_frame": 1.448,
+      "identity_completed_tracks": 22,
+      "camera_a_missed_plus_replaced": 39,
+      "camera_b_missed_plus_replaced": 39
+    },
+    "overload": {
+      "processed_fps_per_camera": 18.486,
+      "system_cpu_percent": 60.5,
+      "gpu_percent": 37.5,
+      "recording_written_fps": 12.6,
+      "camera_a_capture_cpu_ms_per_frame": 8.851,
+      "camera_b_capture_cpu_ms_per_frame": 1.419,
+      "identity_completed_tracks": 31,
+      "camera_a_missed_plus_replaced": 163,
+      "camera_b_missed_plus_replaced": 165,
+      "enrollment_completed": false
+    }
+  },
+  "stability_repeat": {
+    "first_final_fps": {
+      "quiet": 30.024,
+      "normal": 29.784,
+      "busy": 26.786,
+      "overload": 18.198
+    },
+    "repeat_fps": {
+      "quiet": 30.020,
+      "normal": 29.834,
+      "busy": 27.159,
+      "overload": 18.486
+    },
+    "interpretation": "The exact deployed state repeated in the same performance band. Busy and overload remain below 30 FPS; no hidden frame skipping or target relaxation is used."
+  },
+  "context_only_original_reference": {
+    "run": "jetson/benchmark/output/appliance-clean-session-20261011",
+    "processed_fps_per_camera": {
+      "quiet": 29.980,
+      "normal": 29.843,
+      "busy": 25.192,
+      "overload": 15.882
+    },
+    "warning": "This older run is useful directional context only. Harness revisions and scenario coverage changed during the optimization pass, so do not attribute the final-minus-original FPS difference to any one change or present it as a matched causal comparison."
+  },
+  "accepted_causal_evidence": [
+    "jetson/receipts/detector-pinned-upload-20261012.json",
+    "jetson/receipts/runtime-sampler-cleanup-20261012.json",
+    "jetson/receipts/adaface-input-prep-20261012.json",
+    "jetson/receipts/exposure-small-quantile-20261012.json",
+    "jetson/receipts/recording-msgpack-ipc-20261012.json",
+    "jetson/receipts/outside-native-yuyv-20261012.json",
+    "jetson/receipts/pose-row-filter-20261012.json"
+  ],
+  "retained_rejections": [
+    "jetson/receipts/pad-cudagraph-20261012.json",
+    "jetson/receipts/inside-nvidia-jpeg-api-20261012.json",
+    "jetson/receipts/recording-vic-upper-bound-20261012.json"
+  ],
+  "known_remaining_limits": [
+    "Loaded busy and overload throughput remain below the 30 FPS/camera goal.",
+    "Event recording remains below its 15 FPS target under busy and overload load.",
+    "Overload enrollment still does not complete in the benchmark window.",
+    "Detector/pose wall time is dominated by required GPU/native-path blocking rather than a single removable Python CPU hotspot.",
+    "Camera A MJPEG decode remains expensive; NVIDIA hardware JPEG decode was rejected because small pixel differences changed detector/pose outputs on retained physical frames.",
+    "Inside vision is unavailable in the current physical darkness; this is a lighting condition, not a runtime failure."
+  ],
+  "decision": "ACCEPT AND CLOSE THIS OPTIMIZATION PASS. The retained changes remove measured work without lowering image quality, changing thresholds, hiding losses, weakening queue/order semantics, or skipping requested work. Remaining shortfalls are reported as limits rather than worked around."
+}

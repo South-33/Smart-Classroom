@@ -25,6 +25,11 @@ Qualified Camera B now stays in native YUYV through capture and materializes onl
 exact detector/exposure/recognition views plus requested recording color. Physical
 pixel checks and loaded repeats are recorded in
 `jetson/receipts/outside-native-yuyv-20261012.json`.
+The integrated committed appliance was then fully deployed and repeated at about
+30.0/29.8/27.2/18.5 FPS per camera for quiet/normal/busy/overload while keeping
+recording shortfalls, frame losses and overload enrollment incompletion visible.
+See `jetson/receipts/whole-appliance-optimization-20261012.json`; do not treat its
+comparison with older harness runs as a matched causal FPS attribution.
 Fixed-size native preparation, native batched face geometry, native exposure
 metering and aggressive GPU overlap trials are rejected. Do not restore their
 hooks or tests. Git owns rejected code; recordings and labels remain durable.
