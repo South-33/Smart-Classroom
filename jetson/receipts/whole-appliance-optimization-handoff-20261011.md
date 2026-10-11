@@ -1,4 +1,4 @@
-﻿# Whole-appliance optimization review handoff — 2026-10-11
+# Whole-appliance optimization review handoff — 2026-10-11
 
 ## Scope and non-negotiable contract
 
@@ -44,6 +44,8 @@ The retained work does **not** intentionally skip frames, lower camera/preview/r
 - Terminal direct-paint scaling: pixel-identical locally but produced essentially no appliance-level terminal/Xorg CPU gain.
 - Recorder CPUQuota=100%, higher CFS priority, and SCHED_OTHER variants: these changed contention rather than removing work and harmed enrollment/inference consistency.
 - Native C++/ctypes exposure-metering replacement: numerically matched the NumPy reference but was slower on the representative 20-face batch, so the extra compiler/runtime surface was removed. See `jetson/receipts/exposure-native-metering-20261011.json`.
+- Fixed-1080p native detector preparation: pixel-exact, but it did not show a repeatable whole-appliance benefit over the simpler OpenCV path. The specialization and its runtime compiler surface were removed in the final cleanup.
+- Native batched pose-face geometry: output-equivalent, but slower at the common small batch and only a small win at unusually large batches. The C++/ctypes layer and batch plumbing were removed rather than carrying several hundred lines for a marginal case.
 - NVIDIA preview JPEG paths on the current image: faster path was not quality-equivalent; the quality-preserving NVMM/VIC path was slower.
 - Hardware recording encoders on the current image: the tested V4L2/OMX/NVIDIA encoder paths were not available/usable.
 - AdaFace adaptive scheduler estimator, pinned detector output/input staging, mapped-host camera input, detector prefetch streams, asynchronous PAD/AdaFace concurrency, early detector/pose overlap variants, larger queues, and naive GPU overlap: no repeatable whole-appliance gain or worse contention/coverage.
