@@ -5,12 +5,18 @@ is the scope reference. Repository cleanup is complete; later optimization
 removed more repeated work across capture, inference, tracking, recording and
 streaming. Owner documents and receipts hold the measured decisions.
 
-Current review: check the changes through `4e6c703d`, fix demonstrated failures
-and remove rejected experiment paths. Found model-install rollback loss after
-an early rename failure, incomplete service restoration after partial masking,
-shared-tensor pose item undercounting and silently incomplete source traversal.
-Fixes preserve production settings, pixels, inference and queue policy.
-Relevant checks and final deployment are in progress.
+The review through `4e6c703d` is complete. It fixed model-install rollback loss
+after an early rename failure, incomplete service restoration after partial
+masking, shared-tensor pose item undercounting and silently incomplete source
+traversal. Unused camera hooks and rejected benchmark adapters were removed.
+Production settings, pixels, inference and queue policy are unchanged.
+
+Full local verification passed. Deployment matched 585/585 files. The short
+`review-check-20261011` exercised shared pose batches, clients and restoration;
+29 collected files passed hash verification. Its five-second phases did not
+complete enrollment or establish capacity: coverage remains explicitly false.
+After restoration, all five services were active with zero restarts and both
+cameras processed 30 FPS in the light live workload.
 
 Production uses the native motion-only TrackTrack core, shared detector/pose
 input, admission-driven face pixels and a separate Passage process on Jetson.
@@ -52,7 +58,8 @@ continuation must not restart Passage model tuning or field collection.
 Later benchmark work should isolate workload and harness costs before treating
 lower controlled FPS as a live regression; the total harness cost is not proved.
 Completed decisions live with their owners. Do not restart rejected marginal
-trials without new evidence. Only the canonical worktree remains; do not recreate retired experiment trees.
+trials without new evidence. Only the canonical worktree remains; do not recreate
+retired experiment trees.
 
 ## Worker needs; simple provision
 
@@ -156,7 +163,7 @@ before releasing duplicate synthetic media. Preserve real footage.
   face anti-washout ceiling. Camera B meters only clear background and freezes
   around people. Remaining inside useful-light shortage is a physical room/
   camera limit, not a reason to add more exposure gates or lower health targets.
-- Loaded capacity remains **30 processed FPS per camera** under the unchanged
+- The loaded capacity goal remains **30 processed FPS per camera** under the unchanged
   declared demand. Review benchmark/live differences first; deeper performance
   work comes after this pass. Preserve required stages, pixels and track semantics.
 - When repeated setting trials justify automation, add a thin serial sweep over

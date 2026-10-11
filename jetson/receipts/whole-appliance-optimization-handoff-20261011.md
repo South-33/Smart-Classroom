@@ -69,7 +69,20 @@ The largest remaining appliance costs are approximately:
 
 Memory pressure is currently healthy by `MemAvailable` (roughly 1.9–2.0 GiB in recent live soak). Existing swap usage appears largely historical/inactive; do not treat non-zero swap occupancy alone as active pressure. Power/thermal protection and OC3 counters remain part of acceptance.
 
-## Review priorities after the pause
+## Review result and later work
+
+The October 11 code review retained the measured wins and removed unused camera
+hooks, rejected benchmark adapters and repeated detector buffer checks. It fixed
+model rollback after early rename failures, restoration after partial service
+masking, shared-tensor pose item counts and unreadable source-directory reporting.
+These fixes do not establish a new throughput result. Historical pose item counts
+can be incomplete; the Jetson owner explains that limitation.
+
+Identity rechecks every six seconds, introduced before this review, are a behavior
+change from the earlier lock-until-retirement policy. The current policy is kept;
+do not describe it as an exact-output optimization. Rejected native layers remain
+removed. Generated tracker libraries now belong to `tracking/output`; old ignored
+cache copies were left in place because tool policy blocked their removal.
 
 The next meaningful work should continue to remove computation rather than redistribute it. Highest-value open directions are: a qualified hardware/native recording encode path that preserves 960x540 quality/cadence/browser compatibility; a native camera ingest representation that avoids universal full-resolution BGR materialization while preserving exact model/recording/preview semantics; and a supported minimal display stack that can be proven without the X11 failure seen in the rejected trial. Any larger detector/pose consolidation must first preserve detector-owned person semantics on dense replay.
 
