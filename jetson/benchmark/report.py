@@ -723,8 +723,9 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         if before != after:
             changes.setdefault("observed_gpu_clocks", {})[name] = {"reference":before, "candidate":after}
         differences[name] = {}
-        for field in ("cpu_percent","gpu_percent","memory_used_mib","board_power_w"):
-            a,b = left["phases"][name][field]["mean"],right["phases"][name][field]["mean"]
+        for field in ("cpu_percent","gpu_percent","memory_used_mib","board_power_w",
+                      "sampler_cpu_ms","status_sampler_cpu_ms"):
+            a,b = left["phases"][name].get(field,{}).get("mean"),right["phases"][name].get(field,{}).get("mean")
             differences[name][field] = None if a is None or b is None else b-a
         differences[name]["processed_fps"] = {}
         for slot in ("A","B"):
@@ -732,7 +733,7 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             differences[name]["processed_fps"][slot] = None if a is None or b is None else b-a
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
             "measurement_note":"Benchmark source changed; throughput changes can include measurement overhead"
-                if any(item["path"].startswith("jetson/benchmark/")
+                if any(item["path"].startswith("jetson/benchmark/") or item["path"] == "jetson/deploy/soak.py"
                        for item in changes.get("source", {}).get("files", [])) else None,
             "clock_note":"Observed GPU clocks differ; do not assign the FPS difference solely to code changes"
                 if "observed_gpu_clocks" in changes else None,

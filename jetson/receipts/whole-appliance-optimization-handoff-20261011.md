@@ -47,7 +47,7 @@ The retained work does **not** intentionally skip frames, lower camera/preview/r
 - Fixed-1080p native detector preparation: pixel-exact, but it did not show a repeatable whole-appliance benefit over the simpler OpenCV path. The specialization and its runtime compiler surface were removed in the final cleanup.
 - Native batched pose-face geometry: output-equivalent, but slower at the common small batch and only a small win at unusually large batches. The C++/ctypes layer and batch plumbing were removed rather than carrying several hundred lines for a marginal case.
 - NVIDIA preview JPEG paths on the current image: faster path was not quality-equivalent; the quality-preserving NVMM/VIC path was slower.
-- Hardware recording encoders on the current image: the tested V4L2/OMX/NVIDIA encoder paths were not available/usable.
+- Hardware recording encode: Orin Nano has no NVENC encoder. Installing another image or package cannot enable it; the tested V4L2/OMX/NVIDIA paths are not a recovery route.
 - AdaFace adaptive scheduler estimator, pinned detector output/input staging, mapped-host camera input, detector prefetch streams, asynchronous PAD/AdaFace concurrency, early detector/pose overlap variants, larger queues, and naive GPU overlap: no repeatable whole-appliance gain or worse contention/coverage.
 - Replacing the person detector with pose boxes: replay did not preserve detector-owned person coverage in dense scenes.
 - 918 MHz GPU profile: produced OC3 over-current events. The qualified 816 MHz GPU / 1728 MHz CPU profile remains selected; see the current clock-sweep receipt.
@@ -84,7 +84,7 @@ do not describe it as an exact-output optimization. Rejected native layers remai
 removed. Generated tracker libraries now belong to `tracking/output`; old ignored
 cache copies were left in place because tool policy blocked their removal.
 
-The next meaningful work should continue to remove computation rather than redistribute it. Highest-value open directions are: a qualified hardware/native recording encode path that preserves 960x540 quality/cadence/browser compatibility; a native camera ingest representation that avoids universal full-resolution BGR materialization while preserving exact model/recording/preview semantics; and a supported minimal display stack that can be proven without the X11 failure seen in the rejected trial. Any larger detector/pose consolidation must first preserve detector-owned person semantics on dense replay.
+Continue removing repeated work across the appliance. Orin Nano recording must use software encoding or separate hardware; see [NVIDIA's device guide](https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/Multimedia/SoftwareEncodeInOrinNano.html). Any recording change must preserve 960x540 pixels, quality, cadence and playback compatibility. Investigate measurement overhead before interpreting benchmark/live differences. Native camera ingest or a smaller display stack needs new evidence beyond the rejected trials. Any detector/pose consolidation must preserve detector-owned person semantics on dense replay.
 
 Do not “solve” the remaining misses by suppressing counters, increasing freshness-dropping, lowering FPS/quality, or accumulating an unbounded FIFO. The honest endpoint is either enough compute to consume the physical source continuously or a source-level backpressure/cadence design that is itself an explicit product decision.
 

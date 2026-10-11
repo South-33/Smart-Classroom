@@ -1,0 +1,257 @@
+{
+  "date": "2026-10-11",
+  "decision": "Keep one binary process-stat read and remove redundant reader existence checks.",
+  "scope": "Measurement and shared-file polling; no inference, pixels, quality, queues, clocks or scenario change.",
+  "runs": {
+    "reference": "jetson/benchmark/output/appliance-baseline-20261011",
+    "candidate": "jetson/benchmark/output/appliance-sampler-candidate-20261011"
+  },
+  "method": {
+    "scenario_sha256": "1d670a8aaae7bfae31f7cef1f21f644ef1f48de22f05a9bbebcaa32364209ab5",
+    "warmup_seconds": 20,
+    "phase_seconds": 30,
+    "phases": 7,
+    "settings_match": true,
+    "artifacts_match": true,
+    "changed_runtime_source": "jetson/deploy/soak.py",
+    "collected_sha256_verified_files_each": 65
+  },
+  "process_sampler_isolated": {
+    "processes_about": 965,
+    "repeats": 4,
+    "samples_per_repeat": 8,
+    "reference_thread_cpu_ms_median": [
+      52.07,
+      51.13,
+      50.59,
+      51.11
+    ],
+    "candidate_thread_cpu_ms_median": [
+      30.24,
+      29.87,
+      30.11,
+      29.96
+    ]
+  },
+  "full_status_sampler_cpu_ms": {
+    "reference": {
+      "samples": 201,
+      "mean": 76.79071697512437,
+      "p50": 74.34416,
+      "p95": 93.037824,
+      "max": 216.199392
+    },
+    "candidate": {
+      "samples": 210,
+      "mean": 51.44504731428571,
+      "p50": 50.225712,
+      "p95": 65.0646752,
+      "max": 71.03504
+    }
+  },
+  "phases": {
+    "normal": {
+      "reference": {
+        "processed_fps_per_camera": 29.704794541442034,
+        "status_sampler_thread_cpu_ms": {
+          "samples": 25,
+          "mean": 75.35872255999999,
+          "p50": 75.199136,
+          "p95": 78.8367808,
+          "max": 82.811648
+        },
+        "recording_written_fps": 2.0,
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        }
+      },
+      "candidate": {
+        "processed_fps_per_camera": 29.647612151461626,
+        "status_sampler_thread_cpu_ms": {
+          "samples": 26,
+          "mean": 50.897860923076934,
+          "p50": 51.62683199999999,
+          "p95": 52.8794,
+          "max": 54.700704
+        },
+        "recording_written_fps": 2.0,
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        }
+      }
+    },
+    "busy": {
+      "reference": {
+        "processed_fps_per_camera": 24.334969645545605,
+        "status_sampler_thread_cpu_ms": {
+          "samples": 23,
+          "mean": 87.44144695652174,
+          "p50": 87.726848,
+          "p95": 92.6581504,
+          "max": 93.760384
+        },
+        "recording_written_fps": 13.966666666666667,
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        }
+      },
+      "candidate": {
+        "processed_fps_per_camera": 24.422658077699506,
+        "status_sampler_thread_cpu_ms": {
+          "samples": 25,
+          "mean": 57.959024639999996,
+          "p50": 58.919296,
+          "p95": 61.076403199999994,
+          "max": 62.808736
+        },
+        "recording_written_fps": 13.666666666666666,
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        }
+      }
+    },
+    "overload": {
+      "reference": {
+        "processed_fps_per_camera": 15.357063936509746,
+        "status_sampler_thread_cpu_ms": {
+          "samples": 22,
+          "mean": 97.68360581818182,
+          "p50": 91.764448,
+          "p95": 102.5568688,
+          "max": 216.199392
+        },
+        "recording_written_fps": 11.666666666666666,
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        }
+      },
+      "candidate": {
+        "processed_fps_per_camera": 15.734094515689565,
+        "status_sampler_thread_cpu_ms": {
+          "samples": 25,
+          "mean": 64.49274496000001,
+          "p50": 64.7296,
+          "p95": 69.0075136,
+          "max": 71.03504
+        },
+        "recording_written_fps": 11.3,
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0
+        },
+        "gpu_clock_steps_hz": [
+          816000000
+        ],
+        "oc3_counter": {
+          "first": 163,
+          "last": 163
+        }
+      }
+    }
+  },
+  "shared_reader_probe": {
+    "scope": "_get_stream leaf only, existing file; deployed original vs equivalent direct-stat method",
+    "rounds": 5,
+    "calls_per_round": 5000,
+    "units": "thread CPU microseconds/poll, median",
+    "preview": {
+      "reference": 8.038,
+      "candidate": 4.955
+    },
+    "recording": {
+      "reference": 7.963,
+      "candidate": 4.935
+    },
+    "full_device_fps_claim": null
+  },
+  "limits": [
+    "Only the process sampler changed during the full-device comparison. The reader change was checked separately.",
+    "Both full runs have incomplete coverage due to source misses and scheduler replacements. Capacity acceptance remains false.",
+    "Busy/overload recording is below its 15 FPS target in both runs; candidate written rates were slightly lower. No encoder drops or recording failures were observed.",
+    "One matched full comparison does not establish a repeatable FPS gain. Never subtract sampler CPU from FPS.",
+    "Physical camera content and background OS activity can vary; models, settings, controlled demand and GPU clocks matched."
+  ],
+  "hardware_note": {
+    "device": "Orin Nano",
+    "NVENC": false,
+    "source": "https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/Multimedia/SoftwareEncodeInOrinNano.html"
+  },
+  "completion": {
+    "reference": {
+      "enrollment_requested": 160,
+      "enrollment_completed": 160,
+      "client_exit_codes": [
+        0,
+        0
+      ],
+      "errors": [],
+      "recording_drops": 0,
+      "recording_failures": [],
+      "services_restored": true,
+      "coverage_complete": false
+    },
+    "candidate": {
+      "enrollment_requested": 168,
+      "enrollment_completed": 168,
+      "client_exit_codes": [
+        0,
+        0
+      ],
+      "errors": [],
+      "recording_drops": 0,
+      "recording_failures": [],
+      "services_restored": true,
+      "coverage_complete": false
+    }
+  },
+  "source_hashes": {
+    "reference": "a935a651621be05c82963bbc94b69619e3034905e552141d575ab27070cfec3b",
+    "candidate": "fdb037a6d33289f6b8530e7327f23ecb644251dfbda48a8906231559c7ed841a"
+  }
+}

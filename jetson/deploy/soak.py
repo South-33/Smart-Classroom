@@ -39,12 +39,14 @@ def _process_cpu_snapshot() -> dict[int, tuple[str, int, int, int]]:
             if not entry.name.isdecimal():
                 continue
             try:
-                with open(entry.path + "/stat") as handle:
-                    value = handle.read()
-                end = value.rindex(")")
+                # proc stat is one short record. Read it once without a text
+                # decoder and buffered read-to-EOF machinery for every PID.
+                with open(entry.path + "/stat", "rb", buffering=0) as handle:
+                    value = handle.read(4096)
+                end = value.rindex(b")")
                 fields = value[end + 2:].split()
                 result[int(entry.name)] = (
-                    value[value.index("(") + 1:end],
+                    value[value.index(b"(") + 1:end].decode(errors="replace"),
                     int(fields[11]) + int(fields[12]),
                     int(fields[19]),
                     int(fields[1]),

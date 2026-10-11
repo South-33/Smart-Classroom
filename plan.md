@@ -149,6 +149,16 @@ before releasing duplicate synthetic media. Preserve real footage.
 
 ## Later work; not repo-cleanup gates
 
+The October 11 [polling check](jetson/receipts/polling-cost-20261011.json) retained
+one binary process-counter read and simpler recording/preview file polling.
+Full status-sampler CPU fell about 33%; no repeatable production FPS gain is
+claimed. Matching full runs reached about 29.7 / 24.4 / 15.4–15.7 FPS per camera
+in normal / busy / overload, with source loss and event recording below 15 FPS.
+These full runs do not replace the earlier short-run rates as a matched baseline.
+Continue from this evidence; inspect the largest loaded costs before adding code.
+Do not subtract sampler costs from FPS. Orin Nano has no NVENC encoder;
+an OS update cannot remove software encoding.
+
 - Passage accuracy and truth review belong to model development. Its owner holds
   the misses, false events and rejected count-cap trial. Check visual truth before
   changing a model: the Oct 9 follow-up found an incorrect same-person track link

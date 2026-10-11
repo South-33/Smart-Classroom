@@ -70,6 +70,10 @@ Only the engine may open production cameras or own live inference models. Everyt
 
 Do not optimize only the inference thread. The October 9 [whole-appliance runtime audit](receipts/whole-appliance-runtime-audit-20261009.json) sampled the complete Jetson and the accepted full workload. Under busy/overload the largest non-engine costs are the event recorder and its software FFmpeg encoders, the demand-active remote preview encoder, the two camera capture/decode processes, and the physical terminal/X11/GNOME display stack. The full GNOME session exists only to host the X11 terminal; the terminal contract itself is `DISPLAY=:0`/`xcb`, not a GNOME Shell API.
 
+Orin Nano has no NVENC video encoder. An OS or package change cannot enable it.
+Recording uses software encoding; preserve quality and cadence when comparing
+changes. See [NVIDIA's device guide](https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/Multimedia/SoftwareEncodeInOrinNano.html).
+
 The same audit keeps resource use distinct from critical-path time. The overload engine still spends about 43.6 ms p50 in the model batch, including roughly 24.1 ms detector and 9.4 ms pose, while the whole system averages only about 59% CPU and 29% GPU. Background CPU reduction may improve contention, power and determinism, but it is not a 30-FPS claim by itself. Test each subsystem against the unchanged full appliance before retaining it.
 
 Benchmark timing must distinguish **elapsed wait**, **aggregate resource cost**, and
@@ -327,6 +331,16 @@ normal comparison measured 25.35 FPS/camera with detailed tracing and
 [measurement cost](receipts/benchmark-measurement-cost-20261008.json).
 Synthetic texture also changes encoding cost. Raw FPS includes these costs;
 never subtract CPU measurements to invent corrected live FPS.
+
+The [October 11 polling check](receipts/polling-cost-20261011.json) changed only
+the process-counter reader in matched full runs. One binary read per PID
+reduced one-second status-sampler CPU from about 77 to 51 ms overall. Normal/
+busy/overload rates were 29.70/24.33/15.36 before and 29.65/24.42/15.73 after.
+Both runs still lost source frames; event recording remained below 15 FPS.
+This proves cheaper measurement, not a repeatable production FPS gain.
+Comparison output includes sampler CPU deltas and identifies this helper as
+measurement code. Shared recording/preview readers also omit an unnecessary
+existence check; a separate leaf probe saved about 3 microseconds per poll.
 
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and

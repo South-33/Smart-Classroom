@@ -1,28 +1,22 @@
 import time
-import io
-from types import SimpleNamespace
 
 import numpy as np
 
 from jetson.deploy import soak as module
 
 
-def test_process_snapshot_reads_same_stat_fields_without_globbing(monkeypatch):
+def test_process_snapshot_reads_same_stat_fields_without_globbing(tmp_path, monkeypatch):
     values = ["R"] + ["0"] * 20
     values[11], values[12], values[19] = "15", "25", "123"
     stat = "17 (camera (reader)) " + " ".join(values)
-
-    class Entries:
-        def __enter__(self):
-            return iter([SimpleNamespace(name="17", path="/proc/17"),
-                         SimpleNamespace(name="notes", path="/proc/notes")])
-
-        def __exit__(self, *_args):
-            return False
-
+    process = tmp_path / "17"
+    process.mkdir()
+    (process / "stat").write_text(stat, encoding="utf-8")
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "99").mkdir()  # Process disappeared before its stat was read.
+    scandir = module.os.scandir
     with monkeypatch.context() as patch:
-        patch.setattr(module.os, "scandir", lambda path: Entries())
-        patch.setattr("builtins.open", lambda path: io.StringIO(stat))
+        patch.setattr(module.os, "scandir", lambda path: scandir(tmp_path))
         assert module._process_cpu_snapshot() == {17: ("camera (reader)", 40, 123, 0)}
 
 

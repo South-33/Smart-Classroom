@@ -219,17 +219,16 @@ class PreviewStreamReader:
     def _get_stream(self):
         if self._stream is not None:
             try:
-                if self.path.exists() and os.stat(self.path).st_ino == os.fstat(self._stream.fileno()).st_ino:
+                if os.stat(self.path).st_ino == os.fstat(self._stream.fileno()).st_ino:
                     return self._stream
             except (OSError, ValueError):
                 pass
             self.close()
-        if self.path.exists():
-            try:
-                self._stream = self.path.open("rb", buffering=0)
-                return self._stream
-            except (OSError, ValueError):
-                self._stream = None
+        try:
+            self._stream = self.path.open("rb", buffering=0)
+            return self._stream
+        except (OSError, ValueError):
+            self._stream = None
         return None
 
     @staticmethod
