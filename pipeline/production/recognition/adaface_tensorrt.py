@@ -129,9 +129,9 @@ class TensorRTAdaFaceRunner:
             self._bind_batch(shape, model_input, embeddings, norms)
             if not self._context.execute_async_v3(self._stream.cuda_stream):
                 raise RuntimeError("AdaFace TensorRT execution failed")
+            # Blocking CPU copies finish this stream and own fresh output storage.
             cpu_embeddings = embeddings.cpu()
             cpu_norms = norms.cpu()
-        self._stream.synchronize()
         return cpu_embeddings, cpu_norms
 
     def _bind_batch(

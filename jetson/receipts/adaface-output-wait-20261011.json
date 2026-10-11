@@ -1,0 +1,153 @@
+{
+  "1": {
+    "wall_ms": {
+      "baseline": [
+        8.188262733333334,
+        8.178907666666667,
+        8.1909871,
+        8.182383033333334,
+        8.205630933333333,
+        8.1772895
+      ],
+      "candidate": [
+        8.151878266666667,
+        8.182389433333332,
+        8.2255464,
+        8.154191966666666,
+        8.162032333333332,
+        8.1946246
+      ]
+    },
+    "cpu_ms": {
+      "baseline": [
+        2.2529184,
+        2.2628490666666665,
+        2.2743488,
+        2.2471722666666665,
+        2.2704842666666667,
+        2.2318816
+      ],
+      "candidate": [
+        2.224661333333333,
+        2.2521333333333335,
+        2.2753237333333334,
+        2.2379381333333335,
+        2.249694933333333,
+        2.2218592
+      ]
+    },
+    "median_wall_ms": {
+      "baseline": 8.185322883333335,
+      "candidate": 8.172210883333332
+    },
+    "median_cpu_ms": {
+      "baseline": 2.2578837333333333,
+      "candidate": 2.2438165333333333
+    }
+  },
+  "2": {
+    "wall_ms": {
+      "baseline": [
+        9.371462266666667,
+        9.3660967,
+        9.365468433333334,
+        9.3791458,
+        9.371200933333334,
+        9.363395833333334
+      ],
+      "candidate": [
+        9.3741077,
+        9.371450533333334,
+        9.348429866666667,
+        9.358639366666667,
+        9.3632614,
+        9.355396533333334
+      ]
+    },
+    "cpu_ms": {
+      "baseline": [
+        2.2756704,
+        2.2689664,
+        2.25608,
+        2.302180266666667,
+        2.27336,
+        2.2694357333333333
+      ],
+      "candidate": [
+        2.270542933333333,
+        2.30336,
+        2.246906666666667,
+        2.259568,
+        2.2589418666666665,
+        2.256507733333333
+      ]
+    },
+    "median_wall_ms": {
+      "baseline": 9.368648816666667,
+      "candidate": 9.360950383333334
+    },
+    "median_cpu_ms": {
+      "baseline": 2.2713978666666668,
+      "candidate": 2.259254933333333
+    }
+  },
+  "4": {
+    "wall_ms": {
+      "baseline": [
+        16.1495466,
+        16.140350466666668,
+        16.1465182,
+        16.134609466666667,
+        16.144846666666666,
+        16.132331
+      ],
+      "candidate": [
+        16.145948566666668,
+        16.134928366666667,
+        16.119000266666667,
+        16.121061166666667,
+        16.146192866666667,
+        16.129543666666667
+      ]
+    },
+    "cpu_ms": {
+      "baseline": [
+        2.3888426666666667,
+        2.3739413333333332,
+        2.3891413333333333,
+        2.3756522666666666,
+        2.3846165333333333,
+        2.3566613333333333
+      ],
+      "candidate": [
+        2.376231466666667,
+        2.3749845333333335,
+        2.3561717333333334,
+        2.3674912,
+        2.3984512,
+        2.360642133333333
+      ]
+    },
+    "median_wall_ms": {
+      "baseline": 16.142598566666667,
+      "candidate": 16.132236016666667
+    },
+    "median_cpu_ms": {
+      "baseline": 2.3801344,
+      "candidate": 2.3712378666666667
+    }
+  },
+  "outputs_equal": true,
+  "retained_outputs_unchanged": true,
+  "profile": {
+    "gpu_mhz": 816,
+    "cpu_mhz": 1728
+  },
+  "services_restored": true,
+  "date": "2026-10-11",
+  "decision": "Remove only the final AdaFace stream wait. Blocking CPU copies already finish it; keep the required PAD wait for asynchronous output copies.",
+  "method": "One selected TensorRT runner, seeded input (341), batches 1/2/4, three inputs each, 12 warmup pairs, six alternating rounds of 30 calls per variant. Candidate removes only the final synchronize.",
+  "limit": "Small isolated change: wall medians differ by 0.008–0.013 ms; no repeatable whole-appliance FPS gain established.",
+  "reference_commit": "6fcdf927",
+  "documentation": "https://docs.pytorch.org/tutorials/intermediate/pinmem_nonblock.html"
+}
