@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-12",
+  "purpose": "Remove the intermediate pose-row copy by applying confidence and person-class predicates in one NumPy mask.",
+  "semantic_check": {
+    "input_shape": [300, 57],
+    "selected_rows": 93,
+    "rows_and_order_exact": true
+  },
+  "jetson_thread_cpu_us_per_call": {
+    "two_filters_median": 45.07636032,
+    "combined_filter_median": 20.53772416
+  },
+  "decision": "ACCEPT. The change removes one temporary filtered array and is simpler as well as faster. The absolute saving is only tens of microseconds per pose decode; no loaded FPS claim is made."
+}

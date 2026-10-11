@@ -872,6 +872,16 @@ class ProductionEngine:
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
             role = str(profile.role).strip().lower()
+            preferred_resolution = (
+                tuple(int(value) for value in profile.preferred_resolutions[0])
+                if profile.preferred_resolutions
+                else None
+            )
+            configured_fps = (
+                profile.forced_fps
+                if profile.forced_fps is not None
+                else profile.fps
+            )
             signal_gate = (
                 FrameSignalGate(
                     reject_below=self.production_config.engine.inside_detector_reject_luma,
@@ -883,6 +893,9 @@ class ProductionEngine:
             )
             native_yuyv = (
                 role == "outside_cam"
+                and preferred_resolution == (1920, 1080)
+                and configured_fps is not None
+                and abs(float(configured_fps) - 30.0) < 1e-6
                 and int(self.config.model.detector_max_side or 0) == 640
                 and not bool(profile.flip_vertical)
                 and not bool(profile.flip_horizontal)
