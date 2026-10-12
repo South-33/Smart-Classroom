@@ -135,6 +135,12 @@ def _cupti_health(application_log: Path) -> dict:
     dropped = sum(item["dropped_records"] for item in summaries)
     query_errors = sum(item["query_errors"] for item in summaries)
     errors = []
+    # A producer can discard invalid records without CUPTI reporting a buffer
+    # overflow. Preserve its explicit diagnostics alongside the loss counters.
+    diagnostics = sorted(set(line.strip() for line in text.splitlines()
+                             if "==INJECTION==" in line and
+                             re.search(r"WARNING:|ERROR:|Failed to (enable|register)", line)))
+    errors.extend(diagnostics)
     if dropped:
         errors.append(f"CUPTI dropped {dropped} activity records")
     if query_errors:
@@ -247,8 +253,8 @@ def capture(
         ),
         "memory": "Perfetto 1 Hz process/system counters; deep GPU mode adds logical CUDA allocation/free activity",
         "limits": (
-            "Deep GPU tracing is diagnostic and changes throughput; the accepted matched Jetson qualification measured "
-            "about -14% normal, -17% busy and -14% overload FPS. Do not correct FPS or use it as capacity."
+            "Deep GPU tracing is privileged and changes throughput. Observer-cost comparisons are recorded in "
+            "jetson/receipts/system-tracing-20261012.json; the cost is workload-dependent. Do not correct FPS or use it as capacity."
             if gpu else
             "Diagnostic overhead is included. Shared pages overlap and sampled memory can miss peaks. No corrected FPS."
         ),
@@ -299,7 +305,12 @@ def capture(
         sampler.join()
         if capture_pid is not None:
             # Perfetto documents TERM as a graceful flush for --background-wait.
-            subprocess.run(["sudo", "-n", "kill", "-TERM", str(capture_pid)], check=True)
+            stopped = subprocess.run(["sudo", "-n", "kill", "-TERM", str(capture_pid)],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            # A native config may stop the collector before the command exits.
+            # An already-exited collector still needs settings/ownership cleanup.
+            if stopped.returncode and Path(f"/proc/{capture_pid}").exists():
+                raise RuntimeError(f"Could not stop Perfetto: {stopped.stderr.strip()}")
             for _ in range(300):
                 try:
                     state = Path(f"/proc/{capture_pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
@@ -339,6 +350,7 @@ def capture(
         bounds = subprocess.check_output([processor, "-Q", "select start_ts,end_ts from trace_bounds",
                                           str(root / "system.pftrace")], text=True, stderr=log)
         result["trace_bounds_ns"] = [int(value) for value in next(csv.reader(io.StringIO(bounds.splitlines()[1])))]
+    result["closed"] = True
     result["perfetto_health"] = _perfetto_health(root / "system.sqlite")
     if result["perfetto_health"]["errors"]:
         save(metadata, result)
@@ -393,11 +405,15 @@ def query(database: Path, sql: str, limit: int = 20) -> dict:
     if not 1 <= limit <= 1000:
         raise ValueError("Limit must be between 1 and 1000")
     statement = sql.strip().rstrip(";")
+    includes = re.match(r"(?is)^((?:include\s+perfetto\s+module\s+[a-z0-9_.]+;\s*)*)(.*)$", statement)
+    modules, statement = includes.groups()
     if not re.match(r"(?is)^(select|with)\b", statement) or ";" in statement:
         raise ValueError("Trace queries must be one read-only SELECT/WITH statement")
+    if modules and database.suffix != ".pftrace":
+        raise ValueError("Perfetto modules need the original .pftrace")
     if database.suffix == ".pftrace":
         processor = _tool("trace_processor")
-        bounded = f"select * from ({statement}) limit {limit + 1}"
+        bounded = f"{modules}select * from ({statement}) limit {limit + 1}"
         completed = subprocess.run(
             [processor, "-Q", bounded, str(database.resolve())],
             check=True,
@@ -509,74 +525,13 @@ def _gpu_memory_lifetimes(
             })
         if selected:
             selected.sort(
-                key=lambda row: (row["bytes"] or 0, row["lifetime_ms"] or math.inf),
+                key=lambda row: (row["bytes"] or 0, math.inf if row["lifetime_ms"] is None else row["lifetime_ms"]),
                 reverse=True,
             )
             open_count = sum(1 for row in selected if row["freed_seconds"] is None)
             return selected[:limit], open_count
 
-    # Older qualification traces emitted allocation metadata as instant-event
-    # annotations. Keep that reader so retained evidence stays inspectable.
-    events = db.execute(
-        """
-        select s.ts,s.name,
-               max(case when a.key='debug.address' then a.int_value end) as address,
-               max(case when a.key='debug.bytes' then a.int_value end) as bytes,
-               max(case when a.key='debug.memory_kind' then a.int_value end) as memory_kind,
-               max(case when a.key='debug.process_id' then a.int_value end) as process_id,
-               max(case when a.key='debug.device_id' then a.int_value end) as device_id,
-               max(case when a.key='debug.context_id' then a.int_value end) as context_id,
-               max(case when a.key='debug.stream_id' then a.int_value end) as stream_id,
-               max(case when a.key='debug.is_async' then a.int_value end) as is_async
-        from slice s left join args a on a.arg_set_id=s.arg_set_id
-        where s.category='cuda_memory'
-        group by s.id order by s.ts
-        """
-    )
-    active: dict[int, list[dict]] = {}
-    lifetimes: list[dict] = []
-    for event in events:
-        row = dict(event)
-        address = row["address"]
-        if address is None:
-            continue
-        if row["name"] == "cudaMemoryAlloc":
-            active.setdefault(address, []).append(row)
-        elif row["name"] == "cudaMemoryFree":
-            stack = active.get(address)
-            if stack:
-                allocated = stack.pop()
-                allocated["free_ts"] = row["ts"]
-                lifetimes.append(allocated)
-                if not stack:
-                    active.pop(address, None)
-    for stack in active.values():
-        for allocated in stack:
-            allocated["free_ts"] = None
-            lifetimes.append(allocated)
-    selected = []
-    for row in lifetimes:
-        free_ts = row["free_ts"]
-        if row["ts"] >= end or (free_ts is not None and free_ts <= begin):
-            continue
-        if pid is not None and row["process_id"] != pid:
-            continue
-        selected.append({
-            "pid": row["process_id"],
-            "address": f"0x{row['address']:x}",
-            "bytes": row["bytes"],
-            "memory_kind": row["memory_kind"],
-            "device_id": row["device_id"],
-            "context_id": row["context_id"],
-            "stream_id": row["stream_id"],
-            "is_async": bool(row["is_async"]),
-            "allocated_seconds": round((row["ts"] - origin) / 1e9, 9),
-            "freed_seconds": None if free_ts is None else round((free_ts - origin) / 1e9, 9),
-            "lifetime_ms": None if free_ts is None else round((free_ts - row["ts"]) / 1e6, 3),
-        })
-    selected.sort(key=lambda row: (row["bytes"] or 0, row["lifetime_ms"] or math.inf), reverse=True)
-    open_count = sum(1 for row in selected if row["freed_seconds"] is None)
-    return selected[:limit], open_count
+    return [], 0
 
 
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
@@ -594,6 +549,9 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
     if begin >= end:
         raise ValueError("Window is outside the captured trace")
     result = {"purpose": "system_trace", "window_seconds": [(begin-origin)/1e9, (end-origin)/1e9],
+              "complete": metadata.get("complete"),
+              "closed": metadata.get("closed", metadata.get("complete")),
+              "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health")},
               "limits": "Diagnostic run, not unprofiled capacity. Closed intervals only; incomplete boundary tails excluded. Memory samples are not ownership or exact peaks. Sleep states/wakers are evidence, not a lock or driver cause.",
               "raw_files": [str(root / name) for name in ("system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl", "application.log") if (root/name).exists()]}
     with _read(root / "system.sqlite") as db:
@@ -634,21 +592,25 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
         """, (begin, end, pid, pid, limit))
         result["cpu_warnings"] = rows("select name,severity,value,description from stats where value!=0 and severity!='info'")
         clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='REALTIME' order by ts limit 1").fetchone()
+        monotonic_clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='MONOTONIC' order by ts limit 1").fetchone()
         if metadata.get("gpu_mode") == "deep":
             result["gpu_work"] = rows("""
-                select s.name,stream.int_value as stream_id,context.int_value as context_id,
+                select p.upid,p.pid,s.name,stream.int_value as stream_id,context.int_value as context_id,
                        count(*) as intervals,
-                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as interval_ms
+                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as summed_interval_ms
                 from slice s join track tr on tr.id=s.track_id
                 left join args stream on stream.arg_set_id=s.arg_set_id and stream.key='stream'
                 left join args context on context.arg_set_id=s.arg_set_id and context.key='context_id'
+                left join args owner on owner.arg_set_id=s.arg_set_id and owner.key='upid'
+                left join process p on p.upid=owner.int_value
                 where tr.type='gpu_render_stage' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
-                group by s.name,stream.int_value,context.int_value
-                order by interval_ms desc limit ?
-            """, (end, begin, end, begin, limit))
+                      and (? is null or p.pid=?)
+                group by p.upid,s.name,stream.int_value,context.int_value
+                order by summed_interval_ms desc limit ?
+            """, (end, begin, end, begin, pid, pid, limit))
             result["cuda_api"] = rows("""
                 select p.pid,t.tid,s.name as operation,count(*) as calls,
-                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as interval_ms
+                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as summed_interval_ms
                 from slice s join track tr on tr.id=s.track_id
                 join args api on api.arg_set_id=s.arg_set_id and api.key='gpu_api'
                 left join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
@@ -656,11 +618,12 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
                 left join process p on p.upid=t.upid
                 where coalesce(api.string_value,api.display_value)='GPU_API_CUDA' and s.dur>=0
                       and s.ts<? and s.ts+s.dur>? and (? is null or p.pid=?)
-                group by p.upid,t.utid,s.name order by interval_ms desc limit ?
+                group by p.upid,t.utid,s.name order by summed_interval_ms desc limit ?
             """, (end, begin, end, begin, pid, pid, limit))
             result["gpu_flows"] = rows("""
                 select p.pid,src.name as source,dst.name as destination,count(*) as flows,
-                       round(avg(max(dst.ts-(src.ts+max(src.dur,0)),0))/1e6,3) as mean_gap_ms
+                       round(avg(dst.ts-(src.ts+max(src.dur,0)))/1e6,3) as mean_start_minus_api_end_ms,
+                       round(avg(dst.ts-src.ts)/1e6,3) as mean_start_minus_api_start_ms
                 from flow f join slice src on src.id=f.slice_out join slice dst on dst.id=f.slice_in
                 join track tr on tr.id=src.track_id
                 left join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
@@ -671,18 +634,27 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             """, (end, begin, pid, pid, limit))
             lifetimes, open_allocations = _gpu_memory_lifetimes(db, begin, end, pid, origin, limit)
             result["gpu_memory_lifetimes"] = lifetimes
-            result["gpu_memory_open_allocations"] = open_allocations
+            result["gpu_memory_unreleased_at_trace_end"] = open_allocations
+            result["gpu_memory_limits"] = "Logical allocations observed in this trace only. Unreleased means no recorded free by trace end, not a leak. Future recorded frees can lie beyond the selected window."
             result["gpu_clock"] = "CPU scheduling, CUDA APIs, flows and GPU render stages share this Perfetto trace clock."
+            result["gpu_flow_limits"] = "Signed time differences follow recorded flows. GPU work can start before the host API returns; these are not isolated queue-delay measurements."
     result["hardware_samples"], result["kernel_warnings"] = {}, None
+    result["hardware_clock"] = "Recorded MONOTONIC snapshot preferred; UTC snapshot used only for older samples without a monotonic clock. Missing anchors leave samples unaligned."
     result["hardware_limits"] = "GPU load is raw tenths of a percent, sampled every 100 ms; clocks/thermal/OC3/power once per second. Reader CPU excludes writing. No shared-memory ownership or hidden interpolation."
-    if clock is not None:
+    if clock is not None or monotonic_clock is not None:
         values, messages = {}, Counter()
         hardware = root / "hardware.jsonl"
         if hardware.exists():
             with hardware.open(encoding="utf-8") as source:
                 for line in source:
                     row = json.loads(line)
-                    if not begin <= row["wall_ns"]-clock[0] < end:
+                    if monotonic_clock is not None and "monotonic_ns" in row:
+                        timestamp = row["monotonic_ns"] - monotonic_clock[0]
+                    elif clock is not None:
+                        timestamp = row["wall_ns"] - clock[0]
+                    else:
+                        continue
+                    if not begin <= timestamp < end:
                         continue
                     for key, value in {"gpu_load_raw": row.get("gpu_load_raw"),
                                        "sampler_read_thread_cpu_ms": row.get("sampler_read_thread_cpu_ms"),
@@ -693,7 +665,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             result["hardware_samples"] = {key: {"samples": len(v), "mean": round(sum(v)/len(v),3), "min": min(v), "max": max(v)}
                                           for key,v in values.items()}
         kernel = root / "kernel.jsonl"
-        if kernel.exists():
+        if kernel.exists() and clock is not None:
             with kernel.open(encoding="utf-8") as source:
                 for line in source:
                     row = json.loads(line)
@@ -706,6 +678,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
         result["gpu_limits"] = (
             "Deep GPU mode is observer-heavy and privileged on Tegra. GPU intervals are execution time, "
             "CUDA API intervals are host calls, and recorded flows are causal links; do not sum overlapping "
-            "intervals or treat logical CUDA allocations as physical RSS/PSS."
+            "intervals or treat logical CUDA allocations as physical RSS/PSS. CUDA covers injected applications "
+            "and selected API callbacks, not all existing GPU processes or graphics work. Loss summaries are not tagged by PID."
         )
     return result

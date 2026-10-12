@@ -24,7 +24,7 @@ def closed_run(name: str) -> Path:
     result_path = root / "result.json"
     result = json.loads(result_path.read_text()) if result_path.exists() else {}
     if result.get("purpose") == "system_trace":
-        if result.get("scope") != "whole-device system trace" or result.get("complete") is not True:
+        if result.get("scope") != "whole-device system trace" or result.get("closed", result.get("complete")) is not True:
             raise ValueError("Finish the system trace and export before collecting")
         for state in root.glob("*/services.json"):
             if json.loads(state.read_text()).get("restored") is not True:

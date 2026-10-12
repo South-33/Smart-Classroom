@@ -32,38 +32,18 @@ Do not raise electrical limits.
 
 ## Next work, in order
 
-1. Use the harness against the task. Make saved results useful for deciding
-   what to change: stage CPU and wall time, native/driver waits, process load,
-   queues, frame loss, enrollment progress, recording and viewer delivery.
-   Extend an existing measurement only when the missing information matters.
-   Keep expensive diagnostics optional and state their overhead and limits.
-   Whole-device tracing now uses one Perfetto trace for scheduling/process
-   evidence and, when explicitly requested, CUDA kernels/copies/APIs,
-   launch-to-execution flows and logical allocation/free activity. Default live
-   tracing stays CPU/sysfs only; its matched short normal/busy/overload check
-   measured about -0.04% / -2.27% / -2.94% processed FPS versus untraced
-   control with no Perfetto loss rows. Start with the normal capacity run, then record
-   a short trace and select a time window/PID. Keep native files and SQLite;
-   do not add a custom kernel collector or another inference loop. See
+1. Use the harness against a concrete question. CPU scheduling and launched CUDA
+   work now share one Perfetto timeline. The core tracing pass is complete;
+   the whole diagnostic contract is not. See
    [whole-device tracing](jetson/jetson.md#whole-device-tracing) and its
    [qualification](jetson/receipts/system-tracing-20261012.json).
-   GPU collector selection is complete. The pinned open Perfetto CUDA producer
-   passed the real TensorRT/PAD/AdaFace/CUDA-graph workload with zero Perfetto
-   loss rows and CUPTI `dropped_records=0 query_errors=0`, while retaining
-   kernels, copies, runtime/driver APIs, streams/contexts, causal flows and
-   allocation/free events. Tegra CUPTI requires a privileged diagnostic child;
-   the harness keeps the installed user-service policy and marks that scope.
-   Deep GPU tracing is observer-heavy: the accepted matched short normal/busy/overload
-   run measured about -14% / -17% / -14% processed FPS versus untraced control.
-   It is diagnostic evidence, never corrected or capacity FPS.
-   Remaining useful zooms are targeted kernel/native stacks,
-   frame/batch/request links across existing timing records, physical memory
-   ownership, storage/network I/O and backpressure when a concrete delay needs them.
-   Existing benchmark `wall_ns` fields use `perf_counter_ns`; the new hardware
-   sampler's `wall_ns` uses UTC `time_ns`. Benchmark results now record explicit
-   UTC/perf-counter/monotonic anchors. CPU and deep GPU evidence share the native
-   Perfetto trace clock; do not infer a clock match from similarly named fields.
-   These are diagnostic follow-ups, not reasons to collect everything by default.
+   Remaining work is application work-ID links, native/kernel wait stacks,
+   physical memory ownership, storage/network I/O and backpressure. Use native
+   data sources first; extend or repair a collector when required evidence is
+   missing. Expensive detail stays optional, with its scope and cost explicit.
+   Deep tracing is privileged and changes throughput; never correct its FPS or
+   use it as capacity evidence. Benchmark UTC/perf-counter/monotonic anchors
+   support later joins; similar field names do not establish a shared clock.
 2. Choose a concrete bottleneck from current matched evidence. Remaining leads
    are detector/pose input and native waits, Camera A MJPEG decode and event
    recording. Native TrackTrack has removed the older Python tracker bottleneck.
@@ -87,14 +67,14 @@ For diagnosis, the worker needs evidence that explains cost, waiting and lost
 work. Tool limits do not define the goal. Required data stays required when a
 collector fails; repair or replace that collector.
 
-| Useful evidence | How to provide it |
+| Useful evidence | Available now / remaining work |
 | --- | --- |
 | Which process/thread ran, on which core, and when | Native scheduling intervals and process lifetimes |
-| Why progress stopped | Runnable/sleep states, recorded wakers, native/kernel stacks and API/dependency links |
-| What the GPU executed and waited for | Kernel/copy/API intervals, streams, graph/correlation IDs and synchronization links |
-| Which work reached each output | Existing frame/batch/request IDs, queues, age, misses, recording and viewer delivery |
-| What memory costs and who uses it | RSS/PSS/shared pages and allocation/free lifetimes; keep physical RAM separate from logical GPU allocation |
-| What storage and networking cost | Bytes, operation latency, queue/backpressure and completed delivery |
+| Why progress stopped | States, wakers and CUDA API flows exist; native/kernel stacks still need a targeted capture |
+| What the GPU executed and waited for | Launched CUDA kernels/copies, selected APIs, streams/contexts and flows; existing uninstrumented GPU processes are outside this capture |
+| Which work reached each output | Compute counters, queues, misses and delivery exist; work-ID links to the device timeline are still missing |
+| What memory costs and who uses it | Sampled RSS/system counters and logical CUDA allocation events exist; PSS/shared ownership and allocation detail remain partial |
+| What storage and networking cost | Viewer/recording completion exists; syscall/block/network timing and stack attribution still need targeted capture |
 | What condition the device was in | Clocks, temperature, power, OC events, memory pressure and service changes |
 | Whether the evidence is trustworthy | Exact inputs/settings/source, capture scope, lost events, missing fields and observer cost |
 

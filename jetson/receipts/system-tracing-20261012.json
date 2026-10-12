@@ -74,28 +74,7 @@
     },
     "verified_files": 8,
     "collection_sha256": "04ca5a1d5c92002766d1e6a01ec7be5f79fb80f55b47f01f44f2aca63f457a19",
-    "services": "Observation did not stop services",
-    "matched_observer_cost": {
-      "scenario_sha256": "8c2682cdb793155310b18e2d0c283c05d653de5283122233ab02f2994fe6d649",
-      "control_fps": {
-        "normal": 29.81,
-        "busy": 28.0663,
-        "overload": 20.385
-      },
-      "traced_fps": {
-        "normal": 29.798,
-        "busy": 27.4286,
-        "overload": 19.785
-      },
-      "delta_percent": {
-        "normal": -0.04,
-        "busy": -2.27,
-        "overload": -2.94
-      },
-      "service_settings_equal": true,
-      "perfetto_loss_rows": 0,
-      "interpretation": "default CPU/sysfs trace is the low-overhead first diagnostic; no corrected FPS"
-    }
+    "services": "Observation did not stop services"
   },
   "open_cuda_producer": {
     "source": "https://github.com/dreveman/perfetto-gpu-compute-injection",
@@ -114,25 +93,6 @@
       "perfetto_loss_rows": 0,
       "cupti_dropped_records": 0,
       "cupti_loss_query_errors": 0
-    },
-    "matched_observer_cost": {
-      "control_fps": {
-        "normal": 29.81,
-        "busy": 28.0663,
-        "overload": 20.385
-      },
-      "traced_fps": {
-        "normal": 25.6111,
-        "busy": 23.3469,
-        "overload": 17.5202
-      },
-      "delta_percent": {
-        "normal": -14.09,
-        "busy": -16.82,
-        "overload": -14.05
-      },
-      "service_settings_equal": true,
-      "interpretation": "observer-heavy deep diagnostic; never correct or use as capacity FPS"
     },
     "integrated_harness_smoke": {
       "run": "system-gpu-integrated-smoke3-20261012",
@@ -227,5 +187,165 @@
     "Perfetto": "https://perfetto.dev/docs/getting-started/linux-cookbook",
     "GPU_producer": "https://github.com/dreveman/perfetto-gpu-compute-injection",
     "CUPTI": "https://docs.nvidia.com/cupti/main/main.html"
+  },
+  "review_20261012": {
+    "purpose": "Bound observer-cost claims to named raw runs and completed-frame counts",
+    "scenario_sha256": "8c2682cdb793155310b18e2d0c283c05d653de5283122233ab02f2994fe6d649",
+    "scenario_timing": {
+      "warmup_seconds": 10,
+      "phase_seconds": 10,
+      "phases": [
+        "normal",
+        "busy",
+        "overload"
+      ]
+    },
+    "runs": {
+      "user-control": {
+        "run": "trace-review-user-control-20261012",
+        "verified_files": 25,
+        "collection_sha256": "ee22981feadd9e0c45abae3b280551aa5177281a637d1af953df9aacb44c9124",
+        "diagnostic_identity": "normal user",
+        "phase_frames_per_camera": {
+          "normal": 266,
+          "busy": 237,
+          "overload": 167
+        },
+        "phase_observed_seconds": {
+          "normal": 8.882909651,
+          "busy": 8.815884481,
+          "overload": 8.994189895
+        },
+        "phase_fps": {
+          "normal": 29.9451,
+          "busy": 26.8833,
+          "overload": 18.5675
+        }
+      },
+      "cpu": {
+        "run": "trace-review-cpu-20261012",
+        "verified_files": 33,
+        "collection_sha256": "2bfcdcd5ff70e08233a8a2d2281a1e9be965e9d3042fcc6b86feedefba0c9c71",
+        "diagnostic_identity": "normal user",
+        "trace_health": {
+          "complete": true,
+          "perfetto_health": {
+            "warnings": [],
+            "errors": []
+          },
+          "cupti_health": null
+        },
+        "phase_frames_per_camera": {
+          "normal": 264,
+          "busy": 234,
+          "overload": 145
+        },
+        "phase_observed_seconds": {
+          "normal": 8.877086794,
+          "busy": 8.890353956,
+          "overload": 8.08639761
+        },
+        "phase_fps": {
+          "normal": 29.7395,
+          "busy": 26.3207,
+          "overload": 17.9313
+        }
+      },
+      "root-control": {
+        "run": "trace-review-root-control-20261012",
+        "verified_files": 27,
+        "collection_sha256": "2e0b359c55d05ef0d939b5219c666cb1a318b8cf634b24c8ffd5f382afca58c3",
+        "diagnostic_identity": "root",
+        "phase_frames_per_camera": {
+          "normal": 296,
+          "busy": 241,
+          "overload": 146
+        },
+        "phase_observed_seconds": {
+          "normal": 9.904559723,
+          "busy": 8.928034968,
+          "overload": 7.918788264
+        },
+        "phase_fps": {
+          "normal": 29.8852,
+          "busy": 26.9936,
+          "overload": 18.4372
+        }
+      },
+      "gpu": {
+        "run": "trace-review-gpu-20261012",
+        "verified_files": 35,
+        "collection_sha256": "281d09173c5b9fb5dd2006c2e145a61aa872da805fb78386d410970a7fd28f3f",
+        "diagnostic_identity": "root",
+        "trace_health": {
+          "complete": true,
+          "perfetto_health": {
+            "warnings": [],
+            "errors": []
+          },
+          "cupti_health": {
+            "process_summaries": [
+              {
+                "dropped_records": 0,
+                "query_errors": 0
+              }
+            ],
+            "dropped_records": 0,
+            "query_errors": 0,
+            "errors": []
+          }
+        },
+        "phase_frames_per_camera": {
+          "normal": 229,
+          "busy": 194,
+          "overload": 140
+        },
+        "phase_observed_seconds": {
+          "normal": 8.846880835,
+          "busy": 8.842174522,
+          "overload": 8.542878147
+        },
+        "phase_fps": {
+          "normal": 25.8848,
+          "busy": 21.9403,
+          "overload": 16.3879
+        }
+      }
+    },
+    "delta_percent": {
+      "cpu": {
+        "normal": -0.69,
+        "busy": -2.09,
+        "overload": -3.43
+      },
+      "gpu": {
+        "normal": -13.39,
+        "busy": -18.72,
+        "overload": -11.11
+      }
+    },
+    "limits": [
+      "One sequential matched screen per mode, not repeated statistical characterization or a universal overhead correction.",
+      "CPU trace compared with normal-user control; GPU trace compared with the same privileged-child launch without injection.",
+      "Short windows omit some phase edges; saved frame counts, observed durations and gaps remain explicit.",
+      "Clocks in measured phases and installed service settings matched. OC3 stayed at 166 in sampled phase status.",
+      "Full compute acceptance remains separate. No corrected FPS.",
+      "Earlier exact overhead percentages lacked named raw controls in this receipt and could not be reproduced from retained summaries; this source-bound review supersedes those figures."
+    ],
+    "gpu_observed": {
+      "gpu_intervals": 415700,
+      "recorded_flows": 42070,
+      "cuda_allocation_tracks": 7860
+    },
+    "source_and_artifact_digest": "5a19fea8ee9301c08e008a7c9f12fc1e3e4b458590de957ee3738062f32575c7",
+    "phase_clock_samples_gpu_hz_cpu_khz_oc3": [
+      [
+        816000000,
+        1728000,
+        166
+      ]
+    ],
+    "fps_basis": "completed_counter_delta; paired-camera counts are equal in these runs",
+    "services_restored_all_runs": true
   }
 }

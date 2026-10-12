@@ -50,7 +50,11 @@ for tool in git cargo rustc g++ python3 sha256sum; do
 done
 
 build_root=/tmp/smartcampus-perfetto-cuda-build
-rm -rf "$build_root"
+if ! mkdir "$build_root"; then
+  echo "Build directory already exists; finish or remove that earlier trial first: $build_root" >&2
+  exit 2
+fi
+trap 'rm -rf -- "$build_root"' EXIT
 git clone --quiet "$source_url" "$build_root"
 git -C "$build_root" checkout --quiet "$source_commit"
 git -C "$build_root" apply --check "$patch"

@@ -34,6 +34,8 @@ def test_collection_refuses_unrestored_non_synthetic_or_outside_runs(closed):
     (closed / "result.json").write_text('{"purpose":"system_trace","scope":"whole-device system trace","complete":false}')
     with pytest.raises(ValueError, match="Finish the system trace"):
         collect.snapshot("check")
+    (closed / "result.json").write_text('{"purpose":"system_trace","scope":"whole-device system trace","closed":true,"complete":false,"cupti_health":{"errors":["lost records"]}}')
+    assert collect.closed_run("check") == closed  # Closed loss evidence is still useful.
     (closed / "result.json").write_text('{"purpose":"system_trace","scope":"whole-device system trace","complete":true}')
     (closed / "services.json").unlink()  # Observation did not pause services.
     assert collect.closed_run("check") == closed

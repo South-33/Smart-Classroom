@@ -203,6 +203,10 @@ from `https://get.perfetto.dev/tracebox` and
 `https://get.perfetto.dev/trace_processor`, then make them executable. These
 launchers download the matching native binaries. Do not upgrade the OS/driver
 just to install a profiler. Captures save tool versions and the exact native config.
+Collect verifies closed trace files even when capture checks mark them incomplete.
+Inspect shows closure, completeness and collector health; loss evidence stays usable.
+Hardware samples prefer the recorded monotonic clock so a UTC clock adjustment
+does not move them into a different CPU/GPU time window.
 
 Deep CUDA evidence is explicit because it is expensive:
 
@@ -230,8 +234,8 @@ fields; the original trace keeps them.
 
 The default CPU/sysfs trace is the low-overhead first diagnostic. On the same
 10-second normal/busy/overload scenario and service settings, its measured
-processed-FPS deltas versus the untraced control were **-0.04% / -2.27% /
--2.94%**, with no Perfetto loss rows. Do not correct FPS from these measurements.
+processed-FPS deltas versus the untraced control were about **-0.69% / -2.09% /
+-3.43%**, with no Perfetto loss rows. This is one screen, not a fixed overhead guarantee. Do not correct FPS from these measurements.
 Collect verifies the copies and keeps generic trace files on the device; it
 does not infer that an arbitrary launched program's media/JSONL are disposable.
 
@@ -249,9 +253,8 @@ Perfetto config and saves its exact contents. A custom deep-GPU config must keep
 new collector.
 
 These are **diagnostic measurements**, not normal capacity FPS. Launched-command
-deep GPU traces are deliberately observer-heavy. The accepted matched 10-second
-normal/busy/overload qualification measured about **-14% / -17% / -14%**
-processed FPS versus the same untraced scenario. Do not correct those numbers
+deep GPU traces are deliberately observer-heavy. Matched screens show material cost; exact runs, completed-frame counts and
+comparison limits belong in the [tracing receipt](receipts/system-tracing-20261012.json). Do not correct those numbers
 or use a deep trace as capacity evidence. NVIDIA CUPTI tracing on Tegra requires
 root/sudo, so the harness runs only the diagnostic child privileged while
 targeting the installed `jetsonnum` user manager for service policy. This is
@@ -262,12 +265,15 @@ The accepted full-detail qualification had zero Perfetto loss rows and CUPTI
 copy slices, 42,212 causal flows and logical allocation/free events. The
 producer uses a 32 MiB Perfetto shared-memory staging hint and the deep trace
 uses a 256 MiB central ring; these solve different loss points. Every closed
-trace rechecks both Perfetto and CUPTI loss counters and refuses `complete=true`
-if either reports loss.
+trace rechecks Perfetto and CUPTI loss counters and recorded producer warnings.
+`complete` describes capture closure and these checks; it does not prove that
+every requested application task, GPU process or data source was covered.
 
 Memory samples can miss physical peaks and shared pages overlap. CUDA logical
 allocation lifetimes are not RSS/PSS. GPU/API intervals can overlap and must not
-be added. A recorded flow is causal evidence; mere time overlap is not. Sleep
+be added. A recorded flow links operations; mere time overlap does not. Signed API-to-GPU
+time differences can be negative when GPU work starts before the API returns;
+these differences are not isolated queue delay. Sleep
 state and a waker do not by themselves identify a lock or driver cause. Kernel
 stacks and exact physical memory ownership remain targeted follow-ups when a
 specific question needs them.

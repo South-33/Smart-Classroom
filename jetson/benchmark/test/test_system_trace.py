@@ -15,10 +15,12 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     (tmp_path / "result.json").write_text(json.dumps({
         "trace_bounds_ns": [1_000_000_000, 1_050_000_000],
         "gpu_mode": "deep",
+        "complete": False,
+        "cupti_health": {"errors": ["CUPTI dropped records"]},
     }))
     (tmp_path / "hardware.jsonl").write_text("\n".join(json.dumps(row) for row in (
-        {"wall_ns": 10_010_000_000, "gpu_load_raw": 250, "clocks": {"gpu_clock_hz": 816000000}},
-        {"wall_ns": 10_040_000_000, "gpu_load_raw": 999},
+        {"wall_ns": 99_010_000_000, "monotonic_ns": 3_010_000_000, "gpu_load_raw": 250, "clocks": {"gpu_clock_hz": 816000000}},
+        {"wall_ns": 99_040_000_000, "monotonic_ns": 3_040_000_000, "gpu_load_raw": 999},
     )))
     (tmp_path / "kernel.jsonl").write_text(
         json.dumps({"__REALTIME_TIMESTAMP": "10010000", "PRIORITY": "3", "MESSAGE": "regops failed"}) + "\n"
@@ -53,16 +55,8 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
                 (2,9,'utid',1),
                 (3,20,'stream',7),
                 (4,20,'context_id',2),
-                (5,21,'debug.address',4096),
-                (6,21,'debug.bytes',8192),
-                (7,21,'debug.memory_kind',3),
-                (8,21,'debug.process_id',77),
-                (9,21,'debug.device_id',0),
-                (10,21,'debug.context_id',2),
-                (11,21,'debug.stream_id',7),
-                (12,21,'debug.is_async',1),
-                (13,22,'debug.address',4096),
-                (14,22,'debug.process_id',77),
+                (17,20,'upid',1),
+                (18,32,'upid',2),
                 (16,23,'upid',1);
             insert into args(id,arg_set_id,key,string_value,display_value) values
                 (15,30,'gpu_api','GPU_API_CUDA','GPU_API_CUDA');
@@ -72,9 +66,8 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
             );
             insert into slice values
                 (100,1010000000,2000000,5,'','cudaGraphLaunch',30),
-                (101,1013000000,20000000,6,null,'kernel',20),
-                (102,1012000000,0,5,'cuda_memory','cudaMemoryAlloc',21),
-                (103,1028000000,0,5,'cuda_memory','cudaMemoryFree',22);
+                (101,1011000000,20000000,6,null,'kernel',20),
+                (104,1013000000,3000000,6,null,'other-process-kernel',32);
             create table flow(id integer,slice_out integer,slice_in integer,trace_id integer,arg_set_id integer);
             insert into flow values(1,100,101,1,0);
             create table stats(name text,severity text,value integer,description text);
@@ -82,6 +75,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
             insert into stats values('traced_buf_trace_writer_packet_loss','data_loss',4,'Lost packets');
             create table clock_snapshot(ts integer,clock_name text,clock_value integer);
             insert into clock_snapshot values(1000000000,'REALTIME',10000000000);
+            insert into clock_snapshot values(1000000000,'MONOTONIC',3000000000);
         """)
 
     result = inspect(tmp_path, start=0.005, seconds=0.025)
@@ -94,11 +88,16 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert result["memory_counters"][0]["max_value"] == 8192
     assert result["gpu_work"][0]["name"] == "kernel"
     assert result["gpu_work"][0]["stream_id"] == 7
+    assert result["gpu_work"][0]["pid"] == 77
+    assert {row["pid"] for row in result["gpu_work"]} == {77, 88}
+    assert result["complete"] is False
+    assert result["capture_health"]["cupti_health"]["errors"]
     assert result["cuda_api"][0]["operation"] == "cudaGraphLaunch"
     assert result["cuda_api"][0]["pid"] == 77
     assert result["gpu_flows"][0]["source"] == "cudaGraphLaunch"
     assert result["gpu_flows"][0]["destination"] == "kernel"
     assert result["gpu_flows"][0]["flows"] == 1
+    assert result["gpu_flows"][0]["mean_start_minus_api_end_ms"] == -1.0
     assert result["gpu_memory_lifetimes"][0]["address"] == "0x1000"
     assert result["gpu_memory_lifetimes"][0]["bytes"] == 8192
     assert result["gpu_memory_lifetimes"][0]["lifetime_ms"] == 16.0
@@ -108,6 +107,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     filtered = inspect(tmp_path, start=0.005, seconds=0.025, pid=77)
     assert [row["pid"] for row in filtered["cpu_processes"]] == [77]
     assert filtered["cuda_api"][0]["pid"] == 77
+    assert [row["pid"] for row in filtered["gpu_work"]] == [77]
     with pytest.raises(ValueError, match="outside"):
         inspect(tmp_path, start=0.1)
     with pytest.raises(ValueError, match="positive"):
@@ -149,6 +149,9 @@ def test_cupti_loss_summary_is_required_and_zero(tmp_path):
         "CUPTI dropped 3 activity records",
         "CUPTI loss accounting failed 1 times",
     ]
+    log.write_text("==INJECTION== WARNING: memory activity with invalid timestamp\n"
+                   "==INJECTION== activity loss summary: dropped_records=0 query_errors=0\n")
+    assert 'invalid timestamp' in _cupti_health(log)["errors"][0]
 
 
 def test_gpu_memory_lifetimes_keep_reused_address_cycles(tmp_path):
