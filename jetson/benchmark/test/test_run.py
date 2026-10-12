@@ -1574,12 +1574,18 @@ def test_recording_workload_allows_one_visible_phase_transition_sample() -> None
 
 
 def test_recording_workload_uses_elapsed_transition_time_when_phase_start_known() -> None:
-    def sample(at_seconds: float, mode: str, effective_fps: float) -> dict:
+    def sample(
+        at_seconds: float,
+        mode: str,
+        effective_fps: float,
+        session_age_seconds: float | None = None,
+    ) -> dict:
         return {
             "wall_ns": int(at_seconds * 1e9),
             "recorder": {
                 "mode": mode,
                 "effective_fps": effective_fps,
+                "session_age_seconds": session_age_seconds,
                 "settings": {"background_fps": 2.0, "event_fps": 15.0},
             },
         }
@@ -1588,18 +1594,21 @@ def test_recording_workload_uses_elapsed_transition_time_when_phase_start_known(
         [
             sample(10.2, "background", 2.0),
             sample(11.2, "background", 2.0),
-            sample(12.3, "event", 15.0),
-            sample(13.3, "event", 15.0),
+            sample(12.3, "event", 15.0, 0.95),
+            sample(13.3, "event", 15.0, 1.95),
         ],
         "event",
         phase_start_ns=int(10.0e9),
     )
     assert coverage["covered"]
     assert coverage["transition_samples"] == 2
-    assert coverage["transition_seconds"] == pytest.approx(2.3)
+    assert coverage["transition_seconds"] == pytest.approx(1.35)
 
     too_slow = recording_mode_coverage(
-        [sample(10.2, "background", 2.0), sample(12.6, "event", 15.0)],
+        [
+            sample(10.2, "background", 2.0),
+            sample(13.0, "event", 15.0, 0.5),
+        ],
         "event",
         phase_start_ns=int(10.0e9),
     )

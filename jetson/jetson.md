@@ -489,6 +489,11 @@ replacement. Those losses remain capacity results, not hidden exclusions, and
 matched saturation runs can still be compared when `workload_complete` is true.
 `loaded_30fps_met` measures capacity; `compute_target_met` requires strict
 coverage and the loaded rate target.
+Recorder workload coverage uses the recorder session age to recover the actual
+mode-transition time when available. This avoids turning the benchmark's roughly
+one-second status-sampling phase into a false event-recording delay; the measured
+transition time remains in each phase summary and must stay within its bounded
+grace.
 Those qualification fields are benchmark results, not shell status: a completed
 short diagnostic exits successfully even when coverage is false; operational,
 recovery and report failures still fail the command. Neither proves correct

@@ -188,14 +188,15 @@ def recording_mode_coverage(
     expected_mode: str,
     *,
     phase_start_ns: int | None = None,
-    transition_grace_seconds: float = 2.5,
+    transition_grace_seconds: float = 2.0,
 ) -> dict[str, object]:
-    """Require the declared recorder workload after a short timed transition.
+    """Require the declared recorder workload after a bounded real transition.
 
     Recorder mode follows engine state asynchronously and the normal status
-    sampler is only ~1 Hz. Coverage therefore uses elapsed wall time when the
-    phase boundary is known instead of making pass/fail depend on how many
-    sampler ticks happened to land before the recorder rotated sessions.
+    sampler is only ~1 Hz. The recorder publishes session age, so use that to
+    recover when the matching recording session actually started rather than
+    making pass/fail depend on which sampler tick first observed it. Fall back
+    to observation time for old runs that predate session-age evidence.
     """
     if expected_mode not in {"background", "event"} or not samples:
         return {
@@ -223,9 +224,19 @@ def recording_mode_coverage(
     transition_seconds = None
     transition_ok = first_match is not None and first_match <= 1
     if first_match is not None and isinstance(phase_start_ns, int):
-        first_match_at = samples[first_match].get("wall_ns")
+        matched = samples[first_match]
+        first_match_at = matched.get("wall_ns")
         if isinstance(first_match_at, int):
-            transition_seconds = max(0.0, (first_match_at - phase_start_ns) / 1e9)
+            mode_started_at = first_match_at
+            session_age = (matched.get("recorder") or {}).get("session_age_seconds")
+            if (
+                isinstance(session_age, (int, float))
+                and not isinstance(session_age, bool)
+                and np.isfinite(session_age)
+                and session_age >= 0
+            ):
+                mode_started_at -= int(float(session_age) * 1e9)
+            transition_seconds = max(0.0, (mode_started_at - phase_start_ns) / 1e9)
             transition_ok = transition_seconds <= max(0.0, transition_grace_seconds)
     covered = (
         first_match is not None
