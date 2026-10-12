@@ -111,3 +111,57 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
         "reference": reference["measurement_method"],
         "candidate": candidate["measurement_method"],
     }
+
+
+def test_compare_reports_service_cgroup_resource_deltas(monkeypatch) -> None:
+    common = {
+        "scenario_sha256": "same",
+        "coverage_complete": True,
+        "workload_complete": True,
+        "provenance": {
+            "complete": True,
+            "source": {"digest_sha256": "source"},
+            "artifacts": {"digest_sha256": "artifacts"},
+        },
+        "scope": "full-device synthetic scene",
+        "semantic_replacements": [],
+        "omitted": [],
+        "added_costs": [],
+        "settings": {},
+        "recording_policy": {},
+        "service_settings": {},
+        "software": {},
+        "phases": {
+            "busy": {
+                "throughput": {
+                    "A": {"basis": "completed_counter_delta", "fps": 25.0},
+                    "B": {"basis": "completed_counter_delta", "fps": 25.0},
+                },
+                "gpu_clock_steps_hz": [816000000],
+                "service_cgroup_resources": [],
+            }
+        },
+    }
+    reference = {**common, "run": "reference"}
+    candidate = {**common, "run": "candidate"}
+    reference["phases"] = {"busy": {**common["phases"]["busy"], "service_cgroup_resources": [
+        {"service": "remote", "cpu_percent_one_core": {"mean": 34.0}, "memory_mib": {"mean": 100.0}},
+        {"service": "terminal", "cpu_percent_one_core": {"mean": 15.0}, "memory_mib": {"mean": 70.0}},
+    ]}}
+    candidate["phases"] = {"busy": {**common["phases"]["busy"], "service_cgroup_resources": [
+        {"service": "remote", "cpu_percent_one_core": {"mean": 30.5}, "memory_mib": {"mean": 98.0}},
+        {"service": "terminal", "cpu_percent_one_core": {"mean": 14.0}, "memory_mib": {"mean": 70.5}},
+    ]}}
+    monkeypatch.setattr(
+        report,
+        "summarize",
+        lambda root: (reference if root.name == "reference" else candidate, [], []),
+    )
+
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+
+    assert comparison["comparable"]
+    assert comparison["candidate_minus_reference"]["busy"]["service_cgroups"] == {
+        "remote": {"cpu_percent_one_core": -3.5, "memory_mib": -2.0},
+        "terminal": {"cpu_percent_one_core": -1.0, "memory_mib": 0.5},
+    }

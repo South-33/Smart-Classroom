@@ -1122,6 +1122,24 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
                 a = left["phases"][name].get(field, {}).get(slot)
                 b = right["phases"][name].get(field, {}).get(slot)
                 differences[name][field][slot] = None if a is None or b is None else b-a
+        first_services = {
+            row["service"]: row
+            for row in left["phases"][name].get("service_cgroup_resources", [])
+            if isinstance(row, dict) and isinstance(row.get("service"), str)
+        }
+        second_services = {
+            row["service"]: row
+            for row in right["phases"][name].get("service_cgroup_resources", [])
+            if isinstance(row, dict) and isinstance(row.get("service"), str)
+        }
+        differences[name]["service_cgroups"] = {}
+        for service in sorted(first_services.keys() | second_services.keys()):
+            service_delta = {}
+            for metric in ("cpu_percent_one_core", "memory_mib"):
+                a = first_services.get(service, {}).get(metric, {}).get("mean")
+                b = second_services.get(service, {}).get(metric, {}).get("mean")
+                service_delta[metric] = None if a is None or b is None else b-a
+            differences[name]["service_cgroups"][service] = service_delta
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
             "capacity_note":"Observed frame loss is retained as a saturation result and does not by itself invalidate a matched comparison"
                 if left.get("capacity_limits") or right.get("capacity_limits") else None,
