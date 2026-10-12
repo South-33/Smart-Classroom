@@ -23,16 +23,34 @@ foreach ($target in @($ownerRoot, $destination, $staging)) {
         throw "Collection cannot use a linked output directory: $target"
     }
 }
-if (Test-Path -LiteralPath $destination) {
-    $copied = $destination  # A prior copy may have finished before release was interrupted.
+$destinationExists = Test-Path -LiteralPath $destination
+$needsTransfer = -not $destinationExists
+if ($destinationExists) {
+    # A run directory can already exist locally because reports are copied or
+    # generated before the large evidence payload is collected. Treat that as
+    # a resumable partial copy, not proof that every device artifact is here.
+    foreach ($entry in $snapshot.files.PSObject.Properties) {
+        if ($snapshot.released -and $entry.Name -in @("summary.json", "report.html")) { continue }
+        $localFile = [IO.Path]::GetFullPath((Join-Path $destination $entry.Name))
+        if (-not $localFile.StartsWith($destination + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Collection file is outside its run" }
+        if (-not (Test-Path -LiteralPath $localFile -PathType Leaf)) {
+            $needsTransfer = $true
+            break
+        }
+    }
 }
-else {
-    if ($snapshot.released) { throw "Device evidence was already collected. Use the laptop that holds the verified run: $runName" }
+
+if ($needsTransfer) {
+    if ($snapshot.released) { throw "Device evidence was already collected, but this laptop copy is incomplete: $runName" }
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     $remote = "$($JetsonDefaults.RemotePath)/jetson/benchmark/output/$runName"
     & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"
     if ($LASTEXITCODE -ne 0) { throw "Collection transfer failed; run the same command to resume. Device evidence is retained." }
     $copied = Join-Path $staging $runName
+}
+else {
+    $copied = $destination
 }
 foreach ($entry in $snapshot.files.PSObject.Properties) {
     # After release, these two reports can be rebuilt from the verified source
@@ -43,9 +61,28 @@ foreach ($entry in $snapshot.files.PSObject.Properties) {
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) { throw "Collection hash mismatch: $($entry.Name). Device evidence is retained." }
 }
 if ($copied -ne $destination) {
-    # Both absolute paths were checked against the owner before this directory move.
-    [IO.Directory]::Move($copied, $destination) # Fails if another destination appeared.
-    [IO.Directory]::Delete($staging) # Remove only the empty transfer directory.
+    if (-not $destinationExists) {
+        # Both absolute paths were checked against the owner before this directory move.
+        [IO.Directory]::Move($copied, $destination) # Fails if another destination appeared.
+        [IO.Directory]::Delete($staging) # Remove only the empty transfer directory.
+    }
+    else {
+        # Merge only files proven by the device snapshot. Existing local files
+        # must already match exactly; never overwrite divergent evidence.
+        foreach ($entry in $snapshot.files.PSObject.Properties) {
+            $sourceFile = [IO.Path]::GetFullPath((Join-Path $copied $entry.Name))
+            $targetFile = [IO.Path]::GetFullPath((Join-Path $destination $entry.Name))
+            if (Test-Path -LiteralPath $targetFile -PathType Leaf) {
+                if ((Get-FileHash -LiteralPath $targetFile -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) {
+                    throw "Existing laptop evidence differs from the verified device file: $($entry.Name). Device evidence is retained."
+                }
+                continue
+            }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $targetFile) | Out-Null
+            Copy-Item -LiteralPath $sourceFile -Destination $targetFile
+        }
+        Remove-Item -LiteralPath $staging -Recurse -Force
+    }
 }
 if ($snapshot.released) { Write-Host "Run already collected; laptop source evidence verified again: $destination"; return }
 $released = Invoke-Collector "release" $snapshot.sha256
