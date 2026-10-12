@@ -1,0 +1,109 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Test whether replacing Starlette's synchronous preview StreamingResponse iterator with an async wakeup from the existing encode-once preview thread removes enough per-viewer scheduling work to justify new runtime coordination.",
+  "contract": {
+    "preview_size": "640x360 unchanged",
+    "preview_fps": "30 unchanged",
+    "jpeg_quality": "72 unchanged",
+    "jpeg_bytes": "existing encoded JPEG reused unchanged",
+    "wire_protocol": "SCJF v2 header followed by the same JPEG bytes",
+    "viewer_count": "three viewers per camera in the matched short screen",
+    "camera_and_model_semantics": "unchanged"
+  },
+  "candidate_history": [
+    {
+      "design": "per-viewer async listener",
+      "result": "REJECTED",
+      "reason": "Two early short screens reduced remote service CPU by about 3.3 to 4.1 percentage points of one core, but the stricter instrumented comparison showed a smaller gain and a full-device run did not improve appliance throughput. The listener registry and one cross-thread wakeup per viewer were unnecessary complexity."
+    },
+    {
+      "design": "one versioned async signal per preview slot",
+      "result": "REJECTED",
+      "reason": "This removed per-viewer listener ownership and reduced producer notifications to one per slot per frame, but the matched short screen still produced only a small service-local saving with no end-to-end throughput improvement."
+    }
+  ],
+  "matched_shared_signal_screen": {
+    "scenario": "/tmp/smartcampus-remote-viewers-scenario.json",
+    "control": "jetson/benchmark/output/remote-viewers-shared-control-20261013",
+    "candidate": "jetson/benchmark/output/remote-viewers-shared-candidate-20261013",
+    "comparable": true,
+    "changed_runtime_source": [
+      "ui/dashboard/server/server.py"
+    ],
+    "server_sha256": {
+      "control": "424dee954c58d4ae2f6e12e612b4ba82017f33329a8bed04d8ca40930a73be60",
+      "candidate": "8d76e2d7aad06555b61dcda0ee318e8d8bc4f15d9a36b5962d073d1ad459563a"
+    },
+    "workload_complete": {
+      "control": true,
+      "candidate": true
+    },
+    "services_restored": {
+      "control": true,
+      "candidate": true
+    },
+    "observed_capacity_limit_both": "camera B replaced 1 scheduler frame",
+    "processed_fps_per_camera": {
+      "control": 29.953806845355984,
+      "candidate": 29.88573824670836,
+      "candidate_minus_control": -0.06806859864762416
+    },
+    "whole_appliance_cpu_percent": {
+      "control": 38.45775422733381,
+      "candidate": 38.07054389543241,
+      "candidate_minus_control": -0.3872103319014002
+    },
+    "remote_service_cpu_percent_one_core": {
+      "control": 32.753846153846155,
+      "candidate": 30.620769230769234,
+      "candidate_minus_control": -2.1330769230769207
+    },
+    "remote_service_memory_mib": {
+      "control": 55.407692307692315,
+      "candidate": 50.23846153846154,
+      "candidate_minus_control": -5.169230769230772
+    },
+    "camera_read_and_jpeg_work_cpu_percent_one_core": {
+      "control": 18.771353333333334,
+      "candidate": 19.648186666666668,
+      "candidate_minus_control": 0.8768333333333338
+    },
+    "viewer_delivery": {
+      "control_fps_range": [29.933333333333334, 30.0],
+      "candidate_fps_all": 29.933333333333334,
+      "control_p95_gap_ms_range": [39.501, 42.895],
+      "candidate_p95_gap_ms_range": [41.035, 43.314]
+    },
+    "interpretation": [
+      "The service-local CPU saving is real enough to measure, but the actual shared camera-read/JPEG worker did not get cheaper; the saving is delivery/thread-pool overhead only.",
+      "Whole-appliance CPU moved by less than half a percentage point and processed camera throughput did not improve.",
+      "Viewer delivery rate stayed faithful, but p95 gaps did not improve.",
+      "The simpler shared-slot signal therefore still does not earn the added async coordination and shutdown/event-loop surface."
+    ]
+  },
+  "full_device_screen": {
+    "candidate": "jetson/benchmark/output/remote-async-full-candidate-20261013",
+    "reference_context": "jetson/benchmark/output/selected-minimal-baseline-20261013",
+    "qualification_limits": "The full comparison is supporting evidence only because benchmark source and recorded service settings changed between the runs. Do not attribute the throughput delta solely to the async stream change.",
+    "candidate_workload_complete": true,
+    "candidate_services_restored": true,
+    "candidate_oc3": "171 -> 171",
+    "busy": {
+      "reference_fps_per_camera": 28.67,
+      "candidate_fps_per_camera": 28.37,
+      "remote_cpu_percent_one_core_delta": -2.32,
+      "capture_missing_delta_total": 4,
+      "scheduler_replacement_delta_total": 15
+    },
+    "overload": {
+      "reference_fps_per_camera": 22.24,
+      "candidate_fps_per_camera": 21.84,
+      "remote_cpu_percent_one_core_delta": -2.17,
+      "capture_missing_delta_total": 33,
+      "scheduler_replacement_delta_total": -20
+    },
+    "interpretation": "The full run corroborates a small remote-service CPU reduction but does not establish any appliance throughput or loss-accounting improvement."
+  },
+  "decision": "REJECT. Keep the existing synchronous one-chunk stream. It already reuses one JPEG encode across viewers. The async variants reduce only a small amount of delivery overhead and do not improve whole-appliance capacity enough to justify new event-loop/thread coordination. Keep the new remote CPU attribution harness because it made this decision measurable.",
+  "production_runtime_changed": false
+}
