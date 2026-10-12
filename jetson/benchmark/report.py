@@ -133,6 +133,73 @@ def service_cgroup_summary(rows: list[dict]) -> list[dict]:
     )
 
 
+def remote_transport_summary(events: list[dict]) -> dict[str, object]:
+    """Summarize benchmark-only remote worker CPU attribution samples."""
+
+    slots: dict[str, dict[str, dict]] = {}
+    combined_camera_cpu = []
+    for slot in ("A", "B", "TERMINAL"):
+        encode_cpu = []
+        work_cpu = []
+        output_fps = []
+        estimated_cpu = []
+        for event in events:
+            remote = event.get("remote_transport") or {}
+            metrics = remote.get("metrics") or {}
+            rates = remote.get("output_fps") or {}
+            encode = (metrics.get(f"encode_{slot}_cpu_ms") or {}).get("current_2s")
+            work = (metrics.get(f"work_{slot}_cpu_ms") or {}).get("current_2s")
+            fps = (rates.get(slot) or {}).get("current_2s")
+            if isinstance(encode, (int, float)) and not isinstance(encode, bool):
+                encode_cpu.append(float(encode))
+            if isinstance(work, (int, float)) and not isinstance(work, bool):
+                work_cpu.append(float(work))
+            if isinstance(fps, (int, float)) and not isinstance(fps, bool):
+                output_fps.append(float(fps))
+            if (
+                isinstance(work, (int, float)) and not isinstance(work, bool)
+                and isinstance(fps, (int, float)) and not isinstance(fps, bool)
+            ):
+                # ms/frame * frames/s is ms CPU/s; divide by 10 for percent
+                # of one continuously busy CPU core.
+                estimated_cpu.append(float(work) * float(fps) / 10.0)
+        slots[slot] = {
+            "encode_thread_cpu_ms_per_frame": stats(encode_cpu),
+            "work_thread_cpu_ms_per_frame": stats(work_cpu),
+            "output_fps": stats(output_fps),
+            "estimated_work_cpu_percent_one_core": stats(estimated_cpu),
+        }
+
+    for event in events:
+        remote = event.get("remote_transport") or {}
+        metrics = remote.get("metrics") or {}
+        rates = remote.get("output_fps") or {}
+        total = 0.0
+        valid = True
+        for slot in ("A", "B"):
+            work = (metrics.get(f"work_{slot}_cpu_ms") or {}).get("current_2s")
+            fps = (rates.get(slot) or {}).get("current_2s")
+            if not (
+                isinstance(work, (int, float)) and not isinstance(work, bool)
+                and isinstance(fps, (int, float)) and not isinstance(fps, bool)
+            ):
+                valid = False
+                break
+            total += float(work) * float(fps) / 10.0
+        if valid:
+            combined_camera_cpu.append(total)
+    return {
+        "samples": len(events),
+        "slots": slots,
+        "camera_work_cpu_percent_one_core": stats(combined_camera_cpu),
+        "limits": (
+            "Benchmark-only thread CPU timing covers preview IPC read, JPEG encode and "
+            "encoder-thread bookkeeping. Service cgroup CPU also includes HTTP/ASGI delivery, "
+            "status handling and other remote-process work."
+        ),
+    }
+
+
 def rows(path: Path):
     if path.is_file():
         handle = path.open(encoding="utf-8")
@@ -359,7 +426,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         fully_traced = set(measurement_method.get("fully_traced_stages") or ())
         sampled_trace = measurement_method.get("stage_trace") == "sampled"
         for stage, stage_events in stages[name].items():
-            if stage in ("preview_delivery", "client_failure"):
+            if stage in ("preview_delivery", "client_failure", "remote_transport_sample"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
             sampled = any(event.get("intervals_sampled", sampled_trace and stage not in fully_traced
                                     and stage != "enrollment_request") for event in stage_events)
@@ -763,6 +830,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 clock_samples
             ),
             "service_cgroup_resources":service_cgroup_summary(clock_samples),
+            "remote_transport":remote_transport_summary(
+                stages[name].get("remote_transport_sample", [])
+            ),
             # Reuse the engine's existing rolling metric. This makes recording
             # color materialization + resize visible without adding another
             # benchmark hook or sampler on the Jetson.

@@ -88,6 +88,7 @@ class RemotePreviewEncoder:
         self.slot_ids = tuple(str(slot).upper() for slot in slot_ids)
         self.fps = max(1.0, min(30.0, float(fps)))
         self.jpeg_quality = max(35, min(90, int(jpeg_quality)))
+        self._cpu_timing = os.environ.get("SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING") == "1"
         self.readers = {
             slot_id: PreviewStreamReader(slot_id, ipc_dir=self.ipc_dir)
             for slot_id in self.slot_ids
@@ -105,7 +106,12 @@ class RemotePreviewEncoder:
             tuple(
                 name
                 for slot_id in (*self.slot_ids, "TERMINAL")
-                for name in (f"encode_{slot_id}_ms", f"jpeg_{slot_id}_kib")
+                for name in (
+                    f"encode_{slot_id}_ms",
+                    f"encode_{slot_id}_cpu_ms",
+                    f"work_{slot_id}_cpu_ms",
+                    f"jpeg_{slot_id}_kib",
+                )
             )
         )
         self._output_rates = {
@@ -230,6 +236,7 @@ class RemotePreviewEncoder:
             for slot_id, reader in self.readers.items():
                 if now < next_encode[slot_id]:
                     continue
+                work_cpu_started = time.thread_time() if self._cpu_timing else None
                 previous_sequence = self._last_sequences[slot_id]
                 previous_published_ns = self._last_published_ns[slot_id]
                 frame = reader.read(
@@ -244,12 +251,18 @@ class RemotePreviewEncoder:
                 self._last_sequences[slot_id] = frame.sequence
                 self._last_published_ns[slot_id] = frame.published_at_ns
                 encode_started = time.perf_counter()
+                encode_cpu_started = time.thread_time() if self._cpu_timing else None
                 ok, encoded = cv2.imencode(".jpg", frame.frame, encode_params)
                 encode_ms = (time.perf_counter() - encode_started) * 1000.0
                 if not ok:
                     continue
                 encoded_any = True
                 self._metrics.add(f"encode_{slot_id}_ms", encode_ms)
+                if encode_cpu_started is not None:
+                    self._metrics.add(
+                        f"encode_{slot_id}_cpu_ms",
+                        (time.thread_time() - encode_cpu_started) * 1000.0,
+                    )
                 self._metrics.add(f"jpeg_{slot_id}_kib", encoded.nbytes / 1024.0)
                 self._output_rates[slot_id].mark()
                 next_encode[slot_id] = max(
@@ -270,6 +283,11 @@ class RemotePreviewEncoder:
                 with self._condition:
                     self._latest[slot_id] = item
                     self._condition.notify_all()
+                if work_cpu_started is not None:
+                    self._metrics.add(
+                        f"work_{slot_id}_cpu_ms",
+                        (time.thread_time() - work_cpu_started) * 1000.0,
+                    )
 
             # Even when one slot encoded, the other camera may publish a few
             # milliseconds later. A short bounded poll avoids phase aliasing
@@ -286,6 +304,7 @@ class RemotePreviewEncoder:
             if self._stop.is_set():
                 return
             started = time.monotonic()
+            work_cpu_started = time.thread_time() if self._cpu_timing else None
             captured_at_ns = time.monotonic_ns()
             try:
                 # Capture the actual X11 display, including its native dimensions.
@@ -295,6 +314,7 @@ class RemotePreviewEncoder:
                     (LCD_MAX_WIDTH, round(LCD_MAX_WIDTH * frame.height / frame.width)),
                     Image.Resampling.BILINEAR,
                 )
+                encode_cpu_started = time.thread_time() if self._cpu_timing else None
                 with BytesIO() as buffer:
                     frame.save(buffer, format="JPEG", quality=LCD_JPEG_QUALITY)
                     jpeg = buffer.getvalue()
@@ -310,6 +330,16 @@ class RemotePreviewEncoder:
 
             elapsed = time.monotonic() - started
             self._metrics.add("encode_TERMINAL_ms", elapsed * 1000.0)
+            if encode_cpu_started is not None:
+                self._metrics.add(
+                    "encode_TERMINAL_cpu_ms",
+                    (time.thread_time() - encode_cpu_started) * 1000.0,
+                )
+            if work_cpu_started is not None:
+                self._metrics.add(
+                    "work_TERMINAL_cpu_ms",
+                    (time.thread_time() - work_cpu_started) * 1000.0,
+                )
             self._metrics.add("jpeg_TERMINAL_kib", len(jpeg) / 1024.0)
             self._output_rates["TERMINAL"].mark()
             with self._condition:

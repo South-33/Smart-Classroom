@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 import jetson.benchmark.report as report
 
 
@@ -165,3 +167,26 @@ def test_compare_reports_service_cgroup_resource_deltas(monkeypatch) -> None:
         "remote": {"cpu_percent_one_core": -3.5, "memory_mib": -2.0},
         "terminal": {"cpu_percent_one_core": -1.0, "memory_mib": 0.5},
     }
+
+
+def test_remote_transport_summary_estimates_encoder_thread_cpu() -> None:
+    event = {
+        "remote_transport": {
+            "metrics": {
+                "encode_A_cpu_ms": {"current_2s": 1.5},
+                "work_A_cpu_ms": {"current_2s": 1.8},
+                "encode_B_cpu_ms": {"current_2s": 1.6},
+                "work_B_cpu_ms": {"current_2s": 1.9},
+            },
+            "output_fps": {
+                "A": {"current_2s": 30.0},
+                "B": {"current_2s": 30.0},
+            },
+        }
+    }
+
+    summary = report.remote_transport_summary([event])
+
+    assert summary["slots"]["A"]["encode_thread_cpu_ms_per_frame"]["mean"] == 1.5
+    assert summary["slots"]["A"]["estimated_work_cpu_percent_one_core"]["mean"] == 5.4
+    assert summary["camera_work_cpu_percent_one_core"]["mean"] == pytest.approx(11.1)

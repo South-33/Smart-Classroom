@@ -1361,8 +1361,21 @@ def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threadin
             for route in ("status", "attendance"):
                 try:
                     with urlopen(f"http://127.0.0.1:{port}/api/v1/{route}",timeout=1) as response:
-                        response.read()
+                        payload_bytes = response.read()
                     trace.add(f"http_{route}")
+                    if route == "status":
+                        payload = json.loads(payload_bytes)
+                        remote_transport = payload.get("remote_transport")
+                        if isinstance(remote_transport, dict):
+                            marker = stage_marker()
+                            trace.put({
+                                "stage":"remote_transport_sample",
+                                "phase":scene.phase()["name"],
+                                "start":marker,
+                                "end":marker,
+                                "count":1,
+                                "remote_transport":remote_transport,
+                            })
                 except OSError as exc:
                     trace.add(f"http_{route}_failures")
                     failed = stage_marker()
@@ -1395,6 +1408,10 @@ def run(
             raise ValueError("The benchmark requires 30-FPS capture on both cameras")
     root.mkdir(parents=True,exist_ok=False)
     settings = service_settings()
+    # Attribute remote-preview CPU without changing the production service.
+    # The benchmark already polls remote status once per second; timing only
+    # adds two cheap thread CPU reads around existing camera/LCD work.
+    settings["remote"]["environment"]["SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING"] = "1"
     if recorder_io_timing:
         settings["recorder"]["environment"]["SMARTCAMPUS_BENCHMARK_RECORDER_IO_TIMING"] = "1"
     overrides = dict(performance_overrides or {})
