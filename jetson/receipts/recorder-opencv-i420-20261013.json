@@ -1,0 +1,47 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Test whether converting 960x540 recorder frames from BGR to I420 in the recorder process can reduce FFmpeg color-conversion work and raw-pipe traffic while preserving the selected MPEG-4 Q3 recording output.",
+  "device": "Jetson Orin Nano Super",
+  "source": "pipeline/production/recording/data/20261005_164720_450c2743/camera_a.mp4",
+  "method": {
+    "frames": 120,
+    "size": [960, 540],
+    "fps": 15,
+    "trials": 5,
+    "order": "alternating BGR24 and OpenCV-I420 paths",
+    "production_reference": "BGR24 rawvideo stdin -> FFmpeg MPEG-4 threads=1 q:v=3 yuv420p GOP=15 fragmented MP4",
+    "candidate": "cv2.COLOR_BGR2YUV_I420 into a reused buffer -> yuv420p rawvideo stdin -> the same FFmpeg MPEG-4 settings",
+    "cpu_metric": "parent process CPU plus FFmpeg child CPU",
+    "quality_check": "decode all output frames and compare decoded BGR frames between paths",
+    "services": "engine, recorder, remote and terminal stopped for the isolated screen and restored afterward"
+  },
+  "production_bgr24": {
+    "median_combined_cpu_ms_per_frame": 19.384753266666674,
+    "median_parent_cpu_ms_per_frame": 0.9049992000000007,
+    "median_ffmpeg_cpu_ms_per_frame": 18.473808333333327,
+    "median_wall_ms_per_frame": 16.58535387493127,
+    "output_bytes": 929796
+  },
+  "opencv_i420_candidate": {
+    "median_combined_cpu_ms_per_frame": 19.295178733333337,
+    "median_parent_cpu_ms_per_frame": 2.6928704000000008,
+    "median_ffmpeg_cpu_ms_per_frame": 16.602308333333333,
+    "median_wall_ms_per_frame": 14.322988675363982,
+    "output_bytes": 927883
+  },
+  "net": {
+    "median_combined_cpu_saving_ms_per_frame": 0.08957453333333731,
+    "estimated_two_camera_15fps_core_percent_saving": 0.26872360000001194,
+    "interpretation": "The candidate moves color conversion CPU out of FFmpeg into the recorder process. The lower pipe-write wall time is therefore not a comparable system CPU saving; total measured CPU changes by only about 0.09 ms/frame."
+  },
+  "decoded_parity": {
+    "frame_count_reference": 120,
+    "frame_count_candidate": 120,
+    "exact": false,
+    "max_abs_bgr_difference": 38,
+    "mean_psnr_db_between_decoded_paths": 42.03633650756965
+  },
+  "decision": "REJECT. Recorder-side OpenCV I420 conversion changes decoded recording pixels and saves only about 0.27% of one CPU core across two 15-FPS cameras. Keep the simpler BGR24 FFmpeg input path.",
+  "production_runtime_changed": false,
+  "restoration": "All production services were restarted by the probe cleanup. The first immediate health read occurred during engine warmup; a later read returned A/B 30 FPS with fresh telemetry and health PASS."
+}
