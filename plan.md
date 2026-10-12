@@ -53,7 +53,7 @@ Do not raise electrical limits.
    kernels, copies, runtime/driver APIs, streams/contexts, causal flows and
    allocation/free events. Tegra CUPTI requires a privileged diagnostic child;
    the harness keeps the installed user-service policy and marks that scope.
-   Deep GPU tracing is observer-heavy: the matched short normal/busy/overload
+   Deep GPU tracing is observer-heavy: the accepted matched short normal/busy/overload
    run measured about -14% / -17% / -14% processed FPS versus untraced control.
    It is diagnostic evidence, never corrected or capacity FPS.
    Remaining useful zooms are targeted kernel/native stacks,

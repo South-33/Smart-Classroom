@@ -207,7 +207,7 @@ just to install a profiler. Captures save tool versions and the exact native con
 Deep CUDA evidence is explicit because it is expensive:
 
 ```powershell
-.\dev.ps1 jetson benchmark trace record --gpu --output jetson/benchmark/output/system-gpu-check -- .venv/bin/python -m jetson.benchmark run --phase-seconds 1 --warmup-seconds 1 --output jetson/benchmark/output/system-gpu-check/workload
+.\dev.ps1 jetson benchmark trace record --gpu --output jetson/benchmark/output/system-gpu-check -- .venv/bin/python -m jetson.benchmark run --phase-seconds 1 --warmup-seconds 1 --allow-oc3-fallback --output jetson/benchmark/output/system-gpu-check/workload
 ```
 
 The `--gpu` path needs a launched command and ends when that command exits;
@@ -249,7 +249,7 @@ Perfetto config and saves its exact contents. A custom deep-GPU config must keep
 new collector.
 
 These are **diagnostic measurements**, not normal capacity FPS. Launched-command
-deep GPU traces are deliberately observer-heavy. The matched 10-second
+deep GPU traces are deliberately observer-heavy. The accepted matched 10-second
 normal/busy/overload qualification measured about **-14% / -17% / -14%**
 processed FPS versus the same untraced scenario. Do not correct those numbers
 or use a deep trace as capacity evidence. NVIDIA CUPTI tracing on Tegra requires

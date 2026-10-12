@@ -134,6 +134,22 @@
       "service_settings_equal": true,
       "interpretation": "observer-heavy deep diagnostic; never correct or use as capacity FPS"
     },
+    "integrated_harness_smoke": {
+      "run": "system-gpu-integrated-smoke3-20261012",
+      "complete": true,
+      "application_exit": 0,
+      "perfetto_loss_rows": 0,
+      "cupti_dropped_records": 0,
+      "cupti_loss_query_errors": 0,
+      "services_restored": true,
+      "qualified_binary_sha256": "62b757ad50618ace5993fdc7b915f0c8678a56914f36156a53ca42bdc8c7496b",
+      "scope": "one-second production benchmark smoke with the existing OC3 fallback option; workload coverage is intentionally incomplete and is not capacity evidence"
+    },
+    "reproducibility": {
+      "build_root": "/tmp/smartcampus-perfetto-cuda-build",
+      "rebuilt_binary_sha256": "62b757ad50618ace5993fdc7b915f0c8678a56914f36156a53ca42bdc8c7496b",
+      "matches_qualified_binary": true
+    },
     "transport": {
       "tracebox_system_sockets": true,
       "producer_shared_memory_hint_mib": 32,
@@ -157,7 +173,7 @@
       "Deep trace overhead is material; default live tracing does not load CUPTI.",
       "Kernel/native stacks and storage/network I/O remain targeted follow-ups."
     ],
-    "subscriber": "INJECTION_LOW_OVERHEAD selects launch/copy/sync/allocation driver callbacks plus device-reset lifecycle instead of full API domains."
+    "subscriber": "INJECTION_LOW_OVERHEAD selects launch/graph/copy/memset/sync/allocation callbacks in the CUDA runtime and driver domains instead of subscribing to both full API domains."
   },
   "integrated_cli_smoke": {
     "run": "system-gpu-integrated-smoke3-20261012",
@@ -209,7 +225,7 @@
     "Every closed deep trace checks both Perfetto data-loss stats and CUPTI dropped-record accounting before complete=true.",
     "Physical process/system memory samples and logical CUDA allocation lifetimes are separate measurements.",
     "CPU/API/GPU intervals can overlap; recorded flows, not temporal overlap, are causal evidence.",
-    "Full capacity review OC3 counter was 163; later tracing sampled 165. Do not claim profiling had zero OC events."
+    "Full capacity review OC3 counter was 163; later tracing sampled 165. The first integrated deep-GPU benchmark smoke advanced OC3 165 -> 166, triggered the existing GPU fallback and failed fast as designed. A follow-up diagnostic with the existing allow-OC3-fallback option completed and restored services. Do not claim profiling had zero OC events."
   ],
   "next": [
     "Use the accepted harness against a concrete current bottleneck.",

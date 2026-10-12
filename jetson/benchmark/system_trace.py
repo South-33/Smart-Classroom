@@ -247,7 +247,7 @@ def capture(
         ),
         "memory": "Perfetto 1 Hz process/system counters; deep GPU mode adds logical CUDA allocation/free activity",
         "limits": (
-            "Deep GPU tracing is diagnostic and changes throughput; a matched Jetson qualification measured "
+            "Deep GPU tracing is diagnostic and changes throughput; the accepted matched Jetson qualification measured "
             "about -14% normal, -17% busy and -14% overload FPS. Do not correct FPS or use it as capacity."
             if gpu else
             "Diagnostic overhead is included. Shared pages overlap and sampled memory can miss peaks. No corrected FPS."
