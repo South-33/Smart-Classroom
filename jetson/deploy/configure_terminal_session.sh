@@ -36,9 +36,22 @@ fi
 sudo -n install -m 0755 /dev/stdin "$session_launcher" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+cleanup() {
+  systemctl --user stop smartcampus-terminal.service >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
+
 systemctl --user reset-failed smartcampus-terminal.service >/dev/null 2>&1 || true
 systemctl --user restart smartcampus-terminal.service
-exec /usr/bin/sleep infinity
+
+# GDM needs a long-lived session leader. Keep it independent of terminal
+# restarts, but stop the service if this graphical session is intentionally
+# torn down or changed through recovery.
+while true; do
+  /usr/bin/sleep 30 &
+  wait $! || true
+done
 EOF
 
 sudo -n install -m 0644 /dev/stdin "$session_desktop" <<EOF

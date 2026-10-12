@@ -123,6 +123,11 @@ For a blank physical display with healthy services, check `xset q` in the termin
 X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session
 and idle behavior; the fullscreen terminal disables X11 blanking on startup.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
+If the custom session itself must be recovered over SSH, set both AccountsService
+`Session` and `XSession` back to `ubuntu`, then restart `gdm3`. Both properties are
+required on this image; changing only `XSession` did not change the GDM login in
+qualification. Re-running `configure_terminal_session.sh --activate` selects and
+checks the SmartCampus session again.
 
 For dashboard freezes with advancing engine frames, inspect NetworkManager's
 supplicant transitions. The installed Realtek driver repeatedly roamed to another
@@ -402,6 +407,15 @@ Keep the qualified 816 MHz GPU profile and bounded automatic fallback/recovery;
 do not raise or disable electrical limits. The matched run names, OC3 counters,
 power/thermal peaks, and rejected GPU screens are preserved in
 [the current clock-sweep receipt](receipts/clock-sweep-current-20261010.json).
+
+The qualified user systemd manager exposes only the `memory` and `pids` cgroup
+controllers. `CPUQuota`, `CPUWeight`, and `IOWeight` are therefore not installed
+on SmartCampus user units: systemd accepts those properties but cannot create
+the corresponding kernel controller files on this image. The recorder's real
+contention policy is `SCHED_IDLE`, nice 19 and idle I/O scheduling; remote,
+terminal and telemetry use their installed nice levels. Memory and task limits
+remain cgroup-enforced. Verify controller delegation before adding cgroup CPU or
+I/O policy instead of assuming a successful `systemctl show` value is active.
 
 The October 6 package update installed the standard board firmware and lowered
 the available clocks. On October 8, the matching installed **Super firmware

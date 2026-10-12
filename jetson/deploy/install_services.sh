@@ -25,6 +25,12 @@ fi
 
 mkdir -p "$bin_dir" "$unit_dir" "$settings_dir"
 
+# The qualified JetPack user manager delegates only the memory and pids cgroup
+# controllers. systemd accepts CPUQuota/CPUWeight/IOWeight in user units, but
+# no cpu.max/cpu.weight/io.weight files exist for these services, so those
+# settings are inert and misleading. Use the process scheduler controls below
+# for real contention policy; keep memory/pids limits in the delegated cgroup.
+
 # This Jetson is a dedicated SmartCampus appliance, not a general GNOME
 # workstation. Lock the graphical login to appliance behavior before installing
 # services so package/software helpers cannot appear over the terminal.
@@ -200,8 +206,6 @@ TimeoutStopSec=5
 MemoryHigh=64M
 MemoryMax=96M
 Nice=15
-CPUWeight=1
-IOWeight=1
 UMask=0077
 NoNewPrivileges=true
 Environment=PYTHONUNBUFFERED=1
@@ -227,7 +231,6 @@ TimeoutStopSec=25
 OOMPolicy=stop
 MemoryHigh=6000M
 MemoryMax=6500M
-CPUWeight=1000
 Environment=PYTHONUNBUFFERED=1
 Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
 Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=boosted
@@ -257,9 +260,6 @@ MemoryHigh=256M
 MemoryMax=320M
 MemorySwapMax=0
 TasksMax=32
-CPUQuota=50%
-CPUWeight=1
-IOWeight=1
 Nice=19
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle
@@ -287,9 +287,6 @@ RestartSec=3
 TimeoutStopSec=5
 MemoryHigh=192M
 MemoryMax=256M
-CPUQuota=100%
-CPUWeight=2
-IOWeight=1
 Nice=15
 OOMScoreAdjust=700
 Environment=PYTHONUNBUFFERED=1
@@ -315,7 +312,6 @@ TimeoutStopSec=5
 MemoryHigh=256M
 MemoryMax=384M
 Nice=10
-CPUWeight=10
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=/run/user/%U/gdm/Xauthority
 Environment=QT_QPA_PLATFORM=xcb

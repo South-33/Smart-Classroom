@@ -30,6 +30,20 @@ def test_recorder_service_is_explicitly_headless() -> None:
         "UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM"
         in recorder_block
     )
+    assert "CPUSchedulingPolicy=idle" in recorder_block
+    assert "IOSchedulingClass=idle" in recorder_block
+    assert "Nice=19" in recorder_block
+
+
+def test_user_services_do_not_claim_undelegated_cpu_or_io_cgroup_controls() -> None:
+    install_script = (
+        Path(__file__).resolve().parents[2] / "jetson" / "deploy" / "install_services.sh"
+    ).read_text(encoding="utf-8")
+
+    assert "CPUQuota=" not in install_script
+    assert "CPUWeight=" not in install_script
+    assert "IOWeight=" not in install_script
+    assert "delegates only the memory and pids cgroup" in install_script
 
 
 def test_terminal_uses_minimal_gdm_session_with_existing_service_owner() -> None:
@@ -44,7 +58,9 @@ def test_terminal_uses_minimal_gdm_session_with_existing_service_owner() -> None
     assert "session_name=smartcampus-terminal" in session_script
     assert "/usr/share/xsessions/${session_name}.desktop" in session_script
     assert "systemctl --user restart smartcampus-terminal.service" in session_script
-    assert "exec /usr/bin/sleep infinity" in session_script
+    assert "systemctl --user stop smartcampus-terminal.service" in session_script
+    assert "trap cleanup EXIT" in session_script
+    assert "trap 'exit 0' HUP INT TERM" in session_script
     assert '"Set${property}" s "$session_name"' in session_script
     assert "GNOME Shell is still running" in session_script
     assert "configure_terminal_session.sh --activate" in deploy_script
