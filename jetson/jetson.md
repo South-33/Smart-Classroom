@@ -203,10 +203,37 @@ from `https://get.perfetto.dev/tracebox` and
 `https://get.perfetto.dev/trace_processor`, then make them executable. These
 launchers download the matching native binaries. Do not upgrade the OS/driver
 just to install a profiler. Captures save tool versions and the exact native config.
+For native queries on Windows, save the same official `trace_processor` Python
+launcher under `~/.local/bin/trace_processor`. The CLI invokes it with the repo
+Python, handles its first download before reading CSV and reports the parser version.
 Collect verifies closed trace files even when capture checks mark them incomplete.
 Inspect shows closure, completeness and collector health; loss evidence stays usable.
 Hardware samples prefer the recorded monotonic clock so a UTC clock adjustment
 does not move them into a different CPU/GPU time window.
+
+Use `--detail` only for the evidence needed:
+
+```powershell
+.\dev.ps1 jetson benchmark trace record --seconds 15 --detail memory io --output jetson/benchmark/output/system-io
+.\dev.ps1 jetson benchmark trace record --seconds 10 --detail stacks --pid 1234 --output jetson/benchmark/output/system-waits
+```
+
+`memory` adds one-second proportional resident memory (PSS), including shared
+page attribution. It is sampled usage, not exact peaks or exclusive ownership.
+`io` adds selected read/write, socket, polling, synchronization and device calls,
+plus block and network events. Syscall wall time can include sleep; packet and
+block events do not establish application byte ownership. Their original fields
+remain queryable in the native trace. The I/O export also retains raw events.
+
+`stacks` targets an existing process: 49 Hz CPU sampling and every eighth
+switch-out of its threads present at capture start. New threads still get CPU
+samples, but are outside that switch-out filter. Inspect shows sample counts,
+partial unwinds and caller chains. Join switch-out samples to thread states to
+separate sleep from preemption. Stack samples are not wait durations; symbols
+and unwinding can be incomplete. Whole-device scheduling remains recorded.
+These details add observer cost; use them for diagnosis, not capacity claims.
+Use either built-in detail or a native config. Missing requested evidence and
+lost events prevent a complete capture claim.
 
 Deep CUDA evidence is explicit because it is expensive:
 
@@ -228,6 +255,9 @@ one-second memory counters. Ordinary sysfs readers collect GPU load every 100 ms
 and clocks/power/thermal/OC3 once per second. Deep CUDA mode adds kernels,
 copies, runtime/driver API intervals, streams/contexts, recorded launch-to-GPU
 flows and logical CUDA allocation/free events to the same Perfetto clock.
+Runtime/driver callbacks are enabled across their full domains. Native categories
+control displayed detail; a custom config can enable `cuda_runtime.debug` and
+`cuda_driver.debug` to expose queries and other normally hidden APIs.
 Keep `system.pftrace` for the native viewer; `system.sqlite` supports bounded
 offline reads on the laptop. The SQLite export omits duplicate typed ftrace
 fields; the original trace keeps them.
@@ -247,6 +277,16 @@ cross-profiler offset because CPU and GPU evidence share one Perfetto trace.
 `query` returns original SQLite columns with a row limit and a truncation flag.
 The limit bounds output, not query cost. Some exported views require native
 Trace Processor functions; use that tool on the original `.pftrace` for those.
+
+To link a compute call to scheduling, use `trace inspect <trace-run> --work
+<compute-run>`. New stage rows record caller PID/TID and a call ID; saved
+monotonic anchors align them with Perfetto. Inspect shows the longest overlapping
+calls and their caller states. IDs describe calls, not source frames or complete
+output lineage. Older rows without IDs, trace drops and clock anchor bounds remain
+explicit. A sampled interval is not all work; GPU ownership needs recorded flows.
+New runs also save the device boot ID: different boots cannot share a monotonic
+timeline. Older pairs report unverified boot identity instead of implying proof.
+
 For a targeted kernel diagnosis, `record --config <file>` accepts a native
 Perfetto config and saves its exact contents. A custom deep-GPU config must keep
 `gpu.renderstages.nv` and `gpu.track_event`; add signals instead of adding a

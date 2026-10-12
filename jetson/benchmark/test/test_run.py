@@ -3,6 +3,7 @@
 import gzip
 import json
 import math
+import os
 from pathlib import Path
 import sys
 import threading
@@ -449,6 +450,11 @@ def test_semantic_adapter_keeps_actual_work(tmp_path):
         assert trace.counts["synthetic_model"] == 2
     finally:
         trace.close()
+
+    event = json.loads((tmp_path / "stages.jsonl").read_text().splitlines()[0])
+    assert event["pid"] == os.getpid()
+    assert event["tid"] == threading.get_native_id()
+    assert event["work_id"] == f"{event['pid']}:{event['tid']}:{event['start']['wall_ns']}"
 
 
 def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path, monkeypatch):

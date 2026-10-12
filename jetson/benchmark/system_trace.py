@@ -14,6 +14,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 
@@ -86,6 +87,34 @@ CUDA_PRODUCER_NAME = "libperfetto_cuda_injection.so"
 CUDA_PRODUCER_MANIFEST = Path(__file__).with_name("perfetto_cuda_producer.json")
 
 
+def _detail_config(text: str, details: list[str], pid: int | None) -> tuple[str, dict]:
+    """Use native sources for expensive zooms; keep the default trace small."""
+    scope = {}
+    if "memory" in details:
+        text = text.replace("proc_stats_poll_ms: 1000", "proc_stats_poll_ms: 1000\n  scan_smaps_rollup: true")
+        scope["memory"] = "1 Hz smaps proportional resident memory; shared pages apportioned, not exclusive ownership or exact peaks."
+    if "io" in details:
+        events = ["block/block_rq_issue", "block/block_rq_complete", "net/net_dev_queue", "net/netif_receive_skb"]
+        calls = ["read", "write", "pread64", "pwrite64", "readv", "writev", "sendto", "recvfrom", "sendmsg", "recvmsg", "poll", "ppoll", "epoll_pwait", "ioctl", "futex", "fsync", "fdatasync"]
+        extra = "\n".join([f'  ftrace_events: "{name}"' for name in events] +
+                          [f'  syscall_events: "sys_{name}"' for name in calls])
+        text = text.replace("drain_period_ms: 100", "drain_period_ms: 100\n" + extra)
+        scope["io"] = "Whole-device selected syscalls, block requests and packet events. Calls can overlap; packet/block events do not prove which application owns the bytes."
+    if "stacks" in details:
+        tids = sorted(int(path.name) for path in Path(f"/proc/{pid}/task").iterdir())
+        switch_filter = " || ".join(f"prev_pid == {tid}" for tid in tids)
+        for timebase in ('frequency: 49 counter: SW_CPU_CLOCK name: "cpu_stack"',
+                         'period: 8 name: "switch_out_stack" tracepoint { name: "sched/sched_switch" filter: "' + switch_filter + '" }'):
+            text += '''\ndata_sources { config { name: "linux.perf" perf_event_config {
+  ring_buffer_pages: 1024
+  timebase { ''' + timebase + ''' }
+  callstack_sampling { scope { target_pid: ''' + str(pid) + ''' } kernel_frames: true }
+} } }\n'''
+        scope["stacks"] = {"pid": pid, "switch_out_tids": tids, "limits":
+            "49 Hz CPU stacks and every eighth switch-out of threads present at start. New threads have CPU samples but no switch-out filter. Samples are not wait durations; unwinding and symbols can be partial."}
+    return text, scope
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -156,7 +185,7 @@ def _cupti_health(application_log: Path) -> dict:
 def _tool(name: str) -> str:
     path = shutil.which(name) or Path.home() / ".local/bin" / name
     if not Path(path).is_file():
-        raise RuntimeError(f"Install {name} on the Jetson; see jetson/jetson.md#whole-device-tracing")
+        raise RuntimeError(f"Install {name}; see jetson/jetson.md#whole-device-tracing")
     return str(path)
 
 
@@ -175,7 +204,6 @@ def _privileged_gpu_command(command: list[str], producer: Path) -> tuple[list[st
         f"XDG_RUNTIME_DIR=/run/user/{os.getuid()}",
         f"SMARTCAMPUS_BENCHMARK_SERVICE_USER={user}",
         f"CUDA_INJECTION64_PATH={producer}",
-        "INJECTION_LOW_OVERHEAD=1",
     ]
     for name in ("PATH", "LD_LIBRARY_PATH", "CUDA_HOME"):
         value = os.environ.get(name)
@@ -204,6 +232,8 @@ def capture(
     command: list[str],
     config_path: Path | None = None,
     gpu: bool = False,
+    details: list[str] | None = None,
+    pid: int | None = None,
 ) -> dict:
     if os.name != "posix":
         raise RuntimeError("Record on the Jetson; inspect the exports on either machine")
@@ -213,6 +243,15 @@ def capture(
         raise ValueError("Deep GPU tracing requires a launched command")
     if command and seconds is not None:
         raise ValueError("Launched-command traces end when the command exits; bound the workload itself")
+    details = sorted(set(details or []))
+    if set(details) - {"memory", "io", "stacks"}:
+        raise ValueError("Detail must be memory, io or stacks")
+    if details and config_path:
+        raise ValueError("Use either built-in detail or a native config; do not mix them")
+    if ("stacks" in details) != (pid is not None):
+        raise ValueError("Stack detail needs --pid for an existing process; --pid is only used for stacks")
+    if pid is not None and (pid <= 0 or not Path(f"/proc/{pid}/task").is_dir()):
+        raise ValueError("Stack target process does not exist")
     tracebox, processor = (_tool(name) for name in ("tracebox", "trace_processor"))
     producer, producer_receipt = _cuda_producer() if gpu else (None, None)
     trace_dir = Path("/sys/kernel/debug/tracing")
@@ -231,6 +270,7 @@ def capture(
     if shutil.disk_usage(root).free < reserve + 512 * 1024**2:
         raise RuntimeError("Collect old benchmark output first; tracing needs 512 MiB above the recording reserve")
     config_text = config_path.read_text(encoding="utf-8") if config_path else (GPU_CONFIG if gpu else CPU_CONFIG)
+    config_text, detail_scope = _detail_config(config_text, details, pid)
     if gpu and config_path and (
         'name: "gpu.renderstages.nv"' not in config_text or 'name: "gpu.track_event"' not in config_text
     ):
@@ -241,6 +281,8 @@ def capture(
         "purpose": "system_trace", "scope": "whole-device system trace", "complete": False,
         "seconds_requested": seconds, "application_launched": bool(command),
         "gpu_mode": "deep" if gpu else "none",
+        "detail": detail_scope,
+        "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
         "kernel_settings_before": previous,
         "versions": {name: subprocess.check_output([path, "--version"], text=True).strip()
                      for name, path in (("tracebox", tracebox), ("trace_processor", processor))},
@@ -269,8 +311,9 @@ def capture(
             "a normal-identity capacity run."
         )
         result["gpu_categories"] = [
-            "gpu.renderstages.nv", "cuda_runtime", "cuda_driver", "cuda_memory"
+            "gpu.renderstages.nv", *re.findall(r'enabled_categories\s*:\s*"([^"]+)"', config_text)
         ]
+        result["cuda_callback_scope"] = "Full runtime/driver callback domains; native trace categories control emitted detail, including optional debug APIs."
     metadata = root / "result.json"
     save(metadata, result)
     capture_pid = None
@@ -345,13 +388,29 @@ def capture(
     with (root / "export.log").open("w", encoding="utf-8") as log:
         # Native scheduling/counters stay in SQLite; typed ftrace fields remain
         # in the original trace instead of being duplicated into another index.
-        subprocess.run([processor, "--no-ftrace-raw", "export", "sqlite", "-o", str(root / "system.sqlite"), str(root / "system.pftrace")],
+        export_options = [] if "io" in details else ["--no-ftrace-raw"]
+        subprocess.run([processor, *export_options, "export", "sqlite", "-o", str(root / "system.sqlite"), str(root / "system.pftrace")],
                        check=True, stdout=log, stderr=subprocess.STDOUT)
         bounds = subprocess.check_output([processor, "-Q", "select start_ts,end_ts from trace_bounds",
                                           str(root / "system.pftrace")], text=True, stderr=log)
         result["trace_bounds_ns"] = [int(value) for value in next(csv.reader(io.StringIO(bounds.splitlines()[1])))]
     result["closed"] = True
     result["perfetto_health"] = _perfetto_health(root / "system.sqlite")
+    if details:
+        with _read(root / "system.sqlite") as db:
+            result["detail_health"] = {}
+            if "memory" in details:
+                result["detail_health"]["pss_samples"] = db.execute("select count(*) from counter c join track t on c.track_id=t.id where t.name='mem.smaps.pss'").fetchone()[0]
+            if "io" in details:
+                result["detail_health"]["syscall_intervals"] = db.execute("select count(*) from slice where name glob 'sys_*'").fetchone()[0]
+            if "stacks" in details:
+                result["detail_health"]["target_stack_samples"] = db.execute("select count(*) from perf_sample s join thread t using(utid) join process p using(upid) where p.pid=? and s.callsite_id is not null", (pid,)).fetchone()[0]
+        # Native configs can be accepted even when a requested source produces
+        # no data. Do not describe that as complete diagnostic coverage.
+        missing = [name for name, count in result["detail_health"].items() if count == 0]
+        if missing:
+            save(metadata, result)
+            raise RuntimeError("Requested detail produced no evidence: " + ", ".join(missing))
     if result["perfetto_health"]["errors"]:
         save(metadata, result)
         raise RuntimeError(
@@ -413,9 +472,16 @@ def query(database: Path, sql: str, limit: int = 20) -> dict:
         raise ValueError("Perfetto modules need the original .pftrace")
     if database.suffix == ".pftrace":
         processor = _tool("trace_processor")
+        with Path(processor).open("rb") as executable:
+            first_line = executable.readline(128)
+        launcher = [sys.executable, processor] if first_line.startswith(b"#!") and b"python" in first_line else [processor]
+        # The official launcher can download on its first invocation. Keep its
+        # bootstrap output out of CSV, and identify the parser used offline.
+        version = subprocess.check_output([*launcher, "--version"], text=True, stderr=subprocess.PIPE).strip()
+        version = "\n".join(line for line in version.splitlines() if not line.startswith("Downloading "))
         bounded = f"{modules}select * from ({statement}) limit {limit + 1}"
         completed = subprocess.run(
-            [processor, "-Q", bounded, str(database.resolve())],
+            [*launcher, "-Q", bounded, str(database.resolve())],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -425,12 +491,14 @@ def query(database: Path, sql: str, limit: int = 20) -> dict:
         if not parsed:
             return {
                 "source": str(database.resolve()), "sql": sql, "columns": [], "rows": [],
+                "processor_version": version,
                 "truncated": False,
                 "limits": "Read-only native Perfetto query. Row limit bounds output, not query cost.",
             }
         columns, rows = parsed[0], parsed[1:]
         return {
             "source": str(database.resolve()), "sql": sql, "columns": columns,
+            "processor_version": version,
             "rows": rows[:limit], "truncated": len(rows) > limit,
             "limits": (
                 "Read-only native Perfetto query on the original trace. Row limit bounds output, "
@@ -535,7 +603,7 @@ def _gpu_memory_lifetimes(
 
 
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
-            pid: int | None = None, limit: int = 12) -> dict:
+            pid: int | None = None, limit: int = 12, work: Path | None = None) -> dict:
     if not math.isfinite(start) or start < 0 or (seconds is not None and (not math.isfinite(seconds) or seconds <= 0)):
         raise ValueError("Window start must be nonnegative; seconds must be positive and finite")
     if limit < 1:
@@ -551,7 +619,8 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
     result = {"purpose": "system_trace", "window_seconds": [(begin-origin)/1e9, (end-origin)/1e9],
               "complete": metadata.get("complete"),
               "closed": metadata.get("closed", metadata.get("complete")),
-              "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health")},
+              "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health", "detail_health")},
+              "detail": metadata.get("detail", {}),
               "limits": "Diagnostic run, not unprofiled capacity. Closed intervals only; incomplete boundary tails excluded. Memory samples are not ownership or exact peaks. Sleep states/wakers are evidence, not a lock or driver cause.",
               "raw_files": [str(root / name) for name in ("system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl", "application.log") if (root/name).exists()]}
     with _read(root / "system.sqlite") as db:
@@ -586,13 +655,66 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             from counter c join track t on t.id=c.track_id
             left join args a on a.arg_set_id=t.dimension_arg_set_id and a.key='upid'
             left join process p on p.upid=a.int_value
-            where c.ts>=? and c.ts<? and t.name in ('mem.rss','mem.swap','MemAvailable','SwapFree','Dirty','Writeback')
+            where c.ts>=? and c.ts<? and t.name in ('mem.rss','mem.swap','mem.smaps.pss','mem.smaps.pss.anon','mem.smaps.pss.file','mem.smaps.pss.smem','MemAvailable','SwapFree','Dirty','Writeback')
                   and (? is null or p.pid=?)
             group by t.id order by max_value desc limit ?
         """, (begin, end, pid, pid, limit))
+        if "io" in metadata.get("detail", {}):
+            result["syscalls"] = rows("""
+                select p.pid,t.tid,s.name,count(*) as calls,
+                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as summed_interval_ms
+                from slice s join track tr on tr.id=s.track_id
+                join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
+                join thread t on t.utid=owner.int_value left join process p using(upid)
+                where s.name glob 'sys_*' and s.dur>=0 and s.ts<? and s.ts+s.dur>? and (? is null or p.pid=?)
+                group by p.upid,t.utid,s.name order by summed_interval_ms desc limit ?
+            """, (*params, limit))
+            result["io_limits"] = "Selected syscall wall intervals include sleep and contention. Device packet/block events remain in the raw trace; they are not per-process byte ownership."
+        if "stacks" in metadata.get("detail", {}):
+            stack_pid = pid if pid is not None else metadata["detail"]["stacks"]["pid"]
+            result["stack_samples"] = rows("""
+                select p.pid,t.tid,s.perf_session_id,count(*) as samples,
+                       sum(s.callsite_id is not null) as with_stack,
+                       sum(s.unwind_error is not null) as partial_unwinds
+                from perf_sample s join thread t using(utid) left join process p using(upid)
+                where s.ts>=? and s.ts<? and (? is null or p.pid=?)
+                group by p.upid,t.utid,s.perf_session_id order by samples desc limit ?
+            """, (begin, end, stack_pid, stack_pid, limit))
+            chains = rows("""
+                with ranked as (
+                    select s.callsite_id,s.perf_session_id,p.pid,count(*) as samples,
+                           sum(s.unwind_error is not null) as partial_unwinds,
+                           row_number() over(partition by s.perf_session_id order by count(*) desc) as rank
+                    from perf_sample s join thread t using(utid) left join process p using(upid)
+                    where s.ts>=? and s.ts<? and p.pid=? and s.callsite_id is not null
+                    group by p.upid,s.perf_session_id,s.callsite_id
+                )
+                select callsite_id,perf_session_id,pid,samples,partial_unwinds
+                from ranked order by rank,perf_session_id limit ?
+            """, (begin, end, stack_pid, limit))
+            for chain in chains:
+                source = db.execute("select tr.name from track tr join args a on a.arg_set_id=tr.dimension_arg_set_id and a.key='perf_session_id' where tr.type='perf_cpu_counter' and a.int_value=? limit 1", (chain["perf_session_id"],)).fetchone()
+                chain["source"] = source[0] if source else None
+                chain["frames"] = rows("""
+                    with recursive path(id,parent_id,frame_id,depth) as (
+                        select id,parent_id,frame_id,0 from stack_profile_callsite where id=?
+                        union all
+                        select c.id,c.parent_id,c.frame_id,path.depth+1
+                        from stack_profile_callsite c join path on c.id=path.parent_id where path.depth<15
+                    )
+                    select f.name,m.name as mapping,f.rel_pc,path.parent_id
+                    from path join stack_profile_frame f on f.id=path.frame_id
+                    left join stack_profile_mapping m on m.id=f.mapping order by path.depth
+                """, (chain["callsite_id"],))
+                chain["frames_truncated"] = bool(chain["frames"] and chain["frames"][-1]["parent_id"] is not None)
+            result["stack_callchains"] = chains
+            result["stack_limits"] = "Sample counts, not duration. Up to 16 frames from leaf to callers; callsite IDs allow deeper native queries. Unwinding/symbols can be partial; unnamed frames remain addresses. Switch-out can mean sleep or preemption: join thread_state to distinguish them."
         result["cpu_warnings"] = rows("select name,severity,value,description from stats where value!=0 and severity!='info'")
         clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='REALTIME' order by ts limit 1").fetchone()
         monotonic_clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='MONOTONIC' order by ts limit 1").fetchone()
+        if work is not None:
+            result["work_intervals"] = _work_intervals(db, work, monotonic_clock, origin, begin, end, pid, limit, metadata.get("boot_id"))
+            result["work_limits"] = "Recorded caller spans joined through saved monotonic anchors. IDs identify calls, not source frames or downstream lineage. Sampled spans omit some calls. Clock anchor bounds and trace drops remain in the work result. Overlapping GPU work is not attributed by timing alone."
         if metadata.get("gpu_mode") == "deep":
             result["gpu_work"] = rows("""
                 select p.upid,p.pid,s.name,stream.int_value as stream_id,context.int_value as context_id,
@@ -679,6 +801,49 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             "Deep GPU mode is observer-heavy and privileged on Tegra. GPU intervals are execution time, "
             "CUDA API intervals are host calls, and recorded flows are causal links; do not sum overlapping "
             "intervals or treat logical CUDA allocations as physical RSS/PSS. CUDA covers injected applications "
-            "and selected API callbacks, not all existing GPU processes or graphics work. Loss summaries are not tagged by PID."
+            "not all existing GPU processes or graphics work. Native categories select displayed APIs. Loss summaries are not tagged by PID."
         )
     return result
+
+
+def _work_intervals(db, root, clock, origin, begin, end, pid, limit, boot_id):
+    metadata = json.loads((root / "result.json").read_text())
+    anchors = metadata.get("clock_alignment", {}).get("anchors", [])
+    if clock is None or not anchors:
+        raise ValueError("Work links need recorded Perfetto MONOTONIC and benchmark clock anchors")
+    work_boot = metadata["clock_alignment"].get("boot_id")
+    if boot_id and work_boot and boot_id != work_boot:
+        raise ValueError("Trace and work clocks come from different device boots")
+    offset = anchors[0]["monotonic_ns"] - anchors[0]["perf_counter_ns"] - clock[0]
+    spans = []
+    missing = 0
+    with (root / "stages.jsonl").open(encoding="utf-8") as source:
+        for line in source:
+            row = json.loads(line)
+            first, last = row.get("start"), row.get("end")
+            if not isinstance(first, dict) or not isinstance(last, dict):
+                continue
+            if "work_id" not in row or "pid" not in row or "tid" not in row:
+                missing += 1
+                continue
+            a, b = first["wall_ns"] + offset, last["wall_ns"] + offset
+            if b <= begin or a >= end or (pid is not None and row["pid"] != pid):
+                continue
+            spans.append({"work_id": row["work_id"], "pid": row["pid"], "tid": row["tid"],
+                          "stage": row["stage"], "phase": row.get("phase"), "items": row.get("count"),
+                          "start_seconds": (a-origin)/1e9, "end_seconds": (b-origin)/1e9,
+                          "window_ms": (min(b,end)-max(a,begin))/1e6})
+    spans.sort(key=lambda row: row["window_ms"], reverse=True)
+    for span in spans[:limit]:
+        a = max(begin, origin + round(span["start_seconds"]*1e9))
+        b = min(end, origin + round(span["end_seconds"]*1e9))
+        span["caller_states_ms"] = [dict(row) for row in db.execute("""
+            select s.state,round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as interval_ms
+            from thread_state s join thread t using(utid) join process p using(upid)
+            where p.pid=? and t.tid=? and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+            group by s.state
+        """, (b,a,span["pid"],span["tid"],b,a))]
+    return {"source": str(root.resolve()), "intervals": spans[:limit], "truncated": len(spans)>limit,
+            "older_spans_without_ids": missing, "trace_drops": metadata.get("counts", {}).get("trace_drops", 0),
+            "boot_identity_verified": bool(boot_id and work_boot),
+            "clock_anchors": anchors}

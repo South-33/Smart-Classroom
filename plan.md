@@ -37,8 +37,10 @@ Do not raise electrical limits.
    the whole diagnostic contract is not. See
    [whole-device tracing](jetson/jetson.md#whole-device-tracing) and its
    [qualification](jetson/receipts/system-tracing-20261012.json).
-   Remaining work is application work-ID links, native/kernel wait stacks,
-   physical memory ownership, storage/network I/O and backpressure. Use native
+   Call IDs now link benchmark spans to caller scheduling. Optional native
+   detail adds proportional memory, syscall/block/network events and targeted
+   CPU/switch-out stacks. Remaining work is source-frame/output lineage,
+   deeper symbol/unwind coverage and application I/O/backpressure attribution. Use native
    data sources first; extend or repair a collector when required evidence is
    missing. Expensive detail stays optional, with its scope and cost explicit.
    Deep tracing is privileged and changes throughput; never correct its FPS or
@@ -70,11 +72,11 @@ collector fails; repair or replace that collector.
 | Useful evidence | Available now / remaining work |
 | --- | --- |
 | Which process/thread ran, on which core, and when | Native scheduling intervals and process lifetimes |
-| Why progress stopped | States, wakers and CUDA API flows exist; native/kernel stacks still need a targeted capture |
+| Why progress stopped | States, wakers, CUDA flows and targeted CPU/switch-out callchains; unwinding and symbols can be partial |
 | What the GPU executed and waited for | Launched CUDA kernels/copies, selected APIs, streams/contexts and flows; existing uninstrumented GPU processes are outside this capture |
-| Which work reached each output | Compute counters, queues, misses and delivery exist; work-ID links to the device timeline are still missing |
-| What memory costs and who uses it | Sampled RSS/system counters and logical CUDA allocation events exist; PSS/shared ownership and allocation detail remain partial |
-| What storage and networking cost | Viewer/recording completion exists; syscall/block/network timing and stack attribution still need targeted capture |
+| Which work reached each output | Call IDs link benchmark spans to caller states; source-frame/output lineage remains incomplete |
+| What memory costs and who uses it | RSS/system counters, optional PSS/shared-page attribution and logical CUDA lifetimes; sampled peaks and physical allocation ownership remain partial |
+| What storage and networking cost | Selected syscall timing, native packet/block events and targeted stacks; per-application byte ownership/backpressure still needs a concrete diagnosis |
 | What condition the device was in | Clocks, temperature, power, OC events, memory pressure and service changes |
 | Whether the evidence is trustworthy | Exact inputs/settings/source, capture scope, lost events, missing fields and observer cost |
 

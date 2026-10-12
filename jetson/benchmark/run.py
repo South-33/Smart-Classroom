@@ -478,6 +478,11 @@ class Trace:
         self.thread.start()
 
     def put(self, event: dict) -> None:
+        event["pid"] = os.getpid()
+        event["tid"] = threading.get_native_id()
+        start = event.get("start")
+        if isinstance(start, dict) and "wall_ns" in start:
+            event["work_id"] = f"{event['pid']}:{event['tid']}:{start['wall_ns']}"
         try:
             self.events.put_nowait(event)
         except queue.Full:
@@ -1338,6 +1343,7 @@ def run(
                        "sampled stage tracing", "resource sampling", "loopback viewer clients"],
         "measurement_method": trace.measurement_method(),
         "clock_alignment": {
+            "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
             "stage_wall_ns": "perf_counter_ns",
             "measurement_start_wall_ns": "monotonic_ns",
             "utc_clock": "time_ns",

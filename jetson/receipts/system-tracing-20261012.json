@@ -347,5 +347,151 @@
     ],
     "fps_basis": "completed_counter_delta; paired-camera counts are equal in these runs",
     "services_restored_all_runs": true
+  },
+  "additional_detail_review_20261012": {
+    "decision": "Keep one Perfetto path. Add optional native memory, I/O and targeted CPU/switch-out stacks, plus offline benchmark caller links. Remove the reduced CUDA callback restriction so native debug categories can expose omitted APIs.",
+    "producer_binary_unchanged": true,
+    "full_callback_screen": {
+      "run": "trace-review-full-apis-20261012",
+      "verified_files": 34,
+      "collection_sha256": "a64fb934cf445eb13613d5fe6e58c026681666177630426cc0c3900e1dfaee47",
+      "phase_fps": {
+        "normal": 25.5894,
+        "busy": 22.4839,
+        "overload": 15.5722
+      },
+      "services_restored": true,
+      "capture_health": {
+        "complete": true,
+        "perfetto_health": {
+          "warnings": [],
+          "errors": []
+        },
+        "cupti_health": {
+          "process_summaries": [
+            {
+              "dropped_records": 0,
+              "query_errors": 0
+            }
+          ],
+          "dropped_records": 0,
+          "query_errors": 0,
+          "errors": []
+        },
+        "detail_health": null
+      },
+      "phase_counts_and_intervals": "benchmark/summary.json: phases.<phase>.throughput",
+      "control": "trace-review-root-control-20261012",
+      "delta_percent": {
+        "normal": -14.37,
+        "busy": -16.71,
+        "overload": -15.54
+      }
+    },
+    "debug_api_qualification": {
+      "run": "trace-full-api-debug-20261012",
+      "collection_sha256": "0b7d874d99c1cf8e16bd0d13ee0f456225224127ebb0c4acc954b800a4cd45db",
+      "observed": [
+        "cudaMemGetInfo",
+        "cudaStreamQuery"
+      ],
+      "complete": true
+    },
+    "live_detail_qualification": {
+      "run": "trace-detail-integrated-20261012",
+      "verified_files": 8,
+      "collection_sha256": "a9fea78860ef32de5dc5ee3fd4436e6607e1a198e43455b8154e72528e380499",
+      "health": {
+        "complete": true,
+        "perfetto_health": {
+          "warnings": [],
+          "errors": []
+        },
+        "detail_health": {
+          "pss_samples": 1476,
+          "syscall_intervals": 139389,
+          "target_stack_samples": 1382
+        }
+      },
+      "sources": [
+        "memory",
+        "io",
+        "stacks"
+      ],
+      "stack_limits": "49 Hz CPU samples and every eighth switch-out of threads present at start. Some unwinds and symbols are partial. Sample counts are not wait durations."
+    },
+    "memory_io_observer_screen": {
+      "control": {
+        "run": "trace-detail-cost-control2-20261012",
+        "verified_files": 24,
+        "collection_sha256": "06275d020cff21242a771092e83d487d598daa79f1a36af1770649d18826bb2f",
+        "phase_fps": {
+          "normal": 29.8823,
+          "busy": 26.7829,
+          "overload": 18.6329
+        },
+        "services_restored": true
+      },
+      "observed": {
+        "run": "trace-detail-cost-20261012",
+        "verified_files": 32,
+        "collection_sha256": "de757dc555c4dcdd1ed09a1534b8e56fad7e8e89cdb8dabde2f6a96f72a02aff",
+        "phase_fps": {
+          "normal": 29.8309,
+          "busy": 25.4337,
+          "overload": 17.7801
+        },
+        "services_restored": true,
+        "capture_health": {
+          "complete": true,
+          "perfetto_health": {
+            "warnings": [],
+            "errors": []
+          },
+          "cupti_health": null,
+          "detail_health": {
+            "pss_samples": 19822,
+            "syscall_intervals": 2300619
+          }
+        },
+        "phase_counts_and_intervals": "benchmark/summary.json: phases.<phase>.throughput"
+      },
+      "delta_percent": {
+        "normal": -0.17,
+        "busy": -5.04,
+        "overload": -4.58
+      },
+      "provenance_sha256": "d3efb771f7a08a7d421fac6c8a958560f64ae8f4431e7414cf724bf14a1f85b8",
+      "limits": "One sequential short comparison at matching source, artifacts, settings and workload. Includes CPU/sysfs trace and extra memory/I/O cost; not a per-source cost decomposition, statistical characterization, capacity acceptance or FPS correction."
+    },
+    "caller_links": {
+      "run": "trace-detail-cost-20261012",
+      "result": "New saved call IDs, caller PID/TID and clock anchors join to actual Perfetto thread states. Verified on Jetson and the laptop export; no old spans without IDs or trace drops in this run.",
+      "scope": "Call spans only. Source-frame and downstream output lineage remain incomplete."
+    },
+    "remaining": [
+      "CUDA coverage of already-running/uninjected applications",
+      "Per-process CUPTI participant/loss provenance",
+      "Complete source-frame-to-output lineage",
+      "Application I/O byte ownership and backpressure",
+      "Missing native/Python symbols or partial unwinds"
+    ],
+    "rejected_capture_shape": "Recording every whole-device switch-out lost native perf events. Targeted, sampled switch-outs passed without reported loss.",
+    "raw_location": "Verified native traces and exports retained on laptop under jetson/benchmark/output/<run>. Some previously verified duplicate device exports were removed to preserve recording headroom.",
+    "boot_link_qualification": {
+      "run": "trace-work-links-20261012",
+      "verified_files": 31,
+      "collection_sha256": "ed9844d4878324e5422f2301cba24e8efe1534229219ffebe9ce01d8cf2a4772",
+      "complete": true,
+      "services_restored": true,
+      "same_boot_verified": true,
+      "trace_drops": 0,
+      "scope": "Short quiet diagnostic validates caller-state links and boot identity, not loaded capacity."
+    },
+    "windows_native_query": {
+      "run": "trace-full-api-debug-20261012",
+      "tool": "Official Perfetto v58.2 Windows launcher/native binary",
+      "result": "Cold launcher download stayed outside query CSV. Native SQL returned cudaMemGetInfo and cudaStreamQuery rows; bounded output and parser version preserved."
+    }
   }
 }

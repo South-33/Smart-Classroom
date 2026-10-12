@@ -16,6 +16,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
         "trace_bounds_ns": [1_000_000_000, 1_050_000_000],
         "gpu_mode": "deep",
         "complete": False,
+        "boot_id": "boot-A",
         "cupti_health": {"errors": ["CUPTI dropped records"]},
     }))
     (tmp_path / "hardware.jsonl").write_text("\n".join(json.dumps(row) for row in (
@@ -108,6 +109,28 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert [row["pid"] for row in filtered["cpu_processes"]] == [77]
     assert filtered["cuda_api"][0]["pid"] == 77
     assert [row["pid"] for row in filtered["gpu_work"]] == [77]
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "result.json").write_text(json.dumps({
+        "clock_alignment": {"boot_id": "boot-A", "anchors": [{"monotonic_ns": 3_000_000_000, "perf_counter_ns": 4_000_000_000}]},
+        "counts": {"trace_drops": 1},
+    }))
+    (work / "stages.jsonl").write_text(json.dumps({
+        "stage": "detector", "pid": 77, "tid": 101, "work_id": "77:101:4010000000",
+        "start": {"wall_ns": 4_010_000_000}, "end": {"wall_ns": 4_030_000_000}, "count": 2,
+    }) + "\n")
+    linked = inspect(tmp_path, start=.005, seconds=.025, pid=77, work=work)["work_intervals"]
+    assert linked["trace_drops"] == 1
+    assert linked["boot_identity_verified"] is True
+    assert linked["intervals"][0]["start_seconds"] == .01
+    assert linked["intervals"][0]["window_ms"] == 20
+    assert linked["intervals"][0]["caller_states_ms"] == [{"state": "R", "interval_ms": 10.0}]
+    assert inspect(tmp_path, pid=88, work=work)["work_intervals"]["intervals"] == []
+    work_metadata = json.loads((work / "result.json").read_text())
+    work_metadata["clock_alignment"]["boot_id"] = "boot-B"
+    (work / "result.json").write_text(json.dumps(work_metadata))
+    with pytest.raises(ValueError, match="different device boots"):
+        inspect(tmp_path, work=work)
     with pytest.raises(ValueError, match="outside"):
         inspect(tmp_path, start=0.1)
     with pytest.raises(ValueError, match="positive"):
@@ -200,6 +223,7 @@ def test_privileged_gpu_command_keeps_user_workers_writable(monkeypatch, tmp_pat
 
     assert user == "jetsonnum"
     assert "SMARTCAMPUS_BENCHMARK_SERVICE_USER=jetsonnum" in command
+    assert "INJECTION_LOW_OVERHEAD=1" not in command
     assert command[-8:] == [
         "/bin/sh",
         "-c",

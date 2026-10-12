@@ -102,6 +102,8 @@ def main() -> int:
     record.add_argument("--output", type=Path)
     record.add_argument("--seconds", type=float, help="Default: 15 seconds live, or until the launched command exits")
     record.add_argument("--config", type=Path, help="Optional native Perfetto config for a targeted diagnosis; saved with the trace")
+    record.add_argument("--detail", nargs="+", choices=("memory", "io", "stacks"), help="Optional native detail; costs more to collect")
+    record.add_argument("--pid", type=int, help="Existing process for stack detail; other sources still observe the whole device")
     record.add_argument(
         "--gpu",
         action="store_true",
@@ -113,6 +115,7 @@ def main() -> int:
     inspect.add_argument("--start", type=float, default=0, help="Seconds from trace origin")
     inspect.add_argument("--seconds", type=float)
     inspect.add_argument("--pid", type=int)
+    inspect.add_argument("--work", type=Path, help="Compute run with saved call IDs and clock anchors; join caller states")
     inspect.add_argument("--limit", type=int, default=12, help="Maximum rows per ranked table")
     query = trace_actions.add_parser(
         "query",
@@ -125,7 +128,7 @@ def main() -> int:
     if args.action == "trace":
         from .system_trace import capture, inspect as inspect_trace, query as query_trace
         if args.trace_action == "inspect":
-            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit), indent=2))
+            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit, args.work), indent=2))
         elif args.trace_action == "query":
             print(json.dumps(query_trace(args.database, args.sql, args.limit), indent=2))
         else:
@@ -133,7 +136,7 @@ def main() -> int:
             command = args.command[1:] if args.command[:1] == ["--"] else args.command
             # The launched workload may own the camera lock itself. The Windows
             # front door serializes hardware actions; capture checks ftrace use.
-            print(json.dumps(capture(root, args.seconds, command, args.config, gpu=args.gpu), indent=2))
+            print(json.dumps(capture(root, args.seconds, command, args.config, gpu=args.gpu, details=args.detail, pid=args.pid), indent=2))
     elif args.action == "video":
         from .video import run_video
         if not hasattr(os, "setsid"):
