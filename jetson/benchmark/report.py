@@ -183,17 +183,26 @@ def _recording_policy(root: Path) -> dict | None:
     return dict(settings) if isinstance(settings, dict) else None
 
 
-def recording_mode_coverage(samples: list[dict], expected_mode: str) -> dict[str, object]:
-    """Require the declared recorder workload after one visible transition sample.
+def recording_mode_coverage(
+    samples: list[dict],
+    expected_mode: str,
+    *,
+    phase_start_ns: int | None = None,
+    transition_grace_seconds: float = 2.5,
+) -> dict[str, object]:
+    """Require the declared recorder workload after a short timed transition.
 
-    The recorder follows engine state asynchronously, so the first ~1 Hz status
-    sample after a synthetic phase boundary can still describe the prior mode.
-    Keep that transition visible, but do not equate it with failing the whole
-    phase when the recorder reaches the requested full rate by the next sample
-    and sustains it for the rest of the phase.
+    Recorder mode follows engine state asynchronously and the normal status
+    sampler is only ~1 Hz. Coverage therefore uses elapsed wall time when the
+    phase boundary is known instead of making pass/fail depend on how many
+    sampler ticks happened to land before the recorder rotated sessions.
     """
     if expected_mode not in {"background", "event"} or not samples:
-        return {"covered": False, "transition_samples": None}
+        return {
+            "covered": False,
+            "transition_samples": None,
+            "transition_seconds": None,
+        }
     rate_key = f"{expected_mode}_fps"
 
     def matches(row: dict) -> bool:
@@ -211,12 +220,23 @@ def recording_mode_coverage(samples: list[dict], expected_mode: str) -> dict[str
         )
 
     first_match = next((index for index, row in enumerate(samples) if matches(row)), None)
+    transition_seconds = None
+    transition_ok = first_match is not None and first_match <= 1
+    if first_match is not None and isinstance(phase_start_ns, int):
+        first_match_at = samples[first_match].get("wall_ns")
+        if isinstance(first_match_at, int):
+            transition_seconds = max(0.0, (first_match_at - phase_start_ns) / 1e9)
+            transition_ok = transition_seconds <= max(0.0, transition_grace_seconds)
     covered = (
         first_match is not None
-        and first_match <= 1
+        and transition_ok
         and all(matches(row) for row in samples[first_match:])
     )
-    return {"covered": covered, "transition_samples": first_match}
+    return {
+        "covered": covered,
+        "transition_samples": first_match,
+        "transition_seconds": transition_seconds,
+    }
 
 
 def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run_id: str) -> dict:
@@ -524,6 +544,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             recording_workload = recording_mode_coverage(
                 recording_samples,
                 str(expected_recording_mode),
+                phase_start_ns=phase_start,
             )
             checks["recording_workload"] = bool(recording_workload["covered"])
         if definition.get("people",0):
