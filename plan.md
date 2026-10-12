@@ -32,6 +32,14 @@ Do not raise electrical limits.
 
 ## Next work, in order
 
+The GPU-input event trial was removed: isolated caller savings were only about
+five microseconds and loaded screens showed no established gain. Focus next on
+millisecond-scale work and blocking. Warmup now selects the normal scene by name;
+older short lists could warm up in busy mode and start event recording too early.
+Reports retain process instances and join existing model-batch frame/dispatch IDs
+to preview delivery and recording. These are engine-facing IDs, not every physical
+exposure. Check saved source and tracing methods before comparing capacity.
+
 1. Use the harness against a concrete question. CPU scheduling and launched CUDA
    work now share one Perfetto timeline. The core tracing pass is complete;
    the whole diagnostic contract is not. See
@@ -39,16 +47,18 @@ Do not raise electrical limits.
    [qualification](jetson/receipts/system-tracing-20261012.json).
    Call IDs now link benchmark spans to caller scheduling. Optional native
    detail adds proportional memory, syscall/block/network events and targeted
-   CPU/switch-out stacks. Remaining work is source-frame/output lineage,
+   CPU/switch-out stacks. Remaining work is physical-source/output lineage,
    deeper symbol/unwind coverage and application I/O/backpressure attribution. Use native
    data sources first; extend or repair a collector when required evidence is
    missing. Expensive detail stays optional, with its scope and cost explicit.
    Deep tracing is privileged and changes throughput; never correct its FPS or
    use it as capacity evidence. Benchmark UTC/perf-counter/monotonic anchors
    support later joins; similar field names do not establish a shared clock.
-2. Choose a concrete bottleneck from current matched evidence. Remaining leads
-   are detector/pose input and native waits, Camera A MJPEG decode and event
-   recording. Native TrackTrack has removed the older Python tracker bottleneck.
+2. Choose a concrete bottleneck from current evidence. The latest full diagnostic
+   found about 11.3 ms of face preparation per overload pair, versus 2.0 ms normal.
+   Inspect that work before adding concurrency. Other leads are detector/pose
+   native waits, Camera A MJPEG decode and event recording. Native TrackTrack has
+   removed the older Python tracker bottleneck.
    Diagnose actual blocking before adding streams, workers or queues.
 3. Test a small reversible candidate on the Jetson. Prefer removing or reusing
    work. Keep a small gain only if it earns its code and maintenance cost.
@@ -74,7 +84,7 @@ collector fails; repair or replace that collector.
 | Which process/thread ran, on which core, and when | Native scheduling intervals and process lifetimes |
 | Why progress stopped | States, wakers, CUDA flows and targeted CPU/switch-out callchains; unwinding and symbols can be partial |
 | What the GPU executed and waited for | Launched CUDA kernels/copies, selected APIs, streams/contexts and flows; existing uninstrumented GPU processes are outside this capture |
-| Which work reached each output | Call IDs link benchmark spans to caller states; source-frame/output lineage remains incomplete |
+| Which work reached each output | Batch frame/dispatch IDs link to preview and recorded outputs; physical capture and deferred-job completion remain separate |
 | What memory costs and who uses it | RSS/system counters, optional PSS/shared-page attribution and logical CUDA lifetimes; sampled peaks and physical allocation ownership remain partial |
 | What storage and networking cost | Selected syscall timing, native packet/block events and targeted stacks; per-application byte ownership/backpressure still needs a concrete diagnosis |
 | What condition the device was in | Clocks, temperature, power, OC events, memory pressure and service changes |

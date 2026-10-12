@@ -68,6 +68,7 @@ def _process_cpu_delta(before, after, elapsed_seconds: float) -> list[dict[str, 
         rows.append({
             "pid": pid,
             "ppid": ppid,
+            "start_ticks": previous[2],
             "process": name,
             "parent_process": None if parent is None else parent[0],
             "cpu_percent_one_core": round(percent, 2),

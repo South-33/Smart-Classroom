@@ -13,6 +13,16 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 ```
 
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
+`sync <file> ...` and `plan <file> ...` include explicitly selected work files,
+including owner experiments. Normal full sync still excludes experiments and
+generated output. Keep a trial in its owner; remove it after the decision.
+
+Compute reports keep PID/start-time process identity and link model-batch frame
+IDs to preview delivery and recorded selections. Outputs can arrive in a later
+phase; recording deliberately selects fewer frames. These IDs describe frames
+admitted to the engine, not every physical exposure. Short scenarios warm up in
+the named normal scene, or the first scene when normal is absent. Older short
+runs could warm up in busy mode and leave event recording active during normal.
 
 Model preparation reads only the selected sources in the current detection, pose and recognition owner folders. The old one-time source migration is retired after confirming that all four selected files exist on the Jetson and none remains at its old path. A missing source must stop preparation before any build starts. Device-local and alternative model inputs remain protected data; generated TensorRT engines can be rebuilt.
 
@@ -450,6 +460,10 @@ classroom actuation, physical exposure-command I/O and engine systemd resource
 controls are outside the run.
 
 `benchmark/scenarios.json` selects the fixed workload. Counts are per camera.
+Warmup uses the named normal phase, or the first phase when normal is absent.
+Before this correction, short scenarios without quiet could warm up with busy
+and carry event recording into the declared normal background phase. Retain those
+runs, but check actual recorder mode before interpreting their normal-load costs.
 Short runs check a candidate; unchanged full runs establish acceptance. Runs save
 settings, source/model hashes, recording manifests, service state, stage counts
 and resource samples. `coverage_complete` means requested work finished.
@@ -467,6 +481,9 @@ sampling. Per-call stage costs are not a total CPU budget. Process means include
 only observations retained in the top-20 sampler, so an omitted process is
 unknown rather than idle. Off-CPU time includes blocking and scheduling; it does
 not identify a driver, lock or GPU cause by itself.
+Process tables now retain PID and available start-time identity. They do not
+combine separate Python workers into one cost. Older samples without IDs still
+group names; older samples without start times cannot resolve PID reuse.
 
 Compare active work before comparing live and benchmark FPS. A camera can
 dispatch 30 frames per second while low-light protection disables its inference.

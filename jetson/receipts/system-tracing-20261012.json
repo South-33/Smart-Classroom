@@ -493,5 +493,6 @@
       "tool": "Official Perfetto v58.2 Windows launcher/native binary",
       "result": "Cold launcher download stayed outside query CSV. Native SQL returned cudaMemGetInfo and cudaStreamQuery rows; bounded output and parser version preserved."
     }
-  }
+  },
+  "short_scenario_warmup_caveat": "Before the warmup-by-name fix, short normal/busy/overload lists warmed up in their second (busy) phase. This could start event recording before normal. Matched observer comparisons retain their measured validity for the actual shared demand, but their normal phase is not normal background recording. The unchanged seven-phase list already had normal second and was unaffected."
 }

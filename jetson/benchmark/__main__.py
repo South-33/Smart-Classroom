@@ -36,6 +36,8 @@ def show_summary(summary: dict) -> None:
             "fps_basis":{slot:values["basis"] for slot,values in phase["throughput"].items()},
             "recording_fps":phase["recording_written_fps"],
             "face_work":{key:phase["face_work"][key] for key in ("pad_items", "face_id_items")},
+            "frame_links": {key: value for key, value in phase.get("frame_links", {}).items()
+                            if key != "limits"},
         }
         for name, phase in summary.get("phases", {}).items()
     }

@@ -831,6 +831,7 @@ def _work_intervals(db, root, clock, origin, begin, end, pid, limit, boot_id):
                 continue
             spans.append({"work_id": row["work_id"], "pid": row["pid"], "tid": row["tid"],
                           "stage": row["stage"], "phase": row.get("phase"), "items": row.get("count"),
+                          "dispatch_id": row.get("dispatch_id"), "frame_ids": row.get("frame_ids"),
                           "start_seconds": (a-origin)/1e9, "end_seconds": (b-origin)/1e9,
                           "window_ms": (min(b,end)-max(a,begin))/1e6})
     spans.sort(key=lambda row: row["window_ms"], reverse=True)

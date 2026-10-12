@@ -33,6 +33,7 @@ def test_cpu_interval_excludes_restarted_and_new_processes(monkeypatch):
         {
             "pid": 10,
             "ppid": 1,
+            "start_ticks": 1,
             "process": "engine",
             "parent_process": "systemd",
             "cpu_percent_one_core": 75.0,

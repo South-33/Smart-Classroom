@@ -38,20 +38,20 @@ def stats(values) -> dict:
 def process_cpu_summary(rows: list[dict]) -> list[dict]:
     """Aggregate the existing once-per-second top-process samples by identity.
 
-    Multiple matching processes in one sample are summed first (for example the
-    two event-mode FFmpeg encoders). Missing identities are not treated as zero:
+    Retain PID/start-time identity when available. Legacy rows without a PID
+    still group matching names. Missing identities are not treated as zero:
     the sampler intentionally retains only its top 20 CPU users, so an omitted
     process is unknown rather than idle.
     """
 
-    cpu_by_identity: dict[tuple[str, str | None], list[float]] = defaultdict(list)
-    instances_by_identity: dict[tuple[str, str | None], list[int]] = defaultdict(list)
+    cpu_by_identity = defaultdict(list)
+    instances_by_identity = defaultdict(list)
     for row in rows:
         raw = row.get("process_cpu")
         if not isinstance(raw, list):
             continue
-        sample_cpu: dict[tuple[str, str | None], float] = defaultdict(float)
-        sample_instances: dict[tuple[str, str | None], int] = defaultdict(int)
+        sample_cpu = defaultdict(float)
+        sample_instances = defaultdict(int)
         for process in raw:
             if not isinstance(process, dict):
                 continue
@@ -66,7 +66,8 @@ def process_cpu_summary(rows: list[dict]) -> list[dict]:
             if not np.isfinite(cpu):
                 continue
             parent = process.get("parent_process")
-            key = (name, parent if isinstance(parent, str) and parent else None)
+            key = (name, parent if isinstance(parent, str) and parent else None,
+                   process.get("pid"), process.get("start_ticks"))
             sample_cpu[key] += cpu
             sample_instances[key] += 1
         for key, cpu in sample_cpu.items():
@@ -77,6 +78,8 @@ def process_cpu_summary(rows: list[dict]) -> list[dict]:
         {
             "process": key[0],
             "parent_process": key[1],
+            "pid": key[2],
+            "start_ticks": key[3],
             "cpu_percent_one_core": stats(values),
             "instance_count": stats(instances_by_identity[key]),
         }
@@ -211,6 +214,12 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     phases = {}
     missing = []
     written_at = []
+    recorded_frame_keys = set()
+    recorded_dispatches = set()
+    preview_frame_keys = {
+        f"{result.get('run_id')}:{event['slot']}:{event['frame_index']}"
+        for event in events if event['stage'] == 'preview_delivery' and event.get('frame_index') is not None
+    }
     dropped_pairs = 0
     recording_failures = []
     for path in (root/"recordings").glob("*/manifest.json"):
@@ -229,6 +238,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         for row in load_timing_rows(path.parent,manifest):
             if row.get("engine_run_id") == result.get("run_id") and row.get("recorded_monotonic_offset_ms") is not None:
                 written_at.append(int(anchor)+int(row["recorded_monotonic_offset_ms"]*1e6))
+                recorded_dispatches.add(row.get("dispatch_id"))
+                recorded_frame_keys.update(camera.get("frame_key") for camera in row.get("cameras", {}).values())
         dropped_pairs += manifest.get("dropped_pairs",0)
     written_at.sort()
     retirement_phase: dict[tuple[str, int, int | None, float | None], str] = {}
@@ -249,6 +260,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     for index, definition in enumerate(scenario["phases"]):
         name = definition["name"]
         phase = by_phase[name]
+        batch_events = stages[name].get("model_batch", [])
+        frame_keys = {key for event in batch_events for key in event.get("frame_ids", [])}
         clock_samples = [row for row in (status_samples or resources) if row["phase"] == name]
         gpu_steps = sorted({row.get("clocks", {}).get("gpu_clock_hz") for row in clock_samples
                             if row.get("clocks", {}).get("gpu_clock_hz") is not None})
@@ -646,6 +659,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "limits":"PAD/face-ID apply to unknown tracks until lock, not every face crop. Sampled crop intervals are diagnostics, not total crop counts. Aggregate model counts alone do not prove per-track acquisition progress or identity retention.",
             },
             "recognition_progress": recognition_progress,
+            "frame_links": {
+                "batch_calls": len(batch_events) if batch_events else None,
+                "dispatched_frame_keys": len(frame_keys) if batch_events else None,
+                "preview_received_frame_keys": len(frame_keys & preview_frame_keys) if batch_events and preview_frame_keys else None,
+                "recorded_frame_keys": len(frame_keys & recorded_frame_keys) if batch_events and recorded_frame_keys else None,
+                "recorded_dispatches": len({event.get('dispatch_id') for event in batch_events} & recorded_dispatches) if batch_events and recorded_dispatches else None,
+                "limits": "Engine-facing frame IDs, not every physical exposure. Unique output IDs can arrive in later phases. Recording deliberately selects a lower cadence; absence is not automatically loss. Native camera gaps, pending identity jobs and Passage completion need their separate evidence.",
+            },
             "preview":preview,
             "client_failures":client_failures,
             "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in phase),
@@ -817,6 +838,7 @@ def report_run(root: Path) -> dict:
             cpu = process["cpu_percent_one_core"]
             process_rows.append(
                 f'<tr><td>{html.escape(process["process"])}</td>'
+                f'<td>{process["pid"] if process["pid"] is not None else "unknown"}</td>'
                 f'<td>{html.escape(process["parent_process"] or "unknown")}</td>'
                 f'<td>{mean(cpu)}</td><td>{cpu["samples"]}</td></tr>'
             )
@@ -841,10 +863,16 @@ def report_run(root: Path) -> dict:
             '<th>Mean wall ms/call</th><th>Mean caller CPU ms/call</th>'
             '<th>Mean off-CPU ms/call</th><th>Intervals</th><th>Trace</th>'
             '</tr></thead><tbody>' + ''.join(stage_rows) + '</tbody></table>'
-            '<h3>Process CPU</h3><table><thead><tr><th>Process</th><th>Parent</th>'
+            '<h3>Process CPU</h3><table><thead><tr><th>Process</th><th>PID</th><th>Parent</th>'
             '<th>Mean % of one core when observed</th><th>Samples</th>'
             '</tr></thead><tbody>' + ''.join(process_rows) + '</tbody></table>'
             + ('<p>No process CPU samples.</p>' if not process_rows else '')
+            + '<h3>Frame outputs</h3><p>'
+            + ' / '.join(f'{html.escape(label)}: {phase["frame_links"][key] if phase["frame_links"][key] is not None else "unknown"}'
+                         for label, key in (("Dispatched", "dispatched_frame_keys"),
+                                            ("Preview received", "preview_received_frame_keys"),
+                                            ("Recorded", "recorded_frame_keys")))
+            + '</p><p>' + html.escape(phase["frame_links"]["limits"]) + '</p>'
             + ('<h3>Detector wait diagnostic</h3><table><thead><tr><th>Interval</th>'
                '<th>Mean ms</th><th>Samples</th></tr></thead><tbody>'
                + ''.join(waits) + '</tbody></table>' if waits else '')
@@ -868,7 +896,7 @@ table{border-collapse:collapse}th,td{text-align:left;padding:8px 14px;border-bot
 <p>The synthetic registry starts empty. Eligible faces generally remain unknown and keep requesting recognition work; live confirmed names stop that work. Enrollment and extra viewers add demand too. A normal phase is not a claim about an ordinary room.</p>
 <h2>Costs by phase</h2>
 <p>Stage values describe individual calls, not total device load. Off CPU is each call's wall time minus its calling-thread CPU time: it includes blocking and scheduling delay, and does not identify the cause. Native worker CPU can run while the caller waits. Nested stages overlap; do not add them. Sampled intervals do not establish total calls or work per second.</p>
-<p>Process CPU includes all threads and can exceed 100% when several cores work. Matching process and parent names are grouped. Only the top 20 CPU users are saved per status sample; omitted processes are unknown, not idle. These conditional means are not a complete CPU budget and must not be added to stage CPU.</p>
+<p>Process CPU includes all threads and can exceed 100% when several cores work. PID and recorded start time keep instances separate; older rows without IDs group matching names. Only the top 20 CPU users are saved per status sample; omitted processes are unknown, not idle. These conditional means are not a complete CPU budget and must not be added to stage CPU.</p>
 <p>Extra detector timing appears only when requested. Runnable delay is part of off-CPU time; completion wait can overlap CUDA intervals. The rows have their own sample counts and must not be added or subtracted to infer a cause or corrected FPS.</p>
 COST_TABLES
 <p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>

@@ -57,7 +57,7 @@ CLIENT_RESOURCE_PROPERTIES = (
 # one benchmark method useful for diagnosis without making trace serialization
 # the capacity limit it is meant to measure.
 TRACE_SAMPLE_EVERY = 8
-FULL_TRACE_STAGES = frozenset({"detector", "pose", "face_id", "pad"})
+FULL_TRACE_STAGES = frozenset({"detector", "pose", "face_id", "pad", "model_batch"})
 
 
 def _clock_anchor(label: str) -> dict[str, int | str]:
@@ -531,6 +531,10 @@ class Trace:
 class Scene:
     def __init__(self, definition: dict, trace: Trace) -> None:
         self.definition, self.trace = definition, trace
+        self.warmup_phase = {
+            **next((phase for phase in definition["phases"] if phase["name"] == "normal"), definition["phases"][0]),
+            "name": "warmup",
+        }
         self.started: float | None = None
         self.textures: dict[tuple[int, ...], np.ndarray] = {}
         self.geometry_layouts: dict[tuple[int, ...], tuple[np.ndarray, ...]] = {}
@@ -552,7 +556,7 @@ class Scene:
 
     def phase(self) -> dict:
         if self.started is None or time.monotonic() < self.started:
-            return {**self.definition["phases"][min(1, len(self.definition["phases"])-1)], "name": "warmup"}
+            return self.warmup_phase
         index = int(max(0, time.monotonic() - self.started) / self.definition["phase_seconds"])
         return self.definition["phases"][min(index, len(self.definition["phases"]) - 1)]
 
@@ -644,11 +648,12 @@ class Scene:
         return buffer, batches
 
 
-def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None) -> None:
+def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None, context=None) -> None:
     original = getattr(owner, method)
 
     @functools.wraps(original)
     def call(*args, **kwargs):
+        work_context = {} if context is None else context()
         measured = trace.should_measure(stage)
         graphs = getattr(owner, "_cuda_graphs", None) if stage == "detector" else None
         previous_gpu_measure = getattr(graphs, "measure_gpu_execution", False)
@@ -716,6 +721,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 scene.model_inputs.enrollment_tail = previous_enrollment_tail
                 if stage == "pose":
                     scene.model_inputs.pending_enrollment_tail = 0
+        count = work_context.get("count", count)
         trace.add(stage, count)
         event = None if start is None else {
             "stage": stage, "phase": scene.phase()["name"],
@@ -723,6 +729,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             "end": end,
             "count": count,
             "intervals_sampled": stage not in FULL_TRACE_STAGES,
+            **work_context,
         }
         if event is not None and stage == "detector" and gpu_sampled:
             gpu_ms = getattr(graphs, "last_gpu_execution_ms", None)
@@ -821,8 +828,19 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
 
 
 def install_scene(engine, scene: Scene, trace: Trace) -> None:
+    from pipeline.production import engine as engine_module
     from pipeline.production import tensorrt_graph
     from pipeline.production.recognition.anti_spoof import AntiSpoofResult
+    def frame_context():
+        packets = engine._inflight_packets
+        return {
+            "count": len(packets),
+            "dispatch_id": f"{engine.run_id}:{engine.batch_count+1}",
+            "frame_ids": [f"{engine.run_id}:{packet.slot_id}:{packet.frame_index}" for packet in packets],
+            "captured_monotonic_ns": [int(packet.captured_at*1e9) for packet in packets],
+            "inference_enabled": [packet.inference_enabled for packet in packets],
+        }
+    wrap(trace, scene, engine_module, "process_model_batch", "model_batch", context=frame_context)
     wrap(trace, scene, tensorrt_graph, "copy_to_reusable_cpu", "model_output_copy", scene.model_rows)
     wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
     wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")

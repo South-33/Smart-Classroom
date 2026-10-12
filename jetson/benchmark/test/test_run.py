@@ -320,7 +320,9 @@ def test_pose_worker_keeps_scoped_geometry_through_output_adapter():
 
 
 def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():
-    scene = benchmark.Scene({"seed": 1, "warmup_seconds": 20}, SimpleNamespace())
+    definition = json.loads(SCENARIO.read_text())
+    definition.update(seed=1, warmup_seconds=20)
+    scene = benchmark.Scene(definition, SimpleNamespace())
     status = {"engine_run_id": "pilot", "streams": {"A": {
         "processed": {"current_2s": 30}, "capture_health": {"latest_frame_age_ms": 10},
     }}}
@@ -469,7 +471,7 @@ def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path
             "stage_trace": "sampled",
             "stage_interval_scope": "wrapped_production_call",
             "sample_every_calls": 8,
-            "fully_traced_stages": ["detector", "face_id", "pad", "pose"],
+            "fully_traced_stages": ["detector", "face_id", "model_batch", "pad", "pose"],
             "counts": "complete even when stage intervals are sampled",
             "detector_gpu_events_requested": False,
         }
@@ -881,6 +883,13 @@ def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes(
     assert summary[1]["process"] == "Xorg"
     assert summary[1]["cpu_percent_one_core"]["mean"] == 12.0
     assert summary[1]["cpu_percent_one_core"]["samples"] == 1
+    distinct = process_cpu_summary([{"process_cpu": [
+        {"pid": 7, "start_ticks": 1, "process": "python", "cpu_percent_one_core": 40},
+        {"pid": 8, "start_ticks": 2, "process": "python", "cpu_percent_one_core": 30},
+    ]}, {"process_cpu": [
+        {"pid": 7, "start_ticks": 3, "process": "python", "cpu_percent_one_core": 50},
+    ]}])
+    assert [(r["pid"], r["start_ticks"]) for r in distinct] == [(7, 3), (7, 1), (8, 2)]
 
 
 def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path):
@@ -1238,11 +1247,24 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     (session/"manifest.json").write_text(json.dumps({"dropped_pairs":1,"timing":{
         "index_file":"timing.jsonl","anchor":{"monotonic_ns":"1000000000"}}}))
     (session/"timing.jsonl").write_text("\n".join(json.dumps({"engine_run_id":owner,
-        "recorded_monotonic_offset_ms":offset}) for owner,offset in
+        "recorded_monotonic_offset_ms":offset,
+        "dispatch_id":f"{owner}:{offset}",
+        "cameras":{slot:{"frame_key":f"{owner}:{slot}:{offset}"} for slot in ("A","B")}}) for owner,offset in
         (("benchmark",100),("benchmark",1100),("pilot",1500),("benchmark",2100))))
     events = [{"stage":stage,"phase":"normal","count":1,
                "start":{"wall_ns":1,"thread_cpu_ns":1},
                "end":{"wall_ns":2,"thread_cpu_ns":2}} for stage in ("detector","pose")]
+    events += [{"stage":"model_batch","phase":"normal","count":2,
+                "dispatch_id":f"benchmark:{offset}",
+                "frame_ids":[f"benchmark:{slot}:{offset}" for slot in ("A","B")],
+                "start":{"wall_ns":1,"thread_cpu_ns":1},
+                "end":{"wall_ns":2,"thread_cpu_ns":2}} for offset in (100,1100,2100)]
+    # Output may arrive after the source phase; repeated viewers share one ID.
+    events += [{"stage":"preview_delivery","phase":"recovery","count":1,
+                "slot":slot,"frame_index":100,"viewer":viewer,
+                "start":{"wall_ns":3,"thread_cpu_ns":2},
+                "end":{"wall_ns":3,"thread_cpu_ns":2}}
+               for slot in ("A","B") for viewer in (0,1)]
     (root/"stages.jsonl").write_text("\n".join(map(json.dumps,events)))
     for slot in ("a","b"):
         (session/f"camera_{slot}.mp4").write_bytes(b"saved")
@@ -1250,6 +1272,11 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert saved_events == events
     assert summary["phases"]["normal"]["recording_written_pairs"] == 2
     assert summary["phases"]["normal"]["recording_written_fps"] == 1
+    links = summary["phases"]["normal"]["frame_links"]
+    assert links["dispatched_frame_keys"] == 6
+    assert links["preview_received_frame_keys"] == 2
+    assert links["recorded_frame_keys"] == 6
+    assert links["recorded_dispatches"] == 3
     assert summary["phases"]["normal"]["recording_pair_gap_ms"]["max"] == 1000
     assert summary["recording_dropped_pairs"] == 1
     assert "Recording: 1 dropped pair(s)" in summary["missing_work"]
@@ -1419,6 +1446,10 @@ def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
         ],
     }
     scene = Scene(definition, SimpleNamespace())
+    normal = {**definition["phases"][0], "name": "normal", "people": 4, "faces": 2}
+    short = {**definition, "phases": [normal, definition["phases"][0]]}
+    assert Scene(short, SimpleNamespace()).phase()["people"] == 4
+    assert scene.phase()["people"] == 12  # No named normal phase: warm the first phase.
     boxes, _points = scene.geometry((384, 640), 12, 6)
     raw = np.zeros((300, 6), dtype=np.float32)
     raw[: len(boxes), :4] = boxes
