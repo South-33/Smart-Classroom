@@ -27,6 +27,23 @@
     "candidate_wall_ms_per_step": [2.4474989358471553, 2.488847934146179],
     "interpretation": "The candidate repeats about 9-11% lower model-step CPU while preserving bit-identical outputs in this deterministic sequence."
   },
+  "paired_same_process_probe": {
+    "method": "One low-priority Jetson process created an unoptimized and optimized directional state from the same installed model, then evaluated both on every identical timestep for 1400 steps; the first 200 were excluded from timing and all outputs were compared exactly.",
+    "baseline": {
+      "mean_ms": 2.5458524533333335,
+      "median_ms": 2.523392,
+      "p95_ms": 2.788288
+    },
+    "optimized": {
+      "mean_ms": 2.2949869333333335,
+      "median_ms": 2.285248,
+      "p95_ms": 2.512384
+    },
+    "mean_saving_percent": 9.853890773266805,
+    "exact_outputs": true,
+    "max_abs_delta": 0.0,
+    "tail_exact": true
+  },
   "rejected_thread_pool_trial": {
     "question": "Would reducing Torch inter-op threads from 6 to 1 remove tiny-model scheduler overhead?",
     "interop_6_cpu_ms_per_step": [2.8062697866666673, 2.6607713333333334],
