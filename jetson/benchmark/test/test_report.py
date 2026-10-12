@@ -149,11 +149,27 @@ def test_compare_reports_service_cgroup_resource_deltas(monkeypatch) -> None:
     reference["phases"] = {"busy": {**common["phases"]["busy"], "service_cgroup_resources": [
         {"service": "remote", "cpu_percent_one_core": {"mean": 34.0}, "memory_mib": {"mean": 100.0}},
         {"service": "terminal", "cpu_percent_one_core": {"mean": 15.0}, "memory_mib": {"mean": 70.0}},
-    ]}}
+    ], "remote_transport": {
+        "camera_work_cpu_percent_one_core": {"mean": 19.0},
+        "slots": {"A": {
+            "encode_thread_cpu_ms_per_frame": {"mean": 2.5},
+            "work_thread_cpu_ms_per_frame": {"mean": 3.1},
+            "estimated_work_cpu_percent_one_core": {"mean": 9.3},
+            "output_fps": {"mean": 30.0},
+        }},
+    }}}
     candidate["phases"] = {"busy": {**common["phases"]["busy"], "service_cgroup_resources": [
         {"service": "remote", "cpu_percent_one_core": {"mean": 30.5}, "memory_mib": {"mean": 98.0}},
         {"service": "terminal", "cpu_percent_one_core": {"mean": 14.0}, "memory_mib": {"mean": 70.5}},
-    ]}}
+    ], "remote_transport": {
+        "camera_work_cpu_percent_one_core": {"mean": 19.2},
+        "slots": {"A": {
+            "encode_thread_cpu_ms_per_frame": {"mean": 2.5},
+            "work_thread_cpu_ms_per_frame": {"mean": 3.0},
+            "estimated_work_cpu_percent_one_core": {"mean": 9.0},
+            "output_fps": {"mean": 30.0},
+        }},
+    }}}
     monkeypatch.setattr(
         report,
         "summarize",
@@ -167,6 +183,10 @@ def test_compare_reports_service_cgroup_resource_deltas(monkeypatch) -> None:
         "remote": {"cpu_percent_one_core": -3.5, "memory_mib": -2.0},
         "terminal": {"cpu_percent_one_core": -1.0, "memory_mib": 0.5},
     }
+    remote_delta = comparison["candidate_minus_reference"]["busy"]["remote_transport"]
+    assert remote_delta["camera_work_cpu_percent_one_core"] == pytest.approx(0.2)
+    assert remote_delta["slots"]["A"]["encode_thread_cpu_ms_per_frame"] == 0.0
+    assert remote_delta["slots"]["A"]["work_thread_cpu_ms_per_frame"] == pytest.approx(-0.1)
 
 
 def test_remote_transport_summary_estimates_encoder_thread_cpu() -> None:

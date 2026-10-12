@@ -1242,6 +1242,30 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
                 b = second_services.get(service, {}).get(metric, {}).get("mean")
                 service_delta[metric] = None if a is None or b is None else b-a
             differences[name]["service_cgroups"][service] = service_delta
+        first_remote = left["phases"][name].get("remote_transport") or {}
+        second_remote = right["phases"][name].get("remote_transport") or {}
+        remote_delta: dict[str, object] = {}
+        a = (first_remote.get("camera_work_cpu_percent_one_core") or {}).get("mean")
+        b = (second_remote.get("camera_work_cpu_percent_one_core") or {}).get("mean")
+        remote_delta["camera_work_cpu_percent_one_core"] = (
+            None if a is None or b is None else b - a
+        )
+        remote_delta["slots"] = {}
+        for slot in ("A", "B", "TERMINAL"):
+            first_slot = (first_remote.get("slots") or {}).get(slot) or {}
+            second_slot = (second_remote.get("slots") or {}).get(slot) or {}
+            slot_delta = {}
+            for metric in (
+                "encode_thread_cpu_ms_per_frame",
+                "work_thread_cpu_ms_per_frame",
+                "estimated_work_cpu_percent_one_core",
+                "output_fps",
+            ):
+                a = (first_slot.get(metric) or {}).get("mean")
+                b = (second_slot.get(metric) or {}).get("mean")
+                slot_delta[metric] = None if a is None or b is None else b - a
+            remote_delta["slots"][slot] = slot_delta
+        differences[name]["remote_transport"] = remote_delta
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
             "capacity_note":"Observed frame loss is retained as a saturation result and does not by itself invalidate a matched comparison"
                 if left.get("capacity_limits") or right.get("capacity_limits") else None,
