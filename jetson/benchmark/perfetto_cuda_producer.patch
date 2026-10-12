@@ -1,0 +1,941 @@
+diff --git a/perfetto-cuda-injection/src/callbacks.rs b/perfetto-cuda-injection/src/callbacks.rs
+index 6f89ddb..9ec9b66 100644
+--- a/perfetto-cuda-injection/src/callbacks.rs
++++ b/perfetto-cuda-injection/src/callbacks.rs
+@@ -17,26 +17,25 @@ use crate::state::{KernelActivity, KernelLaunch, MemcpyActivity, MemsetActivity,
+ use libc::c_void;
+ use perfetto_gpu_compute_injection::tracing::{
+     get_counter_config, get_track_event_data_source, is_cuda_driver_debug_enabled_for,
+-    is_cuda_driver_enabled_for, is_cuda_events_enabled, is_cuda_runtime_debug_enabled_for,
+-    is_cuda_runtime_enabled_for, is_instrumented_enabled, is_tx_events_enabled,
+-    is_tx_events_enabled_for, process_track_uuid, thread_track_uuid, trace_time_ns,
+-    TrackEventIncrState,
++    is_cuda_driver_enabled_for, is_cuda_events_enabled, is_cuda_memory_enabled_for,
++    is_cuda_runtime_debug_enabled_for, is_cuda_runtime_enabled_for, is_instrumented_enabled,
++    is_tx_events_enabled, is_tx_events_enabled_for, process_track_uuid, thread_track_uuid,
++    trace_time_ns, TrackEventIncrState,
+ };
+ use perfetto_gpu_compute_injection::{injection_fatal, injection_log};
+ use perfetto_sdk::data_source::TraceContext;
+-use perfetto_sdk::protos::trace::interned_data::interned_data::InternedData;
+-use perfetto_sdk::protos::trace::trace_packet::{
+-    TracePacket, TracePacketDefaults, TracePacketSequenceFlags,
++use perfetto_sdk::protos::trace::trace_packet::TracePacket;
++use perfetto_sdk::protos::trace::track_event::counter_descriptor::{
++    CounterDescriptor, CounterDescriptorUnit,
+ };
+-use perfetto_sdk::protos::trace::track_event::track_event::EventCategory;
+-use perfetto_sdk::protos::trace::track_event::track_event::EventName;
++use perfetto_sdk::protos::trace::track_event::track_descriptor::TrackDescriptor;
+ use perfetto_sdk::protos::trace::track_event::track_event::TrackEvent as TrackEventProto;
+-use perfetto_sdk::protos::trace::track_event::track_event::TrackEventDefaults;
+ use perfetto_sdk::protos::trace::track_event::track_event::TrackEventType;
+ use perfetto_sdk_protos_gpu::protos::trace::gpu::gpu_track_event::{
+     GpuApi, GpuCorrelation, TrackEventExt as GpuTrackEventExt,
+ };
+ use std::cell::RefCell;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::{ffi::CStr, panic, ptr};
+ 
+ /// Buffer size for activity records (8 MB).
+@@ -44,6 +43,9 @@ const BUF_SIZE: usize = 8 * 1024 * 1024;
+ /// Alignment for activity buffers (8 bytes).
+ const ALIGN_SIZE: usize = 8;
+ 
++pub(crate) static DROPPED_ACTIVITY_RECORDS: AtomicU64 = AtomicU64::new(0);
++pub(crate) static DROPPED_ACTIVITY_QUERY_ERRORS: AtomicU64 = AtomicU64::new(0);
++
+ thread_local! {
+     /// Per-thread NVTX range name stack, maintained by push/pop callbacks.
+     static NVTX_RANGE_STACK: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+@@ -80,6 +82,7 @@ const CUDA_RUNTIME_DEBUG_CATEGORY_IID: u64 = 2;
+ const CUDA_DRIVER_CATEGORY_IID: u64 = 3;
+ const CUDA_DRIVER_DEBUG_CATEGORY_IID: u64 = 4;
+ const TX_CATEGORY_IID: u64 = 5;
++const CUDA_MEMORY_CATEGORY_IID: u64 = 6;
+ 
+ fn is_cuda_category(iid: u64) -> bool {
+     matches!(
+@@ -88,9 +91,76 @@ fn is_cuda_category(iid: u64) -> bool {
+             | CUDA_RUNTIME_DEBUG_CATEGORY_IID
+             | CUDA_DRIVER_CATEGORY_IID
+             | CUDA_DRIVER_DEBUG_CATEGORY_IID
++            | CUDA_MEMORY_CATEGORY_IID
+     )
+ }
+ 
++#[derive(Clone, Copy)]
++struct MemoryTraceArgs {
++    address: u64,
++    bytes: u64,
++    memory_kind: u32,
++    correlation_id: u32,
++    process_id: u32,
++    device_id: u32,
++    context_id: u32,
++    stream_id: u32,
++    is_async: bool,
++}
++
++fn memory_track_uuid(address: u64) -> u64 {
++    process_track_uuid() ^ address.rotate_left(17) ^ 0xc0da_6d65_6d00_0001
++}
++
++fn emit_memory_counter(
++    ctx: &mut TraceContext<TrackEventIncrState>,
++    ts: u64,
++    event_name: &str,
++    memory: MemoryTraceArgs,
++) {
++    let track_uuid = memory_track_uuid(memory.address);
++    let process_uuid = process_track_uuid();
++    let track_name = format!(
++        "CUDA allocation 0x{:x} kind={} device={} context={}",
++        memory.address, memory.memory_kind, memory.device_id, memory.context_id
++    );
++    let description = format!(
++        "address=0x{:x} stream={} correlation={} async={}",
++        memory.address, memory.stream_id, memory.correlation_id, memory.is_async
++    );
++
++    ctx.add_packet(|packet: &mut TracePacket| {
++        packet.set_track_descriptor(|descriptor: &mut TrackDescriptor| {
++            descriptor.set_uuid(track_uuid);
++            descriptor.set_parent_uuid(process_uuid);
++            descriptor.set_name(&track_name);
++            descriptor.set_description(&description);
++            descriptor.set_counter(|counter: &mut CounterDescriptor| {
++                counter.set_unit(CounterDescriptorUnit::UnitSizeBytes);
++                counter.set_unit_name("bytes");
++                counter.set_is_incremental(false);
++            });
++        });
++    });
++
++    let value = if event_name == "cudaMemoryFree" {
++        0
++    } else {
++        i64::try_from(memory.bytes).unwrap_or(i64::MAX)
++    };
++    ctx.add_packet(|packet: &mut TracePacket| {
++        packet.set_timestamp(ts);
++        packet.set_track_event(|event: &mut TrackEventProto| {
++            event.set_type(TrackEventType::TypeCounter);
++            event.set_track_uuid(track_uuid);
++            event.set_name(event_name);
++            event.set_categories("cuda_memory");
++            event.set_counter_value(value);
++            GpuTrackEventExt::set_gpu_api(event, GpuApi::GpuApiCuda);
++        });
++    });
++}
++
+ /// Maps a runtime API base name to the matching category iid. Mirrors the
+ /// blocklist in kineto's CuptiCbidRegistry — anything in the blocklist goes
+ /// to `cuda_runtime.debug`, everything else to `cuda_runtime`.
+@@ -134,14 +204,15 @@ fn is_gpu_work_cbid(cbid: CUpti_CallbackId) -> bool {
+ #[allow(clippy::too_many_arguments)]
+ fn emit_track_event_with_interning(
+     ctx: &mut TraceContext<TrackEventIncrState>,
+-    state: &mut TrackEventIncrState,
++    _state: &mut TrackEventIncrState,
+     ts: u64,
+     track_uuid: u64,
+     category_iid: u64,
+-    _category_name: &str,
++    category_name: &str,
+     event_type: TrackEventType,
+     name: Option<&str>,
+     gpu_correlation: Option<u64>,
++    memory_args: Option<MemoryTraceArgs>,
+ ) {
+     let inst_id = ctx.instance_index();
+     let enabled = match category_iid {
+@@ -149,98 +220,29 @@ fn emit_track_event_with_interning(
+         CUDA_RUNTIME_DEBUG_CATEGORY_IID => is_cuda_runtime_debug_enabled_for(inst_id),
+         CUDA_DRIVER_CATEGORY_IID => is_cuda_driver_enabled_for(inst_id),
+         CUDA_DRIVER_DEBUG_CATEGORY_IID => is_cuda_driver_debug_enabled_for(inst_id),
++        CUDA_MEMORY_CATEGORY_IID => is_cuda_memory_enabled_for(inst_id),
+         TX_CATEGORY_IID => is_tx_events_enabled_for(inst_id),
+         _ => false,
+     };
+     if !enabled {
+         return;
+     }
+-    // Sequential per-sequence iids: 1-2 byte varints vs the 9-10 byte
+-    // hash we used previously. interned_names doubles as the "have we
+-    // emitted this name?" check — a fresh insert means we still need to
+-    // emit the EventName entry below.
+-    let (name_iid, new_name) = match name {
+-        Some(n) => match state.interned_names.get(n) {
+-            Some(&iid) => (Some(iid), false),
+-            None => {
+-                let iid = state.next_name_iid;
+-                state.next_name_iid += 1;
+-                state.interned_names.insert(n.to_string(), iid);
+-                (Some(iid), true)
+-            }
+-        },
+-        None => (None, false),
+-    };
+-    let need_state_clear = std::mem::replace(&mut state.was_cleared, false);
+ 
+-    if need_state_clear || new_name {
+-        ctx.add_packet(|packet: &mut TracePacket| {
+-            if need_state_clear {
+-                packet.set_sequence_flags(
+-                    TracePacketSequenceFlags::SeqIncrementalStateCleared as u32,
+-                );
+-                // Per-sequence defaults — pin this thread's track as the
+-                // default so subsequent event packets can omit set_track_uuid
+-                // (saves ~10 bytes per packet for the typical case where the
+-                // calling thread issues all CUDA work).
+-                packet.set_trace_packet_defaults(|defaults: &mut TracePacketDefaults| {
+-                    defaults.set_track_event_defaults(|te_defaults: &mut TrackEventDefaults| {
+-                        te_defaults.set_track_uuid(track_uuid);
+-                    });
+-                });
+-            }
+-            packet.set_interned_data(|interned_data: &mut InternedData| {
+-                // Categories are sequence-stable — only emit on state clear,
+-                // not on every new-name packet (otherwise every interned_data
+-                // re-emits the set and burns ~16 B per category per repeat).
+-                if need_state_clear {
+-                    interned_data.set_event_categories(|ec: &mut EventCategory| {
+-                        ec.set_iid(CUDA_RUNTIME_CATEGORY_IID);
+-                        ec.set_name("cuda_runtime");
+-                    });
+-                    interned_data.set_event_categories(|ec: &mut EventCategory| {
+-                        ec.set_iid(CUDA_RUNTIME_DEBUG_CATEGORY_IID);
+-                        ec.set_name("cuda_runtime.debug");
+-                    });
+-                    interned_data.set_event_categories(|ec: &mut EventCategory| {
+-                        ec.set_iid(CUDA_DRIVER_CATEGORY_IID);
+-                        ec.set_name("cuda_driver");
+-                    });
+-                    interned_data.set_event_categories(|ec: &mut EventCategory| {
+-                        ec.set_iid(CUDA_DRIVER_DEBUG_CATEGORY_IID);
+-                        ec.set_name("cuda_driver.debug");
+-                    });
+-                    interned_data.set_event_categories(|ec: &mut EventCategory| {
+-                        ec.set_iid(TX_CATEGORY_IID);
+-                        ec.set_name("tx");
+-                    });
+-                }
+-                if new_name {
+-                    if let (Some(n), Some(iid)) = (name, name_iid) {
+-                        interned_data.set_event_names(|en: &mut EventName| {
+-                            en.set_iid(iid);
+-                            en.set_name(n);
+-                        });
+-                    }
+-                }
+-            });
+-        });
+-        if need_state_clear {
+-            state.default_track_uuid = Some(track_uuid);
+-        }
++    if let (Some(memory), Some(event_name)) = (memory_args, name) {
++        emit_memory_counter(ctx, ts, event_name, memory);
+     }
+ 
++    // Keep CUDA API packets self-contained. If a trace-writer packet is lost,
++    // later API events remain decodable instead of depending on missing
++    // interned names, categories, or per-sequence track defaults.
+     ctx.add_packet(|packet: &mut TracePacket| {
+         packet.set_timestamp(ts);
+-        packet.set_sequence_flags(TracePacketSequenceFlags::SeqNeedsIncrementalState as u32);
+         packet.set_track_event(|te: &mut TrackEventProto| {
+             te.set_type(event_type);
+-            if state.default_track_uuid != Some(track_uuid) {
+-                te.set_track_uuid(track_uuid);
+-            }
+-            te.set_category_iids(category_iid);
+-            if let Some(iid) = name_iid {
+-                te.set_name_iid(iid);
++            te.set_track_uuid(track_uuid);
++            te.set_categories(category_name);
++            if let Some(name) = name {
++                te.set_name(name);
+             }
+             if is_cuda_category(category_iid) {
+                 GpuTrackEventExt::set_gpu_api(te, GpuApi::GpuApiCuda);
+@@ -315,8 +317,8 @@ pub unsafe extern "C" fn buffer_requested(
+ ///
+ /// This function is intended to be called by CUPTI. Pointers must be valid.
+ pub unsafe extern "C" fn buffer_completed(
+-    _ctx: CUcontext,
+-    _stream_id: u32,
++    ctx: CUcontext,
++    stream_id: u32,
+     buffer: *mut u8,
+     _size: usize,
+     valid_size: usize,
+@@ -340,8 +342,8 @@ pub unsafe extern "C" fn buffer_completed(
+                             registers_per_thread: k.registersPerThread,
+                             dynamic_shared_memory: k.dynamicSharedMemory,
+                             static_shared_memory: k.staticSharedMemory,
+-                            start: k.start,
+-                            end: k.end,
++                            start: profiler::activity_timestamp_to_trace(k.start),
++                            end: profiler::activity_timestamp_to_trace(k.end),
+                             device_id: k.deviceId,
+                             context_id: k.contextId,
+                             stream_id: k.streamId,
+@@ -357,8 +359,8 @@ pub unsafe extern "C" fn buffer_completed(
+                         data.memcpy_activities.push(MemcpyActivity {
+                             copy_kind: m.copyKind,
+                             bytes: m.bytes,
+-                            start: m.start,
+-                            end: m.end,
++                            start: profiler::activity_timestamp_to_trace(m.start),
++                            end: profiler::activity_timestamp_to_trace(m.end),
+                             device_id: m.deviceId,
+                             context_id: m.contextId,
+                             stream_id: m.streamId,
+@@ -375,8 +377,8 @@ pub unsafe extern "C" fn buffer_completed(
+                             value: m.value,
+                             bytes: m.bytes,
+                             memory_kind: m.memoryKind,
+-                            start: m.start,
+-                            end: m.end,
++                            start: profiler::activity_timestamp_to_trace(m.start),
++                            end: profiler::activity_timestamp_to_trace(m.end),
+                             device_id: m.deviceId,
+                             context_id: m.contextId,
+                             stream_id: m.streamId,
+@@ -385,9 +387,79 @@ pub unsafe extern "C" fn buffer_completed(
+                             correlation_id: m.correlationId,
+                         });
+                     }
++                } else if r.kind == CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMORY2 {
++                    let m = &*(record as *const CUpti_ActivityMemory4);
++                    let memory_operation_type = m.memoryOperationType;
++                    let address = m.address;
++                    let bytes = m.bytes;
++                    let timestamp = profiler::activity_timestamp_to_trace(m.timestamp);
++                    let memory_kind = m.memoryKind;
++                    let correlation_id = m.correlationId;
++                    let process_id = m.processId;
++                    let device_id = m.deviceId;
++                    let context_id = m.contextId;
++                    let stream_id = m.streamId;
++                    let is_async = m.isAsync != 0;
++                    let event_name = match memory_operation_type {
++                        CUpti_ActivityMemoryOperationType_CUPTI_ACTIVITY_MEMORY_OPERATION_TYPE_ALLOCATION => {
++                            "cudaMemoryAlloc"
++                        }
++                        CUpti_ActivityMemoryOperationType_CUPTI_ACTIVITY_MEMORY_OPERATION_TYPE_RELEASE => {
++                            "cudaMemoryFree"
++                        }
++                        _ => continue,
++                    };
++                    if timestamp == 0 {
++                        eprintln!(
++                            "==INJECTION== WARNING: memory activity with invalid timestamp address=0x{:x} bytes={}",
++                            address, bytes
++                        );
++                        continue;
++                    }
++                    let memory = MemoryTraceArgs {
++                        address,
++                        bytes,
++                        memory_kind,
++                        correlation_id,
++                        process_id,
++                        device_id,
++                        context_id,
++                        stream_id,
++                        is_async,
++                    };
++                    let track_uuid = thread_track_uuid();
++                    get_track_event_data_source().trace(|ctx| {
++                        ctx.with_incremental_state(|ctx, state| {
++                            ensure_track_descriptor(ctx, state, track_uuid);
++                            emit_track_event_with_interning(
++                                ctx,
++                                state,
++                                timestamp,
++                                track_uuid,
++                                CUDA_MEMORY_CATEGORY_IID,
++                                "cuda_memory",
++                                TrackEventType::TypeInstant,
++                                Some(event_name),
++                                None,
++                                Some(memory),
++                            );
++                        });
++                    });
+                 }
+             }
+         }
++        match profiler::activity_get_num_dropped_records(ctx, stream_id) {
++            Ok(dropped) => {
++                DROPPED_ACTIVITY_RECORDS.fetch_add(dropped as u64, Ordering::Relaxed);
++            }
++            Err(error) => {
++                DROPPED_ACTIVITY_QUERY_ERRORS.fetch_add(1, Ordering::Relaxed);
++                eprintln!(
++                    "==INJECTION== WARNING: failed to query dropped CUPTI activity records: {:?}",
++                    error
++                );
++            }
++        }
+         libc::free(buffer as *mut c_void);
+     });
+ }
+@@ -475,6 +547,7 @@ pub unsafe extern "C" fn profiler_callback_handler(
+                                     TrackEventType::TypeSliceBegin,
+                                     Some(&ev.name),
+                                     ev.correlation,
++                                    None,
+                                 );
+                                 emit_track_event_with_interning(
+                                     ctx,
+@@ -486,6 +559,7 @@ pub unsafe extern "C" fn profiler_callback_handler(
+                                     TrackEventType::TypeSliceEnd,
+                                     None,
+                                     None,
++                                    None,
+                                 );
+                             });
+                         });
+@@ -528,6 +602,7 @@ pub unsafe extern "C" fn profiler_callback_handler(
+                                 TrackEventType::TypeSliceBegin,
+                                 Some(base_name),
+                                 correlation,
++                                None,
+                             );
+                         });
+                     });
+@@ -545,6 +620,7 @@ pub unsafe extern "C" fn profiler_callback_handler(
+                                 TrackEventType::TypeSliceEnd,
+                                 None,
+                                 None,
++                                None,
+                             );
+                         });
+                     });
+@@ -971,6 +1047,7 @@ pub unsafe extern "C" fn profiler_callback_handler(
+                                     TrackEventType::TypeSliceBegin,
+                                     Some(&name),
+                                     None,
++                                    None,
+                                 );
+                             });
+                         });
+@@ -997,6 +1074,7 @@ pub unsafe extern "C" fn profiler_callback_handler(
+                                 TrackEventType::TypeSliceEnd,
+                                 None,
+                                 None,
++                                None,
+                             );
+                         });
+                     });
+diff --git a/perfetto-cuda-injection/src/cupti_profiler/activity.rs b/perfetto-cuda-injection/src/cupti_profiler/activity.rs
+index 32add87..a7cec25 100644
+--- a/perfetto-cuda-injection/src/cupti_profiler/activity.rs
++++ b/perfetto-cuda-injection/src/cupti_profiler/activity.rs
+@@ -13,6 +13,9 @@
+ // limitations under the License.
+ 
+ use crate::cupti_profiler::bindings::*;
++use std::sync::atomic::{AtomicI64, Ordering};
++
++static ACTIVITY_TIMESTAMP_OFFSET_NS: AtomicI64 = AtomicI64::new(0);
+ 
+ /// Enables a CUPTI activity kind.
+ pub fn activity_enable(kind: CUpti_ActivityKind) -> Result<(), CUptiResult> {
+@@ -73,3 +76,35 @@ pub unsafe fn activity_get_next_record(
+     }
+     Ok(())
+ }
++
++/// Returns the number of activity records dropped for a context and stream.
++pub fn activity_get_num_dropped_records(
++    context: CUcontext,
++    stream_id: u32,
++) -> Result<usize, CUptiResult> {
++    let mut dropped = 0usize;
++    check_cupti!(unsafe { cuptiActivityGetNumDroppedRecords(context, stream_id, &mut dropped) });
++    Ok(dropped)
++}
++
++/// Returns a timestamp from CUPTI's default activity clock.
++pub fn activity_timestamp() -> Result<u64, CUptiResult> {
++    let mut timestamp = 0u64;
++    check_cupti!(unsafe { cuptiGetTimestamp(&mut timestamp) });
++    Ok(timestamp)
++}
++
++/// Sets the signed offset from CUPTI's default activity clock to the trace clock.
++pub fn set_activity_timestamp_offset(offset_ns: i64) {
++    ACTIVITY_TIMESTAMP_OFFSET_NS.store(offset_ns, Ordering::Relaxed);
++}
++
++/// Converts a CUPTI activity timestamp into the trace clock domain.
++pub fn activity_timestamp_to_trace(timestamp: u64) -> u64 {
++    let offset = ACTIVITY_TIMESTAMP_OFFSET_NS.load(Ordering::Relaxed);
++    if offset >= 0 {
++        timestamp.saturating_add(offset as u64)
++    } else {
++        timestamp.saturating_sub(offset.unsigned_abs())
++    }
++}
+diff --git a/perfetto-cuda-injection/src/cupti_profiler_sys/dispatch.rs b/perfetto-cuda-injection/src/cupti_profiler_sys/dispatch.rs
+index e7e9fd0..11ff643 100644
+--- a/perfetto-cuda-injection/src/cupti_profiler_sys/dispatch.rs
++++ b/perfetto-cuda-injection/src/cupti_profiler_sys/dispatch.rs
+@@ -255,6 +255,16 @@ dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
+         record: *mut *mut CUpti_Activity,
+     ) -> CUptiResult);
+ 
++dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
++    cuptiActivityGetNumDroppedRecords(
++        context: CUcontext,
++        streamId: u32,
++        dropped: *mut usize,
++    ) -> CUptiResult);
++
++dispatch_fn!(get_cupti_handle, CUPTI_ERROR_UNKNOWN,
++    cuptiGetTimestamp(timestamp: *mut u64) -> CUptiResult);
++
+ // ---------------------------------------------------------------------------
+ // CUPTI: profiler initialization
+ // ---------------------------------------------------------------------------
+diff --git a/perfetto-cuda-injection/src/lib.rs b/perfetto-cuda-injection/src/lib.rs
+index b794949..9550a0a 100644
+--- a/perfetto-cuda-injection/src/lib.rs
++++ b/perfetto-cuda-injection/src/lib.rs
+@@ -24,7 +24,8 @@ use perfetto_gpu_compute_injection::config::Config;
+ use perfetto_gpu_compute_injection::injection_log;
+ use perfetto_gpu_compute_injection::tracing::{
+     get_counter_config, get_counters_data_source, get_renderstages_data_source,
+-    get_track_event_data_source, register_backend, trace_time_ns, GpuBackend,
++    get_track_event_data_source, is_cuda_memory_enabled, register_backend, trace_time_ns,
++    GpuBackend,
+ };
+ use perfetto_sdk::{
+     data_source::{StopGuard, TraceContext},
+@@ -149,6 +150,23 @@ impl GpuBackend for CuptiBackend {
+ 
+     fn on_renderstages_start_no_counters(&self) {}
+ 
++    fn on_track_event_start(&self, inst_id: u32) {
++        if perfetto_gpu_compute_injection::tracing::is_cuda_memory_enabled_for(inst_id) {
++            injection_log!("CUPTI setup: memory activity");
++            if let Err(error) =
++                profiler::activity_enable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMORY2)
++            {
++                injection_log!("Failed to enable CUDA memory activity: {:?}", error);
++            }
++        }
++    }
++
++    fn on_track_event_stop(&self, _inst_id: u32) {
++        if !is_cuda_memory_enabled() {
++            let _ = profiler::activity_disable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMORY2);
++        }
++    }
++
+     fn register_counters_consumer(&self, inst_id: u32) {
+         if let Ok(mut state) = GLOBAL_STATE.lock() {
+             let offsets = ConsumerStartOffsets::snapshot(&state.context_data);
+@@ -219,6 +237,7 @@ impl GpuBackend for CuptiBackend {
+                 );
+                 let _ = profiler::activity_disable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMCPY);
+                 let _ = profiler::activity_disable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMSET);
++                let _ = profiler::activity_disable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMORY2);
+                 let _ = profiler::activity_flush_all(
+                     CUpti_ActivityFlag_CUPTI_ACTIVITY_FLAG_FLUSH_FORCED,
+                 );
+@@ -1356,6 +1375,11 @@ extern "C" fn end_execution() {
+         for inst_id in renderstage_ids {
+             nvidia.emit_renderstage_events_for_instance(inst_id, None);
+         }
++        eprintln!(
++            "==INJECTION== activity loss summary: dropped_records={} query_errors={}",
++            callbacks::DROPPED_ACTIVITY_RECORDS.load(Ordering::Relaxed),
++            callbacks::DROPPED_ACTIVITY_QUERY_ERRORS.load(Ordering::Relaxed)
++        );
+     });
+ }
+ 
+@@ -1363,28 +1387,149 @@ unsafe extern "C" fn activity_timestamp_callback() -> u64 {
+     perfetto_gpu_compute_injection::tracing::trace_time_ns()
+ }
+ 
++fn callback_base_name(name: &str) -> &str {
++    match name.rfind("_v") {
++        Some(pos) if name[pos + 2..].chars().all(|c| c.is_ascii_digit()) => &name[..pos],
++        _ => name,
++    }
++}
++
++fn is_low_overhead_runtime_callback(name: &str) -> bool {
++    let name = callback_base_name(name);
++    name.starts_with("cudaLaunch")
++        || name == "cudaGraphLaunch"
++        || name.starts_with("cudaMemcpy")
++        || name.starts_with("cudaMemset")
++        || matches!(
++            name,
++            "cudaStreamSynchronize"
++                | "cudaDeviceSynchronize"
++                | "cudaEventSynchronize"
++                | "cudaStreamWaitEvent"
++                | "cudaDeviceReset"
++                | "cudaMalloc"
++                | "cudaMallocAsync"
++                | "cudaMallocFromPoolAsync"
++                | "cudaFree"
++                | "cudaFreeAsync"
++        )
++}
++
++fn is_low_overhead_driver_callback(name: &str) -> bool {
++    let name = callback_base_name(name);
++    name.starts_with("cuLaunch")
++        || name == "cuGraphLaunch"
++        || name.starts_with("cuMemcpy")
++        || name.starts_with("cuMemset")
++        || matches!(
++            name,
++            "cuStreamSynchronize"
++                | "cuCtxSynchronize"
++                | "cuEventSynchronize"
++                | "cuStreamWaitEvent"
++                | "cuMemAlloc"
++                | "cuMemAllocAsync"
++                | "cuMemAllocFromPoolAsync"
++                | "cuMemFree"
++                | "cuMemFreeAsync"
++                | "cuMemCreate"
++                | "cuMemMap"
++                | "cuMemUnmap"
++                | "cuMemRelease"
++        )
++}
++
+ fn register_profiler_callbacks() -> Result<CUpti_SubscriberHandle, CUptiResult> {
+-    unsafe { profiler::activity_register_timestamp_callback(Some(activity_timestamp_callback)) }?;
++    injection_log!("CUPTI setup: activity timestamp callback");
++    match unsafe {
++        profiler::activity_register_timestamp_callback(Some(activity_timestamp_callback))
++    } {
++        Ok(()) => {}
++        Err(CUptiResult_CUPTI_ERROR_INSUFFICIENT_PRIVILEGES) => {
++            injection_log!("CUPTI setup: custom activity clock denied; testing default clock path");
++            let trace_before = trace_time_ns();
++            let cupti_timestamp = profiler::activity_timestamp()?;
++            let trace_after = trace_time_ns();
++            let trace_timestamp = trace_before + (trace_after.saturating_sub(trace_before) / 2);
++            let offset = i128::from(trace_timestamp) - i128::from(cupti_timestamp);
++            let offset = i64::try_from(offset).map_err(|_| CUptiResult_CUPTI_ERROR_UNKNOWN)?;
++            profiler::set_activity_timestamp_offset(offset);
++            injection_log!(
++                "CUPTI setup: default clock anchor cupti_ns={} trace_ns={} offset_ns={} bracket_ns={}",
++                cupti_timestamp,
++                trace_timestamp,
++                offset,
++                trace_after.saturating_sub(trace_before)
++            );
++        }
++        Err(error) => return Err(error),
++    }
+ 
++    injection_log!("CUPTI setup: subscriber");
+     let subscriber =
+         unsafe { profiler::subscribe(Some(profiler_callback_handler), ptr::null_mut()) }?;
+ 
+-    // Enable entire RUNTIME and DRIVER API domains so we can emit
+-    // track events directly from callbacks for all API calls.
+-    unsafe {
+-        profiler::enable_domain(
+-            1,
+-            subscriber,
+-            CUpti_CallbackDomain_CUPTI_CB_DOMAIN_RUNTIME_API,
+-        )
+-    }?;
+-    unsafe {
+-        profiler::enable_domain(
+-            1,
+-            subscriber,
+-            CUpti_CallbackDomain_CUPTI_CB_DOMAIN_DRIVER_API,
+-        )
+-    }?;
++    if std::env::var_os("INJECTION_LOW_OVERHEAD").is_some() {
++        let mut runtime_callbacks = 0u32;
++        for cbid in 1..CUpti_runtime_api_trace_cbid_enum_CUPTI_RUNTIME_TRACE_CBID_SIZE {
++            let name =
++                profiler::get_callback_name(CUpti_CallbackDomain_CUPTI_CB_DOMAIN_RUNTIME_API, cbid);
++            if is_low_overhead_runtime_callback(&name) {
++                unsafe {
++                    profiler::enable_callback(
++                        1,
++                        subscriber,
++                        CUpti_CallbackDomain_CUPTI_CB_DOMAIN_RUNTIME_API,
++                        cbid,
++                    )
++                }?;
++                runtime_callbacks += 1;
++            }
++        }
++
++        let mut driver_callbacks = 0u32;
++        for cbid in 1..CUpti_driver_api_trace_cbid_enum_CUPTI_DRIVER_TRACE_CBID_SIZE {
++            let name =
++                profiler::get_callback_name(CUpti_CallbackDomain_CUPTI_CB_DOMAIN_DRIVER_API, cbid);
++            if is_low_overhead_driver_callback(&name) {
++                unsafe {
++                    profiler::enable_callback(
++                        1,
++                        subscriber,
++                        CUpti_CallbackDomain_CUPTI_CB_DOMAIN_DRIVER_API,
++                        cbid,
++                    )
++                }?;
++                driver_callbacks += 1;
++            }
++        }
++        injection_log!(
++            "CUPTI setup: low-overhead callbacks runtime={} driver={}",
++            runtime_callbacks,
++            driver_callbacks
++        );
++    } else {
++        // Full API domains remain available for deep diagnosis. The SmartCampus
++        // harness opts into the selective path because activity records provide
++        // kernel/copy intervals and only causal launch/wait APIs need callbacks.
++        injection_log!("CUPTI setup: runtime API domain");
++        unsafe {
++            profiler::enable_domain(
++                1,
++                subscriber,
++                CUpti_CallbackDomain_CUPTI_CB_DOMAIN_RUNTIME_API,
++            )
++        }?;
++        injection_log!("CUPTI setup: driver API domain");
++        unsafe {
++            profiler::enable_domain(
++                1,
++                subscriber,
++                CUpti_CallbackDomain_CUPTI_CB_DOMAIN_DRIVER_API,
++            )
++        }?;
++    }
++    injection_log!("CUPTI setup: context-created callback");
+     unsafe {
+         profiler::enable_callback(
+             1,
+@@ -1393,6 +1538,7 @@ fn register_profiler_callbacks() -> Result<CUpti_SubscriberHandle, CUptiResult>
+             CUpti_CallbackIdResource_CUPTI_CBID_RESOURCE_CONTEXT_CREATED,
+         )
+     }?;
++    injection_log!("CUPTI setup: context-destroy callback");
+     unsafe {
+         profiler::enable_callback(
+             1,
+@@ -1401,18 +1547,21 @@ fn register_profiler_callbacks() -> Result<CUpti_SubscriberHandle, CUptiResult>
+             CUpti_CallbackIdResource_CUPTI_CBID_RESOURCE_CONTEXT_DESTROY_STARTING,
+         )
+     }?;
++    injection_log!("CUPTI setup: state domain");
+     unsafe { profiler::enable_domain(1, subscriber, CUpti_CallbackDomain_CUPTI_CB_DOMAIN_STATE) }?;
++    injection_log!("CUPTI setup: NVTX domain");
+     unsafe { profiler::enable_domain(1, subscriber, CUpti_CallbackDomain_CUPTI_CB_DOMAIN_NVTX) }?;
++    injection_log!("CUPTI setup: activity buffer callbacks");
+     unsafe {
+         profiler::activity_register_callbacks(Some(buffer_requested), Some(buffer_completed))
+     }?;
+ 
++    injection_log!("CUPTI setup: concurrent kernel activity");
+     profiler::activity_enable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL)?;
++    injection_log!("CUPTI setup: memcpy activity");
+     profiler::activity_enable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMCPY)?;
++    injection_log!("CUPTI setup: memset activity");
+     profiler::activity_enable(CUpti_ActivityKind_CUPTI_ACTIVITY_KIND_MEMSET)?;
+-
+-    unsafe { libc::atexit(end_execution) };
+-
+     Ok(subscriber)
+ }
+ 
+@@ -1440,9 +1589,34 @@ pub extern "C" fn InitializeInjection() -> i32 {
+         let metrics_str = std::env::var("INJECTION_METRICS").unwrap_or_default();
+         config.metrics = parse_metrics(&metrics_str);
+ 
++        if GLOBAL_STATE
++            .lock()
++            .map(|state| state.injection_initialized)
++            .unwrap_or(false)
++        {
++            return 1;
++        }
++
++        // CUPTI can reject tracing on Tegra before the Perfetto producer is
++        // needed. Fail closed here so a permission error cannot leave producer
++        // threads behind in an application that must continue without tracing.
++        let subscriber = match register_profiler_callbacks() {
++            Ok(subscriber) => subscriber,
++            Err(e) => {
++                injection_log!("Failed to register callbacks: {:?}", e);
++                return 0;
++            }
++        };
++
+         register_backend(CuptiBackend);
+ 
+-        let producer_args = ProducerInitArgsBuilder::new().backends(Backends::SYSTEM);
++        // The default system-backend shared-memory transport is too small for
++        // bursty TensorRT traces on Jetson. Perfetto accepts hints up to 32 MB;
++        // use that ceiling so trace-writer packet loss is not the collector's
++        // limiting factor.
++        let producer_args = ProducerInitArgsBuilder::new()
++            .backends(Backends::SYSTEM)
++            .shmem_size_hint_kb(32 * 1024);
+         Producer::init(producer_args.build());
+         TrackEvent::init();
+         let _ = get_counters_data_source();
+@@ -1450,21 +1624,11 @@ pub extern "C" fn InitializeInjection() -> i32 {
+         let _ = get_track_event_data_source();
+ 
+         if let Ok(mut state) = GLOBAL_STATE.lock() {
+-            if !state.injection_initialized {
+-                state.injection_initialized = true;
+-                state.config = config;
+-
+-                match register_profiler_callbacks() {
+-                    Ok(subscriber) => {
+-                        state.subscriber_handle = subscriber;
+-                    }
+-                    Err(e) => {
+-                        injection_log!("Failed to register callbacks: {:?}", e);
+-                        return 0;
+-                    }
+-                }
+-            }
++            state.injection_initialized = true;
++            state.config = config;
++            state.subscriber_handle = subscriber;
+         }
++        unsafe { libc::atexit(end_execution) };
+         1
+     });
+     result.unwrap_or(0)
+diff --git a/perfetto-gpu-compute-injection/src/tracing.rs b/perfetto-gpu-compute-injection/src/tracing.rs
+index e5350bd..63db435 100644
+--- a/perfetto-gpu-compute-injection/src/tracing.rs
++++ b/perfetto-gpu-compute-injection/src/tracing.rs
+@@ -86,7 +86,9 @@ impl Clear for TrackEventIncrState {
+         self.was_cleared = true;
+         self.interned_names.clear();
+         self.next_name_iid = 1;
+-        // Don't reset track_descriptor_emitted — descriptors persist.
++        // Re-emit descriptors after a service-requested state clear. This also
++        // repairs track metadata after any writer packet loss.
++        self.track_descriptor_emitted = false;
+         self.default_track_uuid = None;
+     }
+ }
+@@ -109,6 +111,12 @@ pub trait GpuBackend: Send + Sync {
+     /// Called when a renderstages consumer starts and no counters consumer is active.
+     fn on_renderstages_start_no_counters(&self);
+ 
++    /// Called after a gpu.track_event consumer's category masks are installed.
++    fn on_track_event_start(&self, _inst_id: u32) {}
++
++    /// Called after a gpu.track_event consumer's category masks are removed.
++    fn on_track_event_stop(&self, _inst_id: u32) {}
++
+     /// Full teardown when all consumers are gone.
+     fn run_teardown(&self);
+ 
+@@ -197,7 +205,7 @@ static GPU_TRACK_EVENT_DATA_SOURCE: OnceLock<DataSource<'static, TrackEventIncrS
+     OnceLock::new();
+ static TRACK_EVENT_STARTED: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
+ /// Bitmask of instances with CUDA API track events enabled.
+-/// Set when *any* of the cuda{_runtime,_runtime.debug,_driver,_driver.debug}
++/// Set when *any* of the cuda{_runtime,_runtime.debug,_driver,_driver.debug,_memory}
+ /// categories is enabled (or the legacy "cuda" alias). Used as a cheap
+ /// pre-filter before the per-category dispatch — when this is 0 we can skip
+ /// all CUPTI-callback handling for the calling thread.
+@@ -212,6 +220,7 @@ static CUDA_RUNTIME_MASK: AtomicU8 = AtomicU8::new(0);
+ static CUDA_RUNTIME_DEBUG_MASK: AtomicU8 = AtomicU8::new(0);
+ static CUDA_DRIVER_MASK: AtomicU8 = AtomicU8::new(0);
+ static CUDA_DRIVER_DEBUG_MASK: AtomicU8 = AtomicU8::new(0);
++static CUDA_MEMORY_MASK: AtomicU8 = AtomicU8::new(0);
+ /// Bitmask of instances with HIP API track events enabled.
+ /// Same role as CUDA_EVENTS_MASK on the AMD side: cheap "any hip category
+ /// enabled" pre-filter set when *any* of `hip_runtime` / `hip_runtime.debug`
+@@ -657,6 +666,16 @@ pub fn is_cuda_driver_debug_enabled_for(inst_id: u32) -> bool {
+     CUDA_DRIVER_DEBUG_MASK.load(Ordering::Relaxed) & (1 << inst_id) != 0
+ }
+ 
++/// Returns true if CUDA allocation/free memory events are enabled.
++pub fn is_cuda_memory_enabled_for(inst_id: u32) -> bool {
++    CUDA_MEMORY_MASK.load(Ordering::Relaxed) & (1 << inst_id) != 0
++}
++
++/// Returns true if at least one trace requests CUDA allocation/free events.
++pub fn is_cuda_memory_enabled() -> bool {
++    CUDA_MEMORY_MASK.load(Ordering::Relaxed) != 0
++}
++
+ /// Returns true if at least one instance has HIP API track events enabled
+ /// (cheap pre-filter for the rocprofiler-callback handler).
+ pub fn is_hip_events_enabled() -> bool {
+@@ -790,6 +809,7 @@ pub fn get_track_event_data_source() -> &'static DataSource<'static, TrackEventI
+                     legacy_cuda || category_enabled("cuda_runtime.debug", &["debug"]);
+                 let driver = legacy_cuda || category_enabled("cuda_driver", &[]);
+                 let driver_debug = legacy_cuda || category_enabled("cuda_driver.debug", &["debug"]);
++                let memory = legacy_cuda || category_enabled("cuda_memory", &["slow"]);
+                 let hip_runtime = legacy_hip || category_enabled("hip_runtime", &[]);
+                 let hip_runtime_debug =
+                     legacy_hip || category_enabled("hip_runtime.debug", &["debug"]);
+@@ -808,7 +828,10 @@ pub fn get_track_event_data_source() -> &'static DataSource<'static, TrackEventI
+                 if driver_debug {
+                     CUDA_DRIVER_DEBUG_MASK.fetch_or(bit, Ordering::SeqCst);
+                 }
+-                if runtime || runtime_debug || driver || driver_debug {
++                if memory {
++                    CUDA_MEMORY_MASK.fetch_or(bit, Ordering::SeqCst);
++                }
++                if runtime || runtime_debug || driver || driver_debug || memory {
+                     CUDA_EVENTS_MASK.fetch_or(bit, Ordering::SeqCst);
+                 }
+                 if hip_runtime {
+@@ -824,23 +847,32 @@ pub fn get_track_event_data_source() -> &'static DataSource<'static, TrackEventI
+                     TX_EVENTS_MASK.fetch_or(bit, Ordering::SeqCst);
+                 }
+             })
+-            .on_start(move |_inst_id, _| {
++            .on_start(move |inst_id, _| {
++                backend().on_track_event_start(inst_id);
+                 injection_log!("gpu.track_event data source started");
+                 let (lock, cvar) = &TRACK_EVENT_STARTED;
+                 *lock.lock().expect("mutex poisoned") = true;
+                 cvar.notify_all();
+             })
+             .on_stop(move |inst_id, _| {
++                // Deliver pending CUPTI activity while this data-source
++                // instance and its category masks are still live. In
++                // particular, low-rate allocation/free records can otherwise
++                // arrive only during process teardown, after cuda_memory has
++                // already been disabled.
++                backend().flush_activity_buffers();
+                 let bit = !(1 << inst_id);
+                 CUDA_EVENTS_MASK.fetch_and(bit, Ordering::SeqCst);
+                 CUDA_RUNTIME_MASK.fetch_and(bit, Ordering::SeqCst);
+                 CUDA_RUNTIME_DEBUG_MASK.fetch_and(bit, Ordering::SeqCst);
+                 CUDA_DRIVER_MASK.fetch_and(bit, Ordering::SeqCst);
+                 CUDA_DRIVER_DEBUG_MASK.fetch_and(bit, Ordering::SeqCst);
++                CUDA_MEMORY_MASK.fetch_and(bit, Ordering::SeqCst);
+                 HIP_EVENTS_MASK.fetch_and(bit, Ordering::SeqCst);
+                 HIP_RUNTIME_MASK.fetch_and(bit, Ordering::SeqCst);
+                 HIP_RUNTIME_DEBUG_MASK.fetch_and(bit, Ordering::SeqCst);
+                 TX_EVENTS_MASK.fetch_and(bit, Ordering::SeqCst);
++                backend().on_track_event_stop(inst_id);
+             });
+         let mut data_source = DataSource::new_with_incremental_state_type();
+         data_source

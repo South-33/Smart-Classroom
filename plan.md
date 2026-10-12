@@ -37,38 +37,33 @@ Do not raise electrical limits.
    queues, frame loss, enrollment progress, recording and viewer delivery.
    Extend an existing measurement only when the missing information matters.
    Keep expensive diagnostics optional and state their overhead and limits.
-   Whole-device tracing now calls Perfetto for kernel scheduling/memory and
-   Nsight for GPU/CUDA evidence. Start with the normal capacity run, then record
+   Whole-device tracing now uses one Perfetto trace for scheduling/process
+   evidence and, when explicitly requested, CUDA kernels/copies/APIs,
+   launch-to-execution flows and logical allocation/free activity. Default live
+   tracing stays CPU/sysfs only; its matched short normal/busy/overload check
+   measured about -0.04% / -2.27% / -2.94% processed FPS versus untraced
+   control with no Perfetto loss rows. Start with the normal capacity run, then record
    a short trace and select a time window/PID. Keep native files and SQLite;
    do not add a custom kernel collector or another inference loop. See
    [whole-device tracing](jetson/jetson.md#whole-device-tracing) and its
    [qualification](jetson/receipts/system-tracing-20261012.json).
-   Remaining useful zooms are GPU launch-to-execution correlations, targeted
-   kernel/native stacks, frame/batch/request links across existing timing records,
-   and memory ownership when a concrete delay needs them.
+   GPU collector selection is complete. The pinned open Perfetto CUDA producer
+   passed the real TensorRT/PAD/AdaFace/CUDA-graph workload with zero Perfetto
+   loss rows and CUPTI `dropped_records=0 query_errors=0`, while retaining
+   kernels, copies, runtime/driver APIs, streams/contexts, causal flows and
+   allocation/free events. Tegra CUPTI requires a privileged diagnostic child;
+   the harness keeps the installed user-service policy and marks that scope.
+   Deep GPU tracing is observer-heavy: the matched short normal/busy/overload
+   run measured about -14% / -17% / -14% processed FPS versus untraced control.
+   It is diagnostic evidence, never corrected or capacity FPS.
+   Remaining useful zooms are targeted kernel/native stacks,
+   frame/batch/request links across existing timing records, physical memory
+   ownership, storage/network I/O and backpressure when a concrete delay needs them.
    Existing benchmark `wall_ns` fields use `perf_counter_ns`; the new hardware
-   sampler's `wall_ns` uses UTC `time_ns`. Record clock anchors before joining
-   these streams; the shared field name does not establish a shared clock.
+   sampler's `wall_ns` uses UTC `time_ns`. Benchmark results now record explicit
+   UTC/perf-counter/monotonic anchors. CPU and deep GPU evidence share the native
+   Perfetto trace clock; do not infer a clock match from similarly named fields.
    These are diagnostic follow-ups, not reasons to collect everything by default.
-   Finish GPU collector selection. Nsight startup produced invalid-register
-   messages and serial-console CPU work on this Jetson; default live tracing
-   uses Perfetto/sysfs, while launched CUDA diagnosis still records Nsight and
-   kernel warnings. Removing that default overhead does not complete GPU
-   diagnosis. An open Kineto CUDA-graph sample recorded kernels, but the guarded
-   full-pipeline trial recorded API calls without GPU kernels and is not accepted.
-   The open Perfetto GPU compute producer now has a working standalone Jetson
-   trial: seven kernel slices, including three CUDA graph replays, 168 CPU API
-   slices and four correlation flows, with no parser/kernel warnings. Use
-   `jetson/benchmark/output/perfetto-cuda-producer-socket-check-20261012`.
-   External producers need tracebox's `--system-sockets`; the private-socket
-   trial emitted no GPU slices. It is not an accepted runtime backend yet:
-   qualify the full TensorRT pipeline, normal application identity, lost-record
-   reporting, allocation/copy/wait coverage and matched observer cost. Its C++
-   SDK was built without optimization for this function test; make no overhead
-   claim from it. Source is open at
-   https://github.com/dreveman/perfetto-gpu-compute-injection . Preserve required
-   launch/execution/wait/allocation evidence; repair or replace a limited collector
-   rather than redefining missing evidence as sufficient.
 2. Choose a concrete bottleneck from current matched evidence. Remaining leads
    are detector/pose input and native waits, Camera A MJPEG decode and event
    recording. Native TrackTrack has removed the older Python tracker bottleneck.

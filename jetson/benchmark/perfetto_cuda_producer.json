@@ -1,0 +1,19 @@
+{
+  "name": "perfetto-gpu-compute-injection",
+  "source": "https://github.com/dreveman/perfetto-gpu-compute-injection",
+  "source_commit": "43145d265692af6a8ff16588361a0c0f374c0fa3",
+  "license": "Apache-2.0",
+  "patch": "jetson/benchmark/perfetto_cuda_producer.patch",
+  "patch_sha256": "d79747c14a2bd4834edbe3e3e811d0ab7d2e122625e82c8671606a15b35f87f9",
+  "qualified_binary_sha256": "62b757ad50618ace5993fdc7b915f0c8678a56914f36156a53ca42bdc8c7496b",
+  "install_path": "~/.local/lib/smartcampus/libperfetto_cuda_injection.so",
+  "build": {
+    "profile": "cargo release",
+    "jobs": 1,
+    "cuda": "12.6",
+    "cupti_version": 24,
+    "cxxflags_override": null,
+    "library_path": "/usr/local/cuda/lib64/stubs"
+  },
+  "qualification_receipt": "jetson/receipts/system-tracing-20261012.json"
+}

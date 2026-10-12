@@ -1,20 +1,30 @@
 """Windows, ownership and missing evidence must keep their measured meaning."""
 import json
 import sqlite3
+import sys
 from contextlib import closing
+from types import SimpleNamespace
+
 import pytest
-from jetson.benchmark.system_trace import inspect, query
+
+import jetson.benchmark.system_trace as system_trace
+from jetson.benchmark.system_trace import _cupti_health, _perfetto_health, inspect, query
 
 
-def test_trace_window_clips_intervals_and_keeps_clock_scope_and_loss_warnings(tmp_path):
-    (tmp_path / "result.json").write_text(json.dumps({"cpu_bounds_ns": [1_000_000_000, 1_050_000_000]}))
-    (tmp_path / "hardware.jsonl").write_text('\n'.join(json.dumps(row) for row in (
-        {'wall_ns':10_010_000_000,'gpu_load_raw':250,'clocks':{'gpu_clock_hz':816000000}},
-        {'wall_ns':10_040_000_000,'gpu_load_raw':999},
+def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
+    (tmp_path / "result.json").write_text(json.dumps({
+        "trace_bounds_ns": [1_000_000_000, 1_050_000_000],
+        "gpu_mode": "deep",
+    }))
+    (tmp_path / "hardware.jsonl").write_text("\n".join(json.dumps(row) for row in (
+        {"wall_ns": 10_010_000_000, "gpu_load_raw": 250, "clocks": {"gpu_clock_hz": 816000000}},
+        {"wall_ns": 10_040_000_000, "gpu_load_raw": 999},
     )))
-    (tmp_path / "kernel.jsonl").write_text(json.dumps({'__REALTIME_TIMESTAMP':'10010000','PRIORITY':'3','MESSAGE':'regops failed'})+'\n')
-    with closing(sqlite3.connect(tmp_path / "cpu.sqlite")) as db:
-        db.executescript('''
+    (tmp_path / "kernel.jsonl").write_text(
+        json.dumps({"__REALTIME_TIMESTAMP": "10010000", "PRIORITY": "3", "MESSAGE": "regops failed"}) + "\n"
+    )
+    with closing(sqlite3.connect(tmp_path / "system.sqlite")) as db:
+        db.executescript("""
             create table process(upid integer,pid integer,name text);
             insert into process values(1,77,'application'),(2,88,'application');
             create table thread(utid integer,tid integer,upid integer,name text,is_idle integer);
@@ -26,56 +36,144 @@ def test_trace_window_clips_intervals_and_keeps_clock_scope_and_loss_warnings(tm
             insert into thread_state values(1010000000,10000000,1,'R',2);
             create table counter(ts integer,track_id integer,value real);
             insert into counter values(1010000000,4,8192),(1040000000,4,16384);
-            create table track(id integer,name text,dimension_arg_set_id integer);
-            insert into track values(4,'mem.rss',8);
-            create table args(arg_set_id integer,key text,int_value integer);
-            insert into args values(8,'upid',1);
+            create table track(id integer,name text,type text,dimension_arg_set_id integer);
+            insert into track values
+                (4,'mem.rss','process_counter_track',8),
+                (5,null,'thread_execution',9),
+                (6,'Channel #1','gpu_render_stage',0),
+                (7,'CUDA allocation 0x1000 kind=3 device=0 context=2','process_counter_track_event',23);
+            insert into counter values(1012000000,7,8192),(1028000000,7,0);
+            create table args(
+                id integer primary key,
+                arg_set_id integer,key text,int_value integer,string_value text,
+                real_value real,display_value text
+            );
+            insert into args(id,arg_set_id,key,int_value) values
+                (1,8,'upid',1),
+                (2,9,'utid',1),
+                (3,20,'stream',7),
+                (4,20,'context_id',2),
+                (5,21,'debug.address',4096),
+                (6,21,'debug.bytes',8192),
+                (7,21,'debug.memory_kind',3),
+                (8,21,'debug.process_id',77),
+                (9,21,'debug.device_id',0),
+                (10,21,'debug.context_id',2),
+                (11,21,'debug.stream_id',7),
+                (12,21,'debug.is_async',1),
+                (13,22,'debug.address',4096),
+                (14,22,'debug.process_id',77),
+                (16,23,'upid',1);
+            insert into args(id,arg_set_id,key,string_value,display_value) values
+                (15,30,'gpu_api','GPU_API_CUDA','GPU_API_CUDA');
+            create table slice(
+                id integer,ts integer,dur integer,track_id integer,
+                category text,name text,arg_set_id integer
+            );
+            insert into slice values
+                (100,1010000000,2000000,5,'','cudaGraphLaunch',30),
+                (101,1013000000,20000000,6,null,'kernel',20),
+                (102,1012000000,0,5,'cuda_memory','cudaMemoryAlloc',21),
+                (103,1028000000,0,5,'cuda_memory','cudaMemoryFree',22);
+            create table flow(id integer,slice_out integer,slice_in integer,trace_id integer,arg_set_id integer);
+            insert into flow values(1,100,101,1,0);
             create table stats(name text,severity text,value integer,description text);
             insert into stats values('ftrace_cpu_overrun_end','error',9,'Lost events');
+            insert into stats values('traced_buf_trace_writer_packet_loss','data_loss',4,'Lost packets');
             create table clock_snapshot(ts integer,clock_name text,clock_value integer);
             insert into clock_snapshot values(1000000000,'REALTIME',10000000000);
-        ''')
-    with closing(sqlite3.connect(tmp_path / "device.sqlite")) as db:
-        db.executescript('''
-            create table DIAGNOSTIC_EVENT(severity integer,text text);
-            insert into DIAGNOSTIC_EVENT values(2,'CUDA coverage incomplete');
-            create table TARGET_INFO_SESSION_START_TIME(utcEpochNs integer);
-            insert into TARGET_INFO_SESSION_START_TIME values(10010000000);
-            create table ANALYSIS_DETAILS(duration integer);
-            insert into ANALYSIS_DETAILS values(20000000);
-            create table PROCESSES(globalPid integer,pid integer);
-            insert into PROCESSES values(1291845632,77);
-            create table StringIds(id integer,value text);
-            insert into StringIds values(3,'kernel');
-            create table CUPTI_ACTIVITY_KIND_KERNEL(start integer,end integer,globalPid integer,shortName integer);
-            insert into CUPTI_ACTIVITY_KIND_KERNEL values(0,20000000,1291845632,3);
-        ''')
+        """)
+
     result = inspect(tmp_path, start=0.005, seconds=0.025)
-    assert [(row['pid'], row['running_ms']) for row in result['cpu_processes']] == [(77, 15.0), (88, 10.0)]
-    assert result['cpu_cores'] == [{'cpu': 0, 'running_ms': 25.0}]
-    assert result['thread_states'][0]['state'] == 'R'
-    assert result['thread_states'][0]['waker_tid'] == 102
-    assert result['cpu_warnings'][0]['value'] == 9
-    assert result['gpu_warnings'][0]['text'] == 'CUDA coverage incomplete'
-    assert result['hardware_samples']['gpu_load_raw']['mean'] == 250
-    assert result['hardware_samples']['gpu_load_raw']['samples'] == 1
-    assert result['kernel_warnings'] == [{'message':'regops failed','count':1}]
-    assert result['memory_counters'][0]['max_value'] == 8192
-    assert result['cuda_calls']['CUPTI_ACTIVITY_KIND_KERNEL'][0]['summed_interval_ms'] == 20
-    assert result['gpu_capture_window_seconds'] == [0.01, 0.03]
+    assert [(row["pid"], row["running_ms"]) for row in result["cpu_processes"]] == [(77, 15.0), (88, 10.0)]
+    assert result["cpu_cores"] == [{"cpu": 0, "running_ms": 25.0}]
+    assert result["thread_states"][0]["state"] == "R"
+    assert result["thread_states"][0]["waker_tid"] == 102
+    assert result["hardware_samples"]["gpu_load_raw"]["mean"] == 250
+    assert result["kernel_warnings"] == [{"message": "regops failed", "count": 1}]
+    assert result["memory_counters"][0]["max_value"] == 8192
+    assert result["gpu_work"][0]["name"] == "kernel"
+    assert result["gpu_work"][0]["stream_id"] == 7
+    assert result["cuda_api"][0]["operation"] == "cudaGraphLaunch"
+    assert result["cuda_api"][0]["pid"] == 77
+    assert result["gpu_flows"][0]["source"] == "cudaGraphLaunch"
+    assert result["gpu_flows"][0]["destination"] == "kernel"
+    assert result["gpu_flows"][0]["flows"] == 1
+    assert result["gpu_memory_lifetimes"][0]["address"] == "0x1000"
+    assert result["gpu_memory_lifetimes"][0]["bytes"] == 8192
+    assert result["gpu_memory_lifetimes"][0]["lifetime_ms"] == 16.0
+    assert result["gpu_memory_lifetimes"][0]["stream_id"] is None
+    assert "share this Perfetto trace clock" in result["gpu_clock"]
+
     filtered = inspect(tmp_path, start=0.005, seconds=0.025, pid=77)
-    assert [row['pid'] for row in filtered['cpu_processes']] == [77]
-    with pytest.raises(ValueError, match='outside'):
+    assert [row["pid"] for row in filtered["cpu_processes"]] == [77]
+    assert filtered["cuda_api"][0]["pid"] == 77
+    with pytest.raises(ValueError, match="outside"):
         inspect(tmp_path, start=0.1)
-    with pytest.raises(ValueError, match='positive'):
-        inspect(tmp_path, seconds=float('nan'))
-    (tmp_path/'device.sqlite').unlink()
+    with pytest.raises(ValueError, match="positive"):
+        inspect(tmp_path, seconds=float("nan"))
+
+    (tmp_path / "result.json").write_text(json.dumps({
+        "trace_bounds_ns": [1_000_000_000, 1_050_000_000],
+        "gpu_mode": "none",
+    }))
     cpu_only = inspect(tmp_path, start=0.005, seconds=0.025)
-    assert cpu_only['cpu_processes'] == result['cpu_processes']
-    assert cpu_only['cuda_calls'] == {}
-    assert 'Missing GPU details are not zero work' in cpu_only['gpu_limits']
-    raw = query(tmp_path/'cpu.sqlite', 'select pid,name from process order by pid', limit=1)
-    assert raw['columns'] == ['pid', 'name']
-    assert raw['rows'] == [[77, 'application']] and raw['truncated']
-    with pytest.raises(sqlite3.OperationalError, match='readonly'):
-        query(tmp_path/'cpu.sqlite', 'delete from process')
+    assert cpu_only["cpu_processes"] == result["cpu_processes"]
+    assert "gpu_work" not in cpu_only
+    assert "Missing CUDA details are not zero work" in cpu_only["gpu_limits"]
+
+    raw = query(tmp_path / "system.sqlite", "select pid,name from process order by pid", limit=1)
+    assert raw["columns"] == ["pid", "name"]
+    assert raw["rows"] == [[77, "application"]] and raw["truncated"]
+    with pytest.raises(ValueError, match="read-only"):
+        query(tmp_path / "system.sqlite", "delete from process")
+    health = _perfetto_health(tmp_path / "system.sqlite")
+    assert {row["name"]: row["value"] for row in health["errors"]} == {
+        "ftrace_cpu_overrun_end": 9,
+        "traced_buf_trace_writer_packet_loss": 4,
+    }
+
+
+def test_cupti_loss_summary_is_required_and_zero(tmp_path):
+    log = tmp_path / "application.log"
+    assert _cupti_health(log)["errors"] == ["CUPTI activity loss summary is missing"]
+    log.write_text("==INJECTION== activity loss summary: dropped_records=0 query_errors=0\n")
+    assert _cupti_health(log) == {
+        "process_summaries": [{"dropped_records": 0, "query_errors": 0}],
+        "dropped_records": 0,
+        "query_errors": 0,
+        "errors": [],
+    }
+    log.write_text("==INJECTION== activity loss summary: dropped_records=3 query_errors=1\n")
+    assert _cupti_health(log)["errors"] == [
+        "CUPTI dropped 3 activity records",
+        "CUPTI loss accounting failed 1 times",
+    ]
+
+
+def test_privileged_gpu_command_keeps_user_workers_writable(monkeypatch, tmp_path):
+    monkeypatch.setitem(
+        sys.modules,
+        "pwd",
+        SimpleNamespace(getpwuid=lambda uid: SimpleNamespace(pw_name="jetsonnum")),
+    )
+    monkeypatch.setattr(system_trace.os, "getuid", lambda: 1000, raising=False)
+    monkeypatch.setattr(system_trace.os, "getgid", lambda: 1000, raising=False)
+    monkeypatch.setattr(system_trace.shutil, "which", lambda name: "/venv/bin/python" if name == "python" else None)
+    monkeypatch.setattr(system_trace.Path, "home", classmethod(lambda cls: tmp_path))
+
+    command, user = system_trace._privileged_gpu_command(
+        ["python", "-m", "jetson.benchmark", "run"],
+        tmp_path / "libperfetto_cuda_injection.so",
+    )
+
+    assert user == "jetsonnum"
+    assert "SMARTCAMPUS_BENCHMARK_SERVICE_USER=jetsonnum" in command
+    assert command[-8:] == [
+        "/bin/sh",
+        "-c",
+        'umask 0002; exec "$@"',
+        "smartcampus-gpu-trace",
+        "/venv/bin/python",
+        "-m",
+    ] + ["jetson.benchmark", "run"]

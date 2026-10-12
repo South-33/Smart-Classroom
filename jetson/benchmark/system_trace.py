@@ -1,14 +1,16 @@
-"""Use vendor collectors; expose bounded, read-only views of their raw exports."""
+"""Record one Perfetto system trace and expose bounded, read-only views."""
 from __future__ import annotations
 
 import csv
 from collections import Counter
 from contextlib import closing
+import hashlib
 import io
 import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -68,6 +70,82 @@ data_sources { config { name: "linux.sys_stats" sys_stats_config {
 } } }
 '''
 
+GPU_CONFIG = CPU_CONFIG.replace(
+    "buffers { size_kb: 65536 fill_policy: RING_BUFFER }",
+    "buffers { size_kb: 262144 fill_policy: RING_BUFFER }",
+).replace("file_write_period_ms: 1000", "file_write_period_ms: 250") + '''
+data_sources { config { name: "gpu.renderstages.nv" } }
+data_sources { config { name: "gpu.track_event" track_event_config {
+  enabled_categories: "cuda_runtime"
+  enabled_categories: "cuda_driver"
+  enabled_categories: "cuda_memory"
+} } }
+'''
+
+CUDA_PRODUCER_NAME = "libperfetto_cuda_injection.so"
+CUDA_PRODUCER_MANIFEST = Path(__file__).with_name("perfetto_cuda_producer.json")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _cuda_producer() -> tuple[Path, dict]:
+    manifest = json.loads(CUDA_PRODUCER_MANIFEST.read_text(encoding="utf-8-sig"))
+    repo = Path(__file__).resolve().parents[2]
+    patch = repo / manifest["patch"]
+    if _sha256(patch) != manifest["patch_sha256"]:
+        raise RuntimeError("Perfetto CUDA producer patch changed; requalify it before tracing")
+    override = os.environ.get("SMARTCAMPUS_PERFETTO_CUDA_PRODUCER")
+    path = Path(override).expanduser() if override else Path.home() / ".local/lib/smartcampus" / CUDA_PRODUCER_NAME
+    if not path.is_file():
+        raise RuntimeError(
+            "Install the SmartCampus Perfetto CUDA producer first; "
+            "see jetson/jetson.md#whole-device-tracing"
+        )
+    actual = _sha256(path)
+    if actual != manifest["qualified_binary_sha256"]:
+        raise RuntimeError(
+            "Installed Perfetto CUDA producer is not the qualified binary; "
+            f"expected {manifest['qualified_binary_sha256']}, got {actual}"
+        )
+    return path.resolve(), {**manifest, "path": str(path.resolve()), "binary_sha256": actual}
+
+
+def _cupti_health(application_log: Path) -> dict:
+    text = application_log.read_text(encoding="utf-8", errors="replace") if application_log.exists() else ""
+    matches = re.findall(
+        r"activity loss summary: dropped_records=(\d+) query_errors=(\d+)",
+        text,
+    )
+    if not matches:
+        return {
+            "dropped_records": None,
+            "query_errors": None,
+            "errors": ["CUPTI activity loss summary is missing"],
+        }
+    summaries = [
+        {"dropped_records": int(dropped), "query_errors": int(query_errors)}
+        for dropped, query_errors in matches
+    ]
+    dropped = sum(item["dropped_records"] for item in summaries)
+    query_errors = sum(item["query_errors"] for item in summaries)
+    errors = []
+    if dropped:
+        errors.append(f"CUPTI dropped {dropped} activity records")
+    if query_errors:
+        errors.append(f"CUPTI loss accounting failed {query_errors} times")
+    return {
+        "process_summaries": summaries,
+        "dropped_records": dropped,
+        "query_errors": query_errors,
+        "errors": errors,
+    }
+
 
 def _tool(name: str) -> str:
     path = shutil.which(name) or Path.home() / ".local/bin" / name
@@ -76,16 +154,66 @@ def _tool(name: str) -> str:
     return str(path)
 
 
-def capture(root: Path, seconds: float | None, command: list[str], config_path: Path | None = None) -> dict:
+def _privileged_gpu_command(command: list[str], producer: Path) -> tuple[list[str], str]:
+    import pwd
+
+    user = pwd.getpwuid(os.getuid()).pw_name
+    executable = shutil.which(command[0])
+    if executable is None:
+        candidate = Path(command[0]).resolve()
+        if not candidate.is_file():
+            raise RuntimeError(f"Launched executable does not exist: {command[0]}")
+        executable = str(candidate)
+    safe_environment = [
+        f"HOME={Path.home()}",
+        f"XDG_RUNTIME_DIR=/run/user/{os.getuid()}",
+        f"SMARTCAMPUS_BENCHMARK_SERVICE_USER={user}",
+        f"CUDA_INJECTION64_PATH={producer}",
+        "INJECTION_LOW_OVERHEAD=1",
+    ]
+    for name in ("PATH", "LD_LIBRARY_PATH", "CUDA_HOME"):
+        value = os.environ.get(name)
+        if value:
+            safe_environment.append(f"{name}={value}")
+    return [
+        "sudo",
+        "-n",
+        "setpriv",
+        f"--regid={os.getgid()}",
+        "--clear-groups",
+        "env",
+        *safe_environment,
+        "/bin/sh",
+        "-c",
+        'umask 0002; exec "$@"',
+        "smartcampus-gpu-trace",
+        executable,
+        *command[1:],
+    ], user
+
+
+def capture(
+    root: Path,
+    seconds: float | None,
+    command: list[str],
+    config_path: Path | None = None,
+    gpu: bool = False,
+) -> dict:
     if os.name != "posix":
         raise RuntimeError("Record on the Jetson; inspect the exports on either machine")
     if seconds is not None and (not math.isfinite(seconds) or seconds <= 0):
         raise ValueError("Capture seconds must be finite and positive")
+    if gpu and not command:
+        raise ValueError("Deep GPU tracing requires a launched command")
+    if command and seconds is not None:
+        raise ValueError("Launched-command traces end when the command exits; bound the workload itself")
     tracebox, processor = (_tool(name) for name in ("tracebox", "trace_processor"))
-    nsys = _tool("nsys") if command else None
+    producer, producer_receipt = _cuda_producer() if gpu else (None, None)
     trace_dir = Path("/sys/kernel/debug/tracing")
+
     def setting(name: str) -> str:
         return subprocess.check_output(["sudo", "-n", "cat", str(trace_dir / name)], text=True).strip()
+
     previous = {name: setting(name) for name in ("tracing_on", "buffer_size_kb", "current_tracer", "set_event", "trace_clock")}
     previous["trace_clock"] = next(value[1:-1] for value in previous["trace_clock"].split() if value.startswith("["))
     if previous["set_event"] or previous["current_tracer"] != "nop":
@@ -96,50 +224,74 @@ def capture(root: Path, seconds: float | None, command: list[str], config_path: 
     reserve = AutomaticRecordingPolicy.from_config().recording_reserve_bytes
     if shutil.disk_usage(root).free < reserve + 512 * 1024**2:
         raise RuntimeError("Collect old benchmark output first; tracing needs 512 MiB above the recording reserve")
-    config = root / "cpu.cfg"
-    config.write_text(config_path.read_text(encoding="utf-8") if config_path else CPU_CONFIG, encoding="utf-8")
+    config_text = config_path.read_text(encoding="utf-8") if config_path else (GPU_CONFIG if gpu else CPU_CONFIG)
+    if gpu and config_path and (
+        'name: "gpu.renderstages.nv"' not in config_text or 'name: "gpu.track_event"' not in config_text
+    ):
+        raise ValueError("A custom deep-GPU config must include gpu.renderstages.nv and gpu.track_event")
+    config = root / "trace.cfg"
+    config.write_text(config_text, encoding="utf-8")
     result = {
         "purpose": "system_trace", "scope": "whole-device system trace", "complete": False,
         "seconds_requested": seconds, "application_launched": bool(command),
+        "gpu_mode": "deep" if gpu else "none",
         "kernel_settings_before": previous,
         "versions": {name: subprocess.check_output([path, "--version"], text=True).strip()
-                     for name, path in (("nsys", nsys), ("tracebox", tracebox), ("trace_processor", processor)) if path},
+                     for name, path in (("tracebox", tracebox), ("trace_processor", processor))},
         "cpu": "Perfetto kernel scheduling, wakeups, CPU frequency/idle and process lifetime",
-        "gpu": "Sysfs device load; launched-command Nsight CUDA APIs/kernels and GPU contexts only when requested. Hardware performance counters disabled.",
-        "memory": "Perfetto 1 Hz process and system counters; CUDA allocations for launched application",
-        "limits": "Diagnostic overhead is included. Shared memory overlaps; sampled memory is not an exact peak. Context selection is not kernel execution. No corrected FPS.",
+        "gpu": (
+            "Perfetto CUDA render stages, runtime APIs, causal flows, copies and logical allocation/free activity; "
+            "hardware performance counters disabled."
+            if gpu else
+            "Sysfs device load only. Deep CUDA evidence is absent, not zero work."
+        ),
+        "memory": "Perfetto 1 Hz process/system counters; deep GPU mode adds logical CUDA allocation/free activity",
+        "limits": (
+            "Deep GPU tracing is diagnostic and changes throughput; a matched Jetson qualification measured "
+            "about -14% normal, -17% busy and -14% overload FPS. Do not correct FPS or use it as capacity."
+            if gpu else
+            "Diagnostic overhead is included. Shared pages overlap and sampled memory can miss peaks. No corrected FPS."
+        ),
         "hardware": "100 ms sysfs GPU load (raw tenths of a percent); clocks/power/thermal/OC3 once per second through existing readers",
         "start_wall_ns": time.time_ns(),
     }
+    if gpu:
+        result["cuda_producer"] = producer_receipt
+        result["gpu_privilege"] = (
+            "NVIDIA CUPTI tracing on Tegra requires root/sudo. The diagnostic child runs as uid 0 with the "
+            "calling user's primary gid, HOME/XDG runtime, and SmartCampus user-service policy; this is not "
+            "a normal-identity capacity run."
+        )
+        result["gpu_categories"] = [
+            "gpu.renderstages.nv", "cuda_runtime", "cuda_driver", "cuda_memory"
+        ]
     metadata = root / "result.json"
     save(metadata, result)
-    prefix = root / "device"
-    args = ["sudo", "-n", nsys or "nsys", "profile", "--sample=none", "--cpuctxsw=none",
-            "--gpuctxsw=true", "--gpu-metrics-devices=none", "--soc-metrics=false", "--kill=none", f"--output={prefix}",
-            "--trace=cuda,osrt" if command else "--trace=none"]
-    if seconds is not None or not command:
-        args.append(f"--duration={seconds if seconds is not None else 15}")
-    if command:
-        import pwd
-        # Keep the application in the normal user's session. Do not dump its environment.
-        args += [f"--run-as={pwd.getpwuid(os.getuid()).pw_name}",
-                 f"--env-var=XDG_RUNTIME_DIR=/run/user/{os.getuid()},HOME={Path.home()}",
-                 "--cuda-memory-usage=true", "--cuda-graph-trace=node", *command]
     capture_pid = None
     stop = threading.Event()
     sampler = threading.Thread(target=_hardware_samples, args=(root/"hardware.jsonl", stop), daemon=True)
     sampler.start()
     try:
-        with (root / "cpu.log").open("w", encoding="utf-8") as log:
-            started = subprocess.run(["sudo", "-n", tracebox, "--background-wait", "--txt", "-c", str(config),
-                                      "-o", str(root / "cpu.pftrace")], check=True, stdout=subprocess.PIPE,
+        trace_command = ["sudo", "-n", tracebox]
+        if gpu:
+            trace_command.append("--system-sockets")
+        trace_command += ["--background-wait", "--txt", "-c", str(config), "-o", str(root / "system.pftrace")]
+        with (root / "collector.log").open("w", encoding="utf-8") as log:
+            started = subprocess.run(trace_command, check=True, stdout=subprocess.PIPE,
                                      stderr=log, text=True)
         capture_pid = int(started.stdout.strip())
         result["collector_pid"] = capture_pid
         save(metadata, result)
         if command:
-            with (root / "profiler.log").open("w", encoding="utf-8") as log:
-                subprocess.run(args, check=True, stdout=log, stderr=subprocess.STDOUT)
+            launched, diagnostic_user = (
+                _privileged_gpu_command(command, producer) if gpu else (command, None)
+            )
+            if diagnostic_user:
+                result["diagnostic_service_user"] = diagnostic_user
+                save(metadata, result)
+            with (root / "application.log").open("w", encoding="utf-8") as log:
+                completed = subprocess.run(launched, check=False, stdout=log, stderr=subprocess.STDOUT)
+            result["application_exit"] = completed.returncode
         else:
             stop.wait(seconds if seconds is not None else 15)
     finally:
@@ -161,8 +313,19 @@ def capture(root: Path, seconds: float | None, command: list[str], config_path: 
         for name in ("buffer_size_kb", "trace_clock", "tracing_on"):
             subprocess.run(["sudo", "-n", "tee", str(trace_dir / name)], input=previous[name], text=True,
                            check=True, stdout=subprocess.DEVNULL)
-        if (root / "cpu.pftrace").exists():
-            subprocess.run(["sudo", "-n", "chown", f"{os.getuid()}:{os.getgid()}", str(root / "cpu.pftrace")], check=True)
+        if gpu:
+            # The Tegra CUPTI child must be privileged, so its nested benchmark
+            # output can be root-owned. Return the entire newly-created trace
+            # directory to the caller without following any symlink targets.
+            subprocess.run(
+                ["sudo", "-n", "chown", "-R", "-h", f"{os.getuid()}:{os.getgid()}", str(root)],
+                check=True,
+            )
+        elif (root / "system.pftrace").exists():
+            subprocess.run(
+                ["sudo", "-n", "chown", f"{os.getuid()}:{os.getgid()}", str(root / "system.pftrace")],
+                check=True,
+            )
         result["end_wall_ns"] = time.time_ns()
         with (root/"kernel.jsonl").open("w", encoding="utf-8") as log:
             subprocess.run(["sudo", "-n", "journalctl", "-k", "--no-pager", "-o", "json",
@@ -171,14 +334,25 @@ def capture(root: Path, seconds: float | None, command: list[str], config_path: 
     with (root / "export.log").open("w", encoding="utf-8") as log:
         # Native scheduling/counters stay in SQLite; typed ftrace fields remain
         # in the original trace instead of being duplicated into another index.
-        subprocess.run([processor, "--no-ftrace-raw", "export", "sqlite", "-o", str(root / "cpu.sqlite"), str(root / "cpu.pftrace")],
+        subprocess.run([processor, "--no-ftrace-raw", "export", "sqlite", "-o", str(root / "system.sqlite"), str(root / "system.pftrace")],
                        check=True, stdout=log, stderr=subprocess.STDOUT)
         bounds = subprocess.check_output([processor, "-Q", "select start_ts,end_ts from trace_bounds",
-                                          str(root / "cpu.pftrace")], text=True, stderr=log)
-        result["cpu_bounds_ns"] = [int(value) for value in next(csv.reader(io.StringIO(bounds.splitlines()[1])))]
-        if nsys:
-            subprocess.run([nsys, "export", "--type=sqlite", f"--output={prefix}.sqlite", f"{prefix}.nsys-rep"],
-                           check=True, stdout=log, stderr=subprocess.STDOUT)
+                                          str(root / "system.pftrace")], text=True, stderr=log)
+        result["trace_bounds_ns"] = [int(value) for value in next(csv.reader(io.StringIO(bounds.splitlines()[1])))]
+    result["perfetto_health"] = _perfetto_health(root / "system.sqlite")
+    if result["perfetto_health"]["errors"]:
+        save(metadata, result)
+        raise RuntimeError(
+            "Perfetto reported trace loss/errors; preserve this run and increase or split trace buffers"
+        )
+    if gpu:
+        result["cupti_health"] = _cupti_health(root / "application.log")
+        if result["cupti_health"]["errors"]:
+            save(metadata, result)
+            raise RuntimeError("CUPTI reported missing/lost activity records; preserve this run")
+    if command and result.get("application_exit") != 0:
+        save(metadata, result)
+        raise RuntimeError(f"Launched command exited with status {result['application_exit']}; trace preserved")
     result["complete"] = True
     save(metadata, result)
     return inspect(root, limit=6)
@@ -190,12 +364,65 @@ def _read(path: Path) -> closing[sqlite3.Connection]:
     return closing(db)
 
 
+def _perfetto_health(database: Path) -> dict:
+    """Keep Perfetto loss/error counters explicit in every closed trace."""
+    with _read(database) as db:
+        warnings = [
+            dict(row)
+            for row in db.execute(
+                """
+                select name,severity,value,description
+                from stats
+                where value!=0 and severity!='info'
+                order by severity desc,name
+                """
+            )
+        ]
+    return {
+        "warnings": warnings,
+        "errors": [
+            row
+            for row in warnings
+            if row["severity"] in {"error", "data_loss"}
+        ],
+    }
+
+
 def query(database: Path, sql: str, limit: int = 20) -> dict:
     """Keep the native schema accessible without dumping an entire table."""
     if not 1 <= limit <= 1000:
         raise ValueError("Limit must be between 1 and 1000")
+    statement = sql.strip().rstrip(";")
+    if not re.match(r"(?is)^(select|with)\b", statement) or ";" in statement:
+        raise ValueError("Trace queries must be one read-only SELECT/WITH statement")
+    if database.suffix == ".pftrace":
+        processor = _tool("trace_processor")
+        bounded = f"select * from ({statement}) limit {limit + 1}"
+        completed = subprocess.run(
+            [processor, "-Q", bounded, str(database.resolve())],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        parsed = list(csv.reader(io.StringIO(completed.stdout)))
+        if not parsed:
+            return {
+                "source": str(database.resolve()), "sql": sql, "columns": [], "rows": [],
+                "truncated": False,
+                "limits": "Read-only native Perfetto query. Row limit bounds output, not query cost.",
+            }
+        columns, rows = parsed[0], parsed[1:]
+        return {
+            "source": str(database.resolve()), "sql": sql, "columns": columns,
+            "rows": rows[:limit], "truncated": len(rows) > limit,
+            "limits": (
+                "Read-only native Perfetto query on the original trace. Row limit bounds output, "
+                "not query cost; native functions such as extract_arg remain available."
+            ),
+        }
     with _read(database) as db:
-        cursor = db.execute(sql)
+        cursor = db.execute(statement)
         if cursor.description is None:
             raise ValueError("Use a query that returns rows")
         columns = [column[0] for column in cursor.description]
@@ -203,6 +430,153 @@ def query(database: Path, sql: str, limit: int = 20) -> dict:
     return {"source": str(database.resolve()), "sql": sql, "columns": columns,
             "rows": [list(row) for row in rows[:limit]], "truncated": len(rows) > limit,
             "limits": "Read-only native export. Row limit bounds output, not query cost. Units and clock origin follow the native schema."}
+
+
+def _gpu_memory_lifetimes(
+    db: sqlite3.Connection,
+    begin: int,
+    end: int,
+    pid: int | None,
+    origin: int,
+    limit: int,
+) -> tuple[list[dict], int]:
+    counter_rows = list(db.execute(
+        """
+        select t.id as track_id,t.name,p.pid,c.ts,c.value
+        from counter c join track t on t.id=c.track_id
+        left join args owner on owner.arg_set_id=t.dimension_arg_set_id and owner.key='upid'
+        left join process p on p.upid=owner.int_value
+        where t.name like 'CUDA allocation 0x%'
+        order by t.id,c.ts
+        """
+    ))
+    if counter_rows:
+        pattern = re.compile(
+            r"^CUDA allocation 0x([0-9a-fA-F]+) kind=(\d+) device=(\d+) context=(\d+)$"
+        )
+        metadata: dict[int, dict] = {}
+        active: dict[int, dict] = {}
+        counter_lifetimes: list[dict] = []
+        for event in counter_rows:
+            row = dict(event)
+            match = pattern.match(row["name"] or "")
+            if not match:
+                continue
+            track = metadata.setdefault(
+                row["track_id"],
+                {
+                    "pid": row["pid"],
+                    "address": int(match.group(1), 16),
+                    "memory_kind": int(match.group(2)),
+                    "device_id": int(match.group(3)),
+                    "context_id": int(match.group(4)),
+                },
+            )
+            if row["value"] > 0 and row["track_id"] not in active:
+                active[row["track_id"]] = {
+                    **track,
+                    "allocated_ts": row["ts"],
+                    "free_ts": None,
+                    "bytes": int(row["value"]),
+                }
+            elif row["value"] == 0 and row["track_id"] in active:
+                lifetime = active.pop(row["track_id"])
+                lifetime["free_ts"] = row["ts"]
+                counter_lifetimes.append(lifetime)
+
+        counter_lifetimes.extend(active.values())
+
+        selected = []
+        for row in counter_lifetimes:
+            allocated_ts = row["allocated_ts"]
+            free_ts = row["free_ts"]
+            if allocated_ts >= end or (free_ts is not None and free_ts <= begin):
+                continue
+            if pid is not None and row["pid"] != pid:
+                continue
+            selected.append({
+                "pid": row["pid"],
+                "address": f"0x{row['address']:x}",
+                "bytes": row["bytes"],
+                "memory_kind": row["memory_kind"],
+                "device_id": row["device_id"],
+                "context_id": row["context_id"],
+                "stream_id": None,
+                "is_async": None,
+                "allocated_seconds": round((allocated_ts - origin) / 1e9, 9),
+                "freed_seconds": None if free_ts is None else round((free_ts - origin) / 1e9, 9),
+                "lifetime_ms": None if free_ts is None else round((free_ts - allocated_ts) / 1e6, 3),
+            })
+        if selected:
+            selected.sort(
+                key=lambda row: (row["bytes"] or 0, row["lifetime_ms"] or math.inf),
+                reverse=True,
+            )
+            open_count = sum(1 for row in selected if row["freed_seconds"] is None)
+            return selected[:limit], open_count
+
+    # Older qualification traces emitted allocation metadata as instant-event
+    # annotations. Keep that reader so retained evidence stays inspectable.
+    events = db.execute(
+        """
+        select s.ts,s.name,
+               max(case when a.key='debug.address' then a.int_value end) as address,
+               max(case when a.key='debug.bytes' then a.int_value end) as bytes,
+               max(case when a.key='debug.memory_kind' then a.int_value end) as memory_kind,
+               max(case when a.key='debug.process_id' then a.int_value end) as process_id,
+               max(case when a.key='debug.device_id' then a.int_value end) as device_id,
+               max(case when a.key='debug.context_id' then a.int_value end) as context_id,
+               max(case when a.key='debug.stream_id' then a.int_value end) as stream_id,
+               max(case when a.key='debug.is_async' then a.int_value end) as is_async
+        from slice s left join args a on a.arg_set_id=s.arg_set_id
+        where s.category='cuda_memory'
+        group by s.id order by s.ts
+        """
+    )
+    active: dict[int, list[dict]] = {}
+    lifetimes: list[dict] = []
+    for event in events:
+        row = dict(event)
+        address = row["address"]
+        if address is None:
+            continue
+        if row["name"] == "cudaMemoryAlloc":
+            active.setdefault(address, []).append(row)
+        elif row["name"] == "cudaMemoryFree":
+            stack = active.get(address)
+            if stack:
+                allocated = stack.pop()
+                allocated["free_ts"] = row["ts"]
+                lifetimes.append(allocated)
+                if not stack:
+                    active.pop(address, None)
+    for stack in active.values():
+        for allocated in stack:
+            allocated["free_ts"] = None
+            lifetimes.append(allocated)
+    selected = []
+    for row in lifetimes:
+        free_ts = row["free_ts"]
+        if row["ts"] >= end or (free_ts is not None and free_ts <= begin):
+            continue
+        if pid is not None and row["process_id"] != pid:
+            continue
+        selected.append({
+            "pid": row["process_id"],
+            "address": f"0x{row['address']:x}",
+            "bytes": row["bytes"],
+            "memory_kind": row["memory_kind"],
+            "device_id": row["device_id"],
+            "context_id": row["context_id"],
+            "stream_id": row["stream_id"],
+            "is_async": bool(row["is_async"]),
+            "allocated_seconds": round((row["ts"] - origin) / 1e9, 9),
+            "freed_seconds": None if free_ts is None else round((free_ts - origin) / 1e9, 9),
+            "lifetime_ms": None if free_ts is None else round((free_ts - row["ts"]) / 1e6, 3),
+        })
+    selected.sort(key=lambda row: (row["bytes"] or 0, row["lifetime_ms"] or math.inf), reverse=True)
+    open_count = sum(1 for row in selected if row["freed_seconds"] is None)
+    return selected[:limit], open_count
 
 
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
@@ -213,16 +587,16 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
         raise ValueError("Limit must be positive")
     root = root.resolve()
     metadata = json.loads((root / "result.json").read_text())
-    if "cpu_bounds_ns" not in metadata:
-        raise ValueError("This read needs paired Perfetto/Nsight exports; use the native viewer for an older trace")
-    origin, stop = metadata["cpu_bounds_ns"]
+    if "trace_bounds_ns" not in metadata:
+        raise ValueError("This reader needs the combined Perfetto export; use the native viewer for an older trace")
+    origin, stop = metadata["trace_bounds_ns"]
     begin, end = origin + int(start * 1e9), min(stop, origin + int((start + seconds) * 1e9)) if seconds is not None else stop
     if begin >= end:
         raise ValueError("Window is outside the captured trace")
     result = {"purpose": "system_trace", "window_seconds": [(begin-origin)/1e9, (end-origin)/1e9],
               "limits": "Diagnostic run, not unprofiled capacity. Closed intervals only; incomplete boundary tails excluded. Memory samples are not ownership or exact peaks. Sleep states/wakers are evidence, not a lock or driver cause.",
-              "raw_files": [str(root / name) for name in ("cpu.pftrace", "cpu.sqlite", "device.nsys-rep", "device.sqlite", "hardware.jsonl", "kernel.jsonl") if (root/name).exists()]}
-    with _read(root / "cpu.sqlite") as db:
+              "raw_files": [str(root / name) for name in ("system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl", "application.log") if (root/name).exists()]}
+    with _read(root / "system.sqlite") as db:
         def rows(sql, args=()):
             return [dict(row) for row in db.execute(sql, args)]
         params = (end, begin, end, begin, pid, pid)
@@ -259,8 +633,46 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             group by t.id order by max_value desc limit ?
         """, (begin, end, pid, pid, limit))
         result["cpu_warnings"] = rows("select name,severity,value,description from stats where value!=0 and severity!='info'")
-        # Align distinct native traces from recorded clocks, never from sampler startup.
         clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='REALTIME' order by ts limit 1").fetchone()
+        if metadata.get("gpu_mode") == "deep":
+            result["gpu_work"] = rows("""
+                select s.name,stream.int_value as stream_id,context.int_value as context_id,
+                       count(*) as intervals,
+                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as interval_ms
+                from slice s join track tr on tr.id=s.track_id
+                left join args stream on stream.arg_set_id=s.arg_set_id and stream.key='stream'
+                left join args context on context.arg_set_id=s.arg_set_id and context.key='context_id'
+                where tr.type='gpu_render_stage' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+                group by s.name,stream.int_value,context.int_value
+                order by interval_ms desc limit ?
+            """, (end, begin, end, begin, limit))
+            result["cuda_api"] = rows("""
+                select p.pid,t.tid,s.name as operation,count(*) as calls,
+                       round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as interval_ms
+                from slice s join track tr on tr.id=s.track_id
+                join args api on api.arg_set_id=s.arg_set_id and api.key='gpu_api'
+                left join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
+                left join thread t on t.utid=owner.int_value
+                left join process p on p.upid=t.upid
+                where coalesce(api.string_value,api.display_value)='GPU_API_CUDA' and s.dur>=0
+                      and s.ts<? and s.ts+s.dur>? and (? is null or p.pid=?)
+                group by p.upid,t.utid,s.name order by interval_ms desc limit ?
+            """, (end, begin, end, begin, pid, pid, limit))
+            result["gpu_flows"] = rows("""
+                select p.pid,src.name as source,dst.name as destination,count(*) as flows,
+                       round(avg(max(dst.ts-(src.ts+max(src.dur,0)),0))/1e6,3) as mean_gap_ms
+                from flow f join slice src on src.id=f.slice_out join slice dst on dst.id=f.slice_in
+                join track tr on tr.id=src.track_id
+                left join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
+                left join thread t on t.utid=owner.int_value
+                left join process p on p.upid=t.upid
+                where dst.ts<? and dst.ts+max(dst.dur,0)>? and (? is null or p.pid=?)
+                group by p.upid,src.name,dst.name order by flows desc limit ?
+            """, (end, begin, pid, pid, limit))
+            lifetimes, open_allocations = _gpu_memory_lifetimes(db, begin, end, pid, origin, limit)
+            result["gpu_memory_lifetimes"] = lifetimes
+            result["gpu_memory_open_allocations"] = open_allocations
+            result["gpu_clock"] = "CPU scheduling, CUDA APIs, flows and GPU render stages share this Perfetto trace clock."
     result["hardware_samples"], result["kernel_warnings"] = {}, None
     result["hardware_limits"] = "GPU load is raw tenths of a percent, sampled every 100 ms; clocks/thermal/OC3/power once per second. Reader CPU excludes writing. No shared-memory ownership or hidden interpolation."
     if clock is not None:
@@ -288,36 +700,12 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
                     if begin <= int(row["__REALTIME_TIMESTAMP"])*1000-clock[0] < end and int(row.get("PRIORITY", 6)) <= 4:
                         messages[row["MESSAGE"]] += 1
             result["kernel_warnings"] = [{"message": message, "count": count} for message,count in messages.items()]
-    result["cuda_calls"] = {}
-    if not (root/"device.sqlite").exists():
-        result["gpu_limits"] = "Live trace has device load only; CUDA kernels/APIs and GPU contexts need a launched-command trace. Missing GPU details are not zero work."
-        return result
-    with _read(root / "device.sqlite") as db:
-        tables = {row[0] for row in db.execute("select name from sqlite_master where type='table'")}
-        result["gpu_warnings"] = [dict(row) for row in db.execute("select text,count(*) as count from DIAGNOSTIC_EVENT where severity>=2 group by text")]
-        epoch = db.execute("select utcEpochNs from TARGET_INFO_SESSION_START_TIME").fetchone()
-        if clock is None or epoch is None:
-            result["gpu_clock"] = "Missing recorded clock anchor; GPU data is available only in the raw export"
-            return result
-        gpu_begin, gpu_end = begin + clock[0] - epoch[0], end + clock[0] - epoch[0]
-        result["gpu_clock"] = "Aligned from Perfetto REALTIME snapshot and Nsight session UTC; no inferred offset"
-        gpu_origin = epoch[0] - clock[0] - origin
-        gpu_duration = db.execute("select max(duration) from ANALYSIS_DETAILS").fetchone()[0]
-        result["gpu_capture_window_seconds"] = [gpu_origin / 1e9, (gpu_origin + gpu_duration) / 1e9]
-        result["gpu_window_limits"] = "GPU sampling has its own capture bounds. CPU tracing also covers Nsight startup/report processing; absent GPU samples outside its bounds are not idle time."
-        for table, name_field, owner in (
-            ("CUPTI_ACTIVITY_KIND_KERNEL", "shortName", "a.globalPid"),
-            ("CUPTI_ACTIVITY_KIND_RUNTIME", "nameId", "(a.globalTid & ~16777215)"),
-            ("OSRT_API", "nameId", "(a.globalTid & ~16777215)"),
-        ):
-            if table in tables:
-                result["cuda_calls"][table] = [dict(row) for row in db.execute(f"""
-                    select p.pid,s.value as operation,count(*) as overlapping_calls,
-                           round(sum(min(a.end,?)-max(a.start,?))/1e6,3) as summed_interval_ms
-                    from {table} a join StringIds s on s.id=a.{name_field}
-                    left join PROCESSES p on p.globalPid={owner}
-                    where a.start<? and a.end>? and (? is null or p.pid=?)
-                    group by {owner},a.{name_field} order by summed_interval_ms desc limit ?
-                """, (gpu_end, gpu_begin, gpu_end, gpu_begin, pid, pid, limit))]
-        result["gpu_limits"] = "Device percentages are not process ownership. CUDA/OSRT sums can overlap; they are not CPU time or GPU utilization. Missing tables mean not captured. Full correlations and allocations stay in the raw export."
+    if metadata.get("gpu_mode") != "deep":
+        result["gpu_limits"] = "Live/default trace has device load only. Missing CUDA details are not zero work; record an explicit --gpu launched-command trace."
+    else:
+        result["gpu_limits"] = (
+            "Deep GPU mode is observer-heavy and privileged on Tegra. GPU intervals are execution time, "
+            "CUDA API intervals are host calls, and recorded flows are causal links; do not sum overlapping "
+            "intervals or treat logical CUDA allocations as physical RSS/PSS."
+        )
     return result

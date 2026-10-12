@@ -34,6 +34,7 @@ from pipeline.production.timing_trace import stage_marker
 
 
 UNITS = [f"smartcampus-{name}.service" for name in ("engine", "recorder", "remote", "terminal", "telemetry")]
+SERVICE_USER_ENV = "SMARTCAMPUS_BENCHMARK_SERVICE_USER"
 CLIENT_RESOURCE_PROPERTIES = (
     "MemoryHigh",
     "MemoryMax",
@@ -57,6 +58,37 @@ CLIENT_RESOURCE_PROPERTIES = (
 # the capacity limit it is meant to measure.
 TRACE_SAMPLE_EVERY = 8
 FULL_TRACE_STAGES = frozenset({"detector", "pose", "face_id", "pad"})
+
+
+def _clock_anchor(label: str) -> dict[str, int | str]:
+    """Bind benchmark monotonic clocks to UTC without pretending they are UTC."""
+    perf_before = time.perf_counter_ns()
+    monotonic_before = time.monotonic_ns()
+    utc_ns = time.time_ns()
+    monotonic_after = time.monotonic_ns()
+    perf_after = time.perf_counter_ns()
+    return {
+        "label": label,
+        "utc_ns": utc_ns,
+        "perf_counter_ns": (perf_before + perf_after) // 2,
+        "perf_counter_uncertainty_ns": perf_after - perf_before,
+        "monotonic_ns": (monotonic_before + monotonic_after) // 2,
+        "monotonic_uncertainty_ns": monotonic_after - monotonic_before,
+    }
+
+
+def _user_manager_command(tool: str, *args: str) -> list[str]:
+    """Address the installed user manager during a privileged diagnostic run."""
+    command = [tool, "--user"]
+    service_user = os.environ.get(SERVICE_USER_ENV, "").strip()
+    if service_user:
+        if not re.fullmatch(r"[a-z_][a-z0-9_-]*[$]?", service_user):
+            raise ValueError(f"Invalid {SERVICE_USER_ENV}: {service_user!r}")
+        if getattr(os, "geteuid", lambda: 1)() != 0:
+            raise RuntimeError(f"{SERVICE_USER_ENV} is only valid for a privileged diagnostic run")
+        command.append(f"--machine={service_user}@.host")
+    command.extend(args)
+    return command
 
 
 @contextmanager
@@ -86,10 +118,35 @@ def device_lock(root: Path | None = None):
 
 def _service_resource_properties(unit: str) -> dict[str, str]:
     """Read installed resource and shutdown controls the benchmark can reproduce."""
-    text = subprocess.check_output(
-        ["systemctl", "--user", "cat", unit],
-        text=True,
-    )
+    service_user = os.environ.get(SERVICE_USER_ENV, "").strip()
+    if service_user:
+        details = subprocess.check_output(
+            _user_manager_command(
+                "systemctl",
+                "show",
+                "-p",
+                "FragmentPath",
+                "-p",
+                "DropInPaths",
+                unit,
+            ),
+            text=True,
+        )
+        paths: list[Path] = []
+        for line in details.splitlines():
+            key, separator, value = line.partition("=")
+            if not separator or not value:
+                continue
+            if key == "FragmentPath":
+                paths.append(Path(value))
+            elif key == "DropInPaths":
+                paths.extend(Path(path) for path in shlex.split(value))
+        text = "\n".join(path.read_text(encoding="utf-8") for path in paths)
+    else:
+        text = subprocess.check_output(
+            _user_manager_command("systemctl", "cat", unit),
+            text=True,
+        )
     properties: dict[str, str] = {}
     for line in text.splitlines():
         stripped = line.strip()
@@ -103,7 +160,7 @@ def _service_resource_properties(unit: str) -> dict[str, str]:
 
 def _installed_service_environment(name: str, unit: str) -> list[str]:
     declared = subprocess.check_output(
-        ["systemctl", "--user", "show", "--value", "-p", "Environment", unit]
+        _user_manager_command("systemctl", "show", "--value", "-p", "Environment", unit)
     ).decode()
     entries = shlex.split(declared)
     if name == "remote":
@@ -124,7 +181,9 @@ def service_settings() -> dict:
     """Read allowed compute settings, never service credentials."""
     settings = {}
     for name, unit in zip(("engine", "recorder", "remote"), UNITS[:3], strict=True):
-        pid = int(subprocess.check_output(["systemctl", "--user", "show", "--value", "-p", "MainPID", unit]))
+        pid = int(subprocess.check_output(
+            _user_manager_command("systemctl", "show", "--value", "-p", "MainPID", unit)
+        ))
         source = "running process"
         if pid > 0:
             try:
@@ -134,7 +193,7 @@ def service_settings() -> dict:
                 entries = _installed_service_environment(name, unit)
                 nice = int(
                     subprocess.check_output(
-                        ["systemctl", "--user", "show", "--value", "-p", "Nice", unit]
+                        _user_manager_command("systemctl", "show", "--value", "-p", "Nice", unit)
                     )
                 )
                 source = "installed launch settings (process environment unreadable)"
@@ -142,7 +201,7 @@ def service_settings() -> dict:
             entries = _installed_service_environment(name, unit)
             nice = int(
                 subprocess.check_output(
-                    ["systemctl", "--user", "show", "--value", "-p", "Nice", unit]
+                    _user_manager_command("systemctl", "show", "--value", "-p", "Nice", unit)
                 )
             )
             source = "installed launch settings"
@@ -173,16 +232,15 @@ def client_worker_command(
 ) -> list[str]:
     """Launch a benchmark client with the installed service resource policy."""
     repo = Path(__file__).resolve().parents[2]
-    command = [
+    command = _user_manager_command(
         "systemd-run",
-        "--user",
         "--wait",
         "--collect",
         "--pipe",
         "--quiet",
         f"--unit={unit}",
         f"--working-directory={repo}",
-    ]
+    )
     command.extend(
         f"--property={key}={value}"
         for key, value in settings[kind]["systemd_properties"].items()
@@ -218,10 +276,9 @@ def stop_appliance_clients(
 
     for unit in reversed(client_units):
         subprocess.run(
-            [
-                "systemctl", "--user", "kill",
-                "--signal=SIGTERM", "--kill-whom=main", unit,
-            ],
+            _user_manager_command(
+                "systemctl", "kill", "--signal=SIGTERM", "--kill-whom=main", unit
+            ),
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -233,7 +290,7 @@ def stop_appliance_clients(
         except subprocess.TimeoutExpired:
             pass
         subprocess.run(
-            ["systemctl", "--user", "stop", unit],
+            _user_manager_command("systemctl", "stop", unit),
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -311,7 +368,7 @@ def recover(root: Path) -> None:
         pass
     # Transient services belong to systemd and survive the controller's group.
     for unit in reversed(clients):
-        subprocess.run(["systemctl", "--user", "stop", unit], check=False,
+        subprocess.run(_user_manager_command("systemctl", "stop", unit), check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     services = PilotServices(root/"services.json")
     services.state = state
@@ -337,7 +394,9 @@ class PilotServices:
 
     def __enter__(self):
         for unit in UNITS:
-            if subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0:
+            if subprocess.run(
+                _user_manager_command("systemctl", "is-active", "--quiet", unit)
+            ).returncode == 0:
                 self.active.append(unit)
         if os.getpgrp() != os.getpid():
             raise RuntimeError("Start the benchmark through its CLI so it owns a separate process group")
@@ -350,8 +409,8 @@ class PilotServices:
             # These remain real service processes and consume the benchmark IPC.
             # Terminal Wants=engine can start the pilot even when terminal is
             # already active. Start clients first, then pause all pilot writers.
-            subprocess.run(["systemctl", "--user", "start", *UNITS[3:]], check=True)
-            subprocess.run(["systemctl", "--user", "stop", *UNITS[:3]], check=True)
+            subprocess.run(_user_manager_command("systemctl", "start", *UNITS[3:]), check=True)
+            subprocess.run(_user_manager_command("systemctl", "stop", *UNITS[:3]), check=True)
             # Recovery timers, terminal dependencies, or another service action
             # must not reactivate a production IPC/camera owner while the
             # benchmark owns the physical cameras. Runtime masks disappear on
@@ -362,10 +421,12 @@ class PilotServices:
             self.state["runtime_masked_units"] = list(UNITS[:3])
             self.save()
             subprocess.run(
-                ["systemctl", "--user", "mask", "--runtime", *UNITS[:3]],
+                _user_manager_command("systemctl", "mask", "--runtime", *UNITS[:3]),
                 check=True,
             )
-            if any(subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
+            if any(subprocess.run(
+                _user_manager_command("systemctl", "is-active", "--quiet", unit)
+            ).returncode == 0
                    for unit in UNITS[:3]):
                 raise RuntimeError("A pilot writer is still active; cameras cannot be shared with the benchmark")
         except BaseException:
@@ -378,7 +439,7 @@ class PilotServices:
         runtime_masked_units = list(self.state.get("runtime_masked_units", []))
         if runtime_masked_units:
             unmask = subprocess.run(
-                ["systemctl", "--user", "unmask", *runtime_masked_units],
+                _user_manager_command("systemctl", "unmask", *runtime_masked_units),
             ).returncode
             results.append(unmask)
             if unmask == 0:
@@ -388,10 +449,13 @@ class PilotServices:
         # engine. Stop previously inactive units after all starts have settled.
         for action, units in (("start",self.active),("stop",[unit for unit in UNITS if unit not in self.active])):
             if units:
-                results.append(subprocess.run(["systemctl", "--user", action, *units]).returncode)
+                results.append(subprocess.run(
+                    _user_manager_command("systemctl", action, *units)
+                ).returncode)
         restored = all(code == 0 for code in results)
         observed = [unit for unit in UNITS if subprocess.run(
-            ["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0]
+            _user_manager_command("systemctl", "is-active", "--quiet", unit)
+        ).returncode == 0]
         restored = restored and set(observed) == set(self.active)
         self.state["restored"] = restored
         self.save()
@@ -1199,6 +1263,7 @@ def run(
     watchers = []
     errors: list[str] = []
     clock_start = time.perf_counter_ns()
+    clock_anchors = [_clock_anchor("benchmark_start")]
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0)); port = listener.getsockname()[1]
 
@@ -1272,6 +1337,12 @@ def run(
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "sampled stage tracing", "resource sampling", "loopback viewer clients"],
         "measurement_method": trace.measurement_method(),
+        "clock_alignment": {
+            "stage_wall_ns": "perf_counter_ns",
+            "measurement_start_wall_ns": "monotonic_ns",
+            "utc_clock": "time_ns",
+            "anchors": clock_anchors,
+        },
         "allow_oc3_fallback": bool(allow_oc3_fallback),
         "run_id":engine.run_id,"viewer_delivery_trace":True,"client_failure_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
@@ -1338,5 +1409,6 @@ def run(
             result["final_batch_costs"] = {"pose_seconds":engine.tracker.pose.batch_seconds,
                                           "embedding_seconds":engine.face_embedder.batch_seconds}
         result["end_wall_ns"] = time.perf_counter_ns()
+        clock_anchors.append(_clock_anchor("benchmark_end"))
         (root/"result.json").write_text(json.dumps(result,indent=2))
     return result

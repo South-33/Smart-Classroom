@@ -1,7 +1,7 @@
 {
   "date": "2026-10-12",
   "purpose": "Qualify diagnostic evidence, not capacity FPS",
-  "decision": "Default live tracing uses Perfetto kernel/process data and sysfs device data. Nsight remains a warned launched-command diagnostic fallback. The open Perfetto CUDA producer is promising but not accepted for the full pipeline.",
+  "decision": "Default live tracing stays Perfetto scheduling/process data plus sysfs device data. Explicit deep GPU tracing uses the pinned open Perfetto CUDA producer in the same trace; Nsight is removed from the active harness.",
   "qualified_live": {
     "run": "system-live-default-20261012",
     "versions": {
@@ -74,57 +74,113 @@
     },
     "verified_files": 8,
     "collection_sha256": "04ca5a1d5c92002766d1e6a01ec7be5f79fb80f55b47f01f44f2aca63f457a19",
-    "services": "Observation did not stop services"
+    "services": "Observation did not stop services",
+    "matched_observer_cost": {
+      "scenario_sha256": "8c2682cdb793155310b18e2d0c283c05d653de5283122233ab02f2994fe6d649",
+      "control_fps": {
+        "normal": 29.81,
+        "busy": 28.0663,
+        "overload": 20.385
+      },
+      "traced_fps": {
+        "normal": 29.798,
+        "busy": 27.4286,
+        "overload": 19.785
+      },
+      "delta_percent": {
+        "normal": -0.04,
+        "busy": -2.27,
+        "overload": -2.94
+      },
+      "service_settings_equal": true,
+      "perfetto_loss_rows": 0,
+      "interpretation": "default CPU/sysfs trace is the low-overhead first diagnostic; no corrected FPS"
+    }
   },
   "open_cuda_producer": {
-    "run": "perfetto-cuda-producer-socket-check-20261012",
     "source": "https://github.com/dreveman/perfetto-gpu-compute-injection",
     "source_commit": "43145d265692af6a8ff16588361a0c0f374c0fa3",
-    "gpu_slices": 7,
-    "graph_replays": 3,
-    "cpu_api_slices": 168,
-    "correlation_flows": 4,
-    "parser_warnings": [],
-    "kernel_warnings": [],
-    "verified_files": 11,
-    "collection_sha256": "d70cf8847ce1d1b3a4d873a5fa4c6903231e3d75b91eaf42e63abdbad9f905fb",
-    "accepted": false,
-    "build": "Rust stable 1.99; cargo build --release -p perfetto-cuda-injection -j 1; CXXFLAGS=-O0 LIBRARY_PATH=/usr/local/cuda/lib64/stubs. C++ SDK unoptimized: function qualification only, no overhead claim.",
+    "patch_sha256": "d79747c14a2bd4834edbe3e3e811d0ab7d2e122625e82c8671606a15b35f87f9",
+    "qualified_binary_sha256": "62b757ad50618ace5993fdc7b915f0c8678a56914f36156a53ca42bdc8c7496b",
+    "accepted": true,
+    "qualification_scope": "short full-device synthetic normal/busy/overload diagnostic; not capacity",
+    "scenario_sha256": "8c2682cdb793155310b18e2d0c283c05d653de5283122233ab02f2994fe6d649",
+    "lossless_full_detail": {
+      "gpu_slices": 417867,
+      "memcpy_slices": 3493,
+      "correlation_flows": 42212,
+      "cuda_memory_alloc_events": 7842,
+      "cuda_memory_free_events": 29,
+      "perfetto_loss_rows": 0,
+      "cupti_dropped_records": 0,
+      "cupti_loss_query_errors": 0
+    },
+    "matched_observer_cost": {
+      "control_fps": {
+        "normal": 29.81,
+        "busy": 28.0663,
+        "overload": 20.385
+      },
+      "traced_fps": {
+        "normal": 25.6111,
+        "busy": 23.3469,
+        "overload": 17.5202
+      },
+      "delta_percent": {
+        "normal": -14.09,
+        "busy": -16.82,
+        "overload": -14.05
+      },
+      "service_settings_equal": true,
+      "interpretation": "observer-heavy deep diagnostic; never correct or use as capacity FPS"
+    },
+    "transport": {
+      "tracebox_system_sockets": true,
+      "producer_shared_memory_hint_mib": 32,
+      "central_ring_mib": 256,
+      "note": "Producer staging and central trace buffers are separate loss points.",
+      "api_callback_mode": "selective launch/graph/copy/memset/sync callbacks (INJECTION_LOW_OVERHEAD=1)"
+    },
+    "privilege": "Tegra CUPTI returned error 35 for ordinary uid 1000 and for uid 1000 with CAP_SYS_ADMIN. Deep tracing therefore uses a root diagnostic child while targeting the installed user manager/service policy.",
+    "coverage": [
+      "TensorRT detector/pose kernels",
+      "PAD and AdaFace CUDA work",
+      "CUDA graph launch/replay",
+      "memcpy/memset",
+      "runtime and driver API intervals",
+      "streams/contexts and recorded launch-to-execution flows",
+      "logical CUDA allocation/free events"
+    ],
     "limits": [
-      "Diagnostic permissions required; normal-user full-pipeline execution remains unqualified.",
-      "No GPU hardware performance counters enabled.",
-      "No full TensorRT, loss/completeness, memory-lifetime, multi-process or overhead qualification.",
-      "Private tracebox socket trial logged kernels but emitted zero GPU slices. System socket fixed transport.",
-      "Some native GPU SQLite views require processor functions such as extract_arg. Use native Trace Processor SQL on device.pftrace for these; ordinary SQLite is not a complete replacement."
-    ]
+      "No GPU hardware performance counters are enabled.",
+      "Logical CUDA allocations are not physical RSS/PSS.",
+      "Deep trace overhead is material; default live tracing does not load CUPTI.",
+      "Kernel/native stacks and storage/network I/O remain targeted follow-ups."
+    ],
+    "subscriber": "INJECTION_LOW_OVERHEAD selects launch/copy/sync/allocation driver callbacks plus device-reset lifecycle instead of full API domains."
   },
   "rejected_or_incomplete": [
-    "Nsight CPU perf and ftrace paths lost events; replaced CPU collection with Perfetto.",
-    "Perfetto DISCARD with streaming writes raised a loss warning; RING_BUFFER removed that warning.",
-    "Nsight startup still produced invalid-register messages with GPU/SoC counters disabled. A prior 9.846-second trace included 2031 ms of serial-console kernel worker CPU. Exact failing probe cause remains unverified.",
-    "Kineto standalone privileged CUDA graph trial recorded kernels, but the guarded full-production trial recorded API calls without GPU kernels. Not accepted.",
-    "The open CUDA producer logged kernels but exported zero GPU slices with tracebox private sockets; --system-sockets fixed producer transport."
+    "Nsight CPU perf/ftrace paths lost events; Perfetto owns CPU/system tracing.",
+    "Nsight startup produced invalid-register/serial-console side effects; removed from the active harness.",
+    "Kineto full-pipeline trial recorded API calls without GPU kernels; rejected.",
+    "Perfetto private sockets emitted no GPU slices; external CUDA producer requires --system-sockets.",
+    "A 64/256 MiB central ring alone did not prevent writer packet loss; a 32 MiB producer shared-memory hint was also required."
   ],
   "costs_and_limits": [
-    "No matched observer-cost or unprofiled FPS correction is claimed. Diagnostic work consumes resources.",
-    "CUDA capture scope, lost-record reporting, memory lifetimes, full TensorRT graphs, normal application permissions and multi-process behavior need qualification.",
-    "Native SQLite export omits duplicated typed ftrace fields; original .pftrace preserves them. Some exported GPU views still need native Trace Processor SQL functions.",
-    "Memory samples are not PSS, additive ownership or exact peaks. GPU device load is not process attribution.",
-    "CPU/OSRT/GPU intervals can overlap. Recorded wakers and simultaneous activity do not prove a lock or driver cause.",
-    "Full capacity review OC3 counter was 163; later default trace sampled 165 without a change inside that trace. The intervening profiling pass was not free of OC events; cause/timing not attributed."
+    "Default live tracing remains the low-overhead first diagnostic; deep GPU mode is opt-in and observer-heavy.",
+    "Every closed deep trace checks both Perfetto data-loss stats and CUPTI dropped-record accounting before complete=true.",
+    "Physical process/system memory samples and logical CUDA allocation lifetimes are separate measurements.",
+    "CPU/API/GPU intervals can overlap; recorded flows, not temporal overlap, are causal evidence.",
+    "Full capacity review OC3 counter was 163; later tracing sampled 165. Do not claim profiling had zero OC events."
   ],
   "next": [
-    "Qualify or repair the open producer instead of accepting missing GPU evidence.",
-    "Add targeted kernel/native stacks and I/O where a question needs them, using native config or existing tools.",
-    "Link frame/batch/request evidence to native device timelines with explicit recorded clock anchors.",
-    "Measure observer cost on matched workload; keep missing/lost evidence visible."
+    "Use the accepted harness against a concrete current bottleneck.",
+    "Add native/kernel stacks, physical memory ownership, or storage/network I/O only when a selected delay needs them.",
+    "Keep benchmark work IDs and explicit clock anchors when joining application evidence to the system trace."
   ],
   "primary_sources": {
     "Perfetto": "https://perfetto.dev/docs/getting-started/linux-cookbook",
     "GPU_producer": "https://github.com/dreveman/perfetto-gpu-compute-injection",
-    "Nsight_license": "https://docs.nvidia.com/nsight-systems/CopyrightAndLicenses/index.html",
-    "CUPTI": "https://docs.nvidia.com/cupti/main/main.html",
-    "DSight": "https://github.com/NVIDIA/srt-slurm/blob/main/docs/dsight-data-flow.md",
-    "BCC": "https://github.com/iovisor/bcc"
+    "CUPTI": "https://docs.nvidia.com/cupti/main/main.html"
   }
 }

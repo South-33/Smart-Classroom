@@ -29,6 +29,25 @@ from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetecto
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
 
 
+def test_clock_anchor_keeps_monotonic_and_utc_domains_explicit(monkeypatch):
+    perf = iter((100, 140))
+    monotonic = iter((200, 220))
+    monkeypatch.setattr(benchmark.time, "perf_counter_ns", lambda: next(perf))
+    monkeypatch.setattr(benchmark.time, "monotonic_ns", lambda: next(monotonic))
+    monkeypatch.setattr(benchmark.time, "time_ns", lambda: 1_700_000_000_000_000_000)
+
+    anchor = benchmark._clock_anchor("test")
+
+    assert anchor == {
+        "label": "test",
+        "utc_ns": 1_700_000_000_000_000_000,
+        "perf_counter_ns": 120,
+        "perf_counter_uncertainty_ns": 40,
+        "monotonic_ns": 210,
+        "monotonic_uncertainty_ns": 20,
+    }
+
+
 def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
     monkeypatch.setenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", "1")
     events = []
@@ -538,6 +557,35 @@ def test_client_worker_command_reuses_saved_systemd_policy(tmp_path):
         str(tmp_path / "run"),
         str(tmp_path / "ipc"),
         "4321",
+    ]
+
+
+def test_privileged_diagnostic_targets_installed_user_manager(tmp_path, monkeypatch):
+    monkeypatch.setenv(benchmark.SERVICE_USER_ENV, "jetsonnum")
+    monkeypatch.setattr(benchmark.os, "geteuid", lambda: 0, raising=False)
+    settings = {"recorder": {"systemd_properties": {}}}
+
+    command = benchmark.client_worker_command(
+        kind="recorder",
+        settings=settings,
+        unit="smartcampus-benchmark-recorder-test.service",
+        config=tmp_path / "config.json",
+        root=tmp_path / "run",
+        ipc=tmp_path / "ipc",
+        port=4321,
+    )
+
+    assert command[:3] == [
+        "systemd-run",
+        "--user",
+        "--machine=jetsonnum@.host",
+    ]
+    assert benchmark._user_manager_command("systemctl", "is-active", "unit.service") == [
+        "systemctl",
+        "--user",
+        "--machine=jetsonnum@.host",
+        "is-active",
+        "unit.service",
     ]
 
 
