@@ -151,6 +151,34 @@ def test_cupti_loss_summary_is_required_and_zero(tmp_path):
     ]
 
 
+def test_gpu_memory_lifetimes_keep_reused_address_cycles(tmp_path):
+    with closing(sqlite3.connect(tmp_path / "system.sqlite")) as db:
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            create table process(upid integer,pid integer,name text);
+            insert into process values(1,77,'application');
+            create table track(id integer,name text,type text,dimension_arg_set_id integer);
+            insert into track values(
+                7,'CUDA allocation 0x1000 kind=3 device=0 context=2','process_counter_track_event',23
+            );
+            create table args(arg_set_id integer,key text,int_value integer);
+            insert into args values(23,'upid',1);
+            create table counter(ts integer,track_id integer,value real);
+            insert into counter values
+                (1010000000,7,8192),(1020000000,7,0),
+                (1030000000,7,4096),(1045000000,7,0);
+        """)
+        lifetimes, open_count = system_trace._gpu_memory_lifetimes(
+            db, 1_000_000_000, 1_050_000_000, 77, 1_000_000_000, 10
+        )
+
+    assert open_count == 0
+    assert {(row["bytes"], row["lifetime_ms"]) for row in lifetimes} == {
+        (8192, 10.0),
+        (4096, 15.0),
+    }
+
+
 def test_privileged_gpu_command_keeps_user_workers_writable(monkeypatch, tmp_path):
     monkeypatch.setitem(
         sys.modules,
