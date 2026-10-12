@@ -80,9 +80,3 @@ class MatchResult:
     accepted_label: str | None
     is_known: bool
     status: str
-
-
-@dataclass(slots=True)
-class FaceSearchResult:
-    observation: FaceObservation | None
-    rejection_reason: str | None

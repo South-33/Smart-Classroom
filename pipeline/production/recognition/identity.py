@@ -372,25 +372,6 @@ class EnrollmentStore:
             self._mark_changed_locked()
             return record
 
-    def upsert_samples(
-        self,
-        label: str,
-        samples: list[EnrollmentSample],
-        embedding_backend: str
-    ) -> EnrollmentRecord:
-        with self._lock:
-            self._ensure_backend_locked(embedding_backend)
-            record = self._find_record(label)
-            if record is None:
-                record = EnrollmentRecord(label=label, embeddings=[], samples=[])
-                self.records.append(record)
-            record.embeddings.extend(np.asarray(sample.embedding, dtype=np.float32) for sample in samples)
-            if record.samples is None:
-                record.samples = []
-            record.samples.extend(_copy_sample(sample) for sample in samples)
-            self._mark_changed_locked()
-            return record
-
     def replace_samples(
         self,
         label: str,

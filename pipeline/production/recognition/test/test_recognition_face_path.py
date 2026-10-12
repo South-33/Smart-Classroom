@@ -11,7 +11,7 @@ from pipeline.production.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseKeypointFaceEmbedder,
 )
-from pipeline.production.config import AntiSpoofPolicy, default_app_config
+from pipeline.production.config import AntiSpoofPolicy, AppConfig
 from pipeline.production.recognition.live import (
     LOCKED_IDENTITY_RECHECK_SECONDS,
     RecognitionPipeline,
@@ -68,7 +68,7 @@ def _observation() -> FaceObservation:
 
 
 class _SourceEmbedder:
-    face_config = default_app_config().face
+    face_config = AppConfig().face
     backend_id = "test-adaface"
 
     def __init__(self, detection: _FaceDetection) -> None:
@@ -115,7 +115,7 @@ def _lock_state(
 
 def test_unmatched_faces_keep_trying_on_new_frames() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     pipeline._matcher = SimpleNamespace(
@@ -148,7 +148,7 @@ def test_unmatched_faces_keep_trying_on_new_frames() -> None:
 
 def test_locked_identity_does_not_materialize_raw_yuyv_before_recheck(monkeypatch) -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     track = _track()
@@ -176,7 +176,7 @@ def test_locked_identity_does_not_materialize_raw_yuyv_before_recheck(monkeypatc
 
 def test_due_identity_recheck_materializes_raw_yuyv_once(monkeypatch) -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     track = _track()
@@ -206,7 +206,7 @@ def test_due_identity_recheck_materializes_raw_yuyv_once(monkeypatch) -> None:
 
 def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     config.face.min_track_face_hits = 3
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
@@ -246,7 +246,7 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
         source,
         calibration=PoseFaceCalibration(),
     )
-    config = default_app_config()
+    config = AppConfig()
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     tracks = [
         replace(_track(), track_id=7, bbox=(0, 100, 150, 650), pose_keypoints=None),
@@ -271,7 +271,7 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
 def test_pose_face_harvest_does_not_budget_unknown_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
-        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
     )
     tracks = [
         replace(_track(), track_id=7, bbox=(0, 100, 200, 650)),
@@ -291,7 +291,7 @@ def test_unchanged_full_face_queue_does_not_recopy_pixels(monkeypatch) -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
     pipeline = RecognitionPipeline(
-        default_app_config(),
+        AppConfig(),
         EnrollmentStore(),
         embedder,
         anti_spoof_policy=AntiSpoofPolicy(enabled=False),
@@ -341,7 +341,7 @@ def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -
 def test_full_face_queue_does_not_copy_pixels_for_rejected_tracks(monkeypatch) -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
-        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
     )
     tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 27)]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
@@ -368,7 +368,7 @@ def test_full_face_queue_does_not_copy_pixels_for_rejected_tracks(monkeypatch) -
 def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
-        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
     )
     tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 27)]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
@@ -413,7 +413,7 @@ def test_progress_queue_age_starts_when_face_enters_queue() -> None:
 def _anti_spoof_pipeline() -> RecognitionPipeline:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
-    config = default_app_config()
+    config = AppConfig()
     return RecognitionPipeline(
         config,
         EnrollmentStore(),
@@ -520,7 +520,7 @@ def test_locked_identity_rechecks_after_source_time_interval() -> None:
 
 def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
@@ -540,7 +540,7 @@ def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
     assert state.locked_label is None
     assert state.decision_status == "unknown"
     assert "contradicted by Bob" in state.decision_reason
-    assert pipeline.hard_identity("Alice").current_track_id is None
+    assert pipeline.hard_identities["Alice"].current_track_id is None
 
 
 def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
@@ -576,7 +576,7 @@ def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
 def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
-    config = default_app_config()
+    config = AppConfig()
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
@@ -591,7 +591,7 @@ def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> No
 
 def test_late_saved_face_records_evidence_without_owning_an_expired_track() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.face.min_track_face_hits = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), PoseKeypointFaceEmbedder(source))
     pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
@@ -606,7 +606,7 @@ def test_late_saved_face_records_evidence_without_owning_an_expired_track() -> N
     pipeline.resolve_candidate(candidate, _observation())
     assert candidate.evidence.locked_label == "Known"
     assert 7 not in pipeline.states
-    assert pipeline.hard_identity("Known") is None
+    assert pipeline.hard_identities.get("Known") is None
     retired = pipeline.progress_snapshot(now_ms=66.0)["recent_retirements"][-1]
     assert retired["track_id"] == 7
     assert retired["match_frame_index"] == 1
@@ -618,12 +618,12 @@ def test_late_saved_face_records_evidence_without_owning_an_expired_track() -> N
     candidate = pipeline.pop_pending_candidate()
     assert candidate is not None
     pipeline.resolve_candidate(candidate, _observation())
-    assert pipeline.hard_identity("Known").current_track_id == 8
+    assert pipeline.hard_identities["Known"].current_track_id == 8
 
 
 def test_side_by_side_overlap_keeps_hard_identities_when_association_is_clear() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
@@ -676,7 +676,7 @@ def test_side_by_side_overlap_keeps_hard_identities_when_association_is_clear() 
 
 def test_low_association_margin_does_not_revoke_owned_names() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
@@ -737,7 +737,7 @@ def test_low_association_margin_does_not_revoke_owned_names() -> None:
 
 def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     config.face.min_track_face_hits = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
@@ -785,7 +785,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
     assert all(label != "Alice" for label in overlapped.labels.values())
     assert 7 not in pipeline.states
     assert pipeline.states[8].locked_label is None
-    lineage = pipeline.hard_identity("Alice")
+    lineage = pipeline.hard_identities.get("Alice")
     assert lineage is not None
     assert lineage.score == 0.91
     assert lineage.current_track_id is None
@@ -816,7 +816,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
     pipeline.resolve_candidate(candidates[0], _observation())
 
     assert pipeline.states[7].locked_label == "Alice"
-    assert pipeline.hard_identity("Alice").current_track_id == 7
+    assert pipeline.hard_identities["Alice"].current_track_id == 7
     assert pipeline.states[8].locked_label is None
 
 
@@ -824,7 +824,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
 
 def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    pipeline = RecognitionPipeline(default_app_config(), EnrollmentStore(), source)
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
     state = pipeline.states[7]
@@ -852,7 +852,7 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
 
 def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
@@ -880,7 +880,7 @@ def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:
 
 def test_one_enrolled_identity_cannot_hard_lock_two_clear_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
-    config = default_app_config()
+    config = AppConfig()
     config.model.yolo_task = "detect"
     config.face.min_track_face_hits = 1
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
@@ -916,7 +916,7 @@ def test_pose_pad_device_geometry_is_reused_across_faces() -> None:
     """Crowded frames compare every face, but normalize each display only once."""
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
-        default_app_config(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
         anti_spoof_policy=AntiSpoofPolicy(enabled=True, runtime="cpu", model_path="unused-in-policy-test.onnx"),
     )
     tracks = [

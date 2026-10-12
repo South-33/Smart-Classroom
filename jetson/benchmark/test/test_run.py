@@ -3,6 +3,7 @@
 import gzip
 import json
 import math
+from pathlib import Path
 import sys
 import threading
 from types import SimpleNamespace
@@ -15,7 +16,6 @@ from jetson.benchmark.report import (
     compare_runs,
     counted_throughput,
     process_cpu_summary,
-    recording_mode_covered,
     recording_mode_coverage,
     resource_rows,
     summarize,
@@ -23,6 +23,9 @@ from jetson.benchmark.report import (
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
 from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
+
+
+SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
 
 
 def test_detector_gpu_timing_is_sampled_and_restored(monkeypatch):
@@ -324,7 +327,7 @@ def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():
 def test_synthetic_enrollment_reaches_real_crop(tmp_path):
     trace = benchmark.Trace(tmp_path)
     try:
-        scene = benchmark.Scene(json.loads(benchmark.SCENARIO.read_text()),trace)
+        scene = benchmark.Scene(json.loads(SCENARIO.read_text()),trace)
         selected = check_production_config(PRODUCTION_CONFIG_PATH)
         detector = PoseEnrollmentDetector(SimpleNamespace(input_size=(640,384)),selected.app.face,
             PoseFaceCalibration(),person_confidence=selected.app.model.person_confidence)
@@ -392,7 +395,7 @@ def test_controlled_people_and_faces_pass_production_decoding(tmp_path, monkeypa
 def test_moving_scene_preserves_source_and_prepared_pixels():
     from pipeline.production.detection.prepare import prepare_detector_frame
 
-    definition = json.loads(benchmark.SCENARIO.read_text())
+    definition = json.loads(SCENARIO.read_text())
     scene = benchmark.Scene(definition, SimpleNamespace(put=lambda _event: None))
     scene.started = 10.0
     for shape in ((37, 65, 3), (1080, 1920, 3)):
@@ -418,7 +421,7 @@ def test_semantic_adapter_keeps_actual_work(tmp_path):
     owner = SimpleNamespace(infer=lambda frames: calls.extend(frames) or [1])
     trace = benchmark.Trace(tmp_path)
     try:
-        scene = benchmark.Scene(json.loads(benchmark.SCENARIO.read_text()),trace)
+        scene = benchmark.Scene(json.loads(SCENARIO.read_text()),trace)
         benchmark.wrap(trace,scene,owner,"infer","model",lambda output,*_: [output[0]+1])
         assert owner.infer(["a","b"]) == [2]
         assert calls == ["a","b"]
@@ -1171,11 +1174,11 @@ def test_recording_workload_requires_declared_mode_and_full_rate() -> None:
             }
         }
 
-    assert recording_mode_covered([sample("event", 15.0)], "event")
-    assert recording_mode_covered([sample("background", 2.0)], "background")
-    assert not recording_mode_covered([sample("background", 2.0)], "event")
-    assert not recording_mode_covered([sample("event", 5.0)], "event")
-    assert not recording_mode_covered([], "event")
+    assert recording_mode_coverage([sample("event", 15.0)], "event")["covered"]
+    assert recording_mode_coverage([sample("background", 2.0)], "background")["covered"]
+    assert not recording_mode_coverage([sample("background", 2.0)], "event")["covered"]
+    assert not recording_mode_coverage([sample("event", 5.0)], "event")["covered"]
+    assert not recording_mode_coverage([], "event")["covered"]
 
 
 def test_recording_workload_allows_one_visible_phase_transition_sample() -> None:
@@ -1193,14 +1196,14 @@ def test_recording_workload_allows_one_visible_phase_transition_sample() -> None
         "event",
     )
     assert coverage == {"covered": True, "transition_samples": 1}
-    assert not recording_mode_covered(
+    assert not recording_mode_coverage(
         [sample("background", 2.0), sample("background", 2.0), sample("event", 15.0)],
         "event",
-    )
-    assert not recording_mode_covered(
+    )["covered"]
+    assert not recording_mode_coverage(
         [sample("event", 15.0), sample("event", 5.0)],
         "event",
-    )
+    )["covered"]
 
 
 def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_path):

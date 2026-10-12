@@ -7,10 +7,12 @@ import struct
 import pytest
 
 from pipeline.passage.training.geometry import (
-    CLASSROOM_REFERENCE,
-    _dense_detector_surface,
     point_visible_to_camera,
     project_visible_body,
+)
+from pipeline.passage.test.geometry_helpers import (
+    CLASSROOM_REFERENCE,
+    dense_detector_surface,
     reference_classroom,
 )
 from pipeline.passage.training.crowd_motion import (
@@ -107,7 +109,7 @@ def test_explicit_scene_batched_visibility_matches_scalar_rays():
     source = [(x, y, z) for x in (1., 2., 2.7, 3.16, 3.6)
               for y in (-1.4, -.5, .4, 2., 7.) for z in (.2, 1., 1.7, 2.6)]
     for camera in cameras.values():
-        rows = [camera.project(p) for p in _dense_detector_surface(source)
+        rows = [camera.project(p) for p in dense_detector_surface(source)
                 if point_visible_to_camera(camera, p, scene)]
         valid = [p for p in rows if p is not None and 0 <= p[0] < camera.width and 0 <= p[1] < camera.height]
         assert valid

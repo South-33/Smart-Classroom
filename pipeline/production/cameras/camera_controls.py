@@ -167,18 +167,6 @@ def read_camera_control(camera_index: int, name: str) -> int | float:
     return _number(match.group(1))
 
 
-def camera_control_bounds(camera_index: int, name: str) -> tuple[int, int] | None:
-    control = next(
-        (item for item in list_camera_controls(camera_index) if item["name"] == str(name)),
-        None,
-    )
-    if control is None or control.get("minimum") is None or control.get("maximum") is None:
-        return None
-    minimum = int(control["minimum"])
-    maximum = int(control["maximum"])
-    return (minimum, maximum) if minimum <= maximum else None
-
-
 def set_camera_control(camera_index: int, name: str, value: int | float | bool) -> None:
     controls = {item["name"]: item for item in list_camera_controls(camera_index)}
     control = controls.get(str(name))

@@ -9,8 +9,8 @@ INSIGHTFACE_BACKEND_ID = "insightface-buffalo_l"
 # the corrected vectors after a deployment update.
 ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2-rgb-v1"
 ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m-rgb-v1"
-LEGACY_ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2"
-LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m"
+
+
 def adaface_backend_id_for_model(model_path: str | Path | None) -> str:
     """Return the persisted namespace for a known AdaFace IR101 checkpoint.
 

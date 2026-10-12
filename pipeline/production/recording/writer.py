@@ -623,12 +623,6 @@ def iter_recordings(root: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
             continue
 
 
-def list_recordings(root: Path) -> list[tuple[Path, dict[str, Any]]]:
-    recordings = list(iter_recordings(root))
-    recordings.sort(key=lambda item: str(item[1].get("started_at") or ""), reverse=True)
-    return recordings
-
-
 def update_recording_metadata(
     session_dir: Path,
     metadata: dict[str, Any],

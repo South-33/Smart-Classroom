@@ -263,10 +263,6 @@ class JetsonPerformanceLease:
                 return GPU_PROFILE_MHZ["boosted"]
             return None
 
-    def notify_person_activity(self, active: bool) -> None:
-        """Compatibility hook; clock recovery depends on hardware readings."""
-        del active
-
     def _start_monitor(self) -> None:
         self._monitor_thread = threading.Thread(
             target=self._monitor_safety,

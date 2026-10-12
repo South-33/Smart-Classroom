@@ -86,7 +86,6 @@ LEGACY_CHECKPOINT_VERSION = "scene-crossing-continuous-v44"
 V46_CHECKPOINT_VERSION = "scene-crossing-continuous-v46"
 TIME_AWARE_CHECKPOINT_VERSION = "scene-crossing-continuous-v46-wallclock-taps-v1"
 RETIRED_MEMORY_CHECKPOINT_VERSION = "scene-crossing-continuous-v56"
-ENDPOINT_FALLBACK_CHECKPOINT_VERSION = "scene-crossing-continuous-v46-endpoint-residual-v1"
 CHECKPOINT_VERSION = V46_CHECKPOINT_VERSION
 TIME_AWARE_TEMPORAL_INDEXING = "wall_clock_interpolated_v1"
 TEMPORAL_NORMALIZATION = "per_timestep_layernorm"
@@ -127,19 +126,6 @@ LIFECYCLE_EVENT_FEATURES_PER_BUCKET = len(LIFECYCLE_EVENT_FEATURE_NAMES)
 LIFECYCLE_EVENT_DIM = (
     len(CAMERA_ROLES) * len(LIFECYCLE_EVENT_KINDS) * LIFECYCLE_EVENT_FEATURES_PER_BUCKET
 )
-ENDPOINT_FALLBACK_POLICY = "anonymous_lifecycle_endpoint_residual_v1"
-ENDPOINT_FALLBACK_FEATURES = (
-    "src_assoc_cost",
-    "dst_conf_delta_700",
-    "src_assoc_margin",
-    "src_norm_vx_750",
-    "dst_norm_dy_700",
-    "dst_assoc_margin",
-    "src_vh_750",
-    "dst_dec_conf",
-)
-
-
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:

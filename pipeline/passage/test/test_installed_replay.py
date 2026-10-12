@@ -6,7 +6,6 @@ from pipeline.passage.training.installed_replay import (
     _camera_sample,
     _event_lifecycle_diagnostics,
     _master_seconds_to_role_seconds,
-    _role_seconds_to_master_seconds,
     _recording_session_media,
     _source_only_contract,
     _timing_report,
@@ -70,7 +69,6 @@ def test_paired_media_time_keeps_reviewed_shared_clock() -> None:
     }
 
     assert _master_seconds_to_role_seconds(5.0, role="outside", truth=truth) == 5.0
-    assert _role_seconds_to_master_seconds(5.0, role="outside", truth=truth) == 5.0
     timing = _timing_report(truth)
     assert timing["cross_camera_timing_usable"] is True
     assert timing["mode"] == "paired_media_time"
@@ -86,7 +84,6 @@ def test_paired_media_time_is_a_usable_shared_clock() -> None:
     }
 
     assert _master_seconds_to_role_seconds(4.7, role="outside", truth=truth) == 4.7
-    assert _role_seconds_to_master_seconds(4.7, role="outside", truth=truth) == 4.7
     timing = _timing_report(truth)
     assert timing["cross_camera_timing_usable"] is True
     assert timing["mode"] == "paired_media_time"
@@ -101,21 +98,6 @@ def test_low_resolution_replay_uses_production_detector_canvas() -> None:
     assert tuple(prepared[11, 320]) == (114, 114, 114)
     assert tuple(prepared[12, 320]) == (17, 17, 17)
     assert tuple(prepared[191, 320]) == (17, 17, 17)
-
-
-def test_legacy_normalized_timebase_round_trips_within_one_master_frame() -> None:
-    truth = {
-        "source_videos": {
-            "inside": {"frames": 1125, "fps": 30.0},
-            "outside": {"frames": 1141, "fps": 30.0},
-        },
-        "timebase": {"mode": "legacy_normalized_position"},
-    }
-    master = 22.133333
-    outside = _master_seconds_to_role_seconds(master, role="outside", truth=truth)
-    recovered = _role_seconds_to_master_seconds(outside, role="outside", truth=truth)
-
-    assert abs(recovered - master) <= (1.0 / 30.0) + 1e-6
 
 
 def _write_video(path: Path, *, frames: int, fps: float) -> None:

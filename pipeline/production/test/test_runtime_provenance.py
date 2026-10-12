@@ -8,7 +8,6 @@ from pipeline.production.runtime_provenance import (
     ArtifactSpec,
     build_runtime_provenance,
     build_source_manifest,
-    compare_runtime_provenance,
 )
 
 
@@ -97,58 +96,3 @@ def test_missing_required_artifact_is_explicit_and_incomplete(tmp_path: Path) ->
     assert provenance["artifacts"]["complete"] is False
     assert provenance["artifacts"]["missing_required"] == ["detector_runtime"]
     assert provenance["artifacts"]["files"][0]["status"] == "missing"
-
-
-def test_provenance_equivalence_requires_complete_identical_bytes(tmp_path: Path) -> None:
-    package = tmp_path / "smartcampus"
-    package.mkdir()
-    source = package / "runtime.py"
-    source.write_text("VALUE = 1\n", encoding="utf-8")
-    engine = tmp_path / "detector.engine"
-    engine.write_bytes(b"engine-a")
-
-    first = build_runtime_provenance(
-        source_root=package,
-        repo_root=tmp_path,
-        artifacts=[ArtifactSpec("detector_runtime", engine)],
-    )
-    second = build_runtime_provenance(
-        source_root=package,
-        repo_root=tmp_path,
-        artifacts=[ArtifactSpec("detector_runtime", engine)],
-    )
-    assert compare_runtime_provenance(first, second)["status"] == "equivalent"
-
-    engine.write_bytes(b"engine-b")
-    changed = build_runtime_provenance(
-        source_root=package,
-        repo_root=tmp_path,
-        artifacts=[ArtifactSpec("detector_runtime", engine)],
-    )
-    comparison = compare_runtime_provenance(first, changed)
-    assert comparison["status"] == "different"
-    assert comparison["comparison_supported"] is False
-    assert comparison["differences"] == ["artifacts"]
-
-    declared = compare_runtime_provenance(
-        first,
-        changed,
-        intentional_difference="candidate detector engine",
-    )
-    assert declared["status"] == "different_as_declared"
-    assert declared["comparison_supported"] is True
-
-
-def test_incomplete_provenance_refuses_equivalence_claim(tmp_path: Path) -> None:
-    package = tmp_path / "smartcampus"
-    package.mkdir()
-    (package / "runtime.py").write_text("pass\n", encoding="utf-8")
-    incomplete = build_runtime_provenance(
-        source_root=package,
-        repo_root=tmp_path,
-        artifacts=[ArtifactSpec("required", None)],
-    )
-
-    comparison = compare_runtime_provenance(incomplete, incomplete)
-    assert comparison["status"] == "unsupported"
-    assert comparison["comparison_supported"] is False

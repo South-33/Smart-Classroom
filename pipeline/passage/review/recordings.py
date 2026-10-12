@@ -44,8 +44,6 @@ if str(_PIPELINE_SRC) not in sys.path:
 
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
-DEFAULT_REVIEW_RELATIVE = DEFAULT_REVIEW_ROOT.relative_to(_REPO_ROOT).as_posix()
-
 from pipeline.production.recording.sidecars import open_jsonl_text
 from pipeline.production.recording.policy import default_automatic_recordings_dir
 from pipeline.production.recording.writer import (
@@ -5679,47 +5677,6 @@ def wire_passage_benchmark_truth(
         "ground_truth": truth_rel,
         "reused": False,
     }
-
-
-def adaptive_sample_times(
-    start_seconds: float,
-    end_seconds: float,
-    *,
-    center_seconds: float | None = None,
-    frame_budget: int = 16,
-    focus_seconds: float = 2.0,
-) -> list[float]:
-    """Choose a bounded coarse-to-fine set of timestamps for visual review.
-
-    The outer samples preserve temporal context while most of the budget is spent
-    around the candidate center. This is a navigation aid only and never proves
-    event absence.
-    """
-    if not all(math.isfinite(v) for v in (start_seconds, end_seconds, focus_seconds)) or start_seconds < 0 or end_seconds <= start_seconds:
-        raise ValueError("invalid adaptive window")
-    if frame_budget < 6 or frame_budget > 64:
-        raise ValueError("frame_budget must be between 6 and 64")
-    if focus_seconds <= 0:
-        raise ValueError("focus_seconds must be positive")
-    center = (start_seconds + end_seconds) / 2.0 if center_seconds is None else float(center_seconds)
-    if not math.isfinite(center):
-        raise ValueError("center_seconds must be finite")
-    center = min(end_seconds, max(start_seconds, center))
-    duration = end_seconds - start_seconds
-    half_focus = min(focus_seconds / 2.0, duration / 2.0)
-    focus_start = max(start_seconds, center - half_focus)
-    focus_end = min(end_seconds, center + half_focus)
-
-    context_count = max(4, min(8, frame_budget // 3))
-    focus_count = frame_budget - context_count
-    context = np.linspace(start_seconds, end_seconds, context_count).tolist()
-    focus = np.linspace(focus_start, focus_end, max(2, focus_count)).tolist()
-    values = sorted({round(float(value), 6) for value in [*context, *focus, center]})
-    if len(values) > frame_budget:
-        anchors = {values[0], values[-1], round(center, 6)}
-        ranked = sorted(set(values) - anchors, key=lambda value: (abs(value - center), value))
-        values = sorted(anchors | set(ranked[:frame_budget - len(anchors)]))
-    return values
 
 
 def zoom(

@@ -401,13 +401,6 @@ def _event_targets_for(
     return labels
 
 
-def _labels_for(
-    timestamps_ms: torch.Tensor,
-    truth_events: Sequence[TruthEvent],
-) -> torch.Tensor:
-    return _event_targets_for(timestamps_ms, truth_events)
-
-
 def _supervision_for(
     timestamps_ms: torch.Tensor,
     camera_meta: torch.Tensor,

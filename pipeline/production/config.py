@@ -243,10 +243,6 @@ class AppConfig:
     camera: CameraConfig = field(default_factory=CameraConfig)
 
 
-def default_app_config() -> AppConfig:
-    return AppConfig()
-
-
 def _mapping(value: object) -> dict[str, Any]:
     return dict(value) if isinstance(value, Mapping) else {}
 

@@ -8,9 +8,8 @@ implementation shared by installed replay and synthetic runtime matrices.
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Mapping
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -127,31 +126,3 @@ def require_stable_source_binding(
             "discarding the mixed-source result and requiring a clean rerun"
             + (": " + "; ".join(details) if details else "")
         )
-
-
-def binding_sidecar_path(report_path: Path) -> Path:
-    return report_path.with_suffix(report_path.suffix + ".binding.json")
-
-
-def load_bound_report(
-    report_path: Path,
-    binding: Mapping[str, Any],
-) -> dict[str, Any] | None:
-    """Load a cached JSON report only when its exact binding still matches."""
-
-    sidecar = binding_sidecar_path(report_path)
-    if not report_path.exists() or not sidecar.exists():
-        return None
-    try:
-        stored = json.loads(sidecar.read_text(encoding="utf-8"))
-        if stored != binding:
-            return None
-        payload = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
-
-
-def write_binding_sidecar(report_path: Path, binding: Mapping[str, Any]) -> None:
-    path = binding_sidecar_path(report_path)
-    path.write_text(json.dumps(binding, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -62,7 +62,7 @@ def test_track_history_samples_at_fixed_rate_not_camera_rate() -> None:
     assert accepted == 6
     assert len(history) == 6
     assert history.oldest_timestamp_ms == 0.0
-    assert history.latest_timestamp_ms == pytest.approx(1_000.0)
+    assert history.observations[-1].timestamp_ms == pytest.approx(1_000.0)
 
 
 def test_track_history_keeps_real_delta_across_irregular_observation_gap() -> None:

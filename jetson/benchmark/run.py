@@ -33,7 +33,6 @@ from pipeline.production.preview.ipc import default_ipc_dir, read_status
 from pipeline.production.timing_trace import stage_marker
 
 
-SCENARIO = Path(__file__).with_name("scenarios.json")
 UNITS = [f"smartcampus-{name}.service" for name in ("engine", "recorder", "remote", "terminal", "telemetry")]
 CLIENT_RESOURCE_PROPERTIES = (
     "MemoryHigh",

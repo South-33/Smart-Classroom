@@ -408,7 +408,7 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
-    foreach ($relative in @(".pytest_cache", "tmp", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }

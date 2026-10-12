@@ -175,11 +175,6 @@ def recording_mode_coverage(samples: list[dict], expected_mode: str) -> dict[str
     return {"covered": covered, "transition_samples": first_match}
 
 
-def recording_mode_covered(samples: list[dict], expected_mode: str) -> bool:
-    """Compatibility boolean for callers that need only workload coverage."""
-    return bool(recording_mode_coverage(samples, expected_mode)["covered"])
-
-
 def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run_id: str) -> dict:
     """Use completed-frame counters between published snapshots inside one phase."""
     points = {}

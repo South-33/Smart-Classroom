@@ -83,10 +83,6 @@ class AnonymousBoundarySettler:
         self._pending: list[BoundaryPrediction] = []
         self._ambiguous_evidence_ids: set[str] = set()
 
-    @property
-    def pending_count(self) -> int:
-        return len(self._pending)
-
     def _compatible(self, left: BoundaryPrediction, right: BoundaryPrediction) -> bool:
         return (
             left.stream_id == right.stream_id

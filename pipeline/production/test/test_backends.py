@@ -12,8 +12,6 @@ import torch
 from pipeline.production.recognition.backend_ids import (
     ADAFACE_MS1MV2_BACKEND_ID,
     ADAFACE_WEBFACE12M_BACKEND_ID,
-    LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
-    LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID,
     adaface_backend_id_for_model,
 )
 from pipeline.production.recognition.adaface_embedder import (
@@ -56,8 +54,6 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
         )
         == ADAFACE_WEBFACE12M_BACKEND_ID
     )
-    assert ADAFACE_MS1MV2_BACKEND_ID != LEGACY_ADAFACE_MS1MV2_BACKEND_ID
-    assert ADAFACE_WEBFACE12M_BACKEND_ID != LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID
 
 
 def test_create_face_embedder_requires_existing_tensorrt_engine_on_jetson(

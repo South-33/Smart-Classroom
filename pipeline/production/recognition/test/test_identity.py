@@ -243,7 +243,7 @@ def test_registry_replace_store_preserves_live_reference() -> None:
 def test_enrollment_store_persists_optional_sample_metadata(tmp_path) -> None:
     path = tmp_path / "enrollment.json"
     store = EnrollmentStore([], embedding_backend="adaface-test")
-    store.upsert_samples(
+    store.replace_samples(
         "South",
         [
             EnrollmentSample(
@@ -288,7 +288,7 @@ def test_store_persists_model_manifest_and_source_provenance(tmp_path) -> None:
             source_media_manifest_hash="manifest-hash",
         ),
     )
-    store.upsert_samples(
+    store.replace_samples(
         "alice",
         [
             EnrollmentSample(
@@ -353,7 +353,7 @@ def test_snapshot_activates_only_multiple_derived_templates() -> None:
 
 def test_replace_samples_does_not_carry_forward_previous_enrollment() -> None:
     store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
-    store.upsert_samples(
+    store.replace_samples(
         "alice",
         [EnrollmentSample(embedding=np.array([1.0, 0.0], dtype=np.float32))],
         "adaface-test-rgb-v1",

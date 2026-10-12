@@ -73,7 +73,6 @@ from pipeline.passage.training.scene_crossing import (
     _event_focal_loss,
     _event_positive_weights,
     _event_targets_for,
-    _labels_for,
     _source_preservation_kl,
     _supervision_for,
 )
@@ -1862,7 +1861,7 @@ def test_scene_crossing_labels_keep_close_same_direction_crossings_on_distinct_t
         TruthEvent("world", "crowded", "d", "entry", 2_500.0),
     )
 
-    labels = _labels_for(timestamps, truth)
+    labels = _event_targets_for(timestamps, truth)
 
     assert labels[_target_index(timestamps, 1_000.0), 0, 0].item() == 1
     assert labels[_target_index(timestamps, 1_450.0), 0, 1].item() == 1

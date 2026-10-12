@@ -193,17 +193,6 @@ class EdgeRuntimeAdapter:
                     self._save_enrollment_registry_locked()
                 return found
 
-    def clear_active_enrollment(self, embedding_backend: str) -> None:
-        with self.inference_admission_lock:
-            with self.enrollment_lock:
-                store = self.enrollment_registry.get_store(embedding_backend)
-                labels = [record.label for record in store.records]
-                store.clear()
-                self._save_enrollment_registry_locked()
-                for label in labels:
-                    self._remove_profile_image_if_unused(label)
-
-
 class EdgeEnrollmentService:
     def __init__(
         self,

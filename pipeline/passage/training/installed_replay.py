@@ -232,48 +232,6 @@ def _master_seconds_to_role_seconds(
     return outside_index / float(outside["fps"])
 
 
-def _role_seconds_to_master_seconds(
-    seconds: float,
-    *,
-    role: str,
-    truth: Mapping[str, Any],
-) -> float:
-    """Invert the offline installed-camera truth alignment onto the inside clock.
-
-    This is exact for the shared-frame-index contract and the integer mapping
-    used by ``_master_seconds_to_role_seconds`` up to the unavoidable rounding
-    of the legacy normalized-position receipt. It is an offline review aid only
-    for legacy material and does not create a validated capture-time clock.
-    """
-    if role == "inside":
-        return float(seconds)
-    inside = truth["source_videos"]["inside"]
-    outside = truth["source_videos"]["outside"]
-    timebase = truth.get("timebase")
-    mode = (
-        str(timebase.get("mode"))
-        if isinstance(timebase, Mapping) and timebase.get("mode") is not None
-        else "legacy_normalized_position"
-    )
-    outside_index = int(round(float(seconds) * float(outside["fps"])))
-    outside_index = max(0, min(int(outside["frames"]) - 1, outside_index))
-    if mode == "paired_media_time":
-        return float(seconds)
-    if mode in {"shared_frame_index", "paired_media_time"}:
-        master_index = max(0, min(int(inside["frames"]) - 1, outside_index))
-        return master_index / float(inside["fps"])
-    if mode != "legacy_normalized_position":
-        raise ValueError(f"unsupported installed Passage timebase mode: {mode!r}")
-    master_index = int(
-        round(
-            outside_index
-            / max(1, int(outside["frames"]) - 1)
-            * max(0, int(inside["frames"]) - 1)
-        )
-    )
-    return master_index / float(inside["fps"])
-
-
 def _timing_report(truth: Mapping[str, Any]) -> dict[str, Any]:
     timebase = truth.get("timebase")
     raw = dict(timebase) if isinstance(timebase, Mapping) else {}

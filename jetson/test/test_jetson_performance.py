@@ -246,7 +246,7 @@ def test_cpu_max_environment_rejects_unsupported_frequency(monkeypatch) -> None:
         raise AssertionError("unsupported CPU maximum should fail during configuration")
 
 
-def test_default_lease_holds_fixed_boost_regardless_of_person_activity(monkeypatch, tmp_path: Path) -> None:
+def test_default_lease_holds_fixed_boost_until_release(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")
     monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
@@ -260,9 +260,6 @@ def test_default_lease_holds_fixed_boost_regardless_of_person_activity(monkeypat
     lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
 
     assert lease.acquire() is True
-    assert lease.boosted is True
-    lease.notify_person_activity(True)
-    lease.notify_person_activity(False)
     assert lease.boosted is True
     assert lease.release() is True
     assert [call[3] for call in calls] == ["activate", "boost", "restore"]

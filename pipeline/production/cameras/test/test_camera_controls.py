@@ -6,7 +6,6 @@ import pipeline.production.cameras.camera_controls as camera_controls_module
 from pipeline.production.cameras.camera_controls import (
     CameraControlError,
     _normalize_value,
-    camera_control_bounds,
     linux_camera_usb_speed_mbps,
     parse_v4l2_controls,
     require_arducam_superspeed,
@@ -57,21 +56,6 @@ def test_normalize_camera_control_rejects_out_of_range_and_unknown_menu_values()
         _normalize_value(integer, 50)
     with pytest.raises(CameraControlError):
         _normalize_value(menu, 2)
-
-
-def test_camera_control_bounds_returns_driver_range(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "pipeline.production.cameras.camera_controls.list_camera_controls",
-        lambda _index: [
-            {
-                "name": "exposure_time_absolute",
-                "minimum": 1,
-                "maximum": 1000,
-            }
-        ],
-    )
-
-    assert camera_control_bounds(0, "exposure_time_absolute") == (1, 1000)
 
 
 def test_arducam_superspeed_guard_accepts_5000_mbps_link(tmp_path, monkeypatch) -> None:

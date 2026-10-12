@@ -1,7 +1,7 @@
 # Repo overhaul plan
 
-Updated 2026-10-11. This is the only plan. The first plan at `2905631b`
-is the scope reference. Repository cleanup is complete; later optimization
+Updated 2026-10-12. This is the only plan. The first plan at `2905631b`
+is the scope reference. Repository cleanup and the follow-up hygiene pass are complete; later optimization
 removed more repeated work across capture, inference, tracking, recording and
 streaming. Owner documents and receipts hold the measured decisions.
 

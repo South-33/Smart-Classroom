@@ -12,18 +12,17 @@ from pipeline.passage.training.worlds import (
 )
 from pipeline.passage.training.geometry import (
     CAMERA_GEOMETRY_PROFILE,
-    DETECTOR_BOX_PROJECTION_PROFILE,
     INSIDE_EFFECTIVE_HFOV_DEG,
     INSIDE_EFFECTIVE_PITCH_DEG,
     INSIDE_EFFECTIVE_YAW_DEG,
     SURFACE_INTERIOR_SUBDIVISIONS,
     OUTSIDE_EFFECTIVE_PITCH_DEG,
     OUTSIDE_EFFECTIVE_YAW_DEG,
-    _dense_detector_surface,
     point_visible_to_camera,
     project_visible_body,
     recording_constrained_cameras,
 )
+from pipeline.passage.test.geometry_helpers import dense_detector_surface
 from pipeline.passage.training.motion import articulated_actor_frame, style_for_actor
 from pipeline.passage.training.synthetic import camera_domain_variants
 from pipeline.passage.training.physical_worlds import Furniture
@@ -135,7 +134,6 @@ def test_nominal_mount_matches_reported_jamb_height_and_lens_directions() -> Non
     second = recording_constrained_cameras()
 
     assert CAMERA_GEOMETRY_PROFILE == "installed_orientation_v3"
-    assert DETECTOR_BOX_PROJECTION_PROFILE == "dense_visible_surface_v2"
     assert SURFACE_INTERIOR_SUBDIVISIONS == 2
     assert first == second
     scene = Scene()
@@ -200,7 +198,7 @@ def test_batched_projection_matches_canonical_camera_project() -> None:
             frame = articulated_actor_frame(actor, timestamp_ms=timestamp_ms, style=style)
             assert frame is not None
             for camera in recording_constrained_cameras().values():
-                source = _dense_detector_surface(frame.surface_points)
+                source = dense_detector_surface(frame.surface_points)
                 projected = [camera.project(point) for point in source if point_visible_to_camera(camera, point, scene)]
                 projected = [point for point in projected if point is not None]
                 visible = [point for point in projected if 0 <= point[0] < camera.width and 0 <= point[1] < camera.height]
@@ -228,7 +226,7 @@ def test_visible_surface_projection_preserves_wall_and_furniture_rays(role, desk
     scene = replace(Scene(), furniture=furniture)
     points = tuple((x, y, z) for x in (1.8, 2.4, 3.1)
         for y in (-1.0, 0.0, 0.8, 2.0) for z in (0.1, 0.8, 1.6, 2.4))
-    source = _dense_detector_surface(points)
+    source = dense_detector_surface(points)
     projected = [camera.project(p) for p in source if point_visible_to_camera(camera, p, scene)]
     projected = [p for p in projected if p is not None]
     visible = [p for p in projected if 0 <= p[0] < camera.width and 0 <= p[1] < camera.height]

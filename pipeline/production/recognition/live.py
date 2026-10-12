@@ -19,7 +19,6 @@ from pipeline.production.types import FaceObservation, PersonTrack, track_associ
 class IdentityEvidence:
     unknown_label: str
     first_seen_frame_index: int | None = None
-    first_seen_timestamp_ms: float | None = None
     first_eligible_frame_index: int | None = None
     first_eligible_timestamp_ms: float | None = None
     first_admitted_frame_index: int | None = None
@@ -319,15 +318,6 @@ class RecognitionPipeline:
         self.states[track.track_id] = state
         return state
 
-    def hard_identity(self, label: str) -> HardIdentityLineage | None:
-        return self.hard_identities.get(label)
-
-    def needs_face_acquisition(self, track_id: int, *, timestamp_ms: float) -> bool:
-        """Whether fresh face evidence would be useful for this track now."""
-
-        state = self.states.get(track_id)
-        return state is not None and self._should_check(state, timestamp_ms)
-
     def _localize_hard_identity(
         self,
         *,
@@ -555,7 +545,6 @@ class RecognitionPipeline:
             state = self._state_for(track)
             if state.first_seen_frame_index is None:
                 state.first_seen_frame_index = int(frame_index)
-                state.first_seen_timestamp_ms = float(timestamp_ms)
             labels[track.track_id] = state.locked_label or state.unknown_label
 
         if not self.face_acquisition_enabled:

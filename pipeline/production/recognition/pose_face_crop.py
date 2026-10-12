@@ -248,33 +248,6 @@ def _ordered_pose_eye_nose(keypoints: object) -> tuple[np.ndarray, np.ndarray] |
     return _normalize_eye_nose(points[[POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_NOSE]])
 
 
-def align_from_three_points(
-    frame: np.ndarray,
-    source_landmarks: np.ndarray,
-    calibration: PoseFaceCalibration | None = None,
-) -> tuple[np.ndarray, np.ndarray] | None:
-    """Return an AdaFace crop and predicted five landmarks.
-
-    ``source_landmarks`` must contain image-space left eye, right eye, and
-    nose points.  A similarity transform maps them to the canonical AdaFace
-    eye/nose locations; the same transform predicts the mouth points used by
-    the existing quality gate.  ``None`` means the geometry cannot be solved.
-    """
-    calibration = calibration or PoseFaceCalibration()
-    solved = _solve_three_point_landmarks(source_landmarks, calibration)
-    if solved is None:
-        return None
-    transform, predicted = solved
-    aligned = cv2.warpAffine(
-        frame,
-        transform,
-        (112, 112),
-        borderMode=cv2.BORDER_CONSTANT,
-        borderValue=0.0,
-    )
-    return aligned, predicted.astype(np.float32)
-
-
 def _solve_ordered_three_point_landmarks(
     source: np.ndarray,
     calibration: PoseFaceCalibration,
@@ -480,20 +453,6 @@ def copy_pose_face_opportunity(
         crop=crop,
         score=geometry.score,
     )
-
-
-def harvest_pose_face(
-    frame: np.ndarray,
-    track: PersonTrack,
-    face_config: FaceConfig,
-    calibration: PoseFaceCalibration | None = None,
-) -> tuple[PoseFaceOpportunity | None, str | None]:
-    """Compatibility path: validate geometry, then copy its ROI."""
-    geometry, rejection = pose_face_geometry(track, frame.shape, face_config, calibration)
-    if geometry is None:
-        return None, rejection
-    opportunity = copy_pose_face_opportunity(frame, geometry)
-    return (opportunity, None) if opportunity is not None else (None, "Pose face crop unavailable")
 
 
 def materialize_pose_face(

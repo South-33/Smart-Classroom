@@ -150,13 +150,6 @@ def _laplacian_variance(gray: np.ndarray) -> float:
     return variance
 
 
-def _entropy(gray: np.ndarray) -> float:
-    if gray.size == 0:
-        return 0.0
-    hist = cv2.calcHist([gray], [0], None, [256], [0, 256]).reshape(-1)
-    return _entropy_from_histogram(hist, float(hist.sum()))
-
-
 def _entropy_from_histogram(hist: np.ndarray, total: float) -> float:
     if total <= 0.0:
         return 0.0

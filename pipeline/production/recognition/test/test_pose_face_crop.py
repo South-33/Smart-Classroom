@@ -14,7 +14,6 @@ from pipeline.production.recognition.pose_face_crop import (
     _ordered_pose_eye_nose,
     copy_pose_face_opportunity,
     pose_face_geometry,
-    align_from_three_points,
     pose_face_detection,
 )
 from pipeline.production.config import FaceConfig
@@ -157,47 +156,6 @@ def test_three_point_solver_without_refinement_preserves_landmarks_and_pixels() 
             cv2.warpAffine(frame, actual_transform, (112, 112)),
             cv2.warpAffine(frame, expected_transform, (112, 112)),
         )
-
-
-def test_three_point_alignment_maps_to_ad_face_canvas() -> None:
-    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
-    source = np.asarray(
-        [
-            [285.0, 205.0],
-            [355.0, 205.0],
-            [320.0, 245.0],
-        ],
-        dtype=np.float32,
-    )
-
-    result = align_from_three_points(frame, source)
-
-    assert result is not None
-    aligned, landmarks = result
-    assert aligned.shape == (112, 112, 3)
-    assert landmarks.shape == (5, 2)
-    assert np.isfinite(landmarks).all()
-    np.testing.assert_allclose(landmarks[:3], source, atol=1.0)
-
-
-def test_three_point_alignment_uses_eye_eye_nose_order() -> None:
-    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
-    face_landmarks = np.asarray(
-        [
-            [285.0, 205.0],
-            [355.0, 205.0],
-            [320.0, 245.0],
-            [295.0, 285.0],
-            [345.0, 285.0],
-        ],
-        dtype=np.float32,
-    )
-
-    result = align_from_three_points(frame, face_landmarks)
-
-    assert result is not None
-    _aligned, landmarks = result
-    np.testing.assert_allclose(landmarks[:3], face_landmarks[:3], atol=1.0)
 
 
 def test_pose_face_detection_preserves_native_geometry() -> None:

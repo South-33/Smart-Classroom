@@ -15,9 +15,6 @@ from typing import Literal
 
 import torch
 
-from pipeline.production.types import PersonTrack
-
-
 CameraRole = Literal["inside", "outside"]
 COCO_KEYPOINT_COUNT = 17
 DEFAULT_SAMPLE_HZ = 10.0
@@ -39,40 +36,6 @@ class TrackSequenceObservation:
     association_cost: float | None = None
     association_margin: float | None = None
     association_reciprocal: bool | None = None
-
-    @classmethod
-    def from_person_track(
-        cls,
-        track: PersonTrack,
-        *,
-        camera_role: CameraRole,
-        timestamp_ms: float,
-        frame_size: tuple[int, int],
-    ) -> "TrackSequenceObservation":
-        return cls(
-            camera_role=camera_role,
-            timestamp_ms=float(timestamp_ms),
-            bbox=tuple(int(value) for value in track.bbox),
-            frame_size=(int(frame_size[0]), int(frame_size[1])),
-            detection_confidence=float(track.confidence),
-            pose_keypoints=(
-                None
-                if track.pose_keypoints is None
-                else tuple(
-                    (float(point[0]), float(point[1]), float(point[2]))
-                    for point in track.pose_keypoints[:COCO_KEYPOINT_COUNT]
-                )
-            ),
-            association_stage=track.association_stage,
-            association_cost=(
-                None if track.association_cost is None else float(track.association_cost)
-            ),
-            association_margin=(
-                None if track.association_margin is None else float(track.association_margin)
-            ),
-            association_reciprocal=track.association_reciprocal,
-        )
-
 
 def _clip(value: float, low: float, high: float) -> float:
     return min(high, max(low, float(value)))
@@ -223,10 +186,6 @@ class TrackSequenceBuffer:
 
     def __len__(self) -> int:
         return len(self._observations)
-
-    @property
-    def latest_timestamp_ms(self) -> float | None:
-        return None if not self._observations else self._observations[-1].timestamp_ms
 
     @property
     def oldest_timestamp_ms(self) -> float | None:

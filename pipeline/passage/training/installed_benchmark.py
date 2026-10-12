@@ -42,26 +42,6 @@ def _safe_ratio(numerator: int, denominator: int) -> float | None:
     return None if denominator <= 0 else round(numerator / denominator, 6)
 
 
-def _summary_from_counts(*, tp: int, fp: int, fn: int, tn: int) -> dict[str, Any]:
-    total = tp + fp + fn + tn
-    precision = _safe_ratio(tp, tp + fp)
-    recall = _safe_ratio(tp, tp + fn)
-    f1 = None
-    if precision is not None and recall is not None and precision + recall > 0:
-        f1 = round(2.0 * precision * recall / (precision + recall), 6)
-    return {
-        "tp": tp,
-        "fp": fp,
-        "fn": fn,
-        "tn": tn,
-        "labelled_windows": total,
-        "precision": precision,
-        "recall": recall,
-        "f1": f1,
-        "accuracy": _safe_ratio(tp + tn, total),
-    }
-
-
 def _event_summary_from_counts(
     *,
     tp: int,
