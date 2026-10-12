@@ -280,7 +280,12 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "gpu_execution_ms": stats(event.get("gpu_execution_ms") for event in stage_events),
                 "gpu_input_wait_ms": stats(event.get("gpu_input_wait_ms") for event in stage_events),
                 "wall_ms":stats((event["end"]["wall_ns"]-event["start"]["wall_ns"])/1e6 for event in stage_events),
-                "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events)}
+                "thread_cpu_ms":stats((event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"])/1e6 for event in stage_events),
+                "off_cpu_ms":stats(
+                    ((event["end"]["wall_ns"]-event["start"]["wall_ns"])
+                     -(event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"]))/1e6
+                    for event in stage_events
+                )}
             if stage == "detector":
                 gpu_events = [event for event in stage_events if "gpu_execution_ms" in event]
                 timing[stage].update({
@@ -648,14 +653,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "status_sampler_cpu_ms":stats((row.get("status_sampler_cost_previous") or {}).get("thread_cpu_ms") for row in status_samples if row["phase"] == name),
             "status_sampler_wall_ms":stats((row.get("status_sampler_cost_previous") or {}).get("wall_ms") for row in status_samples if row["phase"] == name),
             "process_cpu_percent_one_core":process_cpu_summary(
-                [row for row in status_samples if row["phase"] == name]
+                clock_samples
             ),
             # Reuse the engine's existing rolling metric. This makes recording
             # color materialization + resize visible without adding another
             # benchmark hook or sampler on the Jetson.
             "recording_prepare_current_2s_ms":stats(
                 row.get("global_stages",{}).get("recording_prepare_ms",{}).get("current_2s")
-                for row in status_samples if row["phase"] == name
+                for row in clock_samples
             ),
             "passage_inferences":inference_count,
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
@@ -720,6 +725,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         for phase_name in ("normal", "busy", "overload")
     )
     summary = {"run":str(root.resolve()),"purpose":"compute","scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
+        "scenario_timing": {
+            "warmup_seconds": scenario.get("warmup_seconds"),
+            "phase_seconds": scenario.get("phase_seconds"),
+            "phase_names": [phase["name"] for phase in scenario["phases"]],
+        },
         "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
         "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
         "loaded_30fps_met":loaded_fps_met,
@@ -761,6 +771,18 @@ def report_run(root: Path) -> dict:
               "count":event.get("count",1)}
              for event in events]
     phase_rows = []
+    cost_tables = []
+    def mean(values: dict) -> str:
+        value = values.get("mean")
+        return "unknown" if value is None else f"{value:.2f}"
+
+    scenario_timing = summary["scenario_timing"]
+    timing_note = (
+        f'{len(scenario_timing["phase_names"])} phases; '
+        f'{scenario_timing["phase_seconds"]} seconds per phase; '
+        f'{scenario_timing["warmup_seconds"]} seconds warmup'
+    )
+
     for name, phase in summary["phases"].items():
         signals = phase["inference_usable"]
         disabled = " / ".join(
@@ -780,6 +802,54 @@ def report_run(root: Path) -> dict:
             f'<td title="{html.escape(basis)}">{fps}</td><td>{disabled}</td>'
             f'<td>{"Complete" if all(phase["coverage"].values()) else "Incomplete"}</td></tr>'
         )
+        stage_rows = []
+        for stage, values in sorted(phase["stages"].items()):
+            stage_rows.append(
+                f'<tr><td>{html.escape(stage)}</td>'
+                f'<td>{mean(values["wall_ms"])}</td>'
+                f'<td>{mean(values["thread_cpu_ms"])}</td>'
+                f'<td>{mean(values["off_cpu_ms"])}</td>'
+                f'<td>{values["interval_samples"]}</td>'
+                f'<td>{"sampled" if values["intervals_sampled"] else "all calls"}</td></tr>'
+            )
+        process_rows = []
+        for process in phase["process_cpu_percent_one_core"]:
+            cpu = process["cpu_percent_one_core"]
+            process_rows.append(
+                f'<tr><td>{html.escape(process["process"])}</td>'
+                f'<td>{html.escape(process["parent_process"] or "unknown")}</td>'
+                f'<td>{mean(cpu)}</td><td>{cpu["samples"]}</td></tr>'
+            )
+        detector = phase["stages"].get("detector", {})
+        waits = []
+        for label, key in (
+            ("Sampled detector call", "gpu_sample_wall_ms"),
+            ("Calling-thread CPU", "gpu_sample_thread_cpu_ms"),
+            ("Off CPU", "detector_off_cpu_ms"),
+            ("Runnable delay", "detector_runqueue_wait_ms"),
+            ("CUDA input interval", "gpu_input_wait_ms"),
+            ("CUDA execution interval", "gpu_execution_ms"),
+            ("Completion wait", "gpu_completion_wait_wall_ms"),
+        ):
+            values = detector.get(key, {})
+            if values.get("samples", 0):
+                waits.append(f'<tr><td>{label}</td><td>{mean(values)}</td>'
+                             f'<td>{values["samples"]}</td></tr>')
+        cost_tables.append(
+            f'<details><summary>{html.escape(name)}: measured costs</summary>'
+            '<h3>Stage calls</h3><table><thead><tr><th>Stage</th>'
+            '<th>Mean wall ms/call</th><th>Mean caller CPU ms/call</th>'
+            '<th>Mean off-CPU ms/call</th><th>Intervals</th><th>Trace</th>'
+            '</tr></thead><tbody>' + ''.join(stage_rows) + '</tbody></table>'
+            '<h3>Process CPU</h3><table><thead><tr><th>Process</th><th>Parent</th>'
+            '<th>Mean % of one core when observed</th><th>Samples</th>'
+            '</tr></thead><tbody>' + ''.join(process_rows) + '</tbody></table>'
+            + ('<p>No process CPU samples.</p>' if not process_rows else '')
+            + ('<h3>Detector wait diagnostic</h3><table><thead><tr><th>Interval</th>'
+               '<th>Mean ms</th><th>Samples</th></tr></thead><tbody>'
+               + ''.join(waits) + '</tbody></table>' if waits else '')
+            + '</details>'
+        )
     body = r"""<!doctype html><meta charset="utf-8"><title>Compute benchmark</title>
 <style>
 body{font:15px system-ui;margin:24px;background:#111820;color:#e4eaf0;max-width:1500px}
@@ -792,9 +862,15 @@ table{border-collapse:collapse}th,td{text-align:left;padding:8px 14px;border-bot
 </style>
 <h1>Compute benchmark</h1>
 <p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the video benchmark for real results.</p>
+<p>Saved scenario: SCENARIO_TIMING. Missing durations are shown as None; they are not inferred from current defaults.</p>
 <table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Enrollment images per request</th><th>Viewers</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
 <p>FPS uses completed-frame counter changes between saved status snapshots inside each phase. The summary records frame counts, observed seconds and excluded edges. Older runs without valid counters fall back to published two-second rates; hover over FPS for its basis. Rolling rates remain in the summary as diagnostics. Zero disabled samples means none were observed in the one-second status samples, not proof that every frame ran inference. Complete phase work does not establish the whole-run target.</p>
 <p>The synthetic registry starts empty. Eligible faces generally remain unknown and keep requesting recognition work; live confirmed names stop that work. Enrollment and extra viewers add demand too. A normal phase is not a claim about an ordinary room.</p>
+<h2>Costs by phase</h2>
+<p>Stage values describe individual calls, not total device load. Off CPU is each call's wall time minus its calling-thread CPU time: it includes blocking and scheduling delay, and does not identify the cause. Native worker CPU can run while the caller waits. Nested stages overlap; do not add them. Sampled intervals do not establish total calls or work per second.</p>
+<p>Process CPU includes all threads and can exceed 100% when several cores work. Matching process and parent names are grouped. Only the top 20 CPU users are saved per status sample; omitted processes are unknown, not idle. These conditional means are not a complete CPU budget and must not be added to stage CPU.</p>
+<p>Extra detector timing appears only when requested. Runnable delay is part of off-CPU time; completion wait can overlap CUDA intervals. The rows have their own sample counts and must not be added or subtracted to infer a cause or corrected FPS.</p>
+COST_TABLES
 <p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>
 <div class="controls">
 <label>Window <select id="window"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="5" selected>5 s</option><option value="30">30 s</option><option value="0">Full run</option></select></label>
@@ -858,7 +934,7 @@ slider.oninput=()=>setStart(+slider.value);exact.onchange=()=>setStart(+exact.va
 zoom.onchange=()=>setStart(+exact.value);phaseSelect.onchange=()=>setStart(data.find(v=>v.phase===phaseSelect.value)?.t||0);
 window.onresize=draw;setStart(0)
 </script>"""
-    body = body.replace("PHASE_ROWS", "".join(phase_rows)).replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
+    body = body.replace("SCENARIO_TIMING", html.escape(timing_note)).replace("PHASE_ROWS", "".join(phase_rows)).replace("COST_TABLES", "".join(cost_tables)).replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
     (root/"report.html").write_text(body,encoding="utf-8")
     return summary
 

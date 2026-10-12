@@ -26,6 +26,7 @@ def show_summary(summary: dict) -> None:
             "run", "purpose", "coverage_complete",
             "loaded_30fps_met", "compute_target_met", "missing_work",
             "services_restored", "sampling_gap_ms",
+            "scenario_timing",
         )
     }
     output["phases"] = {

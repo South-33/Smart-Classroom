@@ -15,6 +15,7 @@
     "working_tree_before_final_receipt": "clean",
     "final_run": "jetson/benchmark/output/final-integrated-20261012",
     "final_repeat": "jetson/benchmark/output/final-integrated-repeat-20261012",
+    "scenario_scope": "Both final runs use a 20-second warmup and four 15-second phases: quiet, normal, busy, overload. These are short screens, not the default seven-phase full benchmark.",
     "services_restored_after_each_run": true
   },
   "final_repeat_absolute_state": {

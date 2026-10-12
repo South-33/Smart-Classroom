@@ -316,6 +316,14 @@ recovery and report failures still fail the command. Neither proves correct
 names. Inspect unknown-track admission, queue age,
 completed PAD/ID work and recording/client failures, not just crop counts.
 
+The saved report shows stage wall/caller CPU/off-CPU costs and process CPU by
+phase. Extra detector timing also exposes CUDA and host waits when requested.
+These tables reuse saved measurements; rebuilding a report adds no device
+sampling. Per-call stage costs are not a total CPU budget. Process means include
+only observations retained in the top-20 sampler, so an omitted process is
+unknown rather than idle. Off-CPU time includes blocking and scheduling; it does
+not identify a driver, lock or GPU cause by itself.
+
 Compare active work before comparing live and benchmark FPS. A camera can
 dispatch 30 frames per second while low-light protection disables its inference.
 Reports now show each camera's usable and disabled status samples; observed

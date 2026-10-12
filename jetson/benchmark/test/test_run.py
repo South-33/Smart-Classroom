@@ -16,6 +16,7 @@ from jetson.benchmark.report import (
     compare_runs,
     counted_throughput,
     process_cpu_summary,
+    report_run,
     recording_mode_coverage,
     resource_rows,
     summarize,
@@ -828,7 +829,7 @@ def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes(
     assert summary[1]["cpu_percent_one_core"]["samples"] == 1
 
 
-def test_sampled_face_crop_intervals_are_not_reported_as_total_attempts(tmp_path):
+def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path):
     root = empty_run(tmp_path / "run", "same")
     result = json.loads((root / "result.json").read_text())
     result["measurement_method"] = {
@@ -837,23 +838,71 @@ def test_sampled_face_crop_intervals_are_not_reported_as_total_attempts(tmp_path
         "fully_traced_stages": ["detector", "face_id", "pad", "pose"],
     }
     (root / "result.json").write_text(json.dumps(result))
+    scenario = json.loads((root / "scenario.json").read_text())
+    scenario["phases"][0].update(people=12, viewers=1)
+    scenario.update(warmup_seconds=20, phase_seconds=15)
+    (root / "scenario.json").write_text(json.dumps(scenario))
     marker = {"wall_ns": 100, "thread_cpu_ns": 100}
-    (root / "stages.jsonl").write_text(json.dumps({
+    crop_event = {
         "stage": "face_crop",
         "phase": "normal",
         "count": 1,
         "start": marker,
         "end": {"wall_ns": 200, "thread_cpu_ns": 150},
         "usable_crop": True,
-    }))
+    }
+    detector_event = {
+        "stage": "detector", "phase": "normal", "count": 2,
+        "start": {"wall_ns": 1_000_000, "thread_cpu_ns": 100_000,
+                  "process_cpu_ns": 100_000},
+        "end": {"wall_ns": 11_000_000, "thread_cpu_ns": 2_100_000,
+                "process_cpu_ns": 3_100_000},
+        "gpu_execution_ms": 3.0, "gpu_input_wait_ms": 0.5,
+    }
+    (root / "stages.jsonl").write_text(
+        "\n".join(json.dumps(event) for event in (crop_event, detector_event))
+    )
+    (root / "status.jsonl").write_text("\n".join(json.dumps(row) for row in (
+        {"wall_ns": 1, "phase": "normal", "process_cpu": [
+            {"process": "encoder<1>", "parent_process": "python", "cpu_percent_one_core": 65}
+        ]},
+        {"wall_ns": 2, "phase": "normal", "process_cpu": []},
+    )))
 
-    summary, _, _ = summarize(root)
+    summary = report_run(root)
+    assert summary["scenario_timing"] == {
+        "warmup_seconds": 20, "phase_seconds": 15, "phase_names": ["normal"],
+    }
     face = summary["phases"]["normal"]["face_work"]
 
     assert face["total_crop_attempts"] is None
     assert face["usable_crop_attempts"] is None
     assert face["crop_interval_samples"] == 1
     assert face["usable_crop_samples"] == 1
+    detector = summary["phases"]["normal"]["stages"]["detector"]
+    assert detector["wall_ms"]["mean"] == 10.0
+    assert detector["thread_cpu_ms"]["mean"] == 2.0
+    assert detector["off_cpu_ms"]["mean"] == 8.0
+    process = summary["phases"]["normal"]["process_cpu_percent_one_core"][0]
+    assert process["cpu_percent_one_core"]["mean"] == 65.0
+    assert process["cpu_percent_one_core"]["samples"] == 1
+    report = (root / "report.html").read_text(encoding="utf-8")
+    assert "encoder&lt;1&gt;" in report
+    assert "Mean off-CPU ms/call" in report
+    assert "Detector wait diagnostic" in report
+    assert "1 phases; 15 seconds per phase; 20 seconds warmup" in report
+    # Earlier runs stored slow status in resource rows. Rebuilding their
+    # report must retain measured CPU instead of turning it into missing data.
+    legacy_rows = [json.loads(line) for line in (root / "status.jsonl").read_text().splitlines()]
+    (root / "status.jsonl").unlink()
+    for index, row in enumerate(legacy_rows):
+        row.update(cpu_percent=10, gpu_percent=20,
+                   memory={"memory_used_bytes": 100, "memory_total_bytes": 200},
+                   global_stages={"recording_prepare_ms": {"current_2s": 3 + index * 2}})
+    (root / "resources.jsonl").write_text("\n".join(json.dumps(row) for row in legacy_rows))
+    legacy = report_run(root)["phases"]["normal"]
+    assert legacy["process_cpu_percent_one_core"][0] == process
+    assert legacy["recording_prepare_current_2s_ms"]["mean"] == 4.0
 
 
 def test_report_keeps_per_track_recognition_progress_separate_from_model_counts(tmp_path):
