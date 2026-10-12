@@ -1,0 +1,80 @@
+{
+  "date": "2026-10-13",
+  "decision": "SELECT_MINIMAL_GDM_XORG_SESSION",
+  "purpose": "Remove the GNOME desktop/compositor from the dedicated appliance display while preserving the existing GDM/Xorg/xcb terminal contract, preview cadence, camera pixels, models, recognition behavior and recording policy.",
+  "reference": {
+    "run": "jetson/benchmark/output/display-session-current-gnome-control-20261013",
+    "session": "Ubuntu GNOME on GDM/Xorg",
+    "source_digest_sha256": "ea336ab2f8de311c224f695f56a9f4f462f313ba9dfa02fcc8869b1cba983d40",
+    "scenario_sha256": "1d670a8aaae7bfae31f7cef1f21f644ef1f48de22f05a9bbebcaa32364209ab5",
+    "workload_complete": true,
+    "services_restored": true,
+    "oc3": [170, 170],
+    "recording_pairs": 1264,
+    "recording_drops": 0,
+    "busy": {
+      "fps_per_camera": 27.60036216200236,
+      "cpu_percent": 62.61014372421458,
+      "gpu_percent": 50.54054054054054,
+      "memory_used_mib": 4565.356959987331,
+      "scheduler_replacements": 82,
+      "capture_missing_sequences": 52
+    },
+    "overload": {
+      "fps_per_camera": 21.276898892857503,
+      "cpu_percent": 60.97947888852715,
+      "gpu_percent": 39.80993150684932,
+      "memory_used_mib": 4571.081215218322,
+      "scheduler_replacements": 149,
+      "capture_missing_sequences": 363
+    }
+  },
+  "candidate": {
+    "run": "jetson/benchmark/output/display-session-full-minimal-candidate-repeat2-20261013",
+    "session": "GDM/Xorg custom session with no desktop manager, compositor or GNOME Shell; existing smartcampus-terminal.service remains the UI owner",
+    "source_digest_sha256": "ea336ab2f8de311c224f695f56a9f4f462f313ba9dfa02fcc8869b1cba983d40",
+    "scenario_sha256": "1d670a8aaae7bfae31f7cef1f21f644ef1f48de22f05a9bbebcaa32364209ab5",
+    "workload_complete": true,
+    "services_restored": true,
+    "oc3": [170, 170],
+    "recording_pairs": 1294,
+    "recording_drops": 0,
+    "busy": {
+      "fps_per_camera": 28.987659268248958,
+      "cpu_percent": 61.583880655676936,
+      "gpu_percent": 43.55016835016834,
+      "memory_used_mib": 4066.14414983165,
+      "scheduler_replacements": 29,
+      "capture_missing_sequences": 31
+    },
+    "overload": {
+      "fps_per_camera": 21.82831467620312,
+      "cpu_percent": 60.530183022210934,
+      "gpu_percent": 32.048135593220344,
+      "memory_used_mib": 4049.2468485169493,
+      "scheduler_replacements": 145,
+      "capture_missing_sequences": 318
+    }
+  },
+  "candidate_minus_reference": {
+    "busy_fps_per_camera": 1.387297106246598,
+    "overload_fps_per_camera": 0.5514157833456168,
+    "busy_memory_used_mib": -499.2128101556812,
+    "overload_memory_used_mib": -521.8343667013726,
+    "busy_scheduler_replacements": -53,
+    "overload_scheduler_replacements": -4,
+    "busy_capture_missing_sequences": -21,
+    "overload_capture_missing_sequences": -45
+  },
+  "qualification": {
+    "comparable": true,
+    "changed_inputs": {},
+    "clock_note": null,
+    "capacity_note": "Both runs preserve observed saturation loss as a result. Neither is claimed lossless or 30 FPS under overload.",
+    "preliminary_short_pair": "The earlier matched 15-second pair moved busy 27.04 -> 28.48 and overload 20.63 -> 21.88 FPS/camera, also favoring the minimal session.",
+    "invalid_run": "An earlier 1728 MHz full candidate was discarded after OC3 increased 169 -> 170 and the benchmark stopped by design. The accepted repeat held OC3 at 170 throughout.",
+    "lower_cpu_screen": "A 1574.4 MHz full minimal-session run completed, but it was not used for selection because production is qualified at 1728 MHz."
+  },
+  "implementation": "Keep GDM and Xorg because the current Qt build requires xcb. Configure a dedicated GDM X session whose only job is to restart the existing smartcampus-terminal.service and remain alive. Do not add a window manager or compositor.",
+  "rejected_alternative": "Direct Qt EGLFS/DRM remains rejected on this image because the installed Qt/NVIDIA stack could not acquire the EGL/KMS display."
+}

@@ -32,6 +32,24 @@ def test_recorder_service_is_explicitly_headless() -> None:
     )
 
 
+def test_terminal_uses_minimal_gdm_session_with_existing_service_owner() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    session_script = (repo / "jetson" / "deploy" / "configure_terminal_session.sh").read_text(
+        encoding="utf-8"
+    )
+    deploy_script = (repo / "jetson" / "deploy" / "jetson.ps1").read_text(
+        encoding="utf-8"
+    )
+
+    assert "session_name=smartcampus-terminal" in session_script
+    assert "/usr/share/xsessions/${session_name}.desktop" in session_script
+    assert "systemctl --user restart smartcampus-terminal.service" in session_script
+    assert "exec /usr/bin/sleep infinity" in session_script
+    assert '"Set${property}" s "$session_name"' in session_script
+    assert "GNOME Shell is still running" in session_script
+    assert "configure_terminal_session.sh --activate" in deploy_script
+
+
 def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("unused", encoding="utf-8")

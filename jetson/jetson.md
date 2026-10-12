@@ -80,7 +80,7 @@ Only the engine may open production cameras or own live inference models. Everyt
 
 ### Whole-appliance performance budget
 
-Do not optimize only the inference thread. The October 9 [whole-appliance runtime audit](receipts/whole-appliance-runtime-audit-20261009.json) sampled the complete Jetson and the accepted full workload. Under busy/overload the largest non-engine costs are the event recorder and its software FFmpeg encoders, the demand-active remote preview encoder, the two camera capture/decode processes, and the physical terminal/X11/GNOME display stack. The full GNOME session exists only to host the X11 terminal; the terminal contract itself is `DISPLAY=:0`/`xcb`, not a GNOME Shell API.
+Do not optimize only the inference thread. The October 9 [whole-appliance runtime audit](receipts/whole-appliance-runtime-audit-20261009.json) sampled the complete Jetson and the accepted full workload. Under busy/overload the largest non-engine costs are the event recorder and its software FFmpeg encoders, the demand-active remote preview encoder, the two camera capture/decode processes, and the physical terminal/X11 display stack. The terminal contract is `DISPLAY=:0`/`xcb`, not a GNOME Shell API.
 
 Orin Nano has no NVENC video encoder. An OS or package change cannot enable it.
 Recording uses software encoding; preserve quality and cadence when comparing
@@ -113,13 +113,15 @@ drops or measured client failures; source losses remain. Status-sampler CPU
 averaged about 25 ms per call. Models and settings matched the earlier run;
 this single follow-up is not an isolated or repeatable FPS improvement claim.
 
-The October 11 optimization consolidation is summarized in [the review handoff](receipts/whole-appliance-optimization-handoff-20261011.md). It records retained work, rejected trials, current busy/overload limits, and the next evidence-driven queue. In particular, direct MJPEG-to-BGR camera decode and one-chunk remote delivery are retained; recorder priority/codec substitutions, native exposure metering, terminal paint changes, and the minimal-X trial are rejected. Remaining capture misses and scheduler replacements under sustained overload stay visible and are not considered solved.
+The October 11 optimization consolidation is summarized in [the review handoff](receipts/whole-appliance-optimization-handoff-20261011.md). It records retained work, rejected trials, current busy/overload limits, and the next evidence-driven queue. Direct MJPEG-to-BGR camera decode and one-chunk remote delivery remain retained; recorder priority/codec substitutions, native exposure metering and terminal paint changes remain rejected. Its minimal-X rejection depended on the recorder still inheriting graphical-session state. After the recorder was made explicitly headless, the display trial was repeated under that new precondition and is now superseded by the accepted session below. Remaining capture misses and scheduler replacements under sustained overload stay visible and are not considered solved.
+
+The October 13 [minimal display-session qualification](receipts/minimal-display-session-accepted-20261013.json) removes GNOME Shell and the desktop compositor while keeping GDM, Xorg and the existing xcb terminal. The matched full 1728 MHz run used identical benchmark/source inputs, completed all intended work, kept OC3 unchanged at 170 and recorded zero writer drops. Busy processing improved from 27.60 to 28.99 FPS/camera and overload from 21.28 to 21.83; busy scheduler replacements fell 82 to 29, overload capture misses fell 363 to 318, and memory use dropped about 0.5 GiB. This is a desktop-work reduction, not a claim that saturated operation is lossless. The custom session adds no window manager or compositor: GDM/Xorg starts, the existing `smartcampus-terminal.service` remains the sole UI owner, and the session stays alive behind it. Direct EGLFS/DRM remains rejected on the installed Qt/NVIDIA stack.
 
 The October 12 [verified closeout](receipts/whole-appliance-optimization-20261012.json) records the later detector/recognition/sampler/recording-IPC work and qualified native YUYV ingest for Camera B. The final unchanged loaded repeat reached about 29.83 normal / 27.16 busy / 18.49 overload FPS per camera, restored services, and kept overload misses/replacements visible. Deployment alignment matched all 604 runtime files at commit `0b300b06dc20`; the following health probe passed with all five services active and zero restarts. Treat this as the close of the current optimization pass, not as a 30-FPS loaded guarantee or a reason to hide the remaining capacity limit.
 
 For a blank physical display with healthy services, check `xset q` in the terminal's
-X11 session and the GNOME power settings. `configure_terminal_session.sh` owns
-desktop idle behavior; the fullscreen terminal disables X11 blanking on startup.
+X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session
+and idle behavior; the fullscreen terminal disables X11 blanking on startup.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
 
 For dashboard freezes with advancing engine frames, inspect NetworkManager's

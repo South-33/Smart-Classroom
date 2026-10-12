@@ -559,6 +559,7 @@ restart_before=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/
 echo '[6/$phaseCount] Starting and checking the production services'
 systemctl --user start "`$service"
 systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service
+bash jetson/deploy/configure_terminal_session.sh --activate
 systemctl --user is-active --quiet smartcampus-telemetry.service
 systemctl --user is-active --quiet smartcampus-engine.service
 systemctl --user is-active --quiet smartcampus-recorder.service

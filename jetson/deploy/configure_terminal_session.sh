@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+activate=0
+if [[ "${1:-}" == "--activate" ]]; then
+  activate=1
+  shift
+fi
+if [[ $# -ne 0 ]]; then
+  echo "Usage: $0 [--activate]" >&2
+  exit 2
+fi
+
 # The physical Jetson display is an appliance surface. Ubuntu maintenance is
 # still available through apt/SSH and SmartCampus health is available through
 # the desktop/CLI, but unrelated desktop applications must never paint over
@@ -8,6 +18,46 @@ set -euo pipefail
 
 uid="$(id -u)"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$uid/bus}"
+
+session_name=smartcampus-terminal
+session_launcher=/usr/local/bin/smartcampus-terminal-session
+session_desktop=/usr/share/xsessions/${session_name}.desktop
+account_path="/org/freedesktop/Accounts/User${uid}"
+
+if ! sudo -n true >/dev/null 2>&1; then
+  echo "Passwordless sudo is required to install the appliance display session" >&2
+  exit 3
+fi
+
+# Keep the known-good GDM/Xorg/xcb display contract, but remove the GNOME
+# desktop, compositor and session helpers that exist only to host one
+# fullscreen SmartCampus surface.  The existing systemd service remains the
+# single owner of the terminal process and its restart/resource policy.
+sudo -n install -m 0755 /dev/stdin "$session_launcher" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+systemctl --user reset-failed smartcampus-terminal.service >/dev/null 2>&1 || true
+systemctl --user restart smartcampus-terminal.service
+exec /usr/bin/sleep infinity
+EOF
+
+sudo -n install -m 0644 /dev/stdin "$session_desktop" <<EOF
+[Desktop Entry]
+Name=SmartCampus Terminal
+Comment=Dedicated SmartCampus appliance display session
+Exec=$session_launcher
+TryExec=$session_launcher
+Type=Application
+DesktopNames=SmartCampusTerminal
+EOF
+
+for property in Session XSession; do
+  sudo -n busctl call \
+    org.freedesktop.Accounts \
+    "$account_path" \
+    org.freedesktop.Accounts.User \
+    "Set${property}" s "$session_name" >/dev/null
+done
 
 autostart_dir="$HOME/.config/autostart"
 dbus_service_dir="$HOME/.local/share/dbus-1/services"
@@ -80,6 +130,31 @@ if command -v gsettings >/dev/null 2>&1; then
   gsettings set org.gnome.software download-updates-notify false >/dev/null 2>&1 || true
   gsettings set org.gnome.desktop.notifications show-banners false >/dev/null 2>&1 || true
   gsettings set org.gnome.desktop.notifications show-in-lock-screen false >/dev/null 2>&1 || true
+fi
+
+if [[ "$activate" -eq 1 ]]; then
+  # Selection above applies to the next GDM login. Deployment activates it
+  # immediately so the exact production session is health-checked before the
+  # operation is allowed to pass.
+  sudo -n systemctl restart gdm3
+  terminal_ready=0
+  for _ in $(seq 1 125); do
+    if systemctl --user is-active --quiet smartcampus-terminal.service \
+      && DISPLAY=:0 XAUTHORITY="/run/user/$uid/gdm/Xauthority" \
+        xwininfo -root -tree 2>/dev/null | grep -F 'SmartCampus Terminal' >/dev/null; then
+      terminal_ready=1
+      break
+    fi
+    sleep 0.2
+  done
+  if [[ "$terminal_ready" -ne 1 ]]; then
+    echo "SmartCampus terminal window did not return after GDM session activation" >&2
+    exit 4
+  fi
+  if pgrep -x gnome-shell >/dev/null 2>&1; then
+    echo "GNOME Shell is still running after SmartCampus session activation" >&2
+    exit 5
+  fi
 fi
 
 echo "SmartCampus terminal session is locked to appliance UI; OS maintenance remains available through SSH."
