@@ -96,8 +96,37 @@ def main() -> int:
     compare.add_argument("candidate", type=Path)
     recover = commands.add_parser("recover", help="Restore service state after a killed benchmark")
     recover.add_argument("run", type=Path)
+    trace = commands.add_parser("trace", help="Observe the whole Jetson with Perfetto and Nsight; keep raw data")
+    trace_actions = trace.add_subparsers(dest="trace_action", required=True)
+    record = trace_actions.add_parser("record", help="Observe live services or launch a command under the profiler")
+    record.add_argument("--output", type=Path)
+    record.add_argument("--seconds", type=float, help="Default: 15 seconds live, or until the launched command exits")
+    record.add_argument("--config", type=Path, help="Optional native Perfetto config for a targeted diagnosis; saved with the trace")
+    record.add_argument("command", nargs=argparse.REMAINDER, help="Optional command after --; profiled as the normal user")
+    inspect = trace_actions.add_parser("inspect", help="Read a bounded window offline; raw SQLite remains available")
+    inspect.add_argument("run", type=Path)
+    inspect.add_argument("--start", type=float, default=0, help="Seconds from trace origin")
+    inspect.add_argument("--seconds", type=float)
+    inspect.add_argument("--pid", type=int)
+    inspect.add_argument("--limit", type=int, default=12, help="Maximum rows per ranked table")
+    query = trace_actions.add_parser("query", help="Read native SQLite with SQL; bound output, keep original fields")
+    query.add_argument("database", type=Path)
+    query.add_argument("sql", help="One read-only SQL statement")
+    query.add_argument("--limit", type=int, default=20)
     args = parser.parse_args()
-    if args.action == "video":
+    if args.action == "trace":
+        from .system_trace import capture, inspect as inspect_trace, query as query_trace
+        if args.trace_action == "inspect":
+            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit), indent=2))
+        elif args.trace_action == "query":
+            print(json.dumps(query_trace(args.database, args.sql, args.limit), indent=2))
+        else:
+            root = args.output or Path(__file__).parent / "output" / datetime.now(timezone.utc).strftime("system-%Y%m%dT%H%M%S.%fZ")
+            command = args.command[1:] if args.command[:1] == ["--"] else args.command
+            # The launched workload may own the camera lock itself. The Windows
+            # front door serializes hardware actions; capture checks ftrace use.
+            print(json.dumps(capture(root, args.seconds, command, args.config), indent=2))
+    elif args.action == "video":
         from .video import run_video
         if not hasattr(os, "setsid"):
             parser.error("Run production model evaluation on the Jetson")

@@ -1,0 +1,130 @@
+{
+  "date": "2026-10-12",
+  "purpose": "Qualify diagnostic evidence, not capacity FPS",
+  "decision": "Default live tracing uses Perfetto kernel/process data and sysfs device data. Nsight remains a warned launched-command diagnostic fallback. The open Perfetto CUDA producer is promising but not accepted for the full pipeline.",
+  "qualified_live": {
+    "run": "system-live-default-20261012",
+    "versions": {
+      "tracebox": "Perfetto v58.2-add693d8b (add693d8b338ba9599dbcbc3e300b1ab8c000897)",
+      "trace_processor": "Perfetto v58.2-add693d8b (add693d8b338ba9599dbcbc3e300b1ab8c000897)\nTrace Processor RPC API version: 14"
+    },
+    "cpu_bounds_ns": [
+      340522410649611,
+      340530446930252
+    ],
+    "cpu_slices": 326438,
+    "recorded_wakers": 137729,
+    "cpu_warnings": [],
+    "kernel_warnings": [],
+    "hardware_samples": {
+      "gpu_load_raw": {
+        "samples": 79,
+        "mean": 345.278,
+        "min": 0,
+        "max": 699
+      },
+      "sampler_read_thread_cpu_ms": {
+        "samples": 79,
+        "mean": 0.725,
+        "min": 0.248672,
+        "max": 4.735936
+      },
+      "cpu_clock_khz": {
+        "samples": 8,
+        "mean": 1728000.0,
+        "min": 1728000,
+        "max": 1728000
+      },
+      "cpu_max_khz": {
+        "samples": 8,
+        "mean": 1728000.0,
+        "min": 1728000,
+        "max": 1728000
+      },
+      "gpu_clock_hz": {
+        "samples": 8,
+        "mean": 816000000.0,
+        "min": 816000000,
+        "max": 816000000
+      },
+      "cpu_temp_c": {
+        "samples": 8,
+        "mean": 60.475,
+        "min": 60.2,
+        "max": 60.9
+      },
+      "gpu_temp_c": {
+        "samples": 8,
+        "mean": 59.763,
+        "min": 59.6,
+        "max": 60.1
+      },
+      "oc3_count": {
+        "samples": 8,
+        "mean": 165.0,
+        "min": 165,
+        "max": 165
+      },
+      "board_power_w": {
+        "samples": 8,
+        "mean": 10.721,
+        "min": 10.5828,
+        "max": 11.0566
+      }
+    },
+    "verified_files": 8,
+    "collection_sha256": "04ca5a1d5c92002766d1e6a01ec7be5f79fb80f55b47f01f44f2aca63f457a19",
+    "services": "Observation did not stop services"
+  },
+  "open_cuda_producer": {
+    "run": "perfetto-cuda-producer-socket-check-20261012",
+    "source": "https://github.com/dreveman/perfetto-gpu-compute-injection",
+    "source_commit": "43145d265692af6a8ff16588361a0c0f374c0fa3",
+    "gpu_slices": 7,
+    "graph_replays": 3,
+    "cpu_api_slices": 168,
+    "correlation_flows": 4,
+    "parser_warnings": [],
+    "kernel_warnings": [],
+    "verified_files": 11,
+    "collection_sha256": "d70cf8847ce1d1b3a4d873a5fa4c6903231e3d75b91eaf42e63abdbad9f905fb",
+    "accepted": false,
+    "build": "Rust stable 1.99; cargo build --release -p perfetto-cuda-injection -j 1; CXXFLAGS=-O0 LIBRARY_PATH=/usr/local/cuda/lib64/stubs. C++ SDK unoptimized: function qualification only, no overhead claim.",
+    "limits": [
+      "Diagnostic permissions required; normal-user full-pipeline execution remains unqualified.",
+      "No GPU hardware performance counters enabled.",
+      "No full TensorRT, loss/completeness, memory-lifetime, multi-process or overhead qualification.",
+      "Private tracebox socket trial logged kernels but emitted zero GPU slices. System socket fixed transport.",
+      "Some native GPU SQLite views require processor functions such as extract_arg. Use native Trace Processor SQL on device.pftrace for these; ordinary SQLite is not a complete replacement."
+    ]
+  },
+  "rejected_or_incomplete": [
+    "Nsight CPU perf and ftrace paths lost events; replaced CPU collection with Perfetto.",
+    "Perfetto DISCARD with streaming writes raised a loss warning; RING_BUFFER removed that warning.",
+    "Nsight startup still produced invalid-register messages with GPU/SoC counters disabled. A prior 9.846-second trace included 2031 ms of serial-console kernel worker CPU. Exact failing probe cause remains unverified.",
+    "Kineto standalone privileged CUDA graph trial recorded kernels, but the guarded full-production trial recorded API calls without GPU kernels. Not accepted.",
+    "The open CUDA producer logged kernels but exported zero GPU slices with tracebox private sockets; --system-sockets fixed producer transport."
+  ],
+  "costs_and_limits": [
+    "No matched observer-cost or unprofiled FPS correction is claimed. Diagnostic work consumes resources.",
+    "CUDA capture scope, lost-record reporting, memory lifetimes, full TensorRT graphs, normal application permissions and multi-process behavior need qualification.",
+    "Native SQLite export omits duplicated typed ftrace fields; original .pftrace preserves them. Some exported GPU views still need native Trace Processor SQL functions.",
+    "Memory samples are not PSS, additive ownership or exact peaks. GPU device load is not process attribution.",
+    "CPU/OSRT/GPU intervals can overlap. Recorded wakers and simultaneous activity do not prove a lock or driver cause.",
+    "Full capacity review OC3 counter was 163; later default trace sampled 165 without a change inside that trace. The intervening profiling pass was not free of OC events; cause/timing not attributed."
+  ],
+  "next": [
+    "Qualify or repair the open producer instead of accepting missing GPU evidence.",
+    "Add targeted kernel/native stacks and I/O where a question needs them, using native config or existing tools.",
+    "Link frame/batch/request evidence to native device timelines with explicit recorded clock anchors.",
+    "Measure observer cost on matched workload; keep missing/lost evidence visible."
+  ],
+  "primary_sources": {
+    "Perfetto": "https://perfetto.dev/docs/getting-started/linux-cookbook",
+    "GPU_producer": "https://github.com/dreveman/perfetto-gpu-compute-injection",
+    "Nsight_license": "https://docs.nvidia.com/nsight-systems/CopyrightAndLicenses/index.html",
+    "CUPTI": "https://docs.nvidia.com/cupti/main/main.html",
+    "DSight": "https://github.com/NVIDIA/srt-slurm/blob/main/docs/dsight-data-flow.md",
+    "BCC": "https://github.com/iovisor/bcc"
+  }
+}

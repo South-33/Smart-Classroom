@@ -10,17 +10,20 @@ Repository cleanup is complete. Reopen it for a concrete fault or useful
 simplification, rather than repeating settled reviews. Continue measured
 whole-device improvements; do not treat the system as fully optimized.
 
-The [October 12 appliance repeat](jetson/receipts/whole-appliance-optimization-20261012.json)
-reached about 30.02 / 29.83 / 27.16 / 18.49 processed FPS per camera in
-quiet / normal / busy / overload in four 15-second phases. Busy and overload recording reached about
-13.47 / 12.6 FPS against their 15 FPS target. Overload enrollment did not finish.
+The [October 12 full review](jetson/receipts/full-appliance-review-20261012.json)
+ran the unchanged seven-phase workload, with 20 seconds of warmup and 30 seconds
+per phase. Quiet / normal / busy / overload reached about 29.97 / 29.85 / 26.14 /
+17.96 processed FPS per camera. Busy and overload recording reached 13.83 / 11.87
+FPS against their 15 FPS target. All 168 requested enrollment images completed.
 Source misses and scheduler replacements remain visible. These are limits,
 not reasons to skip work or lower quality.
 
 **30 FPS is a goal, not a deployment or cleanup gate.** Light live 30 FPS does
-not establish dense-load capacity. The receipt names the exact deployed source,
-two short repeats and causal comparisons. They omit the default enrollment-only,
-enrollment and recovery phases. Older runs can use different clocks,
+not establish dense-load capacity. The earlier
+[appliance receipt](jetson/receipts/whole-appliance-optimization-20261012.json)
+names the source, two short repeats and causal comparisons. Those short repeats
+omit enrollment-only, enrollment and recovery; do not compare them to the full
+review as a causal improvement or regression. Older runs can use different clocks,
 inputs and measurement methods; do not attribute their difference to one change.
 
 Current selection is GPU 816 / CPU 1728 / memory 3199 MHz, with OC3 fallback
@@ -29,11 +32,43 @@ Do not raise electrical limits.
 
 ## Next work, in order
 
-1. Review the harness against the task. Make saved results useful for deciding
+1. Use the harness against the task. Make saved results useful for deciding
    what to change: stage CPU and wall time, native/driver waits, process load,
    queues, frame loss, enrollment progress, recording and viewer delivery.
    Extend an existing measurement only when the missing information matters.
    Keep expensive diagnostics optional and state their overhead and limits.
+   Whole-device tracing now calls Perfetto for kernel scheduling/memory and
+   Nsight for GPU/CUDA evidence. Start with the normal capacity run, then record
+   a short trace and select a time window/PID. Keep native files and SQLite;
+   do not add a custom kernel collector or another inference loop. See
+   [whole-device tracing](jetson/jetson.md#whole-device-tracing) and its
+   [qualification](jetson/receipts/system-tracing-20261012.json).
+   Remaining useful zooms are GPU launch-to-execution correlations, targeted
+   kernel/native stacks, frame/batch/request links across existing timing records,
+   and memory ownership when a concrete delay needs them.
+   Existing benchmark `wall_ns` fields use `perf_counter_ns`; the new hardware
+   sampler's `wall_ns` uses UTC `time_ns`. Record clock anchors before joining
+   these streams; the shared field name does not establish a shared clock.
+   These are diagnostic follow-ups, not reasons to collect everything by default.
+   Finish GPU collector selection. Nsight startup produced invalid-register
+   messages and serial-console CPU work on this Jetson; default live tracing
+   uses Perfetto/sysfs, while launched CUDA diagnosis still records Nsight and
+   kernel warnings. Removing that default overhead does not complete GPU
+   diagnosis. An open Kineto CUDA-graph sample recorded kernels, but the guarded
+   full-pipeline trial recorded API calls without GPU kernels and is not accepted.
+   The open Perfetto GPU compute producer now has a working standalone Jetson
+   trial: seven kernel slices, including three CUDA graph replays, 168 CPU API
+   slices and four correlation flows, with no parser/kernel warnings. Use
+   `jetson/benchmark/output/perfetto-cuda-producer-socket-check-20261012`.
+   External producers need tracebox's `--system-sockets`; the private-socket
+   trial emitted no GPU slices. It is not an accepted runtime backend yet:
+   qualify the full TensorRT pipeline, normal application identity, lost-record
+   reporting, allocation/copy/wait coverage and matched observer cost. Its C++
+   SDK was built without optimization for this function test; make no overhead
+   claim from it. Source is open at
+   https://github.com/dreveman/perfetto-gpu-compute-injection . Preserve required
+   launch/execution/wait/allocation evidence; repair or replace a limited collector
+   rather than redefining missing evidence as sufficient.
 2. Choose a concrete bottleneck from current matched evidence. Remaining leads
    are detector/pose input and native waits, Camera A MJPEG decode and event
    recording. Native TrackTrack has removed the older Python tracker bottleneck.
@@ -52,6 +87,28 @@ reacquisition. Do not claim a narrower cause without evidence. A two-worker
 OpenCV trial failed to improve loaded rates and was removed.
 
 ## Worker needs; simple provision
+
+For diagnosis, the worker needs evidence that explains cost, waiting and lost
+work. Tool limits do not define the goal. Required data stays required when a
+collector fails; repair or replace that collector.
+
+| Useful evidence | How to provide it |
+| --- | --- |
+| Which process/thread ran, on which core, and when | Native scheduling intervals and process lifetimes |
+| Why progress stopped | Runnable/sleep states, recorded wakers, native/kernel stacks and API/dependency links |
+| What the GPU executed and waited for | Kernel/copy/API intervals, streams, graph/correlation IDs and synchronization links |
+| Which work reached each output | Existing frame/batch/request IDs, queues, age, misses, recording and viewer delivery |
+| What memory costs and who uses it | RSS/PSS/shared pages and allocation/free lifetimes; keep physical RAM separate from logical GPU allocation |
+| What storage and networking cost | Bytes, operation latency, queue/backpressure and completed delivery |
+| What condition the device was in | Clocks, temperature, power, OC events, memory pressure and service changes |
+| Whether the evidence is trustworthy | Exact inputs/settings/source, capture scope, lost events, missing fields and observer cost |
+
+The manager provides one command entry, native raw files, indexed offline
+queries and a short overview. Zoom by time, process/thread or work ID. Keep
+units, clock origin and source beside each measurement. Use recorded links for
+cause; overlapping times alone are context. Expensive detail is a requested zoom,
+and its absence must remain explicit. Prefer the same standard trace/SQL format
+for CPU and GPU when the producer passes device qualification.
 
 | Worker needs | Existing owner provides |
 | --- | --- |

@@ -21,6 +21,15 @@ def closed_run(name: str) -> Path:
     root = (OUTPUT / name).resolve()
     if root.parent != OUTPUT.resolve() or root.name.startswith("."):
         raise ValueError("Collect one run directly under jetson/benchmark/output")
+    result_path = root / "result.json"
+    result = json.loads(result_path.read_text()) if result_path.exists() else {}
+    if result.get("purpose") == "system_trace":
+        if result.get("scope") != "whole-device system trace" or result.get("complete") is not True:
+            raise ValueError("Finish the system trace and export before collecting")
+        for state in root.glob("*/services.json"):
+            if json.loads(state.read_text()).get("restored") is not True:
+                raise ValueError("Restore the launched benchmark's services before collecting its trace")
+        return root
     if json.loads((root / "services.json").read_text())["restored"] is not True:
         raise ValueError("Restore the run's services before collecting its files")
     summary_path = root / "summary.json"
@@ -69,12 +78,16 @@ def release(name: str, expected_sha: str) -> dict:
         raise ValueError("Collection receipt does not match the verified laptop copy")
     if saved["released"]:
         return saved
+    result_path = root / "result.json"
+    observing = result_path.exists() and json.loads(result_path.read_text()).get("purpose") == "system_trace"
     removable = []
     for name, expected in saved["files"].items():
         item = (root / name).resolve()
         if root not in item.parents or item != root / name:
             raise ValueError("Collection file is outside its run")
-        disposable = item.name.endswith((".mp4", ".jsonl", ".jsonl.gz"))
+        # A generic launched program can own durable media/observations. Its
+        # file suffix does not establish the synthetic benchmark contract.
+        disposable = not observing and item.name.endswith((".mp4", ".jsonl", ".jsonl.gz"))
         if not item.exists() and saved.get("release_started") and disposable:
             continue  # Resume after an interrupted release of a verified copy.
         if file_sha(item) != expected:

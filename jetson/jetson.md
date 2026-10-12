@@ -179,6 +179,87 @@ A `storage_pressure` suspension means retention could not restore the configured
 
 Historical device profiles stay under `benchmark/output`. Large text traces may use gzip; decompress them before using an older reader. These files preserve research evidence, not current full-device capacity.
 
+### Whole-device tracing
+
+Use a short trace when capacity results show a delay that stage timers cannot
+explain. It observes all processes, including capture, recording, streaming,
+desktop and kernel workers. It does not change production settings or stop
+services. A launched command can manage its own services.
+
+```powershell
+.\dev.ps1 jetson benchmark trace record --seconds 15 --output jetson/benchmark/output/system-check
+.\dev.ps1 jetson benchmark collect system-check
+.\dev.ps1 benchmark trace inspect jetson/benchmark/output/system-check --start 3 --seconds 0.1 --pid 1234 --limit 8
+.\dev.ps1 benchmark trace query jetson/benchmark/output/system-check/cpu.sqlite "select pid,name from process" --limit 8
+```
+
+For CUDA kernel/API/allocation detail, launch the existing workload under the
+same recorder: append `-- <command> <arguments>` to `trace record`. Without
+`--seconds`, tracing ends after that command exits. With `--seconds`, Nsight
+stops profiling at that duration and leaves the command running (`--kill=none`);
+wait for the workload's own completion and service restoration separately.
+Prefer short workload scenarios. Long traces and their exports need more disk
+space; the initial reserve check is not a bound on the final file size.
+
+The Jetson needs the official [Perfetto tools](https://perfetto.dev/docs/getting-started/linux-cookbook).
+Launched-command CUDA diagnosis also needs NVIDIA's matching
+`nvidia-nsight-systems` package.
+Install the Perfetto launchers as `~/.local/bin/tracebox` and `~/.local/bin/trace_processor`
+from `https://get.perfetto.dev/tracebox` and
+`https://get.perfetto.dev/trace_processor`, then make them executable. These
+launchers download the matching native binaries. Do not upgrade the OS/driver
+just to install a profiler. Captures save tool versions and the exact CPU config.
+
+Perfetto owns scheduling, wakeups, process lifetime, CPU frequency/idle and
+one-second memory counters. Ordinary sysfs readers collect GPU load every 100 ms
+and clocks/power/thermal/OC3 once per second. Launched commands add Nsight GPU
+contexts and CUDA/OS runtime tracing; existing CUDA services are not injected.
+Keep `cpu.pftrace` and, when captured, `device.nsys-rep` for their native viewers. Their SQLite
+exports support offline reads on the laptop without installing a profiler there.
+The CPU export omits duplicate typed ftrace fields; the original trace keeps them.
+Collect verifies the copies and keeps generic trace files on the device; it
+does not infer that an arbitrary launched program's media/JSONL are disposable.
+
+The default read shows busy processes, core time, runnable delay and sampled
+memory. Select a PID for its thread states and recorded wakers. Select a time
+window to zoom. All queries clip intervals to that window; PID reuse stays
+distinct through Perfetto's process IDs. The two exports align from their
+recorded UTC anchors. Missing anchors leave GPU alignment unknown.
+`query` returns original SQLite columns with a row limit and a truncation flag.
+The limit bounds output, not query cost. Some exported views require native
+Trace Processor functions; use that tool on the original `.pftrace` for those.
+For a targeted kernel diagnosis, `record --config <file>` accepts a native
+Perfetto config and saves its exact contents. Add signals to the saved default
+instead of adding a new collector or a flag for each event.
+
+These are **diagnostic measurements**, not normal capacity FPS. Launched-command
+traces include Nsight startup and report processing, which appear as processes
+in the CPU trace. Kernel warnings, profiler warnings and lost-event counters remain visible. Memory samples can miss
+peaks and shared pages overlap. GPU context ownership does not prove kernel
+execution; overlapping CUDA/OS intervals must not be added as CPU/GPU usage.
+Sleep state and a waker do not by themselves identify a lock or driver cause.
+Kernel stacks, exact shared-memory ownership and GPU work from already-running
+applications need a targeted follow-up. Use vendor tools for that zoom before
+adding another collector or a custom kernel module.
+
+Nsight's GPU/SoC hardware counters are not selected. The installed version
+produced register-access errors and serial-console CPU work on this device,
+even during startup probes with counters disabled. Default live capture therefore
+uses Perfetto and sysfs only. A CUDA trace still records those kernel warnings;
+its overhead and warnings must not be presented as clean unprofiled capacity.
+
+The research choice is to reuse [Perfetto's scheduling analysis](https://perfetto.dev/docs/data-sources/cpu-scheduling)
+and [Nsight's CUDA analysis](https://docs.nvidia.com/nsight-systems/AnalysisGuide/).
+[NVIDIA DSight](https://github.com/NVIDIA/srt-slurm/blob/main/docs/dsight-data-flow.md)
+provides a useful example of bounded agent queries with references to original
+evidence. [BCC](https://github.com/iovisor/bcc) provides targeted Linux I/O,
+network and off-CPU tools when those become the actual question.
+
+If the wrapper is killed before cleanup, `result.json` retains its collector
+PID and original kernel settings. Stop that Perfetto PID with `sudo kill -TERM`,
+then restore the saved settings before another trace. Normal completion restores
+the kernel buffer size, clock and tracing state.
+
 ```bash
 df -h /
 du -sh pipeline/production/recording/data

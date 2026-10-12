@@ -31,9 +31,29 @@ def test_collection_refuses_unrestored_non_synthetic_or_outside_runs(closed):
     with pytest.raises(ValueError, match="isolated"):
         collect.snapshot("check")
     assert (closed / "camera_a.mp4").read_bytes() == b"video-a"
+    (closed / "result.json").write_text('{"purpose":"system_trace","scope":"whole-device system trace","complete":false}')
+    with pytest.raises(ValueError, match="Finish the system trace"):
+        collect.snapshot("check")
+    (closed / "result.json").write_text('{"purpose":"system_trace","scope":"whole-device system trace","complete":true}')
+    (closed / "services.json").unlink()  # Observation did not pause services.
+    assert collect.closed_run("check") == closed
+    (closed / "workload").mkdir()
+    state = closed / "workload/services.json"
+    state.write_text('{"restored":false}')
+    with pytest.raises(ValueError, match="launched benchmark"):
+        collect.closed_run("check")
+    state.write_text('{"restored":true}')
+    assert collect.closed_run("check") == closed
+    saved = collect.snapshot("check")
+    collect.release("check", saved["sha256"])
+    assert (closed / "resources.jsonl").exists()
+    assert (closed / "camera_a.mp4").exists()
 
 
 def test_collection_checks_all_bytes_before_releasing_any_evidence(closed):
+    # Video replay owns summary.json and need not produce result.json.
+    (closed / "result.json").unlink()
+    (closed / "summary.json").write_text('{"purpose":"video","scope":"recorded production inference"}')
     receipt = collect.snapshot("check")
     with pytest.raises(ValueError, match="receipt"):
         collect.release("check", "wrong-copy")
