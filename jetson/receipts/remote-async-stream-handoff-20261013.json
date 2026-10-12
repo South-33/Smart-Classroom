@@ -83,26 +83,34 @@
   },
   "full_device_screen": {
     "candidate": "jetson/benchmark/output/remote-async-full-candidate-20261013",
-    "reference_context": "jetson/benchmark/output/selected-minimal-baseline-20261013",
-    "qualification_limits": "The full comparison is supporting evidence only because benchmark source and recorded service settings changed between the runs. Do not attribute the throughput delta solely to the async stream change.",
+    "reference": "jetson/benchmark/output/remote-async-final-full-sync-control-20261013",
+    "comparable": true,
+    "qualification_limits": "The comparator records a benchmark-source change because report.py changed after the candidate. report.py is post-measurement reporting code; run.py, scenario, clocks and recorded service settings match. The only measured runtime source change is the remote stream implementation.",
+    "reference_workload_complete": true,
+    "reference_services_restored": true,
     "candidate_workload_complete": true,
     "candidate_services_restored": true,
+    "reference_oc3": "171 -> 171",
     "candidate_oc3": "171 -> 171",
     "busy": {
-      "reference_fps_per_camera": 28.67,
-      "candidate_fps_per_camera": 28.37,
-      "remote_cpu_percent_one_core_delta": -2.32,
-      "capture_missing_delta_total": 4,
-      "scheduler_replacement_delta_total": 15
+      "reference_fps_per_camera": 28.616,
+      "candidate_fps_per_camera": 28.370,
+      "candidate_minus_reference_fps_per_camera": -0.246,
+      "remote_cpu_percent_one_core_delta": -2.392,
+      "whole_appliance_cpu_percent_delta": 0.247,
+      "capture_missing_delta_total": 5,
+      "scheduler_replacement_delta_total": 4
     },
     "overload": {
-      "reference_fps_per_camera": 22.24,
-      "candidate_fps_per_camera": 21.84,
-      "remote_cpu_percent_one_core_delta": -2.17,
-      "capture_missing_delta_total": 33,
-      "scheduler_replacement_delta_total": -20
+      "reference_fps_per_camera": 21.889,
+      "candidate_fps_per_camera": 21.840,
+      "candidate_minus_reference_fps_per_camera": -0.049,
+      "remote_cpu_percent_one_core_delta": -1.809,
+      "whole_appliance_cpu_percent_delta": -0.602,
+      "capture_missing_delta_total": 0,
+      "scheduler_replacement_delta_total": -3
     },
-    "interpretation": "The full run corroborates a small remote-service CPU reduction but does not establish any appliance throughput or loss-accounting improvement."
+    "interpretation": "The matched full run confirms a small remote-service CPU reduction but no appliance throughput improvement: busy is slightly slower and overload is effectively flat. Loss deltas are mixed and do not establish a capacity gain."
   },
   "decision": "REJECT. Keep the existing synchronous one-chunk stream. It already reuses one JPEG encode across viewers. The async variants reduce only a small amount of delivery overhead and do not improve whole-appliance capacity enough to justify new event-loop/thread coordination. Keep the new remote CPU attribution harness because it made this decision measurable.",
   "production_runtime_changed": false

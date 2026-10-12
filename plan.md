@@ -1,6 +1,6 @@
 # Repo overhaul plan
 
-Updated 2026-10-12. This is the only plan. The first plan at `2905631b` is the
+Updated 2026-10-13. This is the only plan. The first plan at `2905631b` is the
 scope reference. Owner documents describe current behavior and measured
 decisions; this file holds remaining work and the rules for continuing it.
 
@@ -10,13 +10,14 @@ Repository cleanup is complete. Reopen it for a concrete fault or useful
 simplification, rather than repeating settled reviews. Continue measured
 whole-device improvements; do not treat the system as fully optimized.
 
-The [October 12 full review](jetson/receipts/full-appliance-review-20261012.json)
-ran the unchanged seven-phase workload, with 20 seconds of warmup and 30 seconds
-per phase. Quiet / normal / busy / overload reached about 29.97 / 29.85 / 26.14 /
-17.96 processed FPS per camera. Busy and overload recording reached 13.83 / 11.87
-FPS against their 15 FPS target. All 168 requested enrollment images completed.
-Source misses and scheduler replacements remain visible. These are limits,
-not reasons to skip work or lower quality.
+The current seven-phase production reference is
+`jetson/benchmark/output/remote-async-final-full-sync-control-20261013`: 20 seconds
+of warmup and 30 seconds per phase, with the selected minimal Xorg session,
+current service policy and synchronous one-chunk remote stream. Quiet / normal /
+busy / overload reached about 29.94 / 29.97 / 28.61 / 21.89 processed FPS per
+camera. The run completed its intended workload, restored services and kept OC3
+unchanged at 171. Source misses and scheduler replacements remain visible under
+saturation. These are limits, not reasons to skip work or lower quality.
 
 **30 FPS is a goal, not a deployment or cleanup gate.** Light live 30 FPS does
 not establish dense-load capacity. The earlier
@@ -27,8 +28,10 @@ review as a causal improvement or regression. Older runs can use different clock
 inputs and measurement methods; do not attribute their difference to one change.
 
 Current selection is GPU 816 / CPU 1728 / memory 3199 MHz, with OC3 fallback
-and bounded recovery. Keep the protection and verified recovery backups.
-Do not raise electrical limits.
+and bounded recovery. The appliance display is the qualified minimal GDM/Xorg/
+xcb session with no GNOME Shell/compositor; that change saved roughly 0.5 GiB
+and improved the matched loaded run. Keep the protection and verified recovery
+backups. Do not raise electrical limits.
 
 ## Next work, in order
 
@@ -75,8 +78,15 @@ exposure. Check saved source and tracing methods before comparing capacity.
    both full candidate attempts tripped unchanged OC3 protection while the
    sequential control completed; there is no valid completed-work gain to earn
    the added concurrency. Detector/pose completion, pose profile specialization,
-   display-session simplification, Passage snapshot IPC and detector-input
-   staging have also been screened. Passage's installed directional TorchScript
+   Passage snapshot IPC and detector-input staging have also been screened.
+   The display-session trial was reopened after recorder display isolation and is
+   now retained as a minimal GDM/Xorg/xcb session; direct EGLFS/DRM remains
+   rejected on the installed Qt/NVIDIA stack. In-process GStreamer recording was
+   rejected because it did not preserve selected MPEG-4 Q3 decoded quality.
+   Async remote-stream handoff was also rejected: it saved about two points of
+   one-core remote CPU but did not improve matched full busy/overload throughput,
+   so the simpler synchronous one-chunk stream remains selected. Passage's
+   installed directional TorchScript
    step now uses the existing runtime graph's inference optimizer after an exact
    alternating Jetson A/B earned the one-call complexity; see
    [the Passage step receipt](jetson/receipts/passage-step-kernel-optimization-20261012.json).
