@@ -439,6 +439,11 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
                 ),
                 check_trace=False,
             ))
+            # This runtime-only pass folds/fuses the already-frozen directional
+            # step graph. The installed V46 checkpoint is CPU-bound here; the
+            # optimized graph is rebuilt at startup and never persisted as a
+            # model artifact, so checkpoint weights and provenance stay intact.
+            kernel = torch.jit.optimize_for_inference(kernel)
         return SceneCrossingStepState(block_inputs=(), kernel=kernel,
                                       direction_state=(history, index))
 

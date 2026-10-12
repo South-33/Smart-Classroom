@@ -76,8 +76,12 @@ exposure. Check saved source and tracing methods before comparing capacity.
    sequential control completed; there is no valid completed-work gain to earn
    the added concurrency. Detector/pose completion, pose profile specialization,
    display-session simplification, Passage snapshot IPC and detector-input
-   staging have also been screened. Next rank the remaining deferred AdaFace/PAD
-   work and always-on service CPU before adding any new concurrency or buffers.
+   staging have also been screened. Passage's installed directional TorchScript
+   step now uses the existing runtime graph's inference optimizer after an exact
+   alternating Jetson A/B earned the one-call complexity; see
+   [the Passage step receipt](jetson/receipts/passage-step-kernel-optimization-20261012.json).
+   Continue ranking always-on service CPU before adding any new concurrency or
+   buffers.
 3. Test a small reversible candidate on the Jetson. Prefer removing or reusing
    work. Keep a small gain only if it earns its code and maintenance cost.
    Reject changes that merely shift cost or weaken behavior.
