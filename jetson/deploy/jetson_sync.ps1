@@ -10,7 +10,8 @@ its locally built dist/ payload is included so the Jetson can serve it without
 Node or a second web service. Use -PlanOnly before large
 syncs; use -WithDataModels or related switches when the Jetson needs generated
 data assets. Active detector and face weights stay device-local and are
-preserved by the normal deploy wrapper.
+preserved by the normal deploy wrapper. A normal full tracked sync records the
+exact source manifest used by deployment alignment.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_sync.ps1 -PlanOnly
@@ -76,6 +77,10 @@ if ($RecordDeploymentManifest -and $IncludeUntracked) {
 if ($RecordDeploymentManifest -and $WithGit) {
     throw "-RecordDeploymentManifest records deployable source, not mutable .git metadata."
 }
+$writeDeploymentManifest = [bool](
+    $RecordDeploymentManifest -or
+    ((-not $Only -or $Only.Count -eq 0) -and -not $WithGit)
+)
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $archive = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-jetson-sync-{0}.tar.gz" -f ([System.Guid]::NewGuid().ToString("N")))
@@ -477,7 +482,7 @@ try {
         return
     }
 
-    if ($RecordDeploymentManifest) {
+    if ($writeDeploymentManifest) {
         Write-DeploymentManifest -Plan $plan
         Write-Host "Deployment receipt : exact synced payload will be hash-bound; commit is provenance only"
     }
@@ -489,7 +494,7 @@ try {
     Write-Host ("Archive size       : {0}" -f (Format-Bytes $archiveSize))
 
     Invoke-JetsonNative "scp" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $archive, "$User@$HostName`:$remoteArchive") "Could not copy the sync archive to the Jetson"
-    if ($RecordDeploymentManifest) {
+    if ($writeDeploymentManifest) {
         Invoke-JetsonNative "scp" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $deploymentManifest, "$User@$HostName`:$remoteDeploymentManifest") "Could not copy the deployment manifest to the Jetson"
     }
 
@@ -546,7 +551,7 @@ try {
     # data from deletion without hiding tracked owner data from transfer.
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--filter=" + (Quote-ForRemoteShell ("P " + $_)) }) -join " "
     $deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }
-    $receiptCommand = if ($RecordDeploymentManifest) {
+    $receiptCommand = if ($writeDeploymentManifest) {
         "mkdir -p '$RemotePath/jetson/deploy/output'; mv '$remoteDeploymentManifest' '$RemotePath/jetson/deploy/output/source_manifest.json';"
     }
     elseif ($Only -and $Only.Count -gt 0) {
