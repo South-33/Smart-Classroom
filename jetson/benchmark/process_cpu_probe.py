@@ -8,8 +8,11 @@ import subprocess
 import time
 
 
-CLOCK_TICKS = os.sysconf(os.sysconf_names["SC_CLK_TCK"])
-PAGE_SIZE = os.sysconf("SC_PAGE_SIZE")
+# The probe itself runs on Linux, but benchmark unit tests import its reusable
+# cgroup helpers on Windows. Keep import side effects portable; Linux replaces
+# these fallbacks with the real kernel values.
+CLOCK_TICKS = os.sysconf(os.sysconf_names["SC_CLK_TCK"]) if hasattr(os, "sysconf") else 100
+PAGE_SIZE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
 SERVICE_UNITS = {
     "telemetry": "smartcampus-telemetry.service",
     "engine": "smartcampus-engine.service",
@@ -28,10 +31,13 @@ def unit_pid(unit: str) -> int:
 
 
 def unit_control_group(unit: str) -> str | None:
-    output = subprocess.check_output(
+    result = subprocess.run(
         ["systemctl", "--user", "show", unit, "-p", "ControlGroup", "--value"],
+        check=False,
+        capture_output=True,
         text=True,
-    ).strip()
+    )
+    output = result.stdout.strip()
     return output or None
 
 

@@ -1180,10 +1180,12 @@ def read_oc3_counters(paths: tuple[Path, ...]) -> int:
 
 
 def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: threading.Event,
-            children: list, errors: list[str], allow_oc3_fallback: bool = False) -> None:
+            children: list, errors: list[str], allow_oc3_fallback: bool = False,
+            client_units: list[str] | None = None) -> None:
     from pipeline.production.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
     from pipeline.production.recording.status import read_recorder_status
     from jetson.deploy.soak import _process_cpu_snapshot, _process_cpu_delta
+    from jetson.benchmark.process_cpu_probe import cgroup_sample, unit_control_group
     viewers: list[tuple[threading.Event, threading.Thread]] = []
     previous_cpu = None
     previous_processes = _process_cpu_snapshot()
@@ -1195,6 +1197,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     clocks, thermal, power, process_cpu = {}, {}, {}, []
     previous_sampler_cost = None
     previous_status_cost = None
+    service_groups: dict[str, tuple[str, str]] = {}
+    previous_service_samples: dict[str, tuple[int, float]] = {}
     started_at = previous_at
     cpu_path = Path("/proc/stat")
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
@@ -1259,6 +1263,44 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 processes_at = time.monotonic()
                 process_cpu = _process_cpu_delta(previous_processes, processes, processes_at-previous_at)
                 previous_processes, previous_at = processes, processes_at
+                service_units = {
+                    "terminal": "smartcampus-terminal.service",
+                    "telemetry": "smartcampus-telemetry.service",
+                }
+                for unit in client_units or ():
+                    if "-recorder-" in unit:
+                        service_units["recorder"] = unit
+                    elif "-remote-" in unit:
+                        service_units["remote"] = unit
+                service_cgroups = []
+                for label, unit in service_units.items():
+                    known = service_groups.get(label)
+                    if known is None or known[0] != unit:
+                        group = unit_control_group(unit)
+                        if group is None:
+                            continue
+                        known = (unit, group)
+                        service_groups[label] = known
+                    sample = cgroup_sample(known[1])
+                    if sample is None:
+                        continue
+                    usage_usec, memory_bytes = sample
+                    previous = previous_service_samples.get(label)
+                    previous_service_samples[label] = (usage_usec, processes_at)
+                    if previous is None or processes_at <= previous[1]:
+                        continue
+                    cpu_percent = (
+                        (usage_usec - previous[0])
+                        / 1_000_000.0
+                        / (processes_at - previous[1])
+                        * 100.0
+                    )
+                    service_cgroups.append({
+                        "service": label,
+                        "unit": unit,
+                        "cpu_percent_one_core": round(cpu_percent, 2),
+                        "memory_mib": round(memory_bytes / (1024 * 1024), 1),
+                    })
                 clocks, thermal, power = jetson_clock_snapshot(), jetson_thermal_snapshot(), jetson_power_snapshot()
                 oc3_baseline = check_oc3_increase(
                     oc3_baseline,
@@ -1270,6 +1312,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 status_row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],
                     "clocks":clocks,"thermal":thermal,"power":power,
                     "process_cpu":process_cpu,"slow_resources_at_ns":int(slow_at*1e9),
+                    "service_cgroups":service_cgroups,
                     "status_published_at_ns":status.get("published_at_monotonic_ns"),
                     "status_run_id":status.get("engine_run_id"),
                     "streams":{
@@ -1509,7 +1552,7 @@ def run(
         with device_lock(root), PilotServices(root/"services.json") as services:
             try:
                 for target, args in (
-                    (monitor,(engine,scene,trace,root,port,stop,children,errors,allow_oc3_fallback)),
+                    (monitor,(engine,scene,trace,root,port,stop,children,errors,allow_oc3_fallback,client_units)),
                     (enroll,(engine,scene,trace,stop,errors)),
                     (client_queries,(engine,scene,trace,port,stop,errors))):
                     watcher = threading.Thread(target=target,args=args,daemon=True)

@@ -92,6 +92,47 @@ def process_cpu_summary(rows: list[dict]) -> list[dict]:
     )
 
 
+def service_cgroup_summary(rows: list[dict]) -> list[dict]:
+    """Aggregate complete service cgroup CPU and memory samples by owner."""
+
+    cpu_by_service = defaultdict(list)
+    memory_by_service = defaultdict(list)
+    unit_by_service: dict[str, str] = {}
+    for row in rows:
+        raw = row.get("service_cgroups")
+        if not isinstance(raw, list):
+            continue
+        for service in raw:
+            if not isinstance(service, dict):
+                continue
+            label = service.get("service")
+            unit = service.get("unit")
+            cpu = service.get("cpu_percent_one_core")
+            memory = service.get("memory_mib")
+            if not isinstance(label, str) or not label:
+                continue
+            if isinstance(unit, str) and unit:
+                unit_by_service[label] = unit
+            if isinstance(cpu, (int, float)) and not isinstance(cpu, bool) and np.isfinite(cpu):
+                cpu_by_service[label].append(float(cpu))
+            if isinstance(memory, (int, float)) and not isinstance(memory, bool) and np.isfinite(memory):
+                memory_by_service[label].append(float(memory))
+    result = [
+        {
+            "service": label,
+            "unit": unit_by_service.get(label),
+            "cpu_percent_one_core": stats(cpu_by_service[label]),
+            "memory_mib": stats(memory_by_service[label]),
+        }
+        for label in sorted(set(cpu_by_service) | set(memory_by_service))
+    ]
+    return sorted(
+        result,
+        key=lambda row: row["cpu_percent_one_core"]["mean"] or 0.0,
+        reverse=True,
+    )
+
+
 def rows(path: Path):
     if path.is_file():
         handle = path.open(encoding="utf-8")
@@ -689,6 +730,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "process_cpu_percent_one_core":process_cpu_summary(
                 clock_samples
             ),
+            "service_cgroup_resources":service_cgroup_summary(clock_samples),
             # Reuse the engine's existing rolling metric. This makes recording
             # color materialization + resize visible without adding another
             # benchmark hook or sampler on the Jetson.
@@ -862,6 +904,15 @@ def report_run(root: Path) -> dict:
                 f'<td>{html.escape(process["parent_process"] or "unknown")}</td>'
                 f'<td>{mean(cpu)}</td><td>{cpu["samples"]}</td></tr>'
             )
+        service_rows = []
+        for service in phase["service_cgroup_resources"]:
+            cpu = service["cpu_percent_one_core"]
+            memory = service["memory_mib"]
+            service_rows.append(
+                f'<tr><td>{html.escape(service["service"])}</td>'
+                f'<td>{html.escape(service["unit"] or "unknown")}</td>'
+                f'<td>{mean(cpu)}</td><td>{mean(memory)}</td><td>{cpu["samples"]}</td></tr>'
+            )
         wait_tables = []
         for stage, title in (("detector", "Detector"), ("pose", "Pose")):
             stage_timing = phase["stages"].get(stage, {})
@@ -895,6 +946,10 @@ def report_run(root: Path) -> dict:
             '<th>Mean % of one core when observed</th><th>Samples</th>'
             '</tr></thead><tbody>' + ''.join(process_rows) + '</tbody></table>'
             + ('<p>No process CPU samples.</p>' if not process_rows else '')
+            + '<h3>Service cgroups</h3><table><thead><tr><th>Service</th><th>Unit</th>'
+            '<th>Mean % of one core</th><th>Mean memory MiB</th><th>Samples</th>'
+            '</tr></thead><tbody>' + ''.join(service_rows) + '</tbody></table>'
+            + ('<p>No service cgroup samples.</p>' if not service_rows else '')
             + '<h3>Frame outputs</h3><p>'
             + ' / '.join(f'{html.escape(label)}: {phase["frame_links"][key] if phase["frame_links"][key] is not None else "unknown"}'
                          for label, key in (("Dispatched", "dispatched_frame_keys"),

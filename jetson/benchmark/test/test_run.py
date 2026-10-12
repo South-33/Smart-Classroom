@@ -17,6 +17,7 @@ from jetson.benchmark.report import (
     compare_runs,
     counted_throughput,
     process_cpu_summary,
+    service_cgroup_summary,
     report_run,
     recording_mode_coverage,
     resource_rows,
@@ -1104,6 +1105,24 @@ def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes(
         {"pid": 7, "start_ticks": 3, "process": "python", "cpu_percent_one_core": 50},
     ]}])
     assert [(r["pid"], r["start_ticks"]) for r in distinct] == [(7, 3), (7, 1), (8, 2)]
+
+
+def test_service_cgroup_summary_includes_child_cost_and_missing_is_unknown():
+    summary = service_cgroup_summary([
+        {"service_cgroups": [
+            {"service": "recorder", "unit": "recorder-a.service", "cpu_percent_one_core": 70.0, "memory_mib": 250.0},
+            {"service": "terminal", "unit": "smartcampus-terminal.service", "cpu_percent_one_core": 16.0, "memory_mib": 80.0},
+        ]},
+        {"service_cgroups": [
+            {"service": "recorder", "unit": "recorder-a.service", "cpu_percent_one_core": 74.0, "memory_mib": 254.0},
+        ]},
+    ])
+
+    assert summary[0]["service"] == "recorder"
+    assert summary[0]["cpu_percent_one_core"]["mean"] == 72.0
+    assert summary[0]["memory_mib"]["mean"] == 252.0
+    assert summary[1]["service"] == "terminal"
+    assert summary[1]["cpu_percent_one_core"]["samples"] == 1
 
 
 def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path):
