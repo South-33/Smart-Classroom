@@ -1225,7 +1225,8 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
     "sync" {
         $hasNamedArgs = @($ForwardArgs | Where-Object { ([string]$_).StartsWith("-") }).Count -gt 0
         if ($ForwardArgs.Count -gt 0 -and -not $hasNamedArgs) {
-            Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $ForwardArgs }
+            $explicitFiles = @($ForwardArgs | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot.Path $_) -PathType Leaf })
+            Invoke-HelperDirect "jetson_sync.ps1" @{ Only = $ForwardArgs; IncludeUntracked = ($explicitFiles.Count -eq $ForwardArgs.Count) }
         }
         else {
             Invoke-Helper "jetson_sync.ps1" $ForwardArgs
@@ -1272,9 +1273,11 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
     "plan" {
         $hasNamedArgs = @($ForwardArgs | Where-Object { ([string]$_).StartsWith("-") }).Count -gt 0
         if ($ForwardArgs.Count -gt 0 -and -not $hasNamedArgs) {
+            $explicitFiles = @($ForwardArgs | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot.Path $_) -PathType Leaf })
             Invoke-HelperDirect "jetson_sync.ps1" @{
                 Only = $ForwardArgs
                 PlanOnly = $true
+                IncludeUntracked = ($explicitFiles.Count -eq $ForwardArgs.Count)
             }
         }
         else {

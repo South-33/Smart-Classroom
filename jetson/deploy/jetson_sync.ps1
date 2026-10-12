@@ -181,7 +181,9 @@ function Test-SyncExcluded {
     # copy and never let rsync --delete remove the Jetson copy.
     if ($path -match '(^|/)\.env($|\.)') { return $true }
     if ($path -like "*.pyc" -or $path -like "*.ps1") { return $true }
-    if ($path -match '(^|/)(output|tmp|experiment|node_modules|target)(/|$)') { return $true }
+    if ($path -match '(^|/)(output|tmp|node_modules|target)(/|$)') { return $true }
+    if ($path -match '(^|/)experiment(/|$)' -and
+        -not ($IncludeUntracked -and $Only -and (Test-SyncIncluded -RelativePath $path -IsDirectory:$IsDirectory))) { return $true }
     if (-not $WithTests -and ($path -match '(^|/)tests?(/|$)' -or $path -match '(^|/)test_[^/]+\.py$')) {
         return $true
     }
