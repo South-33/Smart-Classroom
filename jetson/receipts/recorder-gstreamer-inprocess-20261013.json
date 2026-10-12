@@ -1,0 +1,74 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Test whether replacing the recorder's FFmpeg subprocess/stdin boundary with the already-installed OpenCV GStreamer writer can remove pipe/context-switch work without changing MPEG-4 recording quality, cadence, dimensions or fragmentation semantics.",
+  "device": "Jetson Orin Nano Super",
+  "candidate_stack": {
+    "opencv": "4.8.0",
+    "opencv_gstreamer": true,
+    "opencv_ffmpeg": true,
+    "gstreamer": "1.20.3",
+    "avenc_mpeg4": true,
+    "mp4mux": true,
+    "pyav_installed": false
+  },
+  "production_reference": "FFmpeg subprocess, raw BGR24 stdin, MPEG-4 threads=1, q:v=3, yuv420p, GOP=fps, fragmented MP4 with 1 s fragments",
+  "candidate": "OpenCV VideoWriter with GStreamer appsrc -> videoconvert -> avenc_mpeg4 -> mp4mux, same 960x540 / 15 FPS / one-thread / one-second-fragment intent",
+  "method": {
+    "frame_size": [960, 540],
+    "fps": 15,
+    "stress_frames": "deterministic high-entropy BGR texture with moving overlay",
+    "services": "engine, recorder, remote and terminal stopped for the isolated encoder measurements and restored afterward",
+    "first_screen": "120 frames, three alternating FFmpeg/GStreamer trials",
+    "quality_metric": "decode every frame and compare PSNR against the exact input frame",
+    "cpu_metric": "parent process CPU plus subprocess child CPU for FFmpeg; process CPU for in-process GStreamer"
+  },
+  "first_screen_means": {
+    "ffmpeg_q3": {
+      "wall_seconds": 3.2231,
+      "cpu_seconds": 3.5416,
+      "bytes": 38122447,
+      "mean_psnr_db": 11.0939,
+      "min_psnr_db": 11.0228
+    },
+    "gstreamer_nominal_q3": {
+      "wall_seconds": 3.3576,
+      "cpu_seconds": 3.5269,
+      "bytes": 24003568,
+      "mean_psnr_db": 9.4567,
+      "min_psnr_db": 9.0470
+    }
+  },
+  "quantizer_calibration": {
+    "frames": 60,
+    "ffmpeg_q3": {
+      "wall_seconds": 1.7289,
+      "cpu_seconds": 2.0520,
+      "bytes": 19110173,
+      "mean_psnr_db": 11.0952,
+      "min_psnr_db": 11.0273
+    },
+    "gstreamer_q1": {
+      "wall_seconds": 1.7717,
+      "cpu_seconds": 2.1064,
+      "bytes": 12167816,
+      "mean_psnr_db": 9.4639,
+      "min_psnr_db": 9.1064
+    },
+    "gstreamer_q2": {
+      "wall_seconds": 1.6773,
+      "cpu_seconds": 1.7112,
+      "bytes": 12168368,
+      "mean_psnr_db": 9.4638,
+      "min_psnr_db": 9.1061
+    }
+  },
+  "interpretation": [
+    "The nominal GStreamer candidate did not reduce wall time and its CPU use was effectively unchanged in the repeated screen.",
+    "Decoded quality was materially lower and output size was much smaller than the production FFmpeg Q3 reference.",
+    "Changing the exposed GStreamer quantizer from 1 to 2 produced essentially identical output size and decoded quality, so this OpenCV/GStreamer route does not provide trustworthy production-equivalent quality control.",
+    "Any apparent single-trial CPU reduction at GStreamer q2 is invalid optimization evidence because the encoded quality is lower and the candidate quality control is opaque.",
+    "This is materially different from the earlier rejected two-thread pipe feed: it removes the subprocess pipe boundary, but still fails the faithfulness requirement before a whole-appliance A/B is warranted."
+  ],
+  "decision": "REJECT. Keep the production FFmpeg fragmented MPEG-4 writer. Do not trade recording quality for CPU or add an opaque GStreamer writer path. Revisit only if a future in-process API can demonstrably reproduce or exceed the selected Q3 decoded quality and recovery semantics.",
+  "post_probe_health": "PASS; engine, recorder, remote and terminal restored active; cameras approximately 30 FPS; recorder background 2 FPS."
+}
