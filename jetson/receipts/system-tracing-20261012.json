@@ -136,6 +136,7 @@
     },
     "integrated_harness_smoke": {
       "run": "system-gpu-integrated-smoke3-20261012",
+      "command": "trace record --gpu with a one-second-per-phase benchmark and --allow-oc3-fallback",
       "complete": true,
       "application_exit": 0,
       "perfetto_loss_rows": 0,
@@ -143,7 +144,35 @@
       "cupti_loss_query_errors": 0,
       "services_restored": true,
       "qualified_binary_sha256": "62b757ad50618ace5993fdc7b915f0c8678a56914f36156a53ca42bdc8c7496b",
-      "scope": "one-second production benchmark smoke with the existing OC3 fallback option; workload coverage is intentionally incomplete and is not capacity evidence"
+      "scope": "one-second production benchmark smoke with the existing OC3 fallback option; workload coverage is intentionally incomplete and is not capacity evidence",
+      "evidence": [
+        "CPU scheduling/process/thread-state evidence",
+        "CUDA runtime/driver API intervals",
+        "GPU kernel/copy intervals and streams/contexts",
+        "recorded API-to-GPU causal flows",
+        "logical CUDA allocation/free lifetimes",
+        "explicit benchmark UTC/perf-counter/monotonic clock anchors"
+      ],
+      "oc3_context": {
+        "note": "The immediately preceding smoke observed OC3 165 -> 166 and correctly failed without fallback. This accepted smoke used the existing allow-OC3-fallback qualification mode; do not interpret the trace as proving zero OC activity.",
+        "sampled_oc3_count": 166
+      },
+      "kernel_warnings": [
+        "uvcvideo 2-1.1:1.1: Failed to resubmit video URB (-1).",
+        "uvcvideo 2-1.1:1.1: Non-zero status (-71) in video completion handler."
+      ],
+      "post_run": {
+        "core_health": "PASS",
+        "camera_fps": {
+          "A": 30.0,
+          "B": 30.0
+        },
+        "gpu_min_hz": 816000000,
+        "gpu_max_hz": 816000000,
+        "cpu_max_khz": 1728000,
+        "emc_rate_hz": 3199000000,
+        "emc_cap_hz": 3199000000
+      }
     },
     "reproducibility": {
       "build_root": "/tmp/smartcampus-perfetto-cuda-build",
@@ -174,44 +203,6 @@
       "Kernel/native stacks and storage/network I/O remain targeted follow-ups."
     ],
     "subscriber": "INJECTION_LOW_OVERHEAD selects launch/graph/copy/memset/sync/allocation callbacks in the CUDA runtime and driver domains instead of subscribing to both full API domains."
-  },
-  "integrated_cli_smoke": {
-    "run": "system-gpu-integrated-smoke3-20261012",
-    "command": "trace record --gpu with a 1-second-per-phase benchmark and --allow-oc3-fallback",
-    "complete": true,
-    "application_exit": 0,
-    "services_restored": true,
-    "perfetto_loss_rows": 0,
-    "cupti_dropped_records": 0,
-    "cupti_loss_query_errors": 0,
-    "evidence": [
-      "CPU scheduling/process/thread-state evidence",
-      "CUDA runtime/driver API intervals",
-      "GPU kernel/copy intervals and streams/contexts",
-      "recorded API-to-GPU causal flows",
-      "logical CUDA allocation/free lifetimes",
-      "explicit benchmark UTC/perf-counter/monotonic clock anchors"
-    ],
-    "oc3_context": {
-      "note": "The immediately preceding smoke observed OC3 165 -> 166 and correctly failed without fallback. This accepted smoke used the existing allow-OC3-fallback qualification mode; do not interpret the trace as proving zero OC activity.",
-      "sampled_oc3_count": 166
-    },
-    "kernel_warnings": [
-      "uvcvideo 2-1.1:1.1: Failed to resubmit video URB (-1).",
-      "uvcvideo 2-1.1:1.1: Non-zero status (-71) in video completion handler."
-    ],
-    "post_run": {
-      "core_health": "PASS",
-      "camera_fps": {
-        "A": 30.0,
-        "B": 30.0
-      },
-      "gpu_min_hz": 816000000,
-      "gpu_max_hz": 816000000,
-      "cpu_max_khz": 1728000,
-      "emc_rate_hz": 3199000000,
-      "emc_cap_hz": 3199000000
-    }
   },
   "rejected_or_incomplete": [
     "Nsight CPU perf/ftrace paths lost events; Perfetto owns CPU/system tracing.",
