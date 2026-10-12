@@ -213,6 +213,11 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         stages[event["phase"]][event["stage"]].append(event)
     phases = {}
     missing = []
+    # Saturation losses are benchmark outcomes, not missing workload evidence.
+    # Keep them in the strict coverage result so a run can never claim to be
+    # lossless, but do not let an observed loss make a matched capacity A/B
+    # impossible to compare. Unknown loss counters remain real coverage gaps.
+    capacity_limits = []
     written_at = []
     recorded_frame_keys = set()
     recorded_dispatches = set()
@@ -645,15 +650,15 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if ring_full is None:
                 missing.append(f"{name}: camera {slot} unpublished ring-frame loss unverified")
             elif ring_full > 0:
-                missing.append(f"{name}: camera {slot} discarded {ring_full} frames with no free ring slot")
+                capacity_limits.append(f"{name}: camera {slot} discarded {ring_full} frames with no free ring slot")
             if missing_before is None:
                 missing.append(f"{name}: camera {slot} capture sequence loss unverified")
             elif missing_before > 0:
-                missing.append(f"{name}: camera {slot} missed {missing_before} child frames")
+                capacity_limits.append(f"{name}: camera {slot} missed {missing_before} child frames")
             if replaced is None:
                 missing.append(f"{name}: camera {slot} scheduler replacement loss unverified")
             elif replaced > 0:
-                missing.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
+                capacity_limits.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
         phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
             "recording_workload": recording_workload,
             "face_work": {
@@ -753,6 +758,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         )
         for phase_name in ("normal", "busy", "overload")
     )
+    strict_missing = missing + capacity_limits
     summary = {"run":str(root.resolve()),"purpose":"compute","scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
         "scenario_timing": {
             "warmup_seconds": scenario.get("warmup_seconds"),
@@ -760,9 +766,13 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "phase_names": [phase["name"] for phase in scenario["phases"]],
         },
         "sampling_schema_version":result.get("sampling_schema_version",2 if status_samples else 1),
-        "coverage_complete":not missing,"missing_work":missing,"services_restored":restored,
+        "coverage_complete":not strict_missing,
+        "workload_complete":not missing,
+        "missing_work":strict_missing,
+        "capacity_limits":capacity_limits,
+        "services_restored":restored,
         "loaded_30fps_met":loaded_fps_met,
-        "compute_target_met":not missing and loaded_fps_met,
+        "compute_target_met":not strict_missing and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "measurement_method":result.get("measurement_method"),
         "counts":counts,"recorder_error":recorder.get("last_error"),
@@ -988,8 +998,13 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
     right,_,_ = summarize(candidate)
     same = left["scenario_sha256"] == right["scenario_sha256"]
     reasons = [] if same else ["The workloads differ"]
-    if not left["coverage_complete"] or not right["coverage_complete"]:
-        reasons.append("At least one run has incomplete coverage")
+    # Legacy reports did not distinguish observed saturation loss from missing
+    # workload evidence. Keep their conservative behavior. New reports can
+    # compare saturated runs when all requested work and loss counters exist.
+    if not left.get("workload_complete", left["coverage_complete"]) or not right.get(
+        "workload_complete", right["coverage_complete"]
+    ):
+        reasons.append("At least one run has incomplete workload coverage")
     changes = {}
     if left.get("sampling_schema_version", 1) != right.get("sampling_schema_version", 1):
         changes["sampling_schema_version"] = {
@@ -1042,7 +1057,19 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         for slot in ("A","B"):
             a,b = left["phases"][name]["throughput"][slot]["fps"],right["phases"][name]["throughput"][slot]["fps"]
             differences[name]["processed_fps"][slot] = None if a is None or b is None else b-a
+        for field in (
+            "capture_ring_full_frames",
+            "capture_missing_sequences",
+            "scheduler_replaced_frames",
+        ):
+            differences[name][field] = {}
+            for slot in ("A", "B"):
+                a = left["phases"][name].get(field, {}).get(slot)
+                b = right["phases"][name].get(field, {}).get(slot)
+                differences[name][field][slot] = None if a is None or b is None else b-a
     return {"comparable":not reasons,"reasons":reasons,"reference":left["run"],"candidate":right["run"],
+            "capacity_note":"Observed frame loss is retained as a saturation result and does not by itself invalidate a matched comparison"
+                if left.get("capacity_limits") or right.get("capacity_limits") else None,
             "measurement_note":"Benchmark source changed; throughput changes can include measurement overhead"
                 if any(item["path"].startswith("jetson/benchmark/") or item["path"] == "jetson/deploy/soak.py"
                        for item in changes.get("source", {}).get("files", [])) else None,

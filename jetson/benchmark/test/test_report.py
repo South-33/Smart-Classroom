@@ -25,6 +25,7 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
     common = {
         "scenario_sha256": "same",
         "coverage_complete": True,
+        "workload_complete": True,
         "provenance": {
             "complete": True,
             "source": {"digest_sha256": "source", "files": [
@@ -75,6 +76,19 @@ def test_compare_reports_recording_policy_change_without_rejecting_trial(
         {"path": "removed.py", "reference_sha256": "removed", "candidate_sha256": None},
         {"path": "report.py", "reference_sha256": "old-reader", "candidate_sha256": "new-reader"},
     ]
+
+    reference["coverage_complete"] = candidate["coverage_complete"] = False
+    reference["capacity_limits"] = ["busy: camera A replaced 3 scheduler frames"]
+    candidate["capacity_limits"] = ["busy: camera A replaced 1 scheduler frames"]
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+    assert comparison["comparable"]
+    assert comparison["capacity_note"] is not None
+
+    candidate["workload_complete"] = False
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+    assert not comparison["comparable"]
+    assert "incomplete workload coverage" in comparison["reasons"][0]
+    candidate["workload_complete"] = True
 
     # A relocated trial config can spell the same selected model path differently.
     reference["resolved_settings"] = candidate["resolved_settings"] = {"app":{"model":{"path":"/models/selected.engine"}}}

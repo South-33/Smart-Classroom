@@ -466,8 +466,13 @@ and carry event recording into the declared normal background phase. Retain thos
 runs, but check actual recorder mode before interpreting their normal-load costs.
 Short runs check a candidate; unchanged full runs establish acceptance. Runs save
 settings, source/model hashes, recording manifests, service state, stage counts
-and resource samples. `coverage_complete` means requested work finished.
-`loaded_30fps_met` measures capacity; `compute_target_met` requires both.
+and resource samples. `workload_complete` means the requested benchmark work and
+loss accounting completed. `coverage_complete` is stricter: it is false when
+the run also observed camera-ring loss, capture-sequence misses or scheduler
+replacement. Those losses remain capacity results, not hidden exclusions, and
+matched saturation runs can still be compared when `workload_complete` is true.
+`loaded_30fps_met` measures capacity; `compute_target_met` requires strict
+coverage and the loaded rate target.
 Those qualification fields are benchmark results, not shell status: a completed
 short diagnostic exits successfully even when coverage is false; operational,
 recovery and report failures still fail the command. Neither proves correct

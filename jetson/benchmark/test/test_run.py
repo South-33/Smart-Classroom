@@ -917,6 +917,7 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     second = empty_run(tmp_path/"candidate","different")
     summary,_,_ = summarize(first)
     assert not summary["coverage_complete"]
+    assert not summary["workload_complete"]
     assert any("enrollment" in item for item in summary["missing_work"])
     assert summary["purpose"] == "compute"
     assert not summary["loaded_30fps_met"]
