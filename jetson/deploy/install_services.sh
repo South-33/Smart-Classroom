@@ -321,6 +321,15 @@ Environment=PYTHONUNBUFFERED=1
 WantedBy=graphical-session.target
 EOF
 
+# Runtime `systemctl set-property` experiments live outside the tracked unit
+# files under user.control and otherwise survive daemon-reload for this login.
+# A deployment is a convergence point: discard SmartCampus-only runtime
+# overrides so the active services match the units generated above exactly.
+runtime_control_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd/user.control"
+for dropin_dir in "$runtime_control_dir"/smartcampus-*.service.d; do
+  [[ ! -d "$dropin_dir" ]] || rm -rf -- "$dropin_dir"
+done
+
 systemctl --user daemon-reload
 systemctl --user enable \
   smartcampus-telemetry.service \

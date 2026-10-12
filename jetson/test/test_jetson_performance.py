@@ -44,6 +44,8 @@ def test_user_services_do_not_claim_undelegated_cpu_or_io_cgroup_controls() -> N
     assert "CPUWeight=" not in install_script
     assert "IOWeight=" not in install_script
     assert "delegates only the memory and pids cgroup" in install_script
+    assert "systemd/user.control" in install_script
+    assert "smartcampus-*.service.d" in install_script
 
 
 def test_terminal_uses_minimal_gdm_session_with_existing_service_owner() -> None:
