@@ -7,6 +7,28 @@ import time
 import pytest
 
 from pipeline.production import jetson_performance
+from jetson.benchmark.process_cpu_probe import process_deltas
+
+
+def test_process_cpu_probe_ranks_unowned_interval_cpu() -> None:
+    before = {
+        10: (100, 1000, 10 * 1024 * 1024, "owned"),
+        20: (200, 2000, 20 * 1024 * 1024, "system-heavy"),
+        30: (300, 3000, 30 * 1024 * 1024, "system-light"),
+        40: (400, 4000, 40 * 1024 * 1024, "old-process"),
+    }
+    after = {
+        10: (300, 1000, 11 * 1024 * 1024, "owned"),
+        20: (350, 2000, 21 * 1024 * 1024, "system-heavy"),
+        30: (350, 3000, 31 * 1024 * 1024, "system-light"),
+        40: (900, 9999, 42 * 1024 * 1024, "reused-pid"),
+    }
+
+    rows = process_deltas(before, after, 1.0, excluded={10})
+
+    assert [row["pid"] for row in rows] == [20, 30]
+    assert rows[0]["cpu_percent_one_core"] == pytest.approx(150 / 100 * 100)
+    assert rows[1]["cpu_percent_one_core"] == pytest.approx(50 / 100 * 100)
 
 
 def test_production_service_uses_qualified_clock_profile() -> None:

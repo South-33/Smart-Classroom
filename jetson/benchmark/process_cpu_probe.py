@@ -78,12 +78,13 @@ def process_children(pid: int) -> list[int]:
     return sorted(result)
 
 
-def process_sample(pid: int) -> tuple[int, int, str] | None:
+def process_sample(pid: int) -> tuple[int, int, int, str] | None:
     try:
         raw = Path(f"/proc/{pid}/stat").read_text()
         right = raw.rfind(")")
         fields = raw[right + 2 :].split()
         ticks = int(fields[11]) + int(fields[12])
+        start_ticks = int(fields[19])
         rss_bytes = int(fields[21]) * PAGE_SIZE
         command = (
             Path(f"/proc/{pid}/cmdline")
@@ -94,7 +95,71 @@ def process_sample(pid: int) -> tuple[int, int, str] | None:
         )
     except (OSError, ValueError, IndexError):
         return None
-    return ticks, rss_bytes, command
+    return ticks, start_ticks, rss_bytes, command
+
+
+def all_process_samples() -> dict[int, tuple[int, int, int, str]]:
+    """Snapshot every readable process without invoking ps for each PID."""
+
+    result: dict[int, tuple[int, int, int, str]] = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        sample = process_sample(pid)
+        if sample is not None:
+            result[pid] = sample
+    return result
+
+
+def cgroup_processes(control_group: str) -> set[int]:
+    """Return processes owned by one service cgroup, including child cgroups."""
+
+    root = Path("/sys/fs/cgroup") / control_group.lstrip("/")
+    output: set[int] = set()
+    try:
+        process_files = [root / "cgroup.procs", *root.glob("**/cgroup.procs")]
+        for path in process_files:
+            try:
+                output.update(int(line) for line in path.read_text().splitlines() if line)
+            except (OSError, ValueError):
+                continue
+    except OSError:
+        pass
+    return output
+
+
+def process_deltas(
+    before: dict[int, tuple[int, int, int, str]],
+    after: dict[int, tuple[int, int, int, str]],
+    elapsed: float,
+    *,
+    excluded: set[int] | None = None,
+) -> list[dict[str, object]]:
+    """Rank processes that survived the sample interval by actual CPU delta."""
+
+    omitted = excluded or set()
+    rows: list[dict[str, object]] = []
+    for pid in before.keys() & after.keys():
+        if pid in omitted:
+            continue
+        first, last = before[pid], after[pid]
+        if first[1] != last[1]:
+            # Linux can recycle a PID during the interval. Do not attribute
+            # the replacement process's CPU to the process seen at the start.
+            continue
+        cpu_percent = (last[0] - first[0]) / CLOCK_TICKS / elapsed * 100.0
+        if cpu_percent <= 0:
+            continue
+        rows.append(
+            {
+                "pid": pid,
+                "cpu_percent_one_core": round(cpu_percent, 2),
+                "rss_mib": round(last[2] / (1024 * 1024), 1),
+                "command": last[3],
+            }
+        )
+    return sorted(rows, key=lambda row: float(row["cpu_percent_one_core"]), reverse=True)
 
 
 def main() -> None:
@@ -102,6 +167,12 @@ def main() -> None:
         description="Measure process CPU over an interval instead of ps lifetime averages."
     )
     parser.add_argument("--seconds", type=float, default=15.0)
+    parser.add_argument(
+        "--system-top",
+        type=int,
+        default=15,
+        help="Also report this many highest-CPU processes outside SmartCampus service cgroups.",
+    )
     args = parser.parse_args()
     sample_seconds = max(0.25, min(300.0, float(args.seconds)))
 
@@ -119,6 +190,10 @@ def main() -> None:
         for label, group in service_groups.items()
         if group is not None
     }
+    service_pids = set().union(
+        *(cgroup_processes(group) for group in service_groups.values() if group is not None)
+    )
+    system_before = all_process_samples() if args.system_top > 0 else {}
     if (xorg := pgrep_oldest("Xorg")) is not None:
         roots["xorg"] = xorg
     if (shell := pgrep_oldest("gnome-shell")) is not None:
@@ -133,12 +208,13 @@ def main() -> None:
     started = time.monotonic()
     time.sleep(sample_seconds)
     elapsed = time.monotonic() - started
+    system_after = all_process_samples() if args.system_top > 0 else {}
 
     rows = []
     for label, pid in owners.items():
         before = start.get(label)
         after = process_sample(pid)
-        if before is None or after is None:
+        if before is None or after is None or before[1] != after[1]:
             continue
         cpu_percent = (after[0] - before[0]) / CLOCK_TICKS / elapsed * 100.0
         rows.append(
@@ -146,8 +222,8 @@ def main() -> None:
                 "owner": label,
                 "pid": pid,
                 "cpu_percent_one_core": round(cpu_percent, 2),
-                "rss_mib": round(after[1] / (1024 * 1024), 1),
-                "command": after[2],
+                "rss_mib": round(after[2] / (1024 * 1024), 1),
+                "command": after[3],
             }
         )
     services = []
@@ -180,6 +256,12 @@ def main() -> None:
                     key=lambda row: row["cpu_percent_one_core"],
                     reverse=True,
                 ),
+                "unowned_system_processes": process_deltas(
+                    system_before,
+                    system_after,
+                    elapsed,
+                    excluded=service_pids | {os.getpid()},
+                )[: max(0, int(args.system_top))],
             },
             indent=2,
         )
