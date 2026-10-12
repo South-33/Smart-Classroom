@@ -66,6 +66,9 @@ exposure. Check saved source and tracing methods before comparing capacity.
    caller CPU fell about 18.63->11.93 ms. The full candidate completed all
    176 enrollment requests with OC3 169->169 and services restored. See
    [dense pose geometry acceptance](jetson/receipts/native-pose-geometry-dense-acceptance-20261012.json).
+   A full batching-only/scalar alternative reached only 26.78/19.11 FPS in
+   busy/overload versus 27.87/21.62 for the native candidate, so the C++ owner
+   earns its complexity against the simpler implementation too.
    Camera A JPEG decode remains on the qualified exact-pixel software path.
    Recorder diagnostics now show FFmpeg pipe backpressure rather than `fsync` as
    the main event-mode stall. A two-thread paired-feed trial was rejected after

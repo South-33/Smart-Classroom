@@ -435,7 +435,7 @@ _NATIVE_GEOMETRY_REJECTIONS = {
     5: "Pose face alignment unavailable",
     6: "Pose face box unavailable",
 }
-NATIVE_POSE_GEOMETRY_MIN_TRACKS = 1_000_000
+NATIVE_POSE_GEOMETRY_MIN_TRACKS = 4
 
 
 def _native_pose_face_geometries(

@@ -58,6 +58,43 @@
     },
     "causal_use": "This fresh matched short control/candidate is the causal performance screen. Both use the same scenario and restore services; the runtime activation of batched geometry is the intended production change."
   },
+  "simpler_scalar_batch_alternative": {
+    "run": "jetson/benchmark/output/native-geometry-full-batched-scalar-20261012",
+    "source_provenance": {
+      "pose_face_crop_sha256": "b5c79c07c92f0d35daad25385c7db1ea9b0ff993fa8d6b5606692d57d0bb2d1b",
+      "matches_commit_state_with_native_min_tracks": 1000000
+    },
+    "purpose": "Isolate the simpler recognition batching change while effectively disabling native geometry, so native ownership must beat the least-complex alternative rather than only the historical scalar call path.",
+    "completed_fps_per_camera": {
+      "normal": 29.7949,
+      "busy": 26.7843,
+      "overload": 19.1074
+    },
+    "model_batch_thread_cpu_ms": {
+      "normal": 6.0822,
+      "busy": 9.3278,
+      "overload": 16.9582
+    },
+    "model_batch_wall_ms": {
+      "normal": 22.5408,
+      "busy": 30.8822,
+      "overload": 41.1291
+    },
+    "integrity": {
+      "enrollment_requested": 176,
+      "enrollment_completed": 176,
+      "client_exit_codes": [0, 0],
+      "errors": [],
+      "services_restored": true
+    },
+    "native_increment_over_scalar_batch": {
+      "busy_fps_percent": 4.06,
+      "overload_fps_percent": 13.16,
+      "busy_model_batch_cpu_percent": -14.29,
+      "overload_model_batch_cpu_percent": -27.05
+    },
+    "decision": "REJECT as the final implementation. Pure batching removes some Python call overhead, but leaves most dense geometry cost. Native B4+ batching still earns its extra owner by materially improving both completed overload throughput and caller CPU beyond this simpler alternative."
+  },
   "full_qualification": {
     "candidate": "jetson/benchmark/output/native-geometry-full-candidate-20261012",
     "scenario": "jetson/benchmark/scenarios.json",

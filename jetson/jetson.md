@@ -611,7 +611,11 @@ moved 18.63->11.93 ms. The seven-phase candidate completed all 176 enrollment
 requests, held OC3 at 169, restored services, and reached 27.87 / 21.62 FPS in
 busy/overload. The full older reference is context, not the causal comparison.
 The native library is warmed before camera processing; build/load failure falls
-back to scalar geometry rather than changing recognition behavior.
+back to scalar geometry rather than changing recognition behavior. A follow-up
+full run with the same batched recognition plumbing but native geometry disabled
+reached only 26.78 / 19.11 FPS in busy/overload and 9.33 / 16.96 ms
+`model_batch` caller CPU, so the simpler batching-only implementation does not
+capture the retained native path's dense-scene gain.
 
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and
