@@ -902,6 +902,82 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
                 wrap(trace, scene, writer, "publish", stage)
 
 
+@contextmanager
+def recorder_io_probe(root: Path):
+    """Measure recorder application I/O without changing production ownership."""
+    from pipeline.production.recording import writer as recording_writer
+
+    io_samples: list[dict[str, Any]] = []
+    original_write = recording_writer.FragmentedVideoWriter.write
+    original_fsync = os.fsync
+
+    def measured_write(video_writer, frame):
+        wall_started_ns = time.monotonic_ns()
+        cpu_started_ns = time.thread_time_ns()
+        try:
+            return original_write(video_writer, frame)
+        finally:
+            io_samples.append({
+                "operation": "encoder_pipe_write",
+                "wall_started_ns": wall_started_ns,
+                "wall_ns": time.monotonic_ns() - wall_started_ns,
+                "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
+                "path": str(video_writer.path),
+                "bytes": int(getattr(frame, "nbytes", 0)),
+            })
+
+    def measured_fsync(fd: int) -> None:
+        wall_started_ns = time.monotonic_ns()
+        cpu_started_ns = time.thread_time_ns()
+        try:
+            return original_fsync(fd)
+        finally:
+            try:
+                target = os.readlink(f"/proc/self/fd/{fd}")
+            except OSError:
+                target = None
+            io_samples.append({
+                "operation": "fsync",
+                "wall_started_ns": wall_started_ns,
+                "wall_ns": time.monotonic_ns() - wall_started_ns,
+                "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
+                "path": target,
+            })
+
+    recording_writer.FragmentedVideoWriter.write = measured_write
+    os.fsync = measured_fsync
+    try:
+        yield
+    finally:
+        recording_writer.FragmentedVideoWriter.write = original_write
+        os.fsync = original_fsync
+        summary = {}
+        for operation in ("encoder_pipe_write", "fsync"):
+            rows = [sample for sample in io_samples if sample["operation"] == operation]
+            wall_ms = sorted(sample["wall_ns"] / 1e6 for sample in rows)
+            cpu_ms = [sample["thread_cpu_ns"] / 1e6 for sample in rows]
+            if not rows:
+                summary[operation] = {"count": 0}
+                continue
+            p95_index = min(len(wall_ms) - 1, round((len(wall_ms) - 1) * 0.95))
+            summary[operation] = {
+                "count": len(rows),
+                "wall_total_ms": sum(wall_ms),
+                "wall_p50_ms": wall_ms[(len(wall_ms) - 1) // 2],
+                "wall_p95_ms": wall_ms[p95_index],
+                "wall_max_ms": wall_ms[-1],
+                "thread_cpu_total_ms": sum(cpu_ms),
+                "off_cpu_total_ms": max(0.0, sum(wall_ms) - sum(cpu_ms)),
+            }
+        (root/"recorder-io.json").write_text(json.dumps({
+            "schema_version": 1,
+            "observer": "benchmark recorder worker method timing",
+            "warning": "Observer timing changes recorder execution cost; do not use this run as a capacity comparison.",
+            "summary": summary,
+            "samples": io_samples,
+        }, separators=(",", ":")))
+
+
 def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     settings = json.loads((root/"service-settings.json").read_text())[kind]
     os.environ.update(settings["environment"])
@@ -910,10 +986,15 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     if kind == "recorder":
         from pipeline.production.recording.policy import AutomaticRecordingPolicy
         from pipeline.production.recording.recorder import AutomaticRecorder
+
         policy = replace(AutomaticRecordingPolicy.from_config(config), root=root/"recordings")
         recorder = AutomaticRecorder(policy=policy, ipc_dir=ipc, status_path=root/"recorder.json")
         signal.signal(signal.SIGTERM, recorder.request_stop)
-        recorder.run()
+        if os.environ.get("SMARTCAMPUS_BENCHMARK_RECORDER_IO_TIMING") == "1":
+            with recorder_io_probe(root):
+                recorder.run()
+        else:
+            recorder.run()
     else:
         from ui.dashboard.server.server import RemoteServer
         server = RemoteServer(host="127.0.0.1",port=port,ipc_dir=ipc,
@@ -1227,6 +1308,7 @@ def run(
     *,
     performance_overrides: dict[str, str] | None = None,
     allow_oc3_fallback: bool = False,
+    recorder_io_timing: bool = False,
 ) -> dict:
     from pipeline.production.runtime_provenance import build_runtime_provenance, ArtifactSpec
     from pipeline.production.recording.status import read_recorder_status
@@ -1239,6 +1321,8 @@ def run(
             raise ValueError("The benchmark requires 30-FPS capture on both cameras")
     root.mkdir(parents=True,exist_ok=False)
     settings = service_settings()
+    if recorder_io_timing:
+        settings["recorder"]["environment"]["SMARTCAMPUS_BENCHMARK_RECORDER_IO_TIMING"] = "1"
     overrides = dict(performance_overrides or {})
     allowed_override_keys = {
         "SMARTCAMPUS_JETSON_GPU_PROFILE",
@@ -1358,8 +1442,10 @@ def run(
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
                    "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
-                       "sampled stage tracing", "resource sampling", "loopback viewer clients"],
+                       "sampled stage tracing", "resource sampling", "loopback viewer clients"]
+                       + (["recorder encoder-pipe/fsync observer timing"] if recorder_io_timing else []),
         "measurement_method": trace.measurement_method(),
+        "recorder_io_timing_requested": bool(recorder_io_timing),
         "clock_alignment": {
             "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
             "stage_wall_ns": "perf_counter_ns",
@@ -1414,6 +1500,13 @@ def run(
                         f"{result['client_exit_codes']}. Read recorder.log and remote.log."
                     )
                 result["recorder"] = read_recorder_status(path=root/"recorder.json")
+                recorder_io_path = root/"recorder-io.json"
+                if recorder_io_path.is_file():
+                    recorder_io = json.loads(recorder_io_path.read_text())
+                    result["recorder_io_probe"] = {
+                        key: value for key, value in recorder_io.items() if key != "samples"
+                    }
+                    result["recorder_io_probe"]["raw_path"] = recorder_io_path.name
                 result["engine_status"] = read_status(ipc_dir=engine.ipc_dir, max_age_seconds=30)
             if errors:
                 raise RuntimeError("; ".join(errors))

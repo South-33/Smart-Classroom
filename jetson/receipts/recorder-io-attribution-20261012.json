@@ -1,0 +1,103 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "1f90b3f47e68145fc261e9149fd5f46a76c97d4f",
+  "purpose": "Attribute event-recorder wall time to FFmpeg pipe backpressure versus durability sync before adding recorder workers, queues or encoding changes.",
+  "run": "jetson/benchmark/output/recorder-io-probe-20261012",
+  "method": {
+    "scenario": "/tmp/smartcampus-recorder-io-short.json",
+    "warmup_seconds": 10,
+    "phase_seconds": 10,
+    "phases": ["normal", "busy", "overload"],
+    "observer": "Benchmark recorder worker times FragmentedVideoWriter.write and os.fsync with monotonic wall and thread-CPU clocks, buffers samples in memory, and writes recorder-io.json after shutdown.",
+    "scope": "Diagnostic only. The observer changes recorder execution cost, so its throughput is not capacity evidence and is not compared causally with the unobserved control.",
+    "raw_evidence": "jetson/benchmark/output/recorder-io-probe-20261012/recorder-io.json"
+  },
+  "all_observed_calls": {
+    "encoder_pipe_write": {
+      "count": 596,
+      "wall_total_ms": 4647.593,
+      "thread_cpu_total_ms": 369.458,
+      "off_cpu_total_ms": 4278.135,
+      "wall_p50_ms": 2.556,
+      "wall_p95_ms": 33.895,
+      "wall_max_ms": 297.621
+    },
+    "fsync": {
+      "count": 130,
+      "wall_total_ms": 908.795,
+      "thread_cpu_total_ms": 73.812,
+      "off_cpu_total_ms": 834.983,
+      "wall_p50_ms": 4.990,
+      "wall_p95_ms": 19.347,
+      "wall_max_ms": 30.078
+    }
+  },
+  "loaded_phase_detail": {
+    "busy": {
+      "recorded_pairs": 137,
+      "pipe_write_wall_total_ms": 2479.302,
+      "pipe_write_thread_cpu_total_ms": 171.209,
+      "pipe_write_off_cpu_total_ms": 2308.092,
+      "pipe_write_p95_ms": 36.656,
+      "fsync_wall_total_ms": 297.121,
+      "fsync_off_cpu_total_ms": 271.298,
+      "sequential_pair_write_overlap_upper_bound_ms": 515.433
+    },
+    "overload": {
+      "recorded_pairs": 118,
+      "pipe_write_wall_total_ms": 1617.350,
+      "pipe_write_thread_cpu_total_ms": 144.735,
+      "pipe_write_off_cpu_total_ms": 1472.615,
+      "pipe_write_p95_ms": 34.967,
+      "fsync_wall_total_ms": 250.860,
+      "fsync_off_cpu_total_ms": 225.765,
+      "sequential_pair_write_overlap_upper_bound_ms": 315.044
+    }
+  },
+  "interpretation": [
+    "The main measured recorder stall is backpressure while writing raw frames into the two software FFmpeg encoders, not metadata or MP4 fsync.",
+    "The writer submits camera A then camera B serially, but simply overlapping those producer writes cannot remove MPEG4 encoding work and could mainly increase buffering under the retained recorder CPU policy.",
+    "The computed pair-write overlap values are theoretical upper bounds from observed sequential call durations, not measured throughput gains.",
+    "A full unprofiled sequential control completed with zero recording drops. Two full parallel-feed candidate attempts were then stopped by unchanged OC3 protection as the hardware counter increased 167 to 168 and 168 to 169. Both candidate appliance clients exited cleanly, but neither candidate produced a completed workload. This does not establish that the extra feed threads caused OC3; it does mean the candidate has not earned acceptance and should not be retried without materially new evidence."
+  ],
+  "parallel_feed_trial": {
+    "control": {
+      "run": "jetson/benchmark/output/recorder-parallel-full-control-20261012",
+      "writer_bytes": 51239,
+      "writer_sha256": "4cbac4c80ae0e5dbdc9ad80782eb7e92bfea7fd49057b39c2da7e847ceea4ca1",
+      "services_restored": true,
+      "recording_dropped_pairs": 0,
+      "normal_processed_fps_per_camera": 30.15,
+      "busy_processed_fps_per_camera": 27.05,
+      "busy_recording_fps": 14.27,
+      "overload_processed_fps_per_camera": 18.89,
+      "overload_recording_fps": 12.23
+    },
+    "candidate_writer": {
+      "bytes": 51730,
+      "sha256": "50bc4732977e5f9aea83ccf1d019bbe58b541bb96b73e535c2c746aa2719f660",
+      "change": "Submit the two independent FFmpeg stdin writes through a two-worker ThreadPoolExecutor and wait for both before advancing the pair."
+    },
+    "candidate_attempts": [
+      {
+        "run": "jetson/benchmark/output/recorder-parallel-full-candidate-20261012",
+        "result": "ABORTED_BY_OC3_PROTECTION",
+        "oc3": "167 -> 168",
+        "client_exit_codes": [0, 0]
+      },
+      {
+        "run": "jetson/benchmark/output/recorder-parallel-full-candidate2-20261012",
+        "result": "ABORTED_BY_OC3_PROTECTION",
+        "oc3": "168 -> 169",
+        "client_exit_codes": [0, 0]
+      }
+    ],
+    "decision": "REJECT and restore the sequential writer. Two candidate attempts did not complete under the unchanged electrical protection policy, so there is no valid matched evidence that the extra concurrency improves completed work."
+  },
+  "decision": "KEEP the application-I/O attribution as an explicit --recorder-io-timing benchmark diagnostic. REJECT changing fsync policy as the primary optimization target. REJECT the parallel encoder-feed trial; production remains on the sequential paired writer. Do not add recorder producer workers or queues merely to move encoder backpressure.",
+  "verification": {
+    "benchmark_tests": "75 passed",
+    "services_restored": true,
+    "production_runtime_changed": false
+  }
+}

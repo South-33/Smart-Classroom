@@ -83,6 +83,11 @@ def main() -> int:
         action="store_true",
         help="Sample detector GPU intervals and host completion wait (diagnostic overhead)",
     )
+    run.add_argument(
+        "--recorder-io-timing",
+        action="store_true",
+        help="Time recorder encoder-pipe writes and fsync calls (diagnostic overhead)",
+    )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
     from pipeline.production.run import DEFAULT_REGISTRY_PATH
@@ -203,6 +208,7 @@ def main() -> int:
             definition,
             performance_overrides=performance_overrides,
             allow_oc3_fallback=args.allow_oc3_fallback,
+            recorder_io_timing=args.recorder_io_timing,
         )
         summary = report_run(root)
         show_summary(summary)

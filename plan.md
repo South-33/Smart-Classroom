@@ -48,18 +48,24 @@ exposure. Check saved source and tracing methods before comparing capacity.
    Call IDs now link benchmark spans to caller scheduling. Optional native
    detail adds proportional memory, syscall/block/network events and targeted
    CPU/switch-out stacks. Remaining work is physical-source/output lineage,
-   deeper symbol/unwind coverage and application I/O/backpressure attribution. Use native
+   deeper symbol/unwind coverage. Recorder application I/O now has an opt-in
+   pipe-write/fsync probe; use it only for concrete recorder questions. Use native
    data sources first; extend or repair a collector when required evidence is
    missing. Expensive detail stays optional, with its scope and cost explicit.
    Deep tracing is privileged and changes throughput; never correct its FPS or
    use it as capacity evidence. Benchmark UTC/perf-counter/monotonic anchors
    support later joins; similar field names do not establish a shared clock.
-2. Choose a concrete bottleneck from current evidence. The latest full diagnostic
-   found about 11.3 ms of face preparation per overload pair, versus 2.0 ms normal.
-   Inspect that work before adding concurrency. Other leads are detector/pose
-   native waits, Camera A MJPEG decode and event recording. Native TrackTrack has
-   removed the older Python tracker bottleneck.
-   Diagnose actual blocking before adding streams, workers or queues.
+2. Choose a concrete bottleneck from current evidence. Face-geometry profiling
+   confirmed dense repeated similarity solves; simple tuple/iteration cleanups
+   are only microsecond-scale and do not justify new code. The removed native
+   batch stays retired unless new matched evidence earns its ownership cost.
+   Camera A JPEG decode remains on the qualified exact-pixel software path.
+   Recorder diagnostics now show FFmpeg pipe backpressure rather than `fsync` as
+   the main event-mode stall. A two-thread paired-feed trial was rejected after
+   both full candidate attempts tripped unchanged OC3 protection while the
+   sequential control completed; there is no valid completed-work gain to earn
+   the added concurrency. Next inspect detector/pose graph completion and output-copy
+   waits for a removable synchronization boundary before adding new streams.
 3. Test a small reversible candidate on the Jetson. Prefer removing or reusing
    work. Keep a small gain only if it earns its code and maintenance cost.
    Reject changes that merely shift cost or weaken behavior.

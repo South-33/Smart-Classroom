@@ -30,6 +30,50 @@ from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetecto
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
 
 
+def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch, tmp_path):
+    from pipeline.production.recording import writer as recording_writer
+
+    calls = []
+
+    def fake_write(video_writer, frame):
+        calls.append(("write", video_writer.path, frame.nbytes))
+
+    def fake_fsync(fd):
+        calls.append(("fsync", fd))
+
+    monkeypatch.setattr(recording_writer.FragmentedVideoWriter, "write", fake_write)
+    monkeypatch.setattr(benchmark.os, "fsync", fake_fsync)
+    expected_write = recording_writer.FragmentedVideoWriter.write
+    expected_fsync = benchmark.os.fsync
+    video_writer = SimpleNamespace(path=tmp_path / "camera_a.mp4")
+    frame = np.zeros((2, 3, 3), dtype=np.uint8)
+
+    with benchmark.recorder_io_probe(tmp_path):
+        recording_writer.FragmentedVideoWriter.write(video_writer, frame)
+        benchmark.os.fsync(123)
+
+    assert calls == [
+        ("write", video_writer.path, frame.nbytes),
+        ("fsync", 123),
+    ]
+    assert recording_writer.FragmentedVideoWriter.write is expected_write
+    assert benchmark.os.fsync is expected_fsync
+    payload = json.loads((tmp_path / "recorder-io.json").read_text())
+    assert payload["schema_version"] == 1
+    assert "do not use this run as a capacity comparison" in payload["warning"]
+    assert payload["summary"]["encoder_pipe_write"]["count"] == 1
+    assert payload["summary"]["fsync"]["count"] == 1
+    assert [sample["operation"] for sample in payload["samples"]] == [
+        "encoder_pipe_write",
+        "fsync",
+    ]
+    assert payload["samples"][0]["bytes"] == frame.nbytes
+    assert payload["samples"][0]["path"] == str(video_writer.path)
+    assert payload["samples"][1]["path"] is None
+    assert all(sample["wall_ns"] >= 0 for sample in payload["samples"])
+    assert all(sample["thread_cpu_ns"] >= 0 for sample in payload["samples"])
+
+
 def test_clock_anchor_keeps_monotonic_and_utc_domains_explicit(monkeypatch):
     perf = iter((100, 140))
     monotonic = iter((200, 220))

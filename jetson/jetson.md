@@ -570,6 +570,23 @@ one detector-owned reusable pinned B2 buffer preserved the exact model input,
 reduced isolated completed input conversion from 2.12 to 1.45 ms, and repeated
 about a 2% overload FPS gain with 6-7% lower detector wall time. It adds no
 cross-thread ownership, queue or setting.
+
+Recorder application-I/O timing is also explicit and diagnostic-only. Use
+`--recorder-io-timing` only when encoder backpressure or durability I/O is the
+question; normal capacity runs do not wrap recorder writes or `fsync`. The
+[October 12 recorder attribution](receipts/recorder-io-attribution-20261012.json)
+found 596 observed FFmpeg pipe writes with 4.65 s wall time but only 0.37 s
+thread CPU. Busy / overload pipe writes spent about 2.31 / 1.47 s off-CPU in
+their 10-second phases. `fsync` was smaller at about 0.27 / 0.23 s off-CPU.
+This localizes event-recording stalls to software-encoder pipe backpressure; it
+does not prove that parallel producer writes increase completed encoding.
+Do not compare the observer run's FPS as capacity evidence.
+The follow-up paired-feed trial kept every frame and waited for both encoders,
+but both full candidate attempts stopped on the unchanged OC3 guard (167->168,
+then 168->169) while the sequential full control completed with zero recording
+drops. That correlation is not proof that the extra feed threads caused OC3,
+but the candidate has no valid completed-work gain and remains rejected. Keep
+the sequential paired writer unless materially new evidence justifies a retry.
 The [current two-worker OpenCV screen](receipts/opencv-current-workers-20261011.json)
 preserved pixels but did not improve busy/overload FPS. The original six-worker
 setting remains. Do not repeat this tuning without new evidence.
