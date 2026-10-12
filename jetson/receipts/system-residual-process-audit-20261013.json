@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Close the whole-appliance audit by measuring interval CPU outside SmartCampus service cgroups on the selected minimal display session after a fresh boot.",
+  "device": "Jetson Orin Nano Super",
+  "method": {
+    "tool": "jetson/benchmark/process_cpu_probe.py --seconds 15 --system-top 20",
+    "sample_seconds": 15.012,
+    "cpu_semantics": "100% equals one fully busy CPU core",
+    "state": "production services restored and health PASS before sampling"
+  },
+  "service_cpu_percent_one_core": {
+    "engine": 102.49,
+    "terminal": 16.61,
+    "recorder": 8.69,
+    "remote": 0.66,
+    "telemetry": 0.01
+  },
+  "largest_unowned_cpu_percent_one_core": [
+    {"owner": "Xorg", "cpu": 10.32},
+    {"owner": "kworker/u13:3-uvcvideo", "cpu": 1.87},
+    {"owner": "kworker/u13:4-uvcvideo", "cpu": 1.53},
+    {"owner": "kworker/u13:0-uvcvideo", "cpu": 1.20},
+    {"owner": "systemd --user", "cpu": 1.00},
+    {"owner": "kworker/u13:5-uvcvideo", "cpu": 1.00},
+    {"owner": "nvgpu_channel_p", "cpu": 0.60},
+    {"owner": "kworker/u13:1-uvcvideo", "cpu": 0.60},
+    {"owner": "tailscaled", "cpu": 0.47}
+  ],
+  "display_session": {
+    "gnome_shell_running": false,
+    "accountsservice_session": "smartcampus-terminal",
+    "accountsservice_xsession": "smartcampus-terminal"
+  },
+  "interpretation": [
+    "There is no hidden user-space daemon large enough to change the optimization ranking.",
+    "Xorg is the only material non-SmartCampus user-space CPU consumer and is already the qualified minimal display backend required by the selected Qt xcb terminal path.",
+    "The remaining low-single-digit kernel activity is primarily UVC camera transport plus normal NVIDIA GPU work, not removable desktop overhead.",
+    "Remote CPU is near idle when no viewers are demanding JPEG preview, confirming demand gating remains effective."
+  ],
+  "decision": "KEEP selected architecture. Do not add another display backend or disable required camera/network/kernel services for a small theoretical gain. The process probe now exposes unowned system CPU for future audits."
+}

@@ -82,6 +82,7 @@ def process_sample(pid: int) -> tuple[int, int, int, str] | None:
     try:
         raw = Path(f"/proc/{pid}/stat").read_text()
         right = raw.rfind(")")
+        comm = raw[raw.find("(") + 1 : right]
         fields = raw[right + 2 :].split()
         ticks = int(fields[11]) + int(fields[12])
         start_ticks = int(fields[19])
@@ -93,6 +94,10 @@ def process_sample(pid: int) -> tuple[int, int, int, str] | None:
             .decode(errors="replace")
             .strip()
         )
+        if not command:
+            # Kernel threads have an empty cmdline. Keep their comm visible so
+            # a system-wide CPU ranking is actionable instead of anonymous.
+            command = f"[{comm}]"
     except (OSError, ValueError, IndexError):
         return None
     return ticks, start_ticks, rss_bytes, command
