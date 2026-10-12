@@ -266,6 +266,7 @@ IOSchedulingClass=idle
 OOMScoreAdjust=900
 Environment=PYTHONUNBUFFERED=1
 Environment=MALLOC_ARENA_MAX=2
+UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
 
 [Install]
 WantedBy=default.target

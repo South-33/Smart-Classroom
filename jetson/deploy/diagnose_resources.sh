@@ -49,6 +49,7 @@ for unit in "${units[@]}"; do
 done
 
 echo '=== top resident processes ==='
+echo '(ps %CPU below is a lifetime average; interval CPU is reported with tegrastats below)'
 ps -eo pid,ppid,comm,%cpu,%mem,rss,vsz --sort=-rss | head -20
 echo '=== memory ==='
 free -h
@@ -65,7 +66,20 @@ for path in /sys/devices/platform/*gpu*/devfreq/*/cur_freq /sys/kernel/debug/bpm
 done
 
 echo '=== tegrastats sample ==='
+cpu_probe_output=$(mktemp /tmp/smartcampus-process-cpu.XXXXXX)
+cpu_probe_pid=""
+if [ -x .venv/bin/python ] && [ -f jetson/benchmark/process_cpu_probe.py ]; then
+  .venv/bin/python jetson/benchmark/process_cpu_probe.py --seconds 10 \
+    >"$cpu_probe_output" 2>&1 &
+  cpu_probe_pid=$!
+fi
 timeout 12 tegrastats --interval 1000 2>/dev/null || true
+if [ -n "$cpu_probe_pid" ]; then
+  wait "$cpu_probe_pid" || true
+  echo '=== interval process CPU/RSS ==='
+  cat "$cpu_probe_output"
+fi
+rm -f "$cpu_probe_output"
 
 echo '=== current IPC/status ==='
 if [ -x .venv/bin/python ]; then
