@@ -282,6 +282,32 @@ def test_pose_gpu_timing_uses_the_same_graph_probe(monkeypatch):
     }
 
 
+def test_face_crop_batch_trace_keeps_attempt_and_usable_counts():
+    events = []
+    trace = SimpleNamespace(
+        should_measure=lambda _name: True,
+        add=lambda *_: None,
+        put=events.append,
+    )
+    owner = SimpleNamespace(
+        geometry_for_tracks=lambda tracks, _shape: [
+            (object(), None) if index != 1 else (None, "rejected")
+            for index, _track in enumerate(tracks)
+        ]
+    )
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(frames=None, enrollment_tail=0),
+        phase=lambda: {"name": "overload"},
+    )
+    benchmark.wrap(trace, scene, owner, "geometry_for_tracks", "face_crop")
+
+    output = owner.geometry_for_tracks([1, 2, 3], (720, 1280, 3))
+
+    assert len(output) == 3
+    assert events[0]["count"] == 3
+    assert events[0]["usable_crop"] == 2
+
+
 def test_stage_interval_excludes_trace_bookkeeping(monkeypatch):
     clock = {"wall_ns": 0}
     events = []
@@ -1008,6 +1034,42 @@ def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
     assert face["usable_crop_attempts"] == 1
     assert face["pad_items"] == face["face_id_items"] == 1
     assert face["models_active"] is True
+
+
+def test_batched_face_crop_summary_counts_attempts_inside_each_interval(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    result["measurement_method"] = {
+        "stage_trace": "complete",
+        "fully_traced_stages": ["face_crop"],
+    }
+    (root / "result.json").write_text(json.dumps(result))
+    marker = {"wall_ns": 100, "thread_cpu_ns": 100}
+    events = [
+        {
+            "stage": "face_crop",
+            "phase": "normal",
+            "count": 3,
+            "start": marker,
+            "end": {"wall_ns": 200, "thread_cpu_ns": 150},
+            "usable_crop": 2,
+        },
+        {
+            "stage": "face_crop",
+            "phase": "normal",
+            "count": 2,
+            "start": marker,
+            "end": {"wall_ns": 220, "thread_cpu_ns": 160},
+            "usable_crop": 1,
+        },
+    ]
+    (root / "stages.jsonl").write_text(
+        "\n".join(json.dumps(event) for event in events)
+    )
+
+    face = summarize(root)[0]["phases"]["normal"]["face_work"]
+    assert face["total_crop_attempts"] == 5
+    assert face["usable_crop_attempts"] == 3
 
 
 def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes():

@@ -13,12 +13,64 @@ from pipeline.production.recognition.pose_face_crop import (
     _solve_three_point_landmarks,
     _ordered_pose_eye_nose,
     copy_pose_face_opportunity,
+    pose_face_geometries,
     pose_face_geometry,
     pose_face_detection,
 )
 from pipeline.production.config import FaceConfig
 from pipeline.production.types import PersonTrack
 from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections
+
+
+def test_native_pose_geometry_library_is_loaded_once(monkeypatch) -> None:
+    from pipeline.production.recognition import native_pose_geometry
+
+    library = object()
+    calls = []
+    monkeypatch.setattr(native_pose_geometry.sys, "platform", "linux")
+    monkeypatch.setattr(native_pose_geometry, "_LOADED_LIBRARY", None)
+    monkeypatch.setattr(native_pose_geometry, "_LOAD_ERROR", None)
+    monkeypatch.setattr(
+        native_pose_geometry,
+        "_load_library",
+        lambda: calls.append(1) or library,
+    )
+
+    assert native_pose_geometry._try_library() is library
+    assert native_pose_geometry._try_library() is library
+    assert calls == [1]
+
+
+def test_pose_face_geometry_batch_keeps_tiny_batches_on_scalar(monkeypatch) -> None:
+    import pipeline.production.recognition.pose_face_crop as face
+
+    tracks = [
+        PersonTrack(track_id, (0, 0, 10, 10), .9)
+        for track_id in (1, 2, 3)
+    ]
+    scalar_calls: list[int] = []
+
+    def scalar(track, _frame_shape, _face_config, _calibration):
+        scalar_calls.append(track.track_id)
+        return None, f"scalar-{track.track_id}"
+
+    monkeypatch.setattr(face, "pose_face_geometry", scalar)
+    monkeypatch.setattr(
+        face,
+        "_native_pose_face_geometries",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("tiny batches must not enter native geometry")
+        ),
+    )
+
+    results = face.pose_face_geometries(tracks, (720, 1280, 3), FaceConfig())
+
+    assert scalar_calls == [1, 2, 3]
+    assert results == [
+        (None, "scalar-1"),
+        (None, "scalar-2"),
+        (None, "scalar-3"),
+    ]
 
 
 def test_enrollment_restores_source_geometry_and_rejects_multiple_students() -> None:
@@ -110,6 +162,77 @@ def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None
         assert from_array is not None
         np.testing.assert_array_equal(actual[0], from_array[0])
         np.testing.assert_array_equal(actual[1], from_array[1])
+
+
+def test_pose_face_geometry_batch_preserves_scalar_order_and_values() -> None:
+    tracks = [
+        PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=_pose_points()),
+        PersonTrack(8, (190, 150, 450, 650), .9, pose_keypoints=_pose_points(.2)),
+    ]
+    profile = list(_pose_points())
+    profile[0] = (390.0, 220.0, 0.95)
+    tracks.append(
+        PersonTrack(9, (190, 150, 450, 650), .9, pose_keypoints=tuple(profile))
+    )
+    mirrored = list(_pose_points())
+    mirrored[1], mirrored[2] = mirrored[2], mirrored[1]
+    tracks.append(
+        PersonTrack(10, (190, 150, 450, 650), .9, pose_keypoints=tuple(mirrored))
+    )
+    calibration = PoseFaceCalibration(max_nose_offset_ratio=0.58)
+    expected = [
+        pose_face_geometry(track, (720, 1280, 3), FaceConfig(), calibration)
+        for track in tracks
+    ]
+    actual = pose_face_geometries(
+        tracks, (720, 1280, 3), FaceConfig(), calibration
+    )
+
+    assert [rejection for _geometry, rejection in actual] == [
+        rejection for _geometry, rejection in expected
+    ]
+    for (actual_geometry, _), (expected_geometry, _) in zip(
+        actual, expected, strict=True
+    ):
+        if expected_geometry is None:
+            assert actual_geometry is None
+            continue
+        assert actual_geometry is not None
+        assert actual_geometry.bbox == expected_geometry.bbox
+        assert actual_geometry.confidence == expected_geometry.confidence
+        assert actual_geometry.score == expected_geometry.score
+        np.testing.assert_array_equal(
+            actual_geometry.source_landmarks, expected_geometry.source_landmarks
+        )
+        np.testing.assert_array_equal(
+            actual_geometry.landmarks, expected_geometry.landmarks
+        )
+        np.testing.assert_array_equal(
+            actual_geometry.transform, expected_geometry.transform
+        )
+
+
+def test_native_pose_geometry_batch_rejects_custom_target() -> None:
+    import pipeline.production.recognition.pose_face_crop as face
+
+    tracks = [
+        PersonTrack(
+            track_id,
+            (190, 150, 450, 650),
+            .9,
+            pose_keypoints=_pose_points(),
+        )
+        for track_id in range(4)
+    ]
+    custom_target = tuple(
+        (x + 1.0, y) for x, y in face.DEFAULT_TARGET_EYE_NOSE
+    )
+
+    assert face._native_pose_face_geometries(
+        tracks,
+        (720, 1280, 3),
+        PoseFaceCalibration(target_eye_nose=custom_target),
+    ) is None
 
 
 def test_missing_face_confidence_exits_before_array_and_geometry(monkeypatch) -> None:

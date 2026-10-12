@@ -814,9 +814,19 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
         if event is not None and stage == "face_crop":
             # A face-acquisition call is only an attempt. Count usable source
             # geometry separately from PAD and face-ID model items that ran.
-            event["usable_crop"] = int(
-                isinstance(output, tuple) and output and output[0] is not None
-            )
+            if isinstance(output, list):
+                event["usable_crop"] = sum(
+                    int(
+                        isinstance(item, tuple)
+                        and bool(item)
+                        and item[0] is not None
+                    )
+                    for item in output
+                )
+            else:
+                event["usable_crop"] = int(
+                    isinstance(output, tuple) and output and output[0] is not None
+                )
         if event is not None and stage == "enrollment_capacity":
             scheduler = owner.scheduler
             elapsed = time.monotonic()-scheduler._last_dispatch_at if scheduler._last_dispatch_at is not None else 0
@@ -888,7 +898,11 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         # ``face_crop`` is the historical acquisition-attempt trace name. The
         # live pose path now separates geometry from pixel materialization, so
         # trace the geometry decision that owns eligibility and queue admission.
-        wrap(trace, scene, stream.recognition_face_embedder, "geometry_for_track", "face_crop")
+        face_geometry = stream.recognition_face_embedder
+        if callable(getattr(face_geometry, "geometry_for_tracks", None)):
+            wrap(trace, scene, face_geometry, "geometry_for_tracks", "face_crop")
+        else:
+            wrap(trace, scene, face_geometry, "geometry_for_track", "face_crop")
         # Synthetic lighting must not drive real shutter/gain changes. Keep
         # production metering and decisions; simulate only device readback.
         capture = stream.capture

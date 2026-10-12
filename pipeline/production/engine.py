@@ -801,9 +801,22 @@ class ProductionEngine:
             if recognition_policy.pose_calibration_path is not None
             else PoseFaceCalibration(**calibration_kwargs)
         )
+        native_pose_geometry_ready = False
+        if is_jetson():
+            # Build/load before camera processing starts so the first crowded
+            # frame never pays compiler or dynamic-loader latency. Failure is
+            # non-fatal: pose_face_geometries preserves the exact scalar path.
+            from pipeline.production.recognition.native_pose_geometry import (
+                warm_native_pose_geometry,
+            )
+
+            native_pose_geometry_ready = warm_native_pose_geometry()
         # Record policy once per run, separately from exact-frame evidence.
         # Face settings contain no credentials or enrollment data.
-        from pipeline.production.recognition.pose_face_crop import MIN_POSE_EYE_SPAN_PX
+        from pipeline.production.recognition.pose_face_crop import (
+            MIN_POSE_EYE_SPAN_PX,
+            NATIVE_POSE_GEOMETRY_MIN_TRACKS,
+        )
 
         self.recording_evidence = {
             "schema_version": 1,
@@ -821,7 +834,10 @@ class ProductionEngine:
                     "tracking/native_tracktrack.py",
                     "tracking/native_tracktrack.cpp",
                     "pose/topdown_pose.py", "pose/yolo_pose_frame.py",
-                    "recognition/pose_face_crop.py", "recognition/live.py",
+                    "recognition/pose_face_crop.py",
+                    "recognition/native_pose_geometry.py",
+                    "recognition/native_pose_geometry.cpp",
+                    "recognition/live.py",
                 )
                 if (Path(__file__).parent / relative).is_file()
             },
@@ -842,6 +858,12 @@ class ProductionEngine:
             "pose_face_geometry": {
                 **asdict(pose_calibration),
                 "min_eye_span_px": MIN_POSE_EYE_SPAN_PX,
+                "dense_backend": (
+                    "native_opencv_batch"
+                    if native_pose_geometry_ready
+                    else "scalar_opencv"
+                ),
+                "native_min_tracks": NATIVE_POSE_GEOMETRY_MIN_TRACKS,
             },
             "anti_spoof_policy": {
                 key: value for key, value in asdict(anti_spoof_policy).items()

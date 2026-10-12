@@ -55,17 +55,26 @@ exposure. Check saved source and tracing methods before comparing capacity.
    Deep tracing is privileged and changes throughput; never correct its FPS or
    use it as capacity evidence. Benchmark UTC/perf-counter/monotonic anchors
    support later joins; similar field names do not establish a shared clock.
-2. Choose a concrete bottleneck from current evidence. Face-geometry profiling
-   confirmed dense repeated similarity solves; simple tuple/iteration cleanups
-   are only microsecond-scale and do not justify new code. The removed native
-   batch stays retired unless new matched evidence earns its ownership cost.
+2. Choose a concrete bottleneck from current evidence. Dense pose-face geometry
+   batching is now retained: the October 12 matched short control/candidate and
+   full seven-phase qualification finally earned the native owner's complexity.
+   The fast path calls the same OpenCV geometry in one C++ batch only for 4+
+   eligible tracks with the default calibration; tiny, malformed, customized,
+   or unavailable-native cases stay on the exact scalar path. Jetson parity was
+   exact across the tested B1-B30 cases. Busy/overload short-screen throughput
+   improved about 27.01->28.73 / 18.61->22.09 FPS while overload `model_batch`
+   caller CPU fell about 18.63->11.93 ms. The full candidate completed all
+   176 enrollment requests with OC3 169->169 and services restored. See
+   [dense pose geometry acceptance](jetson/receipts/native-pose-geometry-dense-acceptance-20261012.json).
    Camera A JPEG decode remains on the qualified exact-pixel software path.
    Recorder diagnostics now show FFmpeg pipe backpressure rather than `fsync` as
    the main event-mode stall. A two-thread paired-feed trial was rejected after
    both full candidate attempts tripped unchanged OC3 protection while the
    sequential control completed; there is no valid completed-work gain to earn
-   the added concurrency. Next inspect detector/pose graph completion and output-copy
-   waits for a removable synchronization boundary before adding new streams.
+   the added concurrency. Detector/pose completion, pose profile specialization,
+   display-session simplification, Passage snapshot IPC and detector-input
+   staging have also been screened. Next rank the remaining deferred AdaFace/PAD
+   work and always-on service CPU before adding any new concurrency or buffers.
 3. Test a small reversible candidate on the Jetson. Prefer removing or reusing
    work. Keep a small gain only if it earns its code and maintenance cost.
    Reject changes that merely shift cost or weaken behavior.
@@ -87,6 +96,13 @@ pose source backbones have different learned weights, so feature sharing would
 change model semantics. A narrower B2 TensorRT pose plan was not faster than the
 selected B4 plan and was rejected; keep one pose engine that also serves
 enrollment.
+
+The retained dense native pose-face batch is deliberately not a general rewrite
+of face geometry. B1-B3 stay scalar because the native bridge does not earn its
+fixed cost there; non-default calibration and malformed inputs also fall back.
+Keep the Jetson parity probe when changing either implementation so exact boxes,
+confidence, scores, source landmarks, predicted landmarks and transforms remain
+the acceptance contract.
 
 ## Worker needs; simple provision
 

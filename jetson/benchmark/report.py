@@ -490,9 +490,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         )
         known_crop_results = bool(crop_events) and all("usable_crop" in row for row in crop_events)
         usable_crops = (
-            sum(bool(row["usable_crop"]) for row in crop_events)
+            sum(int(row["usable_crop"]) for row in crop_events)
             if known_crop_results else None
         )
+        crop_attempts = sum(int(row.get("count", 1)) for row in crop_events)
         pad_items = timing.get("pad", {}).get("items", 0)
         identity_items = timing.get("face_id", {}).get("items", 0)
         recognition_tracks: dict[tuple[str, int, int | None], dict] = {}
@@ -657,7 +658,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "recording_workload": recording_workload,
             "face_work": {
                 "usable_crop_attempts":None if crop_intervals_sampled else usable_crops,
-                "total_crop_attempts":None if crop_intervals_sampled else len(crop_events),
+                "total_crop_attempts":None if crop_intervals_sampled else crop_attempts,
                 "crop_interval_samples":len(crop_events) if crop_intervals_sampled else None,
                 "usable_crop_samples":usable_crops if crop_intervals_sampled else None,
                 "pad_items":pad_items,

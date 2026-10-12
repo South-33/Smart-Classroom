@@ -599,6 +599,20 @@ The [current two-worker OpenCV screen](receipts/opencv-current-workers-20261011.
 preserved pixels but did not improve busy/overload FPS. The original six-worker
 setting remains. Do not repeat this tuning without new evidence.
 
+Dense pose-face geometry now has one qualified native batching seam. The
+[October 12 acceptance](receipts/native-pose-geometry-dense-acceptance-20261012.json)
+keeps B1-B3 and every unsupported/custom calibration case on the original scalar
+OpenCV path, but B4+ eligible tracks use one hash-addressed C++/OpenCV batch.
+The Jetson parity probe matched scalar boxes, confidence, scores, source and
+predicted landmarks, transforms and rejection reasons exactly on the tested
+B1-B30 cases. In the fresh matched short screen, busy/overload completed rates
+moved 27.01->28.73 / 18.61->22.09 FPS and overload `model_batch` caller CPU
+moved 18.63->11.93 ms. The seven-phase candidate completed all 176 enrollment
+requests, held OC3 at 169, restored services, and reached 27.87 / 21.62 FPS in
+busy/overload. The full older reference is context, not the causal comparison.
+The native library is warmed before camera processing; build/load failure falls
+back to scalar geometry rather than changing recognition behavior.
+
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and
 enrollment calls retain totals. Synthetic box/landmark layouts now cache fixed

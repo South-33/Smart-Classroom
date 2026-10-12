@@ -1,0 +1,106 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "2b0764479182112dea67e957448bdf58703341d8",
+  "purpose": "Accept exact dense pose-face geometry batching only after current-workload evidence earned the native ownership cost.",
+  "behavior_contract": {
+    "model_changes": false,
+    "threshold_changes": false,
+    "frame_skipping": false,
+    "quality_changes": false,
+    "ordering_changes": false,
+    "native_scope": "4 or more eligible tracks using the default pose-face calibration",
+    "scalar_fallback": "B1-B3, customized calibration, malformed/unsupported input, non-Linux, missing compiler/OpenCV development files, or native build/load failure",
+    "startup": "Jetson warms the hash-addressed native library before camera processing; failure is non-fatal and selects scalar geometry."
+  },
+  "parity_probe": {
+    "tool": "jetson/benchmark/native_pose_geometry_probe.py",
+    "rounds_per_case": 240,
+    "exact_fields": [
+      "bbox",
+      "confidence",
+      "score",
+      "source_landmarks",
+      "landmarks",
+      "transform",
+      "rejection_reason"
+    ],
+    "cases": [
+      {"tracks": 1, "valid": 1, "exact": true, "scalar_mean_ms": 0.1335, "native_mean_ms": 0.1624},
+      {"tracks": 2, "valid": 2, "exact": true, "scalar_mean_ms": 0.2475, "native_median_ms": 0.1908, "native_outlier_ms": 93.1552},
+      {"tracks": 4, "valid": 3, "exact": true, "scalar_mean_ms": 0.3864, "native_mean_ms": 0.2555, "saving_percent": 33.87},
+      {"tracks": 6, "valid": 4, "exact": true, "scalar_mean_ms": 0.5398, "native_mean_ms": 0.2920, "saving_percent": 45.90},
+      {"tracks": 8, "valid": 5, "exact": true, "scalar_mean_ms": 0.6108, "native_mean_ms": 0.3215, "saving_percent": 47.37},
+      {"tracks": 12, "valid": 8, "exact": true, "scalar_mean_ms": 1.0156, "native_mean_ms": 0.4455, "saving_percent": 56.14},
+      {"tracks": 16, "valid": 11, "exact": true, "scalar_mean_ms": 1.3510, "native_mean_ms": 0.5437, "saving_percent": 59.75},
+      {"tracks": 20, "valid": 13, "exact": true, "scalar_mean_ms": 1.5979, "native_mean_ms": 0.6202, "saving_percent": 61.19},
+      {"tracks": 24, "valid": 16, "exact": true, "scalar_mean_ms": 1.9749, "native_mean_ms": 0.7380, "saving_percent": 62.63},
+      {"tracks": 30, "valid": 20, "exact": true, "scalar_mean_ms": 2.4567, "native_mean_ms": 0.8890, "saving_percent": 63.81},
+      {"tracks": 30, "valid": 30, "exact": true, "scalar_mean_ms": 3.6080, "native_mean_ms": 1.1568, "saving_percent": 67.94}
+    ],
+    "decision": "Use native batching only from B4 upward; tiny batches remain scalar."
+  },
+  "matched_short_comparison": {
+    "scenario_sha256": "6a52dfd871efdf3ce33928ff8ae937fe54aab4b52f0d07c11ace1fdc6eff8b32",
+    "control": "jetson/benchmark/output/native-geometry-control-20261012",
+    "candidate": "jetson/benchmark/output/native-geometry-candidate-20261012",
+    "services_restored": true,
+    "client_exit_codes": [0, 0],
+    "normal_fps_per_camera": {"control": 29.8670, "candidate": 29.7641},
+    "busy_fps_per_camera": {"control": 27.0116, "candidate": 28.7268, "candidate_delta_percent": 6.35},
+    "overload_fps_per_camera": {"control": 18.6120, "candidate": 22.0902, "candidate_delta_percent": 18.69},
+    "model_batch_thread_cpu_ms": {
+      "busy": {"control": 9.8276, "candidate": 7.7476, "candidate_delta_percent": -21.17},
+      "overload": {"control": 18.6315, "candidate": 11.9269, "candidate_delta_percent": -35.99}
+    },
+    "model_batch_wall_ms": {
+      "busy": {"control": 30.9582, "candidate": 27.4885},
+      "overload": {"control": 42.5196, "candidate": 35.1687}
+    },
+    "causal_use": "This fresh matched short control/candidate is the causal performance screen. Both use the same scenario and restore services; the runtime activation of batched geometry is the intended production change."
+  },
+  "full_qualification": {
+    "candidate": "jetson/benchmark/output/native-geometry-full-candidate-20261012",
+    "scenario": "jetson/benchmark/scenarios.json",
+    "warmup_seconds": 20,
+    "phase_seconds": 30,
+    "phase_names": ["quiet", "normal", "enrollment_only", "enrollment", "busy", "overload", "recovery"],
+    "completed_fps_per_camera": {
+      "quiet": 29.9679,
+      "normal": 29.8820,
+      "enrollment_only": 29.9020,
+      "enrollment": 29.8571,
+      "busy": 27.8721,
+      "overload": 21.6224,
+      "recovery": 29.5990
+    },
+    "recording_fps": {
+      "quiet": 2.0,
+      "normal": 2.0,
+      "enrollment_only": 1.9667,
+      "enrollment": 2.0,
+      "busy": 14.0667,
+      "overload": 12.4333,
+      "recovery": 7.0333
+    },
+    "enrollment_requested": 176,
+    "enrollment_completed": 176,
+    "oc3_all_phases": "169 -> 169",
+    "client_exit_codes": [0, 0],
+    "errors": [],
+    "services_restored": true,
+    "coverage_complete": false,
+    "coverage_note": "Physical child-frame misses and scheduler replacements remain explicit in loaded phases; the harness did not hide or correct them."
+  },
+  "context_only_full_reference": {
+    "run": "jetson/benchmark/output/appliance-current-full-20261012",
+    "warning": "This older full run is an integrated context/reference, not the causal comparison.",
+    "busy_fps_per_camera": {"reference": 26.5305, "candidate": 27.8721},
+    "overload_fps_per_camera": {"reference": 18.2216, "candidate": 21.6224},
+    "model_batch_thread_cpu_ms": {
+      "busy": {"reference": 10.0638, "candidate": 7.9944},
+      "overload": {"reference": 19.0583, "candidate": 12.3717}
+    }
+  },
+  "tests": "260 passed, 1 skipped across recognition, edge runtime, and benchmark tests on the final candidate shape.",
+  "decision": "ACCEPT. Batch exact default-calibration pose-face geometry through the native C++/OpenCV owner for 4+ eligible tracks, retain the scalar path everywhere else, and keep benchmark face-attempt accounting batch-aware."
+}
