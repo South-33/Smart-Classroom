@@ -299,7 +299,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                      -(event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"]))/1e6
                     for event in stage_events
                 )}
-            if stage == "detector":
+            if stage in {"detector", "pose"}:
                 gpu_events = [event for event in stage_events if "gpu_execution_ms" in event]
                 timing[stage].update({
                     # Keep the wall/CPU side of the GPU diagnostic on the exact
@@ -353,21 +353,21 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                         )
                         for event in stage_events
                     ),
-                    "detector_voluntary_switches": stats(
+                    f"{stage}_voluntary_switches": stats(
                         event["end"].get("voluntary_context_switches", 0)
                         - event["start"].get("voluntary_context_switches", 0)
                         for event in stage_events
                         if "voluntary_context_switches" in event["start"]
                         and "voluntary_context_switches" in event["end"]
                     ),
-                    "detector_involuntary_switches": stats(
+                    f"{stage}_involuntary_switches": stats(
                         event["end"].get("involuntary_context_switches", 0)
                         - event["start"].get("involuntary_context_switches", 0)
                         for event in stage_events
                         if "involuntary_context_switches" in event["start"]
                         and "involuntary_context_switches" in event["end"]
                     ),
-                    "detector_off_cpu_ms": stats(
+                    f"{stage}_off_cpu_ms": stats(
                         (
                             (event["end"]["wall_ns"] - event["start"]["wall_ns"])
                             - (
@@ -377,7 +377,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                         ) / 1_000_000.0
                         for event in gpu_events
                     ),
-                    "detector_runqueue_wait_ms": stats(
+                    f"{stage}_runqueue_wait_ms": stats(
                         (
                             event["end"]["sched_runqueue_wait_ns"]
                             - event["start"]["sched_runqueue_wait_ns"]
@@ -387,26 +387,33 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                         and "sched_runqueue_wait_ns" in event["end"]
                     ),
                 })
-                for component in (
-                    "preprocess", "inference", "postprocess", "output_copy", "rows_decode"
-                ):
-                    timing[stage][f"detector_{component}_ms"] = stats(
-                        (event.get("detector_breakdown_ms") or {}).get(component)
-                        for event in stage_events
-                    )
-                    for metric in (
-                        "thread_cpu_ms",
-                        "off_cpu_ms",
-                        "runqueue_wait_ms",
-                        "voluntary_context_switches",
-                        "involuntary_context_switches",
+                if stage == "detector":
+                    for component in (
+                        "preprocess", "inference", "postprocess", "output_copy", "rows_decode"
                     ):
-                        timing[stage][f"detector_{component}_{metric}"] = stats(
-                            (
-                                (event.get("detector_host_intervals") or {})
-                                .get(component, {})
-                                .get(metric)
+                        timing[stage][f"detector_{component}_ms"] = stats(
+                            (event.get("detector_breakdown_ms") or {}).get(component)
+                            for event in stage_events
+                        )
+                        for metric in (
+                            "thread_cpu_ms",
+                            "off_cpu_ms",
+                            "runqueue_wait_ms",
+                            "voluntary_context_switches",
+                            "involuntary_context_switches",
+                        ):
+                            timing[stage][f"detector_{component}_{metric}"] = stats(
+                                (
+                                    (event.get("detector_host_intervals") or {})
+                                    .get(component, {})
+                                    .get(metric)
+                                )
+                                for event in stage_events
                             )
+                elif stage == "pose":
+                    for component in ("preprocess", "inference", "postprocess"):
+                        timing[stage][f"pose_{component}_ms"] = stats(
+                            (event.get("pose_breakdown_ms") or {}).get(component)
                             for event in stage_events
                         )
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
@@ -844,21 +851,29 @@ def report_run(root: Path) -> dict:
                 f'<td>{html.escape(process["parent_process"] or "unknown")}</td>'
                 f'<td>{mean(cpu)}</td><td>{cpu["samples"]}</td></tr>'
             )
-        detector = phase["stages"].get("detector", {})
-        waits = []
-        for label, key in (
-            ("Sampled detector call", "gpu_sample_wall_ms"),
-            ("Calling-thread CPU", "gpu_sample_thread_cpu_ms"),
-            ("Off CPU", "detector_off_cpu_ms"),
-            ("Runnable delay", "detector_runqueue_wait_ms"),
-            ("CUDA input interval", "gpu_input_wait_ms"),
-            ("CUDA execution interval", "gpu_execution_ms"),
-            ("Completion wait", "gpu_completion_wait_wall_ms"),
-        ):
-            values = detector.get(key, {})
-            if values.get("samples", 0):
-                waits.append(f'<tr><td>{label}</td><td>{mean(values)}</td>'
-                             f'<td>{values["samples"]}</td></tr>')
+        wait_tables = []
+        for stage, title in (("detector", "Detector"), ("pose", "Pose")):
+            stage_timing = phase["stages"].get(stage, {})
+            waits = []
+            for label, key in (
+                (f"Sampled {stage} call", "gpu_sample_wall_ms"),
+                ("Calling-thread CPU", "gpu_sample_thread_cpu_ms"),
+                ("Off CPU", f"{stage}_off_cpu_ms"),
+                ("Runnable delay", f"{stage}_runqueue_wait_ms"),
+                ("CUDA input interval", "gpu_input_wait_ms"),
+                ("CUDA execution interval", "gpu_execution_ms"),
+                ("Completion wait", "gpu_completion_wait_wall_ms"),
+            ):
+                values = stage_timing.get(key, {})
+                if values.get("samples", 0):
+                    waits.append(f'<tr><td>{label}</td><td>{mean(values)}</td>'
+                                 f'<td>{values["samples"]}</td></tr>')
+            if waits:
+                wait_tables.append(
+                    f'<h3>{title} wait diagnostic</h3><table><thead><tr><th>Interval</th>'
+                    '<th>Mean ms</th><th>Samples</th></tr></thead><tbody>'
+                    + ''.join(waits) + '</tbody></table>'
+                )
         cost_tables.append(
             f'<details><summary>{html.escape(name)}: measured costs</summary>'
             '<h3>Stage calls</h3><table><thead><tr><th>Stage</th>'
@@ -875,9 +890,7 @@ def report_run(root: Path) -> dict:
                                             ("Preview received", "preview_received_frame_keys"),
                                             ("Recorded", "recorded_frame_keys")))
             + '</p><p>' + html.escape(phase["frame_links"]["limits"]) + '</p>'
-            + ('<h3>Detector wait diagnostic</h3><table><thead><tr><th>Interval</th>'
-               '<th>Mean ms</th><th>Samples</th></tr></thead><tbody>'
-               + ''.join(waits) + '</tbody></table>' if waits else '')
+            + ''.join(wait_tables)
             + '</details>'
         )
     body = r"""<!doctype html><meta charset="utf-8"><title>Compute benchmark</title>

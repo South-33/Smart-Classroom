@@ -1,0 +1,107 @@
+{
+  "date": "2026-10-12",
+  "base_commit": "6021663e933fceb019b0f3069b25665d1a0709a3",
+  "purpose": "Attribute top-down pose latency on the Jetson before adding CPU workers, stream concurrency, alternate TensorRT profiles, or shared-backbone complexity.",
+  "diagnostic_run": "jetson/benchmark/output/pose-gpu-timing-20261012",
+  "method": {
+    "scenario": "/tmp/smartcampus-recorder-io-short.json",
+    "warmup_seconds": 10,
+    "phase_seconds": 10,
+    "phases": ["normal", "busy", "overload"],
+    "observer": "--gpu-timing samples one in eight detector and pose calls with the existing YoloCudaGraphs CUDA-event and completion-wait diagnostic. Pose reuses its existing preprocess/inference/postprocess return timings; normal capacity runs add no pose CUDA events.",
+    "scope": "Diagnostic only. CUDA events and detailed stage markers add observer work, so processed FPS from this run is not capacity evidence and is not corrected or compared causally with unprofiled runs."
+  },
+  "pose_sample_means_ms": {
+    "normal": {
+      "sampled_call_wall": 9.913,
+      "caller_thread_cpu": 1.525,
+      "stage_off_cpu": 7.643,
+      "gpu_input_wait": 0.090,
+      "gpu_execution": 6.499,
+      "gpu_completion_wait_wall": 6.729,
+      "runqueue_wait": 0.090,
+      "reported_inference": 7.745,
+      "reported_postprocess": 0.947,
+      "gpu_samples": 37
+    },
+    "busy": {
+      "sampled_call_wall": 10.504,
+      "caller_thread_cpu": 1.682,
+      "stage_off_cpu": 7.848,
+      "gpu_input_wait": 0.252,
+      "gpu_execution": 6.115,
+      "gpu_completion_wait_wall": 6.160,
+      "runqueue_wait": 0.205,
+      "reported_inference": 7.764,
+      "reported_postprocess": 1.098,
+      "gpu_samples": 35
+    },
+    "overload": {
+      "sampled_call_wall": 11.428,
+      "caller_thread_cpu": 1.722,
+      "stage_off_cpu": 8.164,
+      "gpu_input_wait": 0.551,
+      "gpu_execution": 6.486,
+      "gpu_completion_wait_wall": 6.431,
+      "runqueue_wait": 0.063,
+      "reported_inference": 8.265,
+      "reported_postprocess": 1.043,
+      "gpu_samples": 24
+    }
+  },
+  "detector_context_overload_sample_means_ms": {
+    "sampled_call_wall": 21.026,
+    "caller_thread_cpu": 2.852,
+    "gpu_input_wait": 0.525,
+    "gpu_execution": 5.614,
+    "gpu_completion_wait_wall": 6.117,
+    "runqueue_wait": 0.862
+  },
+  "pose_batch_distribution": {
+    "source": "pose-gpu-timing-20261012/stages.jsonl",
+    "calls": 1102,
+    "batch_2_calls": 1086,
+    "batch_1_calls": 16,
+    "batch_3_or_4_calls": 0,
+    "note": "This short synthetic screen shows the hot camera path overwhelmingly uses B2. It does not prove enrollment can never require B3/B4."
+  },
+  "shared_backbone_trial": {
+    "method": "Loaded the selected yolo26n.pt and yolo26n-pose.pt sources with Ultralytics and compared corresponding same-shape state_dict tensors exactly.",
+    "comparable_tensors": 606,
+    "exact_tensors": 114,
+    "first_learned_mismatch": "model.0.bn.bias",
+    "decision": "REJECT shared-backbone execution. The two networks have similar layouts but different learned weights beginning in the first block, so reusing one model's features would change outputs."
+  },
+  "batch2_engine_trial": {
+    "candidate": "/tmp/yolo26n-pose-b2.engine",
+    "candidate_policy": "Same selected yolo26n-pose.pt, TensorRT 10.3, FP16, 640 export geometry and end-to-end output policy; only dynamic maximum batch changed from 4 to 2.",
+    "build_oc3": "169 -> 169",
+    "microbenchmark": {
+      "profile": "matched balanced Jetson performance lease; engine service stopped; 32 measured CUDA-graph forwards after warmup per B1/B2; deterministic normalized CUDA tensors",
+      "oc3": "169 -> 169",
+      "selected_b4": {
+        "batch_1_gpu_mean_ms": 4.7024,
+        "batch_2_gpu_mean_ms": 7.4993
+      },
+      "candidate_b2": {
+        "batch_1_gpu_mean_ms": 4.8134,
+        "batch_2_gpu_mean_ms": 7.5218
+      },
+      "candidate_delta": {
+        "batch_1_gpu_percent": 2.36,
+        "batch_2_gpu_percent": 0.30,
+        "batch_2_wall_ms": -0.0099
+      },
+      "semantic_note": "The deterministic random-input decode produced zero detections for both engines, while raw end-to-end tensors were not bit-identical. Since the candidate had no performance win, no further real-video semantic qualification was warranted."
+    },
+    "decision": "REJECT a separate live B2 pose engine. It does not reduce B2 GPU execution and would add engine memory, build/deployment ownership and enrollment-routing complexity."
+  },
+  "conclusion": "Pose is dominated by required GPU model execution and completion, not caller-thread CPU work or Linux runnable delay. Existing scheduling already overlaps pose GPU work with CPU tracking after detector results arrive. The detector-to-pose selection boundary is small enough that moving presence selection onto the GPU is not justified by current evidence.",
+  "decision": "KEEP pose GPU timing as part of the explicit --gpu-timing diagnostic. Do not add pose CPU workers, priority changes, a shared detector/pose backbone, or a separate B2 pose engine from this evidence. Preserve the selected B4 pose engine and existing detector-to-pose ordering.",
+  "verification": {
+    "benchmark_tests": "53 passed before receipt/docs",
+    "diagnostic_services_restored": true,
+    "post_probe_health": "PASS",
+    "production_runtime_changed": false
+  }
+}

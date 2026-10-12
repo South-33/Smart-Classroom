@@ -501,13 +501,17 @@ class Trace:
         return call % TRACE_SAMPLE_EVERY == 0
 
     def measurement_method(self) -> dict[str, object]:
+        gpu_timing_requested = os.environ.get("SMARTCAMPUS_BENCHMARK_GPU_TIMING") == "1"
         return {
             "stage_trace": "sampled",
             "stage_interval_scope": "wrapped_production_call",
             "sample_every_calls": TRACE_SAMPLE_EVERY,
             "fully_traced_stages": sorted(FULL_TRACE_STAGES),
             "counts": "complete even when stage intervals are sampled",
-            "detector_gpu_events_requested": os.environ.get("SMARTCAMPUS_BENCHMARK_GPU_TIMING") == "1",
+            # Keep the historical detector key so old comparison tooling and
+            # saved runs stay readable. New runs state the complete scope too.
+            "detector_gpu_events_requested": gpu_timing_requested,
+            "gpu_timing_stages": ["detector", "pose"] if gpu_timing_requested else [],
         }
 
     def snapshot(self) -> dict:
@@ -655,13 +659,14 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
     def call(*args, **kwargs):
         work_context = {} if context is None else context()
         measured = trace.should_measure(stage)
-        graphs = getattr(owner, "_cuda_graphs", None) if stage == "detector" else None
+        gpu_graph_stage = stage in {"detector", "pose"}
+        graphs = getattr(owner, "_cuda_graphs", None) if gpu_graph_stage else None
         previous_gpu_measure = getattr(graphs, "measure_gpu_execution", False)
         gpu_sampled = bool(
             graphs is not None
             and measured
             and os.environ.get("SMARTCAMPUS_BENCHMARK_GPU_TIMING") == "1"
-            and trace.should_measure("detector_gpu_execution")
+            and trace.should_measure(f"{stage}_gpu_execution")
         )
         if graphs is not None:
             graphs.last_gpu_execution_ms = None
@@ -731,7 +736,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             "intervals_sampled": stage not in FULL_TRACE_STAGES,
             **work_context,
         }
-        if event is not None and stage == "detector" and gpu_sampled:
+        if event is not None and gpu_graph_stage and gpu_sampled:
             gpu_ms = getattr(graphs, "last_gpu_execution_ms", None)
             if isinstance(gpu_ms, (int, float)) and gpu_ms >= 0:
                 event["gpu_execution_ms"] = float(gpu_ms)
@@ -741,6 +746,18 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             completion_wait = getattr(graphs, "last_gpu_completion_wait", None)
             if isinstance(completion_wait, dict):
                 event["gpu_completion_wait"] = dict(completion_wait)
+            if (
+                stage == "pose"
+                and isinstance(output, tuple)
+                and len(output) >= 4
+                and all(isinstance(value, (int, float)) for value in output[1:4])
+            ):
+                event["pose_breakdown_ms"] = {
+                    "preprocess": float(output[1]),
+                    "inference": float(output[2]),
+                    "postprocess": float(output[3]),
+                }
+        if event is not None and stage == "detector" and gpu_sampled:
             breakdown = getattr(owner, "last_predict_breakdown_ms", None)
             if isinstance(breakdown, dict):
                 event["detector_breakdown_ms"] = {

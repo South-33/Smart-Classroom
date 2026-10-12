@@ -81,7 +81,7 @@ def main() -> int:
     run.add_argument(
         "--gpu-timing",
         action="store_true",
-        help="Sample detector GPU intervals and host completion wait (diagnostic overhead)",
+        help="Sample detector/pose GPU intervals and host completion waits (diagnostic overhead)",
     )
     run.add_argument(
         "--recorder-io-timing",

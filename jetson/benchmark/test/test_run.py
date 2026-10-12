@@ -229,6 +229,59 @@ def test_detector_gpu_timing_is_disabled_by_default(monkeypatch):
     assert "voluntary_context_switches" not in events[0]["start"]
 
 
+def test_pose_gpu_timing_uses_the_same_graph_probe(monkeypatch):
+    monkeypatch.setenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", "1")
+    events = []
+    samples = []
+    trace = SimpleNamespace(
+        should_measure=lambda name: samples.append(name) or True,
+        add=lambda *_: None,
+        put=events.append,
+    )
+    graphs = SimpleNamespace(measure_gpu_execution=False, last_gpu_execution_ms=None)
+
+    def infer_frames(frames, *, model_input=None):
+        del model_input
+        assert frames == [1, 2]
+        assert graphs.measure_gpu_execution
+        graphs.last_gpu_execution_ms = 4.25
+        graphs.last_gpu_input_wait_ms = 0.5
+        graphs.last_gpu_completion_wait = {
+            "wall_ms": 4.75,
+            "thread_cpu_ms": 0.2,
+            "off_cpu_ms": 4.55,
+        }
+        return [], 0.1, 4.5, 0.2
+
+    owner = SimpleNamespace(
+        _cuda_graphs=graphs,
+        input_size=(640, 384),
+        infer_frames=infer_frames,
+    )
+    scene = SimpleNamespace(
+        model_inputs=SimpleNamespace(
+            frames=None,
+            enrollment_tail=0,
+            pending_enrollment_tail=0,
+        ),
+        phase=lambda: {"name": "busy"},
+    )
+
+    benchmark.wrap(trace, scene, owner, "infer_frames", "pose")
+    assert owner.infer_frames([1, 2]) == ([], 0.1, 4.5, 0.2)
+    assert not graphs.measure_gpu_execution
+    assert scene.model_inputs.frames is None
+    assert samples == ["pose", "pose_gpu_execution"]
+    assert events[0]["gpu_execution_ms"] == 4.25
+    assert events[0]["gpu_input_wait_ms"] == 0.5
+    assert events[0]["gpu_completion_wait"]["wall_ms"] == 4.75
+    assert events[0]["pose_breakdown_ms"] == {
+        "preprocess": 0.1,
+        "inference": 4.5,
+        "postprocess": 0.2,
+    }
+
+
 def test_stage_interval_excludes_trace_bookkeeping(monkeypatch):
     clock = {"wall_ns": 0}
     events = []
@@ -518,9 +571,12 @@ def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path
             "fully_traced_stages": ["detector", "face_id", "model_batch", "pad", "pose"],
             "counts": "complete even when stage intervals are sampled",
             "detector_gpu_events_requested": False,
+            "gpu_timing_stages": [],
         }
         monkeypatch.setenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", "1")
-        assert trace.measurement_method()["detector_gpu_events_requested"] is True
+        method = trace.measurement_method()
+        assert method["detector_gpu_events_requested"] is True
+        assert method["gpu_timing_stages"] == ["detector", "pose"]
     finally:
         trace.close()
 
@@ -840,6 +896,57 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     assert not summary["loaded_30fps_met"]
     assert not summary["compute_target_met"]
     assert not compare_runs(first,second)["comparable"]
+
+
+def test_pose_gpu_wait_survives_summary_and_report(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    scenario = json.loads((root / "scenario.json").read_text())
+    scenario["phases"][0].update(people=4, viewers=1)
+    scenario.update(warmup_seconds=0, phase_seconds=1)
+    (root / "scenario.json").write_text(json.dumps(scenario))
+    event = {
+        "stage": "pose",
+        "phase": "normal",
+        "count": 2,
+        "start": {
+            "wall_ns": 1_000_000,
+            "thread_cpu_ns": 100_000,
+            "process_cpu_ns": 100_000,
+            "sched_runqueue_wait_ns": 20_000,
+            "voluntary_context_switches": 3,
+            "involuntary_context_switches": 1,
+        },
+        "end": {
+            "wall_ns": 11_000_000,
+            "thread_cpu_ns": 1_100_000,
+            "process_cpu_ns": 2_100_000,
+            "sched_runqueue_wait_ns": 120_000,
+            "voluntary_context_switches": 4,
+            "involuntary_context_switches": 1,
+        },
+        "gpu_execution_ms": 4.25,
+        "gpu_input_wait_ms": 0.5,
+        "gpu_completion_wait": {
+            "wall_ms": 4.75,
+            "thread_cpu_ms": 0.2,
+            "off_cpu_ms": 4.55,
+        },
+        "pose_breakdown_ms": {
+            "preprocess": 0.1,
+            "inference": 4.5,
+            "postprocess": 0.2,
+        },
+    }
+    (root / "stages.jsonl").write_text(json.dumps(event))
+
+    summary = report_run(root)
+    pose = summary["phases"]["normal"]["stages"]["pose"]
+    assert pose["gpu_sample_wall_ms"]["mean"] == 10.0
+    assert pose["pose_off_cpu_ms"]["mean"] == 9.0
+    assert pose["pose_runqueue_wait_ms"]["mean"] == 0.1
+    assert pose["gpu_completion_wait_off_cpu_ms"]["mean"] == 4.55
+    assert pose["pose_inference_ms"]["mean"] == 4.5
+    assert "Pose wait diagnostic" in (root / "report.html").read_text(encoding="utf-8")
 
 
 def test_dispatched_fps_does_not_hide_disabled_camera_inference(tmp_path):

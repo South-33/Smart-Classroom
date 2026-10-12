@@ -79,6 +79,15 @@ It does not fully distinguish driver/library blocking from host locks or GIL
 reacquisition. Do not claim a narrower cause without evidence. A two-worker
 OpenCV trial failed to improve loaded rates and was removed.
 
+The [pose GPU diagnostic](jetson/receipts/pose-gpu-attribution-20261012.json)
+extends the same explicit `--gpu-timing` observer to pose. Loaded pose calls are
+mostly required GPU execution/completion rather than CPU scheduling delay. Do
+not add pose CPU workers or priority changes from that evidence. Detector and
+pose source backbones have different learned weights, so feature sharing would
+change model semantics. A narrower B2 TensorRT pose plan was not faster than the
+selected B4 plan and was rejected; keep one pose engine that also serves
+enrollment.
+
 ## Worker needs; simple provision
 
 For diagnosis, the worker needs evidence that explains cost, waiting and lost

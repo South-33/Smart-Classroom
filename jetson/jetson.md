@@ -546,10 +546,12 @@ sampler cost from FPS.
 
 GPU timing requests are saved in the measurement method, so comparison reports
 distinguish extra CUDA events from normal capacity tracing. `--gpu-timing` is a
-diagnostic: sampled detector calls now also report stream-completion wait,
-caller-thread CPU/off-CPU time, Linux run-queue delay/context switches and the
-existing preprocess/inference/postprocess boundaries. Standard capacity runs do
-not collect this scheduler detail. The [host-wait follow-up](receipts/detector-host-wait-detail-20261012.json)
+diagnostic: sampled detector and pose calls report CUDA input wait, execution and
+stream-completion wait. Detector samples also retain caller-thread CPU/off-CPU
+time, Linux run-queue delay/context switches and the detailed
+preprocess/inference/postprocess boundaries. Pose samples reuse the runner's
+existing preprocess/inference/postprocess timings. Standard capacity runs do not
+collect these CUDA events. The [host-wait follow-up](receipts/detector-host-wait-detail-20261012.json)
 found overload sampled calls mostly off-CPU, but only about 1 ms was runnable
 run-queue delay. The boundary-corrected follow-up measured about 17.9 ms
 off-CPU against 1.7 ms runnable delay on the same GPU-timed calls. The required
@@ -564,7 +566,13 @@ lock or GIL reacquisition. Do not label the remainder GPU idle or pure CPU work.
 The scheduler-detail marker measured about 43 microseconds versus 1.7
 microseconds for the normal marker: roughly 0.37 ms extra on a sampled detector
 call before the already-existing CUDA-event cost. Never subtract this cost from
-FPS. A later [pinned-upload check](receipts/detector-pinned-upload-20261012.json)
+FPS. The [pose GPU follow-up](receipts/pose-gpu-attribution-20261012.json)
+found overload pose samples dominated by about 6.49 ms of CUDA execution and
+6.43 ms of stream-completion wait, with only about 1.72 ms caller CPU and 0.06 ms
+runnable delay. A narrower B2 pose engine did not reduce B2 GPU execution, and
+detector/pose source weights differ from the first block, so neither a second
+live pose engine nor shared-backbone reuse is justified by current evidence.
+A later [pinned-upload check](receipts/detector-pinned-upload-20261012.json)
 provided direct device evidence for a smaller design than the rejected pool:
 one detector-owned reusable pinned B2 buffer preserved the exact model input,
 reduced isolated completed input conversion from 2.12 to 1.45 ms, and repeated
