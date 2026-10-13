@@ -187,6 +187,93 @@ function Invoke-JetsonSshScript {
     )
 
     Assert-JetsonClientTools -KeyPath $KeyPath
+    # A killed local SSH client does not reliably reap the remote `bash -s`
+    # process on this Jetson. Long TensorRT/model probes can otherwise become
+    # PID-1 orphans and keep consuming device memory after the caller has
+    # failed. Run the payload in its own session/process group and keep a tiny
+    # remote watchdog tied to the original sshd session parent. Normal payload
+    # exit preserves the historical status/output contract; an SSH disconnect
+    # terminates only this streamed command's process group. Processes launched
+    # by systemd are owned by systemd and are intentionally outside that group.
+    $payloadBase64 = [Convert]::ToBase64String(
+        [System.Text.UTF8Encoding]::new($false).GetBytes($ScriptText)
+    )
+    $supervisedScript = @'
+set -euo pipefail
+command -v setsid >/dev/null 2>&1 || {
+    echo "SmartCampus remote command supervision requires setsid" >&2
+    exit 97
+}
+
+payload_file="$(mktemp /tmp/smartcampus-ssh-payload.XXXXXX)"
+payload_pid=""
+watchdog_pid=""
+ssh_parent_pid="$PPID"
+ssh_parent_start="$(awk '{print $22}' "/proc/$ssh_parent_pid/stat" 2>/dev/null || true)"
+
+terminate_payload() {
+    if [[ -z "${payload_pid:-}" ]] || ! kill -0 "$payload_pid" 2>/dev/null; then
+        return 0
+    fi
+    kill -TERM -- "-$payload_pid" 2>/dev/null || kill -TERM "$payload_pid" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        if ! kill -0 "$payload_pid" 2>/dev/null; then
+            return 0
+        fi
+        sleep 0.2
+    done
+    kill -KILL -- "-$payload_pid" 2>/dev/null || kill -KILL "$payload_pid" 2>/dev/null || true
+}
+
+cleanup_supervisor() {
+    status=$?
+    trap - EXIT HUP INT TERM
+    if [[ -n "${watchdog_pid:-}" ]]; then
+        kill "$watchdog_pid" 2>/dev/null || true
+        wait "$watchdog_pid" 2>/dev/null || true
+    fi
+    terminate_payload
+    rm -f "$payload_file"
+    exit "$status"
+}
+trap cleanup_supervisor EXIT HUP INT TERM
+
+printf '%s' '__SMARTCAMPUS_PAYLOAD_BASE64__' | base64 -d > "$payload_file"
+setsid bash "$payload_file" &
+payload_pid=$!
+
+(
+    trap '' HUP INT TERM
+    while true; do
+        current_start="$(awk '{print $22}' "/proc/$ssh_parent_pid/stat" 2>/dev/null || true)"
+        if [[ -z "$ssh_parent_start" || "$current_start" != "$ssh_parent_start" ]]; then
+            terminate_payload
+            exit 0
+        fi
+        if ! kill -0 "$payload_pid" 2>/dev/null; then
+            exit 0
+        fi
+        sleep 0.5
+    done
+) &
+watchdog_pid=$!
+
+set +e
+wait "$payload_pid"
+status=$?
+set -e
+payload_pid=""
+kill "$watchdog_pid" 2>/dev/null || true
+wait "$watchdog_pid" 2>/dev/null || true
+watchdog_pid=""
+rm -f "$payload_file"
+trap - EXIT HUP INT TERM
+exit "$status"
+'@
+    $supervisedScript = $supervisedScript.Replace(
+        "__SMARTCAMPUS_PAYLOAD_BASE64__",
+        $payloadBase64
+    )
     $arguments = @(
         "-T",
         "-i", $KeyPath,
@@ -212,7 +299,7 @@ function Invoke-JetsonSshScript {
             throw "Could not start ssh."
         }
         $outputTask = if ($CaptureOutput) { $process.StandardOutput.ReadToEndAsync() } else { $null }
-        $payload = [System.Text.UTF8Encoding]::new($false).GetBytes($ScriptText)
+        $payload = [System.Text.UTF8Encoding]::new($false).GetBytes($supervisedScript)
         $process.StandardInput.BaseStream.Write($payload, 0, $payload.Length)
         $process.StandardInput.BaseStream.Close()
         $process.WaitForExit()

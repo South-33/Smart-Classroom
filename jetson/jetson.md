@@ -22,6 +22,12 @@ Exclusive Jetson actions share one Windows mutex. The front door writes ignored
 holder PID, action and start time on contention. The mutex remains authoritative;
 stale or malformed metadata never blocks an operation.
 
+Streamed SSH commands run in a supervised remote process group. If the local SSH
+connection disappears, the supervisor terminates that command group instead of
+leaving long model builds or probes orphaned on the Jetson. Payload TERM/EXIT
+traps still run, so qualification scripts can restore services; services launched
+through systemd remain owned by systemd and are not tied to the SSH process group.
+
 Compute reports keep PID/start-time process identity and link model-batch frame
 IDs to preview delivery and recorded selections. Outputs can arrive in a later
 phase; recording deliberately selects fewer frames. These IDs describe frames
