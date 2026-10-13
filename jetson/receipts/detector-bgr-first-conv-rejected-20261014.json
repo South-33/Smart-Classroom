@@ -5,15 +5,27 @@
   "work_removed": {
     "cuda_rgb_buffer_mib_at_b2_384x640": 1.40625,
     "per_batch_kernel": "BGR BCHW channel index_select",
-    "unchanged": ["camera pixels", "384x640 detector geometry", "FP16 normalization", "detector thresholds", "NMS policy", "cadence"]
+    "unchanged": [
+      "camera pixels",
+      "384x640 detector geometry",
+      "FP16 normalization",
+      "detector thresholds",
+      "NMS policy",
+      "cadence"
+    ]
   },
   "screening": {
     "local_pt_retained_render_frames": 24,
     "selection_mismatches": 0,
     "threshold_count_mismatches": 0,
-    "thresholds": [0.05, 0.18, 0.25, 0.30],
+    "thresholds": [
+      0.05,
+      0.18,
+      0.25,
+      0.3
+    ],
     "max_box_abs_detector_pixels": 0.001708984375,
-    "max_confidence_abs": 3.203749656677246e-7,
+    "max_confidence_abs": 3.203749656677246e-07,
     "interpretation": "The mathematical rewrite looked safe in the portable PyTorch screen, so a Jetson TensorRT engine was justified for qualification."
   },
   "jetson_16_frame_probe": {
@@ -28,11 +40,26 @@
       "max_auxiliary_confidence_delta": 0.001953125
     },
     "timing_ms": {
-      "predict_wall_mean": [9.119711813333334, 8.574861793333334],
-      "predict_thread_cpu_mean": [1.8388503466666666, 1.7140996266666666],
-      "reported_preprocess_wall_mean": [0.6981901266666667, 0.5596024],
-      "completed_input_wall_mean": [0.971550308, 0.681637144],
-      "completed_input_thread_cpu_mean": [0.567679488, 0.489240704]
+      "predict_wall_mean": [
+        9.119711813333334,
+        8.574861793333334
+      ],
+      "predict_thread_cpu_mean": [
+        1.8388503466666666,
+        1.7140996266666666
+      ],
+      "reported_preprocess_wall_mean": [
+        0.6981901266666667,
+        0.5596024
+      ],
+      "completed_input_wall_mean": [
+        0.971550308,
+        0.681637144
+      ],
+      "completed_input_thread_cpu_mean": [
+        0.567679488,
+        0.489240704
+      ]
     },
     "interpretation": "The candidate really removes work: completed input wall fell about 30% and synchronized detector call wall fell about 6%. However the rebuilt FP16 engine already showed larger numerical drift than the portable model."
   },
@@ -49,13 +76,45 @@
     "auxiliary_count_mismatches": 5,
     "auxiliary_class_mismatches": 0,
     "threshold_count_mismatches": 26,
-    "thresholds_checked": [0.05, 0.18, 0.25, 0.30],
+    "thresholds_checked": [
+      0.05,
+      0.18,
+      0.25,
+      0.3
+    ],
     "examples": [
       "camera A frame 9 changed the >=0.30 person count 5 -> 6",
       "camera A frame 27 changed person rows 11 -> 12",
       "camera A frame 50 changed auxiliary rows 2 -> 1",
       "camera A frames 63/66/68 changed >=0.18 person counts"
     ]
+  },
+  "full_frozen_tracker_replay": {
+    "frames": 2316,
+    "reference_detections": 20495,
+    "candidate_detections": 20505,
+    "reference_tracker_outputs": 12597,
+    "candidate_tracker_outputs": 12628,
+    "reference_sum_excess_unique_ids": 8,
+    "candidate_sum_excess_unique_ids": 9,
+    "stress_reference_detections": 17569,
+    "stress_candidate_detections": 17579,
+    "stress_reference_outputs": 10524,
+    "stress_candidate_outputs": 10555,
+    "control_reference_detections": 2926,
+    "control_candidate_detections": 2926,
+    "control_reference_outputs": 2073,
+    "control_candidate_outputs": 2073,
+    "dense_a_full_unique_ids": [
+      19,
+      20
+    ],
+    "dense_a_full_excess_unique_ids": [
+      1,
+      2
+    ],
+    "clips_with_record_differences": 22,
+    "interpretation": "The wider production-detector replay changes tracker lifecycle/output behavior in the stress set. The control aggregate stays unchanged, but the dense/overlap cases are exactly where identity continuity matters."
   },
   "decision": "REJECT. The speedup is real but the TensorRT rebuild changes detector admission/count decisions on retained physical video. Keep the existing RGB engine and runtime channel reorder. Do not trade detector semantics for roughly half a millisecond per batch.",
   "production_runtime_changed": false,
