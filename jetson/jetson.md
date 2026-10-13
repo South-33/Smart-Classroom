@@ -17,6 +17,11 @@ Use `deploy` for a normal update. It syncs the payload, builds selected device e
 including owner experiments. Normal full sync still excludes experiments and
 generated output. Keep a trial in its owner; remove it after the decision.
 
+Exclusive Jetson actions share one Windows mutex. The front door writes ignored
+`.codex/jetson-operation.json` metadata after acquiring it and reports a live
+holder PID, action and start time on contention. The mutex remains authoritative;
+stale or malformed metadata never blocks an operation.
+
 Compute reports keep PID/start-time process identity and link model-batch frame
 IDs to preview delivery and recorded selections. Outputs can arrive in a later
 phase; recording deliberately selects fewer frames. These IDs describe frames

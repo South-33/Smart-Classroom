@@ -54,6 +54,7 @@ $exclusiveJetsonActions = @(
     "verify-restarts",
     "passage-benchmark"
 )
+$jetsonOperationMetadataPath = Join-Path $repoRoot ".codex\jetson-operation.json"
 $jetsonOperationMutex = $null
 $jetsonOperationMutexLocked = $false
 if ($Action -in $exclusiveJetsonActions) {
@@ -70,12 +71,42 @@ if ($Action -in $exclusiveJetsonActions) {
         $jetsonOperationMutexLocked = $true
     }
     if (-not $jetsonOperationMutexLocked) {
+        $holderDetail = ""
+        if (Test-Path -LiteralPath $jetsonOperationMetadataPath -PathType Leaf) {
+            try {
+                $holder = Get-Content -LiteralPath $jetsonOperationMetadataPath -Raw | ConvertFrom-Json
+                $holderPid = [int]$holder.pid
+                $holderProcess = Get-Process -Id $holderPid -ErrorAction SilentlyContinue
+                if ($null -ne $holderProcess) {
+                    $holderAction = [string]$holder.action
+                    $holderStarted = [string]$holder.started_at_utc
+                    $holderDetail = (
+                        " Holder: PID {0}, action '{1}', started {2}." -f
+                        $holderPid, $holderAction, $holderStarted
+                    )
+                }
+            }
+            catch {
+                # Metadata is diagnostic only. A malformed/stale file must
+                # never weaken the mutex or block a useful contention error.
+            }
+        }
         $jetsonOperationMutex.Dispose()
         throw (
             "Another SmartCampus Jetson operation is already running. " +
-            "Wait for it to finish before starting '$Action'."
+            "Wait for it to finish before starting '$Action'." +
+            $holderDetail
         )
     }
+    $metadataDirectory = Split-Path -Parent $jetsonOperationMetadataPath
+    New-Item -ItemType Directory -Force -Path $metadataDirectory | Out-Null
+    $metadataTemporary = "$jetsonOperationMetadataPath.tmp-$PID"
+    @{
+        pid = $PID
+        action = $Action
+        started_at_utc = [DateTime]::UtcNow.ToString("o")
+    } | ConvertTo-Json -Compress | Set-Content -LiteralPath $metadataTemporary -Encoding UTF8
+    Move-Item -LiteralPath $metadataTemporary -Destination $jetsonOperationMetadataPath -Force
 }
 
 function Invoke-Helper {
@@ -1322,6 +1353,18 @@ finally {
     if ($null -ne $jetsonOperationMutex) {
         try {
             if ($jetsonOperationMutexLocked) {
+                if (Test-Path -LiteralPath $jetsonOperationMetadataPath -PathType Leaf) {
+                    try {
+                        $holder = Get-Content -LiteralPath $jetsonOperationMetadataPath -Raw | ConvertFrom-Json
+                        if ([int]$holder.pid -eq $PID) {
+                            Remove-Item -LiteralPath $jetsonOperationMetadataPath -Force
+                        }
+                    }
+                    catch {
+                        # The mutex is authoritative. Metadata cleanup must not
+                        # prevent the exclusive device lease from being released.
+                    }
+                }
                 $jetsonOperationMutex.ReleaseMutex()
             }
         }
