@@ -498,9 +498,15 @@ def _native_pose_face_geometries(
                     bbox=tuple(int(value) for value in boxes[index]),
                     confidence=exact_confidence,
                     score=exact_confidence * eye_span,
-                    source_landmarks=ordered[index].copy(),
-                    landmarks=predicted[index].copy(),
-                    transform=transforms[index].copy(),
+                    # Keep views into the native batch until queue admission.
+                    # Each view retains its parent NumPy allocation, and these
+                    # geometry arrays are read-only downstream.  The transform
+                    # is copied only when an accepted opportunity needs its
+                    # source-space translation.  Avoid three small allocations
+                    # for every valid geometry that queue policy may discard.
+                    source_landmarks=ordered[index],
+                    landmarks=predicted[index],
+                    transform=transforms[index],
                 ),
                 None,
             )
@@ -557,7 +563,10 @@ def copy_pose_face_opportunity(
         bbox=geometry.bbox,
         frame_shape=(int(frame.shape[0]), int(frame.shape[1]), 3),
         confidence=geometry.confidence,
-        landmarks=geometry.landmarks,
+        # Native dense geometry keeps batch-backed views until admission.
+        # Once a candidate is accepted, own only its tiny landmark payload so
+        # a queued opportunity does not retain the whole batch allocation.
+        landmarks=np.asarray(geometry.landmarks, dtype=np.float32).copy(),
         transform=transform,
         crop=crop,
         score=geometry.score,

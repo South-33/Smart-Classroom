@@ -1,0 +1,68 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Remove premature per-track NumPy copies from the already-qualified dense native pose-face geometry path without changing geometry, queue policy, pixels or recognition semantics.",
+  "scope": "Production recognition native B4+ geometry only. Scalar geometry, enrollment geometry, custom calibration and model execution are unchanged.",
+  "implementation": {
+    "before": "Each valid native geometry copied source_landmarks, predicted landmarks and the affine transform before queue admission.",
+    "after": "PoseFaceGeometry keeps batch-backed views. Queue admission copies only the accepted 5x2 landmark payload; the existing transform copy remains where source-space translation is applied. Rejected candidates allocate none of those three per-track arrays.",
+    "score": "Keep the existing Python score recomputation. A trial using the native score output failed the exact parity probe and was removed before production deployment."
+  },
+  "source_hashes_git_blob": {
+    "reference_pose_face_crop.py": "cc752916252799cc9b28181ed5bb52587c8e17fa",
+    "candidate_pose_face_crop.py": "da3407532f3f24259206e54be48c621446263133"
+  },
+  "jetson_probe": {
+    "tool": "jetson/benchmark/native_pose_geometry_probe.py",
+    "rounds_per_case": 240,
+    "exact_fields": [
+      "bbox",
+      "confidence",
+      "score",
+      "source_landmarks",
+      "landmarks",
+      "transform",
+      "rejection_reason"
+    ],
+    "all_probe_cases_exact": true,
+    "selected_cases_ms": [
+      {
+        "tracks": 4,
+        "valid": 3,
+        "reference_mean": 0.2384,
+        "candidate_mean": 0.2306,
+        "reference_p95": 0.2677,
+        "candidate_p95": 0.2500
+      },
+      {
+        "tracks": 20,
+        "valid": 13,
+        "reference_mean": 0.6221,
+        "candidate_mean": 0.5848,
+        "reference_p95": 0.6772,
+        "candidate_p95": 0.6279
+      },
+      {
+        "tracks": 30,
+        "valid": 20,
+        "reference_mean": 0.8825,
+        "candidate_mean": 0.8303,
+        "reference_p95": 0.9768,
+        "candidate_p95": 0.8595
+      },
+      {
+        "tracks": 30,
+        "valid": 30,
+        "reference_mean": 1.1540,
+        "candidate_mean": 1.0643,
+        "reference_p95": 1.2001,
+        "candidate_p95": 1.1450
+      }
+    ]
+  },
+  "verification": {
+    "focused_and_edge_runtime_tests": "134 passed, 1 skipped",
+    "live_service_restarted_for_probe": false,
+    "whole_appliance_fps_claim": false
+  },
+  "decision": "ACCEPT. This removes allocations from rejected dense candidates and defers ownership to accepted work, while the exact Jetson parity probe remains unchanged. Keep the gain as a leaf CPU/allocation improvement, not a throughput claim."
+}
