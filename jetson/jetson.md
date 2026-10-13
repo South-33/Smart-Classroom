@@ -698,6 +698,17 @@ do not raise or disable electrical limits. The matched run names, OC3 counters,
 power/thermal peaks, and rejected GPU screens are preserved in
 [the current clock-sweep receipt](receipts/clock-sweep-current-20261010.json).
 
+The October 14 post-optimization re-check also rejects making 612 MHz the
+normal operating point. On the deterministic current workload, 612 MHz saved
+only about 0.28 W in busy and 0.43 W in overload versus 816 MHz, while busy
+processed throughput fell about 5.6% and overload about 8.9%. Visible
+capture-miss plus scheduler-replacement counts rose from 33 to 127 in busy and
+386 to 507 in overload. Both runs completed the same 176 enrollment images
+with zero recorder drops and held OC3 flat during busy/overload, so the loaded
+comparison is not explained by different enrollment work or a protection
+event. Keep 816 MHz; see
+[the balanced-profile re-check](receipts/gpu-balanced-recheck-rejected-20261014.json).
+
 The qualified user systemd manager exposes only the `memory` and `pids` cgroup
 controllers. `CPUQuota`, `CPUWeight`, and `IOWeight` are therefore not installed
 on SmartCampus user units: systemd accepts those properties but cannot create
