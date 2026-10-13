@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Test whether MiniFAS TensorRT input preparation can remove the intermediate CUDA uint8 BHWC buffer by copying a pinned CPU BCHW view directly into the float32 CUDA model input.",
+  "scope": "Off-path transfer microbenchmark only. Production PAD source was not changed.",
+  "reference": "Pinned CPU uint8 BHWC -> contiguous CUDA uint8 BHWC -> permuted BCHW view copied/converted into contiguous float32 CUDA input.",
+  "candidate": "Pinned CPU uint8 BHWC permuted as a non-contiguous BCHW view -> direct copy/convert into contiguous float32 CUDA input.",
+  "semantic_gate": {
+    "batches": [
+      1,
+      2,
+      6
+    ],
+    "exact_float32_inputs": true,
+    "max_abs": 0.0
+  },
+  "jetson_completed_transfer_ms": {
+    "b1": {
+      "reference_mean": 0.193381,
+      "candidate_mean": 0.240587,
+      "candidate_delta": 0.047206
+    },
+    "b2": {
+      "reference_mean": 0.209163,
+      "candidate_mean": 0.864229,
+      "candidate_delta": 0.655066
+    },
+    "b6": {
+      "reference_mean": 0.194917,
+      "candidate_mean": 0.913231,
+      "candidate_delta": 0.718315
+    }
+  },
+  "rounds_per_variant_per_batch": 3500,
+  "interpretation": "PyTorch's direct host-to-device strided dtype conversion is much slower for the production B2/B6 shapes. The current contiguous H2D byte copy followed by device-side layout/type conversion is the better transfer plan despite using an intermediate CUDA buffer.",
+  "decision": "REJECT. Keep the existing MiniFAS pinned-host -> CUDA uint8 -> float32 BCHW path. The candidate is exact but materially slower, especially at the loaded batch sizes that matter.",
+  "production_runtime_changed": false
+}
