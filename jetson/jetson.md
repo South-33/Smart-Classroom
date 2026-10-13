@@ -789,6 +789,19 @@ started/completed, so its FPS is excluded from causal performance evidence.
 That under-requested run also motivated exposing enrollment request/image
 throughput directly in the benchmark summary/comparison.
 
+A second matched A/B pinned both runs to the 612 MHz balanced GPU profile and
+completed the same deterministic 21-request / 176-image workload without an
+OC3 transition. Camera B preparation again fell from about 5.04 / 5.31 to
+1.56 / 1.63 ms in busy / overload. Busy throughput moved 27.47 -> 27.71 FPS
+(+0.89%); overload was effectively flat at 21.15 -> 21.20 FPS (+0.20%).
+Camera B overload frame-age mean/p95 improved 31.3/61.3 -> 20.6/58.1 ms,
+visible busy losses fell 144 -> 127, overload losses were essentially flat
+510 -> 507, recognition evictions remained zero and both runs had zero
+recording drops. Recovery loss counters moved the other direction and are not
+used for the claim. This stable-clock repeat strengthens the conclusion that
+the helper is an exact CPU-work/freshness improvement, not a clock or OC3
+artifact and not a large whole-appliance FPS optimization.
+
 [Camera B direct conversion evidence](receipts/outside-native-yuyv-detector-direct-accepted-20261014.json),
 [detector preparation evidence](receipts/detector-warp-accepted-20261013.json),
 [pose evidence](receipts/pose-prelaunch-accepted-20261013.json), and

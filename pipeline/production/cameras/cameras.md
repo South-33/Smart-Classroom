@@ -180,6 +180,15 @@ itself remained effectively unchanged (1,380 -> 1,381 total pairs), so no
 recorder gain is claimed. See
 [the direct-YUYV detector receipt](../../../jetson/receipts/outside-native-yuyv-detector-direct-accepted-20261014.json).
 
+A stable-clock repeat pinned both sides to the 612 MHz balanced GPU profile
+with the same deterministic 176-image demand. Busy / overload Camera B
+preparation again fell from about 5.04 / 5.31 to 1.56 / 1.63 ms. Busy
+throughput improved 0.89%; overload was effectively flat (+0.20%), while
+Camera B overload frame-age mean improved from 31.3 to 20.6 ms. Both runs kept
+zero recognition evictions and zero recording drops. Recovery loss counts were
+noisy in the opposite direction, so they are retained as a caveat rather than
+hidden or averaged away.
+
 An isolated trial changed only supported GStreamer decoder/converter thread
 limits (4/4, 2/4, 4/2, 2/2, then 4/4 again). Every variant retained 1080p,
 BGR, the production decoder and direct destination writes at about 30 FPS;
