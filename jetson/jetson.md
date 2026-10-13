@@ -218,6 +218,7 @@ services. A launched command can manage its own services.
 .\dev.ps1 jetson benchmark collect system-check
 .\dev.ps1 benchmark trace inspect jetson/benchmark/output/system-check --start 3 --seconds 0.1 --pid 1234 --limit 8
 .\dev.ps1 benchmark trace query jetson/benchmark/output/system-check/system.sqlite "select pid,name from process" --limit 8
+.\dev.ps1 benchmark trace report jetson/benchmark/output/system-check
 ```
 
 The Jetson needs the official [Perfetto tools](https://perfetto.dev/docs/getting-started/linux-cookbook).
@@ -233,6 +234,24 @@ Collect verifies closed trace files even when capture checks mark them incomplet
 Inspect shows closure, completeness and collector health; loss evidence stays usable.
 Hardware samples prefer the recorded monotonic clock so a UTC clock adjustment
 does not move them into a different CPU/GPU time window.
+
+Launched commands have a three-second observation buffer before and after them;
+change it with `--buffer-seconds`. This is separate from benchmark warmup and
+measured phases. Command start/end and phase clocks stay in the saved evidence.
+Twenty seconds of workload warmup and the standard thirty-second phases remain
+the capacity default. Shorter phases are diagnostic screens and may not finish
+enrollment or recorder transitions.
+
+After collection, `trace report` runs on the laptop. Its compact JSON points to
+`diagnosis.json` (process/phase costs and exact-window caller states),
+`timeline.jsonl` (sparse 100 ms process CPU/runnable time and original memory/load
+samples), `detail.json` (original scheduling/CUDA/flow/call events), and a
+human view in `report.html`. By default, detail covers 100 ms around a slow
+overload camera call. Use `--start <seconds> --seconds 0.1` for another window;
+raw Perfetto supports unrestricted zoom and SQL. Report generation adds no
+Jetson measurement work. PID epochs, missing evidence, clipped final bins and
+capture loss remain explicit. CUDA busy time is a union of recorded intervals,
+not a sum of concurrent streams or proof of full-device idle time.
 
 Use `--detail` only for the evidence needed:
 
@@ -289,8 +308,9 @@ The default CPU/sysfs trace is the low-overhead first diagnostic. On the same
 10-second normal/busy/overload scenario and service settings, its measured
 processed-FPS deltas versus the untraced control were about **-0.69% / -2.09% /
 -3.43%**, with no Perfetto loss rows. This is one screen, not a fixed overhead guarantee. Do not correct FPS from these measurements.
-Collect verifies the copies and keeps generic trace files on the device; it
-does not infer that an arbitrary launched program's media/JSONL are disposable.
+Collect verifies laptop copies before releasing duplicate collector trace/export
+files and known synthetic-workload media/time rows. It retains device summaries
+and does not infer that an arbitrary launched program's media/JSONL are disposable.
 
 The default read shows busy processes, core time, runnable delay and sampled
 memory. Select a PID for its thread states and recorded wakers. Select a time
@@ -322,6 +342,14 @@ or use a deep trace as capacity evidence. NVIDIA CUPTI tracing on Tegra requires
 root/sudo, so the harness runs only the diagnostic child privileged while
 targeting the installed `jetsonnum` user manager for service policy. This is
 not normal application identity.
+
+Deep capture uses the installed Perfetto v58.2 `TRACE_BUFFER_V2` setting. Its
+older V1 streaming buffer lost three packet sequences in the October 13 screen;
+the same seven-phase V2 screen had zero Perfetto/CUPTI loss. Tool version and the
+native config are saved per run. See [timeline qualification](receipts/system-trace-timeline-20261013.json).
+Capture completeness is separate from workload completion. Phase FPS must retain
+GPU clock steps and OC counters: a protection fallback changes capacity, so it
+cannot establish collector overhead against a run at different clocks.
 
 The accepted full-detail qualification had zero Perfetto loss rows and CUPTI
 `dropped_records=0 query_errors=0`, while retaining 417,867 GPU slices, 3,493

@@ -42,6 +42,15 @@ def _hardware_samples(path: Path, stop: threading.Event) -> None:
             stop.wait(0.1)
 
 
+def _buffer_size(value: str) -> str:
+    # tracefs can display "7 (expanded: 1408)" before first use. Only the
+    # current numeric size can be written back; the annotation is read-only.
+    size = value.split()[0] if value.split() else ""
+    if not size.isdigit():
+        raise RuntimeError("Trace buffers have unequal or unknown sizes; restore them before capturing")
+    return size
+
+
 CPU_CONFIG = '''
 buffers { size_kb: 65536 fill_policy: RING_BUFFER }
 write_into_file: true
@@ -73,7 +82,9 @@ data_sources { config { name: "linux.sys_stats" sys_stats_config {
 
 GPU_CONFIG = CPU_CONFIG.replace(
     "buffers { size_kb: 65536 fill_policy: RING_BUFFER }",
-    "buffers { size_kb: 262144 fill_policy: RING_BUFFER }",
+    # Perfetto V1 file streaming can lose multithreaded TrackEvent packets
+    # without exhausting its buffer. V2 is qualified with the installed tool.
+    "buffers { size_kb: 262144 fill_policy: RING_BUFFER experimental_mode: TRACE_BUFFER_V2 }",
 ).replace("file_write_period_ms: 1000", "file_write_period_ms: 250") + '''
 data_sources { config { name: "gpu.renderstages.nv" } }
 data_sources { config { name: "gpu.track_event" track_event_config {
@@ -234,6 +245,7 @@ def capture(
     gpu: bool = False,
     details: list[str] | None = None,
     pid: int | None = None,
+    buffer_seconds: float = 3,
 ) -> dict:
     if os.name != "posix":
         raise RuntimeError("Record on the Jetson; inspect the exports on either machine")
@@ -243,6 +255,8 @@ def capture(
         raise ValueError("Deep GPU tracing requires a launched command")
     if command and seconds is not None:
         raise ValueError("Launched-command traces end when the command exits; bound the workload itself")
+    if not math.isfinite(buffer_seconds) or buffer_seconds < 0:
+        raise ValueError("Buffer seconds must be finite and nonnegative")
     details = sorted(set(details or []))
     if set(details) - {"memory", "io", "stacks"}:
         raise ValueError("Detail must be memory, io or stacks")
@@ -260,6 +274,7 @@ def capture(
         return subprocess.check_output(["sudo", "-n", "cat", str(trace_dir / name)], text=True).strip()
 
     previous = {name: setting(name) for name in ("tracing_on", "buffer_size_kb", "current_tracer", "set_event", "trace_clock")}
+    buffer_size = _buffer_size(previous["buffer_size_kb"])
     previous["trace_clock"] = next(value[1:-1] for value in previous["trace_clock"].split() if value.startswith("["))
     if previous["set_event"] or previous["current_tracer"] != "nop":
         raise RuntimeError("Kernel tracing is already configured; finish that trace first")
@@ -280,6 +295,7 @@ def capture(
     result = {
         "purpose": "system_trace", "scope": "whole-device system trace", "complete": False,
         "seconds_requested": seconds, "application_launched": bool(command),
+        "buffer_seconds_requested": buffer_seconds if command else 0,
         "gpu_mode": "deep" if gpu else "none",
         "detail": detail_scope,
         "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
@@ -330,17 +346,25 @@ def capture(
                                      stderr=log, text=True)
         capture_pid = int(started.stdout.strip())
         result["collector_pid"] = capture_pid
+        result["collector_ready_monotonic_ns"] = time.monotonic_ns()
         save(metadata, result)
         if command:
+            # Observe the pilot before launch and after the command restores it.
+            # These buffers are not benchmark warmup or measured workload time.
+            stop.wait(buffer_seconds)
             launched, diagnostic_user = (
                 _privileged_gpu_command(command, producer) if gpu else (command, None)
             )
             if diagnostic_user:
                 result["diagnostic_service_user"] = diagnostic_user
-                save(metadata, result)
+            result["application_start_monotonic_ns"] = time.monotonic_ns()
+            save(metadata, result)
             with (root / "application.log").open("w", encoding="utf-8") as log:
                 completed = subprocess.run(launched, check=False, stdout=log, stderr=subprocess.STDOUT)
             result["application_exit"] = completed.returncode
+            result["application_end_monotonic_ns"] = time.monotonic_ns()
+            save(metadata, result)
+            stop.wait(buffer_seconds)
         else:
             stop.wait(seconds if seconds is not None else 15)
     finally:
@@ -365,7 +389,7 @@ def capture(
             else:
                 raise RuntimeError("Perfetto did not finish flushing; preserve this output and check its collector PID")
         for name in ("buffer_size_kb", "trace_clock", "tracing_on"):
-            subprocess.run(["sudo", "-n", "tee", str(trace_dir / name)], input=previous[name], text=True,
+            subprocess.run(["sudo", "-n", "tee", str(trace_dir / name)], input=buffer_size if name == "buffer_size_kb" else previous[name], text=True,
                            check=True, stdout=subprocess.DEVNULL)
         if gpu:
             # The Tegra CUPTI child must be privileged, so its nested benchmark
@@ -411,22 +435,32 @@ def capture(
         if missing:
             save(metadata, result)
             raise RuntimeError("Requested detail produced no evidence: " + ", ".join(missing))
+    if gpu:
+        result["cupti_health"] = _cupti_health(root / "application.log")
     if result["perfetto_health"]["errors"]:
         save(metadata, result)
         raise RuntimeError(
             "Perfetto reported trace loss/errors; preserve this run and increase or split trace buffers"
         )
-    if gpu:
-        result["cupti_health"] = _cupti_health(root / "application.log")
-        if result["cupti_health"]["errors"]:
-            save(metadata, result)
-            raise RuntimeError("CUPTI reported missing/lost activity records; preserve this run")
     if command and result.get("application_exit") != 0:
         save(metadata, result)
         raise RuntimeError(f"Launched command exited with status {result['application_exit']}; trace preserved")
+    if gpu and result["cupti_health"]["errors"]:
+        save(metadata, result)
+        raise RuntimeError("CUPTI reported missing/lost activity records; preserve this run")
     result["complete"] = True
     save(metadata, result)
-    return inspect(root, limit=6)
+    # Rank costs and build views after collection on the laptop. Running that
+    # analysis here needlessly competes with the restored production services.
+    return {"purpose": "system_trace", "complete": True, "closed": True,
+            "gpu_mode": result["gpu_mode"], "trace_bounds_ns": result["trace_bounds_ns"],
+            "capture_health": {key: result.get(key) for key in
+                               ("application_exit", "perfetto_health", "cupti_health", "detail_health")},
+            "buffers": {key: result.get(key) for key in
+                        ("buffer_seconds_requested", "collector_ready_monotonic_ns",
+                         "application_start_monotonic_ns", "application_end_monotonic_ns")},
+            "run": str(root), "next": "Collect this closed run, then use benchmark trace report on the laptop",
+            "limits": result["limits"]}
 
 
 def _read(path: Path) -> closing[sqlite3.Connection]:

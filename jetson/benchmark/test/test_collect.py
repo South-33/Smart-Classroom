@@ -46,10 +46,17 @@ def test_collection_refuses_unrestored_non_synthetic_or_outside_runs(closed):
         collect.closed_run("check")
     state.write_text('{"restored":true}')
     assert collect.closed_run("check") == closed
+    (closed / "system.pftrace").write_bytes(b"trace")
+    (closed / "system.sqlite").write_bytes(b"export")
+    (closed / "workload/result.json").write_text('{"scope":"full-device synthetic scene"}')
+    (closed / "workload/camera_a.mp4").write_bytes(b"synthetic")
     saved = collect.snapshot("check")
     collect.release("check", saved["sha256"])
     assert (closed / "resources.jsonl").exists()
     assert (closed / "camera_a.mp4").exists()
+    assert not (closed / "system.pftrace").exists()
+    assert not (closed / "system.sqlite").exists()
+    assert not (closed / "workload/camera_a.mp4").exists()
 
 
 def test_collection_checks_all_bytes_before_releasing_any_evidence(closed):

@@ -138,6 +138,7 @@ def main() -> int:
     record = trace_actions.add_parser("record", help="Observe live services or launch a command under Perfetto")
     record.add_argument("--output", type=Path)
     record.add_argument("--seconds", type=float, help="Default: 15 seconds live, or until the launched command exits")
+    record.add_argument("--buffer-seconds", type=float, default=3, help="Observe before and after a launched command; default 3 seconds each, separate from workload warmup")
     record.add_argument("--config", type=Path, help="Optional native Perfetto config for a targeted diagnosis; saved with the trace")
     record.add_argument("--detail", nargs="+", choices=("memory", "io", "stacks"), help="Optional native detail; costs more to collect")
     record.add_argument("--pid", type=int, help="Existing process for stack detail; other sources still observe the whole device")
@@ -161,6 +162,11 @@ def main() -> int:
     query.add_argument("database", type=Path)
     query.add_argument("sql", help="One read-only SQL statement")
     query.add_argument("--limit", type=int, default=20)
+    trace_report = trace_actions.add_parser("report", help="Write a whole-device timeline and an exact detail window from saved evidence")
+    trace_report.add_argument("run", type=Path)
+    trace_report.add_argument("--work", type=Path, help="Related compute run; default: run/workload when present")
+    trace_report.add_argument("--start", type=float, help="Detail window start in seconds from trace origin; default chooses a long camera call")
+    trace_report.add_argument("--seconds", type=float, default=0.1, help="Exact detail window duration; default 100 ms")
     args = parser.parse_args()
     if args.action == "trace":
         from .system_trace import capture, inspect as inspect_trace, query as query_trace
@@ -168,12 +174,15 @@ def main() -> int:
             print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit, args.work), indent=2))
         elif args.trace_action == "query":
             print(json.dumps(query_trace(args.database, args.sql, args.limit), indent=2))
+        elif args.trace_action == "report":
+            from .trace_report import report_trace
+            print(json.dumps(report_trace(args.run, args.work, args.start, args.seconds), indent=2))
         else:
             root = args.output or Path(__file__).parent / "output" / datetime.now(timezone.utc).strftime("system-%Y%m%dT%H%M%S.%fZ")
             command = args.command[1:] if args.command[:1] == ["--"] else args.command
             # The launched workload may own the camera lock itself. The Windows
             # front door serializes hardware actions; capture checks ftrace use.
-            print(json.dumps(capture(root, args.seconds, command, args.config, gpu=args.gpu, details=args.detail, pid=args.pid), indent=2))
+            print(json.dumps(capture(root, args.seconds, command, args.config, gpu=args.gpu, details=args.detail, pid=args.pid, buffer_seconds=args.buffer_seconds), indent=2))
     elif args.action == "video":
         from .video import run_video
         if not hasattr(os, "setsid"):

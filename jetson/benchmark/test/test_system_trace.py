@@ -11,12 +11,21 @@ import jetson.benchmark.system_trace as system_trace
 from jetson.benchmark.system_trace import _cupti_health, _perfetto_health, inspect, query
 
 
+def test_trace_buffer_annotation_is_not_a_writable_setting():
+    assert system_trace._buffer_size("7 (expanded: 1408)") == "7"
+    assert system_trace._buffer_size("8192") == "8192"
+    with pytest.raises(RuntimeError, match="unequal or unknown"):
+        system_trace._buffer_size("X")
+
+
 def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     (tmp_path / "result.json").write_text(json.dumps({
         "trace_bounds_ns": [1_000_000_000, 1_050_000_000],
         "gpu_mode": "deep",
         "complete": False,
         "boot_id": "boot-A",
+        "application_start_monotonic_ns": 3_005_000_000,
+        "application_end_monotonic_ns": 3_045_000_000,
         "cupti_health": {"errors": ["CUPTI dropped records"]},
     }))
     (tmp_path / "hardware.jsonl").write_text("\n".join(json.dumps(row) for row in (
@@ -28,8 +37,8 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     )
     with closing(sqlite3.connect(tmp_path / "system.sqlite")) as db:
         db.executescript("""
-            create table process(upid integer,pid integer,name text);
-            insert into process values(1,77,'application'),(2,88,'application');
+            create table process(upid integer,pid integer,name text,cmdline text,parent_upid integer,start_ts integer,end_ts integer);
+            insert into process(upid,pid,name) values(1,77,'application'),(2,88,'application');
             create table thread(utid integer,tid integer,upid integer,name text,is_idle integer);
             insert into thread values(1,101,1,'worker-A',0),(2,102,2,'worker-B',0),(0,0,0,'idle',1);
             create table sched(ts integer,dur integer,cpu integer,utid integer);
@@ -113,12 +122,14 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     work.mkdir()
     (work / "result.json").write_text(json.dumps({
         "clock_alignment": {"boot_id": "boot-A", "anchors": [{"monotonic_ns": 3_000_000_000, "perf_counter_ns": 4_000_000_000}]},
+        "measurement_start_wall_ns": 3_000_000_000,
         "counts": {"trace_drops": 1},
     }))
     (work / "stages.jsonl").write_text(json.dumps({
         "stage": "detector", "pid": 77, "tid": 101, "work_id": "77:101:4010000000",
         "start": {"wall_ns": 4_010_000_000}, "end": {"wall_ns": 4_030_000_000}, "count": 2,
     }) + "\n")
+    (work / "scenario.json").write_text(json.dumps({"phase_seconds": .05, "phases": [{"name": "normal"}]}))
     linked = inspect(tmp_path, start=.005, seconds=.025, pid=77, work=work)["work_intervals"]
     assert linked["trace_drops"] == 1
     assert linked["boot_identity_verified"] is True
@@ -126,6 +137,24 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert linked["intervals"][0]["window_ms"] == 20
     assert linked["intervals"][0]["caller_states_ms"] == [{"state": "R", "interval_ms": 10.0}]
     assert inspect(tmp_path, pid=88, work=work)["work_intervals"]["intervals"] == []
+    from jetson.benchmark.trace_report import report_trace
+    report = report_trace(tmp_path, work, start=.005, seconds=.025)
+    assert report["capture_complete"] is False  # A rendered chart must not hide capture loss.
+    diagnosis = json.loads((tmp_path / "diagnosis.json").read_text())
+    assert diagnosis["processes"][0]["cpu_percent_one_core"] == 60
+    assert diagnosis["processes"][1]["cpu_percent_one_core"] == 20
+    assert diagnosis["work_clock_boot_verified"] is True
+    assert {m["name"]:m["at"] for m in diagnosis["markers"]} == {"normal":0,"command start":.005,"command end":.045}
+    assert diagnosis["phases"]["normal"]["recorded_cuda_busy_percent"] == 40
+    timeline = [json.loads(line) for line in (tmp_path / "timeline.jsonl").read_text().splitlines()]
+    interval = next(row for row in timeline if row["type"] == "time")
+    assert interval["seconds"] == .05  # Final bins use their actual clipped width.
+    assert interval["recorded_cuda_busy_percent"] == 40  # Overlapping kernels count once.
+    assert interval["runnable_ms"] == {"1": 10}
+    detail = json.loads((tmp_path / "detail.json").read_text())
+    assert detail["flows"][0]["destination_id"] == 101
+    assert detail["gpu"][0]["ts"] == 1_011_000_000  # Raw precision survives export.
+    assert (tmp_path / "report.html").exists()
     work_metadata = json.loads((work / "result.json").read_text())
     work_metadata["clock_alignment"]["boot_id"] = "boot-B"
     (work / "result.json").write_text(json.dumps(work_metadata))

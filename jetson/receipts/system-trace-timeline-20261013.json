@@ -1,0 +1,328 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Qualify whole-device diagnosis and observer limits; no production speed claim",
+  "decisions": [
+    "Use the existing Perfetto collector; add three-second pre/post command buffers and saved monotonic markers.",
+    "Restore numeric tracefs buffer sizes, not their read-only expansion annotation.",
+    "Use the installed v58.2 TraceBufferV2 for deep CUDA file streaming; V1 lost packets in the same workload.",
+    "Capture returns compact closure/health data. Process ranking, exact-window joins and rendering run on the laptop.",
+    "JSON diagnosis is the agent entry point. Sparse time rows and exact detail support zoom; raw Perfetto remains authoritative.",
+    "Release hash-verified collector duplicates and known synthetic workload output after collection. Retain arbitrary launched-program files."
+  ],
+  "timing": {
+    "warmup_seconds": 20,
+    "phase_seconds": 8,
+    "phases": 7,
+    "observation_buffer_seconds_each": 3,
+    "overview_bin_ms": 100,
+    "exact_detail_window_ms": 100,
+    "memory_sample_seconds": 1,
+    "limits": "Short screens do not prove enrollment completion or full thirty-second-phase workload acceptance."
+  },
+  "production_source_matches_control": {
+    "control": true,
+    "cpu_initial": true,
+    "cpu_final": true,
+    "gpu_v1": true,
+    "gpu_v2": true
+  },
+  "selected_artifact_matches_control": {
+    "control": true,
+    "cpu_initial": true,
+    "cpu_final": true,
+    "gpu_v1": true,
+    "gpu_v2": true
+  },
+  "runs": {
+    "control": {
+      "run": "../benchmark/output/system-workload-control-20261013",
+      "phase_results": {
+        "normal": {
+          "processed_fps_per_camera": 29.807986916077454,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 2.0,
+          "fps_delta_percent_vs_control": 0.0
+        },
+        "busy": {
+          "processed_fps_per_camera": 28.894752000987374,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 14.125,
+          "fps_delta_percent_vs_control": 0.0
+        },
+        "overload": {
+          "processed_fps_per_camera": 22.28540589633876,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 12.875,
+          "fps_delta_percent_vs_control": 0.0
+        }
+      },
+      "workload_complete": false,
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "collection_sha256": "6db2ec6f680f65e2bc6b65b30ae106ebe2e912e34dc7c412c827fa65a5b3198d"
+    },
+    "cpu_initial": {
+      "run": "../benchmark/output/system-workload-cpu-20261013/workload",
+      "phase_results": {
+        "normal": {
+          "processed_fps_per_camera": 29.861671990771516,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 2.0,
+          "fps_delta_percent_vs_control": 0.18
+        },
+        "busy": {
+          "processed_fps_per_camera": 28.36844484657138,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 13.625,
+          "fps_delta_percent_vs_control": -1.821
+        },
+        "overload": {
+          "processed_fps_per_camera": 21.987528240513566,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 13.5,
+          "fps_delta_percent_vs_control": -1.337
+        }
+      },
+      "workload_complete": false,
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "collection_sha256": "2f44f4a6017d4b2f58f3117240cd20193bbdebd1f673a886297a2cd1cd72816e"
+    },
+    "cpu_final": {
+      "run": "../benchmark/output/system-workload-cpu-final-20261013/workload",
+      "phase_results": {
+        "normal": {
+          "processed_fps_per_camera": 29.817451459917613,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 2.0,
+          "fps_delta_percent_vs_control": 0.032
+        },
+        "busy": {
+          "processed_fps_per_camera": 26.10654906466914,
+          "gpu_clock_steps_hz": [
+            612000000
+          ],
+          "oc3_counter": {
+            "first": 1,
+            "last": 1
+          },
+          "recording_fps": 13.375,
+          "comparison_limit": "Different GPU clocks: no observer-cost delta."
+        },
+        "overload": {
+          "processed_fps_per_camera": 20.003779632094698,
+          "gpu_clock_steps_hz": [
+            612000000
+          ],
+          "oc3_counter": {
+            "first": 1,
+            "last": 1
+          },
+          "recording_fps": 12.875,
+          "comparison_limit": "Different GPU clocks: no observer-cost delta."
+        }
+      },
+      "workload_complete": false,
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "collection_sha256": "becabda8d795c7ab160e1bc8ddc8583d409a664320211d1c4496c87893bd5317"
+    },
+    "gpu_v1": {
+      "run": "../benchmark/output/system-workload-gpu-20261013/workload",
+      "phase_results": {
+        "normal": {
+          "processed_fps_per_camera": 26.742151956435098,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 1.875,
+          "fps_delta_percent_vs_control": -10.285
+        },
+        "busy": {
+          "processed_fps_per_camera": 23.42892869981643,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 11.75,
+          "fps_delta_percent_vs_control": -18.916
+        },
+        "overload": {
+          "processed_fps_per_camera": 19.002724237843783,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 12.125,
+          "fps_delta_percent_vs_control": -14.73
+        }
+      },
+      "workload_complete": false,
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "collection_sha256": "98c80f10d7a632f124084dafe7deeca9d932dcc78228189fa8e5aab6db093e35"
+    },
+    "gpu_v2": {
+      "run": "../benchmark/output/system-workload-gpu-v2-repeat-20261013/workload",
+      "phase_results": {
+        "normal": {
+          "processed_fps_per_camera": 27.88736524758525,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 1.75,
+          "fps_delta_percent_vs_control": -6.443
+        },
+        "busy": {
+          "processed_fps_per_camera": 24.721779037262504,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 12.75,
+          "fps_delta_percent_vs_control": -14.442
+        },
+        "overload": {
+          "processed_fps_per_camera": 19.017530141604535,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3_counter": {
+            "first": 0,
+            "last": 0
+          },
+          "recording_fps": 12.0,
+          "fps_delta_percent_vs_control": -14.664
+        }
+      },
+      "workload_complete": false,
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "collection_sha256": "f3599707926d996007fe7322d4fe2ed026cd4a4ed19b392114d145666de8548b"
+    }
+  },
+  "gpu_capture": {
+    "complete": true,
+    "perfetto_health": {
+      "warnings": [],
+      "errors": []
+    },
+    "cupti_health": {
+      "process_summaries": [
+        {
+          "dropped_records": 0,
+          "query_errors": 0
+        }
+      ],
+      "dropped_records": 0,
+      "query_errors": 0,
+      "errors": []
+    },
+    "versions": {
+      "tracebox": "Perfetto v58.2-add693d8b (add693d8b338ba9599dbcbc3e300b1ab8c000897)",
+      "trace_processor": "Perfetto v58.2-add693d8b (add693d8b338ba9599dbcbc3e300b1ab8c000897)\nTrace Processor RPC API version: 14"
+    },
+    "event_counts": {
+      "cpu_scheduling_intervals": 3022895,
+      "gpu_intervals": 794428,
+      "api_to_gpu_flows": 64923
+    }
+  },
+  "cpu_capture": {
+    "complete": true,
+    "perfetto_health": {
+      "warnings": [],
+      "errors": []
+    },
+    "limits": "OC3 increased 0 to 1 during enrollment-only; protection reduced GPU to 612 MHz, then recovered. Busy/overload cannot measure trace overhead against the 816 MHz control."
+  },
+  "observed_buffers": {
+    "cpu": {
+      "before_command_seconds": 3.0007755,
+      "after_command_seconds": 3.013337641
+    },
+    "gpu": {
+      "before_command_seconds": 3.001518759,
+      "after_command_seconds": 3.012625258
+    }
+  },
+  "initial_failures": {
+    "cpu": "The first trace captured clean scheduling but its cleanup could not write 7 (expanded: 1408). Settings were restored and the raw export recovered; complete remains false.",
+    "gpu_v1": "Four out-of-order events and three lost packet sequences. Preserved as incomplete.",
+    "gpu_v2_first": "Workload refused insufficient recording working space; no inference or CUPTI loss summary. Duplicate verified trace files were released before retry."
+  },
+  "limits": [
+    "Deep GPU tracing is privileged on Tegra and had a material throughput cost; never correct FPS by subtraction.",
+    "Recorded CUDA covers injected applications, not every already-running GPU or graphics process.",
+    "CPU/CUDA events retain nanosecond timestamps. Memory/load gauges are lower-rate samples, not sub-frame observations.",
+    "CUDA unions avoid double-counting concurrent streams. Empty recorded time does not prove device idle or its cause.",
+    "Default detail deliberately selects a slow overload camera batch; this is an outlier diagnostic, not a typical YOLO cost.",
+    "Default capture still lacks exact shared physical memory ownership and some lock/driver/I/O causes; use targeted native I/O/stacks when needed."
+  ],
+  "reproduce": "dev.ps1 benchmark trace report jetson/benchmark/output/system-workload-gpu-v2-repeat-20261013",
+  "zoom": "dev.ps1 benchmark trace report <run> --start <seconds> --seconds 0.1",
+  "validation": {
+    "benchmark_tests": "72 passed",
+    "full_local_verify": "passed",
+    "services_restored": true
+  },
+  "upstream_references": [
+    "https://github.com/google/perfetto/issues/5142",
+    "https://perfetto.dev/docs/concepts/buffers",
+    "https://www.kernel.org/doc/html/latest/trace/ftrace.html"
+  ]
+}

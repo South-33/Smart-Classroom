@@ -80,6 +80,11 @@ def release(name: str, expected_sha: str) -> dict:
         return saved
     result_path = root / "result.json"
     observing = result_path.exists() and json.loads(result_path.read_text()).get("purpose") == "system_trace"
+    synthetic_roots = []
+    if observing:
+        for result_file in root.glob("*/result.json"):
+            if json.loads(result_file.read_text()).get("scope") == "full-device synthetic scene":
+                synthetic_roots.append(result_file.parent)
     removable = []
     for name, expected in saved["files"].items():
         item = (root / name).resolve()
@@ -87,7 +92,10 @@ def release(name: str, expected_sha: str) -> dict:
             raise ValueError("Collection file is outside its run")
         # A generic launched program can own durable media/observations. Its
         # file suffix does not establish the synthetic benchmark contract.
-        disposable = not observing and item.name.endswith((".mp4", ".jsonl", ".jsonl.gz"))
+        trace_artifact = observing and item.parent == root and item.name in {
+            "system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl"}
+        synthetic = any(owner in item.parents for owner in synthetic_roots)
+        disposable = trace_artifact or ((not observing or synthetic) and item.name.endswith((".mp4", ".jsonl", ".jsonl.gz")))
         if not item.exists() and saved.get("release_started") and disposable:
             continue  # Resume after an interrupted release of a verified copy.
         if file_sha(item) != expected:
