@@ -549,19 +549,21 @@ def test_moving_scene_preserves_source_and_prepared_pixels():
     definition = json.loads(SCENARIO.read_text())
     scene = benchmark.Scene(definition, SimpleNamespace(put=lambda _event: None))
     scene.started = 10.0
-    for shape in ((37, 65, 3), (1080, 1920, 3)):
+    for shape in ((37, 65, 3), (1080, 1920, 3), (1080, 1920, 2)):
         texture = np.random.default_rng([definition["seed"], *shape]).integers(
             55, 190, size=shape, dtype=np.uint8
         )
         saved = []
-        for shift in (0, 1, shape[1] - 1, shape[1] + 1):
+        for shift in (0, 1, shape[0] - 1, shape[0] + 1):
             captured_at = scene.started + (shift + .125) / 30
             frame = scene.frame(np.empty(shape, dtype=np.uint8), captured_at)
-            expected = np.roll(texture, shift % shape[1], axis=1)
+            expected = np.roll(texture, shift % shape[0], axis=0)
+            assert frame.flags.c_contiguous
             np.testing.assert_array_equal(frame, expected)
-            np.testing.assert_array_equal(
-                prepare_detector_frame(frame, 640), prepare_detector_frame(expected, 640)
-            )
+            if shape[2] == 3:
+                np.testing.assert_array_equal(
+                    prepare_detector_frame(frame, 640), prepare_detector_frame(expected, 640)
+                )
             saved.append((frame, expected))
         for frame, expected in saved:
             np.testing.assert_array_equal(frame, expected)
