@@ -10,6 +10,8 @@ Viewers share that read-only snapshot and its source timestamp, so another viewe
 does not repeat kernel reads or change the CPU sampling window. No extra worker
 or timer is needed.
 
+The [dashboard review brief](dashboard-review-brief.md) combines the user goals, review prompt and audited data inventory for a reviewer without repository access.
+
 ## What runs
 
 One React/Vite app runs in the browser. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
