@@ -37,6 +37,37 @@ def stats(values) -> dict:
             "max":max(finite)} if finite else {"samples":0,"mean":None,"p50":None,"p95":None,"max":None}
 
 
+def stage_interval_stats_by_slot(events: list[dict]) -> dict[str, dict]:
+    """Split already-recorded stage timing by camera slot without new probes."""
+    grouped: dict[str, list[dict]] = {}
+    for event in events:
+        slot = event.get("slot_id")
+        if slot is None:
+            continue
+        grouped.setdefault(str(slot), []).append(event)
+    return {
+        slot: {
+            "interval_samples": len(rows),
+            "wall_ms": stats(
+                (row["end"]["wall_ns"] - row["start"]["wall_ns"]) / 1e6
+                for row in rows
+            ),
+            "thread_cpu_ms": stats(
+                (row["end"]["thread_cpu_ns"] - row["start"]["thread_cpu_ns"]) / 1e6
+                for row in rows
+            ),
+            "off_cpu_ms": stats(
+                (
+                    (row["end"]["wall_ns"] - row["start"]["wall_ns"])
+                    - (row["end"]["thread_cpu_ns"] - row["start"]["thread_cpu_ns"])
+                ) / 1e6
+                for row in rows
+            ),
+        }
+        for slot, rows in sorted(grouped.items())
+    }
+
+
 def enrollment_work_summary(events: list[dict], phase_name: str) -> dict:
     """Expose enrollment throughput already present in request trace events.
 
@@ -509,6 +540,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                      -(event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"]))/1e6
                     for event in stage_events
                 )}
+            by_slot = stage_interval_stats_by_slot(stage_events)
+            if by_slot:
+                timing[stage]["by_slot"] = by_slot
             if stage in {"detector", "pose"}:
                 gpu_events = [event for event in stage_events if "gpu_execution_ms" in event]
                 timing[stage].update({

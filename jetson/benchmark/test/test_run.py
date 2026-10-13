@@ -19,6 +19,7 @@ from jetson.benchmark.report import (
     enrollment_work_summary,
     process_cpu_summary,
     service_cgroup_summary,
+    stage_interval_stats_by_slot,
     report_run,
     recording_mode_coverage,
     resource_rows,
@@ -30,6 +31,41 @@ from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetecto
 
 
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
+
+
+def test_stage_interval_stats_by_slot_splits_existing_trace_rows() -> None:
+    events = [
+        {
+            "slot_id": "A",
+            "start": {"wall_ns": 1_000_000, "thread_cpu_ns": 100_000},
+            "end": {"wall_ns": 4_000_000, "thread_cpu_ns": 2_100_000},
+        },
+        {
+            "slot_id": "B",
+            "start": {"wall_ns": 10_000_000, "thread_cpu_ns": 5_000_000},
+            "end": {"wall_ns": 11_000_000, "thread_cpu_ns": 5_500_000},
+        },
+        {
+            "slot_id": "A",
+            "start": {"wall_ns": 20_000_000, "thread_cpu_ns": 8_000_000},
+            "end": {"wall_ns": 25_000_000, "thread_cpu_ns": 11_000_000},
+        },
+        {
+            "start": {"wall_ns": 30_000_000, "thread_cpu_ns": 12_000_000},
+            "end": {"wall_ns": 31_000_000, "thread_cpu_ns": 12_500_000},
+        },
+    ]
+
+    summary = stage_interval_stats_by_slot(events)
+
+    assert set(summary) == {"A", "B"}
+    assert summary["A"]["interval_samples"] == 2
+    assert summary["A"]["wall_ms"]["mean"] == pytest.approx(4.0)
+    assert summary["A"]["thread_cpu_ms"]["mean"] == pytest.approx(2.5)
+    assert summary["A"]["off_cpu_ms"]["mean"] == pytest.approx(1.5)
+    assert summary["B"]["interval_samples"] == 1
+    assert summary["B"]["wall_ms"]["mean"] == pytest.approx(1.0)
+    assert summary["B"]["thread_cpu_ms"]["mean"] == pytest.approx(0.5)
 
 
 def test_enrollment_work_summary_exposes_reduced_fixed_phase_work() -> None:
