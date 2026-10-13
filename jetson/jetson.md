@@ -788,6 +788,9 @@ The compact CLI report includes the largest measured caller-CPU and wall costs
 per call, their sample scope/counts, and service CPU including children. Nested
 stages overlap; these costs are not an additive device budget. Workload omissions
 and visible saturation losses are separate. Full source measurements stay saved.
+Sampled `exposure_decision` trace rows also retain the camera `slot_id`, so a
+large aggregate exposure tail can be attributed to the inside or outside policy
+without adding another timed wrapper or changing the historical aggregate stage.
 
 ```powershell
 .\dev.ps1 jetson benchmark run

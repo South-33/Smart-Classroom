@@ -587,6 +587,28 @@ def test_semantic_adapter_keeps_actual_work(tmp_path):
     assert event["work_id"] == f"{event['pid']}:{event['tid']}:{event['start']['wall_ns']}"
 
 
+def test_wrapped_stage_keeps_context_in_saved_trace(tmp_path):
+    owner = SimpleNamespace(update=lambda _frame: None)
+    trace = benchmark.Trace(tmp_path)
+    try:
+        scene = benchmark.Scene(json.loads(SCENARIO.read_text()), trace)
+        benchmark.wrap(
+            trace,
+            scene,
+            owner,
+            "update",
+            "exposure_decision",
+            context=lambda *_args, **_kwargs: {"slot_id": "A"},
+        )
+        owner.update(np.empty((2, 2, 3), dtype=np.uint8))
+    finally:
+        trace.close()
+
+    event = json.loads((tmp_path / "stages.jsonl").read_text().splitlines()[0])
+    assert event["stage"] == "exposure_decision"
+    assert event["slot_id"] == "A"
+
+
 def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path, monkeypatch):
     monkeypatch.delenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", raising=False)
     trace = benchmark.Trace(tmp_path)

@@ -973,7 +973,14 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
 
         capture.write_control = write_control
         capture.read_control = read_control
-        wrap(trace, scene, stream.exposure, "update", "exposure_decision")
+        wrap(
+            trace,
+            scene,
+            stream.exposure,
+            "update",
+            "exposure_decision",
+            context=lambda *_args, slot_id=slot_id, **_kwargs: {"slot_id": slot_id},
+        )
     def model_job_context(lane):
         def context(items, *_args, **_kwargs):
             # Identity joins are made by exact submitted object identity, not by
