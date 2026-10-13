@@ -67,6 +67,43 @@ def _label(process):
     return Path(process.get("name") or "unattributed").name
 
 
+def _thread_load(db, begin, end):
+    """Use the same clipped scheduler accounting for passive and phased reports."""
+    return [dict(row) for row in db.execute("""select t.utid,t.tid,t.name,p.upid,p.pid,
+        round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),2) as cpu_percent_one_core
+        from sched s join thread t using(utid) left join process p using(upid)
+        where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+        group by t.utid order by cpu_percent_one_core desc,t.utid limit 5""", (end,begin,end,begin,end,begin))]
+
+
+def _cpu_focus(cpu, processes, origin, end, width, markers, target_pid=None):
+    """Pick a recorded CPU interval when there is no camera-call evidence."""
+    times = {row["name"]: origin + round(row["at"] * 1e9) for row in markers}
+    begin, stop = times.get("command start", origin), times.get("command end", end)
+    bins = [(index, owners) for index, owners in cpu.items()
+            if origin + index * width >= begin and origin + (index + 1) * width <= stop]
+    if not bins:
+        return max(0, (begin - origin) / 1e9), "Command/trace start; no complete CPU bins in the observed interval", target_pid
+    totals = Counter()
+    for _, owners in bins:
+        totals.update(owners)
+    if target_pid is not None:
+        targets = {row["upid"] for row in processes if row.get("pid") == target_pid}
+        totals = Counter({owner: cost for owner, cost in totals.items() if owner in targets})
+    if not totals or max(totals.values()) <= 0:
+        return max(0, (begin - origin) / 1e9), "Command/trace start; no recorded running CPU work for the selected scope", target_pid
+    owner = max(totals, key=lambda item: (totals[item], -(item or 0)))
+    active = sorted((owners[owner], index) for index, owners in bins if owners.get(owner, 0) > 0)
+    _, index = active[math.ceil(.95 * len(active)) - 1]
+    process = next((row for row in processes if row["upid"] == owner), {})
+    scope = "command interval" if "command start" in times and "command end" in times else "whole capture"
+    owner_reason = "requested stack target" if target_pid is not None else "largest recorded process CPU cost"
+    return index * width / 1e9, (
+        f"Nearest-rank p95 CPU bin for {_label(process)} (upid {owner}) from {len(active)} active bins; "
+        f"{owner_reason} in {scope}, not a proved delay cause"
+    ), process.get("pid")
+
+
 def _face_job_summary(events, begin, end):
     """Summarize crop cohorts by their first queue phase, including phase crossover."""
     jobs = {}
@@ -275,6 +312,8 @@ def report_trace(root: Path, work: Path | None = None,
     dispatches = {}
     output_events = []
     focus_selection = "Requested time window"
+    focus_pid = next((metadata.get("detail", {}).get(name, {}).get("pid")
+                      for name in ("python", "stacks") if isinstance(metadata.get("detail", {}).get(name), dict)), None)
     slow_calls = []
     with _read(root / "system.sqlite") as db:
         clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='MONOTONIC' order by ts limit 1").fetchone()
@@ -360,15 +399,13 @@ def report_trace(root: Path, work: Path | None = None,
         slow_calls = [{"phase": s["phase"], "pid": s["pid"], "tid": s["tid"],
                        "start_seconds": (s["a"]-origin)/1e9, "wall_ms": (s["b"]-s["a"])/1e6}
                       for s in candidates[-3:][::-1]]
-        if start is None:
+        focus_candidates = [row for row in candidates if focus_pid is None or row["pid"] == focus_pid]
+        if start is None and focus_candidates:
             # Zoom a representative slow call, not the single largest profiler disturbance.
-            chosen = candidates[math.ceil(.95*len(candidates))-1] if candidates else None
-            focus_selection = f"Nearest-rank p95 {chosen['phase']} camera call from {len(candidates)} recorded intervals" if chosen else "Trace start; no recorded camera calls"
-            start = max(0, (chosen["a"]-origin)/1e9 - .005) if chosen else 0
-        begin = origin + round(start*1e9)
-        stop = min(end, begin+round(seconds*1e9))
-        if begin >= stop:
-            raise ValueError("Detail window is outside the trace")
+            chosen = focus_candidates[math.ceil(.95*len(focus_candidates))-1]
+            focus_selection = f"Nearest-rank p95 {chosen['phase']} camera call from {len(focus_candidates)} recorded intervals"
+            start = max(0, (chosen["a"]-origin)/1e9 - .005)
+            focus_pid = chosen["pid"]
         processes = [dict(r) for r in db.execute("select upid,pid,name,cmdline,parent_upid,start_ts,end_ts from process")]
         cpu = _bins(db.execute("""select coalesce(t.upid,0),s.ts,s.dur from sched s
             join thread t using(utid) where t.is_idle=0 and s.dur>=0"""), origin, end, width)
@@ -397,7 +434,14 @@ def report_trace(root: Path, work: Path | None = None,
                            runnable_thread_ms=round(wait_totals[owner]/1e6, 3),
                            memory_peak_samples_bytes=peak_memory.get(owner, {}))
         processes.sort(key=lambda p: p["cpu_percent_one_core"], reverse=True)
+        if start is None:
+            start, focus_selection, focus_pid = _cpu_focus(cpu, processes, origin, end, width, markers, focus_pid)
+        begin = origin + round(start*1e9)
+        stop = min(end, begin+round(seconds*1e9))
+        if begin >= stop:
+            raise ValueError("Detail window is outside the trace")
         whole_core_load = _core_load(db, origin, end)
+        whole_threads = _thread_load(db, origin, end)
         phase_costs = {}
         for name, a, b in phases:
             a, b = max(origin,a), min(end,b)
@@ -410,11 +454,7 @@ def report_trace(root: Path, work: Path | None = None,
                 group by p.upid order by cpu_percent_one_core desc limit 8""", (b,a,b,a,b,a))]
             phase_costs[name] = {"window_seconds": [(a-origin)/1e9,(b-origin)/1e9], "top_cpu_processes": phase_cpu}
             phase_costs[name]["cpu_cores"] = _core_load(db, a, b)
-            phase_costs[name]["top_cpu_threads"] = [dict(row) for row in db.execute("""select t.utid,t.tid,t.name,p.upid,p.pid,
-                round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),2) as cpu_percent_one_core
-                from sched s join thread t using(utid) left join process p using(upid)
-                where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>?
-                group by t.utid order by cpu_percent_one_core desc limit 5""", (b,a,b,a,b,a))]
+            phase_costs[name]["top_cpu_threads"] = _thread_load(db, a, b)
             saved = work_summary.get("phases", {}).get(name, {})
             if saved:
                 phase_costs[name].update(processed_fps={slot: value["fps"] for slot,value in saved["throughput"].items()},
@@ -510,25 +550,46 @@ def report_trace(root: Path, work: Path | None = None,
     detail["output_events_truncated"] = len(selected_outputs) > 20
     save(root / "detail.json", detail)
     findings = inspect(root, limit=8, work=work)
+    from .python_profile import summarize as python_summary
+    python_functions = python_summary(root) if metadata.get("python_profile") else None
+    if python_functions is not None:
+        python_functions["collector_cpu_percent_one_core"] = [
+            [row["pid"], row["cpu_percent_one_core"]] for row in processes
+            if Path(row.get("name") or "").name == "py-spy"
+        ]
+        python_functions["collector_cost_scope"] = "Observed collector-process CPU over whole capture, not target pause time or an FPS correction factor"
+    # Normal daemon sleeps dominate a whole-device syscall-duration ranking.
+    # Follow the selected worker; the raw system view stays available in inspect.
+    focused = inspect(root, pid=focus_pid, limit=8, work=work) if focus_pid is not None else findings
     stack_callchains = [{"pid": row.get("pid"), "source": row.get("source"), "samples": row.get("samples"),
                          "partial_unwinds": row.get("partial_unwinds"),
                          "frames": [{"name": frame.get("name"), "mapping": frame.get("mapping")}
                                     for frame in row.get("frames", [])[:6]],
                          "frames_truncated": bool(row.get("frames_truncated") or len(row.get("frames", [])) > 6)}
-                        for row in findings.get("stack_callchains", [])[:4]]
+                        for row in focused.get("stack_callchains", [])[:4]]
     wait_followup = {"observed": "Runnable R/R+ intervals measure scheduled CPU delay across threads. Sleep and wakeups are separate evidence; neither alone proves an I/O, lock, driver or application cause.",
-                     "syscalls": findings.get("syscalls"),
-                     "syscall_limits": findings.get("io_limits"),
-                     "stack_samples": findings.get("stack_samples"),
+                     "pid": focus_pid,
+                     "scope": ("Selected worker PID over the whole capture; system-wide rows remain in inspect without --pid and native SQL"
+                               if focus_pid is not None else "Whole capture; no default worker PID was selected"),
+                     "syscalls": focused.get("syscalls"),
+                     "syscall_limits": focused.get("io_limits"),
+                     "stack_samples": focused.get("stack_samples"),
                      "stack_callchains": stack_callchains or None,
-                     "stack_callchains_truncated": len(findings.get("stack_callchains", [])) > 4,
-                     "stack_limits": findings.get("stack_limits"),
-                     "native_followup": "On a new run, use --detail io for selected kernel syscall wall intervals, or --detail stacks --pid <currently running PID> for samples of one live process. Then zoom the delay with inspect --events --pid <PID>. Raw events and sample limits are in the trace; do not use an old captured PID as a live target."}
+                     "stack_callchains_truncated": len(focused.get("stack_callchains", [])) > 4,
+                     "stack_limits": focused.get("stack_limits"),
+                     "native_followup": "On a new run, use --detail io for syscall intervals, --detail stacks --pid <currently running PID> for native samples, or --detail python --pid <currently running Python PID> when Python functions remain unknown. Python uses external py-spy and adds sampled evidence/cost. Then zoom with inspect --events --pid <PID>. Do not use an old captured PID as a live target."}
     summary = {"purpose": "system_diagnosis", "capture_complete": metadata.get("complete"), "gpu_mode": metadata.get("gpu_mode", "none"),
                "cuda_execution_detail": findings.get("cuda_execution_detail"),
                "capture_health": findings["capture_health"], "duration_seconds": (end-origin)/1e9,
                "markers": sorted(markers, key=lambda m: m["at"]), "processes": processes,
-               "phases": phase_costs, "cpu_cores": whole_core_load,
+               "command": ({"exit": metadata.get("application_exit"),
+                            "duration_seconds": (metadata["application_end_monotonic_ns"]-metadata["application_start_monotonic_ns"])/1e9,
+                            "limits": "Launched command runtime, including its startup; not an internal request's exact latency",
+                            "log": str(root/"application.log")}
+                           if metadata.get("application_start_monotonic_ns") is not None and metadata.get("application_end_monotonic_ns") is not None else None),
+               "phases": phase_costs, "cpu_cores": whole_core_load, "top_cpu_threads": whole_threads,
+               "python_functions": python_functions,
+               "python_profile": metadata.get("python_profile"),
                "work_clock_boot_verified": work_boot_verified, "workload_contract": workload_contract,
                "workload_complete": work_summary.get("workload_complete"),
                "workload_missing_work": work_summary.get("missing_work"),
@@ -550,10 +611,12 @@ def report_trace(root: Path, work: Path | None = None,
                "wait_followup": wait_followup,
                "gpu_flows": findings.get("gpu_flows"), "work_intervals": findings.get("work_intervals"),
                "hardware_samples": findings["hardware_samples"], "detail_window_seconds": detail["window_seconds"],
-               "detail_truncated": detail["truncated"], "detail_selection": focus_selection,
+               "detail_truncated": detail["truncated"], "detail_selection": focus_selection, "detail_focus_pid": focus_pid,
                "slowest_camera_calls": slow_calls, "limits": limits,
                "power_transitions": _power_transitions(hardware),
                "files": {"timeline": str(timeline), "detail": str(root/"detail.json"), "raw": str(root/"system.pftrace"),
+                         **({"python_profile": str(root/"python.speedscope.json"),
+                             "python_collector_log": str(root/"python-collector.log")} if python_functions is not None else {}),
                          "workload_summary": str(work/"summary.json") if work_summary else None}}
     window_merged = _union(((r["ts"],r["dur"]) for r in gpu_detail), begin, stop)
     summary["detail_findings"] = {
@@ -627,6 +690,8 @@ def _brief(root, summary, work_summary, start, seconds, html):
     phases, cpu, calls, delivery, output_delivery = [], [], [], [], []
     owners = {p["upid"]: p for p in summary["processes"]}
     attention = []
+    if (summary.get("python_functions") or {}).get("read_errors"):
+        attention.append("Python sampling reported failed reads; missing stacks are not evidence of no work. Raw collector log retains the count.")
     if summary["gpu_mode"] == "deep":
         attention.append("Deep CUDA tracing is observer-heavy and uses a privileged diagnostic child on Tegra. These FPS are not capacity results.")
         if summary.get("cuda_execution_detail") == "graph_envelopes":
@@ -678,7 +743,8 @@ def _brief(root, summary, work_summary, start, seconds, html):
         attention.append(f"GPU clocks varied across measured phases: {sorted(clock_values)} Hz. Compare the relevant phase, not the whole run.")
     selected = summary["detail_findings"]
     callers = selected["longest_cuda_host_calls"] or selected["application_calls"]
-    pid_option = f" --pid {callers[0]['pid']}" if callers and callers[0].get("pid") is not None else ""
+    selected_pid = callers[0].get("pid") if callers else summary.get("detail_focus_pid")
+    pid_option = f" --pid {selected_pid}" if selected_pid is not None else ""
     quoted = "'" + str(root).replace("'", "''") + "'"
     files = {"brief": str(root/"brief.json"), "diagnosis": str(root/"diagnosis.json"), **summary["files"]}
     if html:
@@ -712,8 +778,9 @@ def _brief(root, summary, work_summary, start, seconds, html):
                       "limits": "Every CPU seen in sched, not an inventory of offline cores. Closed scheduler intervals only; missing coverage is not idle time. Raw events retain core, process and thread IDs."},
         "cpu_threads": {"columns": ["phase", "utid", "upid", "tid", "thread", "cpu_pct_one_core"],
                         "rows": [[phase, row["utid"], row["upid"], row["tid"], row["name"], row["cpu_percent_one_core"]]
-                                 for phase, cost in summary["phases"].items() for row in cost["top_cpu_threads"]],
-                        "scope": "Top five CPU threads per measured phase; all threads and precise core placements remain queryable in sched. Upid/utid distinguish PID/TID reuse."},
+                                 for phase, rows in ([(name, cost["top_cpu_threads"]) for name, cost in summary["phases"].items()]
+                                                     or [("whole_capture", summary["top_cpu_threads"])]) for row in rows],
+                        "scope": "Top five CPU threads per measured phase, or whole capture without phases; all threads and precise core placements remain queryable in sched. Upid/utid distinguish PID/TID reuse."},
         "deferred_jobs": {"scope": "Whole recorded workload; crop jobs, not track IDs. No lifecycle evidence in older captures.",
                           **summary["deferred_jobs"], "trace_drops": summary["work_trace_drops"]},
         "enrollment_gpu_jobs": {"scope": "Whole recorded workload; one request can have multiple accelerator claims. No lifecycle evidence in older captures.",
@@ -723,6 +790,8 @@ def _brief(root, summary, work_summary, start, seconds, html):
         "output_lineage": summary["output_lineage"],
         "runnable_threads": {"scope": "Top five runnable-delay groups from a bounded eight-row whole-capture ranking; not a full census. Use zoom for the selected call.", "rows": summary["runnable_threads"][:5]},
         "wait_followup": summary["wait_followup"],
+        "command": summary.get("command"),
+        "python_functions": summary.get("python_functions"),
         "calls": {"unit": "ms per call; overlapping stages must not be added; null means not measured",
                   "columns": ["phase", "stage", "interval_samples", "sampled", "wall_mean", "wall_p50", "wall_p95", "caller_cpu_mean",
                               "gpu_event_samples", "gpu_execution_mean", "gpu_completion_wait_mean"], "rows": calls},

@@ -2,6 +2,14 @@
 
 The dashboard shows the existing Jetson UI. Its redesign is later work. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
+A read-only October 13 system/Python trace localized a slow current-day attendance
+request to `RecordingLibrary._day_snapshot` and manifest loading, with JSON decoding
+and path handling prominent. The request took 30.09 seconds; this is a measured
+code-investigation lead, not proof of the separate preview reconnect cause.
+[Tracing evidence](../../jetson/receipts/whole-jetson-agent-harness-20261013.json)
+retains the raw captures and observer cost. UI redesign should address query scope
+and repeated metadata work before adding loading messages or broader retries.
+
 Service CPU needs two readable counters from the same sampling period. A missing
 counter clears its history; recovery starts with unknown CPU rather than a spike
 from an older interval. Unknown is not zero utilization.

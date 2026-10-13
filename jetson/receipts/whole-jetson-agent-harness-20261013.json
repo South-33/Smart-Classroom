@@ -5,7 +5,12 @@
   "interfaces": {
     "default_worker": "benchmark trace report <trace-run> [--work <compute-run>]",
     "bounded_worker": "benchmark trace inspect <trace-run> --events --start <seconds> --seconds <duration> [--pid <pid>] [--work <compute-run>]",
-    "targeted_native_followups": ["--detail io", "--detail stacks --pid <live-pid>", "--detail memory"],
+    "targeted_native_followups": [
+      "--detail io",
+      "--detail stacks --pid <live-pid>",
+      "--detail memory",
+      "--detail python --pid <live-Python-pid> (optional external py-spy)"
+    ],
     "raw_reader": "benchmark trace query <system.sqlite> <read-only SQL>",
     "manager": "benchmark compare <reference-run> <candidate-run>",
     "human_secondary": "benchmark trace report ... --html"
@@ -52,9 +57,18 @@
   "observer_cost": {
     "qualified": true,
     "method": "Two matched job-link on/off diagnostic screens with raw FPS left uncorrected.",
-    "repeat_raw_fps_delta_percent_on_vs_off": {"normal": -0.62, "enrollment": -0.98, "busy": -0.03, "overload": 2.14, "recovery": -2.51},
+    "repeat_raw_fps_delta_percent_on_vs_off": {
+      "normal": -0.62,
+      "enrollment": -0.98,
+      "busy": -0.03,
+      "overload": 2.14,
+      "recovery": -2.51
+    },
     "repeat_extra_stage_rows": 3979,
-    "repeat_completed_enrollment_images": {"links_on": 60, "links_off": 48},
+    "repeat_completed_enrollment_images": {
+      "links_on": 60,
+      "links_off": 48
+    },
     "interpretation": "Small mixed changes do not establish a correction factor or a production capacity gain/loss. The repeat also completed different amounts of enrollment work, so its FPS deltas are not an isolated overhead estimate. The diagnostic observer adds event volume and some timing perturbation."
   },
   "production_behavior": {
@@ -76,5 +90,79 @@
     "Completed recorder-session membership is proved, but no per-frame fsync completion timestamp is claimed.",
     "Some native/Python symbols can be partial, and exact application byte ownership is not claimed for every packet/block event."
   ],
-  "decision": "The requested worker-first compute harness is complete at this scope. Preserve the explicit limits instead of adding inferred causality or more collector overhead. Future instrumentation should be driven by a concrete unanswered diagnosis and measured against the existing native-reader workflow."
+  "decision": "The requested worker-first compute harness is complete at this scope. Preserve the explicit limits instead of adding inferred causality or more collector overhead. Future instrumentation should be driven by a concrete unanswered diagnosis and measured against the existing native-reader workflow.",
+  "followup_qualification": {
+    "reason": "Real non-pipeline diagnosis exposed empty passive thread tables, trace-start zoom without camera calls, daemon sleep dominating wait rankings and unresolved Python function names. These were corrected in the existing reader and optional detail command.",
+    "default_changes": "Passive thread ranking, command-scoped p95 CPU focus, explicit stack-target priority, PID-focused wait evidence and command/log references. Ranking and analysis run offline; default collection cost unchanged.",
+    "captures": {
+      "native_query": {
+        "run": "jetson/benchmark/output/dashboard-query-native-20261013",
+        "sha256_verified_files": 9,
+        "request_seconds": 21.102679277,
+        "target_stack_samples": 3330,
+        "perfetto_errors": []
+      },
+      "python_query": {
+        "run": "jetson/benchmark/output/dashboard-query-python-final-20261013",
+        "sha256_verified_files": 11,
+        "request_seconds": 30.094246372,
+        "http": 200,
+        "response_bytes": 207,
+        "events": 0,
+        "python_stack_observations": 3612,
+        "project_stack_observations": 1514,
+        "reported_read_errors": 0,
+        "perfetto_errors": [],
+        "collector_cpu_percent_one_core": 8.49,
+        "top_project_callers": [
+          "RecordingLibrary.attendance_evidence",
+          "RecordingLibrary._day_snapshot",
+          "load_manifest"
+        ],
+        "project_leaf_leads": [
+          "json.raw_decode",
+          "pathlib._from_parts"
+        ],
+        "interpretation": "Samples identify a concrete metadata-work investigation; no claim that this explains preview reconnections or that overlapping caller counts are additive."
+      },
+      "passive_python": {
+        "run": "jetson/benchmark/output/python-passive-final-20261013",
+        "sha256_verified_files": 10,
+        "requested_seconds": 6,
+        "python_stack_observations": 566,
+        "reported_read_errors": 0,
+        "perfetto_errors": [],
+        "collector_exit": 0
+      }
+    },
+    "collector": {
+      "version": "py-spy 0.4.2",
+      "rate_hz": 49,
+      "nonblocking": true,
+      "target": "one existing Python process; no locals",
+      "default_enabled": false,
+      "cleanup": "only the independent diagnostic process group is signalled; no service restart"
+    },
+    "observer_cost": "8.49% of one core is observed collector CPU during the query capture, not total observer overhead or an FPS correction. Native and Python query times differ; live input/cache variation prevents an isolated overhead estimate.",
+    "limits": [
+      "Python stacks are samples, not exact call durations or CPU percentages.",
+      "Project classification uses the captured source root. Framework/out-of-project leaf rows and raw observations are preserved.",
+      "Speedscope does not retain original per-sample timestamps; do not fabricate a join to the native clock.",
+      "Profile thread labels can use pthread IDs rather than native TIDs.",
+      "Truncation and sampling read errors are explicit; zero reported errors does not make sampling lossless."
+    ],
+    "verification": {
+      "benchmark_tests": "81 passed",
+      "repository_verify": "PASS",
+      "static_analysis": "PASS",
+      "diff_check": "PASS",
+      "live_health": "PASS: five services active, zero restarts, cameras 30.5 FPS, recorder background 2 FPS, telemetry fresh",
+      "live_input_caveat": "Inside scene remains dark at gain 100/100 and shutter 200; luma 18.3/115.0. No thresholds were weakened."
+    },
+    "earlier_integrated_capture": {
+      "run": "jetson/benchmark/output/dashboard-query-python-qualified-20261013",
+      "sha256_verified_files": 11,
+      "purpose": "Retained repeat evidence for live-query timing variability; no source-root classification was recorded in this earlier collector version."
+    }
+  }
 }

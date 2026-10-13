@@ -255,6 +255,13 @@ memory sample peaks cover the whole capture. Each call's mean, median and p95
 remain separate from the largest outliers. Repeated frame-loss sentences are
 replaced by complete per-camera counts; original reasons stay in the workload
 summary. Missing work, capture loss and unmeasured values remain visible.
+Passive captures also show whole-capture CPU threads. Without camera calls, the
+default zoom selects a p95 active CPU bin inside the launched command, excluding
+its observation buffers. A requested stack PID takes priority; otherwise the
+largest CPU owner is selected. This is a useful starting point, not proof of a
+delay's cause. Wait rankings follow that owner; `inspect` without `--pid` keeps
+the system-wide view. Command duration includes startup; its log retains any
+application-specific timings.
 
 Use the printed zoom command for ordered text events. `inspect --events` requires
 `--seconds` and accepts `--pid` and `--limit`. It keeps original integer
@@ -405,6 +412,32 @@ and unwinding can be incomplete. Whole-device scheduling remains recorded.
 These details add observer cost; use them for diagnosis, not capacity claims.
 Use either built-in detail or a native config. Missing requested evidence and
 lost events prevent a complete capture claim.
+
+When native stacks cannot name Python functions, use the same command with
+`--detail python --pid <live-Python-PID>`. Install the optional ARM64 profiler
+once on the Jetson with `python -m pip install --prefix "$HOME/.local"
+--only-binary=:all: py-spy==0.4.2`. [py-spy](https://github.com/benfred/py-spy)
+reads one selected process at 49 Hz without pausing it; default traces do not
+launch it. The diagnostic reader uses sudo, does not collect locals and stops
+only its own process group. Production service identity and scheduling stay unchanged.
+
+The laptop report shows bounded project callers, their leaf functions and all
+leaf functions separately, with truncation and read-error counts. Classification
+uses the captured source root; framework and out-of-project observations remain
+visible. `python.speedscope.json` and `python-collector.log` retain the wider view.
+These are stack observations, not CPU percentages or exact call durations.
+Nonblocking reads can be inconsistent; Speedscope does not retain individual
+source timestamps and its thread labels can be pthread IDs rather than native
+TIDs. Do not join them to scheduler intervals or invent a Python call timeline.
+
+The October 13 read-only attendance-query capture retained 3,612 Python stack
+observations with zero reported read errors and zero Perfetto errors. It exposed
+day-manifest loading, JSON decoding and path handling in a 30.09-second request.
+The Python collector used 8.49% of one core over that capture. This is measured
+collector CPU, not total timing perturbation or an FPS correction. Live query
+durations varied between runs; they do not isolate observer overhead. The normal
+collector remains unchanged, and analysis runs on the laptop. See the existing
+[worker-harness receipt](receipts/whole-jetson-agent-harness-20261013.json).
 
 CUDA evidence is explicit because it adds diagnostic cost:
 

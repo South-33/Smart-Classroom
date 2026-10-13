@@ -292,15 +292,16 @@ def capture(
     if not math.isfinite(buffer_seconds) or buffer_seconds < 0:
         raise ValueError("Buffer seconds must be finite and nonnegative")
     details = sorted(set(details or []))
-    if set(details) - {"memory", "io", "stacks"}:
-        raise ValueError("Detail must be memory, io or stacks")
+    if set(details) - {"memory", "io", "stacks", "python"}:
+        raise ValueError("Detail must be memory, io, stacks or python")
     if details and config_path:
         raise ValueError("Use either built-in detail or a native config; do not mix them")
-    if ("stacks" in details) != (pid is not None):
-        raise ValueError("Stack detail needs --pid for an existing process; --pid is only used for stacks")
+    if bool({"stacks", "python"} & set(details)) != (pid is not None):
+        raise ValueError("Native/Python stack detail needs --pid for an existing process")
     if pid is not None and (pid <= 0 or not Path(f"/proc/{pid}/task").is_dir()):
         raise ValueError("Stack target process does not exist")
     tracebox, processor = (_tool(name) for name in ("tracebox", "trace_processor"))
+    python_tool = _tool("py-spy") if "python" in details else None
     producer, producer_receipt = _cuda_producer() if gpu else (None, None)
     trace_dir = Path("/sys/kernel/debug/tracing")
 
@@ -320,6 +321,8 @@ def capture(
         raise RuntimeError("Collect old benchmark output first; tracing needs 512 MiB above the recording reserve")
     config_text = config_path.read_text(encoding="utf-8") if config_path else (GPU_CONFIG if gpu else CPU_CONFIG)
     config_text, detail_scope = _detail_config(config_text, details, pid)
+    if python_tool:
+        detail_scope["python"] = {"pid": pid, "rate_hz": 49, "scope": "Optional external nonblocking Python stack observations; not a lossless timeline"}
     if gpu and config_path and (
         'name: "gpu.renderstages.nv"' not in config_text or 'name: "gpu.track_event"' not in config_text
     ):
@@ -373,6 +376,7 @@ def capture(
     stop = threading.Event()
     sampler = threading.Thread(target=_hardware_samples, args=(root/"hardware.jsonl", stop), daemon=True)
     sampler.start()
+    python_guard = ExitStack()
     try:
         trace_command = ["sudo", "-n", tracebox]
         if gpu:
@@ -384,6 +388,9 @@ def capture(
         capture_pid = int(started.stdout.strip())
         result["collector_pid"] = capture_pid
         result["collector_ready_monotonic_ns"] = time.monotonic_ns()
+        if python_tool:
+            from .python_profile import sample
+            result["python_profile"] = python_guard.enter_context(sample(root, pid, python_tool))
         save(metadata, result)
         if command:
             # Observe the pilot before launch and after the command restores it.
@@ -407,6 +414,10 @@ def capture(
         else:
             stop.wait(seconds if seconds is not None else 15)
     finally:
+        try:
+            python_guard.close()
+        except Exception as exc:
+            result.setdefault("python_profile", {"errors": []})["errors"].append(f"Python collector cleanup failed: {type(exc).__name__}")
         stop.set()
         sampler.join()
         if capture_pid is not None:
@@ -480,6 +491,9 @@ def capture(
             raise RuntimeError("Requested detail produced no evidence: " + ", ".join(missing))
     if gpu:
         result["cupti_health"] = _cupti_health(root / "application.log")
+    if result.get("python_profile", {}).get("errors"):
+        save(metadata, result)
+        raise RuntimeError("Python stack detail failed; preserve the native trace and inspect python-collector.log")
     if result["perfetto_health"]["errors"]:
         save(metadata, result)
         raise RuntimeError(
@@ -498,7 +512,7 @@ def capture(
     return {"purpose": "system_trace", "complete": True, "closed": True,
             "gpu_mode": result["gpu_mode"], "trace_bounds_ns": result["trace_bounds_ns"],
             "capture_health": {key: result.get(key) for key in
-                               ("application_exit", "perfetto_health", "cupti_health", "detail_health")},
+                               ("application_exit", "perfetto_health", "cupti_health", "detail_health", "python_profile")},
             "buffers": {key: result.get(key) for key in
                         ("buffer_seconds_requested", "collector_ready_monotonic_ns",
                          "application_start_monotonic_ns", "application_end_monotonic_ns")},
@@ -856,10 +870,10 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
               "gpu_mode": metadata.get("gpu_mode", "none"),
               "cuda_execution_detail": metadata.get("cuda_execution_detail", "kernel_nodes" if metadata.get("gpu_mode") == "deep" else None),
               "closed": metadata.get("closed", metadata.get("complete")),
-              "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health", "detail_health")},
+              "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health", "detail_health", "python_profile")},
               "detail": metadata.get("detail", {}),
               "limits": "Diagnostic run, not unprofiled capacity. Closed intervals only; incomplete boundary tails excluded. Memory samples are not ownership or exact peaks. Sleep states/wakers are evidence, not a lock or driver cause.",
-              "raw_files": [str(root / name) for name in ("system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl", "application.log") if (root/name).exists()]}
+              "raw_files": [str(root / name) for name in ("system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl", "application.log", "python.speedscope.json", "python-collector.log") if (root/name).exists()]}
     with _read(root / "system.sqlite") as db:
         if events:
             result["gpu_limits"] = (

@@ -12,6 +12,43 @@ from jetson.benchmark.system_trace import _cupti_health, _perfetto_health, inspe
 from jetson.benchmark.trace_report import _power_transitions
 
 
+def test_passive_cpu_focus_excludes_command_buffers_and_preserves_missing_evidence():
+    from jetson.benchmark.trace_report import _cpu_focus
+    cpu = {0: {2: 100}, 2: {1: 20}, 3: {1: 30}, 4: {1: 40}, 8: {2: 100}}
+    processes = [{"upid": 1, "name": "worker"}, {"upid": 2, "name": "collector"}]
+    markers = [{"name": "command start", "at": .2}, {"name": "command end", "at": .5}]
+    start, selection, pid = _cpu_focus(cpu, processes, 0, 1_000_000_000, 100_000_000, markers)
+    assert start == .4
+    assert "worker (upid 1)" in selection and "command interval" in selection
+    assert "not a proved delay cause" in selection
+    start, selection, pid = _cpu_focus({}, processes, 0, 1_000_000_000, 100_000_000, markers)
+    assert start == .2 and "no complete CPU bins" in selection
+    processes[0]["pid"], processes[1]["pid"] = 101, 102
+    start, selection, pid = _cpu_focus(cpu, processes, 0, 1_000_000_000, 100_000_000, [], 101)
+    assert start == .4 and pid == 101 and "requested stack target" in selection
+
+
+def test_python_profile_keeps_framework_samples_without_faking_cpu_or_thread_identity(tmp_path):
+    from jetson.benchmark.python_profile import summarize
+    (tmp_path / "result.json").write_text(json.dumps({"python_profile": {"source_root": "/repo"}}))
+    (tmp_path / "python.speedscope.json").write_text(json.dumps({
+        "shared": {"frames": [{"name": "route", "file": "/repo/ui/dashboard/server/server.py", "line": 10},
+                                {"name": "loads", "file": "/usr/lib/python3.10/json/__init__.py", "line": 30},
+                                {"name": "wait", "file": "/usr/lib/python3.10/threading.py", "line": 50}]},
+        "profiles": [{"name": "pthread 0xffff", "samples": [[0, 1], [0, 1], [2]], "weights": [.02, .02, .02]}],
+    }))
+    summary = summarize(tmp_path)
+    assert summary["samples"] == 3 and summary["project_samples"] == 2
+    assert summary["project_callers"] == [["route", "ui/dashboard/server/server.py", 10, 2]]
+    assert summary["project_leaf_functions"] == [["loads", "python3.10/json/__init__.py", 30, 2]]
+    assert summary["leaf_functions"][-1] == ["wait", "lib/python3.10/threading.py", 50, 1]
+    assert "not CPU percentages" in summary["limits"] and "not native TIDs" in summary["limits"]
+    assert summary["read_errors"] is None and not summary["leaf_functions_truncated"]
+    (tmp_path / "python-collector.log").write_text("Samples: 3 Errors: 2")
+    summary = summarize(tmp_path, limit=1)
+    assert summary["read_errors"] == 2 and summary["leaf_functions_truncated"]
+
+
 def test_native_query_sorts_delayed_packets_without_losing_them(monkeypatch, tmp_path):
     launcher = tmp_path / "trace_processor"
     launcher.write_text("#!/usr/bin/env python3\n")
@@ -205,6 +242,9 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert diagnosis["phases"]["normal"]["recorded_cuda_span_percent"] == 40
     assert report["cpu_cores"]["rows"] == [["normal", 0, 80, 80], ["normal", 1, None, 0]]
     assert report["cpu_threads"]["rows"][0][:4] == ["normal", 1, 1, 101]
+    passive = report_trace(tmp_path, start=.005, seconds=.025)
+    assert passive["cpu_threads"]["rows"][0][:4] == ["whole_capture", 1, 1, 101]
+    report_trace(tmp_path, work, start=.005, seconds=.025)
     timeline = [json.loads(line) for line in (tmp_path / "timeline.jsonl").read_text().splitlines()]
     interval = next(row for row in timeline if row["type"] == "time")
     assert interval["seconds"] == .05  # Final bins use their actual clipped width.
