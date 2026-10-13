@@ -502,3 +502,21 @@ def test_remote_manual_room_control_uses_automation_serialization(tmp_path) -> N
         if server_thread.ident is not None:
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+def test_service_cpu_is_unknown_across_missing_counter(monkeypatch):
+    from ui.dashboard.server import resources
+
+    times = iter((1_000_000_000, 2_000_000_000, 3_000_000_000, 4_000_000_000))
+    monkeypatch.setattr(resources.time, "monotonic_ns", lambda: next(times))
+    monkeypatch.setattr(resources, "_cpu_times", lambda: {})
+    monkeypatch.setattr(resources, "_read_int", lambda _path: None)
+    current = [100_000]
+    monkeypatch.setattr(resources, "_cgroup_cpu_usage_usec", lambda path:
+                        current[0] if path.name == "smartcampus-engine.service" else None)
+    sampler = resources.HostResourceSampler(uid=1000)
+    assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
+    current[0] = None
+    assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
+    current[0] = 500_000
+    assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
+    current[0] = 600_000
+    assert sampler.snapshot()["services"]["engine"]["cpu_percent"] == 10.0

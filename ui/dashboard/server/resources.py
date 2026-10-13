@@ -158,6 +158,8 @@ class HostResourceSampler:
                     cpu_percent = round((current_usec - previous_usec) * 100.0 / elapsed_usec, 1)
                 if current_usec is not None:
                     self._previous_service_usec[short_name] = current_usec
+                else:
+                    self._previous_service_usec.pop(short_name, None)
                 memory_bytes = _read_int(cgroup / "memory.current")
                 tasks = _read_int(cgroup / "pids.current")
                 services[short_name] = {

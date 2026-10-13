@@ -2,6 +2,10 @@
 
 The dashboard shows the existing Jetson UI. Its redesign is later work. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
+Service CPU needs two readable counters from the same sampling period. A missing
+counter clears its history; recovery starts with unknown CPU rather than a spike
+from an older interval. Unknown is not zero utilization.
+
 ## What runs
 
 One React/Vite app runs in the browser. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
