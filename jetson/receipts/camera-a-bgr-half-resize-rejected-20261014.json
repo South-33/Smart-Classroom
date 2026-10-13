@@ -1,0 +1,35 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Test whether Camera A's exact 1920x1080 BGR to 960x540 recording downscale can replace generic OpenCV INTER_AREA with a fixed 2x ARM NEON reducer, preserving every output byte while reducing CPU.",
+  "reference": "cv2.resize(..., 960x540, interpolation=cv2.INTER_AREA) on uint8 BGR",
+  "candidate": "Fixed-ratio 2x2 per-channel box reduction using ARM NEON; output formula (p00+p01+p10+p11+2)>>2. OpenMP worker variants and a no-OpenMP serial build were measured separately.",
+  "semantic_gate": {
+    "portable_random_frames": 100,
+    "portable_exact": true,
+    "jetson_patterns": 15,
+    "jetson_patterns_include": ["all-zero", "all-255", "checkerboard", "12 random full 1080p frames"],
+    "jetson_exact_every_pattern": true,
+    "max_abs_pixel_delta": 0
+  },
+  "jetson_openmp_probe_ms": {
+    "reference": {"wall_mean": 0.649204, "process_cpu_mean": 0.628231, "caller_cpu_mean": 0.624252},
+    "candidate_1_worker": {"wall_mean": 0.692157, "process_cpu_mean": 0.664961, "caller_cpu_mean": 0.661635},
+    "candidate_2_workers": {"wall_mean": 0.376835, "process_cpu_mean": 0.730983, "caller_cpu_mean": 0.352117},
+    "candidate_3_workers": {"wall_mean": 0.362073, "process_cpu_mean": 0.954042, "caller_cpu_mean": 0.319670},
+    "candidate_4_workers": {"wall_mean": 0.443521, "process_cpu_mean": 1.251106, "caller_cpu_mean": 0.311283},
+    "candidate_6_workers": {"wall_mean": 1.068575, "process_cpu_mean": 2.460893, "caller_cpu_mean": 0.439090}
+  },
+  "jetson_serial_no_openmp_probe_ms": {
+    "rounds_each": 1000,
+    "reference": {"wall_mean": 0.646908, "process_cpu_mean": 0.643396, "thread_cpu_mean": 0.645401},
+    "candidate": {"wall_mean": 0.667786, "process_cpu_mean": 0.669692, "thread_cpu_mean": 0.671962},
+    "exact": true
+  },
+  "interpretation": [
+    "The fixed-ratio arithmetic is byte-exact, but the existing OpenCV implementation is already faster than the serial custom NEON kernel.",
+    "Two to four native workers can reduce caller wall time, but total process CPU rises. That only redistributes work across cores and is contrary to the appliance goal.",
+    "Removing OpenMP runtime overhead does not reverse the result, so worker-launch overhead is not hiding a useful serial win."
+  ],
+  "decision": "REJECT. Keep OpenCV INTER_AREA for Camera A recording resize. Do not add a custom fixed-2x native kernel or OpenMP workers; there is no faithful CPU reduction to justify the native build/runtime complexity.",
+  "production_runtime_changed": false
+}
