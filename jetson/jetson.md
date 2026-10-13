@@ -968,6 +968,8 @@ normal comparison measured 25.35 FPS/camera with detailed tracing and
 Synthetic texture also changes encoding cost. Raw FPS includes these costs;
 never subtract CPU measurements to invent corrected live FPS.
 
+The October 14 [synthetic-enrollment generator cleanup](receipts/benchmark-enrollment-frame-reuse-accepted-20261014.json) removes a different source of harness self-interference. Guided-enrollment demand still submits the exact configured 21 requests / 176 images through production pose, AdaFace, admission and registry-save code, but the benchmark no longer allocates and fills a fresh random 384x640 image for every item while phases are running. Four seeded lane textures are allocated once and later batches use distinct C-contiguous rolling row views. The direct Jetson generator probe reduced that synthetic helper from about 2.28 s to about 54 ms thread CPU over the default schedule, using 5.625 MiB of reusable memory. The full seven-phase validation completed all 176 images, sealed all eight recording sessions, restored services and kept capacity losses visible. Treat this as a **measurement-method improvement**: runs before and after it are not matched production-throughput comparisons, and no FPS delta may be attributed to production code from this change.
+
 The [October 11 polling check](receipts/polling-cost-20261011.json) changed only
 the process-counter reader in matched full runs. One binary read per PID
 reduced one-second status-sampler CPU from about 77 to 51 ms overall. Normal/

@@ -1,0 +1,129 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Remove benchmark-only NumPy random-image allocation/fill from the timed synthetic enrollment workload while preserving the same production pose/AdaFace/admission/save work and requested image count.",
+  "scope": "jetson/benchmark only; production runtime code and production enrollment policy are unchanged.",
+  "before": {
+    "method": "Every enrollment B4-or-smaller submission allocated fresh 384x640x3 uint8 arrays with rng.integers(55, 190).",
+    "default_schedule": {
+      "requests": 21,
+      "images": 176,
+      "batches": 44
+    },
+    "problem": "Random pixel generation was benchmark workload-generator CPU, not production enrollment work, but ran inside measured phases and contended with the appliance."
+  },
+  "candidate": {
+    "method": "Pre-generate four independent seeded 384x640x3 high-entropy textures, duplicate each lane by rows once, then submit deterministic full-width rolling row views with step 97.",
+    "lanes": 4,
+    "row_step": 97,
+    "storage_mib": 5.625,
+    "properties": [
+      "First B4 batch is byte-identical to the first four images produced by the old seeded RNG stream.",
+      "Active B4 lanes occupy independent storage and do not alias one another.",
+      "Every submitted frame is uint8 384x640x3, C-contiguous, and remains in the same 55..189 value range.",
+      "Step 97 is coprime with 384, so one lane does not repeat a row window until 384 batches; the standard run uses only 44 batches.",
+      "The production detector/pose/AdaFace/admission/save path still receives every requested image; no requested work is skipped or coalesced."
+    ]
+  },
+  "local_screen": {
+    "default_schedule_images": 176,
+    "reference_rng_wall_total_ms": 1038.8194,
+    "candidate_init_wall_ms": 23.8986,
+    "candidate_take_wall_total_ms": 0.249,
+    "gross_wall_saved_ms": 1014.6718
+  },
+  "jetson_generator_probe": {
+    "default_schedule_requests": 21,
+    "default_schedule_images": 176,
+    "batches": 44,
+    "reference": {
+      "wall_total_ms": 2284.602767,
+      "thread_cpu_total_ms": 2278.767808,
+      "wall_mean_ms_per_batch": 51.92279015909091,
+      "thread_cpu_mean_ms_per_batch": 51.79017745454546
+    },
+    "candidate": {
+      "init_wall_ms": 54.230364,
+      "init_thread_cpu_ms": 54.107072,
+      "take_wall_total_ms": 0.201513,
+      "take_thread_cpu_total_ms": 0.249312,
+      "take_wall_mean_ms_per_batch": 0.004579840909090909,
+      "take_thread_cpu_mean_ms_per_batch": 0.0056661818181818185
+    },
+    "gross_thread_cpu_saved_ms": 2224.411424,
+    "gross_thread_cpu_saved_percent": 97.61,
+    "note": "This is a direct generator-cost comparison on the Jetson, not a corrected-FPS calculation."
+  },
+  "full_device_validation": {
+    "run": "enrollment-frame-reuse-full-20261014",
+    "scenario": "standard seven-phase benchmark, 20 s warmup / 30 s per phase",
+    "workload_complete": true,
+    "coverage_complete": false,
+    "missing_work": [],
+    "enrollment_requested": 176,
+    "enrollment_completed": 176,
+    "phase_enrollment": {
+      "enrollment_only": [
+        104,
+        104
+      ],
+      "enrollment": [
+        24,
+        24
+      ],
+      "busy": [
+        24,
+        24
+      ],
+      "overload": [
+        24,
+        24
+      ]
+    },
+    "client_exit_codes": [
+      0,
+      0
+    ],
+    "services_restored": true,
+    "recording_sessions": {
+      "manifests": 8,
+      "complete": 8,
+      "recorder_last_error": null
+    },
+    "recording_fps": {
+      "busy": 14.866666666666667,
+      "overload": 14.866666666666667,
+      "recovery": 7.166666666666667
+    },
+    "processed_fps_per_camera": {
+      "normal": 29.91320627925195,
+      "busy": 29.208744504242286,
+      "overload": 23.48133408842763,
+      "recovery": 29.83093128608763
+    },
+    "visible_capacity_losses": {
+      "busy": {
+        "A_missed": 5,
+        "A_replaced": 16,
+        "B_missed": 4,
+        "B_replaced": 17
+      },
+      "overload": {
+        "A_missed": 86,
+        "A_replaced": 104,
+        "B_missed": 99,
+        "B_replaced": 93
+      },
+      "recovery": {
+        "A_replaced": 6,
+        "B_replaced": 8
+      }
+    },
+    "interpretation": "All requested enrollment work completed and losses remain visible. The run is an integrity check for the new measurement method, not a causal production-throughput comparison against older harness runs."
+  },
+  "verification": {
+    "benchmark_tests": "92 passed",
+    "diff_check": "PASS",
+    "result_generator_contract_recorded": true
+  },
+  "decision": "ACCEPT as a benchmark-harness improvement. It removes about 2.22 seconds of Jetson thread CPU from synthetic enrollment pixel generation in the standard run, adds only 5.625 MiB of reusable benchmark memory, preserves the complete 21-request/176-image production enrollment workload, and makes future appliance measurements less self-interfering. Do not claim the resulting FPS difference versus old runs as a production optimization; the workload generator itself changed."
+}

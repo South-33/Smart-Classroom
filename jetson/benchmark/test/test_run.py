@@ -625,6 +625,36 @@ def test_warmup_waits_for_both_fresh_cameras_and_keeps_its_original_start():
     assert scene.started == 60
 
 
+def test_synthetic_enrollment_frames_reuse_distinct_contiguous_seeded_views() -> None:
+    seed = 20261008
+    source = benchmark._SyntheticEnrollmentFrames(seed, lanes=4)
+    first = source.take(4)
+    second = source.take(4)
+
+    expected = np.random.default_rng(seed).integers(
+        55, 190, size=(4, 384, 640, 3), dtype=np.uint8
+    )
+    for lane, frame in enumerate(first):
+        assert frame.shape == (384, 640, 3)
+        assert frame.dtype == np.uint8
+        assert frame.flags.c_contiguous
+        np.testing.assert_array_equal(frame, expected[lane])
+    assert all(not np.shares_memory(first[a], first[b]) for a in range(4) for b in range(a))
+
+    # The second batch is a row-rolled view of the same independent lanes,
+    # preserving high-entropy pixels without another full-frame RNG allocation.
+    for lane, frame in enumerate(second):
+        assert frame.flags.c_contiguous
+        np.testing.assert_array_equal(frame, np.roll(expected[lane], -97, axis=0))
+        assert not np.array_equal(frame, first[lane])
+
+
+def test_synthetic_enrollment_frames_reject_oversized_batch() -> None:
+    source = benchmark._SyntheticEnrollmentFrames(7, lanes=4)
+    with pytest.raises(ValueError, match="exceeds 4 lanes"):
+        source.take(5)
+
+
 def test_synthetic_enrollment_reaches_real_crop(tmp_path):
     trace = benchmark.Trace(tmp_path)
     try:

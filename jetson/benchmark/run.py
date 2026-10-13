@@ -28,7 +28,7 @@ from urllib.request import urlopen
 
 import numpy as np
 
-from pipeline.production.config import check_production_config
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, check_production_config
 from pipeline.production.preview.ipc import default_ipc_dir, read_status
 from pipeline.production.timing_trace import stage_marker
 
@@ -58,6 +58,55 @@ CLIENT_RESOURCE_PROPERTIES = (
 # the capacity limit it is meant to measure.
 TRACE_SAMPLE_EVERY = 8
 FULL_TRACE_STAGES = frozenset({"detector", "pose", "face_id", "pad", "model_batch"})
+
+
+class _SyntheticEnrollmentFrames:
+    """Reuse seeded enrollment pixels instead of timing random-image allocation.
+
+    The benchmark is intended to exercise production pose/AdaFace/admission/save
+    work, not NumPy random filling. One independent texture per maximum pose lane
+    keeps simultaneously submitted B4 frames non-overlapping. Later batches use
+    full-width rolling row views, which remain C-contiguous and allocation-free.
+    """
+
+    _HEIGHT = 384
+    _WIDTH = 640
+    _CHANNELS = 3
+    _ROW_STEP = 97  # Coprime with 384, so a lane repeats only after 384 batches.
+
+    def __init__(
+        self,
+        seed: int,
+        *,
+        lanes: int = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
+    ) -> None:
+        if lanes < 1:
+            raise ValueError("synthetic enrollment lanes must be positive")
+        rng = np.random.default_rng(int(seed))
+        base = rng.integers(
+            55,
+            190,
+            size=(lanes, self._HEIGHT, self._WIDTH, self._CHANNELS),
+            dtype=np.uint8,
+        )
+        # Duplicate rows once so every rolling full-height window is a
+        # C-contiguous view; no per-request pixel copy or RNG fill is needed.
+        self._rows = np.concatenate((base, base), axis=1)
+        self._lanes = int(lanes)
+        self._batch_index = 0
+
+    def take(self, count: int) -> list[np.ndarray]:
+        requested = int(count)
+        if not 1 <= requested <= self._lanes:
+            raise ValueError(
+                f"synthetic enrollment batch {requested} exceeds {self._lanes} lanes"
+            )
+        offset = (self._batch_index * self._ROW_STEP) % self._HEIGHT
+        self._batch_index += 1
+        return [
+            self._rows[lane, offset : offset + self._HEIGHT]
+            for lane in range(requested)
+        ]
 
 
 def _clock_anchor(label: str) -> dict[str, int | str]:
@@ -1280,10 +1329,13 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
             detection_preparer=prepare, detection_finisher=finish)
         wrap(trace, scene, detector, "prepare_detection_batch", "enrollment_prepare")
         wrap(trace, scene, detector, "finish_prepared_detection_batch", "enrollment_crop")
-        rng = np.random.default_rng(scene.definition["seed"] + 1)
         request_sequence = 0
         job_trace_enabled = os.environ.get("SMARTCAMPUS_BENCHMARK_JOB_TRACE") == "1"
         schedule = enrollment_request_schedule(scene.definition)
+        synthetic_frames = _SyntheticEnrollmentFrames(
+            scene.definition["seed"] + 1,
+            lanes=proxy.max_detection_batch_size,
+        )
         for scheduled in schedule:
             if stop.is_set():
                 break
@@ -1304,8 +1356,9 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
             timed_out = False
             interrupted = False
             for offset in range(0, amount, proxy.max_detection_batch_size):
-                frames = [rng.integers(55, 190, size=(384, 640, 3), dtype=np.uint8)
-                          for _ in range(min(proxy.max_detection_batch_size, amount-offset))]
+                frames = synthetic_frames.take(
+                    min(proxy.max_detection_batch_size, amount - offset)
+                )
                 try:
                     candidates = proxy.detect_best_batch(frames)
                     detections = [detection for detection, _ in candidates if detection is not None]
@@ -1760,6 +1813,18 @@ def run(
     result = {"purpose":"compute", "scope":"full-device synthetic scene", "source":"real camera capture and decode, then moving seeded texture",
         "sampling_schema_version":2,
         "expected_enrollment_work":expected_enrollment_work(definition),
+        "synthetic_enrollment_frames": {
+            "method": "preallocated_seeded_rolling_row_views",
+            "shape": [
+                _SyntheticEnrollmentFrames._HEIGHT,
+                _SyntheticEnrollmentFrames._WIDTH,
+                _SyntheticEnrollmentFrames._CHANNELS,
+            ],
+            "pixel_range_inclusive": [55, 189],
+            "lanes": DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
+            "row_step": _SyntheticEnrollmentFrames._ROW_STEP,
+            "allocation_scope": "one independent texture per pose lane before scheduled enrollment work",
+        },
         "semantic_replacements":["raw detector rows before production filtering","raw pose rows before production decoding","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
