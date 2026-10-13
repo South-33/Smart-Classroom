@@ -1,0 +1,48 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Qualify Camera A GStreamer v4l2src I/O modes without changing MJPEG negotiation, jpegdec, BGR output, frame cadence or any perception settings.",
+  "scope": "Isolated live Camera A capture. Engine stopped for exclusive camera ownership and restored automatically by the probe.",
+  "pipeline_constant": "v4l2src /dev/video0 -> image/jpeg 1920x1080@30 -> jpegdec max-threads=4 -> BGR -> appsink",
+  "variants": {
+    "mmap_io_mode_2": {
+      "opened": true,
+      "fps": [
+        29.9145,
+        29.9655
+      ],
+      "cpu_ms_per_frame": [
+        16.3348,
+        16.5162
+      ]
+    },
+    "auto_io_mode_0": {
+      "opened": true,
+      "fps": [
+        29.9345,
+        29.8886
+      ],
+      "cpu_ms_per_frame": [
+        19.8213,
+        17.0942
+      ]
+    },
+    "userptr_io_mode_3": {
+      "opened": false,
+      "error": "GStreamer v4l2src could not start: no downstream pool to import from"
+    },
+    "dmabuf_io_mode_4": {
+      "opened": true,
+      "fps": [
+        29.9434,
+        29.9449
+      ],
+      "cpu_ms_per_frame": [
+        20.8645,
+        19.128
+      ]
+    }
+  },
+  "interpretation": "The selected mmap path is both supported and lowest-CPU in the interleaved live qualification. Compressed MJPEG transport is not the dominant Camera A cost; alternate buffer ownership either fails or adds overhead before the same decoder.",
+  "decision": "REJECT alternate V4L2 I/O modes. Keep v4l2src io-mode=2 for Camera A.",
+  "production_source_changed": false
+}
