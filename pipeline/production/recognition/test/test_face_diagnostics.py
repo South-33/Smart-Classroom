@@ -4,6 +4,7 @@ from math import log2
 
 from pipeline.production.recognition.face_diagnostics import (
     measure_face_crop,
+    measure_face_luma_blur,
 )
 
 
@@ -39,6 +40,10 @@ def test_full_face_diagnostics_match_prior_pixel_measurements() -> None:
                 "laplacian_var": round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 4),
             }
             assert {key: metrics[key] for key in expected} == expected
+            assert measure_face_luma_blur(crop) == {
+                "laplacian_var": expected["laplacian_var"],
+                "mean_luma": expected["mean_luma"],
+            }
 
 
 def test_dark_flat_crop_keeps_native_measurements_without_admission_policy():

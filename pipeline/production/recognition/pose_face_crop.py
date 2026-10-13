@@ -16,7 +16,10 @@ from pipeline.production.pose.pose import estimate_face_pose
 from pipeline.production.types import PersonTrack
 from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH
 from pipeline.production.utils import clamp_box
-from pipeline.production.recognition.face_diagnostics import measure_face_crop
+from pipeline.production.recognition.face_diagnostics import (
+    measure_face_crop,
+    measure_face_luma_blur,
+)
 from pipeline.production.recognition.adaface_embedder import _FaceDetection, AdaFaceEmbedder
 
 
@@ -620,6 +623,7 @@ def pose_face_detection(
     calibration: PoseFaceCalibration | None = None,
     *,
     estimate_pose: bool = True,
+    full_diagnostics: bool = True,
 ) -> tuple[_FaceDetection | None, str | None]:
     """Create an AdaFace-compatible candidate from existing pose landmarks."""
     geometry, rejection = pose_face_geometry(
@@ -652,7 +656,11 @@ def pose_face_detection(
         if estimate_pose
         else None
     )
-    metrics = measure_face_crop(crop, geometry.bbox, geometry.landmarks, frame.shape)
+    metrics = (
+        measure_face_crop(crop, geometry.bbox, geometry.landmarks, frame.shape)
+        if full_diagnostics
+        else measure_face_luma_blur(crop)
+    )
     return (
         _FaceDetection(
             bbox=geometry.bbox,
@@ -728,6 +736,7 @@ class PoseEnrollmentDetector:
                 self.face_config,
                 self.calibration,
                 estimate_pose=False,
+                full_diagnostics=False,
             )
             results.append((detection, rejection))
         return results

@@ -5,6 +5,24 @@ import cv2
 import numpy as np
 
 
+def measure_face_luma_blur(face_crop: np.ndarray) -> dict[str, float]:
+    """Measure only the two pixel diagnostics consumed by enrollment.
+
+    Keep the same grayscale, native moment/Laplacian implementations and public
+    four-decimal values as :func:`measure_face_crop`, without computing the
+    live-only histogram, entropy, contrast or geometry diagnostics.
+    """
+    luminance = _luminance(face_crop)
+    if luminance.size == 0:
+        raise ValueError("Cannot measure an empty face crop")
+    mean_luma, _contrast_std = _gray_mean_std(luminance)
+    laplacian_var = _laplacian_variance(luminance)
+    return {
+        "laplacian_var": round(laplacian_var, 4),
+        "mean_luma": round(mean_luma, 4),
+    }
+
+
 def measure_face_crop(
     face_crop: np.ndarray,
     face_bbox: tuple[int, int, int, int],

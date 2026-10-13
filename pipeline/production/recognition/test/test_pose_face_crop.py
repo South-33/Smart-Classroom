@@ -161,6 +161,7 @@ def test_enrollment_does_not_compute_discarded_head_pose(monkeypatch) -> None:
     assert rejection is None
     assert detection is not None
     assert detection.pose is None
+    assert set(detection.metrics) == {"laplacian_var", "mean_luma"}
 
 
 def _pose_points(confidence: float = 0.95) -> tuple[tuple[float, float, float], ...]:
