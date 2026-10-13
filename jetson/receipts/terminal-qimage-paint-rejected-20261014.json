@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Test whether the physical xcb terminal can remove per-frame QPixmap conversion/scaling by painting BGR QImage frames directly while preserving the 30 FPS preview and rendered pixels.",
+  "device": "Jetson Orin Nano Super",
+  "display": "GDM/Xorg minimal appliance session, 1080x1920, Qt xcb",
+  "workload": {
+    "camera_panes": 2,
+    "source_size": [640, 360],
+    "pane_size": [1080, 608],
+    "fps_per_pane": 30,
+    "measured_frames_per_pane": 240,
+    "trial_order": ["current", "direct", "scaled_image", "scaled_image", "direct", "current"]
+  },
+  "paths": {
+    "current": "QImage Format_BGR888 -> QPixmap.fromImage -> QPixmap.scaled KeepAspectRatio/FastTransformation -> QLabel",
+    "direct": "retain BGR QImage and QPainter.drawImage directly into the 1080x608 widget",
+    "scaled_image": "QImage.scaled KeepAspectRatio/FastTransformation then QPainter.drawImage without QPixmap"
+  },
+  "pixel_parity": {
+    "direct_vs_current_exact": true,
+    "direct_max_abs": 0,
+    "scaled_image_vs_current_exact": true,
+    "scaled_image_max_abs": 0
+  },
+  "cpu_percent_one_core_mean": {
+    "current": {
+      "terminal_process": 13.9806,
+      "xorg": 12.1872,
+      "combined": 26.1678
+    },
+    "direct": {
+      "terminal_process": 23.8737,
+      "xorg": 9.6873,
+      "combined": 33.5610
+    },
+    "scaled_image": {
+      "terminal_process": 37.3029,
+      "xorg": 10.5623,
+      "combined": 47.8652
+    }
+  },
+  "decision": "REJECT. Both alternative renderers preserve pixels exactly, but direct QImage painting increases combined terminal+Xorg CPU by about 28% and explicit QImage scaling by about 83%. Keep the existing QPixmap path; on this Xorg/xcb stack it is materially more efficient than moving scaling into the client paint path.",
+  "production_runtime_changed": false,
+  "post_test_state": "The production terminal service was restarted automatically after the isolated trial."
+}
