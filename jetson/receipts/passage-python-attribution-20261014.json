@@ -1,0 +1,34 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Attribute the remaining quiet-room Passage worker CPU after the accepted empty-token kernel optimization, without changing the 20 Hz model cadence or runtime behavior.",
+  "capture": {
+    "run": "jetson/benchmark/output/passage-python-profile-20261014",
+    "target_pid": 346018,
+    "target_role": "engine child without video-device file descriptors; Passage worker",
+    "duration_seconds": 20,
+    "py_spy_rate_hz": 49,
+    "python_stack_samples": 994,
+    "python_read_errors": 0,
+    "perfetto_errors": [],
+    "worker_cpu_percent_one_core": 7.06,
+    "worker_rss_peak_bytes": 428998656,
+    "collector_cpu_percent_one_core": 2.14,
+    "note": "Diagnostic only. Stack observations are not exact durations and collector CPU is not a throughput correction."
+  },
+  "python_leaf_observations": {
+    "multiprocessing_connection_recv": 904,
+    "torch_module_call_impl": 43,
+    "pack_endpoint_lifecycle": 7,
+    "settle_frame": 4,
+    "multiprocessing_reduction_dumps": 3,
+    "pack_people_total": 4,
+    "scene_people_features": 2
+  },
+  "interpretation": [
+    "About 91% of sampled Passage Python stacks were blocked in multiprocessing receive, so the worker is predominantly sleeping between production messages rather than spinning or repeatedly rebuilding features.",
+    "After the empty-token kernel change, the largest visible active work is the actual PyTorch directional model step. Feature packing, settlement, serialization and lifecycle packing are all sparse in this quiet-room capture.",
+    "A global reusable SceneCrossingFrame buffer would also be unsafe because offline installed evaluation intentionally retains feature frames for later batched scoring. A production-only ownership protocol would add complexity for work that this profile does not establish as material."
+  ],
+  "decision": "KEEP the current Passage feature-stream allocation/IPC design. Do not add reusable mutable frame buffers or feature-packing complexity based on quiet-room CPU. Revisit only with populated-scene evidence showing feature packing as a sustained hotspot.",
+  "production_runtime_changed": false
+}
