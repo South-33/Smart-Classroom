@@ -1,0 +1,110 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Improve overdue live PAD freshness by using the already-qualified MiniFAS B2 path when two PAD faces are ready, instead of forcing one B1 face per defer interval.",
+  "reference": "native-yuyv-fixed-candidate-full-20261014",
+  "candidate": "pad-overdue-b2-full-20261014",
+  "workload": "Identical deterministic 21 enrollment requests / 176 images, 20 s warmup and seven 30 s phases.",
+  "source_provenance": {
+    "engine_sha256": "2a7774c64a1b4115bb7592254ccdfd805daa7a95798af4657e6422a01a1fdf5b",
+    "local_shippable_engine_sha256_matches_candidate": true,
+    "change": "When PAD is overdue and no measured slack batch is available, service min(pending, 2) instead of forcing batch size 1."
+  },
+  "device_basis": {
+    "gpu_clock_hz": 816000000,
+    "minifas_current_engine_wall_mean_ms": {
+      "B1": 1.9832,
+      "B2": 1.9773,
+      "B6": 2.1653
+    },
+    "existing_runtime_contract": "Production MiniFAS already supports/uses B1-B6 depending available slack; this changes overdue scheduling only, not model bytes, thresholds, crops or result interpretation."
+  },
+  "busy": {
+    "processed_fps_reference": 29.345,
+    "processed_fps_candidate": 29.252,
+    "processed_fps_change_percent": -0.32,
+    "pad_completed_tracks_reference": 38,
+    "pad_completed_tracks_candidate": 42,
+    "identity_completed_tracks_reference": 38,
+    "identity_completed_tracks_candidate": 40,
+    "oldest_queue_age_mean_ms_reference": 3095.0,
+    "oldest_queue_age_mean_ms_candidate": 3146.4,
+    "oldest_queue_age_p95_ms_reference": 5742.4,
+    "oldest_queue_age_p95_ms_candidate": 5589.1,
+    "visible_capture_and_replacement_losses_reference": 33,
+    "visible_capture_and_replacement_losses_candidate": 44,
+    "recording_fps_reference": 14.733,
+    "recording_fps_candidate": 14.8
+  },
+  "overload": {
+    "processed_fps_reference": 23.272,
+    "processed_fps_candidate": 23.19,
+    "processed_fps_change_percent": -0.36,
+    "pad_calls_items_reference": [
+      56,
+      56
+    ],
+    "pad_calls_items_candidate": [
+      55,
+      110
+    ],
+    "pad_wall_mean_ms_reference": 8.453,
+    "pad_wall_mean_ms_candidate": 9.039,
+    "pad_completed_tracks_reference": 52,
+    "pad_completed_tracks_candidate": 82,
+    "identity_completed_tracks_reference": 45,
+    "identity_completed_tracks_candidate": 47,
+    "oldest_queue_age_mean_ms_reference": 5418.2,
+    "oldest_queue_age_mean_ms_candidate": 4262.3,
+    "oldest_queue_age_p95_ms_reference": 8481.1,
+    "oldest_queue_age_p95_ms_candidate": 6992.7,
+    "oldest_queue_age_max_ms_reference": 8587.7,
+    "oldest_queue_age_max_ms_candidate": 7331.0,
+    "oldest_unadmitted_max_ms_reference": 12765.0,
+    "oldest_unadmitted_max_ms_candidate": 6010.6,
+    "visible_capture_and_replacement_losses_reference": 386,
+    "visible_capture_and_replacement_losses_candidate": 387,
+    "camera_b_frame_age_mean_ms_reference": 25.01,
+    "camera_b_frame_age_mean_ms_candidate": 24.85,
+    "recording_fps_reference": 14.8,
+    "recording_fps_candidate": 14.833
+  },
+  "common": {
+    "workload_complete": true,
+    "enrollment_requested": 176,
+    "enrollment_completed": 176,
+    "recording_drops": 0,
+    "sealed_recording_sessions": 8,
+    "recording_unsealed_sessions": 0,
+    "recognition_queue_evictions": 0,
+    "busy_overload_recovery_gpu_clock_hz": 816000000
+  },
+  "interpretation": "The candidate is intentionally a freshness trade, not an FPS optimization. Under overload it clears substantially more already-admitted PAD work and roughly halves the oldest unadmitted tail while camera throughput and visible losses remain effectively flat. It does not skip frames, lower quality, change thresholds, or discard recognition work.",
+  "decision": "ACCEPT. Two deterministic full runs with the exact shippable source show the same overload behavior: B2 clears roughly 80 overdue PAD tracks per phase with materially shorter queue tails while camera throughput stays near 23.2-23.4 FPS and recording drops remain zero. Use B2 only when two overdue PAD faces are already ready; retain normal slack batching and existing priority order.",
+  "repeat": {
+    "run": "minifas-async-candidate-20261014",
+    "provenance_note": "Despite the exploratory name, saved source hashes are the exact B2-only source: engine 2a7774..., committed gpu_queue/anti_spoof/anti_spoof_tensorrt bytes.",
+    "workload_complete": true,
+    "enrollment_completed": 176,
+    "recording_drops": 0,
+    "busy": {
+      "processed_fps": 29.349,
+      "pad_completed_tracks": 42,
+      "identity_completed_tracks": 40,
+      "oldest_queue_age_mean_ms": 2714.9,
+      "oldest_queue_age_p95_ms": 5342.3
+    },
+    "overload": {
+      "processed_fps": 23.355,
+      "pad_calls_items": [
+        55,
+        110
+      ],
+      "pad_completed_tracks": 80,
+      "identity_completed_tracks": 46,
+      "oldest_queue_age_mean_ms": 3913.7,
+      "oldest_queue_age_p95_ms": 6395.5,
+      "oldest_unadmitted_max_ms": 6201.7,
+      "camera_b_frame_age_mean_ms": 22.13
+    }
+  }
+}

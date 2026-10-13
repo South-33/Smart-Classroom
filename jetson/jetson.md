@@ -825,6 +825,16 @@ do not trade extra CPU or pixel quality for lower pipe latency. Evidence:
 [recorder-mpeg4-threading-rejected-20261014.json](receipts/recorder-mpeg4-threading-rejected-20261014.json).
 Keep profiler FPS separate from capacity and require materially new evidence
 before reopening those branches.
+[Overdue PAD B2 evidence](receipts/pad-overdue-b2-accepted-20261014.json) keeps
+the existing MiniFAS model/crops/thresholds and changes only forced-service batch
+width when two PAD faces are already waiting. In the deterministic overload
+phase it completed 82 PAD tracks versus 52 in reference and reduced oldest queue
+mean/p95 from about 5.42/8.48 s to 4.26/6.99 s, while processed throughput moved
+23.27 -> 23.19 FPS/camera, visible losses stayed effectively flat and recording
+drops stayed zero. Keep it as a freshness improvement, not an FPS claim. A more
+complex async MiniFAS prelaunch did overlap about 2.9 ms per firing but restored
+the worse long-tail backlog; it is rejected and removed. Evidence:
+[PAD prelaunch rejection](receipts/pad-prelaunch-rejected-20261014.json).
 [Review evidence](receipts/appliance-compute-review-20261013.json) retains the
 original host-wait measurements and bounded native zoom.
 

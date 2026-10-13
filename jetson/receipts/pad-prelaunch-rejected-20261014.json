@@ -1,0 +1,66 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Test whether launching already-overdue MiniFAS PAD asynchronously after model/tracking work and finishing it after CPU publication can hide GPU wait without changing PAD semantics.",
+  "screen": "pad-prelaunch-screen-20261014",
+  "full_trial": "minifas-async-baseline-20261014",
+  "source_provenance": {
+    "engine_sha256": "10058fe80fc126d460527d7708f6d12d3258cfcf13d5daf0022e7df5ade02c30",
+    "gpu_queue_sha256": "d02b5df17417cf77acff6ee168f9196c3560abb8babcb48185e9c47c6fc6887a",
+    "anti_spoof_sha256": "9a71a4dcc0da6e005847f81c63cb7e212cdb9e0946afa3ef0c3bb2a2a410edeb",
+    "anti_spoof_tensorrt_sha256": "5ef44312a1f1bea701ec28a4209df94559c8947ebbb95223a45b74b8a0ac183f"
+  },
+  "screen_overlap": {
+    "prelaunches_lifetime": 9,
+    "prelaunch_ms_mean": 2.355,
+    "finish_wait_ms_mean": 1.233,
+    "overlap_ms_mean": 1.997
+  },
+  "full_overlap": {
+    "prelaunches_lifetime": 49,
+    "prelaunch_ms_mean": 2.394,
+    "finish_wait_ms_mean": 1.269,
+    "overlap_ms_mean": 2.892,
+    "overlap_ms_max": 17.17
+  },
+  "full_comparison_against_b2_only": {
+    "overload_processed_fps_b2": 23.19,
+    "overload_processed_fps_async": 23.242,
+    "overload_pad_completed_tracks_b2": 82,
+    "overload_pad_completed_tracks_async": 52,
+    "overload_identity_completed_tracks_b2": 47,
+    "overload_identity_completed_tracks_async": 52,
+    "overload_oldest_queue_age_mean_ms_b2": 4262.3,
+    "overload_oldest_queue_age_mean_ms_async": 5914.8,
+    "overload_oldest_queue_age_p95_ms_b2": 6992.7,
+    "overload_oldest_queue_age_p95_ms_async": 8522.4,
+    "overload_oldest_unadmitted_max_ms_b2": 6010.6,
+    "overload_oldest_unadmitted_max_ms_async": 12314.2,
+    "recording_drops_both": 0
+  },
+  "complexity": "Adds explicit one-in-flight TensorRT PAD lifecycle, CUDA event polling/synchronization, scheduler prelaunch state, shutdown handling and extra queue ownership checks across four runtime modules.",
+  "decision": "REJECT. A full source-hash-matched repeat confirms the async lifecycle is worse than B2-only: it completes much less overdue PAD work, roughly doubles the oldest-unadmitted tail, and is slightly slower in overload despite measurable overlap. Keep the synchronous MiniFAS owner and the small overdue-B2 scheduler only.",
+  "matched_repeat": {
+    "async_run": "minifas-async-baseline-20261014",
+    "b2_only_run": "minifas-async-candidate-20261014",
+    "provenance": "Names are exploratory; hashes identify async vs B2-only source.",
+    "async": {
+      "overload_processed_fps": 23.242,
+      "pad_completed_tracks": 52,
+      "identity_completed_tracks": 52,
+      "oldest_queue_age_mean_ms": 5914.8,
+      "oldest_queue_age_p95_ms": 8522.4,
+      "oldest_unadmitted_max_ms": 12314.2,
+      "camera_b_frame_age_mean_ms": 14.57
+    },
+    "b2_only": {
+      "overload_processed_fps": 23.355,
+      "pad_completed_tracks": 80,
+      "identity_completed_tracks": 46,
+      "oldest_queue_age_mean_ms": 3913.7,
+      "oldest_queue_age_p95_ms": 6395.5,
+      "oldest_unadmitted_max_ms": 6201.7,
+      "camera_b_frame_age_mean_ms": 22.13
+    },
+    "recording_drops_both": 0
+  }
+}

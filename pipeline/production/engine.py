@@ -1563,7 +1563,16 @@ class ProductionEngine:
             >= FACE_GPU_MAX_DEFER_SECONDS
         )
         if pad_capacity or pad_due:
-            if self._service_anti_spoof(batch_size=pad_capacity or 1):
+            # The qualified MiniFAS engine is optimized for B2: saved Jetson
+            # traces show B2 is no slower than B1, while overload otherwise
+            # forces one overdue PAD face every defer interval and strands the
+            # rest of the already-admitted queue. Keep the forced batch small
+            # so camera work remains bounded; normal slack still controls
+            # larger opportunistic batches above.
+            overdue_batch = min(pad_count, 2)
+            if self._service_anti_spoof(
+                batch_size=pad_capacity or overdue_batch
+            ):
                 self._last_anti_spoof_service_at = time.monotonic()
                 return True
         if any(

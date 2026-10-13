@@ -571,6 +571,35 @@ def test_pad_timing_spike_cannot_strand_face_work(camera_waiting: bool) -> None:
     assert batches == [1]
 
 
+@pytest.mark.parametrize("camera_waiting", [False, True])
+def test_overdue_pad_batches_two_ready_faces(camera_waiting: bool) -> None:
+    engine = ProductionEngine(
+        config_path=Path("pipeline/production/config.json"),
+        registry_path=Path("registry.json"),
+    )
+    engine.anti_spoof = SimpleNamespace(batch_seconds={1: .004, 2: .004})
+    engine.streams = {
+        "A": SimpleNamespace(
+            recognition=SimpleNamespace(
+                pending_anti_spoof_count=lambda: 2,
+                approved_face_count=lambda: 0,
+            )
+        )
+    }
+    engine.scheduler = SimpleNamespace(
+        has_nominal_slack=lambda _minimum: False,
+        has_waiting_frame=lambda: camera_waiting,
+    )
+    engine._last_anti_spoof_service_at = 0.0
+    batches = []
+    engine._service_anti_spoof = (
+        lambda *, batch_size: batches.append(batch_size) or True
+    )
+
+    assert engine._service_one_slack_unit() is True
+    assert batches == [2]
+
+
 @pytest.mark.parametrize("method", ["pose", "embed_detections_batch"])
 @pytest.mark.parametrize("camera_waiting", [False, True])
 def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str, camera_waiting: bool) -> None:
