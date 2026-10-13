@@ -12,6 +12,25 @@ from jetson.benchmark.system_trace import _cupti_health, _perfetto_health, inspe
 from jetson.benchmark.trace_report import _power_transitions
 
 
+def test_native_query_sorts_delayed_packets_without_losing_them(monkeypatch, tmp_path):
+    launcher = tmp_path / "trace_processor"
+    launcher.write_text("#!/usr/bin/env python3\n")
+    monkeypatch.setattr(system_trace, "_tool", lambda name: str(launcher))
+    monkeypatch.setattr(system_trace.subprocess, "check_output", lambda *a, **kw: "Perfetto v58.2")
+    invoked = []
+
+    def run(command, **kwargs):
+        invoked.append(command)
+        return SimpleNamespace(stdout='"id"\n1\n2\n')
+
+    monkeypatch.setattr(system_trace.subprocess, "run", run)
+    result = query(tmp_path / "system.pftrace", "select id from slice", limit=1)
+    assert "--full-sort" in invoked[0]
+    assert "limit 2" in invoked[0][-2]
+    assert result["rows"] == [["1"]]
+    assert result["truncated"] is True
+
+
 def test_trace_buffer_annotation_is_not_a_writable_setting():
     assert system_trace._buffer_size("7 (expanded: 1408)") == "7"
     assert system_trace._buffer_size("8192") == "8192"
@@ -177,11 +196,11 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert diagnosis["processes"][1]["cpu_percent_one_core"] == 20
     assert diagnosis["work_clock_boot_verified"] is True
     assert {m["name"]:m["at"] for m in diagnosis["markers"]} == {"normal":0,"command start":.005,"command end":.045}
-    assert diagnosis["phases"]["normal"]["recorded_cuda_busy_percent"] == 40
+    assert diagnosis["phases"]["normal"]["recorded_cuda_span_percent"] == 40
     timeline = [json.loads(line) for line in (tmp_path / "timeline.jsonl").read_text().splitlines()]
     interval = next(row for row in timeline if row["type"] == "time")
     assert interval["seconds"] == .05  # Final bins use their actual clipped width.
-    assert interval["recorded_cuda_busy_percent"] == 40  # Overlapping kernels count once.
+    assert interval["recorded_cuda_span_percent"] == 40  # Overlapping kernels count once.
     assert interval["runnable_ms"] == {"1": 10}
     detail = json.loads((tmp_path / "detail.json").read_text())
     assert detail["flows"][0]["destination_id"] == 101
@@ -300,6 +319,11 @@ def test_privileged_gpu_command_keeps_user_workers_writable(monkeypatch, tmp_pat
     assert user == "jetsonnum"
     assert "SMARTCAMPUS_BENCHMARK_SERVICE_USER=jetsonnum" in command
     assert "INJECTION_LOW_OVERHEAD=1" not in command
+    assert "SMARTCAMPUS_CUDA_GRAPH_ENVELOPES=0" in command
+    envelope, _ = system_trace._privileged_gpu_command(
+        ["python"], tmp_path / "libperfetto_cuda_injection.so", graph_envelopes=True,
+    )
+    assert "SMARTCAMPUS_CUDA_GRAPH_ENVELOPES=1" in envelope
     assert command[-8:] == [
         "/bin/sh",
         "-c",

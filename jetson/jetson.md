@@ -280,15 +280,16 @@ different window. `diagnosis.json` retains full rankings and phase details;
 `detail.json` retains original events for the chosen window. Use native
 Perfetto/SQL for deeper reads. Add `report --html` for the human graph. Text,
 joins and graphs run offline and add no Jetson collection work. Shared readers
-serve text and human views. Recorded CUDA busy time is a union of intervals,
-not a sum of concurrent streams or proof of full-device idle time.
+serve text and human views. Recorded CUDA span time is a union of intervals, not a sum of concurrent
+streams. Graph envelopes can include internal gaps or host work. Span coverage
+is not SM utilization or proof of full-device idle time.
 
 Choose evidence by the question, not one universal polling rate:
 
 | Question | Evidence | Timing |
 | --- | --- | --- |
 | What used or waited for CPU? | Whole-device scheduling/wakeups, process/thread epochs | Every recorded event; drain period is not sampling |
-| Which GPU operation ran or blocked its caller? | Deep CUDA APIs, kernels/copies, recorded links | Every recorded event; expensive diagnostic mode |
+| Which GPU operation ran or blocked its caller? | CUDA APIs, graph envelopes, other kernels/copies and recorded links; `--gpu-nodes` for graph internals | Every recorded event; diagnostic cost |
 | Is model execution or completion wait costly? | Compute `run --gpu-timing` | Sampled detector/pose CUDA event timing; not all GPU work |
 | Did protection or clock selection change? | OC1/2/3 latched counts; GPU selected min/max and observed frequency | 10 Hz, with read-start/end bounds |
 | Did load, power or temperature change? | GPU load; INA module power, CPU/EMC clocks and temperature | Load at 10 Hz; other counters at 1 Hz |
@@ -325,13 +326,19 @@ These details add observer cost; use them for diagnosis, not capacity claims.
 Use either built-in detail or a native config. Missing requested evidence and
 lost events prevent a complete capture claim.
 
-Deep CUDA evidence is explicit because it is expensive:
+CUDA evidence is explicit because it adds diagnostic cost:
 
 ```powershell
 .\dev.ps1 jetson benchmark trace record --gpu --output jetson/benchmark/output/system-gpu-check -- .venv/bin/python -m jetson.benchmark run --phase-seconds 1 --warmup-seconds 1 --allow-oc3-fallback --output jetson/benchmark/output/system-gpu-check/workload
 ```
 
-The `--gpu` path needs a launched command and ends when that command exits;
+Use `--gpu` first: it records each CUDA graph as one execution envelope and
+keeps kernels/copies outside graphs. All launch links, API spans and allocation
+lifetimes remain available. Use `--gpu-nodes` instead to record graph internals.
+A graph envelope does not reveal internal idle gaps, node copies or host work.
+Neither mode measures SM utilization.
+
+Both paths need a launched command and end when that command exits;
 do not combine it with `--seconds`. It uses the pinned open
 `perfetto-gpu-compute-injection` producer recorded in
 `jetson/benchmark/perfetto_cuda_producer.json`. Install or verify the exact
@@ -343,10 +350,12 @@ manifest.
 Perfetto owns scheduling, wakeups, process lifetime, CPU frequency/idle and
 one-second memory counters. Ordinary sysfs readers collect GPU load every 100 ms
 and selected/observed GPU clocks plus OC1/2/3 counters every 100 ms. INA power,
-CPU/EMC clocks and temperature remain once per second. Deep CUDA mode adds kernels,
-copies, runtime/driver API intervals, streams/contexts, recorded launch-to-GPU
+CPU/EMC clocks and temperature remain once per second. CUDA mode adds graph
+envelopes or individual nodes, other kernels/copies, runtime/driver API
+intervals, streams/contexts, recorded launch-to-GPU
 flows and logical CUDA allocation/free events to the same Perfetto clock.
-Runtime/driver callbacks are enabled across their full domains. Native categories
+Runtime/driver callbacks are enabled across their full domains. Graph launches
+and synchronization calls belong in the default API categories. Native categories
 control displayed detail; a custom config can enable `cuda_runtime.debug` and
 `cuda_driver.debug` to expose queries and other normally hidden APIs.
 Keep `system.pftrace` for the native viewer; `system.sqlite` supports bounded
@@ -392,10 +401,31 @@ root/sudo, so the harness runs only the diagnostic child privileged while
 targeting the installed `jetsonnum` user manager for service policy. This is
 not normal application identity.
 
-Deep capture uses the installed Perfetto v58.2 `TRACE_BUFFER_V2` setting. Its
+CUDA capture uses the installed Perfetto v58.2 `TRACE_BUFFER_V2` setting. Its
 older V1 streaming buffer lost three packet sequences in the October 13 screen;
 the same seven-phase V2 screen had zero Perfetto/CUPTI loss. Tool version and the
 native config are saved per run. See [timeline qualification](receipts/system-trace-timeline-20261013.json).
+CUDA activity arrives in batches. An explicit one-second flush keeps new
+records moving; full timestamp sorting prevents the importer from dropping
+delayed packets outside its streaming window. Native queries also use full
+sorting. This happens after measurement; it can use more importer memory.
+The producer keeps the original GPU bounds instead of clamping overlaps.
+
+The [October 13 graph-tracing comparison](receipts/gpu-graph-tracing-20261013.json)
+retained all 3,992 graph launch links with zero Perfetto/CUPTI loss. It reduced
+GPU intervals from 798,802 to 81,944. A final public-command comparison against
+a matched untraced control measured FPS changes of **-1.62% / -4.92% / -9.39%**
+in normal/busy/overload. These are short-screen observations, not a constant
+correction factor. Kernel detail remains more expensive.
+
+Use this workflow: untraced compute run for capacity; low-cost system trace for
+CPU/process/clock questions; `--gpu` for CUDA execution and waits;
+`--gpu-nodes` only when graph internals matter. Make a change from diagnostic
+evidence, then compare untraced runs to judge its value. Compare source, models,
+settings, clocks and delivered work. Saved CPU load includes different amounts
+of completed work and is not isolated profiler CPU cost. Never subtract trace
+overhead from FPS or treat a profiler-created stall as a production bottleneck.
+
 Capture completeness is separate from workload completion. Phase FPS must retain
 GPU clock steps and OC counters: a protection fallback changes capacity, so it
 cannot establish collector overhead against a run at different clocks.

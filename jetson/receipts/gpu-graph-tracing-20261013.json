@@ -1,0 +1,275 @@
+{
+  "date": "2026-10-13",
+  "decision": "Use whole CUDA graph envelopes for --gpu; retain every graph node with --gpu-nodes.",
+  "producer": {
+    "name": "perfetto-gpu-compute-injection",
+    "source": "https://github.com/dreveman/perfetto-gpu-compute-injection",
+    "source_commit": "43145d265692af6a8ff16588361a0c0f374c0fa3",
+    "license": "Apache-2.0",
+    "patch": "jetson/benchmark/perfetto_cuda_producer.patch",
+    "patch_sha256": "ac9fb153d700c13d4714f9bd656a28b9c6f1f5ac47cd6f5314aa5aa72ee047fa",
+    "qualified_binary_sha256": "5a9b1754e0d36a954c97ccaeaad9eacc79d3669c303aae911dd62c0992f27c77",
+    "install_path": "~/.local/lib/smartcampus/libperfetto_cuda_injection.so",
+    "build": {
+      "profile": "cargo release",
+      "jobs": 1,
+      "cuda": "12.6",
+      "cupti_version": 24,
+      "cxxflags_override": null,
+      "library_path": "/usr/local/cuda/lib64/stubs",
+      "rustc": "1.99.0 (b940084d7 2026-09-28)"
+    },
+    "qualification_receipt": "jetson/receipts/gpu-graph-tracing-20261013.json"
+  },
+  "screen": {
+    "warmup_seconds": 20,
+    "phase_seconds": 8,
+    "phase_count": 7,
+    "identity": "Privileged diagnostic child in every compared run"
+  },
+  "runs": {
+    "graph-collector-graphs-fixed-20261013": {
+      "path": "../benchmark/output/graph-collector-graphs-fixed-20261013",
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "provenance_digest_sha256": "5d55036d768411bc70a92eb7703c24a8a1d3662a71e4dbf19781d83e6ca8aede",
+      "phase_fps_per_camera": {
+        "normal": {
+          "A": 29.963646621235224,
+          "B": 29.963646621235224
+        },
+        "busy": {
+          "A": 27.769006923073956,
+          "B": 27.769006923073956
+        },
+        "overload": {
+          "A": 20.972643309653513,
+          "B": 20.972643309653513
+        }
+      },
+      "engine_cpu_percent_one_core": {
+        "normal": [
+          85.18571428571428
+        ],
+        "busy": [
+          117.42571428571429
+        ],
+        "overload": [
+          117.33428571428571
+        ]
+      },
+      "workload_complete": false,
+      "services_restored": true,
+      "enrollment_requested": 52,
+      "enrollment_completed": 40,
+      "recording_written_pairs": 440,
+      "recording_dropped_pairs": 0,
+      "files_sha256_verified": 46,
+      "capture_complete": true,
+      "application_exit": 0,
+      "perfetto_health": {
+        "warnings": [],
+        "errors": []
+      },
+      "cupti_health": {
+        "process_summaries": [
+          {
+            "dropped_records": 0,
+            "query_errors": 0
+          }
+        ],
+        "dropped_records": 0,
+        "query_errors": 0,
+        "errors": []
+      }
+    },
+    "graph-collector-nodes-fixed-20261013": {
+      "path": "../benchmark/output/graph-collector-nodes-fixed-20261013",
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "provenance_digest_sha256": "5d55036d768411bc70a92eb7703c24a8a1d3662a71e4dbf19781d83e6ca8aede",
+      "phase_fps_per_camera": {
+        "normal": {
+          "A": 25.643355542612618,
+          "B": 25.643355542612618
+        },
+        "busy": {
+          "A": 22.83466730471216,
+          "B": 22.83466730471216
+        },
+        "overload": {
+          "A": 19.176977550039318,
+          "B": 19.176977550039318
+        }
+      },
+      "engine_cpu_percent_one_core": {
+        "normal": [
+          97.37142857142855
+        ],
+        "busy": [
+          123.09714285714287
+        ],
+        "overload": [
+          119.91285714285716
+        ]
+      },
+      "workload_complete": false,
+      "services_restored": true,
+      "enrollment_requested": 44,
+      "enrollment_completed": 32,
+      "recording_written_pairs": 413,
+      "recording_dropped_pairs": 0,
+      "files_sha256_verified": 46,
+      "capture_complete": true,
+      "application_exit": 0,
+      "perfetto_health": {
+        "warnings": [],
+        "errors": []
+      },
+      "cupti_health": {
+        "process_summaries": [
+          {
+            "dropped_records": 0,
+            "query_errors": 0
+          }
+        ],
+        "dropped_records": 0,
+        "query_errors": 0,
+        "errors": []
+      }
+    },
+    "graph-collector-control-final-20261013": {
+      "path": "../benchmark/output/graph-collector-control-final-20261013",
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "provenance_digest_sha256": "45a8cca0353b07314e5dcf014e3a9baba4320444a9d53ca254c8427ba9373ac3",
+      "phase_fps_per_camera": {
+        "normal": {
+          "A": 29.934642985223665,
+          "B": 29.934642985223665
+        },
+        "busy": {
+          "A": 29.058630747967275,
+          "B": 29.058630747967275
+        },
+        "overload": {
+          "A": 22.720029511926374,
+          "B": 22.720029511926374
+        }
+      },
+      "engine_cpu_percent_one_core": {
+        "normal": [
+          79.32000000000001
+        ],
+        "busy": [
+          110.41000000000001
+        ],
+        "overload": [
+          117.02142857142857
+        ]
+      },
+      "workload_complete": false,
+      "services_restored": true,
+      "enrollment_requested": 60,
+      "enrollment_completed": 48,
+      "recording_written_pairs": 438,
+      "recording_dropped_pairs": 0,
+      "files_sha256_verified": 37
+    },
+    "graph-collector-default-final-20261013": {
+      "path": "../benchmark/output/graph-collector-default-final-20261013",
+      "scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+      "provenance_digest_sha256": "45a8cca0353b07314e5dcf014e3a9baba4320444a9d53ca254c8427ba9373ac3",
+      "phase_fps_per_camera": {
+        "normal": {
+          "A": 29.449184735116365,
+          "B": 29.449184735116365
+        },
+        "busy": {
+          "A": 27.62762827061297,
+          "B": 27.62762827061297
+        },
+        "overload": {
+          "A": 20.58645689372506,
+          "B": 20.58645689372506
+        }
+      },
+      "engine_cpu_percent_one_core": {
+        "normal": [
+          83.59285714285714
+        ],
+        "busy": [
+          114.58000000000001
+        ],
+        "overload": [
+          117.58714285714287
+        ]
+      },
+      "workload_complete": false,
+      "services_restored": true,
+      "enrollment_requested": 48,
+      "enrollment_completed": 48,
+      "recording_written_pairs": 430,
+      "recording_dropped_pairs": 0,
+      "files_sha256_verified": 46,
+      "capture_complete": true,
+      "application_exit": 0,
+      "perfetto_health": {
+        "warnings": [],
+        "errors": []
+      },
+      "cupti_health": {
+        "process_summaries": [
+          {
+            "dropped_records": 0,
+            "query_errors": 0
+          }
+        ],
+        "dropped_records": 0,
+        "query_errors": 0,
+        "errors": []
+      }
+    }
+  },
+  "final_fps_delta_percent": {
+    "normal": -1.6217,
+    "busy": -4.9245,
+    "overload": -9.3907
+  },
+  "event_reduction": {
+    "graph_mode_gpu_intervals": 81944,
+    "node_mode_gpu_intervals": 798802,
+    "graph_envelopes": 3992,
+    "envelopes_with_recorded_launch_flow": 3992,
+    "public_repeat_graph_envelopes": 3940,
+    "public_repeat_linked_graphs": 3940
+  },
+  "corrections": [
+    "Keep graph envelopes on logical context/stream queues with full-width identities; do not invent kernel attributes or hardware channels.",
+    "Record graph launch correlation and default driver synchronization APIs. Preserve original GPU bounds instead of clamping overlap or fabricating one-nanosecond intervals.",
+    "Explicit one-second flush and full timestamp sorting keep delayed activity usable. The original failed import is retained unchanged.",
+    "Text/HTML call the union execution spans, not GPU busy time or SM utilization. Graph internals require node detail."
+  ],
+  "initial_import_failure": {
+    "path": "../benchmark/output/graph-collector-integrated-20261013",
+    "capture_complete": false,
+    "streaming_sort_out_of_order_events": 47898,
+    "cupti_dropped_records": 0,
+    "cupti_query_errors": 0,
+    "full_sort_recheck_error_rows": 0,
+    "interpretation": "The raw trace can be fully sorted; the original SQLite import dropped delayed events. Do not upgrade the original capture claim."
+  },
+  "limits": [
+    "These are collector qualification and overhead screens, not full capacity or accuracy acceptance. Short phases leave enrollment incomplete and frame losses visible.",
+    "A graph envelope includes any internal gaps and host nodes. It omits per-node kernels/copies/memsets inside the graph; outside-graph activity remains recorded.",
+    "Deep runs change execution timing and application identity. No corrected FPS. Use untraced runs for capacity and to validate proposed production changes.",
+    "CPU rows are observed engine load while delivered work differs. They are not isolated profiler CPU cost; do not subtract them or add overlapping intervals.",
+    "Both matched pairs retain equal source/model/settings provenance within their pair. This is not an identical-work comparison between the two pairs.",
+    "All measured phases held GPU 816 MHz and OC3 1. Clock policy and electrical limits were unchanged.",
+    "Producer was built in /tmp/smartcampus-perfetto-graph-build-20261013/source with the recorded toolchain. Installer accepts these exact qualified bytes; differing rebuilds require qualification."
+  ],
+  "validation": "74 benchmark tests passed; public --gpu capture and native SQL queries passed on Jetson. Graph and node captures report zero Perfetto/CUPTI loss.",
+  "measured_conditions": {
+    "all_seven_measured_phases_in_all_four_runs": true,
+    "gpu_hz": 816000000,
+    "oc3_first": 1,
+    "oc3_last": 1
+  }
+}

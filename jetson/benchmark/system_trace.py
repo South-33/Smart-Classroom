@@ -112,6 +112,7 @@ GPU_CONFIG = CPU_CONFIG.replace(
     # without exhausting its buffer. V2 is qualified with the installed tool.
     "buffers { size_kb: 262144 fill_policy: RING_BUFFER experimental_mode: TRACE_BUFFER_V2 }",
 ).replace("file_write_period_ms: 1000", "file_write_period_ms: 250") + '''
+flush_period_ms: 1000
 data_sources { config { name: "gpu.renderstages.nv" } }
 data_sources { config { name: "gpu.track_event" track_event_config {
   enabled_categories: "cuda_runtime"
@@ -226,7 +227,7 @@ def _tool(name: str) -> str:
     return str(path)
 
 
-def _privileged_gpu_command(command: list[str], producer: Path) -> tuple[list[str], str]:
+def _privileged_gpu_command(command: list[str], producer: Path, *, graph_envelopes: bool = False) -> tuple[list[str], str]:
     import pwd
 
     user = pwd.getpwuid(os.getuid()).pw_name
@@ -241,6 +242,7 @@ def _privileged_gpu_command(command: list[str], producer: Path) -> tuple[list[st
         f"XDG_RUNTIME_DIR=/run/user/{os.getuid()}",
         f"SMARTCAMPUS_BENCHMARK_SERVICE_USER={user}",
         f"CUDA_INJECTION64_PATH={producer}",
+        f"SMARTCAMPUS_CUDA_GRAPH_ENVELOPES={int(graph_envelopes)}",
     ]
     for name in ("PATH", "LD_LIBRARY_PATH", "CUDA_HOME"):
         value = os.environ.get(name)
@@ -272,6 +274,7 @@ def capture(
     details: list[str] | None = None,
     pid: int | None = None,
     buffer_seconds: float = 3,
+    gpu_nodes: bool = False,
 ) -> dict:
     if os.name != "posix":
         raise RuntimeError("Record on the Jetson; inspect the exports on either machine")
@@ -279,6 +282,8 @@ def capture(
         raise ValueError("Capture seconds must be finite and positive")
     if gpu and not command:
         raise ValueError("Deep GPU tracing requires a launched command")
+    if gpu_nodes and not gpu:
+        raise ValueError("GPU node detail needs GPU tracing")
     if command and seconds is not None:
         raise ValueError("Launched-command traces end when the command exits; bound the workload itself")
     if not math.isfinite(buffer_seconds) or buffer_seconds < 0:
@@ -323,6 +328,8 @@ def capture(
         "seconds_requested": seconds, "application_launched": bool(command),
         "buffer_seconds_requested": buffer_seconds if command else 0,
         "gpu_mode": "deep" if gpu else "none",
+        "cuda_execution_detail": ("kernel_nodes" if gpu_nodes else "graph_envelopes") if gpu else None,
+        "import_sort": "full timestamp sort" if gpu else "streaming sort window",
         "detail": detail_scope,
         "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
         "kernel_settings_before": previous,
@@ -379,7 +386,7 @@ def capture(
             # These buffers are not benchmark warmup or measured workload time.
             stop.wait(buffer_seconds)
             launched, diagnostic_user = (
-                _privileged_gpu_command(command, producer) if gpu else (command, None)
+                _privileged_gpu_command(command, producer, graph_envelopes=not gpu_nodes) if gpu else (command, None)
             )
             if diagnostic_user:
                 result["diagnostic_service_user"] = diagnostic_user
@@ -439,9 +446,13 @@ def capture(
         # Native scheduling/counters stay in SQLite; typed ftrace fields remain
         # in the original trace instead of being duplicated into another index.
         export_options = [] if "io" in details else ["--no-ftrace-raw"]
+        # CUPTI delivers completed activity in batches. Import the original
+        # timestamps even when they arrive outside the streaming sort window.
+        if gpu:
+            export_options.append("--full-sort")
         subprocess.run([processor, *export_options, "export", "sqlite", "-o", str(root / "system.sqlite"), str(root / "system.pftrace")],
                        check=True, stdout=log, stderr=subprocess.STDOUT)
-        bounds = subprocess.check_output([processor, "-Q", "select start_ts,end_ts from trace_bounds",
+        bounds = subprocess.check_output([processor, *(["--full-sort"] if gpu else []), "-Q", "select start_ts,end_ts from trace_bounds",
                                           str(root / "system.pftrace")], text=True, stderr=log)
         result["trace_bounds_ns"] = [int(value) for value in next(csv.reader(io.StringIO(bounds.splitlines()[1])))]
     result["closed"] = True
@@ -541,7 +552,7 @@ def query(database: Path, sql: str, limit: int = 20) -> dict:
         version = "\n".join(line for line in version.splitlines() if not line.startswith("Downloading "))
         bounded = f"{modules}select * from ({statement}) limit {limit + 1}"
         completed = subprocess.run(
-            [*launcher, "-Q", bounded, str(database.resolve())],
+            [*launcher, "--full-sort", "-Q", bounded, str(database.resolve())],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -821,6 +832,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
     result = {"purpose": "system_trace", "window_seconds": [(begin-origin)/1e9, (end-origin)/1e9],
               "complete": metadata.get("complete"),
               "gpu_mode": metadata.get("gpu_mode", "none"),
+              "cuda_execution_detail": metadata.get("cuda_execution_detail", "kernel_nodes" if metadata.get("gpu_mode") == "deep" else None),
               "closed": metadata.get("closed", metadata.get("complete")),
               "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health", "detail_health")},
               "detail": metadata.get("detail", {}),

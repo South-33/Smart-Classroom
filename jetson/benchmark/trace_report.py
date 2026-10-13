@@ -193,7 +193,7 @@ def report_trace(root: Path, work: Path | None = None,
                 if name in phase_costs:
                     a, b = max(origin,a), min(end,b)
                     covered = _union(((x,y-x) for x,y in merged), a, b)
-                    phase_costs[name]["recorded_cuda_busy_percent"] = round(100*sum(y-x for x,y in covered)/(b-a),3)
+                    phase_costs[name]["recorded_cuda_span_percent"] = round(100*sum(y-x for x,y in covered)/(b-a),3)
     hardware = []
     if clock and (root / "hardware.jsonl").exists():
         with (root / "hardware.jsonl").open(encoding="utf-8") as source:
@@ -208,7 +208,7 @@ def report_trace(root: Path, work: Path | None = None,
     timeline = root / "timeline.jsonl"
     limits = {
         "cpu": "Running percent is one-core CPU time from scheduling events. Runnable time sums waiting threads, not a serial critical path. Open boundary intervals are excluded.",
-        "gpu": "Recorded CUDA union covers injected processes only, not all device/graphics work. A gap is absent recorded work, not proof of device idle or its cause. Deep tracing changes throughput and process privilege.",
+        "gpu": "Recorded CUDA span union covers injected processes only. Graph envelopes can include internal gaps or host work; span coverage is not SM utilization. Missing spans do not prove device idle. Deep tracing changes throughput and process privilege.",
         "memory": "Original 1-second samples, not per-frame memory peaks. Shared RSS overlaps; PSS only when requested.",
         "detail": "CPU scheduling and CUDA events retain their original nanosecond timestamps. Sampled application spans are incomplete; overlap alone is not a causal link.",
         "cost": "All report queries and graph construction run offline. Trace observer cost remains in measurements; no corrected FPS.",
@@ -225,7 +225,7 @@ def report_trace(root: Path, work: Path | None = None,
                    "cpu": {str(k): round(100*v/duration, 3) for k,v in cpu[index].items()},
                    "runnable_ms": {str(k): round(v/1e6, 3) for k,v in runnable[index].items()}}
             if metadata.get("gpu_mode") == "deep":
-                row["recorded_cuda_busy_percent"] = round(100*gpu_bins.get(index, {}).get(0, 0)/duration, 3)
+                row["recorded_cuda_span_percent"] = round(100*gpu_bins.get(index, {}).get(0, 0)/duration, 3)
             out.write(json.dumps(row, separators=(",", ":"))+"\n")
         for row in memory:
             out.write(json.dumps({"type": "memory", "at": (row["ts"]-origin)/1e9,
@@ -240,6 +240,7 @@ def report_trace(root: Path, work: Path | None = None,
     save(root / "detail.json", detail)
     findings = inspect(root, limit=8, work=work)
     summary = {"purpose": "system_diagnosis", "capture_complete": metadata.get("complete"), "gpu_mode": metadata.get("gpu_mode", "none"),
+               "cuda_execution_detail": findings.get("cuda_execution_detail"),
                "capture_health": findings["capture_health"], "duration_seconds": (end-origin)/1e9,
                "markers": sorted(markers, key=lambda m: m["at"]), "processes": processes,
                "phases": phase_costs,
@@ -257,7 +258,7 @@ def report_trace(root: Path, work: Path | None = None,
                          "workload_summary": str(work/"summary.json") if work_summary else None}}
     window_merged = _union(((r["ts"],r["dur"]) for r in gpu_detail), begin, stop)
     summary["detail_findings"] = {
-        "recorded_cuda_ms": sum(b-a for a,b in window_merged)/1e6 if metadata.get("gpu_mode") == "deep" else None,
+        "recorded_cuda_span_ms": sum(b-a for a,b in window_merged)/1e6 if metadata.get("gpu_mode") == "deep" else None,
         "recorded_flow_count": len(flows),
         "longest_cuda_host_calls": [{"name":r["name"],"pid":r["pid"],"tid":r["tid"],
                                      "start_seconds":(r["ts"]-origin)/1e9,"wall_ms":r["dur"]/1e6}
@@ -320,6 +321,8 @@ def _brief(root, summary, work_summary, start, seconds, html):
     attention = []
     if summary["gpu_mode"] == "deep":
         attention.append("Deep CUDA tracing is observer-heavy and uses a privileged diagnostic child on Tegra. These FPS are not capacity results.")
+        if summary.get("cuda_execution_detail") == "graph_envelopes":
+            attention.append("CUDA graphs are timed execution envelopes. Their internal nodes/gaps are not recorded; span coverage is not GPU utilization. Use --gpu-nodes to look inside graphs.")
     if not summary["capture_complete"]:
         attention.append("Capture is incomplete; inspect loss/exit evidence before drawing conclusions.")
     if summary["workload_complete"] is False:
@@ -329,7 +332,7 @@ def _brief(root, summary, work_summary, start, seconds, html):
         saved = work_summary.get("phases", {}).get(name, {})
         phases.append([name, *cost["window_seconds"],
                        {slot: number(fps) for slot, fps in cost.get("processed_fps", {}).items()},
-                       number(cost.get("recording_fps")), cost.get("recorded_cuda_busy_percent"),
+                       number(cost.get("recording_fps")), cost.get("recorded_cuda_span_percent"),
                        cost.get("gpu_clock_steps_hz"), cost.get("oc3_counter")])
         oc = cost.get("oc3_counter") or {}
         oc_values.update(value for value in (oc.get("first"), oc.get("last")) if value is not None)
@@ -370,6 +373,7 @@ def _brief(root, summary, work_summary, start, seconds, html):
     used = {row[1] for row in cpu}
     return {
         "purpose": "system_diagnosis", "capture_complete": summary["capture_complete"], "gpu_mode": summary["gpu_mode"],
+        "cuda_execution_detail": summary.get("cuda_execution_detail"),
         "workload_complete": summary["workload_complete"], "capture_health": summary["capture_health"],
         "attention": attention,
         "missing_work": {"other": [reason for reason in summary["workload_missing_work"] or []
@@ -382,7 +386,7 @@ def _brief(root, summary, work_summary, start, seconds, html):
                                 owners.get(upid, {}).get("memory_peak_samples_bytes", {}).get("mem.smaps.pss")]
                                for upid in sorted(used, key=lambda value: value or 0)]},
         "phases": {"columns": ["phase", "start_s", "end_s", "processed_fps_by_camera", "recorded_pairs_fps",
-                                "recorded_cuda_union_pct", "gpu_clocks_hz", "oc3"], "rows": phases},
+                                "recorded_cuda_span_union_pct", "gpu_clocks_hz", "oc3"], "rows": phases},
         "cpu": {"unit": "percent of one core; phase-scoped, all process threads",
                 "columns": ["phase", "upid", "cpu_pct"], "rows": cpu},
         "runnable_threads": {"scope": "whole_capture; use zoom for the selected call", "rows": summary["runnable_threads"][:5]},
@@ -394,7 +398,7 @@ def _brief(root, summary, work_summary, start, seconds, html):
         "zoom": {"window_seconds": window,
                  "selection": summary["detail_selection"],
                  "truncated": summary["detail_truncated"],
-                 "recorded_cuda_ms": selected["recorded_cuda_ms"], "recorded_flow_count": selected["recorded_flow_count"],
+                 "recorded_cuda_span_ms": selected["recorded_cuda_span_ms"], "recorded_flow_count": selected["recorded_flow_count"],
                  "longest_cuda_host_calls": selected["longest_cuda_host_calls"],
                  "caller_states_ms": selected["caller_states_ms"],
                  "command": f".\\dev.ps1 benchmark trace inspect {quoted} --events --start {start:.9f} --seconds {seconds}{pid_option} --limit 40"},
