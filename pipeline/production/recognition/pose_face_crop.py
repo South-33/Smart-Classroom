@@ -576,6 +576,8 @@ def copy_pose_face_opportunity(
 def materialize_pose_face(
     opportunity: PoseFaceOpportunity,
     face_config: FaceConfig,
+    *,
+    estimate_pose: bool = True,
 ) -> _FaceDetection:
     """Finish alignment/image metrics from a previously copied face ROI."""
     aligned = cv2.warpAffine(
@@ -587,11 +589,15 @@ def materialize_pose_face(
     )
     x1, y1, x2, y2 = opportunity.bbox
     face_size = min(x2 - x1, y2 - y1)
-    pose = estimate_face_pose(
-        opportunity.landmarks,
-        opportunity.frame_shape[:2],
-        face_size,
-        face_config.enrollment_pose,
+    pose = (
+        estimate_face_pose(
+            opportunity.landmarks,
+            opportunity.frame_shape[:2],
+            face_size,
+            face_config.enrollment_pose,
+        )
+        if estimate_pose
+        else None
     )
     metrics = measure_face_crop(opportunity.crop, opportunity.bbox, opportunity.landmarks, opportunity.frame_shape)
     return _FaceDetection(
@@ -827,7 +833,11 @@ class PoseKeypointFaceEmbedder:
         return copy_pose_face_opportunity(frame, geometry)
 
     def materialize_opportunity(self, opportunity: PoseFaceOpportunity) -> _FaceDetection:
-        return materialize_pose_face(opportunity, self.face_config)
+        # Live recognition never consumes FaceObservation.pose. Enrollment has
+        # its own detector/path, so do not solve head pose only to discard it.
+        return materialize_pose_face(
+            opportunity, self.face_config, estimate_pose=False
+        )
 
     def detect_best_for_track(
         self,
@@ -843,6 +853,7 @@ class PoseKeypointFaceEmbedder:
             track,
             self.face_config,
             calibration,
+            estimate_pose=False,
         )
         pose_elapsed_ms = (time.perf_counter() - pose_started) * 1000.0
         self.last_pose_detection_ms = pose_elapsed_ms

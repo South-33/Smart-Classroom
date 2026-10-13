@@ -97,6 +97,39 @@ def test_enrollment_restores_source_geometry_and_rejects_multiple_students() -> 
     assert detector.finish_prepared_detection_batch([frame], prepared, [output])[0][0] is None
 
 
+def test_live_pose_embedder_does_not_compute_unused_head_pose(monkeypatch) -> None:
+    import pipeline.production.recognition.pose_face_crop as face
+
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    track = PersonTrack(
+        7, (190, 150, 450, 650), .9, pose_keypoints=_pose_points()
+    )
+    geometry, rejection = pose_face_geometry(track, frame.shape, FaceConfig())
+    assert rejection is None and geometry is not None
+    opportunity = copy_pose_face_opportunity(frame, geometry)
+    assert opportunity is not None
+
+    class Source:
+        face_config = FaceConfig()
+        backend_id = "test"
+        def close(self):
+            pass
+
+    embedder = face.PoseKeypointFaceEmbedder(Source())
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("live recognition must not compute unused face head pose")
+
+    monkeypatch.setattr(face, "estimate_face_pose", forbidden)
+    detection = embedder.materialize_opportunity(opportunity)
+    direct, offset, direct_rejection = embedder.detect_best_for_track(frame, track)
+
+    assert detection.pose is None
+    assert direct_rejection is None and direct is not None
+    assert direct.pose is None
+    assert offset == (0, 0)
+
+
 def test_enrollment_does_not_compute_discarded_head_pose(monkeypatch) -> None:
     import pipeline.production.recognition.pose_face_crop as face
 
