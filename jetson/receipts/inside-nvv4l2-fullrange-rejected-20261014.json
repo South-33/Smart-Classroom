@@ -1,0 +1,64 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Revisit Camera A MJPEG hardware decode through the installed nvv4l2decoder path, preserving the camera's full-range JPEG YCbCr semantics instead of accepting the default limited-range video conversion.",
+  "source_camera": "16MP USB inside camera, 1920x1080 4:2:2 MJPEG at 30 FPS",
+  "reference": "Production GStreamer jpegdec max-threads=4 -> BGR",
+  "candidate": "GStreamer jpegparse -> nvv4l2decoder mjpeg=1 -> VIC copy to CPU YUY2, followed by full-range JPEG 4:2:2 reconstruction matching libjpeg-turbo h2v1 fancy chroma upsampling and integer YCbCr-to-BGR coefficients",
+  "performance_probe": {
+    "method": "Same physical Camera A, 90 delivered frames after 10-frame warmup, OpenCV GStreamer capture, isolated engine stop with automatic restore.",
+    "software_bgr": {
+      "fps": 29.97,
+      "process_cpu_ms_per_frame": 13.074
+    },
+    "hardware_yuy2": {
+      "fps": 29.95,
+      "process_cpu_ms_per_frame": 3.664
+    },
+    "cpu_reduction_percent": 71.97,
+    "note": "This is decode-side process CPU only. It does not include a production-quality full-range BGR materialization path or prove whole-appliance capacity."
+  },
+  "range_issue": {
+    "observation": "Treating the hardware YUY2 as ordinary limited-range video made the image materially darker. Camera A MJPEG is full-range yuvj422p; the candidate therefore used JPEG/full-range YCbCr math for the semantic gate.",
+    "initial_limited_range_bgr_mae": 10.3858,
+    "initial_full_range_bgr_mae": 1.3701
+  },
+  "semantic_gate": {
+    "frames": 16,
+    "source": "The same retained real MJPEG frames were decoded through both reference and candidate paths.",
+    "pixel_mae_range": [
+      0.7348239474826389,
+      1.3008951822916666
+    ],
+    "pixel_max_abs_range": [
+      4,
+      5
+    ],
+    "pixel_psnr_db_range": [
+      43.76186096466561,
+      46.87135956526714
+    ],
+    "detector": {
+      "exact_frames": 0,
+      "same_shape_but_changed_frames": 12,
+      "row_count_changed_frames": 4
+    },
+    "auxiliary_rows": {
+      "exact_frames": 16,
+      "same_shape_but_changed_frames": 0,
+      "row_count_changed_frames": 0
+    },
+    "pose": {
+      "exact_frames": 3,
+      "same_shape_but_changed_frames": 0,
+      "row_count_changed_frames": 13
+    },
+    "interpretation": "The hardware decoder's reconstructed pixels remain different enough to cross production detector and pose decision boundaries even after correcting the JPEG range and using libjpeg-style chroma reconstruction. This can change tracker population, recognition opportunities and Passage semantics."
+  },
+  "research_notes": {
+    "nvjpegdec": "The installed nvjpegdec plugin accepts individual retained frames but was unreliable for the multi-frame replay/output negotiation used in this investigation; nvv4l2decoder was the viable accelerated decoder path.",
+    "vpi": "VPI 3.2.4 is installed and supports full-range YUYV_ER, but a converter cannot restore decoder reconstruction differences that already change production model outputs. Do not add VPI integration for this decoder path without new evidence from a materially different source decode contract.",
+    "custom_decoder": "Do not write a custom JPEG decoder to chase this path. The measured problem is semantic mismatch between decoder reconstructions, not missing access to a color-conversion formula."
+  },
+  "decision": "REJECT. Keep Camera A on production software jpegdec -> BGR. The accelerated decoder saves substantial CPU, but production perception semantics are not preserved. Revisit only if a materially different hardware decode path can reproduce the selected software decoder's model outputs on retained physical MJPEG frames.",
+  "post_test_requirement": "Production services must be restored and health checked after the off-path experiments."
+}

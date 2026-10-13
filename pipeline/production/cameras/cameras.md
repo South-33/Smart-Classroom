@@ -56,6 +56,19 @@ NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep 
 
 A later packet-level check bypassed that GStreamer limitation and decoded 16 retained physical MJPEG packets with NVIDIA's Multimedia API. The resulting BGR pixels differed only slightly from `jpegdec` (about 0.57 levels MAE on one full frame), but those differences changed detector person rows on 12/16 frames and pose outputs on 8/16 frames. Because that changes tracker/downstream semantics, the hardware packet decoder is also rejected; see [the retained packet evidence](../../../jetson/receipts/inside-nvidia-jpeg-api-20261012.json).
 
+An Oct 14 follow-up tested the installed `nvv4l2decoder` path rather than the
+older Multimedia API sample. It is genuinely faster: live 1080p30 decode into
+CPU-visible YUY2 reduced the capture process from about **13.07 to 3.66 ms CPU
+per frame**. Jetson's ordinary YUV-to-BGR conversion is not a faithful JPEG
+boundary here because the ELP stream is full-range 4:2:2. The qualification
+therefore reproduced libjpeg-turbo's exact horizontal fancy chroma upsampling
+and integer full-range YCbCr conversion before feeding the production TensorRT
+models. Even then, detector person rows changed on **16/16** retained physical
+frames (four changed row count) and pose output count changed on **13/16**.
+Reject this branch despite the large CPU saving; image similarity is not enough
+when production perception semantics move. Evidence:
+[inside-nvv4l2-fullrange-rejected-20261014.json](../../../jetson/receipts/inside-nvv4l2-fullrange-rejected-20261014.json).
+
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
 The retained Oct 11 ingest simplification lets `jpegdec` negotiate the required BGR output directly instead of inserting a separate `videoconvert` stage. Twelve compressed frames captured from the physical ELP decoded byte-for-byte identically through the old and direct-BGR paths. In a matched short whole-appliance A/B where `linux_camera_capture.py` was the only provenance difference, Camera A process CPU fell from about 11.61 to 10.92 ms/frame in busy and 11.69 to 10.91 ms/frame in overload; busy processed throughput rose from about 25.00 to 26.05 FPS/camera with zero recording-pair drops. A longer confirmation kept the same direction but with smaller gains. Keep direct BGR because it removes work and code-path complexity; do not claim it resolves the remaining enrollment coverage, capture misses or scheduler replacements. Evidence: [camera-direct-bgr-20261011.json](../../../jetson/receipts/camera-direct-bgr-20261011.json).
