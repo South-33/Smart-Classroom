@@ -577,14 +577,19 @@ class Scene:
                 # change the input. Cameras with equal shape share the texture.
                 rng = np.random.default_rng([self.definition["seed"], *shape])
                 texture = rng.integers(55, 190, size=shape, dtype=np.uint8)
-                self.textures[shape] = np.concatenate((texture, texture), axis=1)
+                # Duplicate rows, not columns. A full-width row window remains
+                # C-contiguous and therefore preserves the real camera-buffer
+                # layout contract without copying a full frame every tick.
+                self.textures[shape] = np.concatenate((texture, texture), axis=0)
         # Physical acquisition/decode/copy ran before this transform. Moving
         # texture prevents the darkness gate and static-video compression shortcut.
         elapsed = captured_at - (self.started or captured_at)
         # A window into the repeated texture has exactly the rolled pixels,
-        # without copying a full native frame on every camera tick.
-        offset = shape[1] - int(elapsed * 30) % shape[1]
-        frame = self.textures[shape][:, offset:offset + shape[1]]
+        # without copying a full native frame on every camera tick. Keeping
+        # the full row width means the returned view is C-contiguous, matching
+        # production BGR and native-YUYV camera frames.
+        offset = shape[0] - int(elapsed * 30) % shape[0]
+        frame = self.textures[shape][offset:offset + shape[0], :]
         add = getattr(self.trace, "add", None)
         if add is not None:
             add("scene_input")
@@ -1570,6 +1575,14 @@ def run(
     # Wrap the owner before initialization, rather than an engine alias.
     from pipeline.production.detection import prepare
     wrap(trace,scene,prepare,"prepare_detector_frame","input_prepare")
+    from pipeline.production.cameras import yuyv
+    wrap(
+        trace,
+        scene,
+        yuyv,
+        "prepare_qualified_detector_frame",
+        "input_prepare_yuyv",
+    )
     stop = threading.Event()
     children: list[subprocess.Popen] = []
     client_units: list[str] = []

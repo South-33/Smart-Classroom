@@ -465,7 +465,7 @@ def report_trace(root: Path, work: Path | None = None,
                                         measured_stage_costs={stage: {"wall_ms": values["wall_ms"],
                                                                      "caller_cpu_ms": values["thread_cpu_ms"]}
                                                               for stage,values in saved["stages"].items()
-                                                              if stage in {"model_batch","detector","pose","tracking","tracking_and_pose","face_id","pad","input_prepare","face_crop","exposure_decision","recording_resize","recording_ipc","scene_input","synthetic_model_output_copy"}})
+                                                              if stage in {"model_batch","detector","pose","tracking","tracking_and_pose","face_id","pad","input_prepare","input_prepare_yuyv","face_crop","exposure_decision","recording_resize","recording_ipc","scene_input","synthetic_model_output_copy"}})
                 phase_costs[name]["delivery"] = {key: saved.get(key) for key in (
                     "capture_missing_sequences", "scheduler_replaced_frames", "frame_age_ms", "recognition_progress")}
         window = _event_window(db, begin, stop, metadata.get("gpu_mode") == "deep")
@@ -629,7 +629,7 @@ def report_trace(root: Path, work: Path | None = None,
                                "start_seconds": (s["a"]-origin)/1e9, "wall_ms": (s["b"]-s["a"])/1e6,
                                "job_ids": s.get("job_ids"), "enrollment_gpu_job_id": s.get("enrollment_gpu_job_id"),
                                "enrollment_request_id": s.get("enrollment_request_id"), "request_id": s.get("request_id")}
-                              for s in detail["work"] if s["name"] in {"model_batch","detector","pose","tracking_and_pose","face_id","pad","input_prepare"}],
+                              for s in detail["work"] if s["name"] in {"model_batch","detector","pose","tracking_and_pose","face_id","pad","input_prepare","input_prepare_yuyv"}],
         "enrollment_requests": [{"request_id": s.get("request_id"), "phase": s.get("phase"),
                                   "finished_phase": s.get("finished_phase"), "requested": s.get("requested"),
                                   "prepared_embeddings": s.get("completed_embeddings"),
