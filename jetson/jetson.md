@@ -749,33 +749,38 @@ Do not add a new live model owner to solve an enrollment problem.
 ### Compute benchmark
 
 The current accepted full measurement is
-`benchmark/output/pose-prelaunch-recorder-full-20261013`: 20 seconds of
+`benchmark/output/detector-warp-full-20261013`: 20 seconds of
 warmup and seven 30-second phases, using the minimal display session and current
-service policy. Normal / busy / overload reached about 29.99 / 29.07 / 23.07
-processed FPS per camera. All 176 requested enrollment images completed; 1,381
+service policy. Normal / busy / overload reached about 29.96 / 29.20 / 23.14
+processed FPS per camera. All 176 requested enrollment images completed; 1,377
 recording pairs were written without recorder queue drops and all eight sessions
-sealed. Busy / overload event recording reached about 14.80 / 14.73 FPS against
-the 15 FPS target. GPU clocks stayed at 816 MHz and OC3 stayed 2. Capture misses
-and scheduler replacements remain visible. Against the immediately preceding
-`recorder-prerequest-full-20261013` accepted baseline, overload processing rose
-22.13 -> 23.07 FPS (+4.23%), overload capture misses fell 288 -> 244 total and
-scheduler replacements 160 -> 144, while busy remained 29.05 -> 29.07 FPS.
-The accepted pose change launches the already-required camera-only pose graph
-before the TrackTrack CPU association instead of after a worker handoff; it does
-not change frame cadence, tensor contents, model thresholds, recording policy or
-recognition eligibility. [Pose evidence](receipts/pose-prelaunch-accepted-20261013.json)
-and [recorder evidence](receipts/recorder-prerequest-accepted-20261013.json)
-retain the matched decisions. **30 FPS is a goal, not a deployment gate.**
+sealed. Busy / overload event recording reached about 14.60 / 14.83 FPS against
+the 15 FPS target. GPU clocks stayed at 816 MHz and OC3 was flat at 3 during
+the candidate (the preceding accepted run was flat at 2). Capture misses and
+scheduler replacements remain visible. Against the immediately preceding
+`pose-prelaunch-recorder-full-20261013` accepted baseline, qualified 1080p
+detector `input_prepare` wall fell about 55% in busy (4.45 -> 2.00 ms) and 61%
+in overload (4.68 -> 1.84 ms), while caller CPU fell from about 3.74 ms to
+1.41-1.45 ms. Busy / overload processing moved 29.07 -> 29.20 and 23.07 ->
+23.14 FPS; recovery stayed 29.88 -> 29.87. The change exploits the exact 3:1
+camera-to-detector geometry and produces the same letterbox bytes; it does not
+change frame cadence, model geometry, thresholds, recording policy or recognition
+eligibility. The earlier accepted pose prelaunch remains part of this baseline.
+[Detector preparation evidence](receipts/detector-warp-accepted-20261013.json),
+[pose evidence](receipts/pose-prelaunch-accepted-20261013.json), and
+[recorder evidence](receipts/recorder-prerequest-accepted-20261013.json) retain
+the matched decisions. **30 FPS is a goal, not a deployment gate.**
 Compare the same inputs, clocks and measurement method before claiming a
 production gain; short or profiled runs are diagnostics.
 
-The next matching questions are Camera A MJPEG decode/preparation, remaining
+The next matching questions are Camera A MJPEG decode semantics, remaining
 detector host/GPU waits, recognition queue age under dense load, and occasional
-exposure CPU bursts. Pose launch coordination is now reduced without changing
-the tensor or freshness contract. The recorder source-pair/request part is also
-reduced without moving its anchored periodic deadline, while software encoder
-pressure remains real. Keep profiler FPS separate from capacity and research
-existing Jetson/VIC/CUDA media paths before adding custom image kernels.
+exposure CPU bursts. Pose launch coordination and qualified detector preparation
+are now reduced without changing the tensor or freshness contract. The recorder
+source-pair/request part is also reduced without moving its anchored periodic
+deadline, while software encoder pressure remains real. Keep profiler FPS separate
+from capacity and research existing Jetson/VIC/CUDA media paths before adding
+custom image kernels.
 [Review evidence](receipts/appliance-compute-review-20261013.json) retains the
 original host-wait measurements and bounded native zoom.
 

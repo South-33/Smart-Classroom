@@ -5,6 +5,7 @@ from pathlib import Path
 import threading
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 import torch
@@ -276,6 +277,26 @@ def test_prepared_detector_frame_matches_ultralytics_letterbox(shape, max_side) 
     retained = prepared.copy()
     prepare_detector_frame(np.zeros_like(frame), max_side)
     assert np.array_equal(prepared, retained)
+
+
+def test_qualified_1080p_detector_path_avoids_generic_resize(monkeypatch) -> None:
+    frame = np.random.default_rng(20261013).integers(
+        0, 256, (1080, 1920, 3), dtype=np.uint8
+    )
+    original_resize = cv2.resize
+    resize_calls = 0
+
+    def counted_resize(*args, **kwargs):
+        nonlocal resize_calls
+        resize_calls += 1
+        return original_resize(*args, **kwargs)
+
+    monkeypatch.setattr(cv2, "resize", counted_resize)
+    prepared = prepare_detector_frame(frame, 640)
+
+    assert resize_calls == 0
+    assert prepared.shape == (384, 640, 3)
+    assert prepared.flags.c_contiguous
 
 
 def test_detector_coordinate_restore_undoes_centered_letterbox() -> None:

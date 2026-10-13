@@ -9,6 +9,12 @@ import numpy as np
 
 PERSON_CLASS_NAME = "person"
 DETECTOR_STRIDE = 32
+_QUALIFIED_1080P_DETECTOR_SHAPE = (384, 640)
+_QUALIFIED_1080P_SOURCE_SHAPE = (1080, 1920, 3)
+_QUALIFIED_1080P_TO_640 = np.asarray(
+    ((3.0, 0.0, 1.0), (0.0, 3.0, 1.0)),
+    dtype=np.float32,
+)
 
 
 def _round_up_to_stride(value: int, stride: int = DETECTOR_STRIDE) -> int:
@@ -54,6 +60,27 @@ def prepare_detector_frame_for_shape(
         raise ValueError("detector target shape must be positive")
     if tuple(frame.shape[:2]) == (target_height, target_width):
         return frame
+    if (
+        tuple(frame.shape) == _QUALIFIED_1080P_SOURCE_SHAPE
+        and frame.dtype == np.uint8
+        and (target_height, target_width) == _QUALIFIED_1080P_DETECTOR_SHAPE
+    ):
+        # For the installed 1920x1080 -> 640x360 content scale, OpenCV
+        # INTER_LINEAR maps every destination center to the exact integer
+        # source coordinate (3*x+1, 3*y+1). Sample those same pixels directly
+        # through OpenCV's optimized affine path. This preserves the canonical
+        # letterbox bytes while avoiding the generic bilinear resize work.
+        prepared = np.empty((target_height, target_width, 3), dtype=np.uint8)
+        prepared[:12].fill(114)
+        prepared[372:].fill(114)
+        cv2.warpAffine(
+            frame,
+            _QUALIFIED_1080P_TO_640,
+            (640, 360),
+            dst=prepared[12:372],
+            flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP,
+        )
+        return prepared
     source_height, source_width = (int(value) for value in frame.shape[:2])
     gain = min(target_height / source_height, target_width / source_width)
     resized_width = int(round(source_width * gain))
