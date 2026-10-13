@@ -5,6 +5,10 @@ The dashboard shows the existing Jetson UI. Its redesign is later work. [Pipelin
 Service CPU needs two readable counters from the same sampling period. A missing
 counter clears its history; recovery starts with unknown CPU rather than a spike
 from an older interval. Unknown is not zero utilization.
+The remote owner samples host resources at most once per second on demand.
+Viewers share that read-only snapshot and its source timestamp, so another viewer
+does not repeat kernel reads or change the CPU sampling window. No extra worker
+or timer is needed.
 
 ## What runs
 

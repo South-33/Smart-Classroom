@@ -91,10 +91,15 @@ class HostResourceSampler:
         self._previous_cpu: dict[str, tuple[int, int]] = {}
         self._previous_service_usec: dict[str, int] = {}
         self._previous_ns: int | None = None
+        self._latest: dict[str, Any] | None = None
 
     def snapshot(self) -> dict[str, Any]:
+        """Return the shared read-only host sample; refresh at most once per second."""
         with self._lock:
             now_ns = time.monotonic_ns()
+            if (self._latest is not None and self._previous_ns is not None
+                    and 0 <= now_ns - self._previous_ns < 1_000_000_000):
+                return self._latest
             current_cpu = _cpu_times()
             previous_cpu = self._previous_cpu
             self._previous_cpu = current_cpu
@@ -177,7 +182,7 @@ class HostResourceSampler:
             except (AttributeError, OSError):
                 load1 = load5 = load15 = None
 
-            return {
+            self._latest = {
                 "cpu": {
                     "overall_percent": (
                         None
@@ -202,3 +207,4 @@ class HostResourceSampler:
                 "services": services,
                 "sampled_at_monotonic_ns": now_ns,
             }
+            return self._latest

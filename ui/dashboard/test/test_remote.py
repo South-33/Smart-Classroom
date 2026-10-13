@@ -520,3 +520,25 @@ def test_service_cpu_is_unknown_across_missing_counter(monkeypatch):
     assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
     current[0] = 600_000
     assert sampler.snapshot()["services"]["engine"]["cpu_percent"] == 10.0
+
+
+def test_viewers_share_the_same_resource_sampling_window(monkeypatch):
+    from ui.dashboard.server import resources
+
+    times = iter((1_000_000_000, 1_100_000_000, 2_000_000_000, 2_100_000_000))
+    monkeypatch.setattr(resources.time, "monotonic_ns", lambda: next(times))
+    monkeypatch.setattr(resources, "_cpu_times", lambda: {})
+    monkeypatch.setattr(resources, "_read_int", lambda _path: None)
+    current = [100_000]
+    monkeypatch.setattr(resources, "_cgroup_cpu_usage_usec", lambda path:
+                        current[0] if path.name == "smartcampus-engine.service" else None)
+    sampler = resources.HostResourceSampler(uid=1000)
+    first = sampler.snapshot()
+    current[0] = 400_000
+    second_viewer = sampler.snapshot()
+    assert second_viewer["sampled_at_monotonic_ns"] == first["sampled_at_monotonic_ns"]
+    assert second_viewer["services"]["engine"]["cpu_percent"] is None
+    next_window = sampler.snapshot()
+    assert next_window["services"]["engine"]["cpu_percent"] == 30.0
+    current[0] = 500_000
+    assert sampler.snapshot()["services"]["engine"]["cpu_percent"] == 30.0

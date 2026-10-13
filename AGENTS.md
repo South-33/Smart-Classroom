@@ -14,6 +14,11 @@ This is the project's AGENTS.md
 - Put a code trial in `experiment/<question>/` under the smallest changed owner. Before finishing, integrate accepted code, keep useful measurements and lessons with that owner, then remove the trial. Labels, observations and recordings are durable data; do not treat them as scratch files.
 - When finishing work, keep accepted code and useful evidence with its owner, remove your temporary code/output, and restore any services you stopped.
 
+## Design decisions
+- Worker first: identify the data and operations needed to build, change, diagnose, verify and recover the system. Improve the existing harness when required evidence is missing instead of guessing.
+- Manager second: provide those needs through clear owners, a few powerful tools, simple defaults and accessible raw evidence. Combine or remove duplicate code, configs, docs and low-value tests; extra machinery must earn its cost.
+- Shared work: one owner computes a result once for the same inputs and settings, then consumers read it. Reuse prepared data and published results instead of repeating work per consumer. Preserve freshness, quality and buffer lifetime; different required outputs can need different work.
+
 ## Read the owner before changing its domain
 
 | Change | Read first |
