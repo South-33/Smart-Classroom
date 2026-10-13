@@ -1,0 +1,29 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Test whether disabling Python json circular-reference bookkeeping materially reduces the 2 Hz production status serialization cost without changing status bytes, schema or freshness.",
+  "scope": "Off-path Jetson serialization microbenchmark on the actual live /dev/shm/smartcampus/status.json document. Production source was not changed.",
+  "status_document": {
+    "bytes": 34776,
+    "top_level_keys": 13,
+    "publication_interval_seconds": 0.5
+  },
+  "candidate": "json.dumps(document, separators=(\",\", \":\"), check_circular=False)",
+  "semantic_gate": {
+    "serialized_bytes_exact": true,
+    "parsed_values_equal": true
+  },
+  "jetson_probe": {
+    "rounds_per_variant": 1440,
+    "reference_wall_mean_ms": 0.594866,
+    "candidate_wall_mean_ms": 0.554453,
+    "wall_saved_ms": 0.040413,
+    "reference_thread_cpu_mean_ms": 0.595173,
+    "candidate_thread_cpu_mean_ms": 0.554957,
+    "thread_cpu_saved_ms": 0.040216,
+    "reference_wall_p95_ms": 0.620729,
+    "candidate_wall_p95_ms": 0.574903
+  },
+  "interpretation": "The optimization is exact but removes only about 0.04 ms twice per second, roughly 0.008% of one CPU core. The observed multi-millisecond status publication cost is therefore dominated elsewhere; changing a safety default for this saving is not justified.",
+  "decision": "REJECT. Keep json circular-reference checks enabled. Do not claim status JSON encoding itself as a material appliance hotspot from this mechanism.",
+  "production_runtime_changed": false
+}
