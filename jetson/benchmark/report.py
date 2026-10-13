@@ -867,11 +867,15 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "remote_transport":remote_transport_summary(
                 stages[name].get("remote_transport_sample", [])
             ),
-            # Reuse the engine's existing rolling metric. This makes recording
-            # color materialization + resize visible without adding another
-            # benchmark hook or sampler on the Jetson.
+            # Reuse the engine's existing rolling metrics. These expose both
+            # preparation (color materialization + resize) and the complete
+            # recording-publisher request without adding another Jetson sampler.
             "recording_prepare_current_2s_ms":stats(
                 row.get("global_stages",{}).get("recording_prepare_ms",{}).get("current_2s")
+                for row in clock_samples
+            ),
+            "recording_publish_current_2s_ms":stats(
+                row.get("global_stages",{}).get("recording_publish_ms",{}).get("current_2s")
                 for row in clock_samples
             ),
             "passage_inferences":inference_count,

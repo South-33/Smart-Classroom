@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 import pytest
 
+import pipeline.production.recording.writer as recording_writer
 from pipeline.production.recording.writer import (
     DualPreviewRecorder,
     RecordingReviewSummary,
@@ -375,6 +376,43 @@ def test_paired_recorder_sends_eof_to_both_encoders_before_waiting(tmp_path, mon
     recorder.stop()
 
     assert shutdown_order == ["close:A", "close:B", "release:A", "release:B"]
+
+
+def test_encoder_stop_timeout_starts_when_eof_is_sent(monkeypatch) -> None:
+    class Stdin:
+        closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    class Stderr:
+        def read(self) -> bytes:
+            return b""
+
+        def close(self) -> None:
+            pass
+
+    class Process:
+        def __init__(self) -> None:
+            self.stdin = Stdin()
+            self.stderr = Stderr()
+            self.wait_timeouts: list[float] = []
+
+        def wait(self, *, timeout: float) -> int:
+            self.wait_timeouts.append(timeout)
+            return 0
+
+    clock = iter((10.0, 12.0))
+    monkeypatch.setattr(recording_writer.time, "monotonic", lambda: next(clock))
+    process = Process()
+    writer = FragmentedVideoWriter.__new__(FragmentedVideoWriter)
+    writer._process = process
+    writer._input_closed_at = None
+
+    writer.close_input()
+    writer.release()
+
+    assert process.wait_timeouts == [pytest.approx(3.0)]
 
 
 def test_review_summary_keeps_first_passage_time_while_identity_updates() -> None:

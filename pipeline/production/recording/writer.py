@@ -69,6 +69,7 @@ class FragmentedVideoWriter:
             "-movflags", "+empty_moov+default_base_moof", "-frag_duration", "1000000",
             "-flush_packets", "1", str(path),
         ], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self._input_closed_at: float | None = None
 
     def write(self, frame: Any) -> None:
         if self._process.poll() is not None:
@@ -79,11 +80,22 @@ class FragmentedVideoWriter:
         """Send EOF without waiting so paired encoders can finalize together."""
         if self._process.stdin is not None and not self._process.stdin.closed:
             self._process.stdin.close()
+            self._input_closed_at = time.monotonic()
 
     def release(self) -> None:
         self.close_input()
+        closed_at = self._input_closed_at
+        if closed_at is None:
+            # A nonstandard caller may have closed stdin directly. Keep the
+            # same bounded fallback instead of inventing an older close time.
+            closed_at = time.monotonic()
+            self._input_closed_at = closed_at
+        remaining = max(
+            0.0,
+            ENCODER_STOP_TIMEOUT_SECONDS - (time.monotonic() - closed_at),
+        )
         try:
-            code = self._process.wait(timeout=ENCODER_STOP_TIMEOUT_SECONDS)
+            code = self._process.wait(timeout=remaining)
         except subprocess.TimeoutExpired:
             self._process.kill()
             self._process.wait()

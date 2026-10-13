@@ -126,6 +126,7 @@ PASSAGE_PROVENANCE_FIELDS = (
     "model_sha256",
     "profile_sha256",
 )
+SOURCE_REQUEST_LEAD_SECONDS = 1.0 / 30.0
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
     field
     for field in PASSAGE_PROVENANCE_FIELDS
@@ -729,7 +730,6 @@ class AutomaticRecorder:
         self.sequences: dict[str, int | None] = {"A": None, "B": None}
         self.next_sample_at = 0.0
         self._source_request_token: int | None = None
-        self._next_source_request_at = 0.0
         self.next_status_poll_at = 0.0
         self.next_retention_at = 0.0
         self.next_state_publish_at = 0.0
@@ -928,6 +928,15 @@ class AutomaticRecorder:
         if self.validation_audit_until > now:
             deadlines.append(self.validation_audit_until)
         if self.recorder is not None and self._effective_fps > 0.0:
+            interval = 1.0 / self._effective_fps
+            if self._source_request_token is None:
+                request_at = self.next_sample_at - min(
+                    interval,
+                    SOURCE_REQUEST_LEAD_SECONDS,
+                )
+                if request_at <= now:
+                    return 0.001
+                deadlines.append(request_at)
             deadlines.append(self.next_sample_at)
         if self.event_until > now:
             deadlines.append(self.event_until)
@@ -1713,7 +1722,6 @@ class AutomaticRecorder:
         self.session_started_at = now
         self.next_sample_at = 0.0
         self._source_request_token = None
-        self._next_source_request_at = 0.0
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
 
     def _close_session(self) -> Path | None:
@@ -1774,14 +1782,22 @@ class AutomaticRecorder:
 
     def _sample_if_due(self, now: float) -> None:
         recorder = self.recorder
-        if recorder is None or self._effective_fps <= 0.0 or now < self.next_sample_at:
+        if recorder is None or self._effective_fps <= 0.0:
             return
         interval = 1.0 / self._effective_fps
-        if now >= self._next_source_request_at:
-            token = request_recording_pair(self.ipc_dir)
-            if self._source_request_token is None:
-                self._source_request_token = token
-            self._next_source_request_at = now + 1.0 / 30.0
+        # Ask for exactly one fresh paired source shortly before this cadence
+        # slot is due. The request token persists until RecordingPublisher has
+        # served it, so repeated file touches add work without adding freshness.
+        # Priming by one nominal camera frame overlaps engine dispatch latency
+        # while the anchored recording deadline itself remains unchanged.
+        request_lead = min(interval, SOURCE_REQUEST_LEAD_SECONDS)
+        if (
+            self._source_request_token is None
+            and now >= self.next_sample_at - request_lead
+        ):
+            self._source_request_token = request_recording_pair(self.ipc_dir)
+        if now < self.next_sample_at:
+            return
         for slot_id, reader in self.readers.items():
             item = reader.read(after_sequence=self.sequences[slot_id])
             if item is None:
@@ -1841,7 +1857,6 @@ class AutomaticRecorder:
         # the phase in either submit outcome. Source-phase misses above do not.
         self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)
         self._source_request_token = None
-        self._next_source_request_at = 0.0
         if not accepted and recorder.error:
             self._last_error = recorder.error
 

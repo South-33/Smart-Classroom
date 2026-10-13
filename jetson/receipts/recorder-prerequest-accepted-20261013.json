@@ -1,0 +1,85 @@
+{
+  "date": "2026-10-13",
+  "base_commit": "3d3c9668e592",
+  "purpose": "Improve faithful 15 FPS event-recording delivery by overlapping source-pair preparation with the existing periodic deadline, without changing recording quality, cadence, encoder settings, queue bounds, frame eligibility, or loss reporting.",
+  "contract": {
+    "event_target_fps": 15.0,
+    "background_target_fps": 2.0,
+    "recording_dimensions": "960x540 unchanged",
+    "encoder": "software MPEG-4 q:v=3 unchanged",
+    "writer_queue": "bounded queue unchanged; no catch-up bursts",
+    "pair_semantics": "both A/B sources must advance, satisfy the same request token, share the same engine run and dispatch, and pass the existing freshness gate",
+    "deadline_semantics": "the anchored recording deadline is unchanged; a pair cannot be accepted before its slot is due"
+  },
+  "change": {
+    "source_request": "Issue one persistent recording request up to one nominal 30 FPS camera frame before the due slot instead of first requesting after the slot is due and retouching the request every 33 ms while waiting.",
+    "shutdown": "Start each encoder's existing five-second finalize bound when EOF is sent to both encoders, so sequential waits cannot silently extend the writer thread beyond the outer recorder stop bound.",
+    "measurement": "Expose the engine's existing recording_publish_ms rolling metric in benchmark reports; this adds no new device sampler."
+  },
+  "short_screen": {
+    "reference": "jetson/benchmark/output/pose-prelaunch-control-20261013",
+    "candidate": "jetson/benchmark/output/recorder-prerequest-screen-20261013",
+    "reference_recording_fps": {"busy": 14.25, "overload": 13.25},
+    "candidate_recording_fps": {"busy": 14.5, "overload": 14.75},
+    "candidate_recording_pairs": 460,
+    "candidate_recording_drops": 0,
+    "candidate_unsealed_sessions": 0,
+    "candidate_recorder_error": null
+  },
+  "full_acceptance": {
+    "reference": "jetson/benchmark/output/appliance-capacity-review2-20261013",
+    "candidate": "jetson/benchmark/output/recorder-prerequest-full-20261013",
+    "scenario_equivalence": "Saved scenario content is identical except JSON serialization of warmup/phase seconds as integers in the reference and floats in the candidate (20/30 versus 20.0/30.0).",
+    "measured_source_changes": [
+      "pipeline/production/recording/recorder.py",
+      "pipeline/production/recording/writer.py",
+      "jetson/benchmark/report.py"
+    ],
+    "workload_complete": {"reference": true, "candidate": true},
+    "services_restored": {"candidate": true},
+    "enrollment_completed": {"reference": 176, "candidate": 176},
+    "recording_written_pairs": {"reference": 1335, "candidate": 1384},
+    "recording_dropped_pairs": {"reference": 0, "candidate": 0},
+    "recording_complete_sessions": {"reference": 8, "candidate": 8},
+    "recording_unsealed_sessions": {"reference": 0, "candidate": 0},
+    "recording_fps": {
+      "busy": {"reference": 14.533333333333333, "candidate": 14.8},
+      "overload": {"reference": 13.4, "candidate": 14.633333333333333}
+    },
+    "recording_pair_gap_ms": {
+      "busy": {
+        "reference_p50": 67.692,
+        "candidate_p50": 66.701,
+        "reference_p95": 94.1598,
+        "candidate_p95": 88.9486
+      },
+      "overload": {
+        "reference_p50": 74.927,
+        "candidate_p50": 66.564,
+        "reference_p95": 112.834,
+        "candidate_p95": 106.27675
+      }
+    },
+    "processed_fps_per_camera": {
+      "normal": {"reference": 29.917, "candidate": 29.868},
+      "busy": {"reference": 28.481, "candidate": 29.047},
+      "overload": {"reference": 22.037, "candidate": 22.134}
+    },
+    "recorder_queue": {
+      "candidate_high_watermark": 2,
+      "capacity": 8,
+      "full_events": 0
+    },
+    "recognition_queue_evictions": {"busy": 0, "overload": 0},
+    "gpu_clock_hz": 816000000,
+    "oc3_counter": {"first": 2, "last": 2},
+    "visible_capacity_losses": "Capture-sequence misses and scheduler replacements remain reported in busy/overload; coverage_complete remains false rather than hiding saturation."
+  },
+  "interpretation": [
+    "The writer queue was not the delivery limiter: both reference and candidate had zero queue-full events. The selected change instead removes request-phase latency before a recording slot.",
+    "The candidate writes more useful event pairs and brings overload median pair spacing close to the 66.7 ms 15 FPS period without raising the configured target or emitting catch-up bursts.",
+    "The extra recorder CPU observed in overload reflects more completed encoding work, not a shifted backlog: queue high-watermark remained 2/8 with zero full events.",
+    "Processing FPS is not used as the acceptance claim. The useful gain is completed recording delivery under the unchanged full workload."
+  ],
+  "decision": "ACCEPT the one-request-per-slot prerequest and EOF-relative encoder finalize bound. Keep the zero-overhead report field. Recording pixels, codec quality, event target, pair checks, bounded queues and visible losses remain unchanged."
+}

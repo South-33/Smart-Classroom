@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Test whether resizing requested recording frames directly into the inactive shared-memory slot removes enough copy traffic to justify a new prepared-buffer IPC API.",
+  "candidate": "Resize the normal downscale path directly into RecordingStreamWriter's inactive slot, then atomically publish metadata/header state. Unavailable-frame and no-resize paths retained the existing publisher.",
+  "correctness": {
+    "reader_ownership": "RecordingStreamReader.read() already returns bytes-owned NumPy snapshots, so later inactive-slot reuse cannot mutate a returned frame.",
+    "tests": "263 passed, 1 skipped across recording IPC and edge runtime before the trial was rejected."
+  },
+  "matched_short_screen": {
+    "reference": "jetson/benchmark/output/pose-prelaunch-control-20261013",
+    "candidate": "jetson/benchmark/output/recording-direct-ipc-screen2-20261013",
+    "recording_pairs": {"reference": 444, "candidate": 444},
+    "recording_drops": {"reference": 0, "candidate": 0},
+    "recording_ipc_caller_cpu_ms": {
+      "busy": {"reference": 0.539111, "candidate": 0.362762},
+      "overload": {"reference": 0.901499, "candidate": 0.727456}
+    },
+    "processed_fps_per_camera": {
+      "normal": {"reference": 29.920, "candidate": 29.897},
+      "busy": {"reference": 29.272, "candidate": 28.571},
+      "overload": {"reference": 22.585, "candidate": 22.773}
+    }
+  },
+  "harness_finding": "The first screen bypassed the existing recording_ipc wrapper on publish_prepared and made removed copy cost disappear from the report. The corrected screen timed the prepared commit directly before the decision was made.",
+  "decision": "REJECT. The copy saving is real but too small and inconsistent at whole-appliance level to justify a second prepared-buffer ownership API. Production keeps the simpler resize-buffer then IPC-copy path."
+}

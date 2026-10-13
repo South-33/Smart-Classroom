@@ -187,12 +187,44 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
     recorder.recorder = object()  # only presence matters for scheduling
     recorder._effective_fps = 2.0
     recorder.next_sample_at = 10.05
+    assert recorder._seconds_until_next_work() == pytest.approx(0.05 - 1.0 / 30.0)
+
+    # Once the single source request is primed, sleep to the real sample
+    # deadline rather than polling or issuing another request.
+    recorder._source_request_token = 123
     assert recorder._seconds_until_next_work() == pytest.approx(0.05)
 
     # An overdue recording slot is waiting for a paired A/B source, so it
     # must retry promptly instead of sleeping until a later status deadline.
     recorder.next_sample_at = 9.99
     assert recorder._seconds_until_next_work() == pytest.approx(0.01)
+
+
+def test_recorder_primes_one_persistent_source_request_before_sample_deadline(tmp_path, monkeypatch):
+    requests: list[int] = []
+
+    def request(_path):
+        token = 100 + len(requests)
+        requests.append(token)
+        return token
+
+    monkeypatch.setattr("pipeline.production.recording.recorder.request_recording_pair", request)
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.recorder = object()  # sampling stops before submit while not due
+    recorder._effective_fps = 15.0
+    recorder.next_sample_at = 1.0
+
+    recorder._sample_if_due(0.96)
+    assert requests == []
+    recorder._sample_if_due(0.967)
+    assert requests == [100]
+    recorder._sample_if_due(0.98)
+    assert requests == [100]
+    assert recorder._source_request_token == 100
 
 
 def test_activity_promotes_paired_bottom_contact():

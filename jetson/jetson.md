@@ -748,28 +748,36 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ### Compute benchmark
 
-The latest full measurement is
-`benchmark/output/appliance-capacity-review2-20261013`: 20 seconds of
+The current accepted full measurement is
+`benchmark/output/recorder-prerequest-full-20261013`: 20 seconds of
 warmup and seven 30-second phases, using the minimal display session and current
-service policy. Quiet / normal / busy / overload reached about 30.01 / 29.92 /
-28.48 / 22.04 processed FPS per camera. All 176 requested enrollment images
-completed; 1,335 recording pairs were written without recorder queue drops.
-Services were restored, GPU clocks stayed at 816 MHz and OC3 stayed 2.
-Capture misses and scheduler replacements remain visible. **30 FPS is
-a goal, not a deployment gate.** Compare the same inputs, clocks and measurement
-method before claiming a production gain; short or profiled runs are diagnostics.
+service policy. Quiet / normal / busy / overload reached about 30.00 / 29.87 /
+29.05 / 22.13 processed FPS per camera. All 176 requested enrollment images
+completed; 1,384 recording pairs were written without recorder queue drops and
+all eight sessions sealed. Busy / overload event recording reached about 14.80 /
+14.63 FPS against the 15 FPS target. Services were restored and GPU clocks stayed
+at 816 MHz. Capture misses and scheduler replacements remain visible. The matched
+`appliance-capacity-review2-20261013` reference reached 29.92 / 28.48 / 22.04
+normal / busy / overload FPS and 13.40 overload recording FPS. The accepted
+change primes one persistent paired-source request up to one 30-FPS camera frame
+before the existing anchored recorder deadline; it does not change selected
+cadence, frame quality, or acceptance rules. [The receipt](receipts/recorder-prerequest-accepted-20261013.json)
+retains the comparison. **30 FPS is a goal, not a deployment gate.** Compare the
+same inputs, clocks and measurement method before claiming a production gain;
+short or profiled runs are diagnostics.
 
-The matching diagnostic question is host/GPU coordination under dense load:
+The next matching diagnostic question is host/GPU coordination under dense load:
 GPU load falls from about 48% normal to 34% overload while camera-batch wall
 time grows from 21.2 to 35.3 ms. In the separate short GPU trace, 21 sampled
 overload detector calls averaged 21.0 ms elapsed, 5.7 ms GPU execution and
 1.1 ms runnable delay. Expected completion waits explain part of this time;
 the remainder needs attribution before changing synchronization. Exposure also
-has occasional CPU bursts, and event recording reaches 13.4 against a 15 FPS
-target. Distinguish encoder pressure from source-pair/request waits; the recorder
-already uses an anchored periodic deadline. Keep the profiler's FPS separate
+has occasional CPU bursts. The recorder source-pair/request part is now reduced
+without moving its anchored periodic deadline; overload event delivery improved
+from 13.40 to 14.63 FPS while zero writer drops and sealed-session checks stayed
+intact. Software encoder pressure remains real. Keep the profiler's FPS separate
 from capacity. [Review evidence](receipts/appliance-compute-review-20261013.json)
-retains the fresh measurements and bounded native zoom.
+retains the original fresh measurements and bounded native zoom.
 
 The compact CLI report includes the largest measured caller-CPU and wall costs
 per call, their sample scope/counts, and service CPU including children. Nested
