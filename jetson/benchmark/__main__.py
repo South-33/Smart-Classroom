@@ -19,6 +19,18 @@ from pipeline.production.jetson_performance import (
 )
 
 
+BENCHMARK_OUTPUT_DIR = Path(__file__).parent / "output"
+
+
+def _output_root(requested: Path | None, default_name: str) -> Path:
+    """Keep named benchmark artifacts with their owner unless a path is explicit."""
+    if requested is None:
+        return BENCHMARK_OUTPUT_DIR / default_name
+    if requested.is_absolute() or requested.parent != Path("."):
+        return requested
+    return BENCHMARK_OUTPUT_DIR / requested
+
+
 def show_summary(summary: dict) -> None:
     # Full source manifests and stage measurements stay in the saved files.
     output = {
@@ -89,7 +101,11 @@ def main() -> int:
     run = commands.add_parser("run", help="Pause, measure and restore the Jetson pilot")
     run.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     run.add_argument("--scenario", type=Path, default=Path(__file__).with_name("scenarios.json"))
-    run.add_argument("--output", type=Path)
+    run.add_argument(
+        "--output",
+        type=Path,
+        help="Run name under jetson/benchmark/output, or an explicit path",
+    )
     run.add_argument("--phase-seconds", type=float, help="Use a short run to check the benchmark; use the saved scenario for comparisons")
     run.add_argument("--warmup-seconds", type=float)
     run.add_argument("--sample-ms", type=float, help="Device resource polling period (minimum 10 ms; default from scenario). Stage events retain their own timestamps.")
@@ -126,7 +142,11 @@ def main() -> int:
     video.add_argument("--case", help="One selected case; default runs all windows")
     video.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     video.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY_PATH)
-    video.add_argument("--output", type=Path)
+    video.add_argument(
+        "--output",
+        type=Path,
+        help="Run name under jetson/benchmark/output, or an explicit path",
+    )
     report = commands.add_parser("report", help="Read a saved run; write summary.json and report.html")
     report.add_argument("run", type=Path)
     compare = commands.add_parser("compare", help="Compare two saved runs with the same workload")
@@ -137,7 +157,11 @@ def main() -> int:
     trace = commands.add_parser("trace", help="Observe the whole Jetson with Perfetto; keep raw data")
     trace_actions = trace.add_subparsers(dest="trace_action", required=True)
     record = trace_actions.add_parser("record", help="Observe live services or launch a command under Perfetto")
-    record.add_argument("--output", type=Path)
+    record.add_argument(
+        "--output",
+        type=Path,
+        help="Run name under jetson/benchmark/output, or an explicit path",
+    )
     record.add_argument("--seconds", type=float, help="Default: 15 seconds live, or until the launched command exits")
     record.add_argument("--buffer-seconds", type=float, default=3, help="Observe before and after a launched command; default 3 seconds each, separate from workload warmup")
     record.add_argument("--config", type=Path, help="Optional native Perfetto config for a targeted diagnosis; saved with the trace")
@@ -185,7 +209,10 @@ def main() -> int:
             from .trace_report import report_trace
             print(json.dumps(report_trace(args.run, args.work, args.start, args.seconds, html=args.html), separators=(",", ":")))
         else:
-            root = args.output or Path(__file__).parent / "output" / datetime.now(timezone.utc).strftime("system-%Y%m%dT%H%M%S.%fZ")
+            root = _output_root(
+                args.output,
+                datetime.now(timezone.utc).strftime("system-%Y%m%dT%H%M%S.%fZ"),
+            )
             command = args.command[1:] if args.command[:1] == ["--"] else args.command
             # The launched workload may own the camera lock itself. The Windows
             # front door serializes hardware actions; capture checks ftrace use.
@@ -198,7 +225,10 @@ def main() -> int:
             parser.error("Run production model evaluation on the Jetson")
         if os.getpgrp() != os.getpid():
             os.setsid()
-        output = args.output or Path(__file__).parent / "output" / datetime.now(timezone.utc).strftime("video-%Y%m%dT%H%M%S.%fZ")
+        output = _output_root(
+            args.output,
+            datetime.now(timezone.utc).strftime("video-%Y%m%dT%H%M%S.%fZ"),
+        )
         print(json.dumps(run_video(args.manifest.resolve(), output.resolve(),
                                   args.config.resolve(), args.registry.resolve(), args.case), indent=2))
     elif args.action == "report":
@@ -255,7 +285,10 @@ def main() -> int:
         # A distinct session lets recover remove orphan camera/client workers.
         if os.getpgrp() != os.getpid():
             os.setsid()
-        root = args.output or Path(__file__).parent/"output"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        root = _output_root(
+            args.output,
+            datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ"),
+        )
         if args.gpu_timing:
             os.environ["SMARTCAMPUS_BENCHMARK_GPU_TIMING"] = "1"
         performance_overrides = {}

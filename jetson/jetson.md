@@ -869,6 +869,11 @@ preemption stretches capture-thread wall time.
 .\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
 ```
 
+For `run`, `video`, and `trace record`, a bare `--output <name>` is stored under
+`jetson/benchmark/output/<name>`. An absolute path or a relative path with a
+directory remains explicit. This keeps named runs compatible with
+`benchmark collect <name>` and prevents generated runs from escaping the owner.
+
 The runner pauses the pilot and restores its prior service state. It calls
 `ProductionEngine.run()` with real capture/decode, selected models, recording,
 enrollment, previews and local viewers. Moving texture replaces captured pixels.

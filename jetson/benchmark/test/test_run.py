@@ -1485,6 +1485,16 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
     assert legacy["recording_prepare_current_2s_ms"]["mean"] == 4.0
 
 
+def test_named_benchmark_output_stays_with_owner(tmp_path):
+    from jetson.benchmark.__main__ import BENCHMARK_OUTPUT_DIR, _output_root
+
+    assert _output_root(None, "default-run") == BENCHMARK_OUTPUT_DIR / "default-run"
+    assert _output_root(Path("named-run"), "unused") == BENCHMARK_OUTPUT_DIR / "named-run"
+    assert _output_root(Path("tmp/explicit-run"), "unused") == Path("tmp/explicit-run")
+    explicit_absolute = tmp_path / "absolute-run"
+    assert _output_root(explicit_absolute, "unused") == explicit_absolute
+
+
 def test_report_keeps_per_track_recognition_progress_separate_from_model_counts(tmp_path):
     root = empty_run(tmp_path / "run", "same")
     (root / "status.jsonl").write_text("\n".join(json.dumps(row) for row in (
