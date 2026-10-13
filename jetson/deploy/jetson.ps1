@@ -57,13 +57,40 @@ $exclusiveJetsonActions = @(
 $jetsonOperationMetadataPath = Join-Path $repoRoot ".codex\jetson-operation.json"
 $jetsonOperationMutex = $null
 $jetsonOperationMutexLocked = $false
+$jetsonOperationWaitSeconds = 0.0
 if ($Action -in $exclusiveJetsonActions) {
+    if ($env:SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS) {
+        try {
+            $jetsonOperationWaitSeconds = [double]::Parse(
+                [string]$env:SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS,
+                [Globalization.CultureInfo]::InvariantCulture
+            )
+        }
+        catch {
+            throw "SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS must be a number from 0 through 600."
+        }
+        if (
+            [double]::IsNaN($jetsonOperationWaitSeconds) -or
+            [double]::IsInfinity($jetsonOperationWaitSeconds) -or
+            $jetsonOperationWaitSeconds -lt 0.0 -or
+            $jetsonOperationWaitSeconds -gt 600.0
+        ) {
+            throw "SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS must be a number from 0 through 600."
+        }
+    }
     $jetsonOperationMutex = [Threading.Mutex]::new(
         $false,
         "Global\SmartCampusJetsonExclusiveOperation"
     )
     try {
-        $jetsonOperationMutexLocked = $jetsonOperationMutex.WaitOne(0)
+        $jetsonOperationMutexLocked = if ($jetsonOperationWaitSeconds -gt 0.0) {
+            $jetsonOperationMutex.WaitOne(
+                [TimeSpan]::FromSeconds($jetsonOperationWaitSeconds)
+            )
+        }
+        else {
+            $jetsonOperationMutex.WaitOne(0)
+        }
     }
     catch [Threading.AbandonedMutexException] {
         # The previous command was killed. Windows transferred the abandoned
@@ -92,9 +119,16 @@ if ($Action -in $exclusiveJetsonActions) {
             }
         }
         $jetsonOperationMutex.Dispose()
+        $waitDetail = if ($jetsonOperationWaitSeconds -gt 0.0) {
+            " Waited up to $($jetsonOperationWaitSeconds.ToString('0.###', [Globalization.CultureInfo]::InvariantCulture)) seconds."
+        }
+        else {
+            ""
+        }
         throw (
             "Another SmartCampus Jetson operation is already running. " +
             "Wait for it to finish before starting '$Action'." +
+            $waitDetail +
             $holderDetail
         )
     }
@@ -456,6 +490,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, pull, shell, exec, script, and readiness"
+    Write-Host "  SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS=<0..600>  Optionally wait for the exclusive Jetson lease instead of failing immediately"
     Write-Host "  .\dev.ps1 jetson plan <paths...>  Preview a non-destructive selective sync"
     Write-Host "  .\dev.ps1 jetson sync <paths...>  Sync selected source; explicit files can include owner trials"
     Write-Host "  .\dev.ps1 jetson pull <remote-repo-path> [local-repo-path]  Pull one evidence file/directory without touching services"

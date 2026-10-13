@@ -20,7 +20,11 @@ generated output. Keep a trial in its owner; remove it after the decision.
 Exclusive Jetson actions share one Windows mutex. The front door writes ignored
 `.codex/jetson-operation.json` metadata after acquiring it and reports a live
 holder PID, action and start time on contention. The mutex remains authoritative;
-stale or malformed metadata never blocks an operation.
+stale or malformed metadata never blocks an operation. Contention still fails
+immediately by default. For coordinated agent work, set
+`SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS` to a bounded `0..600` value to wait
+for the same mutex before failing; no operation runs concurrently and no lease is
+bypassed.
 
 Streamed SSH commands run in a supervised remote process group. If the local SSH
 connection disappears, the supervisor terminates that command group instead of
@@ -71,7 +75,7 @@ For read-only investigation:
 
 Benchmark startup reserves estimated output space above the recorder's early cleanup trigger. Complete default runs used about 0.5 GiB; the estimate allows 1 GiB and scales with scenario duration. It is a storage estimate, not a workload-capacity claim. Use `benchmark collect` for closed runs rather than deleting real footage to make space.
 
-Jetson actions that mutate the appliance or allow arbitrary remote commands are serialized by the Windows front door. A concurrent deploy, selective deploy, sync, soak, device benchmark, restart check, Passage benchmark, or `exec`/`script`/`run`/`shell` command fails fast instead of interrupting another operation or stealing benchmark camera/service ownership. Read-only `health`, `diagnose`, `readiness`, `alignment`, and evidence pulls remain available without taking that exclusive lease.
+Jetson actions that mutate the appliance or allow arbitrary remote commands are serialized by the Windows front door. A concurrent deploy, selective deploy, sync, soak, device benchmark, restart check, Passage benchmark, or `exec`/`script`/`run`/`shell` command fails fast by default instead of interrupting another operation or stealing benchmark camera/service ownership. Set `SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS` only when a caller intentionally wants a bounded queue behind the same exclusive mutex. Read-only `health`, `diagnose`, `readiness`, `alignment`, and evidence pulls remain available without taking that exclusive lease.
 
 Run `.\dev.ps1 jetson help` for the current command list instead of copying every helper into this file.
 

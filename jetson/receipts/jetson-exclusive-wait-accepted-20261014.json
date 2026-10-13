@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Allow coordinated agents to wait briefly for the existing exclusive Jetson operation lease instead of repeatedly racing the fail-fast mutex, without weakening exclusivity or changing default behavior.",
+  "implementation": {
+    "environment_variable": "SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS",
+    "range_seconds": [
+      0,
+      600
+    ],
+    "default": 0,
+    "default_behavior": "Unchanged: exclusive Jetson actions call WaitOne(0) and fail immediately on contention.",
+    "opt_in_behavior": "When the variable is >0, exclusive actions wait on the same Global\\SmartCampusJetsonExclusiveOperation mutex for at most the requested duration, then either own the lease normally or fail with holder metadata.",
+    "read_only_behavior": "Parsing occurs only for exclusive actions, so health/help/diagnose-style read-only commands are unaffected by a malformed wait value.",
+    "safety": "No mutex bypass, no overlapping exclusive operation, no service ownership change. Abandoned-mutex handling remains unchanged."
+  },
+  "verification": {
+    "diff_check": "PASS",
+    "read_only_malformed_env": "PASS: jetson help remained available with SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS=not-a-number.",
+    "exclusive_malformed_env": "PASS: exclusive exec rejected the malformed value locally before touching the Jetson.",
+    "real_contention_wait": "PASS: multiple script/sync probes queued behind active benchmark/exec owners and began only after the same exclusive mutex was released.",
+    "status_probe_example": "A queued status JSON probe completed normally after prior owner release instead of failing on contention.",
+    "recorder_probe_example": "Long recorder qualification probes used the bounded wait and retained exclusive ownership for their full device run."
+  },
+  "decision": "ACCEPT. Keep fail-fast as the default, but retain the opt-in bounded wait for coordinated multi-agent work. It reduces wasted retries and makes exclusive device scheduling more deterministic without allowing concurrency or changing appliance behavior."
+}
