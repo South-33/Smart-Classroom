@@ -818,8 +818,13 @@ exposure CPU bursts, and then remote/UI/OS residual costs. Recorder
 source-pair/request work is already reduced without moving its anchored periodic
 deadline; software encoder pressure remains real, but prior hardware/VIC,
 I420/GStreamer, priority and quality-preserving codec alternatives did not earn
-their tradeoffs. Keep profiler FPS separate from capacity and require materially
-new evidence before reopening those branches.
+their tradeoffs. An Oct 14 MPEG-4 slice-threading screen also rejected
+`-threads 2/4`: wall time fell, but total encoder CPU increased and decoded
+quality moved slightly backward at the same Q3 setting. Keep one encoder thread;
+do not trade extra CPU or pixel quality for lower pipe latency. Evidence:
+[recorder-mpeg4-threading-rejected-20261014.json](receipts/recorder-mpeg4-threading-rejected-20261014.json).
+Keep profiler FPS separate from capacity and require materially new evidence
+before reopening those branches.
 [Review evidence](receipts/appliance-compute-review-20261013.json) retains the
 original host-wait measurements and bounded native zoom.
 

@@ -1,0 +1,74 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Test whether FFmpeg MPEG-4 slice threading can reduce recorder encoder backpressure without changing recording quality, codec, cadence, frame size, GOP or fragmented-MP4 policy.",
+  "device": "Jetson Orin Nano Super",
+  "source": "pipeline/production/recording/data/20261005_164720_450c2743/camera_a.mp4",
+  "source_contract": {
+    "frames": 120,
+    "size": [960, 540],
+    "fps": 15,
+    "raw_input": "BGR24",
+    "encoder": "FFmpeg native mpeg4",
+    "quality": "q:v=3",
+    "pixel_format": "yuv420p",
+    "gop": 15,
+    "container": "fragmented MP4 with one-second fragments"
+  },
+  "method": {
+    "thread_counts": [1, 2, 4],
+    "trials_per_count": 6,
+    "order": "reversed/mixed order across trials",
+    "services": "engine, recorder, remote and terminal stopped during the isolated trial and restored afterward",
+    "timing": "Bash time user+sys CPU and wall time around the encoder process",
+    "fidelity": "all outputs decoded to framemd5; decoded frame count checked; representative PSNR measured against the same decoded BGR source"
+  },
+  "results": {
+    "threads_1": {
+      "cpu_ms_per_frame_median": 17.9875,
+      "cpu_ms_per_frame_range": [17.916667, 18.041667],
+      "wall_ms_per_frame_median": 15.283333,
+      "wall_ms_per_frame_range": [15.225, 15.366667],
+      "output_bytes": 929796,
+      "decoded_frames": 120,
+      "decoded_matches_threads_1_reference": true,
+      "psnr_db_average": 52.255613
+    },
+    "threads_2": {
+      "cpu_ms_per_frame_median": 19.033333,
+      "cpu_ms_per_frame_range": [18.6, 19.275],
+      "wall_ms_per_frame_median": 11.441667,
+      "wall_ms_per_frame_range": [11.05, 11.65],
+      "output_bytes": 936044,
+      "decoded_frames": 120,
+      "decoded_matches_threads_1_reference": false,
+      "psnr_db_average": 52.187325
+    },
+    "threads_4": {
+      "cpu_ms_per_frame_median": 23.229167,
+      "cpu_ms_per_frame_range": [19.283333, 25.516667],
+      "wall_ms_per_frame_median": 10.120833,
+      "wall_ms_per_frame_range": [8.2, 10.783333],
+      "output_bytes": 944153,
+      "decoded_frames": 120,
+      "decoded_matches_threads_1_reference": false,
+      "psnr_db_average": 52.066445
+    }
+  },
+  "net": {
+    "threads_2_wall_reduction_percent": 25.14,
+    "threads_2_cpu_increase_percent": 5.81,
+    "threads_2_psnr_change_db": -0.068288,
+    "threads_4_wall_reduction_percent": 33.78,
+    "threads_4_cpu_increase_percent": 29.14,
+    "threads_4_psnr_change_db": -0.189168
+  },
+  "runtime_context": {
+    "recorder_cpu_quota": "infinity",
+    "nice": 19,
+    "cpu_scheduling_policy": "SCHED_IDLE",
+    "io_scheduling_class": "idle",
+    "interpretation": "The recorder is not constrained by a cgroup CPU quota, so extra encoder threads consume additional appliance CPU rather than merely redistributing a fixed quota."
+  },
+  "decision": "REJECT. Slice threading reduces per-encoder wall time, but both candidates increase total CPU and change decoded pixels. Objective PSNR is lower at the same nominal q:v=3 setting. That violates the faithful no-quality-regression/no-shifted-work goal, so production stays on MPEG-4 q:v=3 with one encoder thread.",
+  "post_test_health": "PASS: core services restored with zero restarts, both cameras 30 FPS and recorder background 2 FPS."
+}
