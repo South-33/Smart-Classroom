@@ -1,0 +1,91 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Remove mathematically dead Passage person-encoder and anonymous-set-pool work on timesteps whose person token mask is completely empty, without skipping the 20 Hz model step or changing recurrent state, camera freshness, decoder or settlement.",
+  "scope": "Installed scene-crossing-continuous-v46 directional runtime only. Populated steps keep the original optimized directional kernel.",
+  "model": {
+    "checkpoint": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "checkpoint_version": "scene-crossing-continuous-v46",
+    "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "sample_hz": 20.0
+  },
+  "mechanism": {
+    "proof_boundary": "When people_mask is entirely false, the existing masked sum, mean, maximum and AnonymousSetPool outputs are exact zeros. The candidate begins at that exact zero summary and still executes the same camera MLP, joint MLP, temporal ring update, event heads, decoder and settlement on every scheduled step.",
+    "runtime": "Build a second traced/frozen/optimize_for_inference directional step kernel at startup for empty token sets. SceneCrossingDirectionalModel.forward_step selects it only when people_mask.any() is false; all non-empty masks use the existing kernel.",
+    "not_changed": [
+      "checkpoint bytes or weights",
+      "input camera metadata",
+      "20 Hz sample cadence",
+      "temporal ring advancement",
+      "event logits/head math after the proven zero person summary",
+      "decoder thresholds",
+      "support/settlement policy",
+      "frame or observation admission"
+    ]
+  },
+  "exactness": {
+    "off_path_mixed_sequence": "420 steps with 344 empty-token steps plus populated transitions; logits, full temporal history ring and ring index exact after every step",
+    "populated_jetson_sequence": "240 populated steps; candidate forward_step versus forced full kernel kept logits, temporal history and ring index exact",
+    "empty_tail_jetson": "300 additional empty steps exact",
+    "unit_test": "test_directional_empty_step_preserves_full_kernel_state forces the reference full kernel through long empty runs and populated transitions and compares every output/state update exactly"
+  },
+  "jetson_isolated_production_environment": {
+    "environment": "OPENBLAS/OMP/MKL/NUMEXPR/BLIS threads=1, nice 15, installed V46 checkpoint",
+    "empty_rounds_each": 1680,
+    "empty_reference_wall_mean_ms": 2.097197398214286,
+    "empty_candidate_wall_mean_ms": 1.2447560285714288,
+    "empty_reference_process_cpu_mean_ms": 2.0988770095238096,
+    "empty_candidate_process_cpu_mean_ms": 1.2476327047619047,
+    "empty_wall_saved_ms": 0.8524413696428572,
+    "empty_process_cpu_saved_ms": 0.8512443047619049,
+    "empty_wall_saved_percent": 40.6467,
+    "populated_rounds_each": 1920,
+    "populated_reference_wall_mean_ms": 2.0346006036458335,
+    "populated_candidate_wall_mean_ms": 2.068931301041667,
+    "populated_branch_overhead_ms": 0.034330697395833276,
+    "populated_branch_overhead_percent": 1.6873
+  },
+  "matched_live_quiet_ab": {
+    "scene": "both Passage camera populations/tokens zero; both cameras available; same installed model and 20 Hz feature clock",
+    "control": {
+      "elapsed_s": 15.015037353005027,
+      "model_steps": 295,
+      "model_inference_ms_per_step": 2.78980955590052,
+      "worker_processed_batches": 442,
+      "worker_dropped_batches": 0,
+      "worker_compute_p50_30s_ms_end": 3.566,
+      "worker_compute_p95_30s_ms_end": 4.392,
+      "passage_process_cpu_percent_one_core": 8.924,
+      "passage_process_rss_mib": 408.1
+    },
+    "candidate": {
+      "elapsed_s": 15.011831013005576,
+      "model_steps": 296,
+      "model_inference_ms_per_step": 1.7358016492024133,
+      "worker_processed_batches": 444,
+      "worker_dropped_batches": 0,
+      "worker_compute_p50_30s_ms_end": 2.532,
+      "worker_compute_p95_30s_ms_end": 3.888,
+      "passage_process_cpu_percent_one_core": 6.728,
+      "passage_process_rss_mib": 415.7
+    },
+    "process_role_note": "After candidate restart, /proc fd mapping identified the large no-/dev/video engine child as Passage; /dev/video0 and /dev/video2 were the two camera children. The control process tree had the same distinctive high-RSS child role. Treat model/worker timing plus zero drops as the causal evidence and the process CPU delta as supporting whole-process evidence.",
+    "model_inference_delta_percent": -37.78,
+    "worker_p50_delta_percent": -29.0,
+    "passage_process_cpu_delta_percentage_points": -2.196,
+    "cadence_preserved": true,
+    "drops_preserved_at_zero": true
+  },
+  "verification": {
+    "local_passage_tests": "74 passed",
+    "local_passage_worker_tests": "4 passed",
+    "jetson_passage_and_worker_tests": "78 passed",
+    "post_restart_health": "PASS; TensorRT detector/pose/face, both cameras 30 FPS, recorder background active",
+    "whole_appliance_fps_claim": false
+  },
+  "cost": {
+    "startup": "Second runtime-only traced kernel is built once during Passage process startup; local candidate state construction was about 0.24 s total and is outside the live loop.",
+    "memory": "One additional small frozen runtime graph; appliance had about 3.8 GiB available after candidate restart with no cgroup memory pressure.",
+    "loaded_path": "Non-empty masks pay only the branch predicate; measured populated overhead was about 0.034 ms/step on Jetson."
+  },
+  "decision": "ACCEPT. This removes learned person/set-pooling computation only where the existing model algebra proves its contribution is exactly zero, while every causal timestep and recurrent-state transition remains intact. Keep the gain as a Passage CPU/headroom improvement, not a camera-FPS claim."
+}

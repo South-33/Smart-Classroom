@@ -204,6 +204,45 @@ def test_directional_scene_checkpoint_preserves_functions_and_streaming(tmp_path
             load_scene_crossing_checkpoint(path)
 
 
+def test_directional_empty_step_preserves_full_kernel_state() -> None:
+    torch.manual_seed(20261014)
+    model = SceneCrossingDirectionalModel().eval()
+    reference = model.new_step_state()
+    candidate = model.new_step_state()
+    people, people_mask, camera_meta = _random_inputs(180)
+
+    # Exercise long empty runs plus populated transitions. Masked person values
+    # remain arbitrary so the specialization proves it depends only on the mask.
+    people_mask.zero_()
+    people_mask[:, 44:71, 0, :2] = True
+    people_mask[:, 44:71, 1, :1] = True
+    people_mask[:, 121:139, 1, :3] = True
+
+    with torch.inference_mode():
+        for index in range(180):
+            ref_history, ref_index = reference.direction_state
+            expected, ref_history, ref_index = reference.kernel(
+                people[0, index],
+                people_mask[0, index],
+                camera_meta[0, index],
+                ref_history,
+                ref_index,
+            )
+            reference.direction_state = (ref_history, ref_index)
+            actual = model.forward_step(
+                people[0, index],
+                people_mask[0, index],
+                camera_meta[0, index],
+                candidate,
+            )
+            candidate_history, candidate_index = candidate.direction_state
+            assert torch.equal(actual, expected)
+            assert torch.equal(candidate_history, ref_history)
+            assert torch.equal(candidate_index, ref_index)
+
+    assert candidate.empty_kernel is not None
+
+
 def _record_runtime_support(
     runtime: SceneCrossingRuntime,
     timestamp_ms: float,

@@ -183,6 +183,7 @@ class AnonymousSetPool(nn.Module):
 class SceneCrossingStepState:
     block_inputs: tuple[deque[torch.Tensor], ...]
     kernel: Any = None
+    empty_kernel: Any = None
     adapter_block_inputs: tuple[deque[torch.Tensor], ...] = ()
     timed_block_inputs: tuple[deque[tuple[float, torch.Tensor]], ...] = ()
     direction_state: tuple[torch.Tensor, torch.Tensor] | None = None
@@ -213,6 +214,59 @@ class _SceneCrossingStepKernel(nn.Module):
             current = F.linear(
                 torch.cat((taps[index, 0], taps[index, 1], value)),
                 weight, block.conv.bias,
+            )
+            value = F.relu(block.norm(current) + value)
+        return value, torch.stack(inputs)
+
+
+class _SceneCrossingEmptyStepKernel(nn.Module):
+    """Evaluate one no-person step without person/set-pool work.
+
+    When ``people_mask`` is empty, summed/mean/max/set person features are all
+    exact zeros.  This kernel starts at that proven boundary and keeps the
+    camera, temporal and head math identical to the full step kernel.
+    """
+
+    def __init__(self, model: "SceneCrossingModel") -> None:
+        super().__init__()
+        self.camera = model.camera
+        self.joint = model.joint
+        self.temporal = model.temporal
+        self.head = model.head
+        self.weights = nn.ParameterList([
+            nn.Parameter(
+                block.conv.weight.detach().permute(0, 2, 1).flatten(1).contiguous(),
+                requires_grad=False,
+            )
+            for block in model.temporal
+        ])
+        reference = model.camera[0].weight
+        self.register_buffer(
+            "empty_person_summary",
+            reference.new_zeros(
+                (
+                    1,
+                    len(CAMERA_ROLES),
+                    PERSON_EMBED_DIM * (3 + PERSON_SET_SLOTS),
+                )
+            ),
+        )
+
+    def forward(self, camera_meta, taps):
+        camera = self.camera(
+            torch.cat(
+                (self.empty_person_summary, camera_meta.unsqueeze(0)),
+                dim=-1,
+            )
+        )
+        value = self.joint(camera.flatten(start_dim=-2))[0]
+        inputs = []
+        for index, (block, weight) in enumerate(zip(self.temporal, self.weights)):
+            inputs.append(value)
+            current = F.linear(
+                torch.cat((taps[index, 0], taps[index, 1], value)),
+                weight,
+                block.conv.bias,
             )
             value = F.relu(block.norm(current) + value)
         return value, torch.stack(inputs)
@@ -405,6 +459,33 @@ class _SceneCrossingDirectionalStepKernel(nn.Module):
         return logits, history, (index + 1) % self.history_size
 
 
+class _SceneCrossingDirectionalEmptyStepKernel(nn.Module):
+    """Advance the installed directional model for an exact empty token set."""
+
+    def __init__(self, model: "SceneCrossingDirectionalModel") -> None:
+        super().__init__()
+        self.entry = _SceneCrossingEmptyStepKernel(model)
+        self.exit = _SceneCrossingEmptyStepKernel(model.exit_expert)
+        self.history_size = 2 * max(model.DILATIONS)
+        self.register_buffer(
+            "layers", torch.arange(len(model.DILATIONS)).unsqueeze(-1)
+        )
+        self.register_buffer(
+            "delays", torch.tensor([(2 * d, d) for d in model.DILATIONS])
+        )
+
+    def forward(self, camera_meta, history, index):
+        taps = history[:, self.layers, (index - self.delays) % self.history_size, :]
+        entry, entry_inputs = self.entry(camera_meta, taps[0])
+        exit, exit_inputs = self.exit(camera_meta, taps[1])
+        logits = torch.stack((
+            self.entry.head(entry).reshape(len(DIRECTIONS), len(EVENT_LANES))[0],
+            self.exit.head(exit).reshape(len(DIRECTIONS), len(EVENT_LANES))[1],
+        ))
+        history[:, :, index, :] = torch.stack((entry_inputs, exit_inputs))
+        return logits, history, (index + 1) % self.history_size
+
+
 class SceneCrossingDirectionalModel(SceneCrossingModel):
     """Keep independently learned entry and exit functions in one runtime.
 
@@ -429,23 +510,33 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
         history = reference.new_zeros((2, len(self.temporal), 2 * max(self.DILATIONS), JOINT_DIM))
         index = torch.zeros((), dtype=torch.long, device=reference.device)
         with torch.inference_mode():
+            camera_meta = reference.new_zeros((len(CAMERA_ROLES), CAMERA_META_DIM))
             kernel = torch.jit.freeze(torch.jit.trace(
                 _SceneCrossingDirectionalStepKernel(self).eval(),
                 (
                     reference.new_zeros((len(CAMERA_ROLES), MAX_PEOPLE, PERSON_DIM)),
                     torch.zeros((len(CAMERA_ROLES), MAX_PEOPLE), dtype=torch.bool, device=reference.device),
-                    reference.new_zeros((len(CAMERA_ROLES), CAMERA_META_DIM)),
+                    camera_meta,
                     history.clone(), index.clone(),
                 ),
                 check_trace=False,
             ))
-            # This runtime-only pass folds/fuses the already-frozen directional
-            # step graph. The installed V46 checkpoint is CPU-bound here; the
-            # optimized graph is rebuilt at startup and never persisted as a
-            # model artifact, so checkpoint weights and provenance stay intact.
+            empty_kernel = torch.jit.freeze(torch.jit.trace(
+                _SceneCrossingDirectionalEmptyStepKernel(self).eval(),
+                (camera_meta, history.clone(), index.clone()),
+                check_trace=False,
+            ))
+            # These runtime-only passes fold/fuse the already-frozen directional
+            # graphs. The installed V46 checkpoint is CPU-bound here; optimized
+            # graphs are rebuilt at startup and never persisted as model artifacts.
             kernel = torch.jit.optimize_for_inference(kernel)
-        return SceneCrossingStepState(block_inputs=(), kernel=kernel,
-                                      direction_state=(history, index))
+            empty_kernel = torch.jit.optimize_for_inference(empty_kernel)
+        return SceneCrossingStepState(
+            block_inputs=(),
+            kernel=kernel,
+            empty_kernel=empty_kernel,
+            direction_state=(history, index),
+        )
 
     def forward_step(
         self, people: torch.Tensor, people_mask: torch.Tensor,
@@ -456,7 +547,14 @@ class SceneCrossingDirectionalModel(SceneCrossingModel):
         del lifecycle_events, timestamp_ms
         if state.direction_state is None:
             raise ValueError("directional scene model requires entry and exit state")
-        logits, history, index = state.kernel(people, people_mask, camera_meta, *state.direction_state)
+        if state.empty_kernel is not None and not bool(people_mask.any()):
+            logits, history, index = state.empty_kernel(
+                camera_meta, *state.direction_state
+            )
+        else:
+            logits, history, index = state.kernel(
+                people, people_mask, camera_meta, *state.direction_state
+            )
         state.direction_state = (history, index)
         return logits
 
