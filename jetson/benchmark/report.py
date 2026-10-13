@@ -1,7 +1,7 @@
 """Read measurements once; report and comparison share this reader."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import gzip
 import html
 import json
@@ -65,6 +65,56 @@ def stage_interval_stats_by_slot(events: list[dict]) -> dict[str, dict]:
             ),
         }
         for slot, rows in sorted(grouped.items())
+    }
+
+
+def stage_interval_stats_by_exposure_metering_source(
+    events: list[dict],
+) -> dict[str, dict[str, dict]]:
+    """Split exposure timing by slot and the metering branch that actually ran."""
+    grouped: dict[str, dict[str, list[dict]]] = {}
+    for event in events:
+        slot = event.get("slot_id")
+        source = event.get("exposure_metering_source")
+        if slot is None or source is None:
+            continue
+        grouped.setdefault(str(slot), {}).setdefault(str(source), []).append(event)
+
+    def summarize(rows: list[dict]) -> dict:
+        return {
+            "interval_samples": len(rows),
+            "wall_ms": stats(
+                (row["end"]["wall_ns"] - row["start"]["wall_ns"]) / 1e6
+                for row in rows
+            ),
+            "thread_cpu_ms": stats(
+                (row["end"]["thread_cpu_ns"] - row["start"]["thread_cpu_ns"]) / 1e6
+                for row in rows
+            ),
+            "off_cpu_ms": stats(
+                (
+                    (row["end"]["wall_ns"] - row["start"]["wall_ns"])
+                    - (row["end"]["thread_cpu_ns"] - row["start"]["thread_cpu_ns"])
+                ) / 1e6
+                for row in rows
+            ),
+            "roi_count": stats(row.get("exposure_roi_count") for row in rows),
+            "close_face_count": stats(
+                row.get("exposure_close_face_count") for row in rows
+            ),
+            "control_sources": dict(sorted(Counter(
+                str(row.get("exposure_control_source"))
+                for row in rows
+                if row.get("exposure_control_source") is not None
+            ).items())),
+        }
+
+    return {
+        slot: {
+            source: summarize(rows)
+            for source, rows in sorted(sources.items())
+        }
+        for slot, sources in sorted(grouped.items())
     }
 
 
@@ -543,6 +593,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             by_slot = stage_interval_stats_by_slot(stage_events)
             if by_slot:
                 timing[stage]["by_slot"] = by_slot
+            if stage == "exposure_decision":
+                by_source = stage_interval_stats_by_exposure_metering_source(stage_events)
+                if by_source:
+                    timing[stage]["by_exposure_metering_source"] = by_source
             if stage in {"detector", "pose"}:
                 gpu_events = [event for event in stage_events if "gpu_execution_ms" in event]
                 timing[stage].update({

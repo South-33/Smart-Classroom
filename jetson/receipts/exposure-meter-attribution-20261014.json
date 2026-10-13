@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Make sampled exposure timing identify the metering work that actually ran instead of conflating it with the controller source selected after metering.",
+  "scope": "Benchmark/reporting only. Production exposure policy, cadence, pixels, thresholds and camera controls are unchanged.",
+  "implementation": {
+    "sampled_post_call_context": [
+      "camera slot",
+      "metering source",
+      "final control source",
+      "metering ROI count",
+      "close-face count"
+    ],
+    "timing_boundary": "Post-call context is evaluated only when the stage is sampled and after the exposure_decision end marker, so its diagnostic work is not charged to the measured stage interval.",
+    "report": "Exposure intervals are grouped by slot and metering source while retaining final control-source counts."
+  },
+  "source_sha256": {
+    "jetson/benchmark/run.py": "de5187880e2c5ad634176a66c462fd50b5229cd78ca2ea57b1aec32882505657",
+    "jetson/benchmark/report.py": "035bc6bbccfbd70e9b346ba0cfda47f54b5e3b8631cc01ed2f61632ceff8e452"
+  },
+  "tests": "64 passed in jetson/benchmark/test/test_run.py",
+  "diagnostic_run": {
+    "name": "exposure-meter-detail-20261014",
+    "warmup_seconds": 5,
+    "phase_seconds": 10,
+    "workload_complete": true,
+    "coverage_complete": false,
+    "coverage_note": "This deliberately short run is branch-attribution evidence, not a throughput acceptance comparison.",
+    "recording_written_pairs": 529,
+    "recording_dropped_pairs": 0,
+    "services_restored": true,
+    "camera_a": {
+      "normal": {"metering_source": "face", "sampled_calls": 37, "mean_roi_count": 2.0, "mean_close_face_count": 2.0, "thread_cpu_mean_ms": 0.401, "thread_cpu_p95_ms": 2.668, "final_control_sources": {"scene": 37}},
+      "busy": {"metering_source": "face", "sampled_calls": 37, "mean_roi_count": 6.0, "mean_close_face_count": 6.0, "thread_cpu_mean_ms": 0.954, "thread_cpu_p95_ms": 5.399, "final_control_sources": {"scene": 37}},
+      "overload": {"metering_source": "face", "sampled_calls": 29, "mean_roi_count": 20.0, "mean_close_face_count": 20.0, "thread_cpu_mean_ms": 2.289, "thread_cpu_p95_ms": 14.138, "final_control_sources": {"scene": 29}},
+      "recovery": {"metering_sources": ["face", "scene"], "face_sampled_calls": 23, "scene_sampled_calls": 15, "face_mean_close_count": 1.0}
+    }
+  },
+  "finding": "The previous final-source-only trace could label expensive Camera A calls as scene control even though face metering had processed every synthetic close face first. The corrected harness localizes that work without changing production behavior.",
+  "decision": "ACCEPT the harness improvement. Keep exposure optimization decisions based on the metering branch, not the final control-source label."
+}

@@ -848,9 +848,14 @@ The compact CLI report includes the largest measured caller-CPU and wall costs
 per call, their sample scope/counts, and service CPU including children. Nested
 stages overlap; these costs are not an additive device budget. Workload omissions
 and visible saturation losses are separate. Full source measurements stay saved.
-Sampled `exposure_decision` trace rows also retain the camera `slot_id`, so a
-large aggregate exposure tail can be attributed to the inside or outside policy
-without adding another timed wrapper or changing the historical aggregate stage.
+Sampled `exposure_decision` trace rows retain the camera `slot_id` plus the
+metering source, final control source, ROI count and close-face count. Post-call
+context is collected only for sampled rows and after the timed interval, so a
+large exposure tail can distinguish room/face metering from the controller's
+final decision without another timed wrapper. The Oct 14 diagnostic showed why
+that distinction matters: dense Camera A frames metered 20 close faces even
+when the final controller source remained `scene`; see
+[exposure attribution evidence](receipts/exposure-meter-attribution-20261014.json).
 The benchmark also traces Camera B's qualified raw-YUYV detector derivation as
 `input_prepare_yuyv` separately from the BGR `input_prepare` stage, so CPU
 work removed from native-camera preprocessing is visible even when scheduler

@@ -667,6 +667,7 @@ def wrap(
     stage: str,
     adapter=None,
     context=None,
+    after_context=None,
     on_finish=None,
     sample_scope=None,
 ) -> None:
@@ -738,6 +739,10 @@ def wrap(
             output = original(*args, **kwargs)
             if start is not None:
                 end = stage_marker(scheduler_detail=gpu_sampled)
+            if start is not None and after_context is not None:
+                extra_context = after_context(output, *args, **kwargs)
+                if extra_context:
+                    work_context.update(extra_context)
         finally:
             if on_finish is not None:
                 on_finish()
@@ -994,6 +999,41 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
 
         capture.write_control = write_control
         capture.read_control = read_control
+        def exposure_after_context(
+            _output,
+            frame,
+            snapshots,
+            *_args,
+            exposure=stream.exposure,
+            **_kwargs,
+        ):
+            from pipeline.production.cameras.adaptive_exposure import (
+                _inside_metering_regions,
+            )
+
+            telemetry = exposure.telemetry()
+            metering_source = telemetry.get("adaptive_exposure_source")
+            metering_roi_count = telemetry.get("adaptive_exposure_roi_count")
+            close_face_count = None
+            if bool(getattr(exposure, "_inside_policy", False)):
+                metering_source, regions = _inside_metering_regions(
+                    frame.shape,
+                    snapshots,
+                    exposure.config,
+                )
+                metering_roi_count = len(regions)
+                close_face_count = sum(
+                    exposure._inside_face_is_close(frame.shape, (region,))
+                    for region in regions
+                )
+            return {
+                "exposure_metering_source": metering_source,
+                "exposure_control_source": telemetry.get("adaptive_exposure_source"),
+                "exposure_decision": telemetry.get("adaptive_exposure_decision"),
+                "exposure_roi_count": metering_roi_count,
+                "exposure_close_face_count": close_face_count,
+            }
+
         wrap(
             trace,
             scene,
@@ -1001,6 +1041,7 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
             "update",
             "exposure_decision",
             context=lambda *_args, slot_id=slot_id, **_kwargs: {"slot_id": slot_id},
+            after_context=exposure_after_context,
             sample_scope=lambda *_args, slot_id=slot_id, **_kwargs: slot_id,
         )
     def model_job_context(lane):

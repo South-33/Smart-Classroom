@@ -19,6 +19,7 @@ from jetson.benchmark.report import (
     enrollment_work_summary,
     process_cpu_summary,
     service_cgroup_summary,
+    stage_interval_stats_by_exposure_metering_source,
     stage_interval_stats_by_slot,
     report_run,
     recording_mode_coverage,
@@ -66,6 +67,47 @@ def test_stage_interval_stats_by_slot_splits_existing_trace_rows() -> None:
     assert summary["B"]["interval_samples"] == 1
     assert summary["B"]["wall_ms"]["mean"] == pytest.approx(1.0)
     assert summary["B"]["thread_cpu_ms"]["mean"] == pytest.approx(0.5)
+
+
+def test_stage_interval_stats_by_exposure_metering_source_splits_existing_trace_rows() -> None:
+    events = [
+        {
+            "slot_id": "A",
+            "exposure_metering_source": "scene",
+            "exposure_control_source": "scene",
+            "exposure_roi_count": 0,
+            "exposure_close_face_count": 0,
+            "start": {"wall_ns": 1_000_000, "thread_cpu_ns": 100_000},
+            "end": {"wall_ns": 4_000_000, "thread_cpu_ns": 2_100_000},
+        },
+        {
+            "slot_id": "A",
+            "exposure_metering_source": "face",
+            "exposure_control_source": "scene",
+            "exposure_roi_count": 6,
+            "exposure_close_face_count": 1,
+            "start": {"wall_ns": 10_000_000, "thread_cpu_ns": 5_000_000},
+            "end": {"wall_ns": 18_000_000, "thread_cpu_ns": 11_000_000},
+        },
+        {
+            "slot_id": "B",
+            "exposure_metering_source": "subject_hold",
+            "exposure_control_source": "subject_hold",
+            "exposure_roi_count": 0,
+            "exposure_close_face_count": 0,
+            "start": {"wall_ns": 20_000_000, "thread_cpu_ns": 8_000_000},
+            "end": {"wall_ns": 20_100_000, "thread_cpu_ns": 8_050_000},
+        },
+    ]
+
+    summary = stage_interval_stats_by_exposure_metering_source(events)
+
+    assert summary["A"]["scene"]["wall_ms"]["mean"] == pytest.approx(3.0)
+    assert summary["A"]["face"]["thread_cpu_ms"]["mean"] == pytest.approx(6.0)
+    assert summary["A"]["face"]["roi_count"]["mean"] == pytest.approx(6.0)
+    assert summary["A"]["face"]["close_face_count"]["mean"] == pytest.approx(1.0)
+    assert summary["A"]["face"]["control_sources"] == {"scene": 1}
+    assert summary["B"]["subject_hold"]["interval_samples"] == 1
 
 
 def test_enrollment_work_summary_exposes_reduced_fixed_phase_work() -> None:
@@ -718,6 +760,40 @@ def test_wrapped_stage_keeps_context_in_saved_trace(tmp_path):
     event = json.loads((tmp_path / "stages.jsonl").read_text().splitlines()[0])
     assert event["stage"] == "exposure_decision"
     assert event["slot_id"] == "A"
+
+
+def test_wrapped_stage_keeps_sampled_post_call_context(tmp_path):
+    owner = SimpleNamespace(value="idle")
+
+    def update(_frame):
+        owner.value = "scene"
+
+    owner.update = update
+    post_calls = []
+    trace = benchmark.Trace(tmp_path)
+    try:
+        scene = benchmark.Scene(json.loads(SCENARIO.read_text()), trace)
+        benchmark.wrap(
+            trace,
+            scene,
+            owner,
+            "update",
+            "exposure_decision",
+            after_context=lambda _output, *_args, **_kwargs: (
+                post_calls.append(owner.value)
+                or {"exposure_metering_source": owner.value}
+            ),
+        )
+        frame = np.empty((2, 2, 3), dtype=np.uint8)
+        owner.update(frame)
+        owner.update(frame)
+    finally:
+        trace.close()
+
+    events = [json.loads(line) for line in (tmp_path / "stages.jsonl").read_text().splitlines()]
+    assert len(events) == 1
+    assert events[0]["exposure_metering_source"] == "scene"
+    assert post_calls == ["scene"]
 
 
 def test_wrapped_stage_samples_independently_by_scope(tmp_path):
