@@ -1276,7 +1276,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 for label, unit in service_units.items():
                     known = service_groups.get(label)
                     if known is None or known[0] != unit:
-                        group = unit_control_group(unit)
+                        group = unit_control_group(unit, manager_command=_user_manager_command("systemctl"))
                         if group is None:
                             continue
                         known = (unit, group)
@@ -1287,7 +1287,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                     usage_usec, memory_bytes = sample
                     previous = previous_service_samples.get(label)
                     previous_service_samples[label] = (usage_usec, processes_at)
-                    if previous is None or processes_at <= previous[1]:
+                    if previous is None or processes_at <= previous[1] or usage_usec < previous[0]:
                         continue
                     cpu_percent = (
                         (usage_usec - previous[0])

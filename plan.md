@@ -33,93 +33,45 @@ xcb session with no GNOME Shell/compositor; that change saved roughly 0.5 GiB
 and improved the matched loaded run. Keep the protection and verified recovery
 backups. Do not raise electrical limits.
 
-## Next work, in order
+## Continue from here
 
-The GPU-input event trial was removed: isolated caller savings were only about
-five microseconds and loaded screens showed no established gain. Focus next on
-millisecond-scale work and blocking. Warmup now selects the normal scene by name;
-older short lists could warm up in busy mode and start event recording too early.
-Reports retain process instances and join existing model-batch frame/dispatch IDs
-to preview delivery and recording. These are engine-facing IDs, not every physical
-exposure. Check saved source and tracing methods before comparing capacity.
+The current optimization pass is closed at the measured complexity/benefit
+boundary. No accepted candidate is waiting for integration. This does not prove
+that every device workload is optimal, that overload is lossless, or that the
+harness has complete attribution.
 
-1. Use the harness against a concrete question. CPU scheduling and launched CUDA
-   work now share one Perfetto timeline. The core tracing pass is complete;
-   the whole diagnostic contract is not. See
-   [whole-device tracing](jetson/jetson.md#whole-device-tracing) and its
-   [qualification](jetson/receipts/system-tracing-20261012.json).
-   Call IDs now link benchmark spans to caller scheduling. Optional native
-   detail adds proportional memory, syscall/block/network events and targeted
-   CPU/switch-out stacks. Remaining work is physical-source/output lineage,
-   deeper symbol/unwind coverage. Recorder application I/O now has an opt-in
-   pipe-write/fsync probe; use it only for concrete recorder questions. Use native
-   data sources first; extend or repair a collector when required evidence is
-   missing. Expensive detail stays optional, with its scope and cost explicit.
-   Deep tracing is privileged and changes throughput; never correct its FPS or
-   use it as capacity evidence. Benchmark UTC/perf-counter/monotonic anchors
-   support later joins; similar field names do not establish a shared clock.
-2. Choose a concrete bottleneck from current evidence. Dense pose-face geometry
-   batching is now retained: the October 12 matched short control/candidate and
-   full seven-phase qualification finally earned the native owner's complexity.
-   The fast path calls the same OpenCV geometry in one C++ batch only for 4+
-   eligible tracks with the default calibration; tiny, malformed, customized,
-   or unavailable-native cases stay on the exact scalar path. Jetson parity was
-   exact across the tested B1-B30 cases. Busy/overload short-screen throughput
-   improved about 27.01->28.73 / 18.61->22.09 FPS while overload `model_batch`
-   caller CPU fell about 18.63->11.93 ms. The full candidate completed all
-   176 enrollment requests with OC3 169->169 and services restored. See
-   [dense pose geometry acceptance](jetson/receipts/native-pose-geometry-dense-acceptance-20261012.json).
-   A full batching-only/scalar alternative reached only 26.78/19.11 FPS in
-   busy/overload versus 27.87/21.62 for the native candidate, so the C++ owner
-   earns its complexity against the simpler implementation too.
-   Camera A JPEG decode remains on the qualified exact-pixel software path.
-   Recorder diagnostics now show FFmpeg pipe backpressure rather than `fsync` as
-   the main event-mode stall. A two-thread paired-feed trial was rejected after
-   both full candidate attempts tripped unchanged OC3 protection while the
-   sequential control completed; there is no valid completed-work gain to earn
-   the added concurrency. Detector/pose completion, pose profile specialization,
-   Passage snapshot IPC and detector-input staging have also been screened.
-   The display-session trial was reopened after recorder display isolation and is
-   now retained as a minimal GDM/Xorg/xcb session; direct EGLFS/DRM remains
-   rejected on the installed Qt/NVIDIA stack. In-process GStreamer recording was
-   rejected because it did not preserve selected MPEG-4 Q3 decoded quality.
-   Async remote-stream handoff was also rejected: it saved about two points of
-   one-core remote CPU but did not improve matched full busy/overload throughput,
-   so the simpler synchronous one-chunk stream remains selected. Passage's
-   installed directional TorchScript
-   step now uses the existing runtime graph's inference optimizer after an exact
-   alternating Jetson A/B earned the one-call complexity; see
-   [the Passage step receipt](jetson/receipts/passage-step-kernel-optimization-20261012.json).
-   Continue ranking always-on service CPU before adding any new concurrency or
-   buffers.
-3. Test a small reversible candidate on the Jetson. Prefer removing or reusing
-   work. Keep a small gain only if it earns its code and maintenance cost.
-   Reject changes that merely shift cost or weaken behavior.
-4. Verify the integrated result, commit and push, check deployed bytes and
-   restore intended services. Keep useful evidence with its owner and remove
-   temporary code/output.
+1. Reopen work for a concrete fault, a new requirement or new evidence. Use the
+   existing compute/video runner and Perfetto tools to answer that question.
+2. Prefer removing or reusing work. Keep a new implementation only when exact
+   behavior checks and matched Jetson evidence earn its maintenance cost.
+   Diagnose blocking before adding streams, workers or queues.
+3. Keep observer cost, missing data, source/model/settings hashes, clocks and
+   completed work beside the result. Saturation losses are results, not a reason
+   to reject useful matched comparisons or invent corrected FPS.
+4. Verify integrated behavior, commit/push, check deployed bytes, restore services
+   and remove trial code. Keep durable recordings, labels and recovery data.
 
-The [host-wait diagnostic](jetson/receipts/detector-host-wait-detail-20261012.json)
-distinguishes caller CPU, off-CPU time, runnable delay and CUDA completion wait.
-It does not fully distinguish driver/library blocking from host locks or GIL
-reacquisition. Do not claim a narrower cause without evidence. A two-worker
-OpenCV trial failed to improve loaded rates and was removed.
+Current behavior and rejected alternatives belong in the owners and receipts:
 
-The [pose GPU diagnostic](jetson/receipts/pose-gpu-attribution-20261012.json)
-extends the same explicit `--gpu-timing` observer to pose. Loaded pose calls are
-mostly required GPU execution/completion rather than CPU scheduling delay. Do
-not add pose CPU workers or priority changes from that evidence. Detector and
-pose source backbones have different learned weights, so feature sharing would
-change model semantics. A narrower B2 TensorRT pose plan was not faster than the
-selected B4 plan and was rejected; keep one pose engine that also serves
-enrollment.
+- [Pipeline](pipeline/pipeline.md) owns native dense geometry, shared inference,
+  recognition and recording. [Dense geometry evidence](jetson/receipts/native-pose-geometry-dense-acceptance-20261012.json)
+  includes the simpler scalar alternative. Enrollment and small batches remain
+  scalar; use the existing exact parity probe when changing either path.
+- [Jetson](jetson/jetson.md) owns the qualified minimal display session, service
+  controls, recorder/preview costs and [residual CPU audit](jetson/receipts/system-residual-process-audit-20261013.json).
+  Prior clock, encoder, hardware decoder and concurrency trials stay retired
+  unless materially new evidence changes their tradeoff.
+- [Tracing](jetson/jetson.md#whole-device-tracing) provides caller scheduling,
+  native stacks, I/O detail and launched CUDA work. Physical-source/output
+  lineage, partial symbols/unwinding, existing uninstrumented GPU processes and
+  broader application I/O attribution remain incomplete. Extend the collector
+  when a concrete diagnosis needs them; expensive detail stays optional.
 
-The retained dense native pose-face batch is deliberately not a general rewrite
-of face geometry. B1-B3 stay scalar because the native bridge does not earn its
-fixed cost there; non-default calibration and malformed inputs also fall back.
-Keep the Jetson parity probe when changing either implementation so exact boxes,
-confidence, scores, source landmarks, predicted landmarks and transforms remain
-the acceptance contract.
+Short scenarios now warm up in normal by name. Older short lists could warm up
+in busy mode and start event recording before normal. Recorder transition reports
+prefer the recorded session-start monotonic timestamp; older age-based estimates
+are labeled. Engine-facing frame/dispatch IDs link to preview and recorded
+selections, not every physical exposure or deferred-job completion.
 
 ## Worker needs; simple provision
 

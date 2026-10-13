@@ -164,6 +164,11 @@ def test_status_publishes_recorder_queue_pressure(tmp_path):
     assert status["writer_queue_pressure"] == {
         "capacity": 8, "high_watermark": 8, "full_events": 2,
     }
+    assert status["session_started_at_monotonic_ns"] is None
+    automatic.current_session = tmp_path / "session"
+    automatic.session_started_at = 12.5
+    automatic._publish_state(force=True)
+    assert json.loads(status_path.read_text())["session_started_at_monotonic_ns"] == 12_500_000_000
 
 
 def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):

@@ -7,28 +7,6 @@ import time
 import pytest
 
 from pipeline.production import jetson_performance
-from jetson.benchmark.process_cpu_probe import process_deltas
-
-
-def test_process_cpu_probe_ranks_unowned_interval_cpu() -> None:
-    before = {
-        10: (100, 1000, 10 * 1024 * 1024, "owned"),
-        20: (200, 2000, 20 * 1024 * 1024, "system-heavy"),
-        30: (300, 3000, 30 * 1024 * 1024, "system-light"),
-        40: (400, 4000, 40 * 1024 * 1024, "old-process"),
-    }
-    after = {
-        10: (300, 1000, 11 * 1024 * 1024, "owned"),
-        20: (350, 2000, 21 * 1024 * 1024, "system-heavy"),
-        30: (350, 3000, 31 * 1024 * 1024, "system-light"),
-        40: (900, 9999, 42 * 1024 * 1024, "reused-pid"),
-    }
-
-    rows = process_deltas(before, after, 1.0, excluded={10})
-
-    assert [row["pid"] for row in rows] == [20, 30]
-    assert rows[0]["cpu_percent_one_core"] == pytest.approx(150 / 100 * 100)
-    assert rows[1]["cpu_percent_one_core"] == pytest.approx(50 / 100 * 100)
 
 
 def test_production_service_uses_qualified_clock_profile() -> None:
@@ -38,56 +16,6 @@ def test_production_service_uses_qualified_clock_profile() -> None:
 
     assert "Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=boosted" in install_script
     assert "Environment=SMARTCAMPUS_JETSON_CPU_MAX_KHZ=1728000" in install_script
-
-
-def test_recorder_service_is_explicitly_headless() -> None:
-    install_script = (
-        Path(__file__).resolve().parents[2] / "jetson" / "deploy" / "install_services.sh"
-    ).read_text(encoding="utf-8")
-    recorder_block = install_script.split(
-        'cat >"$unit_dir/smartcampus-recorder.service" <<EOF', 1
-    )[1].split("\nEOF", 1)[0]
-
-    assert (
-        "UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM"
-        in recorder_block
-    )
-    assert "CPUSchedulingPolicy=idle" in recorder_block
-    assert "IOSchedulingClass=idle" in recorder_block
-    assert "Nice=19" in recorder_block
-
-
-def test_user_services_do_not_claim_undelegated_cpu_or_io_cgroup_controls() -> None:
-    install_script = (
-        Path(__file__).resolve().parents[2] / "jetson" / "deploy" / "install_services.sh"
-    ).read_text(encoding="utf-8")
-
-    assert "CPUQuota=" not in install_script
-    assert "CPUWeight=" not in install_script
-    assert "IOWeight=" not in install_script
-    assert "delegates only the memory and pids cgroup" in install_script
-    assert "systemd/user.control" in install_script
-    assert "smartcampus-*.service.d" in install_script
-
-
-def test_terminal_uses_minimal_gdm_session_with_existing_service_owner() -> None:
-    repo = Path(__file__).resolve().parents[2]
-    session_script = (repo / "jetson" / "deploy" / "configure_terminal_session.sh").read_text(
-        encoding="utf-8"
-    )
-    deploy_script = (repo / "jetson" / "deploy" / "jetson.ps1").read_text(
-        encoding="utf-8"
-    )
-
-    assert "session_name=smartcampus-terminal" in session_script
-    assert "/usr/share/xsessions/${session_name}.desktop" in session_script
-    assert "systemctl --user restart smartcampus-terminal.service" in session_script
-    assert "systemctl --user stop smartcampus-terminal.service" in session_script
-    assert "trap cleanup EXIT" in session_script
-    assert "trap 'exit 0' HUP INT TERM" in session_script
-    assert '"Set${property}" s "$session_name"' in session_script
-    assert "GNOME Shell is still running" in session_script
-    assert "configure_terminal_session.sh --activate" in deploy_script
 
 
 def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:

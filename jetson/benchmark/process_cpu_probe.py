@@ -30,9 +30,9 @@ def unit_pid(unit: str) -> int:
     return int(output or 0)
 
 
-def unit_control_group(unit: str) -> str | None:
+def unit_control_group(unit: str, *, manager_command: list[str] | None = None) -> str | None:
     result = subprocess.run(
-        ["systemctl", "--user", "show", unit, "-p", "ControlGroup", "--value"],
+        [*(manager_command or ["systemctl", "--user"]), "show", unit, "-p", "ControlGroup", "--value"],
         check=False,
         capture_output=True,
         text=True,
@@ -62,6 +62,8 @@ def pgrep_oldest(name: str) -> int | None:
 
 
 def process_children(pid: int) -> list[int]:
+    if pid <= 0:
+        return []  # A stopped service has PID 0; PPID 0 belongs to kernel workers.
     result: list[int] = []
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
@@ -214,6 +216,8 @@ def main() -> None:
     time.sleep(sample_seconds)
     elapsed = time.monotonic() - started
     system_after = all_process_samples() if args.system_top > 0 else {}
+    service_pids.update(pid for group in service_groups.values() if group is not None
+                        for pid in cgroup_processes(group))
 
     rows = []
     for label, pid in owners.items():

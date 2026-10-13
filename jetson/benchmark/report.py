@@ -260,16 +260,16 @@ def recording_mode_coverage(
     """Require the declared recorder workload after a bounded real transition.
 
     Recorder mode follows engine state asynchronously and the normal status
-    sampler is only ~1 Hz. The recorder publishes session age, so use that to
-    recover when the matching recording session actually started rather than
-    making pass/fail depend on which sampler tick first observed it. Fall back
-    to observation time for old runs that predate session-age evidence.
+    sampler is only ~1 Hz. Prefer the recorder's session-start monotonic time.
+    Older runs estimate it from session age and saved status age; expose the
+    timing basis so an estimate is not presented as an exact transition.
     """
     if expected_mode not in {"background", "event"} or not samples:
         return {
             "covered": False,
             "transition_samples": None,
             "transition_seconds": None,
+            "transition_basis": None,
         }
     rate_key = f"{expected_mode}_fps"
 
@@ -289,20 +289,36 @@ def recording_mode_coverage(
 
     first_match = next((index for index, row in enumerate(samples) if matches(row)), None)
     transition_seconds = None
+    transition_basis = "legacy_sample_count"
     transition_ok = first_match is not None and first_match <= 1
     if first_match is not None and isinstance(phase_start_ns, int):
         matched = samples[first_match]
         first_match_at = matched.get("wall_ns")
         if isinstance(first_match_at, int):
             mode_started_at = first_match_at
-            session_age = (matched.get("recorder") or {}).get("session_age_seconds")
+            recorder = matched.get("recorder") or {}
+            session_started = recorder.get("session_started_at_monotonic_ns")
+            session_age = recorder.get("session_age_seconds")
+            transition_basis = "observation_time"
             if (
+                isinstance(session_started, int) and not isinstance(session_started, bool)
+                and 0 <= session_started <= first_match_at
+            ):
+                mode_started_at = session_started
+                transition_basis = "session_start_monotonic"
+            elif (
                 isinstance(session_age, (int, float))
                 and not isinstance(session_age, bool)
                 and np.isfinite(session_age)
                 and session_age >= 0
             ):
                 mode_started_at -= int(float(session_age) * 1e9)
+                transition_basis = "session_age_at_observation"
+                status_age = recorder.get("age_seconds")
+                if (isinstance(status_age, (int, float)) and not isinstance(status_age, bool)
+                        and np.isfinite(status_age) and status_age >= 0):
+                    mode_started_at -= int(float(status_age) * 1e9)
+                    transition_basis = "session_age_and_status_age_estimate"
             transition_seconds = max(0.0, (mode_started_at - phase_start_ns) / 1e9)
             transition_ok = transition_seconds <= max(0.0, transition_grace_seconds)
     covered = (
@@ -314,6 +330,7 @@ def recording_mode_coverage(
         "covered": covered,
         "transition_samples": first_match,
         "transition_seconds": transition_seconds,
+        "transition_basis": transition_basis,
     }
 
 

@@ -1979,6 +1979,9 @@ class AutomaticRecorder:
             "health_allowed": self._last_health.allowed,
             "health_reasons": list(self._last_health.reasons),
             "session": None if self.current_session is None else self.current_session.name,
+            "session_started_at_monotonic_ns": (
+                None if self.current_session is None else int(self.session_started_at * 1e9)
+            ),
             "session_age_seconds": (
                 0.0 if self.current_session is None else round(max(0.0, now - self.session_started_at), 3)
             ),

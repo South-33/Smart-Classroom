@@ -1562,6 +1562,7 @@ def test_recording_workload_allows_one_visible_phase_transition_sample() -> None
         "covered": True,
         "transition_samples": 1,
         "transition_seconds": None,
+        "transition_basis": "legacy_sample_count",
     }
     assert not recording_mode_coverage(
         [sample("background", 2.0), sample("background", 2.0), sample("event", 15.0)],
@@ -1603,6 +1604,19 @@ def test_recording_workload_uses_elapsed_transition_time_when_phase_start_known(
     assert coverage["covered"]
     assert coverage["transition_samples"] == 2
     assert coverage["transition_seconds"] == pytest.approx(1.35)
+    assert coverage["transition_basis"] == "session_age_at_observation"
+
+    stale = sample(13.8, "event", 15.0, 0.95)
+    stale["recorder"]["age_seconds"] = 1.5
+    coverage = recording_mode_coverage([stale], "event", phase_start_ns=int(10e9))
+    assert coverage["covered"]
+    assert coverage["transition_seconds"] == pytest.approx(1.35)
+    assert coverage["transition_basis"] == "session_age_and_status_age_estimate"
+    stale["recorder"]["session_started_at_monotonic_ns"] = int(11.35e9)
+    stale["recorder"]["age_seconds"] = 0  # Poll/status age cannot move a source timestamp.
+    coverage = recording_mode_coverage([stale], "event", phase_start_ns=int(10e9))
+    assert coverage["transition_seconds"] == pytest.approx(1.35)
+    assert coverage["transition_basis"] == "session_start_monotonic"
 
     too_slow = recording_mode_coverage(
         [
@@ -1783,3 +1797,35 @@ def test_capture_counter_delta_fails_closed_on_reset_or_missing_sample() -> None
     assert counter_delta([sample(5), sample(4), sample(6)], "A", "replacements") is None
     assert counter_delta([sample(5), sample(None), sample(6)], "A", "replacements") is None
     assert counter_delta([sample(5), sample(5), sample(5)], "A", "replacements") == 0
+
+
+def test_process_cpu_probe_preserves_ownership(monkeypatch) -> None:
+    from jetson.benchmark import process_cpu_probe as probe
+    before = {
+        10: (100, 1000, 10 * 1024 * 1024, "owned"),
+        20: (200, 2000, 20 * 1024 * 1024, "system-heavy"),
+        30: (300, 3000, 30 * 1024 * 1024, "system-light"),
+        40: (400, 4000, 40 * 1024 * 1024, "old-process"),
+    }
+    after = {
+        10: (300, 1000, 11 * 1024 * 1024, "owned"),
+        20: (350, 2000, 21 * 1024 * 1024, "system-heavy"),
+        30: (350, 3000, 31 * 1024 * 1024, "system-light"),
+        40: (900, 9999, 42 * 1024 * 1024, "reused-pid"),
+    }
+
+    rows = probe.process_deltas(before, after, 1.0, excluded={10})
+
+    assert [row["pid"] for row in rows] == [20, 30]
+    assert rows[0]["cpu_percent_one_core"] == pytest.approx(150 / 100 * 100)
+    assert rows[1]["cpu_percent_one_core"] == pytest.approx(50 / 100 * 100)
+
+    assert probe.process_children(0) == []
+    calls = []
+    def run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(stdout='/user.slice/pilot.service\n')
+    monkeypatch.setattr(probe.subprocess, 'run', run)
+    manager = ['systemctl', '--user', '--machine=pilot@.host']
+    assert probe.unit_control_group('pilot.service', manager_command=manager) == '/user.slice/pilot.service'
+    assert calls == [manager + ['show', 'pilot.service', '-p', 'ControlGroup', '--value']]
