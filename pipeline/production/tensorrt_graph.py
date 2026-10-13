@@ -52,11 +52,21 @@ class _CapturedBatch:
     outputs: list[torch.Tensor]
 
 
+@dataclass
+class _PendingForward:
+    outputs: list[torch.Tensor]
+    wait_started: Any | None
+    wait_ended: Any | None
+    started: Any | None
+    ended: Any | None
+    measure: bool
+
+
 class YoloCudaGraphs:
     """One owner, one stream, bounded batches; each graph has its own context.
 
     Graph addresses and context shapes never change. Contexts share activation
-    memory because forwards complete serially before returning. The backend's
+    memory and one stream; at most one forward can be pending. The backend's
     original context remains available for unsupported shapes and diagnostics.
     """
 
@@ -89,6 +99,7 @@ class YoloCudaGraphs:
 
         self._engine = engine
         self._stream = torch.cuda.Stream()
+        self._pending_forward: _PendingForward | None = None
         self._batches: dict[tuple[int, ...], _CapturedBatch] = {}
         names = [engine.get_tensor_name(i) for i in range(engine.num_io_tensors)]
         inputs = [name for name in names if engine.get_tensor_mode(name) == trt.TensorIOMode.INPUT]
@@ -139,12 +150,19 @@ class YoloCudaGraphs:
             raise ValueError("YOLO engine supports neither B1 nor B2")
 
     def forward(self, model_input: torch.Tensor) -> list[torch.Tensor] | None:
+        pending = self.launch(model_input)
+        return None if pending is None else self.finish(pending)
+
+    def launch(self, model_input: torch.Tensor) -> _PendingForward | None:
+        """Queue one qualified graph forward without waiting for completion."""
         # Diagnostic-only timing. The normal production path records no events.
         self.last_gpu_execution_ms = None
         self.last_gpu_input_wait_ms = None
         captured = self._batches.get(tuple(model_input.shape))
         if captured is None or model_input.dtype != captured.model_input.dtype:
             return None
+        if self._pending_forward is not None:
+            raise RuntimeError("YOLO CUDA graph already has an unfinished forward")
         measure = bool(getattr(self, "measure_gpu_execution", False))
         if measure:
             self.last_gpu_completion_wait = None
@@ -167,8 +185,26 @@ class YoloCudaGraphs:
             captured.graph.replay()
             if ended is not None:
                 ended.record(self._stream)
-        completion_started = stage_marker(scheduler_detail=True) if measure else None
-        self._stream.synchronize()
+        pending = _PendingForward(
+            outputs=captured.outputs,
+            wait_started=wait_started,
+            wait_ended=wait_ended,
+            started=started,
+            ended=ended,
+            measure=measure,
+        )
+        self._pending_forward = pending
+        return pending
+
+    def finish(self, pending: _PendingForward) -> list[torch.Tensor]:
+        """Wait for this runner's one pending graph and publish its outputs."""
+        if self._pending_forward is not pending:
+            raise RuntimeError("YOLO CUDA graph forward is not owned by this runner")
+        completion_started = stage_marker(scheduler_detail=True) if pending.measure else None
+        try:
+            self._stream.synchronize()
+        finally:
+            self._pending_forward = None
         if completion_started is not None:
             completion_ended = stage_marker(scheduler_detail=True)
             completion_wall_ms = (
@@ -201,11 +237,11 @@ class YoloCudaGraphs:
                     completion_ended["sched_runqueue_wait_ns"]
                     - completion_started["sched_runqueue_wait_ns"]
                 ) / 1_000_000.0
-        if wait_started is not None and wait_ended is not None:
-            self.last_gpu_input_wait_ms = wait_started.elapsed_time(wait_ended)
-        if started is not None and ended is not None:
-            self.last_gpu_execution_ms = started.elapsed_time(ended)
-        return captured.outputs
+        if pending.wait_started is not None and pending.wait_ended is not None:
+            self.last_gpu_input_wait_ms = pending.wait_started.elapsed_time(pending.wait_ended)
+        if pending.started is not None and pending.ended is not None:
+            self.last_gpu_execution_ms = pending.started.elapsed_time(pending.ended)
+        return pending.outputs
 
     def input_buffer(
         self,
@@ -227,6 +263,7 @@ class YoloCudaGraphs:
 
     def close(self) -> None:
         self._stream.synchronize()
+        self._pending_forward = None
         for captured in self._batches.values():
             captured.graph.reset()
         self._batches.clear()

@@ -1,0 +1,136 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Remove the measured detector-to-pose launch gap by queueing already-required camera-only pose GPU work before same-frame CPU tracking, without changing model inputs, freshness, enrollment, thresholds, or workload.",
+  "contract": {
+    "camera_tensor": "exact detector-prepared normalized CUDA tensor reused unchanged by pose",
+    "pose_model": "selected YOLO26n-pose FP16 TensorRT engine unchanged",
+    "tracking": "same-frame native TrackTrack CPU association unchanged",
+    "join": "pose completion and tracking both finish before recognition/publication",
+    "enrollment": "mixed enrollment pose keeps worker-side preparation and B3/B4 admission",
+    "cadence_and_quality": "no frame skipping, cadence change, threshold change, image resize change, or quality reduction"
+  },
+  "change": {
+    "cuda_graph": "YoloCudaGraphs exposes launch and finish while synchronous forward remains launch+finish.",
+    "pose": "Camera-only pose launches from the detections-ready callback; the existing pose worker later finishes the graph, copies output, and decodes rows.",
+    "measurement": "The benchmark wraps the prelaunch call as pose_prelaunch; normal production adds no extra diagnostic synchronization."
+  },
+  "matched_full_comparison": {
+    "reference": "jetson/benchmark/output/recorder-prerequest-full-20261013",
+    "candidate": "jetson/benchmark/output/pose-prelaunch-recorder-full-20261013",
+    "scenario_sha256": "126ac980f4f88853c06c276ee86a2a830b45084b6fc86313982a3a0e5cc34c69",
+    "software_equal": true,
+    "gpu_clock_hz": 816000000,
+    "oc3": {
+      "reference_first_last": [2, 2],
+      "candidate_first_last": [2, 2]
+    },
+    "workload_complete": {
+      "reference": true,
+      "candidate": true
+    },
+    "enrollment_completed": {
+      "reference": 176,
+      "candidate": 176
+    },
+    "processed_fps_per_camera": {
+      "normal": {
+        "reference": 29.868,
+        "candidate": 29.991
+      },
+      "busy": {
+        "reference": 29.047,
+        "candidate": 29.068
+      },
+      "overload": {
+        "reference": 22.134,
+        "candidate": 23.070,
+        "percent_change": 4.23
+      },
+      "recovery": {
+        "reference": 29.835,
+        "candidate": 29.880
+      }
+    },
+    "overload_stage_wall_ms_mean": {
+      "model_batch": {
+        "reference": 35.021,
+        "candidate": 33.290
+      },
+      "tracking_and_pose": {
+        "reference": 31.063,
+        "candidate": 27.686
+      },
+      "pose": {
+        "reference": 9.788,
+        "candidate": 7.112
+      },
+      "pose_prelaunch_candidate": 1.045,
+      "detector": {
+        "reference": 15.747,
+        "candidate": 15.516
+      }
+    },
+    "recording": {
+      "reference_written_pairs": 1384,
+      "candidate_written_pairs": 1381,
+      "reference_dropped_pairs": 0,
+      "candidate_dropped_pairs": 0,
+      "candidate_complete_sessions": 8,
+      "candidate_unsealed_sessions": 0,
+      "busy_fps": {
+        "reference": 14.8,
+        "candidate": 14.8
+      },
+      "overload_fps": {
+        "reference": 14.633333333333333,
+        "candidate": 14.733333333333333
+      }
+    },
+    "visible_capacity_losses": {
+      "busy_capture_missing_total": {
+        "reference": 25,
+        "candidate": 24
+      },
+      "busy_scheduler_replacements_total": {
+        "reference": 27,
+        "candidate": 28
+      },
+      "overload_capture_missing_total": {
+        "reference": 288,
+        "candidate": 244
+      },
+      "overload_scheduler_replacements_total": {
+        "reference": 160,
+        "candidate": 144
+      }
+    },
+    "recognition": {
+      "busy_queue_evictions": 0,
+      "overload_queue_evictions": 0,
+      "overload_eligible_tracks": {
+        "reference": 120,
+        "candidate": 120
+      },
+      "overload_admitted_tracks": {
+        "reference": 96,
+        "candidate": 97
+      },
+      "note": "Queue ages remain multi-second under dense load and stay a separate optimization target; no work was hidden or evicted to obtain the pose gain."
+    }
+  },
+  "source_verification": {
+    "candidate_provenance_complete": true,
+    "measured_current_source_hash_match": true,
+    "changed_runtime_sources": [
+      "pipeline/production/tensorrt_graph.py",
+      "pipeline/production/pose/topdown_pose.py",
+      "pipeline/production/pose/yolo_pose_frame.py"
+    ],
+    "harness_source": "jetson/benchmark/run.py"
+  },
+  "tests": {
+    "focused": "72 passed",
+    "production": "172 passed, 1 skipped"
+  },
+  "decision": "ACCEPT. The change fills a measured coordination gap with the existing same-frame work rather than removing work. The full matched workload improves overload throughput and visible source delivery while preserving enrollment, recording, recognition eligibility, clocks, thresholds, pixels and one-frame freshness."
+}

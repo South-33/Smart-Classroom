@@ -740,7 +740,7 @@ Production model paths come from the selected config. Compatible names and thres
 
 Guided enrollment uses the engine's resident pose model and AdaFace queue. Live AdaFace stays capped at B2; enrollment may use B3/B4 only when measured deadline admission says the batch fits. Earlier 612 MHz timing evidence is in `jetson/receipts/adaface-batching-20261007.json`; it does not describe the selected 816 MHz profile.
 
-After detector inference completes, same-frame pose GPU work overlaps TrackTrack CPU association and joins before recognition or publication. This keeps one-frame freshness while using independent CPU/GPU resources; `batch_model_overlap_ms` explains why tracker and pose stage walls no longer add directly to model wall time.
+After detector inference completes, camera-only pose CUDA-graph work is launched immediately from the detections-ready callback, before same-frame TrackTrack CPU association. The existing pose worker still owns completion and decoding, and both paths join before recognition or publication. This keeps one-frame freshness while moving the GPU launch off the worker handoff; enrollment retains its mixed-input worker preparation. `batch_model_overlap_ms` and the benchmark's `pose_prelaunch` stage keep the overlap visible.
 
 Do not add a new live model owner to solve an enrollment problem.
 
@@ -749,35 +749,35 @@ Do not add a new live model owner to solve an enrollment problem.
 ### Compute benchmark
 
 The current accepted full measurement is
-`benchmark/output/recorder-prerequest-full-20261013`: 20 seconds of
+`benchmark/output/pose-prelaunch-recorder-full-20261013`: 20 seconds of
 warmup and seven 30-second phases, using the minimal display session and current
-service policy. Quiet / normal / busy / overload reached about 30.00 / 29.87 /
-29.05 / 22.13 processed FPS per camera. All 176 requested enrollment images
-completed; 1,384 recording pairs were written without recorder queue drops and
-all eight sessions sealed. Busy / overload event recording reached about 14.80 /
-14.63 FPS against the 15 FPS target. Services were restored and GPU clocks stayed
-at 816 MHz. Capture misses and scheduler replacements remain visible. The matched
-`appliance-capacity-review2-20261013` reference reached 29.92 / 28.48 / 22.04
-normal / busy / overload FPS and 13.40 overload recording FPS. The accepted
-change primes one persistent paired-source request up to one 30-FPS camera frame
-before the existing anchored recorder deadline; it does not change selected
-cadence, frame quality, or acceptance rules. [The receipt](receipts/recorder-prerequest-accepted-20261013.json)
-retains the comparison. **30 FPS is a goal, not a deployment gate.** Compare the
-same inputs, clocks and measurement method before claiming a production gain;
-short or profiled runs are diagnostics.
+service policy. Normal / busy / overload reached about 29.99 / 29.07 / 23.07
+processed FPS per camera. All 176 requested enrollment images completed; 1,381
+recording pairs were written without recorder queue drops and all eight sessions
+sealed. Busy / overload event recording reached about 14.80 / 14.73 FPS against
+the 15 FPS target. GPU clocks stayed at 816 MHz and OC3 stayed 2. Capture misses
+and scheduler replacements remain visible. Against the immediately preceding
+`recorder-prerequest-full-20261013` accepted baseline, overload processing rose
+22.13 -> 23.07 FPS (+4.23%), overload capture misses fell 288 -> 244 total and
+scheduler replacements 160 -> 144, while busy remained 29.05 -> 29.07 FPS.
+The accepted pose change launches the already-required camera-only pose graph
+before the TrackTrack CPU association instead of after a worker handoff; it does
+not change frame cadence, tensor contents, model thresholds, recording policy or
+recognition eligibility. [Pose evidence](receipts/pose-prelaunch-accepted-20261013.json)
+and [recorder evidence](receipts/recorder-prerequest-accepted-20261013.json)
+retain the matched decisions. **30 FPS is a goal, not a deployment gate.**
+Compare the same inputs, clocks and measurement method before claiming a
+production gain; short or profiled runs are diagnostics.
 
-The next matching diagnostic question is host/GPU coordination under dense load:
-GPU load falls from about 48% normal to 34% overload while camera-batch wall
-time grows from 21.2 to 35.3 ms. In the separate short GPU trace, 21 sampled
-overload detector calls averaged 21.0 ms elapsed, 5.7 ms GPU execution and
-1.1 ms runnable delay. Expected completion waits explain part of this time;
-the remainder needs attribution before changing synchronization. Exposure also
-has occasional CPU bursts. The recorder source-pair/request part is now reduced
-without moving its anchored periodic deadline; overload event delivery improved
-from 13.40 to 14.63 FPS while zero writer drops and sealed-session checks stayed
-intact. Software encoder pressure remains real. Keep the profiler's FPS separate
-from capacity. [Review evidence](receipts/appliance-compute-review-20261013.json)
-retains the original fresh measurements and bounded native zoom.
+The next matching questions are Camera A MJPEG decode/preparation, remaining
+detector host/GPU waits, recognition queue age under dense load, and occasional
+exposure CPU bursts. Pose launch coordination is now reduced without changing
+the tensor or freshness contract. The recorder source-pair/request part is also
+reduced without moving its anchored periodic deadline, while software encoder
+pressure remains real. Keep profiler FPS separate from capacity and research
+existing Jetson/VIC/CUDA media paths before adding custom image kernels.
+[Review evidence](receipts/appliance-compute-review-20261013.json) retains the
+original host-wait measurements and bounded native zoom.
 
 The compact CLI report includes the largest measured caller-CPU and wall costs
 per call, their sample scope/counts, and service CPU including children. Nested

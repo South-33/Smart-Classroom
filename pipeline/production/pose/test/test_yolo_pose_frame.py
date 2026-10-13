@@ -76,6 +76,41 @@ def test_mixed_pose_input_borrows_b2_buffer_for_a_single_camera_tensor() -> None
     torch.testing.assert_close(mixed[1], torch.ones((3, 2, 2)))
 
 
+def test_prelaunched_shared_pose_finishes_without_a_second_graph_launch() -> None:
+    runner = YoloPoseFrameRunner.__new__(YoloPoseFrameRunner)
+    backend = SimpleNamespace(end2end=True, fp16=False)
+    runner.model = SimpleNamespace(predictor=SimpleNamespace(model=backend))
+    prediction = torch.zeros((1, 2, 57), dtype=torch.float32)
+    pending = object()
+    calls = []
+
+    class Graphs:
+        def launch(self, model_input):
+            calls.append(("launch", model_input.data_ptr()))
+            return pending
+
+        def finish(self, value):
+            calls.append(("finish", value))
+            return [prediction]
+
+        def forward(self, _model_input):
+            raise AssertionError("prelaunched pose must not launch a second graph")
+
+    runner._cuda_graphs = Graphs()
+    runner._pending_shared_inference = None
+    runner._last_shared_inference_wall_ms = None
+    model_input = torch.zeros((1, 3, 2, 2), dtype=torch.float32)
+
+    assert runner.prelaunch_shared_tensor(model_input) is True
+    result = runner._predict_shared_tensor(model_input)
+
+    assert result is prediction
+    assert calls[0] == ("launch", model_input.data_ptr())
+    assert calls[1] == ("finish", pending)
+    assert runner._pending_shared_inference is None
+    assert runner._last_shared_inference_wall_ms is not None
+
+
 def test_decode_end2end_pose_rows_filters_class_and_confidence() -> None:
     rows = np.zeros((4, 57), dtype=np.float32)
     rows[0, :6] = (10, 20, 110, 220, 0.8, 0)

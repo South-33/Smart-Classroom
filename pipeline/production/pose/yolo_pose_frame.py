@@ -173,6 +173,8 @@ class YoloPoseFrameRunner:
         self.last_timeline: dict[str, dict[str, object]] | None = None
         self.last_preprocess_worker_timelines: list[dict[str, dict[str, object]]] = []
         self._output_cpu = None
+        self._pending_shared_inference = None
+        self._last_shared_inference_wall_ms = None
         self.batch_seconds: dict[int, float] = {}
         self.last_finished_at = 0.0
         self.enrollment_prepare_seconds = .001
@@ -225,7 +227,37 @@ class YoloPoseFrameRunner:
         if graphs is not None:
             graphs.close()
             self._cuda_graphs = None
+        self._pending_shared_inference = None
         self.model = None
+
+    def prelaunch_shared_tensor(self, model_input: Any) -> bool:
+        """Queue qualified camera-only pose GPU work before CPU tracking."""
+        if self.model is None or self._pending_shared_inference is not None:
+            return False
+        predictor = getattr(self.model, "predictor", None)
+        backend = getattr(predictor, "model", None)
+        graphs = getattr(self, "_cuda_graphs", None)
+        if predictor is None or backend is None or graphs is None:
+            return False
+        try:
+            import torch
+        except ImportError:
+            return False
+        if not isinstance(model_input, torch.Tensor) or model_input.ndim != 4:
+            return False
+        expected_dtype = torch.float16 if bool(getattr(backend, "fp16", False)) else torch.float32
+        if model_input.dtype != expected_dtype:
+            return False
+        pending = graphs.launch(model_input)
+        if pending is None:
+            return False
+        self._pending_shared_inference = (
+            int(model_input.data_ptr()),
+            tuple(int(value) for value in model_input.shape),
+            time.perf_counter(),
+            pending,
+        )
+        return True
 
     def prepare_mixed_input(self, shared_input: Any, camera_indices: list[int], enrollment_frames: list[np.ndarray]) -> Any:
         """Reuse camera tensors and upload only new enrollment canvases."""
@@ -296,8 +328,20 @@ class YoloPoseFrameRunner:
         expected_dtype = torch.float16 if bool(getattr(backend, "fp16", False)) else torch.float32
         if model_input.dtype != expected_dtype:
             return None
+        self._last_shared_inference_wall_ms = None
         graphs = getattr(self, "_cuda_graphs", None)
-        prediction = graphs.forward(model_input) if graphs is not None else None
+        pending_shared = self._pending_shared_inference
+        if pending_shared is not None:
+            pointer, shape, launched_at, pending = pending_shared
+            if graphs is None:
+                raise RuntimeError("prelaunched pose graph is no longer available")
+            if pointer != int(model_input.data_ptr()) or shape != tuple(int(value) for value in model_input.shape):
+                raise RuntimeError("prelaunched pose input changed before completion")
+            self._pending_shared_inference = None
+            prediction = graphs.finish(pending)
+            self._last_shared_inference_wall_ms = (time.perf_counter() - launched_at) * 1000.0
+        else:
+            prediction = graphs.forward(model_input) if graphs is not None else None
         graph_completed = prediction is not None
         if prediction is None:
             prediction = predictor.inference(model_input)
@@ -366,7 +410,12 @@ class YoloPoseFrameRunner:
         if model_input is not None and int(getattr(model_input, "shape", [0])[0]) == batch_size:
             started = time.perf_counter()
             prediction = self._predict_shared_tensor(model_input)
-            inference_ms += (time.perf_counter() - started) * 1000.0
+            call_ms = (time.perf_counter() - started) * 1000.0
+            inference_ms += (
+                self._last_shared_inference_wall_ms
+                if self._last_shared_inference_wall_ms is not None
+                else call_ms
+            )
             if prediction is not None:
                 mark("pose_inference_end")
                 started = time.perf_counter()

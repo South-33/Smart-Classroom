@@ -225,6 +225,22 @@ class PoseEnricher:
                 return
             shared_input = getattr(self.base, "last_prepared_model_input", None)
 
+            # Camera-only pose can queue on the GPU as soon as detector rows
+            # are available. The worker still owns completion and decoding, so
+            # same-frame TrackTrack CPU work overlaps the pose graph exactly as
+            # before. Enrollment keeps its worker-side preparation because that
+            # CPU upload work is useful overlap rather than launch delay.
+            if not enrollment_frames and shared_input is not None:
+                pose_input = None
+                if pose_output_indices == list(range(len(frames))):
+                    pose_input = shared_input
+                elif len(pose_output_indices) == 1:
+                    output_index = pose_output_indices[0]
+                    pose_input = shared_input[output_index : output_index + 1]
+                prelaunch = getattr(self.pose, "prelaunch_shared_tensor", None)
+                if pose_input is not None and callable(prelaunch):
+                    prelaunch(pose_input)
+
             def run_pose():
                 from pipeline.production.detection.prepare import prepare_detector_frame
 

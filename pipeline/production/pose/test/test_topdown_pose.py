@@ -283,3 +283,79 @@ def test_pose_inference_overlaps_same_frame_tracking() -> None:
     assert pose_started.is_set()
     assert tracking_started.is_set()
     assert [track.track_id for track in result[0].person_tracks] == [7]
+
+
+def test_camera_pose_is_prelaunched_before_same_frame_tracking() -> None:
+    prelaunched = threading.Event()
+    tracking_started = threading.Event()
+    shared_input = np.zeros((1, 3, 384, 640), dtype=np.float32)
+
+    class Base:
+        task = "detect"
+        trackers = []
+        tracker_type = "tracktrack"
+        frame_rates = (30,)
+        appearance_encoder = None
+        detector_max_side = 640
+        last_prepared_model_input = shared_input
+
+        def track_frames(
+            self,
+            frames,
+            *,
+            stream_indices=None,
+            detector_frames=None,
+            detections_ready_callback=None,
+            **_kwargs,
+        ):
+            assert detections_ready_callback is not None
+            detections_ready_callback([SimpleNamespace(boxes=[object()])])
+            assert prelaunched.is_set()
+            tracking_started.set()
+            return [
+                BatchedTrackResult(
+                    person_tracks=[PersonTrack(7, (100, 100, 140, 180), .88)],
+                    detector_imgsz=(384, 640),
+                )
+            ]
+
+    class PoseRunner:
+        backend_name = "yolo_pose_frame"
+        input_size = (640, 384)
+        forensic_trace_enabled = False
+        last_timeline = None
+        last_preprocess_worker_timelines = []
+
+        def prelaunch_shared_tensor(self, model_input):
+            assert model_input is shared_input
+            assert not tracking_started.is_set()
+            prelaunched.set()
+            return True
+
+        def infer_frames(self, frames, *, model_input=None):
+            assert model_input is shared_input
+            assert tracking_started.wait(timeout=1)
+            empty = PoseFrameDetections(
+                boxes=np.empty((0, 4), dtype=np.float32),
+                confidences=np.empty((0,), dtype=np.float32),
+                keypoints=np.empty((0, 17, 3), dtype=np.float32),
+            )
+            return ([empty], 0.0, 0.0, 0.0)
+
+        def close(self) -> None:
+            pass
+
+    tracker = PoseEnricher(Base(), pose_runner=PoseRunner())
+    frame = np.zeros((384, 640, 3), dtype=np.uint8)
+    try:
+        result = tracker.track_frames(
+            [frame],
+            stream_indices=[0],
+            detector_frames=[frame],
+        )
+    finally:
+        tracker.close()
+
+    assert prelaunched.is_set()
+    assert tracking_started.is_set()
+    assert [track.track_id for track in result[0].person_tracks] == [7]

@@ -930,6 +930,15 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         )
 
     engine.tracker.pose.prepare_mixed_input = prepare_mixed_input
+    if callable(getattr(engine.tracker.pose, "prelaunch_shared_tensor", None)):
+        wrap(
+            trace,
+            scene,
+            engine.tracker.pose,
+            "prelaunch_shared_tensor",
+            "pose_prelaunch",
+            context=model_context,
+        )
     wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose", context=pose_context)
     wrap(trace, scene, engine.tracker, "track_frames", "tracking_and_pose")
     wrap(trace, scene, engine, "_enrollment_pose_capacity", "enrollment_capacity")
