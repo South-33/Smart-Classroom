@@ -1,0 +1,74 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Avoid reparsing thousands of unchanged recording manifests whenever the active recorder session changes the current-day catalog revision.",
+  "scope": "RecordingLibrary metadata caching only. Recording files, retention, catalog fields, attendance evidence, manual corrections and API payload semantics are unchanged.",
+  "implementation": {
+    "before": "_day_snapshot reparsed every manifest selected for day +/- 1 whenever its day revision changed; the existing 12-entry session cache was not used by day refreshes.",
+    "after": "_day_snapshot fingerprints each manifest and reuses same-signature parsed dictionaries from the existing session cache. Only new/modified manifests are decoded. The bounded cache is enlarged to 4096 entries so one busy current-day neighborhood fits.",
+    "memory_note": "Day snapshots already retain the parsed manifest dictionaries. The larger session cache primarily adds OrderedDict references/keys, not duplicate manifest dictionaries."
+  },
+  "correctness": {
+    "recording_browser_tests": "40 passed",
+    "broader_recording_attendance_dashboard_tests": "199 passed",
+    "new_regression": "After adding a second session, refreshing the day must include both sessions while raising if the unchanged first manifest is reopened.",
+    "in_place_edit_contract": "Existing test still proves finalized manifest rewrites become visible after the bounded one-minute generation check.",
+    "response_semantics_changed": false
+  },
+  "jetson_read_only_probe": {
+    "day": "2026-10-14",
+    "method": "Standalone low-priority RecordingLibrary process against the live production recording root. Each variant performs a full warm call, then clears only day-level application caches and repeats. No recording files are modified.",
+    "catalog": {
+      "selected_manifest_paths": 2858,
+      "returned_recordings": 201,
+      "baseline_refresh_seconds": 1.2695,
+      "candidate_refresh_seconds": 0.4832,
+      "change_percent": -61.94,
+      "baseline_manifest_reloads": 2858,
+      "candidate_manifest_reloads": 0
+    },
+    "attendance": {
+      "selected_manifest_paths": 2859,
+      "returned_events": 0,
+      "baseline_refresh_seconds": 0.9471,
+      "candidate_refresh_seconds": 0.3571,
+      "change_percent": -62.3,
+      "baseline_manifest_reloads": 2859,
+      "candidate_manifest_reloads": 1,
+      "note": "The single candidate reload occurred while the live recorder was changing state, demonstrating incremental refresh rather than a frozen snapshot."
+    }
+  },
+  "historical_context": "An Oct 13 traced current-day HTTP request had taken 30.09 s and identified RecordingLibrary._day_snapshot/load_manifest, JSON decoding and path handling as prominent. The direct Oct 14 probe isolates the repeated manifest-parse component; it does not claim the entire historical 30 s was eliminated by this change.",
+  "decision": "ACCEPT. Reuse signature-validated immutable manifest metadata and refresh only changed sessions. The change removes repeated JSON/path work, keeps bounded memory, preserves invalidation semantics, and materially reduces current-day refresh cost without hiding or dropping evidence.",
+  "live_api_after_remote_restart": {
+    "recordings": {
+      "path": "/api/v1/recordings?date=2026-10-14&include_days=false",
+      "status": 200,
+      "response_bytes": [
+        278590,
+        278590,
+        278589
+      ],
+      "seconds": [
+        0.502621,
+        0.011602,
+        0.011213
+      ]
+    },
+    "attendance": {
+      "path": "/api/v1/attendance?date=2026-10-14",
+      "status": 200,
+      "response_bytes": [
+        205,
+        205,
+        205
+      ],
+      "seconds": [
+        0.072518,
+        0.006997,
+        0.006961
+      ]
+    },
+    "method": "Requests originated on the Jetson through the live remote HTTP service using its existing process token without printing credentials."
+  },
+  "post_deploy_health": "PASS: all five services active with zero restarts, A/B 30 FPS, recorder background 2 FPS; remote service about 173 MiB after restart/warmup."
+}

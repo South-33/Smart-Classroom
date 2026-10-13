@@ -10,6 +10,16 @@ code-investigation lead, not proof of the separate preview reconnect cause.
 retains the raw captures and observer cost. UI redesign should address query scope
 and repeated metadata work before adding loading messages or broader retries.
 
+On Oct 14 the recording library stopped reopening unchanged manifests whenever
+the live recorder changed the current-day revision. A read-only Jetson probe over
+2,858-2,859 selected manifests cut a warm catalog refresh from 1.27 s to 0.48 s
+and the attendance fallback from 0.95 s to 0.36 s; the candidate re-decoded zero
+unchanged catalog manifests and only one actively changing attendance manifest.
+Payloads and invalidation semantics are unchanged. This isolates and removes the
+repeated metadata work identified by the trace; it does not claim that every part
+of the earlier 30-second traced request was manifest parsing. Evidence:
+[manifest reuse](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json).
+
 Service CPU needs two readable counters from the same sampling period. A missing
 counter clears its history; recovery starts with unknown CPU rather than a spike
 from an older interval. Unknown is not zero utilization.

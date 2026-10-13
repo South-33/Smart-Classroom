@@ -835,6 +835,12 @@ drops stayed zero. Keep it as a freshness improvement, not an FPS claim. A more
 complex async MiniFAS prelaunch did overlap about 2.9 ms per firing but restored
 the worse long-tail backlog; it is rejected and removed. Evidence:
 [PAD prelaunch rejection](receipts/pad-prelaunch-rejected-20261014.json).
+[Dashboard manifest-reuse evidence](receipts/dashboard-manifest-reuse-accepted-20261014.json)
+also removes a separate user-visible metadata cost: current-day refreshes now
+reuse same-signature parsed recording manifests instead of reopening thousands
+when only the live session changed. On the live Oct 14 store, catalog refresh
+fell 1.27 -> 0.48 s and attendance fallback 0.95 -> 0.36 s without changing
+returned evidence or cache invalidation semantics.
 [Review evidence](receipts/appliance-compute-review-20261013.json) retains the
 original host-wait measurements and bounded native zoom.
 

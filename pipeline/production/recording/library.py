@@ -39,7 +39,14 @@ SITE_TIME_ZONE = timezone(
     timedelta(hours=SITE_UTC_OFFSET_HOURS),
     name=SITE_TIME_ZONE_NAME,
 )
-SESSION_CACHE_SIZE = 12
+# A selected playback only needs a handful of sessions, but the same manifest
+# cache also lets current-day catalog refreshes reuse finalized metadata when a
+# live session changes the day revision.  The appliance can retain a few
+# thousand sessions in one busy day; keeping those parsed dictionaries avoids
+# reopening/re-decoding every historical manifest on each recorder rotation.
+# Day snapshots already retain these manifest objects, so this primarily adds
+# bounded lookup entries rather than another copy of the metadata payload.
+SESSION_CACHE_SIZE = 4096
 CATALOG_SEMANTICS_VERSION = 3
 
 
@@ -264,7 +271,29 @@ class RecordingLibrary:
         manifests: list[tuple[Path, dict[str, Any]]] = []
         for manifest_path in manifest_paths:
             try:
-                manifests.append((manifest_path.parent, load_manifest(manifest_path.parent)))
+                session_dir = manifest_path.parent
+                stat = manifest_path.stat()
+                signature = (int(stat.st_mtime_ns), int(stat.st_size))
+                session_id = session_dir.name
+                with self._session_lock:
+                    cached_session = self._session_cache.get(session_id)
+                    if cached_session is not None and cached_session[0] == signature:
+                        self._session_cache.move_to_end(session_id)
+                        manifest = cached_session[2]
+                    else:
+                        manifest = None
+                if manifest is None:
+                    manifest = load_manifest(session_dir)
+                    with self._session_lock:
+                        self._session_cache[session_id] = (
+                            signature,
+                            session_dir,
+                            manifest,
+                        )
+                        self._session_cache.move_to_end(session_id)
+                        while len(self._session_cache) > SESSION_CACHE_SIZE:
+                            self._session_cache.popitem(last=False)
+                manifests.append((session_dir, manifest))
             except (OSError, ValueError, TypeError):
                 continue
         snapshot = _DaySnapshot(

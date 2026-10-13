@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import json
+from pathlib import Path
 import shutil
 from types import SimpleNamespace
 
@@ -1333,6 +1334,39 @@ def test_catalog_and_calendar_refresh_manifest_rewritten_without_new_session(tmp
         clock[0] += 60.0
         assert library.list_day("2026-08-25", include_days=False)["recordings"][0]["known_labels"] == ["Alice", "Charlie"]
         assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice", "Charlie"]
+    finally:
+        library.close()
+
+
+def test_day_refresh_reuses_unchanged_parsed_manifests(tmp_path, monkeypatch):
+    from pipeline.production.recording import library as recording_library
+
+    root = tmp_path / "recordings"
+    first = _make_recording(root, "20260825_120000_first")
+    library = RecordingLibrary(root=root)
+    try:
+        initial = library.list_day("2026-08-25", include_days=False)
+        assert [item["session_id"] for item in initial["recordings"]] == [first.name]
+
+        second = _make_recording(root, "20260825_130000_second")
+        original_load_manifest = recording_library.load_manifest
+        opened: list[str] = []
+
+        def load_only_changed(session_dir):
+            session_path = Path(session_dir)
+            if session_path == first:
+                raise AssertionError("unchanged manifest was reparsed")
+            opened.append(session_path.name)
+            return original_load_manifest(session_path)
+
+        monkeypatch.setattr(recording_library, "load_manifest", load_only_changed)
+        refreshed = library.list_day("2026-08-25", include_days=False)
+
+        assert {item["session_id"] for item in refreshed["recordings"]} == {
+            first.name,
+            second.name,
+        }
+        assert opened == [second.name]
     finally:
         library.close()
 
