@@ -38,11 +38,16 @@ def _process_cpu_snapshot() -> dict[int, tuple[str, int, int, int]]:
         for entry in entries:
             if not entry.name.isdecimal():
                 continue
+            descriptor = None
             try:
-                # proc stat is one short record. Read it once without a text
-                # decoder and buffered read-to-EOF machinery for every PID.
-                with open(entry.path + "/stat", "rb", buffering=0) as handle:
-                    value = handle.read(4096)
+                # proc stat is one short record. Avoid constructing a buffered
+                # Python file object for every PID; the benchmark reads hundreds
+                # of these once per second solely for interval CPU attribution.
+                descriptor = os.open(
+                    entry.path + "/stat",
+                    os.O_RDONLY | getattr(os, "O_CLOEXEC", 0),
+                )
+                value = os.read(descriptor, 4096)
                 end = value.rindex(b")")
                 fields = value[end + 2:].split()
                 result[int(entry.name)] = (
@@ -53,6 +58,12 @@ def _process_cpu_snapshot() -> dict[int, tuple[str, int, int, int]]:
                 )
             except (OSError, ValueError, IndexError):
                 continue
+            finally:
+                if descriptor is not None:
+                    try:
+                        os.close(descriptor)
+                    except OSError:
+                        pass
     return result
 
 

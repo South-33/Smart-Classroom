@@ -1,0 +1,52 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Reduce benchmark observer CPU in the 1 Hz whole-process census without changing process coverage, sampling cadence, PID/start-time attribution, parent-process attribution, service cgroup evidence, hardware sampling, or workload demand.",
+  "scope": "Benchmark/soak process sampler only. Production runtime source and service behavior are unchanged.",
+  "mechanism": {
+    "before": "For every numeric /proc entry, construct a Python file object around /proc/<pid>/stat and read the one short record.",
+    "after": "Keep the same os.scandir census and parser, but read each stat record directly with os.open/os.read and close the descriptor in a finally block.",
+    "semantic_contract": [
+      "same readable PID coverage",
+      "same comm/process name parsing including names containing parentheses",
+      "same utime+stime CPU ticks",
+      "same process start ticks used to reject PID reuse",
+      "same PPID and parent-process attribution",
+      "same disappeared-process tolerance",
+      "same 1 Hz slow-sampler cadence"
+    ]
+  },
+  "jetson_screen": {
+    "process_count": 282,
+    "isolated_process_snapshot": {
+      "baseline_thread_cpu_mean_ms": 7.9074204,
+      "candidate_thread_cpu_mean_ms": 6.4916036,
+      "saved_ms": 1.4158168,
+      "saved_percent": 17.905,
+      "baseline_wall_mean_ms": 7.9973450,
+      "candidate_wall_mean_ms": 6.5944614
+    },
+    "full_slow_sampler": {
+      "baseline_thread_cpu_mean_ms": 16.4422328,
+      "candidate_thread_cpu_mean_ms": 14.7480744,
+      "saved_ms": 1.6941584,
+      "saved_percent": 10.304,
+      "baseline_wall_mean_ms": 20.4797048,
+      "candidate_wall_mean_ms": 18.3299371,
+      "status_json_and_all_other_evidence": "unchanged by candidate"
+    },
+    "variant_screen": {
+      "rounds_each": 112,
+      "current_scandir_file_object_cpu_ms": 8.182419,
+      "scandir_os_open_read_cpu_ms": 6.528116,
+      "listdir_os_open_read_cpu_ms": 6.314621,
+      "decision": "Keep scandir to preserve the established helper/test contract; low-level stat reads capture nearly all of the useful gain without changing enumeration behavior."
+    }
+  },
+  "verification": {
+    "focused_soak_tests": "5 passed",
+    "git_diff_check": "passed",
+    "production_runtime_changed": false
+  },
+  "interpretation": "The all-process /proc census is the largest known CPU component of the benchmark's 1 Hz slow sampler. Removing per-PID Python file-object construction cuts that census by about 18% and the complete slow observer pass by about 10%, with no loss of evidence or freshness.",
+  "decision": "ACCEPT. This is a simple observer-work removal that makes capacity measurements less self-interfering while retaining identical measurement coverage and semantics. Treat it as a harness improvement, not a production FPS claim."
+}
