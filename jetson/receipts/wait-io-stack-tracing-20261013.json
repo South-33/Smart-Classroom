@@ -1,0 +1,61 @@
+{
+  "date": "2026-10-13",
+  "question": "Can the worker move from an unexplained wait to bounded native syscall and stack evidence without claiming a cause from timing alone?",
+  "io_capture": {
+    "run": "jetson/benchmark/output/wait-io-qualified-20261013",
+    "mode": "Passive live-service Perfetto trace with --detail io",
+    "seconds": 10,
+    "capture_complete": true,
+    "perfetto_warnings": [],
+    "perfetto_errors": [],
+    "syscall_intervals": 85037,
+    "collector_copy_files_sha256_verified": 8,
+    "engine_pid": 146927,
+    "engine_running_ms_in_window": 4764.009,
+    "engine_examples": [
+      {"thread": 147022, "syscall": "sys_futex", "calls": 1259, "summed_interval_ms": 9899.802},
+      {"thread": 147024, "syscall": "sys_ppoll", "calls": 19, "summed_interval_ms": 9508.887},
+      {"thread": 146927, "syscall": "sys_futex", "calls": 4802, "summed_interval_ms": 7256.865}
+    ],
+    "interpretation": "Syscall wall intervals include sleeping and contention. Long ppoll/futex time is not disk latency or proof of a bottleneck. The report now includes process and thread names. Raw packet/block events remain available but are not per-process byte ownership."
+    ,"bounded_event_zoom": "A 50 ms engine window returned CPU, scheduler-state and exact sys_ppoll/sys_futex rows through the same inspect --events reader. CPU, state and syscall truncation are reported independently."
+  },
+  "stack_capture": {
+    "run": "jetson/benchmark/output/wait-stacks-qualified-20261013",
+    "mode": "Passive whole-device scheduling with --detail stacks targeted to live engine PID 146927",
+    "seconds_requested": 8,
+    "capture_complete": true,
+    "perfetto_warnings": [],
+    "perfetto_errors": [],
+    "target_stack_samples": 1039,
+    "collector_copy_files_sha256_verified": 8,
+    "sample_examples": [
+      {"source": "cpu_stack", "samples": 7, "leaf_area": "OpenCV YUV422-to-RGB conversion"},
+      {"source": "cpu_stack", "samples": 7, "leaf_area": "OpenCV resize"},
+      {"source": "switch_out_stack", "samples": 100, "leaf_area": "kernel futex wait / pthread condition wait"},
+      {"source": "switch_out_stack", "samples": 78, "leaf_area": "kernel futex wait / Python thread lock"}
+    ],
+    "limits": "Stack counts are samples, not duration. Callchains are bounded in the default text report and full callsite IDs remain queryable. Some unwinds are partial and Python source symbols are incomplete. A switch-out stack can represent a normal sleep or contention; join thread state and application ownership before assigning cause."
+  },
+  "memory_capture": {
+    "run": "jetson/benchmark/output/memory-pss-qualified-20261013",
+    "mode": "Passive live-service Perfetto trace with --detail memory",
+    "seconds_requested": 5,
+    "capture_complete": true,
+    "perfetto_warnings": [],
+    "perfetto_errors": [],
+    "pss_samples": 702,
+    "collector_copy_files_sha256_verified": 8,
+    "engine_sample_peak_bytes": {
+      "rss": 2240155648,
+      "pss": 1210292224
+    },
+    "limits": "RSS/PSS are sampled memory observations, not exact allocation peaks. RSS can overlap shared pages; PSS apportions shared pages but does not establish physical page ownership for an individual job. CUDA logical allocations remain a different evidence source."
+  },
+  "raw_query": {
+    "qualified": true,
+    "example": "Read-only SQL mapped PIDs from the I/O capture to full executable names and command lines with no truncation.",
+    "limits": "The row limit bounds returned output, not SQL execution cost. Native schema clock and units are retained."
+  },
+  "decision": "Keep native Perfetto memory, syscall and stack sources as targeted follow-ups. Do not add a custom memory, I/O or stack collector. Default text shows the top bounded evidence and its uncertainty; deeper reads use inspect or read-only SQL."
+}

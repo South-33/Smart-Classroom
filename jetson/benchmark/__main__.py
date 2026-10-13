@@ -142,6 +142,8 @@ def main() -> int:
     record.add_argument("--config", type=Path, help="Optional native Perfetto config for a targeted diagnosis; saved with the trace")
     record.add_argument("--detail", nargs="+", choices=("memory", "io", "stacks"), help="Optional native detail; costs more to collect")
     record.add_argument("--pid", type=int, help="Existing process for stack detail; other sources still observe the whole device")
+    record.add_argument("--no-job-links", dest="job_links", action="store_false", default=True,
+                        help="Disable benchmark job/output lineage in a launched workload; intended only for matched observer-cost controls")
     gpu_detail = record.add_mutually_exclusive_group()
     gpu_detail.add_argument(
         "--gpu",
@@ -186,7 +188,9 @@ def main() -> int:
             command = args.command[1:] if args.command[:1] == ["--"] else args.command
             # The launched workload may own the camera lock itself. The Windows
             # front door serializes hardware actions; capture checks ftrace use.
-            print(json.dumps(capture(root, args.seconds, command, args.config, gpu=args.gpu or args.gpu_nodes, details=args.detail, pid=args.pid, buffer_seconds=args.buffer_seconds, gpu_nodes=args.gpu_nodes), indent=2))
+            print(json.dumps(capture(root, args.seconds, command, args.config, gpu=args.gpu or args.gpu_nodes,
+                                     details=args.detail, pid=args.pid, buffer_seconds=args.buffer_seconds,
+                                     gpu_nodes=args.gpu_nodes, job_links=args.job_links), indent=2))
     elif args.action == "video":
         from .video import run_video
         if not hasattr(os, "setsid"):

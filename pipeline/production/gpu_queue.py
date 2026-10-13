@@ -25,10 +25,16 @@ class GpuRequest:
 class LowPriorityGpuQueue:
     """Single pending enrollment call serviced between live inference batches."""
 
-    def __init__(self) -> None:
+    def __init__(self, observer: Callable[[str, GpuRequest, int], None] | None = None) -> None:
         self._condition = threading.Condition()
         self._pending: GpuRequest | None = None
         self._closed = False
+        # None in production. A diagnostic observer must not change admission.
+        self.observer = observer
+
+    def _observe(self, action: str, request: GpuRequest, items: int = 0) -> None:
+        if self.observer is not None:
+            self.observer(action, request, items)
 
     def call(self, method: str, *args: Any, timeout: float = 120.0) -> Any:
         timeout_seconds = max(0.0, float(timeout))
@@ -47,6 +53,7 @@ class LowPriorityGpuQueue:
             if deadline <= time.monotonic():
                 raise timeout_error
             self._pending = request
+            self._observe("queued", request)
             self._condition.notify_all()
 
         remaining = max(0.0, deadline - time.monotonic())
@@ -59,10 +66,12 @@ class LowPriorityGpuQueue:
                     self._pending = None
                     request.error = timeout_error
                     request.completed.set()
+                    self._observe("timed_out", request)
                     self._condition.notify_all()
                 elif request.completed.is_set():
                     pass
                 else:
+                    self._observe("caller_timed_out_in_flight", request)
                     raise timeout_error
         if request.error is not None:
             raise request.error
@@ -95,11 +104,14 @@ class LowPriorityGpuQueue:
                 request.error = TimeoutError(f"Enrollment GPU call '{method}' timed out")
                 request.completed.set()
                 self._pending = None
+                self._observe("timed_out", request)
                 self._condition.notify_all()
                 return None
             request.in_flight = True
             frames = request.args[0]
-            return request, frames[request.batch_offset : request.batch_offset + capacity]
+            items = frames[request.batch_offset : request.batch_offset + capacity]
+            self._observe("claimed", request, len(items))
+            return request, items
 
     def finish_batch(self, request: GpuRequest, outputs: list[Any], error: BaseException | None = None) -> None:
         with self._condition:
@@ -110,10 +122,12 @@ class LowPriorityGpuQueue:
             request.batch_outputs.extend(outputs)
             request.batch_offset += len(outputs)
             request.error = error
+            self._observe("batch_finished", request, len(outputs))
             if error is not None or request.batch_offset == len(request.args[0]):
                 request.result = request.batch_outputs
                 request.completed.set()
                 self._pending = None
+                self._observe("finished", request)
                 self._condition.notify_all()
 
     def process_one(self, target: Any, *, pose_runner: Any = None, pose_capacity: int = DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, embedding_capacity: int = 4, max_defer_seconds: float | None = None) -> str | None:
@@ -149,6 +163,7 @@ class LowPriorityGpuQueue:
             if request is not None:
                 request.error = RuntimeError("GPU request queue closed")
                 request.completed.set()
+                self._observe("closed", request)
             self._condition.notify_all()
 
 

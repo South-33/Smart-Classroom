@@ -62,6 +62,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
         "application_start_monotonic_ns": 3_005_000_000,
         "application_end_monotonic_ns": 3_045_000_000,
         "cupti_health": {"errors": ["CUPTI dropped records"]},
+        "detail": {"io": {}},
     }))
     (tmp_path / "hardware.jsonl").write_text("\n".join(json.dumps(row) for row in (
         {"wall_ns": 99_010_000_000, "monotonic_ns": 3_010_000_000, "gpu_load_raw": 250, "clocks": {"gpu_clock_hz": 816000000}},
@@ -112,6 +113,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
             insert into slice values
                 (100,1010000000,2000000,5,'','cudaGraphLaunch',30),
                 (101,1011000000,20000000,6,null,'kernel',20),
+                (105,1015000000,4000000,5,null,'sys_futex',0),
                 (104,1013000000,3000000,6,null,'other-process-kernel',32);
             create table flow(id integer,slice_out integer,slice_in integer,trace_id integer,arg_set_id integer);
             insert into flow values(1,100,101,1,0);
@@ -139,6 +141,9 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert result["capture_health"]["cupti_health"]["errors"]
     assert result["cuda_api"][0]["operation"] == "cudaGraphLaunch"
     assert result["cuda_api"][0]["pid"] == 77
+    assert result["syscalls"][0]["process"] == "application"
+    assert result["syscalls"][0]["thread"] == "worker-A"
+    assert result["syscalls"][0]["name"] == "sys_futex"
     assert result["gpu_flows"][0]["source"] == "cudaGraphLaunch"
     assert result["gpu_flows"][0]["destination"] == "kernel"
     assert result["gpu_flows"][0]["flows"] == 1
@@ -158,6 +163,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert events["truncated_kinds"] == ["cpu"]  # Busy CPU cannot hide CUDA rows.
     assert events["flows"] == [[100, 101, 5_000_000, 6_000_000]]
     assert any(row[2] == "gpu" and row[5] == 101 for row in events["rows"])
+    assert any(row[2] == "syscall" for row in events["rows"])
     assert all(owner["pid"] == 77 for owner in events["owners"].values())
     with pytest.raises(ValueError, match="--seconds"):
         inspect(tmp_path, events=True)
@@ -197,6 +203,8 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert diagnosis["work_clock_boot_verified"] is True
     assert {m["name"]:m["at"] for m in diagnosis["markers"]} == {"normal":0,"command start":.005,"command end":.045}
     assert diagnosis["phases"]["normal"]["recorded_cuda_span_percent"] == 40
+    assert report["cpu_cores"]["rows"] == [["normal", 0, 80, 80], ["normal", 1, None, 0]]
+    assert report["cpu_threads"]["rows"][0][:4] == ["normal", 1, 1, 101]
     timeline = [json.loads(line) for line in (tmp_path / "timeline.jsonl").read_text().splitlines()]
     interval = next(row for row in timeline if row["type"] == "time")
     assert interval["seconds"] == .05  # Final bins use their actual clipped width.
@@ -318,12 +326,17 @@ def test_privileged_gpu_command_keeps_user_workers_writable(monkeypatch, tmp_pat
 
     assert user == "jetsonnum"
     assert "SMARTCAMPUS_BENCHMARK_SERVICE_USER=jetsonnum" in command
+    assert "SMARTCAMPUS_BENCHMARK_JOB_TRACE=1" in command
     assert "INJECTION_LOW_OVERHEAD=1" not in command
     assert "SMARTCAMPUS_CUDA_GRAPH_ENVELOPES=0" in command
     envelope, _ = system_trace._privileged_gpu_command(
         ["python"], tmp_path / "libperfetto_cuda_injection.so", graph_envelopes=True,
     )
     assert "SMARTCAMPUS_CUDA_GRAPH_ENVELOPES=1" in envelope
+    control, _ = system_trace._privileged_gpu_command(
+        ["python"], tmp_path / "libperfetto_cuda_injection.so", job_links=False,
+    )
+    assert "SMARTCAMPUS_BENCHMARK_JOB_TRACE=0" in control
     assert command[-8:] == [
         "/bin/sh",
         "-c",

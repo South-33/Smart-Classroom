@@ -246,6 +246,10 @@ enrollment or recorder transitions.
 After collection, start with `trace report` on the laptop. The same compact JSON
 is saved in `brief.json`. Columns appear once per table. It shows phase costs,
 delivered FPS, missing frames, queue age, clocks, OC3 and typical call costs.
+The CPU tables keep process demand, top threads and per-core running time separate.
+Core rows also show observed scheduling coverage: missing coverage is not idle.
+The process/thread rankings are bounded; `diagnosis.json` and scheduling events
+retain the wider view. "Percent of one core" is demand, not core placement.
 Process IDs link cost rows to names and sampled memory. CPU cost is per phase;
 memory sample peaks cover the whole capture. Each call's mean, median and p95
 remain separate from the largest outliers. Repeated frame-loss sentences are
@@ -262,6 +266,78 @@ remain eligible. Linked application calls also show their caller states. Narrow
 the time/PID or increase the limit when a table is truncated. Negative starts
 mean an interval began before the window. Timestamp precision is not a claim of
 nanosecond measurement accuracy.
+
+A **launched benchmark trace** also enables unsampled deferred-job evidence in
+the benchmark child. Normal untraced benchmark runs do not install these observers.
+`deferred_jobs` counts individual face crops, not track IDs: a better crop can
+replace a queued one; admission failures, PAD/identity submission and results,
+and late retirement stay separate. Cohorts use the job's first queue phase, so
+later-phase submissions or terminals do not distort the original phase demand.
+Cross-phase terminals are counted explicitly. Exact submitted crop objects link
+to PAD and AdaFace call rows. `enrollment_gpu_jobs` similarly uses request
+admission phase and follows partial GPU batch claims, caller timeout and terminal
+request outcome. One completed
+GPU batch is not a completed enrollment request or stored identity. Raw point
+records remain in `workload/stages.jsonl` (or the explicit `--work` path).
+Each benchmark enrollment request also has its own request ID. GPU queue jobs
+and enrollment-only pose/AdaFace calls carry that owner ID exactly. The terminal
+`enrollment_requests` row is written after local registry save returns, so it
+separates produced embeddings from committed embeddings. This is request-level
+persistence, not per-image identity accuracy or cloud enrollment delivery.
+The report shows phase counts, observed first-claim wait distributions and
+unresolved jobs. Its bounded `zoom` includes selected job events; use `trace
+report <trace-run> --start <seconds> --seconds <duration>` for another window.
+Native SQL reads Perfetto, not these separate application records. Stage-writer
+loss, missing events and capture boundaries prevent complete lineage claims.
+These diagnostic observers add work. Two matched job-observer on/off screens
+showed small, mixed effects rather than a repeatable throughput penalty. The
+first changed raw normal/busy/overload FPS about **+1.14% / -1.60% / -1.46%**.
+The repeat changed normal/enrollment/busy/overload/recovery about
+**-0.62% / -0.98% / -0.03% / +2.14% / -2.51%**. Both controls used the same
+scenario within each pair and had zero benchmark trace drops; the repeat added
+3,979 application stage rows (about 2.4 MB JSONL) while its Perfetto file grew
+by about 0.56 MB. The effect is not a correction factor. Use `--no-job-links`
+only for matched observer-cost controls; normal launched diagnostic traces keep
+job/output lineage enabled. Use untraced comparisons for capacity and changes.
+
+`output_lineage` checks loopback viewer receipt and sampled preview/recording
+IPC publication against model dispatch using exact slot, source-frame index
+and capture timestamp. Unlinked rows remain unknown. Loopback receipt is not
+external display; recording IPC publication is not completed encoder/disk work.
+`output_delivery` separately reads the recorder's existing timing rows. Its
+`completed_recorded_*` fields also require the existing `recording.complete`
+sentinel written after the writer drains and media handles close. This proves
+completed-session membership, not a per-frame fsync timestamp. Recorder delivery
+and placeholder counts remain separate. Older captures with
+no source timestamp cannot acquire the links retroactively. Passive tracing
+of existing services does not install application job observers. Original
+timestamps retain integer nanoseconds; clock-anchor uncertainty and observer
+timing are separate from timestamp precision.
+
+The first [job-lineage screen](receipts/job-lineage-tracing-20261013.json)
+qualified the event/zoom path on a collected Jetson capture: all observed
+loopback receipts and sampled IPC writes had exact source-frame joins. It also
+exposed multi-second deferred PAD queue waits in busy/overload. This measured
+wait is not a proved I/O, GPU or scheduler cause. Enrollment completed 48 of
+60 requested images within the short screen, so this is not workload acceptance.
+The matched observer-control screen above measured its incremental diagnostic cost.
+A second short screen qualified enrollment ownership: all 15 observed GPU requests
+had exact owning request IDs, and local terminal rows distinguished produced from
+registry-committed embeddings. Both recorder sessions in that screen were sealed;
+none were unsealed.
+
+The [wait/I/O and stack qualification](receipts/wait-io-stack-tracing-20261013.json)
+used passive live-service traces. A 10-second native I/O capture retained 85,037
+syscall intervals with no Perfetto loss. Long `ppoll` and `futex` intervals were
+visible, including in engine threads, but remain sleep/contention evidence rather
+than a proved disk, lock or driver cause. An 8-second engine-targeted stack capture
+retained 1,039 samples. Its CPU samples reached OpenCV YUV conversion/resize and
+its switch-out samples reached futex/condition waits. The default text keeps a
+bounded callchain summary; full callsite IDs and native SQL remain available.
+The same qualification includes a 5-second memory-detail capture with 702 PSS
+samples. The engine's sampled peak in that window was about 2.24 GB RSS versus
+1.21 GB PSS, demonstrating why shared RSS is not exclusive ownership. These
+paths support targeted follow-up without adding another collector.
 
 Text zoom also links recorded CUDA launch flows to wrapped production calls.
 It requires the same caller PID/TID, complete API enclosure within the call,
@@ -314,7 +390,9 @@ page attribution. It is sampled usage, not exact peaks or exclusive ownership.
 `io` adds selected read/write, socket, polling, synchronization and device calls,
 plus block and network events. Syscall wall time can include sleep; packet and
 block events do not establish application byte ownership. Their original fields
-remain queryable in the native trace. The I/O export also retains raw events.
+remain queryable in the native trace. `inspect --events` includes the selected
+syscall intervals beside CPU and scheduler states, with a separate row budget
+and truncation notice. The I/O export also retains raw events.
 
 `stacks` targets an existing process: 49 Hz CPU sampling and every eighth
 switch-out of its threads present at capture start. New threads still get CPU
@@ -448,10 +526,15 @@ state and a waker do not by themselves identify a lock or driver cause. Kernel
 stacks and exact physical memory ownership remain targeted follow-ups when a
 specific question needs them.
 
-Open evidence gaps are physical-exposure-to-output lineage, per-deferred-job
-completion, partial native/Python symbols and application I/O byte/backpressure
-ownership. Extend the existing collector when a concrete diagnosis needs that
-evidence. Keep raw traces, clock origin, missing fields and observer cost beside
+Known limits are physical-exposure-to-output lineage, deferred-job lifecycle in
+ordinary uninstrumented services, per-image enrollment correctness/cloud
+transport, per-frame recorder fsync completion, partial native/Python symbols
+and exact application byte ownership for every packet/block event. The diagnostic
+job/output, wait/I/O, stack, bounded zoom and raw-query paths are qualified on
+real Jetson captures with capture-loss checks and measured observer cost. Extend
+the existing collector only when a concrete diagnosis needs one of the remaining
+limits rather than inferring around it.
+Keep raw traces, clock origin, missing fields and observer cost beside
 the compact results; time overlap alone does not establish cause.
 
 The harness is still being developed. Use these worker questions as its finish
@@ -468,8 +551,9 @@ conditions, rather than calling a graph or a single trace complete:
 | Can another agent reproduce and trust the answer? | Raw evidence, source/settings/model provenance, one clock, loss checks, completed-work checks and observer cost; matched capacity comparison |
 | Can an agent use it without a graph or a data dump? | Compact default diagnosis, bounded text zoom and raw SQL; one reader per evidence path; analysis off the Jetson |
 
-Current work is to complete the job/output links and wait/I/O explanations above,
-then qualify the full workflow on real Jetson cases. Power observations now
+The current worker workflow is: use the compact report for normal questions,
+bounded event/job zoom for the selected interval, targeted native I/O/stacks for
+an unexplained wait, and read-only SQL for deeper source evidence. Power observations now
 separate hardware protection from software clock response; they do not prove
 the peak electrical waveform. A custom collector or kernel change must provide
 missing evidence or lower measured cost; it is not an upgrade by itself.

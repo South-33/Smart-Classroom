@@ -597,6 +597,7 @@ def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path
         assert models == [True] * 9
         assert trace.measurement_method() == {
             "stage_trace": "sampled",
+            "deferred_job_lifecycle": "disabled",
             "stage_interval_scope": "wrapped_production_call",
             "sample_every_calls": 8,
             "fully_traced_stages": ["detector", "face_id", "model_batch", "pad", "pose"],
@@ -1514,6 +1515,10 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     (root/"stages.jsonl").write_text("\n".join(map(json.dumps,events)))
     for slot in ("a","b"):
         (session/f"camera_{slot}.mp4").write_bytes(b"saved")
+    manifest = json.loads((session/"manifest.json").read_text())
+    manifest["state"] = "complete"
+    (session/"manifest.json").write_text(json.dumps(manifest))
+    (session/"recording.complete").touch()
     summary,_,saved_events = summarize(root)
     assert saved_events == events
     assert summary["phases"]["normal"]["recording_written_pairs"] == 2
@@ -1523,6 +1528,10 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert links["preview_received_frame_keys"] == 2
     assert links["recorded_frame_keys"] == 6
     assert links["recorded_dispatches"] == 3
+    assert links["completed_recorded_frame_keys"] == 6
+    assert links["completed_recorded_dispatches"] == 3
+    assert summary["recording_complete_sessions"] == 1
+    assert summary["recording_unsealed_sessions"] == 0
     assert summary["phases"]["normal"]["recording_pair_gap_ms"]["max"] == 1000
     assert summary["recording_dropped_pairs"] == 1
     assert "Recording: 1 dropped pair(s)" in summary["missing_work"]
@@ -1532,6 +1541,9 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     (session/"manifest.json").write_text(json.dumps(manifest))
     summary,_,_ = summarize(root)
     assert summary["recording_written_pairs"] == 3
+    assert summary["recording_complete_sessions"] == 0
+    assert summary["recording_unsealed_sessions"] == 1
+    assert summary["phases"]["normal"]["frame_links"]["completed_recorded_frame_keys"] is None
     assert summary["recording_failures"] == [{"session":"session","error":"encoder stopped before final flush"}]
     assert "Recording: session: encoder stopped before final flush" in summary["missing_work"]
     (session/"camera_b.mp4").unlink()

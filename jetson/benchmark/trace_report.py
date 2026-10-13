@@ -4,7 +4,7 @@ No collector or production hooks live here. Perfetto remains the raw source.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import math
 from pathlib import Path
@@ -40,6 +40,20 @@ def _union(rows, begin, end):
     return merged
 
 
+def _core_load(db, begin, end):
+    """Exact clipped scheduler time, including the amount of observed coverage."""
+    measured = {row["cpu"]: dict(row) for row in db.execute("""
+        select s.cpu,
+            round(100.0*sum(case when t.is_idle=0 then min(s.ts+s.dur,?)-max(s.ts,?) else 0 end)/(?-?),3) as running_percent,
+            round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),3) as observed_percent
+        from sched s join thread t using(utid)
+        where s.dur>=0 and s.ts<? and s.ts+s.dur>?
+        group by s.cpu order by s.cpu
+    """, (end,begin,end,begin,end,begin,end,begin,end,begin))}
+    return [measured.get(row[0], {"cpu": row[0], "running_percent": None, "observed_percent": 0})
+            for row in db.execute("select distinct cpu from sched order by cpu")]
+
+
 def _label(process):
     """Use recorded executable/module names, with raw command lines retained."""
     try:
@@ -51,6 +65,193 @@ def _label(process):
         count = 3 if parts[index:index+2] == ["jetson.benchmark", "_worker"] else 2 if parts[index] == "jetson.benchmark" else 1
         return " ".join(parts[index:index+count])
     return Path(process.get("name") or "unattributed").name
+
+
+def _face_job_summary(events, begin, end):
+    """Summarize crop cohorts by their first queue phase, including phase crossover."""
+    jobs = {}
+    no_job = defaultdict(Counter)
+    waits = defaultdict(list)
+    for event in sorted(events, key=lambda row: row["ts"]):
+        if not begin <= event["ts"] < end:
+            continue
+        phase, action, lane = event["phase"], event["action"], event["lane"]
+        if not event.get("job_id"):
+            no_job[phase][action] += 1
+            continue
+        job = jobs.setdefault(event["job_id"], {"phase": None, "slot": event["slot"],
+                                              "source_frame_id": event["source_frame_id"], "queued": {},
+                                              "submissions": Counter(), "terminal": None,
+                                              "track_retired": False, "cross_phase_terminal": False})
+        if action == "queued":
+            if job["phase"] is None:
+                job["phase"] = phase
+            job["queued"][lane] = event["ts"]
+        elif action == "submitted":
+            owner_phase = job["phase"] or phase
+            queued = job["queued"].pop(lane, None)
+            if queued is not None and event["ts"] >= queued:
+                waits[(owner_phase, lane)].append((event["ts"] - queued) / 1e6)
+            job["submissions"][lane] += 1
+        elif action in {"finished", "replaced", "discarded", "failed"}:
+            job["terminal"] = action
+            job["outcome"] = event.get("outcome")
+            job["cross_phase_terminal"] = bool(job["phase"] and phase != job["phase"])
+        elif action == "track_retired":
+            job["track_retired"] = True
+    output = []
+    phases = dict.fromkeys([*(job["phase"] for job in jobs.values() if job["phase"] is not None), *no_job.keys()])
+    for phase in phases:
+        phase_jobs = [job for job in jobs.values() if job["phase"] == phase]
+        terminal = Counter(job["terminal"] for job in phase_jobs if job["terminal"])
+        outcomes = Counter(str(job.get("outcome")) for job in phase_jobs if job.get("outcome") is not None)
+        row = {"phase": phase, "queued_crops": sum(1 for job in phase_jobs),
+               "pad_submissions": sum(job["submissions"]["pad"] for job in phase_jobs),
+               "identity_submissions": sum(job["submissions"]["identity"] for job in phase_jobs),
+               "finished": terminal["finished"], "replaced": terminal["replaced"],
+               "discarded": terminal["discarded"], "failed": terminal["failed"],
+               "not_admitted": no_job[phase]["not_admitted"],
+               "unresolved_at_capture_end": sum(job["terminal"] is None for job in phase_jobs),
+               "track_retired_while_pending": sum(job["track_retired"] for job in phase_jobs),
+               "cross_phase_terminals": sum(job["cross_phase_terminal"] for job in phase_jobs),
+               "terminal_outcomes": dict(outcomes),
+               "pad_queue_p95_ms": None, "identity_queue_p95_ms": None}
+        for lane in ("pad", "identity"):
+            values = sorted(waits.get((phase, lane), []))
+            if values:
+                row[f"{lane}_queue_p95_ms"] = round(values[math.ceil(.95 * len(values)) - 1], 3)
+        output.append(row)
+    return {"rows": output,
+            "limits": "Cohorts use each crop job's first queue phase; submissions and terminals stay attributed to that cohort even when they occur in a later phase. Queue p95 covers jobs with recorded enqueue and submission, not unfinished jobs. Unresolved means no terminal event inside this capture, not proven stuck. Track retirement does not cancel queued work. Lost stage rows can break lineage."}
+
+
+def _output_lineage(dispatches, events, origin, end):
+    """Join delivery only on exact source frame index, slot and capture timestamp."""
+    counts = defaultdict(Counter)
+    linked_events = []
+    for event in events:
+        start = event.get("start") or {}
+        ts = start.get("wall_ns")
+        if ts is None or not origin <= event["perfetto_ts"] < end:
+            continue
+        kind = event["stage"]
+        if kind not in {"preview_ipc", "recording_ipc", "preview_delivery"}:
+            continue
+        phase = event.get("phase") or "unknown"
+        counts[phase][f"{kind}_observed"] += 1
+        source = event.get("source_frame_id")
+        stamp = event.get("source_captured_monotonic_ns")
+        if kind == "preview_delivery":
+            key = (event.get("slot"), str(event.get("frame_index")), stamp)
+        elif source:
+            parts = source.rsplit(":", 2)
+            key = (parts[-2], parts[-1], stamp) if len(parts) == 3 else None
+        else:
+            key = None
+        dispatch = dispatches.get(key) if key is not None else None
+        verified = bool(dispatch and
+                        (source is None or source == dispatch["frame_id"]) and
+                        (event.get("dispatch_id") is None or event["dispatch_id"] == dispatch["dispatch_id"]))
+        counts[phase][f"{kind}_{'linked' if verified else 'unlinked'}"] += 1
+        if kind == "recording_ipc":
+            if event.get("recording_available") is False:
+                counts[phase]["recording_placeholders_observed"] += 1
+            if not isinstance(event.get("end"), dict):
+                counts[phase]["recording_ipc_unknown_completion"] += 1
+        linked_events.append({"ts": event["perfetto_ts"], "stage": kind, "phase": phase,
+                              "slot": key[0] if key else None,
+                              "frame_id": dispatch["frame_id"] if verified else source,
+                              "dispatch_id": dispatch["dispatch_id"] if verified else event.get("dispatch_id"),
+                              "verified": verified})
+    return {"rows": [{"phase": phase, **dict(row)} for phase, row in counts.items()],
+            "events": linked_events,
+            "limits": "Verified joins require an exact slot, source frame index and capture timestamp from a recorded model dispatch. No temporal enclosure guesses. Preview delivery means benchmark loopback receipt, not external viewer display; IPC publication is not recorder disk completion. Writer spans are sampled, viewer receipts are not. Unlinked events are unknown, not proved lost."}
+
+
+def _enrollment_job_summary(events, begin, end):
+    """Summarize requests by admission phase; partial batches are only progress."""
+    jobs = {}
+    waits = defaultdict(list)
+    unlinked = defaultdict(Counter)
+    for event in sorted(events, key=lambda row: row["ts"]):
+        if not begin <= event["ts"] < end:
+            continue
+        phase, action, key = event.get("phase") or "unknown", event.get("action"), event.get("job_id")
+        if not key:
+            unlinked[phase][action] += 1
+            continue
+        job = jobs.setdefault(key, {"phase": None, "queued": None, "claimed": False,
+                                    "claimed_batches": 0, "caller_timed_out_in_flight": 0,
+                                    "terminal": None, "outcome": None, "cross_phase_terminal": False,
+                                    "method": event.get("method"),
+                                    "owner_request_id": event.get("owner_request_id")})
+        if action == "queued":
+            if job["phase"] is None:
+                job["phase"] = phase
+            if job.get("owner_request_id") is None:
+                job["owner_request_id"] = event.get("owner_request_id")
+            job["queued"] = event["ts"]
+        elif action == "claimed":
+            if not job["claimed"] and job["queued"] is not None and event["ts"] >= job["queued"]:
+                waits[job["phase"] or phase].append((event["ts"] - job["queued"]) / 1e6)
+            job["claimed"] = True
+            job["claimed_batches"] += 1
+        elif action == "caller_timed_out_in_flight":
+            job["caller_timed_out_in_flight"] += 1
+        elif action in {"finished", "timed_out", "closed"}:
+            job["terminal"] = action
+            job["outcome"] = event.get("outcome")
+            job["cross_phase_terminal"] = bool(job["phase"] and phase != job["phase"])
+    results = []
+    phases = dict.fromkeys([*(job["phase"] for job in jobs.values() if job["phase"] is not None), *unlinked.keys()])
+    for phase in phases:
+        phase_jobs = [job for job in jobs.values() if job["phase"] == phase]
+        durations = sorted(waits[phase])
+        terminal = Counter(job["terminal"] for job in phase_jobs if job["terminal"])
+        methods = Counter(str(job.get("method")) for job in phase_jobs if job.get("method") is not None)
+        results.append({"phase": phase, "queued_requests": len(phase_jobs),
+                        "claimed_batches": sum(job["claimed_batches"] for job in phase_jobs),
+                        "finished_requests": terminal["finished"], "timed_out": terminal["timed_out"],
+                        "caller_timed_out_in_flight": sum(job["caller_timed_out_in_flight"] for job in phase_jobs),
+                        "closed": terminal["closed"],
+                        "open_at_capture_end": sum(job["terminal"] is None for job in phase_jobs),
+                        "cross_phase_terminals": sum(job["cross_phase_terminal"] for job in phase_jobs),
+                        "owned_requests": sum(job.get("owner_request_id") is not None for job in phase_jobs),
+                        "unowned_requests": sum(job.get("owner_request_id") is None for job in phase_jobs),
+                        "methods": dict(methods), "unlinked_events": sum(unlinked[phase].values()),
+                        "first_claim_wait_p95_ms": round(durations[math.ceil(.95*len(durations))-1], 3) if durations else None})
+    return {"rows": results,
+            "limits": "Cohorts use request admission phase; later claims and terminals stay attributed to that request. owner_request_id is an exact benchmark enrollment-request link, not a timing inference. One request can use multiple pose or embed batches. Queue time is admission to first claim, not pre-admission contention. Claim and GPU completion are different; caller timeout can precede later GPU completion. Per-image registry persistence and enrollment quality remain separate checks."}
+
+
+def _enrollment_request_summary(events, begin, end):
+    """Summarize bounded enrollment requests whose event is emitted after registry save."""
+    grouped = defaultdict(list)
+    for event in events:
+        if event["b"] <= begin or event["a"] >= end:
+            continue
+        grouped[event.get("phase") or "unknown"].append(event)
+    rows = []
+    for phase, items in grouped.items():
+        walls = sorted(max(0, item["b"] - item["a"]) / 1e6 for item in items)
+        completed = [item for item in items if item.get("count", 0) > 0 and not item.get("timed_out") and not item.get("interrupted")]
+        rows.append({
+            "phase": phase,
+            "requests": len(items),
+            "requested_images": sum(int(item.get("requested") or 0) for item in items),
+            "completed_requests": len(completed),
+            "produced_embeddings": sum(int(item.get("completed_embeddings") or 0) for item in items),
+            "committed_embeddings": sum(int(item.get("count") or 0) for item in items),
+            "timed_out": sum(bool(item.get("timed_out")) for item in items),
+            "interrupted": sum(bool(item.get("interrupted")) for item in items),
+            "cross_phase_completions": sum(item.get("finished_phase") not in (None, phase) for item in items),
+            "identified_requests": sum(item.get("request_id") is not None for item in items),
+            "wall_p95_ms": round(walls[math.ceil(.95 * len(walls)) - 1], 3) if walls else None,
+        })
+    return {
+        "rows": rows,
+        "limits": "Recorded benchmark enrollment-request terminal rows. produced_embeddings can include partial work from a timed-out/interrupted request; committed_embeddings uses the event count written only after the local registry delete/add/save path returns successfully. This proves request-level persistence, not per-image identity accuracy or cloud enrollment transport. Cross-phase completion stays attributed to the request start phase. A request that aborts by unexpected exception before its terminal row remains missing and must be interpreted with workload error/loss evidence.",
+    }
 
 
 def report_trace(root: Path, work: Path | None = None,
@@ -67,6 +268,12 @@ def report_trace(root: Path, work: Path | None = None,
     markers, spans, phases = [], [], []
     work_summary, workload_contract = {}, {}
     work_boot_verified = None
+    work_trace_drops = None
+    job_events = []
+    enrollment_events = []
+    enrollment_requests = []
+    dispatches = {}
+    output_events = []
     focus_selection = "Requested time window"
     slow_calls = []
     with _read(root / "system.sqlite") as db:
@@ -85,6 +292,7 @@ def report_trace(root: Path, work: Path | None = None,
             if wb and metadata.get("boot_id") and wb != metadata["boot_id"]:
                 raise ValueError("Trace and workload come from different device boots")
             work_boot_verified = bool(wb and metadata.get("boot_id"))
+            work_trace_drops = wm.get("counts", {}).get("trace_drops", 0)
             workload_contract = {key: wm.get(key) for key in ("scope","source","semantic_replacements","omitted","added_costs","measurement_method")}
             offset = anchors[0]["monotonic_ns"]-anchors[0]["perf_counter_ns"]-clock[0]
             scenario = json.loads((work / "scenario.json").read_text())
@@ -99,6 +307,34 @@ def report_trace(root: Path, work: Path | None = None,
             with (work / "stages.jsonl").open(encoding="utf-8") as source:
                 for line in source:
                     row = json.loads(line)
+                    if row.get("stage") == "model_batch":
+                        frame_ids = row.get("frame_ids") or []
+                        captured = row.get("captured_monotonic_ns") or []
+                        if len(frame_ids) == len(captured):
+                            for frame_id, stamp in zip(frame_ids, captured):
+                                parts = frame_id.rsplit(":", 2)
+                                if len(parts) == 3 and stamp is not None:
+                                    key = parts[-2], parts[-1], int(stamp)
+                                    value = {"frame_id": frame_id, "dispatch_id": row.get("dispatch_id")}
+                                    # Conflicts must not turn into a plausible but false link.
+                                    if key not in dispatches:
+                                        dispatches[key] = value
+                                    elif dispatches[key] != value:
+                                        dispatches[key] = None
+                    if row.get("stage") in {"preview_ipc", "recording_ipc", "preview_delivery"} and isinstance(row.get("start"), dict):
+                        output_events.append({**row, "perfetto_ts": row["start"]["wall_ns"] + offset})
+                    if row.get("stage") == "deferred_face_job" and isinstance(row.get("start"), dict):
+                        job_events.append({"ts": row["start"]["wall_ns"] + offset,
+                                           **{key: row.get(key) for key in ("phase", "action", "lane", "job_id", "slot", "track_id", "source_frame_id", "outcome", "pid", "tid")}})
+                    if row.get("stage") == "enrollment_gpu_job" and isinstance(row.get("start"), dict):
+                        enrollment_events.append({"ts": row["start"]["wall_ns"] + offset,
+                                                  **{key: row.get(key) for key in ("phase", "action", "job_id", "owner_request_id", "method", "batch_items", "finished_items", "total_items", "outcome", "pid", "tid")}})
+                    if row.get("stage") == "enrollment_request" and isinstance(row.get("start"), dict) and isinstance(row.get("end"), dict):
+                        enrollment_requests.append({
+                            "a": row["start"]["wall_ns"] + offset,
+                            "b": row["end"]["wall_ns"] + offset,
+                            **{key: row.get(key) for key in ("phase", "finished_phase", "request_id", "requested", "completed_embeddings", "timed_out", "interrupted", "count", "pid", "tid")},
+                        })
                     if isinstance(row.get("start"), dict) and isinstance(row.get("end"), dict):
                         a, b = row["start"]["wall_ns"]+offset, row["end"]["wall_ns"]+offset
                         if b > origin and a < end:
@@ -106,6 +342,16 @@ def report_trace(root: Path, work: Path | None = None,
                                           "pid": row.get("pid"), "tid": row.get("tid"), "id": row.get("work_id"),
                                           "dispatch_id": row.get("dispatch_id"), "frame_ids": row.get("frame_ids"),
                                           "frame_context_scope": row.get("frame_context_scope"),
+                                          "job_ids": row.get("job_ids"),
+                                          "enrollment_gpu_job_id": row.get("enrollment_gpu_job_id"),
+                                          "enrollment_request_id": row.get("enrollment_request_id"),
+                                          "request_id": row.get("request_id"),
+                                          "finished_phase": row.get("finished_phase"),
+                                          "requested": row.get("requested"),
+                                          "timed_out": row.get("timed_out"),
+                                          "interrupted": row.get("interrupted"),
+                                          "completed_embeddings": row.get("completed_embeddings"),
+                                          "job_context_scope": row.get("job_context_scope"),
                                           "items": row.get("count")})
         candidates = [s for s in spans if s["name"] == "model_batch" and s["phase"] == "overload"]
         if not candidates:
@@ -151,6 +397,7 @@ def report_trace(root: Path, work: Path | None = None,
                            runnable_thread_ms=round(wait_totals[owner]/1e6, 3),
                            memory_peak_samples_bytes=peak_memory.get(owner, {}))
         processes.sort(key=lambda p: p["cpu_percent_one_core"], reverse=True)
+        whole_core_load = _core_load(db, origin, end)
         phase_costs = {}
         for name, a, b in phases:
             a, b = max(origin,a), min(end,b)
@@ -162,6 +409,7 @@ def report_trace(root: Path, work: Path | None = None,
                 where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>?
                 group by p.upid order by cpu_percent_one_core desc limit 8""", (b,a,b,a,b,a))]
             phase_costs[name] = {"window_seconds": [(a-origin)/1e9,(b-origin)/1e9], "top_cpu_processes": phase_cpu}
+            phase_costs[name]["cpu_cores"] = _core_load(db, a, b)
             phase_costs[name]["top_cpu_threads"] = [dict(row) for row in db.execute("""select t.utid,t.tid,t.name,p.upid,p.pid,
                 round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),2) as cpu_percent_one_core
                 from sched s join thread t using(utid) left join process p using(upid)
@@ -233,22 +481,73 @@ def report_trace(root: Path, work: Path | None = None,
         for row in hardware:
             out.write(json.dumps({"type": "hardware", **row}, separators=(",", ":"))+"\n")
     detail = {"window_seconds": [(begin-origin)/1e9, (stop-origin)/1e9],
-              "cpu": cpu_detail[:30000], "states": state_detail[:30000], "gpu": gpu_detail[:30000],
+              "cpu": cpu_detail[:30000], "states": state_detail[:30000],
+              "syscalls": window["syscalls"][:30000], "gpu": gpu_detail[:30000],
               "cuda_api": api_detail[:30000], "flows": flows[:30000],
               "work": [s for s in spans if s["a"] < stop and s["b"] > begin],
               "truncated": bool(window["truncated_kinds"]), "truncated_kinds": window["truncated_kinds"]}
+    job_events.sort(key=lambda event: event["ts"])
+    enrollment_events.sort(key=lambda event: event["ts"])
+    enrollment_requests.sort(key=lambda event: event["a"])
+    output_events.sort(key=lambda event: event["perfetto_ts"])
+    selected_jobs = [dict(event, start_seconds=(event["ts"]-origin)/1e9)
+                     for event in job_events if begin <= event["ts"] < stop]
+    detail["job_events"] = selected_jobs[:40]
+    detail["job_events_truncated"] = len(selected_jobs) > 40
+    selected_enrollment = [dict(event, start_seconds=(event["ts"]-origin)/1e9)
+                           for event in enrollment_events if begin <= event["ts"] < stop]
+    detail["enrollment_events"] = selected_enrollment[:20]
+    detail["enrollment_events_truncated"] = len(selected_enrollment) > 20
+    selected_requests = [dict(event, start_seconds=(event["a"]-origin)/1e9,
+                              end_seconds=(event["b"]-origin)/1e9)
+                         for event in enrollment_requests if event["a"] < stop and event["b"] > begin]
+    detail["enrollment_requests"] = selected_requests[:12]
+    detail["enrollment_requests_truncated"] = len(selected_requests) > 12
+    outputs = _output_lineage(dispatches, output_events, origin, end)
+    selected_outputs = [dict(row, start_seconds=(row["ts"]-origin)/1e9)
+                        for row in outputs["events"] if begin <= row["ts"] < stop]
+    detail["output_events"] = selected_outputs[:20]
+    detail["output_events_truncated"] = len(selected_outputs) > 20
     save(root / "detail.json", detail)
     findings = inspect(root, limit=8, work=work)
+    stack_callchains = [{"pid": row.get("pid"), "source": row.get("source"), "samples": row.get("samples"),
+                         "partial_unwinds": row.get("partial_unwinds"),
+                         "frames": [{"name": frame.get("name"), "mapping": frame.get("mapping")}
+                                    for frame in row.get("frames", [])[:6]],
+                         "frames_truncated": bool(row.get("frames_truncated") or len(row.get("frames", [])) > 6)}
+                        for row in findings.get("stack_callchains", [])[:4]]
+    wait_followup = {"observed": "Runnable R/R+ intervals measure scheduled CPU delay across threads. Sleep and wakeups are separate evidence; neither alone proves an I/O, lock, driver or application cause.",
+                     "syscalls": findings.get("syscalls"),
+                     "syscall_limits": findings.get("io_limits"),
+                     "stack_samples": findings.get("stack_samples"),
+                     "stack_callchains": stack_callchains or None,
+                     "stack_callchains_truncated": len(findings.get("stack_callchains", [])) > 4,
+                     "stack_limits": findings.get("stack_limits"),
+                     "native_followup": "On a new run, use --detail io for selected kernel syscall wall intervals, or --detail stacks --pid <currently running PID> for samples of one live process. Then zoom the delay with inspect --events --pid <PID>. Raw events and sample limits are in the trace; do not use an old captured PID as a live target."}
     summary = {"purpose": "system_diagnosis", "capture_complete": metadata.get("complete"), "gpu_mode": metadata.get("gpu_mode", "none"),
                "cuda_execution_detail": findings.get("cuda_execution_detail"),
                "capture_health": findings["capture_health"], "duration_seconds": (end-origin)/1e9,
                "markers": sorted(markers, key=lambda m: m["at"]), "processes": processes,
-               "phases": phase_costs,
+               "phases": phase_costs, "cpu_cores": whole_core_load,
                "work_clock_boot_verified": work_boot_verified, "workload_contract": workload_contract,
                "workload_complete": work_summary.get("workload_complete"),
                "workload_missing_work": work_summary.get("missing_work"),
+               "deferred_jobs": _face_job_summary(job_events, origin, end),
+               "enrollment_gpu_jobs": _enrollment_job_summary(enrollment_events, origin, end),
+               "enrollment_requests": _enrollment_request_summary(enrollment_requests, origin, end),
+               "detail_enrollment_events": detail["enrollment_events"],
+               "detail_enrollment_events_truncated": detail["enrollment_events_truncated"],
+               "detail_enrollment_requests": detail["enrollment_requests"],
+               "detail_enrollment_requests_truncated": detail["enrollment_requests_truncated"],
+               "output_lineage": {"rows": outputs["rows"], "limits": outputs["limits"]},
+               "detail_output_events": detail["output_events"],
+               "detail_output_events_truncated": detail["output_events_truncated"],
+               "detail_job_events": detail["job_events"],
+               "detail_job_events_truncated": detail["job_events_truncated"],
+               "work_trace_drops": work_trace_drops,
                "cpu_unattributed_percent_one_core": round(100*cpu_totals[0]/(end-origin),2),
                "runnable_threads": findings["thread_states"], "gpu_work": findings.get("gpu_work"),
+               "wait_followup": wait_followup,
                "gpu_flows": findings.get("gpu_flows"), "work_intervals": findings.get("work_intervals"),
                "hardware_samples": findings["hardware_samples"], "detail_window_seconds": detail["window_seconds"],
                "detail_truncated": detail["truncated"], "detail_selection": focus_selection,
@@ -264,8 +563,17 @@ def report_trace(root: Path, work: Path | None = None,
                                      "start_seconds":(r["ts"]-origin)/1e9,"wall_ms":r["dur"]/1e6}
                                     for r in sorted(api_detail,key=lambda r:r["dur"],reverse=True)[:5]],
         "application_calls": [{"stage": s["name"], "phase": s["phase"], "pid": s["pid"], "tid": s["tid"],
-                               "start_seconds": (s["a"]-origin)/1e9, "wall_ms": (s["b"]-s["a"])/1e6}
+                               "start_seconds": (s["a"]-origin)/1e9, "wall_ms": (s["b"]-s["a"])/1e6,
+                               "job_ids": s.get("job_ids"), "enrollment_gpu_job_id": s.get("enrollment_gpu_job_id"),
+                               "enrollment_request_id": s.get("enrollment_request_id"), "request_id": s.get("request_id")}
                               for s in detail["work"] if s["name"] in {"model_batch","detector","pose","tracking_and_pose","face_id","pad","input_prepare"}],
+        "enrollment_requests": [{"request_id": s.get("request_id"), "phase": s.get("phase"),
+                                  "finished_phase": s.get("finished_phase"), "requested": s.get("requested"),
+                                  "prepared_embeddings": s.get("completed_embeddings"),
+                                  "committed_embeddings": s.get("items") or 0,
+                                  "timed_out": bool(s.get("timed_out")), "interrupted": bool(s.get("interrupted")),
+                                  "wall_ms": (s["b"]-s["a"])/1e6}
+                                 for s in detail["work"] if s["name"] == "enrollment_request"],
     }
     wanted = {(s["pid"],s["tid"]) for s in summary["detail_findings"]["application_calls"]}
     caller_states = defaultdict(lambda: defaultdict(int))
@@ -316,7 +624,7 @@ def _brief(root, summary, work_summary, start, seconds, html):
     def stat(row, field, quantile="mean"):
         return number((row.get(field) or {}).get(quantile))
 
-    phases, cpu, calls, delivery = [], [], [], []
+    phases, cpu, calls, delivery, output_delivery = [], [], [], [], []
     owners = {p["upid"]: p for p in summary["processes"]}
     attention = []
     if summary["gpu_mode"] == "deep":
@@ -327,6 +635,8 @@ def _brief(root, summary, work_summary, start, seconds, html):
         attention.append("Capture is incomplete; inspect loss/exit evidence before drawing conclusions.")
     if summary["workload_complete"] is False:
         attention.append("Workload is incomplete; missing work is listed below. This is not acceptance evidence.")
+    if summary.get("work_trace_drops"):
+        attention.append(f"Benchmark stage writer dropped {summary['work_trace_drops']} rows. Deferred-job and output lineage may be incomplete; no missing event proves completion or absence.")
     oc_values, clock_values = set(), set()
     for name, cost in summary["phases"].items():
         saved = work_summary.get("phases", {}).get(name, {})
@@ -346,6 +656,11 @@ def _brief(root, summary, work_summary, start, seconds, html):
                          {slot: number(value.get("p95")) for slot, value in ages.items()},
                          progress.get("eligible_without_admission"), progress.get("identity_completed_tracks"),
                          stat(progress, "oldest_queue_age_ms", "p95")])
+        links = saved.get("frame_links") or {}
+        output_delivery.append([name, links.get("dispatched_frame_keys"), links.get("preview_received_frame_keys"),
+                                links.get("recorded_frame_keys"), links.get("recorded_dispatches"),
+                                links.get("completed_recorded_frame_keys"), links.get("completed_recorded_dispatches"),
+                                saved.get("recording_written_pairs")])
         if name not in {"normal", "busy", "overload"}:
             continue
         stages = saved.get("stages", {})
@@ -388,19 +703,50 @@ def _brief(root, summary, work_summary, start, seconds, html):
         "phases": {"columns": ["phase", "start_s", "end_s", "processed_fps_by_camera", "recorded_pairs_fps",
                                 "recorded_cuda_span_union_pct", "gpu_clocks_hz", "oc3"], "rows": phases},
         "cpu": {"unit": "percent of one core; phase-scoped, all process threads",
-                "columns": ["phase", "upid", "cpu_pct"], "rows": cpu},
-        "runnable_threads": {"scope": "whole_capture; use zoom for the selected call", "rows": summary["runnable_threads"][:5]},
+                "columns": ["phase", "upid", "cpu_pct"], "rows": cpu,
+                "scope": "Top five CPU processes per phase (eight without phases); percent of one core is demand, not physical core placement. All recorded owners remain in diagnosis.json and sched."},
+        "cpu_cores": {"columns": ["phase", "core", "running_pct", "observed_sched_pct"],
+                      "rows": [[phase, row["cpu"], row["running_percent"], row["observed_percent"]]
+                               for phase, rows in ([(name, cost["cpu_cores"]) for name, cost in summary["phases"].items()]
+                                                   or [("whole_capture", summary["cpu_cores"])]) for row in rows],
+                      "limits": "Every CPU seen in sched, not an inventory of offline cores. Closed scheduler intervals only; missing coverage is not idle time. Raw events retain core, process and thread IDs."},
+        "cpu_threads": {"columns": ["phase", "utid", "upid", "tid", "thread", "cpu_pct_one_core"],
+                        "rows": [[phase, row["utid"], row["upid"], row["tid"], row["name"], row["cpu_percent_one_core"]]
+                                 for phase, cost in summary["phases"].items() for row in cost["top_cpu_threads"]],
+                        "scope": "Top five CPU threads per measured phase; all threads and precise core placements remain queryable in sched. Upid/utid distinguish PID/TID reuse."},
+        "deferred_jobs": {"scope": "Whole recorded workload; crop jobs, not track IDs. No lifecycle evidence in older captures.",
+                          **summary["deferred_jobs"], "trace_drops": summary["work_trace_drops"]},
+        "enrollment_gpu_jobs": {"scope": "Whole recorded workload; one request can have multiple accelerator claims. No lifecycle evidence in older captures.",
+                                **summary["enrollment_gpu_jobs"], "trace_drops": summary["work_trace_drops"]},
+        "enrollment_requests": {"scope": "Whole recorded benchmark enrollment requests; terminal rows follow local registry save. Older rows can lack request IDs.",
+                                **summary["enrollment_requests"], "trace_drops": summary["work_trace_drops"]},
+        "output_lineage": summary["output_lineage"],
+        "runnable_threads": {"scope": "Top five runnable-delay groups from a bounded eight-row whole-capture ranking; not a full census. Use zoom for the selected call.", "rows": summary["runnable_threads"][:5]},
+        "wait_followup": summary["wait_followup"],
         "calls": {"unit": "ms per call; overlapping stages must not be added; null means not measured",
                   "columns": ["phase", "stage", "interval_samples", "sampled", "wall_mean", "wall_p50", "wall_p95", "caller_cpu_mean",
                               "gpu_event_samples", "gpu_execution_mean", "gpu_completion_wait_mean"], "rows": calls},
         "delivery": {"columns": ["phase", "capture_missing_by_camera", "scheduler_replaced_by_camera", "frame_age_p95_ms_by_camera",
                                  "eligible_not_admitted_tracks", "identity_completed_tracks", "queue_age_p95_ms"], "rows": delivery},
+        "output_delivery": {"columns": ["phase", "dispatched_frame_keys", "preview_received_frame_keys",
+                                        "recorded_frame_keys", "recorded_dispatches", "completed_recorded_frame_keys",
+                                        "completed_recorded_dispatches", "recording_written_pairs"],
+                            "rows": output_delivery,
+                            "limits": "Engine frame-key joins, not every physical exposure. Preview receipt is benchmark loopback delivery. recorded_* uses recorder timing rows with paired media present. completed_recorded_* additionally requires the recorder's completion sentinel, written after queue drain and media close. Recording cadence is intentionally lower. Run/recording failures stay in missing_work. Completion proves session membership, not a per-frame fsync time."},
         "zoom": {"window_seconds": window,
                  "selection": summary["detail_selection"],
                  "truncated": summary["detail_truncated"],
                  "recorded_cuda_span_ms": selected["recorded_cuda_span_ms"], "recorded_flow_count": selected["recorded_flow_count"],
                  "longest_cuda_host_calls": selected["longest_cuda_host_calls"],
                  "caller_states_ms": selected["caller_states_ms"],
+                 "deferred_job_events": summary["detail_job_events"],
+                 "deferred_job_events_truncated": summary["detail_job_events_truncated"],
+                 "enrollment_gpu_events": summary["detail_enrollment_events"],
+                 "enrollment_gpu_events_truncated": summary["detail_enrollment_events_truncated"],
+                 "enrollment_requests": summary["detail_enrollment_requests"],
+                 "enrollment_requests_truncated": summary["detail_enrollment_requests_truncated"],
+                 "output_events": summary["detail_output_events"],
+                 "output_events_truncated": summary["detail_output_events_truncated"],
                  "command": f".\\dev.ps1 benchmark trace inspect {quoted} --events --start {start:.9f} --seconds {seconds}{pid_option} --limit 40"},
         "slowest_camera_calls": summary["slowest_camera_calls"],
         "power_transitions": {"rows": summary.get("power_transitions", [])[:12],

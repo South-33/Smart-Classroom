@@ -504,6 +504,7 @@ class Trace:
         gpu_timing_requested = os.environ.get("SMARTCAMPUS_BENCHMARK_GPU_TIMING") == "1"
         return {
             "stage_trace": "sampled",
+            "deferred_job_lifecycle": "complete_recorded_events" if os.environ.get("SMARTCAMPUS_BENCHMARK_JOB_TRACE") == "1" else "disabled",
             "stage_interval_scope": "wrapped_production_call",
             "sample_every_calls": TRACE_SAMPLE_EVERY,
             "fully_traced_stages": sorted(FULL_TRACE_STAGES),
@@ -861,6 +862,10 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     from pipeline.production import engine as engine_module
     from pipeline.production import tensorrt_graph
     from pipeline.production.recognition.anti_spoof import AntiSpoofResult
+    from .job_trace import install_enrollment_jobs, install_face_jobs
+    job_trace_enabled = os.environ.get("SMARTCAMPUS_BENCHMARK_JOB_TRACE") == "1"
+    if job_trace_enabled:
+        install_enrollment_jobs(engine.gpu_queue, trace, scene, run_id=engine.run_id)
     dispatch_context = {}
     def frame_context(*_args, **_kwargs):
         nonlocal dispatch_context
@@ -883,6 +888,9 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
 
     def pose_context(_frames=None, *, model_input=None):
         result = model_context()
+        if job_trace_enabled:
+            result["enrollment_gpu_job_id"] = getattr(scene, "active_enrollment_gpu_job_id", None)
+            result["enrollment_request_id"] = getattr(scene, "active_enrollment_request_id", None)
         indices = getattr(scene.model_inputs, "pending_pose_camera_indices", None)
         if indices is None and model_input is not None:
             base = getattr(engine.tracker.base, "last_prepared_model_input", None)
@@ -927,13 +935,11 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     wrap(trace, scene, engine, "_enrollment_pose_capacity", "enrollment_capacity")
     wrap(trace, scene, engine, "_gpu_batch_capacity", "gpu_capacity")
     engine.tracker.enrollment_pose_capacity = engine._enrollment_pose_capacity
-    wrap(trace, scene, engine.face_embedder, "embed_detections_batch", "face_id")
-    if engine.anti_spoof is not None:
-        # Run real PAD compute; control only its semantic result so PAD rejection
-        # cannot silently remove face-ID load from a synthetic stress phase.
-        wrap(trace, scene, engine.anti_spoof, "predict_batch", "pad",
-             lambda output, *_: [AntiSpoofResult(.5,.5,1) for _ in output])
-    for stream in engine.streams.values():
+    face_jobs = {}
+    for slot_id, stream in engine.streams.items():
+        if job_trace_enabled:
+            face_jobs[slot_id] = install_face_jobs(stream.recognition, trace, scene,
+                                                         run_id=engine.run_id, slot=slot_id)
         # ``face_crop`` is the historical acquisition-attempt trace name. The
         # live pose path now separates geometry from pixel materialization, so
         # trace the geometry decision that owns eligibility and queue admission.
@@ -959,6 +965,25 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         capture.write_control = write_control
         capture.read_control = read_control
         wrap(trace, scene, stream.exposure, "update", "exposure_decision")
+    def model_job_context(lane):
+        def context(items, *_args, **_kwargs):
+            # Identity joins are made by exact submitted object identity, not by
+            # track ID or CUDA time overlap. Enrollment items have null owners.
+            return {"job_ids": [next((links[lane][id(item)] for links in face_jobs.values()
+                                      if id(item) in links[lane]), None) for item in items],
+                    "enrollment_gpu_job_id": getattr(scene, "active_enrollment_gpu_job_id", None),
+                    "enrollment_request_id": getattr(scene, "active_enrollment_request_id", None),
+                    "job_context_scope": "Exact benchmark-submitted PAD/identity inputs; null is unlinked"}
+        return context
+
+    wrap(trace, scene, engine.face_embedder, "embed_detections_batch", "face_id",
+         context=model_job_context("identity") if job_trace_enabled else None)
+    if engine.anti_spoof is not None:
+        # Run real PAD compute; control only its semantic result so PAD rejection
+        # cannot silently remove face-ID load from a synthetic stress phase.
+        wrap(trace, scene, engine.anti_spoof, "predict_batch", "pad",
+             lambda output, *_: [AntiSpoofResult(.5,.5,1) for _ in output],
+             context=model_job_context("pad") if job_trace_enabled else None)
     if engine.passage_worker is not None:
         wrap(trace, scene, engine.passage_worker, "submit", "passage_submit")
     from pipeline.production.preview import publish as preview
@@ -969,7 +994,14 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     for publisher, stage in ((engine.preview,"preview_ipc"),(engine.recording_preview,"recording_ipc")):
         if publisher is not None:
             for writer in publisher.writers.values():
-                wrap(trace, scene, writer, "publish", stage)
+                def output_context(_frame, *, frame_index, captured_at_ns, metadata=None, writer=writer, stage=stage):
+                    key = ((metadata or {}).get("frame_key") if stage == "recording_ipc" else
+                           f"{engine.run_id}:{writer.slot_id}:{frame_index}")
+                    return {"source_frame_id": key, "source_captured_monotonic_ns": int(captured_at_ns),
+                            "dispatch_id": (metadata or {}).get("dispatch_id"),
+                            "recording_available": (metadata or {}).get("recording_available")}
+                wrap(trace, scene, writer, "publish", stage,
+                     context=output_context if job_trace_enabled else None)
 
 
 @contextmanager
@@ -1116,6 +1148,8 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
         wrap(trace, scene, detector, "prepare_detection_batch", "enrollment_prepare")
         wrap(trace, scene, detector, "finish_prepared_detection_batch", "enrollment_crop")
         rng = np.random.default_rng(scene.definition["seed"] + 1)
+        request_sequence = 0
+        job_trace_enabled = os.environ.get("SMARTCAMPUS_BENCHMARK_JOB_TRACE") == "1"
         while not stop.is_set():
             amount = scene.phase()["enrollment_images"]
             if not amount or scene.phase()["name"] == "warmup":
@@ -1123,6 +1157,10 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
                 continue
             started = stage_marker()
             request_phase = scene.phase()["name"]
+            request_sequence += 1
+            request_id = f"{engine.run_id}:enrollment-request:{request_sequence}" if job_trace_enabled else None
+            if request_id is not None:
+                scene.active_enrollment_request_id = request_id
             trace.add("enrollment_requested", amount)
             embeddings = []
             timed_out = False
@@ -1154,11 +1192,16 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
                     engine.registry.save(engine.registry_path)
                 trace.add("enrollment_completed", len(embeddings))
             trace.put({"stage":"enrollment_request", "phase":request_phase,
+                       "request_id":request_id,
                        "finished_phase":scene.phase()["name"],"requested":amount,"timed_out":timed_out,
                        "interrupted":interrupted,"completed_embeddings":len(embeddings),
                        "start":started, "end":stage_marker(), "count":len(embeddings) if completed else 0})
+            if request_id is not None and getattr(scene, "active_enrollment_request_id", None) == request_id:
+                scene.active_enrollment_request_id = None
             stop.wait(engine.production_config.enrollment.retry_seconds)
     except BaseException as exc:
+        if hasattr(scene, "active_enrollment_request_id"):
+            scene.active_enrollment_request_id = None
         if not stop.is_set():
             errors.append(f"Enrollment: {type(exc).__name__}: {exc}")
             engine.request_stop()
@@ -1177,6 +1220,7 @@ def viewer(url: str, slot: str, viewer_index: int, scene: Scene, stop: threading
                     received = stage_marker()
                     trace.put({"stage":"preview_delivery","phase":scene.phase()["name"],
                                "slot":slot,"viewer":viewer_index,"sequence":fields[2],"frame_index":fields[3],
+                               "source_captured_monotonic_ns":fields[4],
                                "bytes":fields[-1]+STREAM_HEADER.size,
                                "source_age_ms":(time.monotonic_ns()-fields[4])/1e6 if fields[4] else None,
                                "start":received,"end":received,"count":1})

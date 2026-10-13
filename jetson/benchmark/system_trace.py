@@ -227,7 +227,8 @@ def _tool(name: str) -> str:
     return str(path)
 
 
-def _privileged_gpu_command(command: list[str], producer: Path, *, graph_envelopes: bool = False) -> tuple[list[str], str]:
+def _privileged_gpu_command(command: list[str], producer: Path, *, graph_envelopes: bool = False,
+                            job_links: bool = True) -> tuple[list[str], str]:
     import pwd
 
     user = pwd.getpwuid(os.getuid()).pw_name
@@ -241,6 +242,7 @@ def _privileged_gpu_command(command: list[str], producer: Path, *, graph_envelop
         f"HOME={Path.home()}",
         f"XDG_RUNTIME_DIR=/run/user/{os.getuid()}",
         f"SMARTCAMPUS_BENCHMARK_SERVICE_USER={user}",
+        f"SMARTCAMPUS_BENCHMARK_JOB_TRACE={int(job_links)}",
         f"CUDA_INJECTION64_PATH={producer}",
         f"SMARTCAMPUS_CUDA_GRAPH_ENVELOPES={int(graph_envelopes)}",
     ]
@@ -275,6 +277,7 @@ def capture(
     pid: int | None = None,
     buffer_seconds: float = 3,
     gpu_nodes: bool = False,
+    job_links: bool = True,
 ) -> dict:
     if os.name != "posix":
         raise RuntimeError("Record on the Jetson; inspect the exports on either machine")
@@ -328,6 +331,7 @@ def capture(
         "seconds_requested": seconds, "application_launched": bool(command),
         "buffer_seconds_requested": buffer_seconds if command else 0,
         "gpu_mode": "deep" if gpu else "none",
+        "application_job_links": "enabled" if command and job_links else "disabled",
         "cuda_execution_detail": ("kernel_nodes" if gpu_nodes else "graph_envelopes") if gpu else None,
         "import_sort": "full timestamp sort" if gpu else "streaming sort window",
         "detail": detail_scope,
@@ -386,14 +390,16 @@ def capture(
             # These buffers are not benchmark warmup or measured workload time.
             stop.wait(buffer_seconds)
             launched, diagnostic_user = (
-                _privileged_gpu_command(command, producer, graph_envelopes=not gpu_nodes) if gpu else (command, None)
+                _privileged_gpu_command(command, producer, graph_envelopes=not gpu_nodes, job_links=job_links) if gpu else (command, None)
             )
             if diagnostic_user:
                 result["diagnostic_service_user"] = diagnostic_user
             result["application_start_monotonic_ns"] = time.monotonic_ns()
             save(metadata, result)
             with (root / "application.log").open("w", encoding="utf-8") as log:
-                completed = subprocess.run(launched, check=False, stdout=log, stderr=subprocess.STDOUT)
+                launched_env = None if gpu else {**os.environ, "SMARTCAMPUS_BENCHMARK_JOB_TRACE": "1" if job_links else "0"}
+                completed = subprocess.run(launched, check=False, stdout=log, stderr=subprocess.STDOUT,
+                                           env=launched_env)
             result["application_exit"] = completed.returncode
             result["application_end_monotonic_ns"] = time.monotonic_ns()
             save(metadata, result)
@@ -693,6 +699,12 @@ def _event_window(db, begin, end, gpu, pid=None, limit=30000, *, active_only=Fal
                 where coalesce(api.string_value,api.display_value)='GPU_API_CUDA'
                 and api_slice.dur>=0 and api_slice.ts<? and api_slice.ts+api_slice.dur>?"""
             state_params += [end, begin]
+        state_prefix += """ union select owner.int_value from slice syscall_slice
+            join track tr on tr.id=syscall_slice.track_id
+            join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
+            where syscall_slice.name glob 'sys_*' and syscall_slice.dur>=0
+            and syscall_slice.ts<? and syscall_slice.ts+syscall_slice.dur>?"""
+        state_params += [end, begin]
         state_prefix += ") "
         state_filter = " and (s.state in ('R','R+') or s.utid in (select utid from active)) "
 
@@ -708,6 +720,12 @@ def _event_window(db, begin, end, gpu, pid=None, limit=30000, *, active_only=Fal
             where t.is_idle=0 and s.state!='Running' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
             and (? is null or p.pid=?)""" + state_filter + " order by s.ts limit ?",
             (*state_params, end, begin, pid, pid, limit+1)),
+        "syscalls": rows("""select s.id,s.ts,s.dur,s.name,th.tid,th.utid,th.name as thread,p.pid,p.upid
+            from slice s join track tr on tr.id=s.track_id
+            join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
+            join thread th on th.utid=owner.int_value left join process p on p.upid=th.upid
+            where s.name glob 'sys_*' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+            and (? is null or p.pid=?) order by s.ts limit ?"""),
         "gpu": [], "cuda_api": [], "flows": [],
     }
     if gpu:
@@ -758,10 +776,11 @@ def _text_events(db, begin, end, gpu, pid, limit):
         return names[value]
 
     # Names once, original durations, integer ns: less noise without rounding events away.
-    for kind in ("cpu", "states", "cuda_api", "gpu"):
+    for kind in ("cpu", "states", "syscalls", "cuda_api", "gpu"):
         for row in window[kind]:
             detail = row["cpu"] if kind == "cpu" else row["state"] if kind == "states" else name(row["name"])
-            events.append([row["ts"]-begin, row["dur"], kind, owner(row), detail,
+            event_kind = "syscall" if kind == "syscalls" else kind
+            events.append([row["ts"]-begin, row["dur"], event_kind, owner(row), detail,
                            row.get("id"), row.get("waker_utid")])
     events.sort(key=lambda row: row[0])
     used_processes = {item["upid"] for item in owners.values()}
@@ -776,7 +795,7 @@ def _text_events(db, begin, end, gpu, pid, limit):
         "flow_columns": ["api_slice_id", "gpu_slice_id", "api_start_ns", "gpu_start_ns"],
         "flows": [[r["source_id"], r["destination_id"], r["source_ts"]-begin, r["destination_ts"]-begin] for r in window["flows"]],
         "row_limit_per_kind": limit, "truncated_kinds": window["truncated_kinds"],
-        "limits": "Closed intervals only. Starts can be negative for crossing intervals. Durations are original, not clipped. Dormant sleepers omitted: states cover runnable threads and threads with CPU/CUDA API work in this window; linked application calls retain their caller states. Missing GPU data is unknown. Recorded flows are links; overlap is not. Each kind has its own row budget; zoom or query if truncated.",
+        "limits": "Closed intervals only. Starts can be negative for crossing intervals. Durations are original, not clipped. Dormant sleepers omitted: states cover runnable threads and threads with CPU, recorded syscall or CUDA API work in this window; linked application calls retain their caller states. Syscall wall time can include sleep/contention and does not prove byte ownership. Missing GPU data is unknown. Recorded flows are links; overlap is not. Each kind has its own row budget; zoom or query if truncated.",
     }
 
 
@@ -808,9 +827,12 @@ def _cuda_call_links(events, work):
                           "dispatch_id": source["dispatch_id"] if source else call["dispatch_id"],
                           "frame_ids": source["frame_ids"] if source else None,
                           "enrollment_items": call.get("enrollment_items"),
+                          "job_ids": call.get("job_ids"),
+                          "enrollment_gpu_job_id": call.get("enrollment_gpu_job_id"),
+                          "enrollment_request_id": call.get("enrollment_request_id"),
                           "frame_context_scope": source["frame_context_scope"] if source else None})
     return {"rows": links, "clock_anchor_uncertainty_ns": uncertainty,
-            "limits": "GPU links are recorded flows. Call ownership is derived from complete API enclosure on the same PID/TID, with anchor margin and verified boot identity. Uses bounded selected events/calls only; absent links are unknown. Frame context is not an enrollment-job ID or physical exposure time."}
+            "limits": "GPU links are recorded flows. Call ownership is derived from complete API enclosure on the same PID/TID, with anchor margin and verified boot identity. Application job IDs, when present, come from exact submitted benchmark inputs rather than temporal overlap. Uses bounded selected events/calls only; absent links are unknown. Camera frame context is not physical exposure proof."}
 
 
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
@@ -888,7 +910,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
         """, (begin, end, pid, pid, limit))
         if "io" in metadata.get("detail", {}):
             result["syscalls"] = rows("""
-                select p.pid,t.tid,s.name,count(*) as calls,
+                select p.pid,p.name as process,t.tid,t.name as thread,s.name,count(*) as calls,
                        round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as summed_interval_ms
                 from slice s join track tr on tr.id=s.track_id
                 join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
@@ -1062,6 +1084,11 @@ def _work_intervals(db, root, clock, origin, begin, end, pid, limit, boot_id):
                           "dispatch_id": row.get("dispatch_id"), "frame_ids": row.get("frame_ids"),
                           "frame_context_scope": row.get("frame_context_scope"),
                           "enrollment_items": row.get("enrollment_items"),
+                          "job_ids": row.get("job_ids"),
+                          "enrollment_gpu_job_id": row.get("enrollment_gpu_job_id"),
+                          "enrollment_request_id": row.get("enrollment_request_id"),
+                          "request_id": row.get("request_id"),
+                          "job_context_scope": row.get("job_context_scope"),
                           "start_seconds": (a-origin)/1e9, "end_seconds": (b-origin)/1e9,
                           "bounds_perfetto_ns": [a, b],
                           "window_ms": (min(b,end)-max(a,begin))/1e6})

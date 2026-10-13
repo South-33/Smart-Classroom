@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+RECORDING_COMPLETE_MARKER = "recording.complete"
+
 
 def counter_delta(rows, slot: str, key: str) -> int | None:
     """Monotone counter increase within a phase; never conceal resets or gaps."""
@@ -377,6 +379,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     written_at = []
     recorded_frame_keys = set()
     recorded_dispatches = set()
+    completed_recorded_frame_keys = set()
+    completed_recorded_dispatches = set()
+    recording_complete_sessions = 0
+    recording_unsealed_sessions = 0
     preview_frame_keys = {
         f"{result.get('run_id')}:{event['slot']}:{event['frame_index']}"
         for event in events if event['stage'] == 'preview_delivery' and event.get('frame_index') is not None
@@ -390,9 +396,15 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             error = manifest.get("error") or f"Session is {state}"
             recording_failures.append({"session":path.parent.name,"error":error})
             missing.append(f"Recording: {path.parent.name}: {error}")
-        if not all((path.parent/f"camera_{slot}.mp4").is_file() and
-                   (path.parent/f"camera_{slot}.mp4").stat().st_size for slot in ("a","b")):
+        media_complete = all((path.parent/f"camera_{slot}.mp4").is_file() and
+                             (path.parent/f"camera_{slot}.mp4").stat().st_size for slot in ("a","b"))
+        if not media_complete:
             continue
+        sealed = state == "complete" and not manifest.get("error") and (path.parent/RECORDING_COMPLETE_MARKER).is_file()
+        if sealed:
+            recording_complete_sessions += 1
+        else:
+            recording_unsealed_sessions += 1
         anchor = manifest.get("timing",{}).get("anchor",{}).get("monotonic_ns")
         if anchor is None:
             continue
@@ -401,6 +413,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 written_at.append(int(anchor)+int(row["recorded_monotonic_offset_ms"]*1e6))
                 recorded_dispatches.add(row.get("dispatch_id"))
                 recorded_frame_keys.update(camera.get("frame_key") for camera in row.get("cameras", {}).values())
+                if sealed:
+                    completed_recorded_dispatches.add(row.get("dispatch_id"))
+                    completed_recorded_frame_keys.update(camera.get("frame_key") for camera in row.get("cameras", {}).values())
         dropped_pairs += manifest.get("dropped_pairs",0)
     written_at.sort()
     retirement_phase: dict[tuple[str, int, int | None, float | None], str] = {}
@@ -835,7 +850,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "preview_received_frame_keys": len(frame_keys & preview_frame_keys) if batch_events and preview_frame_keys else None,
                 "recorded_frame_keys": len(frame_keys & recorded_frame_keys) if batch_events and recorded_frame_keys else None,
                 "recorded_dispatches": len({event.get('dispatch_id') for event in batch_events} & recorded_dispatches) if batch_events and recorded_dispatches else None,
-                "limits": "Engine-facing frame IDs, not every physical exposure. Unique output IDs can arrive in later phases. Recording deliberately selects a lower cadence; absence is not automatically loss. Native camera gaps, pending identity jobs and Passage completion need their separate evidence.",
+                "completed_recorded_frame_keys": len(frame_keys & completed_recorded_frame_keys) if batch_events and completed_recorded_frame_keys else None,
+                "completed_recorded_dispatches": len({event.get('dispatch_id') for event in batch_events} & completed_recorded_dispatches) if batch_events and completed_recorded_dispatches else None,
+                "limits": "Engine-facing frame IDs, not every physical exposure. Unique output IDs can arrive in later phases. recorded_* means a recorder timing row plus non-empty paired media. completed_recorded_* additionally requires a complete manifest and recording.complete sentinel written after the writer drained and media handles closed. This proves completed-session membership, not a per-frame fsync timestamp. Recording deliberately selects a lower cadence; absence is not automatically loss.",
             },
             "preview":preview,
             "client_failures":client_failures,
@@ -952,6 +969,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "status_sampler_wall_ms":stats((row.get("status_sampler_cost_previous") or {}).get("wall_ms") for row in status_samples),
         "status_sample_count":len(status_samples),
         "recording_written_pairs":len(written_at),"recording_dropped_pairs":dropped_pairs,
+        "recording_complete_sessions":recording_complete_sessions,
+        "recording_unsealed_sessions":recording_unsealed_sessions,
         "recording_failures":recording_failures,
         "phases":phases}
     return summary, resources, events
