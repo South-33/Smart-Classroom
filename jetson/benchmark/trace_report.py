@@ -11,7 +11,7 @@ from pathlib import Path
 import shlex
 
 from .collect import save
-from .system_trace import _read, inspect
+from .system_trace import _event_window, _read, inspect
 
 
 def _bins(rows, origin, end, width):
@@ -54,7 +54,7 @@ def _label(process):
 
 
 def report_trace(root: Path, work: Path | None = None,
-                 start: float | None = None, seconds: float = .1) -> dict:
+                 start: float | None = None, seconds: float = .1, *, html: bool = False) -> dict:
     root = root.resolve()
     if not math.isfinite(seconds) or seconds <= 0 or (start is not None and (not math.isfinite(start) or start < 0)):
         raise ValueError("Detail start must be nonnegative and duration positive and finite")
@@ -67,6 +67,8 @@ def report_trace(root: Path, work: Path | None = None,
     markers, spans, phases = [], [], []
     work_summary, workload_contract = {}, {}
     work_boot_verified = None
+    focus_selection = "Requested time window"
+    slow_calls = []
     with _read(root / "system.sqlite") as db:
         clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='MONOTONIC' order by ts limit 1").fetchone()
         if clock:
@@ -104,12 +106,17 @@ def report_trace(root: Path, work: Path | None = None,
                                           "pid": row.get("pid"), "tid": row.get("tid"), "id": row.get("work_id"),
                                           "dispatch_id": row.get("dispatch_id"), "frame_ids": row.get("frame_ids"),
                                           "items": row.get("count")})
+        candidates = [s for s in spans if s["name"] == "model_batch" and s["phase"] == "overload"]
+        if not candidates:
+            candidates = [s for s in spans if s["name"] == "model_batch"]
+        candidates.sort(key=lambda s: s["b"]-s["a"])
+        slow_calls = [{"phase": s["phase"], "pid": s["pid"], "tid": s["tid"],
+                       "start_seconds": (s["a"]-origin)/1e9, "wall_ms": (s["b"]-s["a"])/1e6}
+                      for s in candidates[-3:][::-1]]
         if start is None:
-            candidates = [s for s in spans if s["name"] == "model_batch" and s["phase"] == "overload"]
-            if not candidates:
-                candidates = [s for s in spans if s["name"] == "model_batch"]
-            # A slow completed batch is a useful starting point, not a causal conclusion.
-            chosen = max(candidates, key=lambda s: s["b"]-s["a"], default=None)
+            # Zoom a representative slow call, not the single largest profiler disturbance.
+            chosen = candidates[math.ceil(.95*len(candidates))-1] if candidates else None
+            focus_selection = f"Nearest-rank p95 {chosen['phase']} camera call from {len(candidates)} recorded intervals" if chosen else "Trace start; no recorded camera calls"
             start = max(0, (chosen["a"]-origin)/1e9 - .005) if chosen else 0
         begin = origin + round(start*1e9)
         stop = min(end, begin+round(seconds*1e9))
@@ -170,41 +177,17 @@ def report_trace(root: Path, work: Path | None = None,
                                                                      "caller_cpu_ms": values["thread_cpu_ms"]}
                                                               for stage,values in saved["stages"].items()
                                                               if stage in {"model_batch","detector","pose","tracking","tracking_and_pose","face_id","pad","input_prepare","face_crop","exposure_decision","recording_resize","recording_ipc","scene_input","synthetic_model_output_copy"}})
-        cpu_detail = [dict(r) for r in db.execute("""select s.ts,s.dur,s.cpu,t.utid,t.tid,t.name,p.pid,p.upid
-            from sched s join thread t using(utid) left join process p using(upid)
-            where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>? order by s.ts limit 30001""", (stop, begin))]
-        state_detail = [dict(r) for r in db.execute("""select s.ts,s.dur,s.state,t.utid,t.tid,t.name,p.pid,p.upid,
-            w.tid as waker_tid,w.name as waker_name
-            from thread_state s join thread t using(utid) left join process p using(upid)
-            left join thread w on w.utid=s.waker_utid
-            where t.is_idle=0 and s.state!='Running' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
-            order by s.ts limit 30001""", (stop, begin))]
+                phase_costs[name]["delivery"] = {key: saved.get(key) for key in (
+                    "capture_missing_sequences", "scheduler_replaced_frames", "frame_age_ms", "recognition_progress")}
+        window = _event_window(db, begin, stop, metadata.get("gpu_mode") == "deep")
+        cpu_detail, state_detail = window["cpu"], window["states"]
         gpu_detail, api_detail, flows, merged, gpu_bins = [], [], [], [], {}
         if metadata.get("gpu_mode") == "deep":
             gpu_rows = db.execute("""select s.ts,s.dur from slice s join track t on t.id=s.track_id
                 where t.type='gpu_render_stage' and s.dur>=0 order by s.ts""").fetchall()
             merged = _union(gpu_rows, origin, end)
             gpu_bins = _bins(((0,a,b-a) for a,b in merged), origin, end, width)
-            gpu_detail = [dict(r) for r in db.execute("""select s.id,s.ts,s.dur,s.name,t.name as track,
-                stream.int_value as stream,context.int_value as context,owner.int_value as upid
-                from slice s join track t on t.id=s.track_id
-                left join args stream on stream.arg_set_id=s.arg_set_id and stream.key='stream'
-                left join args context on context.arg_set_id=s.arg_set_id and context.key='context_id'
-                left join args owner on owner.arg_set_id=s.arg_set_id and owner.key='upid'
-                where t.type='gpu_render_stage' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
-                order by s.ts limit 30001""", (stop, begin))]
-            api_detail = [dict(r) for r in db.execute("""select s.id,s.ts,s.dur,s.name,th.tid,p.pid
-                from slice s join track t on t.id=s.track_id
-                join args api on api.arg_set_id=s.arg_set_id and api.key='gpu_api'
-                left join args owner on owner.arg_set_id=t.dimension_arg_set_id and owner.key='utid'
-                left join thread th on th.utid=owner.int_value left join process p on p.upid=th.upid
-                where coalesce(api.string_value,api.display_value)='GPU_API_CUDA' and s.dur>=0
-                and s.ts<? and s.ts+s.dur>? order by s.ts limit 30001""", (stop, begin))]
-            flows = [dict(r) for r in db.execute("""select src.id as source_id,src.ts as source_ts,
-                src.name as source,dst.id as destination_id,dst.ts as destination_ts,dst.name as destination
-                from flow f join slice src on src.id=f.slice_out join slice dst on dst.id=f.slice_in
-                join track t on t.id=dst.track_id where t.type='gpu_render_stage'
-                and dst.ts<? and dst.ts+max(dst.dur,0)>? order by dst.ts limit 30001""", (stop, begin))]
+            gpu_detail, api_detail, flows = window["gpu"], window["cuda_api"], window["flows"]
             for name, a, b in phases:
                 if name in phase_costs:
                     a, b = max(origin,a), min(end,b)
@@ -250,10 +233,10 @@ def report_trace(root: Path, work: Path | None = None,
               "cpu": cpu_detail[:30000], "states": state_detail[:30000], "gpu": gpu_detail[:30000],
               "cuda_api": api_detail[:30000], "flows": flows[:30000],
               "work": [s for s in spans if s["a"] < stop and s["b"] > begin],
-              "truncated": any(len(rows)>30000 for rows in (cpu_detail,state_detail,gpu_detail,api_detail,flows))}
+              "truncated": bool(window["truncated_kinds"]), "truncated_kinds": window["truncated_kinds"]}
     save(root / "detail.json", detail)
     findings = inspect(root, limit=8, work=work)
-    summary = {"purpose": "system_diagnosis", "capture_complete": metadata.get("complete"),
+    summary = {"purpose": "system_diagnosis", "capture_complete": metadata.get("complete"), "gpu_mode": metadata.get("gpu_mode", "none"),
                "capture_health": findings["capture_health"], "duration_seconds": (end-origin)/1e9,
                "markers": sorted(markers, key=lambda m: m["at"]), "processes": processes,
                "phases": phase_costs,
@@ -264,7 +247,8 @@ def report_trace(root: Path, work: Path | None = None,
                "runnable_threads": findings["thread_states"], "gpu_work": findings.get("gpu_work"),
                "gpu_flows": findings.get("gpu_flows"), "work_intervals": findings.get("work_intervals"),
                "hardware_samples": findings["hardware_samples"], "detail_window_seconds": detail["window_seconds"],
-               "detail_truncated": detail["truncated"], "limits": limits,
+               "detail_truncated": detail["truncated"], "detail_selection": focus_selection,
+               "slowest_camera_calls": slow_calls, "limits": limits,
                "files": {"timeline": str(timeline), "detail": str(root/"detail.json"), "raw": str(root/"system.pftrace"),
                          "workload_summary": str(work/"summary.json") if work_summary else None}}
     window_merged = _union(((r["ts"],r["dur"]) for r in gpu_detail), begin, stop)
@@ -294,16 +278,114 @@ def report_trace(root: Path, work: Path | None = None,
                        if not phases or (b1>=phases[0][1] and a2<=phases[-1][2])), reverse=True)[:8]
         summary["recorded_cuda_gaps"] = [{"start_seconds": (a-origin)/1e9, "duration_ms": d/1e6} for d,a,b in gaps]
     save(root / "diagnosis.json", summary)
-    _render(root, summary, detail)
-    return {"diagnosis": str(root/"diagnosis.json"), "timeline": str(timeline),
-            "detail": str(root/"detail.json"), "report": str(root/"report.html"),
-            "capture_complete": summary["capture_complete"],
-            "workload_complete": summary["workload_complete"], "capture_health": summary["capture_health"],
-            "top_cpu_processes": [{key:p[key] for key in ("upid","pid","label","cpu_percent_one_core","runnable_thread_ms","memory_peak_samples_bytes")} for p in processes[:8]],
-            "runnable_threads": summary["runnable_threads"][:5],
-            "detail_window_seconds": detail["window_seconds"], "detail_findings": summary["detail_findings"],
-            "phase_results": {name: {key: cost.get(key) for key in ("processed_fps","recording_fps","recorded_cuda_busy_percent","gpu_clock_steps_hz","oc3_counter")}
-                              for name,cost in phase_costs.items()}, "limits": limits}
+    if html:
+        _render(root, summary, detail)
+    brief = _brief(root, summary, work_summary, start, seconds, html)
+    save(root / "brief.json", brief)
+    return brief
+
+
+def _brief(root, summary, work_summary, start, seconds, html):
+    """Evidence first: delivered work, scoped costs, typical calls, then one zoom."""
+    def number(value):
+        return round(value, 3) if isinstance(value, (int, float)) else value
+
+    def stat(row, field, quantile="mean"):
+        return number((row.get(field) or {}).get(quantile))
+
+    phases, cpu, calls, delivery = [], [], [], []
+    owners = {p["upid"]: p for p in summary["processes"]}
+    attention = []
+    if summary["gpu_mode"] == "deep":
+        attention.append("Deep CUDA tracing is observer-heavy and uses a privileged diagnostic child on Tegra. These FPS are not capacity results.")
+    if not summary["capture_complete"]:
+        attention.append("Capture is incomplete; inspect loss/exit evidence before drawing conclusions.")
+    if summary["workload_complete"] is False:
+        attention.append("Workload is incomplete; missing work is listed below. This is not acceptance evidence.")
+    oc_values, clock_values = set(), set()
+    for name, cost in summary["phases"].items():
+        saved = work_summary.get("phases", {}).get(name, {})
+        phases.append([name, *cost["window_seconds"],
+                       {slot: number(fps) for slot, fps in cost.get("processed_fps", {}).items()},
+                       number(cost.get("recording_fps")), cost.get("recorded_cuda_busy_percent"),
+                       cost.get("gpu_clock_steps_hz"), cost.get("oc3_counter")])
+        oc = cost.get("oc3_counter") or {}
+        oc_values.update(value for value in (oc.get("first"), oc.get("last")) if value is not None)
+        clock_values.update(cost.get("gpu_clock_steps_hz") or [])
+        for row in cost["top_cpu_processes"][:5]:
+            cpu.append([name, row["upid"], row["cpu_percent_one_core"]])
+        # All phases remain in the delivery table; expensive call rows focus on loaded work.
+        progress = saved.get("recognition_progress") or {}
+        ages = saved.get("frame_age_ms") or {}
+        delivery.append([name, saved.get("capture_missing_sequences"), saved.get("scheduler_replaced_frames"),
+                         {slot: number(value.get("p95")) for slot, value in ages.items()},
+                         progress.get("eligible_without_admission"), progress.get("identity_completed_tracks"),
+                         stat(progress, "oldest_queue_age_ms", "p95")])
+        if name not in {"normal", "busy", "overload"}:
+            continue
+        stages = saved.get("stages", {})
+        for stage, row in sorted(stages.items(), key=lambda item: item[1].get("thread_cpu_ms", {}).get("mean") or 0, reverse=True):
+            if stage not in cost.get("measured_stage_costs", {}):
+                continue
+            calls.append([name, stage, row.get("interval_samples"), row.get("intervals_sampled"),
+                          stat(row, "wall_ms"), stat(row, "wall_ms", "p50"), stat(row, "wall_ms", "p95"), stat(row, "thread_cpu_ms"),
+                          (row.get("gpu_execution_ms") or {}).get("samples"),
+                          stat(row, "gpu_execution_ms"), stat(row, "gpu_completion_wait_wall_ms")])
+    window = summary["detail_window_seconds"]
+    if len(oc_values)>1:
+        attention.append("OC3 changed across measured phases; sample edges can miss the exact event. Compare clocks before attributing FPS differences to tracing.")
+    if len(clock_values)>1:
+        attention.append(f"GPU clocks varied across measured phases: {sorted(clock_values)} Hz. Compare the relevant phase, not the whole run.")
+    selected = summary["detail_findings"]
+    callers = selected["longest_cuda_host_calls"] or selected["application_calls"]
+    pid_option = f" --pid {callers[0]['pid']}" if callers and callers[0].get("pid") is not None else ""
+    quoted = "'" + str(root).replace("'", "''") + "'"
+    files = {"brief": str(root/"brief.json"), "diagnosis": str(root/"diagnosis.json"), **summary["files"]}
+    if html:
+        files["human_view"] = str(root/"report.html")
+    if not phases:
+        cpu = [["whole_capture", row["upid"], row["cpu_percent_one_core"]] for row in summary["processes"][:8]]
+    used = {row[1] for row in cpu}
+    return {
+        "purpose": "system_diagnosis", "capture_complete": summary["capture_complete"], "gpu_mode": summary["gpu_mode"],
+        "workload_complete": summary["workload_complete"], "capture_health": summary["capture_health"],
+        "attention": attention,
+        "missing_work": {"other": [reason for reason in summary["workload_missing_work"] or []
+                                   if "child frames" not in reason and "scheduler frames" not in reason],
+                         "frame_loss": "All per-camera counts are in delivery below; original reasons remain in workload_summary."},
+        "processes": {"columns": ["upid", "pid", "process", "rss_peak_sample_bytes", "pss_peak_sample_bytes"],
+                      "scope": "Memory sample peaks over whole capture; shared RSS overlaps; PSS may be absent",
+                      "rows": [[upid, owners.get(upid, {}).get("pid"), owners.get(upid, {}).get("label"),
+                                owners.get(upid, {}).get("memory_peak_samples_bytes", {}).get("mem.rss"),
+                                owners.get(upid, {}).get("memory_peak_samples_bytes", {}).get("mem.smaps.pss")]
+                               for upid in sorted(used, key=lambda value: value or 0)]},
+        "phases": {"columns": ["phase", "start_s", "end_s", "processed_fps_by_camera", "recorded_pairs_fps",
+                                "recorded_cuda_union_pct", "gpu_clocks_hz", "oc3"], "rows": phases},
+        "cpu": {"unit": "percent of one core; phase-scoped, all process threads",
+                "columns": ["phase", "upid", "cpu_pct"], "rows": cpu},
+        "runnable_threads": {"scope": "whole_capture; use zoom for the selected call", "rows": summary["runnable_threads"][:5]},
+        "calls": {"unit": "ms per call; overlapping stages must not be added; null means not measured",
+                  "columns": ["phase", "stage", "interval_samples", "sampled", "wall_mean", "wall_p50", "wall_p95", "caller_cpu_mean",
+                              "gpu_event_samples", "gpu_execution_mean", "gpu_completion_wait_mean"], "rows": calls},
+        "delivery": {"columns": ["phase", "capture_missing_by_camera", "scheduler_replaced_by_camera", "frame_age_p95_ms_by_camera",
+                                 "eligible_not_admitted_tracks", "identity_completed_tracks", "queue_age_p95_ms"], "rows": delivery},
+        "zoom": {"window_seconds": window,
+                 "selection": summary["detail_selection"],
+                 "truncated": summary["detail_truncated"],
+                 "recorded_cuda_ms": selected["recorded_cuda_ms"], "recorded_flow_count": selected["recorded_flow_count"],
+                 "longest_cuda_host_calls": selected["longest_cuda_host_calls"],
+                 "caller_states_ms": selected["caller_states_ms"],
+                 "command": f".\\dev.ps1 benchmark trace inspect {quoted} --events --start {start:.9f} --seconds {seconds}{pid_option} --limit 40"},
+        "slowest_camera_calls": summary["slowest_camera_calls"],
+        "limits": ["This is a diagnostic run, not unprofiled capacity. No corrected FPS.",
+                   "CPU scheduling and CUDA events are event-driven, not 100 ms samples. CUDA covers injected processes only.",
+                   "Text zoom preserves integer ns, original intervals and recorded links. Timing overlap does not prove a cause.",
+                   "GPU device load is 10 Hz; memory/clocks/power are 1 Hz. They cannot resolve one frame or exact memory peaks.",
+                   "Synthetic compute controls workload; identity/crossing accuracy needs real-video truth."],
+        "work_clock_boot_verified": summary["work_clock_boot_verified"],
+        "workload": summary["workload_contract"],
+        "files": files,
+    }
 
 
 def _render(root, summary, detail):

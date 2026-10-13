@@ -118,6 +118,14 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert [row["pid"] for row in filtered["cpu_processes"]] == [77]
     assert filtered["cuda_api"][0]["pid"] == 77
     assert [row["pid"] for row in filtered["gpu_work"]] == [77]
+    events = inspect(tmp_path, start=.005, seconds=.025, pid=77, limit=1, events=True)["events"]
+    assert events["rows"][0][:2] == [-15_000_000, 20_000_000]  # Crossing intervals keep original timing.
+    assert events["truncated_kinds"] == ["cpu"]  # Busy CPU cannot hide CUDA rows.
+    assert events["flows"] == [[100, 101, 5_000_000, 6_000_000]]
+    assert any(row[2] == "gpu" and row[5] == 101 for row in events["rows"])
+    assert all(owner["pid"] == 77 for owner in events["owners"].values())
+    with pytest.raises(ValueError, match="--seconds"):
+        inspect(tmp_path, events=True)
     work = tmp_path / "work"
     work.mkdir()
     (work / "result.json").write_text(json.dumps({
@@ -137,7 +145,7 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert linked["intervals"][0]["window_ms"] == 20
     assert linked["intervals"][0]["caller_states_ms"] == [{"state": "R", "interval_ms": 10.0}]
     assert inspect(tmp_path, pid=88, work=work)["work_intervals"]["intervals"] == []
-    from jetson.benchmark.trace_report import report_trace
+    from jetson.benchmark.trace_report import _brief, report_trace
     report = report_trace(tmp_path, work, start=.005, seconds=.025)
     assert report["capture_complete"] is False  # A rendered chart must not hide capture loss.
     diagnosis = json.loads((tmp_path / "diagnosis.json").read_text())
@@ -154,7 +162,19 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     detail = json.loads((tmp_path / "detail.json").read_text())
     assert detail["flows"][0]["destination_id"] == 101
     assert detail["gpu"][0]["ts"] == 1_011_000_000  # Raw precision survives export.
+    assert not (tmp_path / "report.html").exists()
+    assert report["phases"]["rows"][0][5] == 40
+    assert report["cpu"]["rows"][0][0] == "normal"
+    assert (tmp_path / "brief.json").exists()
+    report_trace(tmp_path, work, start=.005, seconds=.025, html=True)
     assert (tmp_path / "report.html").exists()
+    # An OC event at a phase edge can be absent from both within-phase deltas.
+    diagnosis["phases"]["normal"].update(oc3_counter={"first": 0, "last": 0}, gpu_clock_steps_hz=[816000000])
+    diagnosis["phases"]["busy"] = {**diagnosis["phases"]["normal"],
+                                  "oc3_counter": {"first": 1, "last": 1}, "gpu_clock_steps_hz": [612000000]}
+    warning = _brief(tmp_path, diagnosis, {}, .005, .025, False)
+    assert any("OC3 changed" in message for message in warning["attention"])
+    assert any("GPU clocks varied" in message for message in warning["attention"])
     work_metadata = json.loads((work / "result.json").read_text())
     work_metadata["clock_alignment"]["boot_id"] = "boot-B"
     (work / "result.json").write_text(json.dumps(work_metadata))
@@ -173,6 +193,9 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert cpu_only["cpu_processes"] == result["cpu_processes"]
     assert "gpu_work" not in cpu_only
     assert "Missing CUDA details are not zero work" in cpu_only["gpu_limits"]
+    cpu_events = inspect(tmp_path, start=.005, seconds=.025, events=True)["events"]
+    assert not cpu_events["flows"] and not any(row[2] == "gpu" for row in cpu_events["rows"])
+    assert "Missing GPU data is unknown" in cpu_events["limits"]
 
     raw = query(tmp_path / "system.sqlite", "select pid,name from process order by pid", limit=1)
     assert raw["columns"] == ["pid", "name"]

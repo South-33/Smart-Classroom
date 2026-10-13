@@ -155,6 +155,7 @@ def main() -> int:
     inspect.add_argument("--pid", type=int)
     inspect.add_argument("--work", type=Path, help="Compute run with saved call IDs and clock anchors; join caller states")
     inspect.add_argument("--limit", type=int, default=12, help="Maximum rows per ranked table")
+    inspect.add_argument("--events", action="store_true", help="Ordered text events with original timing and recorded links; --seconds is required")
     query = trace_actions.add_parser(
         "query",
         help="Read native SQLite or .pftrace with one read-only SQL query; bound output",
@@ -165,18 +166,19 @@ def main() -> int:
     trace_report = trace_actions.add_parser("report", help="Write a whole-device timeline and an exact detail window from saved evidence")
     trace_report.add_argument("run", type=Path)
     trace_report.add_argument("--work", type=Path, help="Related compute run; default: run/workload when present")
-    trace_report.add_argument("--start", type=float, help="Detail window start in seconds from trace origin; default chooses a long camera call")
+    trace_report.add_argument("--start", type=float, help="Detail window start in seconds from trace origin; default chooses a p95 camera call")
     trace_report.add_argument("--seconds", type=float, default=0.1, help="Exact detail window duration; default 100 ms")
+    trace_report.add_argument("--html", action="store_true", help="Also render the human graph; default output is a compact text diagnosis")
     args = parser.parse_args()
     if args.action == "trace":
         from .system_trace import capture, inspect as inspect_trace, query as query_trace
         if args.trace_action == "inspect":
-            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit, args.work), indent=2))
+            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit, args.work, events=args.events), indent=None if args.events else 2))
         elif args.trace_action == "query":
             print(json.dumps(query_trace(args.database, args.sql, args.limit), indent=2))
         elif args.trace_action == "report":
             from .trace_report import report_trace
-            print(json.dumps(report_trace(args.run, args.work, args.start, args.seconds), indent=2))
+            print(json.dumps(report_trace(args.run, args.work, args.start, args.seconds, html=args.html), separators=(",", ":")))
         else:
             root = args.output or Path(__file__).parent / "output" / datetime.now(timezone.utc).strftime("system-%Y%m%dT%H%M%S.%fZ")
             command = args.command[1:] if args.command[:1] == ["--"] else args.command

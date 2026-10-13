@@ -219,6 +219,7 @@ services. A launched command can manage its own services.
 .\dev.ps1 benchmark trace inspect jetson/benchmark/output/system-check --start 3 --seconds 0.1 --pid 1234 --limit 8
 .\dev.ps1 benchmark trace query jetson/benchmark/output/system-check/system.sqlite "select pid,name from process" --limit 8
 .\dev.ps1 benchmark trace report jetson/benchmark/output/system-check
+.\dev.ps1 benchmark trace inspect jetson/benchmark/output/system-check --events --start 3 --seconds 0.033 --pid 1234 --limit 40
 ```
 
 The Jetson needs the official [Perfetto tools](https://perfetto.dev/docs/getting-started/linux-cookbook).
@@ -242,16 +243,52 @@ Twenty seconds of workload warmup and the standard thirty-second phases remain
 the capacity default. Shorter phases are diagnostic screens and may not finish
 enrollment or recorder transitions.
 
-After collection, `trace report` runs on the laptop. Its compact JSON points to
-`diagnosis.json` (process/phase costs and exact-window caller states),
-`timeline.jsonl` (sparse 100 ms process CPU/runnable time and original memory/load
-samples), `detail.json` (original scheduling/CUDA/flow/call events), and a
-human view in `report.html`. By default, detail covers 100 ms around a slow
-overload camera call. Use `--start <seconds> --seconds 0.1` for another window;
-raw Perfetto supports unrestricted zoom and SQL. Report generation adds no
-Jetson measurement work. PID epochs, missing evidence, clipped final bins and
-capture loss remain explicit. CUDA busy time is a union of recorded intervals,
+After collection, start with `trace report` on the laptop. The same compact JSON
+is saved in `brief.json`. Columns appear once per table. It shows phase costs,
+delivered FPS, missing frames, queue age, clocks, OC3 and typical call costs.
+Process IDs link cost rows to names and sampled memory. CPU cost is per phase;
+memory sample peaks cover the whole capture. Each call's mean, median and p95
+remain separate from the largest outliers. Repeated frame-loss sentences are
+replaced by complete per-camera counts; original reasons stay in the workload
+summary. Missing work, capture loss and unmeasured values remain visible.
+
+Use the printed zoom command for ordered text events. `inspect --events` requires
+`--seconds` and accepts `--pid` and `--limit`. It keeps original integer
+nanosecond starts/durations, owners, streams, slice IDs, recorded CUDA links and
+saved application calls. CPU, states, CUDA APIs, GPU work and links each have
+their own row limit and truncation notice. It omits dormant sleepers from this
+view; all runnable threads and threads doing CPU/CUDA API work in the window
+remain eligible. Linked application calls also show their caller states. Narrow
+the time/PID or increase the limit when a table is truncated. Negative starts
+mean an interval began before the window. Timestamp precision is not a claim of
+nanosecond measurement accuracy.
+
+The default zoom covers 100 ms around a p95 overload camera call; the largest
+outliers are listed separately. `--start <seconds> --seconds 0.033` selects a
+different window. `diagnosis.json` retains full rankings and phase details;
+`timeline.jsonl` retains sparse 100 ms totals and original sampled counters;
+`detail.json` retains original events for the chosen window. Use native
+Perfetto/SQL for deeper reads. Add `report --html` for the human graph. Text,
+joins and graphs run offline and add no Jetson collection work. Shared readers
+serve text and human views. Recorded CUDA busy time is a union of intervals,
 not a sum of concurrent streams or proof of full-device idle time.
+
+Choose evidence by the question, not one universal polling rate:
+
+| Question | Evidence | Timing |
+| --- | --- | --- |
+| What used or waited for CPU? | Whole-device scheduling/wakeups, process/thread epochs | Every recorded event; drain period is not sampling |
+| Which GPU operation ran or blocked its caller? | Deep CUDA APIs, kernels/copies, recorded links | Every recorded event; expensive diagnostic mode |
+| Is model execution or completion wait costly? | Compute `run --gpu-timing` | Sampled detector/pose CUDA event timing; not all GPU work |
+| Did device conditions change? | GPU load, clocks, power, thermal, OC3 | Load at 10 Hz; other counters at 1 Hz |
+| What holds memory? | Process RSS; optional `--detail memory` PSS | 1 Hz samples, not exact allocation peaks |
+| Which syscall or stack can explain a wait? | `--detail io` or targeted `--detail stacks --pid` | Recorded syscall events or sampled stacks; preserve limits |
+
+Keep the raw capture. Faster polling cannot replace event evidence, prove a wait
+cause or give exact physical memory ownership. The installed Perfetto version
+already uses [compact scheduling encoding](https://perfetto.dev/docs/reference/trace-config-proto#ftraceconfig.compactschedconfig)
+by default; a duplicate encoder or custom kernel collector adds no established
+benefit. Prefer native sources and offline analysis before adding collector code.
 
 Use `--detail` only for the evidence needed:
 

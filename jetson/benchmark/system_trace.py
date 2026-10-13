@@ -636,12 +636,121 @@ def _gpu_memory_lifetimes(
     return [], 0
 
 
+def _event_window(db, begin, end, gpu, pid=None, limit=30000, *, active_only=False):
+    """One bounded reader for text and human views; intervals keep original bounds."""
+    def rows(sql, params=None):
+        return [dict(row) for row in db.execute(sql, params if params is not None else (end, begin, pid, pid, limit+1))]
+
+    state_prefix, state_filter, state_params = "", "", []
+    if active_only:
+        # Omit dormant sleepers from the text view, not from the raw capture.
+        # A caller sleeping throughout a CUDA API remains relevant.
+        state_prefix = """with active(utid) as (
+            select utid from sched where dur>=0 and ts<? and ts+dur>?"""
+        state_params = [end, begin]
+        if gpu:
+            state_prefix += """ union select owner.int_value from slice api_slice
+                join track tr on tr.id=api_slice.track_id
+                join args api on api.arg_set_id=api_slice.arg_set_id and api.key='gpu_api'
+                join args owner on owner.arg_set_id=tr.dimension_arg_set_id and owner.key='utid'
+                where coalesce(api.string_value,api.display_value)='GPU_API_CUDA'
+                and api_slice.dur>=0 and api_slice.ts<? and api_slice.ts+api_slice.dur>?"""
+            state_params += [end, begin]
+        state_prefix += ") "
+        state_filter = " and (s.state in ('R','R+') or s.utid in (select utid from active)) "
+
+    result = {
+        "cpu": rows("""select s.ts,s.dur,s.cpu,t.utid,t.tid,t.name,p.pid,p.upid
+            from sched s join thread t using(utid) left join process p using(upid)
+            where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+            and (? is null or p.pid=?) order by s.ts limit ?"""),
+        "states": rows(state_prefix + """select s.ts,s.dur,s.state,t.utid,t.tid,t.name,p.pid,p.upid,
+            w.tid as waker_tid,w.name as waker_name,w.utid as waker_utid
+            from thread_state s join thread t using(utid) left join process p using(upid)
+            left join thread w on w.utid=s.waker_utid
+            where t.is_idle=0 and s.state!='Running' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+            and (? is null or p.pid=?)""" + state_filter + " order by s.ts limit ?",
+            (*state_params, end, begin, pid, pid, limit+1)),
+        "gpu": [], "cuda_api": [], "flows": [],
+    }
+    if gpu:
+        result["gpu"] = rows("""select s.id,s.ts,s.dur,s.name,t.name as track,
+            stream.int_value as stream,context.int_value as context,owner.int_value as upid,p.pid
+            from slice s join track t on t.id=s.track_id
+            left join args stream on stream.arg_set_id=s.arg_set_id and stream.key='stream'
+            left join args context on context.arg_set_id=s.arg_set_id and context.key='context_id'
+            left join args owner on owner.arg_set_id=s.arg_set_id and owner.key='upid'
+            left join process p on p.upid=owner.int_value
+            where t.type='gpu_render_stage' and s.dur>=0 and s.ts<? and s.ts+s.dur>?
+            and (? is null or p.pid=?) order by s.ts limit ?""")
+        result["cuda_api"] = rows("""select s.id,s.ts,s.dur,s.name,th.tid,th.utid,p.pid,p.upid
+            from slice s join track t on t.id=s.track_id
+            join args api on api.arg_set_id=s.arg_set_id and api.key='gpu_api'
+            left join args owner on owner.arg_set_id=t.dimension_arg_set_id and owner.key='utid'
+            left join thread th on th.utid=owner.int_value left join process p on p.upid=th.upid
+            where coalesce(api.string_value,api.display_value)='GPU_API_CUDA' and s.dur>=0
+            and s.ts<? and s.ts+s.dur>? and (? is null or p.pid=?) order by s.ts limit ?""")
+        result["flows"] = rows("""select src.id as source_id,src.ts as source_ts,
+            src.name as source,dst.id as destination_id,dst.ts as destination_ts,dst.name as destination
+            from flow f join slice src on src.id=f.slice_out join slice dst on dst.id=f.slice_in
+            join track t on t.id=dst.track_id
+            left join args owner on owner.arg_set_id=dst.arg_set_id and owner.key='upid'
+            left join process p on p.upid=owner.int_value
+            where t.type='gpu_render_stage' and dst.ts<? and dst.ts+max(dst.dur,0)>?
+            and (? is null or p.pid=?) order by dst.ts limit ?""")
+    truncated = [kind for kind, items in result.items() if len(items)>limit]
+    return {**{kind: items[:limit] for kind, items in result.items()}, "truncated_kinds": truncated}
+
+
+def _text_events(db, begin, end, gpu, pid, limit):
+    window = _event_window(db, begin, end, gpu, pid, limit, active_only=True)
+    owners, names, events = {}, {}, []
+
+    def owner(row):
+        if "context" in row:
+            key = f"gpu:{row['upid']}:{row['context']}:{row['stream']}"
+            owners[key] = {k: row.get(k) for k in ("upid", "pid", "context", "stream", "track")}
+        else:
+            key = f"thread:{row['utid']}"
+            owners[key] = {k: row.get(k) for k in ("upid", "pid", "utid", "tid", "name")}
+        return key
+
+    def name(value):
+        if value not in names:
+            names[value] = len(names)
+        return names[value]
+
+    # Names once, original durations, integer ns: less noise without rounding events away.
+    for kind in ("cpu", "states", "cuda_api", "gpu"):
+        for row in window[kind]:
+            detail = row["cpu"] if kind == "cpu" else row["state"] if kind == "states" else name(row["name"])
+            events.append([row["ts"]-begin, row["dur"], kind, owner(row), detail,
+                           row.get("id"), row.get("waker_utid")])
+    events.sort(key=lambda row: row[0])
+    used_processes = {item["upid"] for item in owners.values()}
+    return {
+        "origin_perfetto_ns": begin, "units": "integer nanoseconds; starts relative to selected window",
+        "owners": owners, "names": {index: value for value, index in names.items()},
+        "processes": {row["upid"]: {k: row[k] for k in ("pid", "name", "cmdline")}
+                      for row in db.execute("select upid,pid,name,cmdline from process")
+                      if row["upid"] in used_processes},
+        "columns": ["start_ns", "duration_ns", "kind", "owner", "cpu/state/name_id", "slice_id", "waker_utid"],
+        "rows": events,
+        "flow_columns": ["api_slice_id", "gpu_slice_id", "api_start_ns", "gpu_start_ns"],
+        "flows": [[r["source_id"], r["destination_id"], r["source_ts"]-begin, r["destination_ts"]-begin] for r in window["flows"]],
+        "row_limit_per_kind": limit, "truncated_kinds": window["truncated_kinds"],
+        "limits": "Closed intervals only. Starts can be negative for crossing intervals. Durations are original, not clipped. Dormant sleepers omitted: states cover runnable threads and threads with CPU/CUDA API work in this window; linked application calls retain their caller states. Missing GPU data is unknown. Recorded flows are links; overlap is not. Each kind has its own row budget; zoom or query if truncated.",
+    }
+
+
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
-            pid: int | None = None, limit: int = 12, work: Path | None = None) -> dict:
+            pid: int | None = None, limit: int = 12, work: Path | None = None, *, events: bool = False) -> dict:
     if not math.isfinite(start) or start < 0 or (seconds is not None and (not math.isfinite(seconds) or seconds <= 0)):
         raise ValueError("Window start must be nonnegative; seconds must be positive and finite")
     if limit < 1:
         raise ValueError("Limit must be positive")
+    if events and seconds is None:
+        raise ValueError("Text events need --seconds to bound the selected window")
     root = root.resolve()
     metadata = json.loads((root / "result.json").read_text())
     if "trace_bounds_ns" not in metadata:
@@ -652,12 +761,24 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
         raise ValueError("Window is outside the captured trace")
     result = {"purpose": "system_trace", "window_seconds": [(begin-origin)/1e9, (end-origin)/1e9],
               "complete": metadata.get("complete"),
+              "gpu_mode": metadata.get("gpu_mode", "none"),
               "closed": metadata.get("closed", metadata.get("complete")),
               "capture_health": {key: metadata.get(key) for key in ("application_exit", "perfetto_health", "cupti_health", "detail_health")},
               "detail": metadata.get("detail", {}),
               "limits": "Diagnostic run, not unprofiled capacity. Closed intervals only; incomplete boundary tails excluded. Memory samples are not ownership or exact peaks. Sleep states/wakers are evidence, not a lock or driver cause.",
               "raw_files": [str(root / name) for name in ("system.pftrace", "system.sqlite", "hardware.jsonl", "kernel.jsonl", "application.log") if (root/name).exists()]}
     with _read(root / "system.sqlite") as db:
+        if events:
+            result["gpu_limits"] = (
+                "Injected CUDA processes only; deep capture is observer-heavy and privileged on Tegra. No corrected FPS."
+                if metadata.get("gpu_mode") == "deep" else "CUDA not collected; empty GPU events are unknown, not zero work."
+            )
+            result["events"] = _text_events(db, begin, end, metadata.get("gpu_mode") == "deep", pid, limit)
+            work = work or (root / "workload" if (root / "workload/result.json").exists() else None)
+            if work:
+                clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='MONOTONIC' order by ts limit 1").fetchone()
+                result["work_intervals"] = _work_intervals(db, work, clock, origin, begin, end, pid, limit, metadata.get("boot_id"))
+            return result
         def rows(sql, args=()):
             return [dict(row) for row in db.execute(sql, args)]
         params = (end, begin, end, begin, pid, pid)

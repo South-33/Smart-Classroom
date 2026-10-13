@@ -6,7 +6,7 @@
     "Restore numeric tracefs buffer sizes, not their read-only expansion annotation.",
     "Use the installed v58.2 TraceBufferV2 for deep CUDA file streaming; V1 lost packets in the same workload.",
     "Capture returns compact closure/health data. Process ranking, exact-window joins and rendering run on the laptop.",
-    "JSON diagnosis is the agent entry point. Sparse time rows and exact detail support zoom; raw Perfetto remains authoritative.",
+    "brief.json is the text entry point; diagnosis.json retains full rankings. Sparse time rows and exact detail support zoom; raw Perfetto remains authoritative.",
     "Release hash-verified collector duplicates and known synthetic workload output after collection. Retain arbitrary launched-program files."
   ],
   "timing": {
@@ -310,10 +310,30 @@
     "Recorded CUDA covers injected applications, not every already-running GPU or graphics process.",
     "CPU/CUDA events retain nanosecond timestamps. Memory/load gauges are lower-rate samples, not sub-frame observations.",
     "CUDA unions avoid double-counting concurrent streams. Empty recorded time does not prove device idle or its cause.",
-    "Default detail deliberately selects a slow overload camera batch; this is an outlier diagnostic, not a typical YOLO cost.",
+    "Default detail selects a nearest-rank p95 overload camera batch. The largest outliers remain separate; profiling stalls are not typical production costs.",
     "Default capture still lacks exact shared physical memory ownership and some lock/driver/I/O causes; use targeted native I/O/stacks when needed."
   ],
-  "reproduce": "dev.ps1 benchmark trace report jetson/benchmark/output/system-workload-gpu-v2-repeat-20261013",
+  "agent_text_review": {
+    "source_capture": "system-workload-gpu-v2-repeat-20261013",
+    "cpu_capture": "system-workload-cpu-final-20261013",
+    "decisions": [
+      "Report phase CPU, typical stage calls, delivered work, losses, queue age, clocks and OC3 with columns once per table.",
+      "Preserve sampled GPU timing counts and nulls; an uncollected signal is unknown, not zero.",
+      "Bound exact text events separately by kind; retain original integer nanoseconds, process epochs, slice IDs and CUDA links.",
+      "Omit dormant sleepers from text only. Keep runnable threads and CPU/CUDA API-active threads; linked application calls retain their caller states.",
+      "Keep the human HTML view explicit with --html; text and human detail share one SQL reader.",
+      "Warn when OC3 changes between phase samples as well as within them; the CPU-final capture changed clocks and cannot establish observer cost in loaded phases.",
+      "No collection code changed. All added summaries/joins run on the laptop, so this pass adds no Jetson observer work.",
+      "Perfetto v58.2 already enables compact scheduler encoding by default; no duplicate collector or encoder was added."
+    ],
+    "checked": [
+      "33 ms selected window on the saved deep capture: GPU/API integer timestamps and durations match original SQLite slices.",
+      "Recorded API-to-GPU links survive the text view; row caps remain explicit by event kind.",
+      "CPU-only output leaves CUDA values unknown and flags observed 816/612 MHz phase changes.",
+      "Existing benchmark suite: 72 passed; added boundary assertions to the existing evidence test, no new test files."
+    ]
+  },
+  "reproduce": "dev.ps1 benchmark trace report jetson/benchmark/output/system-workload-gpu-v2-repeat-20261013 --html",
   "zoom": "dev.ps1 benchmark trace report <run> --start <seconds> --seconds 0.1",
   "validation": {
     "benchmark_tests": "72 passed",
@@ -323,6 +343,7 @@
   "upstream_references": [
     "https://github.com/google/perfetto/issues/5142",
     "https://perfetto.dev/docs/concepts/buffers",
+    "https://perfetto.dev/docs/reference/trace-config-proto#ftraceconfig.compactschedconfig",
     "https://www.kernel.org/doc/html/latest/trace/ftrace.html"
   ]
 }
