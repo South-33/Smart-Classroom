@@ -1,0 +1,44 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Attribute the remaining production-engine status publication CPU after JSON encoding and runtime sampler cleanup, without changing status freshness or schema.",
+  "capture": {
+    "run": "jetson/benchmark/output/status-python-profile-20261014",
+    "duration_seconds": 20,
+    "target_pid": 345949,
+    "py_spy_rate_hz": 49,
+    "python_stack_samples": 4483,
+    "python_read_errors": 0,
+    "perfetto_errors": [],
+    "collector_cpu_percent_one_core": 11.95,
+    "note": "Diagnostic only; sampled stacks are not exact call durations and collector CPU is not a throughput correction."
+  },
+  "engine_context": {
+    "engine_cpu_percent_one_core_during_capture": 50.31,
+    "status_publish_stack_observations": 20,
+    "status_write_status_stack_observations": 5,
+    "status_resource_stack_observations": 1
+  },
+  "status_stack_attribution": {
+    "rolling_metric_30s_value_materialization": 10,
+    "json_iterencode_leaf": 2,
+    "pathlib_write_text_leaf": 2,
+    "other_single_observation_leaves": [
+      "RollingMetric._prune",
+      "dataclasses._asdict_inner",
+      "_percentile_from_sorted",
+      "pathlib.Path.stat"
+    ],
+    "interpretation": "The periodic percentile refresh is the most visible Python work inside sampled status publications. JSON writing and hardware-resource sampling are secondary in this capture. Status publication is intermittent and did not appear among the report's dominant whole-engine project callers."
+  },
+  "followup_screens": {
+    "json_circular_check": "Separately rejected in status-json-circular-check-rejected-20261014.json; exact but only about 0.040 ms CPU saved per 34.8 KB serialization.",
+    "percentile_partition_local": {
+      "method": "Exact nearest-rank p50/p95 using finite-value NumPy partition versus current sorted(list) implementation.",
+      "sample_counts": [30, 60, 120, 300, 900, 1800],
+      "result": "Candidate was slower at every representative size through 900 samples and only approximately broke even at 1800; production 30 Hz metrics retain at most about 900 samples in the 30 s window.",
+      "decision": "Do not add NumPy partition or a more complex percentile data structure."
+    }
+  },
+  "decision": "KEEP the current status metric design. Existing 2 s percentile refresh/caching is appropriately bounded. No further status/percentile code change is justified by this evidence; pursue larger sustained runtime costs instead.",
+  "production_runtime_changed": false
+}
