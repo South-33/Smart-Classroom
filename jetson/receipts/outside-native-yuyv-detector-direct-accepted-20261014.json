@@ -17,74 +17,99 @@
     "tests": "289 passed, 2 skipped across camera, edge-runtime, backend, inference-batch and benchmark coverage before documentation; focused benchmark suite later 59 passed."
   },
   "jetson_microbenchmark_ms": {
-    "opencv_reference": {"median": 4.3932, "p95": 5.9081, "mean": 4.6473},
-    "native_direct": {"median": 0.9475, "p95": 0.9791, "mean": 0.9533}
+    "opencv_reference": {
+      "median": 4.3932,
+      "p95": 5.9081,
+      "mean": 4.6473
+    },
+    "native_direct": {
+      "median": 0.9475,
+      "p95": 0.9791,
+      "mean": 0.9533
+    }
   },
   "matched_full_runs": {
-    "control": "native-yuyv-direct-control-full-20261014",
-    "candidate": "native-yuyv-direct-full2-20261014",
+    "control": "native-yuyv-fixed-control-20261014",
+    "candidate": "native-yuyv-fixed-candidate-full-20261014",
     "warmup_seconds": 20,
     "phase_seconds": 30,
     "common": {
       "workload_complete": true,
+      "scheduled_enrollment_requests": 21,
+      "scheduled_enrollment_images": 176,
       "enrollment_completed": 176,
       "recording_drops": 0,
       "recording_complete_sessions": 8,
-      "recording_unsealed_sessions": 0,
-      "gpu_clock_hz": 816000000,
-      "software_oc3_fallback": false
+      "recording_unsealed_sessions": 0
+    },
+    "clock_note": {
+      "control": "816 MHz and OC3 6 throughout all measured phases.",
+      "candidate": "A new OC3 event occurred during enrollment_only and the existing safety policy briefly selected 612 MHz. OC3 then remained 6 and busy/overload/recovery were measured at 816 MHz. Busy/overload therefore retain matched GPU clocks; enrollment clock timing is not used for a speed claim."
     },
     "normal": {
-      "processed_fps_control": 29.916,
-      "processed_fps_candidate": 29.872,
-      "camera_b_prepare_mean_ms_control": 4.713,
-      "camera_b_prepare_mean_ms_candidate": 1.313
+      "processed_fps_control": 30.02,
+      "processed_fps_candidate": 29.936,
+      "camera_b_prepare_mean_ms_control": 4.861,
+      "camera_b_prepare_mean_ms_candidate": 1.496
     },
     "busy": {
-      "processed_fps_control": 29.201,
-      "processed_fps_candidate": 29.245,
-      "camera_b_prepare_mean_ms_control": 5.767,
-      "camera_b_prepare_mean_ms_candidate": 1.580,
-      "recording_fps_control": 14.7667,
+      "processed_fps_control": 29.379,
+      "processed_fps_candidate": 29.345,
+      "processed_fps_change_percent": -0.12,
+      "camera_b_prepare_mean_ms_control": 6.065,
+      "camera_b_prepare_mean_ms_candidate": 1.635,
+      "recording_fps_control": 14.7333,
       "recording_fps_candidate": 14.7333,
-      "visible_capture_and_replacement_losses_control": 42,
-      "visible_capture_and_replacement_losses_candidate": 40
-    },
-    "overload": {
-      "processed_fps_control": 22.951,
-      "processed_fps_candidate": 23.394,
-      "processed_fps_change_percent": 1.93,
-      "camera_b_prepare_mean_ms_control": 5.795,
-      "camera_b_prepare_mean_ms_candidate": 1.623,
-      "recording_fps_control": 14.8667,
-      "recording_fps_candidate": 14.7,
-      "visible_capture_and_replacement_losses_control": 401,
-      "visible_capture_and_replacement_losses_candidate": 377,
-      "camera_b_frame_age_mean_ms_control": 29.197,
-      "camera_b_frame_age_mean_ms_candidate": 23.789,
-      "camera_b_frame_age_p95_ms_control": 57.289,
-      "camera_b_frame_age_p95_ms_candidate": 46.448,
+      "visible_capture_and_replacement_losses_control": 32,
+      "visible_capture_and_replacement_losses_candidate": 33,
+      "camera_b_frame_age_mean_ms_control": 15.076,
+      "camera_b_frame_age_mean_ms_candidate": 12.599,
       "recognition_queue_evictions_control": 0,
       "recognition_queue_evictions_candidate": 0,
-      "identity_completed_tracks_control": 55,
-      "identity_completed_tracks_candidate": 64
+      "identity_completed_tracks_control": 38,
+      "identity_completed_tracks_candidate": 38
+    },
+    "overload": {
+      "processed_fps_control": 23.13,
+      "processed_fps_candidate": 23.272,
+      "processed_fps_change_percent": 0.62,
+      "camera_b_prepare_mean_ms_control": 5.658,
+      "camera_b_prepare_mean_ms_candidate": 1.634,
+      "recording_fps_control": 14.7333,
+      "recording_fps_candidate": 14.8,
+      "visible_capture_and_replacement_losses_control": 399,
+      "visible_capture_and_replacement_losses_candidate": 386,
+      "camera_b_frame_age_mean_ms_control": 32.044,
+      "camera_b_frame_age_mean_ms_candidate": 25.015,
+      "camera_b_frame_age_p95_ms_control": 59.435,
+      "camera_b_frame_age_p95_ms_candidate": 54.833,
+      "recognition_queue_evictions_control": 0,
+      "recognition_queue_evictions_candidate": 0,
+      "identity_completed_tracks_control": 51,
+      "identity_completed_tracks_candidate": 45,
+      "recognition_queue_age_mean_ms_control": 5546.0,
+      "recognition_queue_age_mean_ms_candidate": 5418.2,
+      "recognition_queue_age_p95_ms_control": 8437.2,
+      "recognition_queue_age_p95_ms_candidate": 8481.1
     },
     "recovery": {
-      "processed_fps_control": 29.790,
-      "processed_fps_candidate": 29.804,
-      "camera_b_prepare_mean_ms_control": 4.439,
-      "camera_b_prepare_mean_ms_candidate": 1.314
+      "processed_fps_control": 29.81,
+      "processed_fps_candidate": 29.932,
+      "camera_b_prepare_mean_ms_control": 4.961,
+      "camera_b_prepare_mean_ms_candidate": 1.256,
+      "camera_b_frame_age_mean_ms_control": 23.094,
+      "camera_b_frame_age_mean_ms_candidate": 12.947
     },
-    "recording_total_pairs_control": 1386,
+    "recording_total_pairs_control": 1380,
     "recording_total_pairs_candidate": 1381
   },
-  "recording_interpretation": "The candidate wrote five fewer pairs over the whole matched run and did not improve recorder cadence. Both runs had zero queue drops, eight sealed sessions and similar prepare/publish timing. The candidate is accepted for exact camera-preparation work removal and overload/freshness improvement, not for a recording gain.",
-  "recognition_interpretation": "Queue-age samples varied between runs, but neither run evicted recognition work. Under overload the candidate admitted more eligible tracks and completed 64 identity tracks versus 55 in control. No queue/freshness shortcut is part of the change.",
+  "recording_interpretation": "The deterministic candidate wrote one more pair over the whole run. Both runs had zero queue drops, eight sealed sessions and effectively the same event-recording cadence. No recorder benefit is claimed.",
+  "recognition_interpretation": "Neither deterministic run evicted recognition work. Busy completed identity work was identical (38 tracks). Overload track populations varied (51 completed in control, 45 in candidate) while candidate queue-age mean was slightly lower and p95 essentially unchanged. No recognition-throughput gain is claimed; the source/model/threshold semantics are byte-exact and unchanged.",
   "excluded_repeat": {
     "run": "native-yuyv-direct-full3-20261014",
     "reason": "A new OC3 hardware-protection event caused runtime clock fallback, and the fixed-duration run started/completed only 168 enrollment images instead of the matched 176. It still completed with zero recording drops and retained about 1.64-1.67 ms Camera B preparation, so it is robustness evidence only, not causal performance evidence."
   },
-  "harness_followup": "The native trial exposed that the synthetic moving-frame view was non-contiguous. The benchmark now uses a vertical zero-copy, C-contiguous moving window and traces input_prepare_yuyv separately. A later harness checkpoint also exposes enrollment request/image throughput so reduced fixed-phase work cannot hide behind a coarse completeness flag.",
-  "decision": "ACCEPT. The helper specializes the already-qualified Camera B path, converts one third as many pixels with OpenCV-exact arithmetic, and produces a clean matched about 1.9% overload throughput gain plus lower Camera B frame age without changing perception, cadence, thresholds or loss accounting.",
+  "harness_followup": "The native trial exposed that the synthetic moving-frame view was non-contiguous. The benchmark now uses a vertical zero-copy, C-contiguous moving window and traces input_prepare_yuyv separately. Enrollment demand is now deterministic (21 scheduled requests / 176 images) and the report fails completeness when issued/completed work differs from that contract.",
+  "decision": "ACCEPT. On the deterministic matched workload the helper cuts Camera B YUYV preparation by about 4 ms per frame, keeps busy throughput flat, improves overload throughput about 0.62%, lowers Camera B overload frame age, and slightly reduces total visible overload losses. The detector canvas is byte-exact and perception/cadence/threshold semantics are unchanged. This is primarily an exact work-removal and freshness win, not a large whole-appliance FPS claim.",
   "post_test_health": "PASS: five services active with zero restarts, both cameras 30 FPS, recorder background 2 FPS. Inside vision remained unavailable only because the current room exposure endpoint was dark."
 }

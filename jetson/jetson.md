@@ -749,26 +749,29 @@ Do not add a new live model owner to solve an enrollment problem.
 ### Compute benchmark
 
 The current accepted full measurement is
-`benchmark/output/native-yuyv-direct-full2-20261014`: 20 seconds of warmup and
-seven 30-second phases with the minimal display session and current service
-policy. Normal / busy / overload reached about 29.87 / 29.25 / 23.39 processed
-FPS per camera. All 176 requested enrollment images completed; 1,381 recording
-pairs were written with zero recorder drops and all eight sessions sealed.
-Busy / overload event recording reached about 14.73 / 14.70 FPS against the
-15 FPS target. The immediately matched fixed-harness control
-`native-yuyv-direct-control-full-20261014` reached 29.92 / 29.20 / 22.95 FPS
-and wrote 1,386 pairs. Both observed the full 816 MHz GPU profile with no
-software OC3 fallback.
+`benchmark/output/native-yuyv-fixed-candidate-full-20261014`: 20 seconds of
+warmup and seven 30-second phases with the minimal display session, current
+service policy and deterministic enrollment demand (21 requests / 176 images).
+Normal / busy / overload reached about 29.94 / 29.35 / 23.27 processed FPS per
+camera. All 176 scheduled enrollment images completed; 1,381 recording pairs
+were written with zero recorder drops and all eight sessions sealed. Busy /
+overload event recording reached about 14.73 / 14.80 FPS against the 15 FPS
+target. The matched deterministic control
+`native-yuyv-fixed-control-20261014` reached 30.02 / 29.38 / 23.13 FPS and
+wrote 1,380 pairs with the same enrollment and recording completeness.
 
 The difference is narrow and exact: Camera B's qualified raw-YUYV detector
 preparation converts only the pixels that survive the 3:1 mapping. Busy /
-overload preparation fell from about 5.77 / 5.80 to 1.58 / 1.62 ms. Overload
-processing improved about 1.93%, visible capture-miss plus scheduler-replacement
-counts fell 401 -> 377, and Camera B frame-age mean/p95 fell about
-29.2/57.3 -> 23.8/46.4 ms. The detector canvas remains byte-exact and all
-unsupported/non-contiguous cases retain the OpenCV fallback. The five-pair
-recording difference is not presented as an improvement; zero drops and sealed
-sessions are the acceptance requirement here. A later `full3` run retained
+overload preparation fell from about 6.07 / 5.66 to 1.64 / 1.63 ms. Busy
+processing was flat (-0.12%); overload improved about 0.62%. Overload visible
+capture-miss plus scheduler-replacement counts fell 399 -> 386, and Camera B
+frame-age mean/p95 fell about 32.0/59.4 -> 25.0/54.8 ms. The detector canvas
+remains byte-exact and all unsupported/non-contiguous cases retain the OpenCV
+fallback. The one-pair recording difference is not presented as an improvement;
+zero drops and sealed sessions are the acceptance requirement here. The
+candidate observed one OC3 event during enrollment-only and the existing safety
+policy briefly selected 612 MHz, but busy/overload were measured at the same
+816 MHz as the control with a stable OC3 count. An earlier `full3` run retained
 the roughly 1.6 ms preparation cost and completed safely, but a new OC3 event
 triggered the runtime fallback and only 168 enrollment images were
 started/completed, so its FPS is excluded from causal performance evidence.

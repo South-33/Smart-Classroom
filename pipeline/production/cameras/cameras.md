@@ -169,14 +169,15 @@ Random 1080p qualification was byte-exact; unsupported/non-contiguous buffers
 and build/load failure keep the existing OpenCV fallback.
 
 On Jetson the isolated operation moved from 4.39 to 0.95 ms median. In the
-fixed-harness full A/B, Camera B preparation moved from 5.77 to 1.58 ms in
-busy and 5.80 to 1.62 ms in overload. Busy throughput stayed effectively flat
-(29.20 -> 29.25 FPS); overload moved 22.95 -> 23.39 FPS (+1.93%). Visible
-overload capture-miss plus scheduler-replacement counts fell 401 -> 377 and
-Camera B frame-age mean/p95 fell about 29.2/57.3 -> 23.8/46.4 ms. Both runs
-completed 176 enrollment images, had zero recorder drops and sealed all eight
-recording sessions. Recording cadence itself did not improve (1,386 -> 1,381
-total pairs), so no recorder gain is claimed. See
+deterministic full A/B, Camera B preparation moved from 6.07 to 1.64 ms in
+busy and 5.66 to 1.63 ms in overload. Busy throughput stayed effectively flat
+(29.38 -> 29.35 FPS); overload moved 23.13 -> 23.27 FPS (+0.62%). Visible
+overload capture-miss plus scheduler-replacement counts fell 399 -> 386 and
+Camera B frame-age mean/p95 fell about 32.0/59.4 -> 25.0/54.8 ms. Both runs
+completed the exact 21-request / 176-image enrollment workload, had zero
+recorder drops and sealed all eight recording sessions. Recording cadence
+itself remained effectively unchanged (1,380 -> 1,381 total pairs), so no
+recorder gain is claimed. See
 [the direct-YUYV detector receipt](../../../jetson/receipts/outside-native-yuyv-detector-direct-accepted-20261014.json).
 
 An isolated trial changed only supported GStreamer decoder/converter thread
