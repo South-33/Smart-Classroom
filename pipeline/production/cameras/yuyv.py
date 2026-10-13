@@ -79,6 +79,11 @@ def prepare_qualified_detector_frame(frame: np.ndarray, max_side: int) -> np.nda
         raise ValueError(
             "native YUYV detector preparation is qualified only for 1920x1080 -> 640"
         )
+    from pipeline.production.cameras.native_yuyv import prepare_detector_frame_native
+
+    native = prepare_detector_frame_native(frame, max_side)
+    if native is not None:
+        return native
     # OpenCV INTER_LINEAR maps an exact 3:1 resize destination coordinate to
     # source (3*x+1, 3*y+1). Convert only those source rows, then select the
     # matching converted columns. Physical Camera B evidence is byte-exact with

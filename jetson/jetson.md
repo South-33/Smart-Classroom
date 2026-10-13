@@ -748,41 +748,51 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ### Compute benchmark
 
-The current accepted full measurement is the independent confirmation
-`benchmark/output/detector-warp-full-repeat-20261013`: 20 seconds of
-warmup and seven 30-second phases, using the minimal display session and current
-service policy. Normal / busy / overload reached about 29.96 / 29.14 / 23.44
-processed FPS per camera. All 176 requested enrollment images completed; 1,381
-recording pairs were written without recorder queue drops and all eight sessions
-sealed. Busy / overload event recording reached about 14.70 / 14.80 FPS against
-the 15 FPS target. GPU clocks stayed at 816 MHz and OC3 was flat at 3 during
-the repeat (the preceding pose baseline was flat at 2). Capture misses and
-scheduler replacements remain visible. Against the immediately preceding
-`pose-prelaunch-recorder-full-20261013` accepted baseline, qualified 1080p
-detector `input_prepare` wall fell about 58% in busy (4.45 -> 1.85 ms) and 61%
-in overload (4.68 -> 1.83 ms), while caller CPU fell from about 3.74 ms to
-1.40-1.44 ms. Busy / overload processing moved 29.07 -> 29.14 and 23.07 ->
-23.44 FPS; recovery stayed 29.88 -> 29.89. The first full candidate independently
-showed the same preparation saving, so this is a repeated work-removal result
-rather than a short-run artifact. The change exploits the exact 3:1
-camera-to-detector geometry and produces the same letterbox bytes; it does not
-change frame cadence, model geometry, thresholds, recording policy or recognition
-eligibility. The earlier accepted pose prelaunch remains part of this baseline.
-[Detector preparation evidence](receipts/detector-warp-accepted-20261013.json),
+The current accepted full measurement is
+`benchmark/output/native-yuyv-direct-full2-20261014`: 20 seconds of warmup and
+seven 30-second phases with the minimal display session and current service
+policy. Normal / busy / overload reached about 29.87 / 29.25 / 23.39 processed
+FPS per camera. All 176 requested enrollment images completed; 1,381 recording
+pairs were written with zero recorder drops and all eight sessions sealed.
+Busy / overload event recording reached about 14.73 / 14.70 FPS against the
+15 FPS target. The immediately matched fixed-harness control
+`native-yuyv-direct-control-full-20261014` reached 29.92 / 29.20 / 22.95 FPS
+and wrote 1,386 pairs. Both observed the full 816 MHz GPU profile with no
+software OC3 fallback.
+
+The difference is narrow and exact: Camera B's qualified raw-YUYV detector
+preparation converts only the pixels that survive the 3:1 mapping. Busy /
+overload preparation fell from about 5.77 / 5.80 to 1.58 / 1.62 ms. Overload
+processing improved about 1.93%, visible capture-miss plus scheduler-replacement
+counts fell 401 -> 377, and Camera B frame-age mean/p95 fell about
+29.2/57.3 -> 23.8/46.4 ms. The detector canvas remains byte-exact and all
+unsupported/non-contiguous cases retain the OpenCV fallback. The five-pair
+recording difference is not presented as an improvement; zero drops and sealed
+sessions are the acceptance requirement here. A later `full3` run retained
+the roughly 1.6 ms preparation cost and completed safely, but a new OC3 event
+triggered the runtime fallback and only 168 enrollment images were
+started/completed, so its FPS is excluded from causal performance evidence.
+That under-requested run also motivated exposing enrollment request/image
+throughput directly in the benchmark summary/comparison.
+
+[Camera B direct conversion evidence](receipts/outside-native-yuyv-detector-direct-accepted-20261014.json),
+[detector preparation evidence](receipts/detector-warp-accepted-20261013.json),
 [pose evidence](receipts/pose-prelaunch-accepted-20261013.json), and
 [recorder evidence](receipts/recorder-prerequest-accepted-20261013.json) retain
 the matched decisions. **30 FPS is a goal, not a deployment gate.**
 Compare the same inputs, clocks and measurement method before claiming a
 production gain; short or profiled runs are diagnostics.
 
-The next matching questions are Camera A MJPEG decode semantics, remaining
-detector host/GPU waits, recognition queue age under dense load, and occasional
-exposure CPU bursts. Pose launch coordination and qualified detector preparation
-are now reduced without changing the tensor or freshness contract. The recorder
-source-pair/request part is also reduced without moving its anchored periodic
-deadline, while software encoder pressure remains real. Keep profiler FPS separate
-from capacity and research existing Jetson/VIC/CUDA media paths before adding
-custom image kernels.
+Camera A hardware MJPEG decode is now closed by semantic evidence: the installed
+hardware path saves substantial CPU but changes production detector/pose results,
+so software `jpegdec` remains selected. The next matching questions are remaining
+detector host/GPU input work, recognition queue age under dense load, occasional
+exposure CPU bursts, and then remote/UI/OS residual costs. Recorder
+source-pair/request work is already reduced without moving its anchored periodic
+deadline; software encoder pressure remains real, but prior hardware/VIC,
+I420/GStreamer, priority and quality-preserving codec alternatives did not earn
+their tradeoffs. Keep profiler FPS separate from capacity and require materially
+new evidence before reopening those branches.
 [Review evidence](receipts/appliance-compute-review-20261013.json) retains the
 original host-wait measurements and bounded native zoom.
 

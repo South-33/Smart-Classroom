@@ -350,6 +350,10 @@ class CaptureWorker:
             is_yuyv_frame,
             prepare_qualified_detector_frame,
         )
+        if self.native_yuyv:
+            from pipeline.production.cameras.native_yuyv import warm_native_yuyv
+
+            warm_native_yuyv()
 
         backoff = 0.25
         while not self.stop_event.is_set():

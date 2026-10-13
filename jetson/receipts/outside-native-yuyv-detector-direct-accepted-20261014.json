@@ -1,0 +1,90 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Remove discarded Camera B detector-preparation work while preserving the exact qualified 1920x1080 YUYV -> 640 detector canvas.",
+  "device": "Jetson Orin Nano Super",
+  "scope": "Camera B detector preparation only; capture format, cadence, detector geometry, thresholds, model inputs, recording policy and recognition semantics are unchanged.",
+  "implementation": {
+    "qualified_source": "uint8 contiguous 1920x1080 YUYV, detector max_side 640",
+    "reference": "Select source rows 1::3, OpenCV COLOR_YUV2BGR_YUY2 over 360x1920, then keep converted columns 1::3 and add the existing 12-row letterbox bars.",
+    "candidate": "One hash-addressed C++ helper converts only the 230400 destination pixels that survive the exact 3:1 mapping. It uses OpenCV 4.12 integer BT.601 YUV422 coefficients and rounding verbatim. Unsupported/non-contiguous input or build/load failure falls back to the existing OpenCV path.",
+    "pixels_converted_reference": 691200,
+    "pixels_converted_candidate": 230400
+  },
+  "correctness": {
+    "opencv_source_verification": "Constants 1220542, 2116026, -409993, -852492 and 1673527 plus 20-bit rounding were checked against OpenCV 4.12 color_yuv.simd.hpp.",
+    "random_1080p_parity": "Byte-exact detector canvas; max absolute difference 0.",
+    "noncontiguous_behavior": "Falls back to the existing OpenCV implementation rather than copying or changing semantics.",
+    "tests": "289 passed, 2 skipped across camera, edge-runtime, backend, inference-batch and benchmark coverage before documentation; focused benchmark suite later 59 passed."
+  },
+  "jetson_microbenchmark_ms": {
+    "opencv_reference": {"median": 4.3932, "p95": 5.9081, "mean": 4.6473},
+    "native_direct": {"median": 0.9475, "p95": 0.9791, "mean": 0.9533}
+  },
+  "matched_full_runs": {
+    "control": "native-yuyv-direct-control-full-20261014",
+    "candidate": "native-yuyv-direct-full2-20261014",
+    "warmup_seconds": 20,
+    "phase_seconds": 30,
+    "common": {
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recording_drops": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0,
+      "gpu_clock_hz": 816000000,
+      "software_oc3_fallback": false
+    },
+    "normal": {
+      "processed_fps_control": 29.916,
+      "processed_fps_candidate": 29.872,
+      "camera_b_prepare_mean_ms_control": 4.713,
+      "camera_b_prepare_mean_ms_candidate": 1.313
+    },
+    "busy": {
+      "processed_fps_control": 29.201,
+      "processed_fps_candidate": 29.245,
+      "camera_b_prepare_mean_ms_control": 5.767,
+      "camera_b_prepare_mean_ms_candidate": 1.580,
+      "recording_fps_control": 14.7667,
+      "recording_fps_candidate": 14.7333,
+      "visible_capture_and_replacement_losses_control": 42,
+      "visible_capture_and_replacement_losses_candidate": 40
+    },
+    "overload": {
+      "processed_fps_control": 22.951,
+      "processed_fps_candidate": 23.394,
+      "processed_fps_change_percent": 1.93,
+      "camera_b_prepare_mean_ms_control": 5.795,
+      "camera_b_prepare_mean_ms_candidate": 1.623,
+      "recording_fps_control": 14.8667,
+      "recording_fps_candidate": 14.7,
+      "visible_capture_and_replacement_losses_control": 401,
+      "visible_capture_and_replacement_losses_candidate": 377,
+      "camera_b_frame_age_mean_ms_control": 29.197,
+      "camera_b_frame_age_mean_ms_candidate": 23.789,
+      "camera_b_frame_age_p95_ms_control": 57.289,
+      "camera_b_frame_age_p95_ms_candidate": 46.448,
+      "recognition_queue_evictions_control": 0,
+      "recognition_queue_evictions_candidate": 0,
+      "identity_completed_tracks_control": 55,
+      "identity_completed_tracks_candidate": 64
+    },
+    "recovery": {
+      "processed_fps_control": 29.790,
+      "processed_fps_candidate": 29.804,
+      "camera_b_prepare_mean_ms_control": 4.439,
+      "camera_b_prepare_mean_ms_candidate": 1.314
+    },
+    "recording_total_pairs_control": 1386,
+    "recording_total_pairs_candidate": 1381
+  },
+  "recording_interpretation": "The candidate wrote five fewer pairs over the whole matched run and did not improve recorder cadence. Both runs had zero queue drops, eight sealed sessions and similar prepare/publish timing. The candidate is accepted for exact camera-preparation work removal and overload/freshness improvement, not for a recording gain.",
+  "recognition_interpretation": "Queue-age samples varied between runs, but neither run evicted recognition work. Under overload the candidate admitted more eligible tracks and completed 64 identity tracks versus 55 in control. No queue/freshness shortcut is part of the change.",
+  "excluded_repeat": {
+    "run": "native-yuyv-direct-full3-20261014",
+    "reason": "A new OC3 hardware-protection event caused runtime clock fallback, and the fixed-duration run started/completed only 168 enrollment images instead of the matched 176. It still completed with zero recording drops and retained about 1.64-1.67 ms Camera B preparation, so it is robustness evidence only, not causal performance evidence."
+  },
+  "harness_followup": "The native trial exposed that the synthetic moving-frame view was non-contiguous. The benchmark now uses a vertical zero-copy, C-contiguous moving window and traces input_prepare_yuyv separately. A later harness checkpoint also exposes enrollment request/image throughput so reduced fixed-phase work cannot hide behind a coarse completeness flag.",
+  "decision": "ACCEPT. The helper specializes the already-qualified Camera B path, converts one third as many pixels with OpenCV-exact arithmetic, and produces a clean matched about 1.9% overload throughput gain plus lower Camera B frame age without changing perception, cadence, thresholds or loss accounting.",
+  "post_test_health": "PASS: five services active with zero restarts, both cameras 30 FPS, recorder background 2 FPS. Inside vision remained unavailable only because the current room exposure endpoint was dark."
+}

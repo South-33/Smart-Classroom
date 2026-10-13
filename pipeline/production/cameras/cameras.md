@@ -159,6 +159,26 @@ plus the earlier [capture](../../../jetson/receipts/outside-raw-yuyv-feasibility
 and [detector-view](../../../jetson/receipts/outside-yuyv-detector-exact-20261012.json)
 qualification checks.
 
+The Oct 14 detector specialization removes another redundant part of that
+qualified path. The exact 1920 -> 640 mapping uses only source centers
+(3*x+1, 3*y+1), so converting 360x1920 YUYV to BGR and then discarding two of
+every three columns was unnecessary. A narrow native helper now applies
+OpenCV 4.12's exact integer YUV422 coefficients and rounding directly to the
+230,400 pixels the detector consumes, instead of converting 691,200 pixels.
+Random 1080p qualification was byte-exact; unsupported/non-contiguous buffers
+and build/load failure keep the existing OpenCV fallback.
+
+On Jetson the isolated operation moved from 4.39 to 0.95 ms median. In the
+fixed-harness full A/B, Camera B preparation moved from 5.77 to 1.58 ms in
+busy and 5.80 to 1.62 ms in overload. Busy throughput stayed effectively flat
+(29.20 -> 29.25 FPS); overload moved 22.95 -> 23.39 FPS (+1.93%). Visible
+overload capture-miss plus scheduler-replacement counts fell 401 -> 377 and
+Camera B frame-age mean/p95 fell about 29.2/57.3 -> 23.8/46.4 ms. Both runs
+completed 176 enrollment images, had zero recorder drops and sealed all eight
+recording sessions. Recording cadence itself did not improve (1,386 -> 1,381
+total pairs), so no recorder gain is claimed. See
+[the direct-YUYV detector receipt](../../../jetson/receipts/outside-native-yuyv-detector-direct-accepted-20261014.json).
+
 An isolated trial changed only supported GStreamer decoder/converter thread
 limits (4/4, 2/4, 4/2, 2/2, then 4/4 again). Every variant retained 1080p,
 BGR, the production decoder and direct destination writes at about 30 FPS;
