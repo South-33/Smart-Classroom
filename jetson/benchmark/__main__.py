@@ -23,12 +23,20 @@ def show_summary(summary: dict) -> None:
     # Full source manifests and stage measurements stay in the saved files.
     output = {
         key:summary.get(key) for key in (
-            "run", "purpose", "coverage_complete",
+            "run", "purpose", "coverage_complete", "workload_complete", "capacity_limits",
             "loaded_30fps_met", "compute_target_met", "missing_work",
             "services_restored", "sampling_gap_ms",
             "scenario_timing",
         )
     }
+    capacity_limits = set(summary.get("capacity_limits") or ())
+    output["missing_work"] = [item for item in summary.get("missing_work", []) if item not in capacity_limits]
+    output["cost_basis"] = (
+        "Largest measured caller CPU/wall means per call, not additive device costs. "
+        "Nested stages overlap; sampled intervals are not total calls. Service CPU "
+        "includes child processes, with 100% equal to one core. Client requests "
+        "include end-to-end waiting and are separate from camera work. Missing costs are unknown."
+    )
     output["phases"] = {
         name: {
             "demand":phase["requested"],
@@ -41,6 +49,28 @@ def show_summary(summary: dict) -> None:
         }
         for name, phase in summary.get("phases", {}).items()
     }
+    for name, phase in summary.get("phases", {}).items():
+        measured = [(stage, values) for stage, values in phase.get("stages", {}).items()
+                    if values["thread_cpu_ms"]["mean"] is not None and values["wall_ms"]["mean"] is not None]
+        requests = {stage: values for stage, values in measured if stage == "enrollment_request"}
+        measured = [(stage, values) for stage, values in measured if stage not in requests]
+        # Expose both CPU-heavy calls and calls that mostly wait. Keep their
+        # recorded scope/counts instead of converting them into a fake CPU budget.
+        selected = dict(sorted(measured, key=lambda item: item[1]["thread_cpu_ms"]["mean"], reverse=True)[:3]
+                        + sorted(measured, key=lambda item: item[1]["wall_ms"]["mean"], reverse=True)[:3])
+        for category, costs in (("call_costs_ms", selected), ("client_request_costs_ms", requests)):
+            output["phases"][name][category] = {
+                stage: {"wall": round(values["wall_ms"]["mean"], 3),
+                        "caller_cpu": round(values["thread_cpu_ms"]["mean"], 3),
+                        "calls": values["calls"], "interval_samples": values["interval_samples"],
+                        "sampled": values["intervals_sampled"]}
+                for stage, values in costs.items()
+            }
+        output["phases"][name]["service_cpu_percent_one_core"] = {
+            service["service"]: round(service["cpu_percent_one_core"]["mean"], 2)
+            for service in phase.get("service_cgroup_resources", [])[:4]
+            if service["cpu_percent_one_core"]["mean"] is not None
+        }
     print(json.dumps(output, indent=2))
 
 

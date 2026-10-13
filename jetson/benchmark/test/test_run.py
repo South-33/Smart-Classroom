@@ -1125,7 +1125,7 @@ def test_service_cgroup_summary_includes_child_cost_and_missing_is_unknown():
     assert summary[1]["cpu_percent_one_core"]["samples"] == 1
 
 
-def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path):
+def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, capsys):
     root = empty_run(tmp_path / "run", "same")
     result = json.loads((root / "result.json").read_text())
     result["measurement_method"] = {
@@ -1179,6 +1179,15 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path):
     assert detector["wall_ms"]["mean"] == 10.0
     assert detector["thread_cpu_ms"]["mean"] == 2.0
     assert detector["off_cpu_ms"]["mean"] == 8.0
+    from jetson.benchmark.__main__ import show_summary
+    show_summary(summary)
+    compact = json.loads(capsys.readouterr().out)
+    costs = compact["phases"]["normal"]["call_costs_ms"]
+    assert costs["detector"]["wall"] == 10.0
+    assert costs["detector"]["caller_cpu"] == 2.0
+    assert costs["face_crop"]["calls"] is None
+    assert costs["face_crop"]["sampled"] is True
+    assert compact["phases"]["normal"]["service_cpu_percent_one_core"] == {}
     process = summary["phases"]["normal"]["process_cpu_percent_one_core"][0]
     assert process["cpu_percent_one_core"]["mean"] == 65.0
     assert process["cpu_percent_one_core"]["samples"] == 1

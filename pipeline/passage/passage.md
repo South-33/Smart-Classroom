@@ -291,3 +291,9 @@ time. Unreviewed spans and clipped crossings stay unscored. Passage uses the
 selected production runtime; synchronous window replay does not reproduce live
 queue drops. Per-track identity decisions are saved for later confirmed-name
 review, but are not correct-name evidence by themselves.
+
+The fixed manifest is `jetson/benchmark/data/real-recordings-20261008.json`: five
+windows, 710 pairs and about 56 seconds of 960x540 video recorded at 2 or 15 FPS.
+It is not original 30 FPS evidence. Crossing truth covers three source sessions;
+other windows and named identities remain unscored. Expand defensible truth and
+field coverage when evaluating those cases; real footage remains evaluation-only.

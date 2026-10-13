@@ -16,7 +16,7 @@ Outside camera ---/
 - Uses TrackTrack for ordinary same-camera physical continuity, tuned to prefer a brief missing observation over rebinding an established ID to the wrong body.
 - Runs Passage from the existing TrackTrack + pose stack without identity features or a second perception system.
 - Runs YOLO26n, TrackTrack, YOLO26n-pose on the same detector-sized camera tensor, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
-- Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
+- Prepares face evidence with each camera batch, then runs deferred PAD and AdaFace between batches. Bounded turns prevent recognition and enrollment from starving under load.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, shared YOLO pose crops, and AdaFace.
 - Controls the classroom's verified front/back light circuits and IR air conditioner from the browser dashboard, with Jetson-side open, recognized-only, or hosted-guest room power policy.

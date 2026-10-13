@@ -1,8 +1,7 @@
-# Classroom automation
+# Classroom
 
 Operational reference for the NUM Room 5 Smart Life integration. Code lives in
-`classroom/`; this folder holds code, tests, site-specific facts, the prior handoff,
-and ignored credentials.
+`classroom/`; this folder holds code, tests, site-specific facts and ignored credentials.
 
 ## System boundary
 

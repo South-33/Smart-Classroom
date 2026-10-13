@@ -113,7 +113,7 @@ drops or measured client failures; source losses remain. Status-sampler CPU
 averaged about 25 ms per call. Models and settings matched the earlier run;
 this single follow-up is not an isolated or repeatable FPS improvement claim.
 
-The October 11 optimization consolidation is summarized in [the review handoff](receipts/whole-appliance-optimization-handoff-20261011.md). It records retained work, rejected trials, current busy/overload limits, and the next evidence-driven queue. Direct MJPEG-to-BGR camera decode and one-chunk remote delivery remain retained; recorder priority/codec substitutions, native exposure metering and terminal paint changes remain rejected. Its minimal-X rejection depended on the recorder still inheriting graphical-session state. After the recorder was made explicitly headless, the display trial was repeated under that new precondition and is now superseded by the accepted session below. Remaining capture misses and scheduler replacements under sustained overload stay visible and are not considered solved.
+The [October 12 appliance receipt](receipts/whole-appliance-optimization-20261012.json) retains the earlier measurements. The October 11 handoff is retired in Git history. Direct MJPEG-to-BGR decode and one-chunk remote delivery remain selected. Recorder priority/codec substitutions, native exposure metering and terminal paint changes remain rejected. The old minimal-X rejection depended on graphical recorder state; the headless recorder allowed the qualified display session below. Sustained overload still has visible capture misses and scheduler replacements.
 
 An October 13 [remote async-stream screen](receipts/remote-async-stream-handoff-20261013.json) also keeps the existing one-chunk delivery. Per-viewer and shared-slot async wakeups reduced the remote service by only about two CPU percentage points of one core. In the matched seven-phase run, busy throughput moved 28.61 -> 28.37 FPS/camera and overload 21.89 -> 21.84 while remote CPU fell about 2.39 / 1.81 points; viewer delivery stayed faithful but there was no appliance capacity gain. The async runtime variants were removed; their CPU attribution support remains in the benchmark harness.
 
@@ -341,6 +341,12 @@ state and a waker do not by themselves identify a lock or driver cause. Kernel
 stacks and exact physical memory ownership remain targeted follow-ups when a
 specific question needs them.
 
+Open evidence gaps are physical-exposure-to-output lineage, per-deferred-job
+completion, partial native/Python symbols and application I/O byte/backpressure
+ownership. Extend the existing collector when a concrete diagnosis needs that
+evidence. Keep raw traces, clock origin, missing fields and observer cost beside
+the compact results; time overlap alone does not establish cause.
+
 If the wrapper is killed before cleanup, `result.json` retains its collector
 PID and original kernel settings. Stop that Perfetto PID with `sudo kill -TERM`,
 then restore the saved settings before another trace. Normal completion restores
@@ -463,6 +469,20 @@ Do not add a new live model owner to solve an enrollment problem.
 ## Validation
 
 ### Compute benchmark
+
+The selected full reference is
+`benchmark/output/remote-async-final-full-sync-control-20261013`: 20 seconds of
+warmup and seven 30-second phases, using the minimal display session and current
+service policy. Quiet / normal / busy / overload reached about 29.94 / 29.97 /
+28.61 / 21.89 processed FPS per camera. Intended workload completed, services
+were restored and OC3 stayed 171. Saturation losses remain visible. **30 FPS is
+a goal, not a deployment gate.** Compare the same inputs, clocks and measurement
+method before claiming a production gain; short or profiled runs are diagnostics.
+
+The compact CLI report includes the largest measured caller-CPU and wall costs
+per call, their sample scope/counts, and service CPU including children. Nested
+stages overlap; these costs are not an additive device budget. Workload omissions
+and visible saturation losses are separate. Full source measurements stay saved.
 
 ```powershell
 .\dev.ps1 jetson benchmark run

@@ -426,7 +426,7 @@ function Show-Help {
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, pull, shell, exec, script, and readiness"
     Write-Host "  .\dev.ps1 jetson plan <paths...>  Preview a non-destructive selective sync"
-    Write-Host "  .\dev.ps1 jetson sync <paths...>  Sync only those tracked paths; explicit switches still pass through"
+    Write-Host "  .\dev.ps1 jetson sync <paths...>  Sync selected source; explicit files can include owner trials"
     Write-Host "  .\dev.ps1 jetson pull <remote-repo-path> [local-repo-path]  Pull one evidence file/directory without touching services"
     Write-Host "Run plan before intentionally syncing large model assets."
     Write-Host "  connection settings live in ignored .codex\jetson.env; see jetson\env.example."

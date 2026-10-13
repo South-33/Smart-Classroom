@@ -25,7 +25,7 @@ One engine owns cameras, models and live state. The recorder, dashboard, termina
 
 Target 30 FPS on each camera. Use the newest complete pair and bounded queues. Do not wait to fill a batch. Fresh ancillary work yields to camera inference; work that has made no progress for 0.5 seconds gets one bounded turn so recognition and enrollment cannot starve. Keep BLAS/OMP at one thread unless Jetson evidence supports a change.
 
-This document owns current behavior, rationale, measured cost and retained/rejected alternatives. Future work belongs in [`plan.md`](../plan.md), not in per-stage task lists here.
+This document owns current behavior, rationale, measured cost, useful alternatives and open pipeline questions. Device measurements and harness limits belong in [Jetson](../jetson/jetson.md); Passage model work belongs in its own document.
 
 ## Cameras and exposure
 
@@ -183,7 +183,7 @@ High-rate acquisition begins when person boxes touch the bottom 5% of both views
 
 Background recording is normally 2 FPS in 30-second files. Events use 15 FPS in 60-second files with post-roll. Two preceding background files can become event context; their earlier pixels remain 2 FPS. Inside darkness uses a cached placeholder for pairing while outside footage continues.
 
-The production recorder remains deliberately low-priority (`CPUQuota=50%`, `CPUWeight=1`, `Nice=19`, `SCHED_IDLE`, idle I/O). Matched Jetson trials with a 100% quota, normal CFS scheduling, and a higher-priority balanced policy did not produce a system-wide win: they traded recording cadence against inference/enrollment/capture continuity. Keep MPEG-4 `q:v=3` as well; the only x264 setting that avoided PSNR/SSIM regression on every stress clip used about 3.6x the storage for only about 12% encoder CPU savings. The writer queue did not overflow in the loaded control, so current event-cadence loss is primarily upstream exact-pair availability rather than encoder backpressure. Evidence: [recording-resource-policy-20261011.json](../jetson/receipts/recording-resource-policy-20261011.json).
+The recorder uses `Nice=19`, `SCHED_IDLE` and idle I/O. The installed user manager does not delegate CPU/I/O cgroup controls; old quota/weight settings were inert and are removed. Raising recorder priority did not earn a whole-device gain. Keep MPEG-4 `q:v=3`: the x264 alternative that preserved measured quality used about 3.6x the storage for about 12% encoder CPU savings. Current event cadence is limited by both available source pairs and real software-encoder backpressure; an empty writer queue does not rule out a blocked encoder pipe. See [recorder I/O evidence](../jetson/receipts/recorder-io-attribution-20261012.json) and [historical resource trials](../jetson/receipts/recording-resource-policy-20261011.json).
 
 Keep these acquisition roles separate: low-rate background reconstructs missed triggers; paired bottom contact selects candidate interactions at higher rate; periodic audit windows sample independently of Passage predictions. The audit interval is currently paused in the selected config. A paused audit cannot establish representative negative coverage. Pick controls from all usable background/audit windows, including no contact, one-camera contact, seated people and camera interruptions; candidate-only review cannot measure missed candidate acquisition. Reproduce reviewed model failures synthetically before training.
 
@@ -277,7 +277,7 @@ time from raw FPS or bypassing the full loaded workload.
 
 Use the smallest useful check. Test behavior, buffer release, geometry, retained evidence and service recovery. Broaden checks when a shared interface changes. Ordinary deployment does not require a benchmark score.
 
-A Jetson performance claim needs matching Jetson evidence. The [fixed synthetic workload and its repeat](../jetson/receipts/benchmark-repeat-20261007.json) establish the current engineering reference: complete work, phase mean processed rates within 2.01%, and unchanged measured runtime/settings/models. Loaded 30 FPS remains unmet. Report requested and completed work, capture and processed FPS, freshness, memory, power, recording health and measurement limits. Isolated costs cannot be summed and called a complete device workload.
+A Jetson performance claim needs matching Jetson evidence. [Jetson's compute benchmark](../jetson/jetson.md#compute-benchmark) owns the current reference and measurement rules. The [October 7 repeat](../jetson/receipts/benchmark-repeat-20261007.json) is historical evidence, not the selected runtime baseline. Loaded 30 FPS remains unmet. Report requested and completed work, capture and processed FPS, freshness, memory, power, recording health and measurement limits. Isolated costs cannot be summed and called a complete device workload.
 
 Dashboard hot path measures camera-batch work. Full cycle measures time between
 camera dispatches, including fresh-frame waits and bounded recognition/enrollment
