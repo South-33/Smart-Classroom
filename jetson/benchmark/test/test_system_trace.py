@@ -145,12 +145,13 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     (work / "result.json").write_text(json.dumps({
-        "clock_alignment": {"boot_id": "boot-A", "anchors": [{"monotonic_ns": 3_000_000_000, "perf_counter_ns": 4_000_000_000}]},
+        "clock_alignment": {"boot_id": "boot-A", "anchors": [{"monotonic_ns": 3_000_000_000, "perf_counter_ns": 4_000_000_000,
+                                                               "monotonic_uncertainty_ns": 0, "perf_counter_uncertainty_ns": 0}]},
         "measurement_start_wall_ns": 3_000_000_000,
         "counts": {"trace_drops": 1},
     }))
     (work / "stages.jsonl").write_text(json.dumps({
-        "stage": "detector", "pid": 77, "tid": 101, "work_id": "77:101:4010000000",
+        "stage": "detector", "pid": 77, "tid": 101, "work_id": "77:101:4010000000", "frame_ids": ["run:A:1"],
         "start": {"wall_ns": 4_010_000_000}, "end": {"wall_ns": 4_030_000_000}, "count": 2,
     }) + "\n")
     (work / "scenario.json").write_text(json.dumps({"phase_seconds": .05, "phases": [{"name": "normal"}]}))
@@ -161,6 +162,13 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert linked["intervals"][0]["window_ms"] == 20
     assert linked["intervals"][0]["caller_states_ms"] == [{"state": "R", "interval_ms": 10.0}]
     assert inspect(tmp_path, pid=88, work=work)["work_intervals"]["intervals"] == []
+    call_links = inspect(tmp_path, start=.005, seconds=.025, pid=77, work=work, events=True)["cuda_call_links"]
+    assert call_links["rows"][0]["gpu_slice_ids"] == [101]
+    assert call_links["rows"][0]["frame_ids"] == ["run:A:1"]
+    metadata = json.loads((work / "result.json").read_text())
+    metadata["clock_alignment"]["anchors"][0]["monotonic_uncertainty_ns"] = 1
+    (work / "result.json").write_text(json.dumps(metadata))
+    assert not inspect(tmp_path, start=.005, seconds=.025, pid=77, work=work, events=True)["cuda_call_links"]["rows"]
     from jetson.benchmark.trace_report import _brief, report_trace
     report = report_trace(tmp_path, work, start=.005, seconds=.025)
     assert report["capture_complete"] is False  # A rendered chart must not hide capture loss.

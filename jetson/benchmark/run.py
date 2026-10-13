@@ -652,12 +652,12 @@ class Scene:
         return buffer, batches
 
 
-def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None, context=None) -> None:
+def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None, context=None, on_finish=None) -> None:
     original = getattr(owner, method)
 
     @functools.wraps(original)
     def call(*args, **kwargs):
-        work_context = {} if context is None else context()
+        work_context = {} if context is None else context(*args, **kwargs)
         measured = trace.should_measure(stage)
         gpu_graph_stage = stage in {"detector", "pose"}
         graphs = getattr(owner, "_cuda_graphs", None) if gpu_graph_stage else None
@@ -717,6 +717,8 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
             if start is not None:
                 end = stage_marker(scheduler_detail=gpu_sampled)
         finally:
+            if on_finish is not None:
+                on_finish()
             if graphs is not None:
                 graphs.measure_gpu_execution = previous_gpu_measure
             if gpu_sampled and callable(forensic_setter):
@@ -726,6 +728,7 @@ def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapte
                 scene.model_inputs.enrollment_tail = previous_enrollment_tail
                 if stage == "pose":
                     scene.model_inputs.pending_enrollment_tail = 0
+                    scene.model_inputs.pending_pose_camera_indices = None
         count = work_context.get("count", count)
         trace.add(stage, count)
         event = None if start is None else {
@@ -858,24 +861,60 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     from pipeline.production import engine as engine_module
     from pipeline.production import tensorrt_graph
     from pipeline.production.recognition.anti_spoof import AntiSpoofResult
-    def frame_context():
+    dispatch_context = {}
+    def frame_context(*_args, **_kwargs):
+        nonlocal dispatch_context
         packets = engine._inflight_packets
-        return {
+        dispatch_context = {
             "count": len(packets),
             "dispatch_id": f"{engine.run_id}:{engine.batch_count+1}",
             "frame_ids": [f"{engine.run_id}:{packet.slot_id}:{packet.frame_index}" for packet in packets],
             "captured_monotonic_ns": [int(packet.captured_at*1e9) for packet in packets],
             "inference_enabled": [packet.inference_enabled for packet in packets],
+            "frame_context_scope": "Camera dispatch context; enrollment inputs are not frame-ID tagged",
         }
-    wrap(trace, scene, engine_module, "process_model_batch", "model_batch", context=frame_context)
+        return dispatch_context
+
+    def model_context(*_args, **_kwargs):
+        # The model-batch owner publishes its immutable snapshot once. Pose's
+        # worker reads the same snapshot while its parent waits for completion.
+        # Keep the actual model item count; mixed pose can include enrollment.
+        return {key: value for key, value in dispatch_context.items() if key != "count"}
+
+    def pose_context(_frames=None, *, model_input=None):
+        result = model_context()
+        indices = getattr(scene.model_inputs, "pending_pose_camera_indices", None)
+        if indices is None and model_input is not None:
+            base = getattr(engine.tracker.base, "last_prepared_model_input", None)
+            if base is not None and callable(getattr(model_input, "data_ptr", None)):
+                stride = base.stride(0)*base.element_size()
+                offset = model_input.data_ptr()-base.data_ptr()
+                if stride and offset >= 0 and offset % stride == 0:
+                    first, count = offset//stride, int(model_input.shape[0])
+                    if first+count <= int(base.shape[0]):
+                        indices = list(range(first, first+count))
+        active = [index for index, enabled in enumerate(result.get("inference_enabled", [])) if enabled]
+        selected = [active[index] for index in indices] if indices is not None and all(0 <= index < len(active) for index in indices) else None
+        for field in ("frame_ids", "captured_monotonic_ns", "inference_enabled"):
+            result[field] = [result[field][index] for index in selected] if selected is not None else None
+        result["frame_context_scope"] = "Selected camera pose inputs; enrollment inputs are not frame-ID tagged" if selected is not None else "Dispatch context only; pose input mapping unknown"
+        result["enrollment_items"] = int(getattr(scene.model_inputs, "pending_enrollment_tail", 0) or 0) if selected is not None else None
+        return result
+
+    def finish_dispatch():
+        nonlocal dispatch_context
+        dispatch_context = {}
+
+    wrap(trace, scene, engine_module, "process_model_batch", "model_batch", context=frame_context, on_finish=finish_dispatch)
     wrap(trace, scene, tensorrt_graph, "copy_to_reusable_cpu", "model_output_copy", scene.model_rows)
-    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector")
+    wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector", context=model_context)
     wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")
     original_prepare_mixed_input = engine.tracker.pose.prepare_mixed_input
 
     @functools.wraps(original_prepare_mixed_input)
     def prepare_mixed_input(shared_input, camera_indices, enrollment_frames):
         scene.model_inputs.pending_enrollment_tail = len(enrollment_frames)
+        scene.model_inputs.pending_pose_camera_indices = list(camera_indices)
         return original_prepare_mixed_input(
             shared_input,
             camera_indices,
@@ -883,7 +922,7 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
         )
 
     engine.tracker.pose.prepare_mixed_input = prepare_mixed_input
-    wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose")
+    wrap(trace, scene, engine.tracker.pose, "infer_frames", "pose", context=pose_context)
     wrap(trace, scene, engine.tracker, "track_frames", "tracking_and_pose")
     wrap(trace, scene, engine, "_enrollment_pose_capacity", "enrollment_capacity")
     wrap(trace, scene, engine, "_gpu_batch_capacity", "gpu_capacity")

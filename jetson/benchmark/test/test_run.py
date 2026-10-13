@@ -349,6 +349,7 @@ def test_stage_interval_excludes_trace_bookkeeping(monkeypatch):
 
 def test_shared_pose_wrapper_scopes_geometry_and_enrollment_tail():
     counts = {}
+    finished = []
     trace = SimpleNamespace(
         should_measure=lambda _stage: False,
         add=lambda stage, count: counts.update({stage: count}),
@@ -376,10 +377,13 @@ def test_shared_pose_wrapper_scopes_geometry_and_enrollment_tail():
         return []
 
     owner = SimpleNamespace(input_size=(640, 384), infer_frames=infer_frames)
-    benchmark.wrap(trace, scene, owner, "infer_frames", "pose")
+    benchmark.wrap(trace, scene, owner, "infer_frames", "pose",
+                   context=lambda *_args, **_kwargs: {"dispatch_id": "batch-1", "frame_ids": ["A:1", "B:1"]},
+                   on_finish=lambda: finished.append(True))
 
     assert owner.infer_frames(None, model_input=model_input) == []
     assert counts["pose"] == 3
+    assert finished == [True]  # Two camera IDs must not reduce a three-item mixed batch.
     assert scene.model_inputs.frames is None
     assert scene.model_inputs.pending_enrollment_tail == 0
 

@@ -769,6 +769,39 @@ def _text_events(db, begin, end, gpu, pid, limit):
     }
 
 
+def _cuda_call_links(events, work):
+    """Recorded GPU flows plus strict same-thread call enclosure; no overlap guesses."""
+    anchors = work["clock_anchors"]
+    known = bool(anchors) and all("monotonic_uncertainty_ns" in a and "perf_counter_uncertainty_ns" in a for a in anchors)
+    uncertainty = max((a["monotonic_uncertainty_ns"]+a["perf_counter_uncertainty_ns"] for a in anchors)) if known else None
+    calls = work["intervals"] if work["boot_identity_verified"] and known else []
+    destinations = {}
+    for api_id, gpu_id, *_times in events["flows"]:
+        destinations.setdefault(api_id, []).append(gpu_id)
+    links = []
+    for start, duration, kind, owner, _name, api_id, _waker in events["rows"]:
+        if kind != "cuda_api" or api_id not in destinations:
+            continue
+        thread = events["owners"][owner]
+        a = events["origin_perfetto_ns"]+start
+        enclosed = [call for call in calls if call["pid"] == thread["pid"] and call["tid"] == thread["tid"]
+                    and call["bounds_perfetto_ns"][0]+uncertainty <= a
+                    and a+duration <= call["bounds_perfetto_ns"][1]-uncertainty]
+        enclosed.sort(key=lambda call: call["bounds_perfetto_ns"][1]-call["bounds_perfetto_ns"][0])
+        if enclosed:
+            call = enclosed[0]
+            source = next((item for item in enclosed if item.get("frame_ids") is not None), None)
+            links.append({"api_slice_id": api_id, "gpu_slice_ids": destinations[api_id],
+                          "call_id": call["work_id"], "stage": call["stage"],
+                          "frame_source_call_id": source["work_id"] if source else None,
+                          "dispatch_id": source["dispatch_id"] if source else call["dispatch_id"],
+                          "frame_ids": source["frame_ids"] if source else None,
+                          "enrollment_items": call.get("enrollment_items"),
+                          "frame_context_scope": source["frame_context_scope"] if source else None})
+    return {"rows": links, "clock_anchor_uncertainty_ns": uncertainty,
+            "limits": "GPU links are recorded flows. Call ownership is derived from complete API enclosure on the same PID/TID, with anchor margin and verified boot identity. Uses bounded selected events/calls only; absent links are unknown. Frame context is not an enrollment-job ID or physical exposure time."}
+
+
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
             pid: int | None = None, limit: int = 12, work: Path | None = None, *, events: bool = False) -> dict:
     if not math.isfinite(start) or start < 0 or (seconds is not None and (not math.isfinite(seconds) or seconds <= 0)):
@@ -804,6 +837,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             if work:
                 clock = db.execute("select clock_value-ts from clock_snapshot where clock_name='MONOTONIC' order by ts limit 1").fetchone()
                 result["work_intervals"] = _work_intervals(db, work, clock, origin, begin, end, pid, limit, metadata.get("boot_id"))
+                result["cuda_call_links"] = _cuda_call_links(result["events"], result["work_intervals"])
             return result
         def rows(sql, args=()):
             return [dict(row) for row in db.execute(sql, args)]
@@ -1014,12 +1048,15 @@ def _work_intervals(db, root, clock, origin, begin, end, pid, limit, boot_id):
             spans.append({"work_id": row["work_id"], "pid": row["pid"], "tid": row["tid"],
                           "stage": row["stage"], "phase": row.get("phase"), "items": row.get("count"),
                           "dispatch_id": row.get("dispatch_id"), "frame_ids": row.get("frame_ids"),
+                          "frame_context_scope": row.get("frame_context_scope"),
+                          "enrollment_items": row.get("enrollment_items"),
                           "start_seconds": (a-origin)/1e9, "end_seconds": (b-origin)/1e9,
+                          "bounds_perfetto_ns": [a, b],
                           "window_ms": (min(b,end)-max(a,begin))/1e6})
     spans.sort(key=lambda row: row["window_ms"], reverse=True)
     for span in spans[:limit]:
-        a = max(begin, origin + round(span["start_seconds"]*1e9))
-        b = min(end, origin + round(span["end_seconds"]*1e9))
+        a = max(begin, span["bounds_perfetto_ns"][0])
+        b = min(end, span["bounds_perfetto_ns"][1])
         span["caller_states_ms"] = [dict(row) for row in db.execute("""
             select s.state,round(sum(min(s.ts+s.dur,?)-max(s.ts,?))/1e6,3) as interval_ms
             from thread_state s join thread t using(utid) join process p using(upid)

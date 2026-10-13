@@ -105,6 +105,7 @@ def report_trace(root: Path, work: Path | None = None,
                             spans.append({"a": a, "b": b, "name": row["stage"], "phase": row.get("phase"),
                                           "pid": row.get("pid"), "tid": row.get("tid"), "id": row.get("work_id"),
                                           "dispatch_id": row.get("dispatch_id"), "frame_ids": row.get("frame_ids"),
+                                          "frame_context_scope": row.get("frame_context_scope"),
                                           "items": row.get("count")})
         candidates = [s for s in spans if s["name"] == "model_batch" and s["phase"] == "overload"]
         if not candidates:

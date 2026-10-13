@@ -263,6 +263,16 @@ the time/PID or increase the limit when a table is truncated. Negative starts
 mean an interval began before the window. Timestamp precision is not a claim of
 nanosecond measurement accuracy.
 
+Text zoom also links recorded CUDA launch flows to wrapped production calls.
+It requires the same caller PID/TID, complete API enclosure within the call,
+verified boot identity and the saved clock-anchor margin. This enclosure is a
+derived call relationship; the API-to-GPU flow is recorded. Detector and pose
+rows carry their dispatch context. Pose input links use the actual selected
+camera indices or a verified view of the shared camera tensor; enrollment-only
+pose has no camera input IDs. Mixed pose keeps its full model item count.
+Unknown mappings remain null, and camera input context is not an enrollment job
+ID or a sensor-exposure timestamp. Truncated windows cannot establish all links.
+
 The default zoom covers 100 ms around a p95 overload camera call; the largest
 outliers are listed separately. `--start <seconds> --seconds 0.033` selects a
 different window. `diagnosis.json` retains full rankings and phase details;
