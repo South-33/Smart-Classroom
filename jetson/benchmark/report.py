@@ -37,6 +37,40 @@ def stats(values) -> dict:
             "max":max(finite)} if finite else {"samples":0,"mean":None,"p50":None,"p95":None,"max":None}
 
 
+def enrollment_work_summary(events: list[dict], phase_name: str) -> dict:
+    """Expose enrollment throughput already present in request trace events.
+
+    The benchmark permits only one enrollment request at a time. A slower
+    appliance can therefore start fewer requests in a fixed-duration phase even
+    when every request that does start succeeds. Keep that amount of work
+    explicit instead of letting the coarse completeness flag conceal it.
+    """
+
+    rows = [row for row in events if isinstance(row, dict)]
+    successful = [
+        row
+        for row in rows
+        if int(row.get("count") or 0) > 0
+        and int(row.get("count") or 0) == int(row.get("requested") or 0)
+        and not bool(row.get("timed_out"))
+        and not bool(row.get("interrupted"))
+    ]
+    return {
+        "requests_started": len(rows),
+        "requested_images": sum(max(0, int(row.get("requested") or 0)) for row in rows),
+        "requests_succeeded": len(successful),
+        "successful_images": sum(int(row.get("count") or 0) for row in successful),
+        "requests_succeeded_in_phase": sum(
+            row.get("finished_phase", phase_name) == phase_name for row in successful
+        ),
+        "completed_embeddings": sum(
+            max(0, int(row.get("completed_embeddings") or 0)) for row in rows
+        ),
+        "timed_out_requests": sum(bool(row.get("timed_out")) for row in rows),
+        "interrupted_requests": sum(bool(row.get("interrupted")) for row in rows),
+    }
+
+
 def process_cpu_summary(rows: list[dict]) -> list[dict]:
     """Aggregate the existing once-per-second top-process samples by identity.
 
@@ -796,11 +830,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         # embedding. Locked tracks need no further face-ID calls; unidentified
         # tracks can have several opportunities before a queued batch runs.
         # These are compute counts, not evidence of correct identities.
+        enrollment_work = enrollment_work_summary(
+            stages[name].get("enrollment_request", []),
+            name,
+        )
         if definition["enrollment_images"]:
-            checks["enrollment"] = any(
-                event["count"] == event.get("requested",definition["enrollment_images"])
-                and event["count"] > 0 and event.get("finished_phase",name) == name
-                for event in stages[name]["enrollment_request"])
+            checks["enrollment"] = bool(
+                enrollment_work["requests_succeeded_in_phase"]
+            )
         for key, value in checks.items():
             if not value:
                 missing.append(f"{name}: {key} did not complete")
@@ -833,6 +870,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 capacity_limits.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
         phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
             "recording_workload": recording_workload,
+            "enrollment_work": enrollment_work,
             "face_work": {
                 "usable_crop_attempts":None if crop_intervals_sampled else usable_crops,
                 "total_crop_attempts":None if crop_intervals_sampled else crop_attempts,
@@ -1254,6 +1292,24 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
         for slot in ("A","B"):
             a,b = left["phases"][name]["throughput"][slot]["fps"],right["phases"][name]["throughput"][slot]["fps"]
             differences[name]["processed_fps"][slot] = None if a is None or b is None else b-a
+        differences[name]["enrollment_work"] = {}
+        first_enrollment = left["phases"][name].get("enrollment_work") or {}
+        second_enrollment = right["phases"][name].get("enrollment_work") or {}
+        for field in (
+            "requests_started",
+            "requested_images",
+            "requests_succeeded",
+            "successful_images",
+            "requests_succeeded_in_phase",
+            "completed_embeddings",
+            "timed_out_requests",
+            "interrupted_requests",
+        ):
+            a = first_enrollment.get(field)
+            b = second_enrollment.get(field)
+            differences[name]["enrollment_work"][field] = (
+                None if a is None or b is None else b - a
+            )
         for field in (
             "capture_ring_full_frames",
             "capture_missing_sequences",

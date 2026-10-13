@@ -16,6 +16,7 @@ from jetson.benchmark import run as benchmark
 from jetson.benchmark.report import (
     compare_runs,
     counted_throughput,
+    enrollment_work_summary,
     process_cpu_summary,
     service_cgroup_summary,
     report_run,
@@ -29,6 +30,46 @@ from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetecto
 
 
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
+
+
+def test_enrollment_work_summary_exposes_reduced_fixed_phase_work() -> None:
+    events = [
+        {
+            "count": 8,
+            "requested": 8,
+            "completed_embeddings": 8,
+            "finished_phase": "busy",
+            "timed_out": False,
+            "interrupted": False,
+        },
+        {
+            "count": 0,
+            "requested": 8,
+            "completed_embeddings": 3,
+            "finished_phase": "busy",
+            "timed_out": True,
+            "interrupted": False,
+        },
+        {
+            "count": 8,
+            "requested": 8,
+            "completed_embeddings": 8,
+            "finished_phase": "overload",
+            "timed_out": False,
+            "interrupted": False,
+        },
+    ]
+
+    assert enrollment_work_summary(events, "busy") == {
+        "requests_started": 3,
+        "requested_images": 24,
+        "requests_succeeded": 2,
+        "successful_images": 16,
+        "requests_succeeded_in_phase": 1,
+        "completed_embeddings": 19,
+        "timed_out_requests": 1,
+        "interrupted_requests": 0,
+    }
 
 
 def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch, tmp_path):
@@ -559,6 +600,7 @@ def test_moving_scene_preserves_source_and_prepared_pixels():
             frame = scene.frame(np.empty(shape, dtype=np.uint8), captured_at)
             expected = np.roll(texture, shift % shape[0], axis=0)
             assert frame.flags.c_contiguous
+            assert not frame.flags.owndata
             np.testing.assert_array_equal(frame, expected)
             if shape[2] == 3:
                 np.testing.assert_array_equal(

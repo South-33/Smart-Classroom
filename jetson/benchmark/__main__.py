@@ -43,6 +43,7 @@ def show_summary(summary: dict) -> None:
             "processed_fps":{slot:values["fps"] for slot,values in phase["throughput"].items()},
             "fps_basis":{slot:values["basis"] for slot,values in phase["throughput"].items()},
             "recording_fps":phase["recording_written_fps"],
+            "enrollment_work":phase.get("enrollment_work"),
             "face_work":{key:phase["face_work"][key] for key in ("pad_items", "face_id_items")},
             "frame_links": {key: value for key, value in phase.get("frame_links", {}).items()
                             if key != "limits"},
