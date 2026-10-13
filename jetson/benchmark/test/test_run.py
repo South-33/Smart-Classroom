@@ -72,6 +72,37 @@ def test_enrollment_work_summary_exposes_reduced_fixed_phase_work() -> None:
     }
 
 
+def test_enrollment_request_schedule_is_fixed_and_short_runs_keep_nominal_cadence() -> None:
+    definition = json.loads(SCENARIO.read_text())
+
+    schedule = benchmark.enrollment_request_schedule(definition)
+    assert len(schedule) == 21
+    assert sum(item["images"] for item in schedule) == 176
+    assert {
+        name: sum(item["phase"] == name for item in schedule)
+        for name in ("enrollment_only", "enrollment", "busy", "overload")
+    } == {
+        "enrollment_only": 13,
+        "enrollment": 3,
+        "busy": 3,
+        "overload": 2,
+    }
+
+    short = json.loads(json.dumps(definition))
+    short["phase_seconds"] = 8
+    short_schedule = benchmark.enrollment_request_schedule(short)
+    assert {
+        name: sum(item["phase"] == name for item in short_schedule)
+        for name in ("enrollment_only", "enrollment", "busy", "overload")
+    } == {
+        "enrollment_only": 4,
+        "enrollment": 1,
+        "busy": 1,
+        "overload": 1,
+    }
+    assert sum(item["images"] for item in short_schedule) == 60
+
+
 def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch, tmp_path):
     from pipeline.production.recording import writer as recording_writer
 
@@ -1022,6 +1053,40 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     assert not summary["loaded_30fps_met"]
     assert not summary["compute_target_met"]
     assert not compare_runs(first,second)["comparable"]
+
+
+def test_summary_rejects_less_than_scheduled_enrollment_demand(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    result["counts"] = {
+        "enrollment_requested": 8,
+        "enrollment_completed": 8,
+    }
+    result["expected_enrollment_work"] = {
+        "requests": 2,
+        "images": 16,
+        "by_phase": {"normal": {"requests": 2, "images": 16}},
+    }
+    (root / "result.json").write_text(json.dumps(result))
+    event = {
+        "stage": "enrollment_request",
+        "phase": "normal",
+        "count": 8,
+        "requested": 8,
+        "completed_embeddings": 8,
+        "finished_phase": "normal",
+        "timed_out": False,
+        "interrupted": False,
+        "start": {"wall_ns": 1, "thread_cpu_ns": 1},
+        "end": {"wall_ns": 2, "thread_cpu_ns": 2},
+    }
+    (root / "stages.jsonl").write_text(json.dumps(event))
+
+    summary, _, _ = summarize(root)
+
+    assert "Enrollment: issued 8/16 scheduled image requests" in summary["missing_work"]
+    assert "Enrollment: completed 8/16 scheduled images" in summary["missing_work"]
+    assert not summary["workload_complete"]
 
 
 def test_pose_gpu_wait_survives_summary_and_report(tmp_path):

@@ -228,13 +228,26 @@ def main() -> int:
         if (not all(math.isfinite(definition[key]) for key in ("phase_seconds","warmup_seconds","sample_ms"))
                 or definition["phase_seconds"] <= 0 or definition["warmup_seconds"] < 0 or definition["sample_ms"] < 10):
             parser.error("Durations must be finite: phase positive, warmup nonnegative, sampling at least 10 ms")
+        nominal_phase_seconds = definition.get(
+            "nominal_phase_seconds",
+            definition["phase_seconds"],
+        )
+        if not isinstance(nominal_phase_seconds, (int, float)) or not math.isfinite(
+            nominal_phase_seconds
+        ) or nominal_phase_seconds <= 0:
+            parser.error("nominal_phase_seconds must be finite and positive")
         names = [phase.get("name") for phase in definition["phases"]]
         if any(not isinstance(name,str) or not name.strip() for name in names) or len(set(names)) != len(names):
             parser.error("Phase names must be unique and nonempty")
         for phase in definition["phases"]:
-            if (any(not isinstance(phase[key],int) or phase[key] < 0 for key in ("people","faces","enrollment_images","viewers"))
+            if (any(not isinstance(phase[key],int) or phase[key] < 0 for key in ("people","faces","enrollment_images","enrollment_requests","viewers"))
                     or phase["faces"] > phase["people"]):
                 parser.error("Scenario counts must be nonnegative integers; faces cannot exceed people")
+            if bool(phase["enrollment_images"]) != bool(phase["enrollment_requests"]):
+                parser.error(
+                    "Enrollment phases must declare both positive enrollment_images "
+                    "and enrollment_requests, or set both to zero"
+                )
         if not definition["phases"]:
             parser.error("The scenario needs at least one phase")
         if not hasattr(os,"setsid"):

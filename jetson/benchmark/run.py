@@ -1148,6 +1148,60 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
         _serve_remote_until_shutdown(server, shutdown_requested)
 
 
+def enrollment_request_schedule(definition: dict) -> list[dict]:
+    """Return deterministic enrollment request slots for this run.
+
+    The default 30-second workload preserves the historical accepted demand:
+    13/3/3/2 requests in enrollment_only/enrollment/busy/overload. A shortened
+    diagnostic run keeps the same nominal cadence and includes only slots that
+    actually fall inside the shortened phase, rather than compressing all work
+    into a smaller window.
+    """
+
+    phase_seconds = float(definition["phase_seconds"])
+    nominal_phase_seconds = float(
+        definition.get("nominal_phase_seconds", phase_seconds)
+    )
+    schedule: list[dict] = []
+    for phase_index, phase in enumerate(definition["phases"]):
+        requests = int(phase.get("enrollment_requests", 0) or 0)
+        images = int(phase.get("enrollment_images", 0) or 0)
+        if requests <= 0 or images <= 0:
+            continue
+        period = nominal_phase_seconds / requests
+        for request_index in range(requests):
+            phase_offset = request_index * period
+            if phase_offset >= phase_seconds:
+                continue
+            schedule.append(
+                {
+                    "phase": str(phase["name"]),
+                    "phase_index": phase_index,
+                    "request_index": request_index,
+                    "images": images,
+                    "offset_seconds": phase_index * phase_seconds + phase_offset,
+                }
+            )
+    return schedule
+
+
+def expected_enrollment_work(definition: dict) -> dict:
+    schedule = enrollment_request_schedule(definition)
+    by_phase: dict[str, dict[str, int]] = {}
+    for item in schedule:
+        phase = by_phase.setdefault(
+            item["phase"],
+            {"requests": 0, "images": 0},
+        )
+        phase["requests"] += 1
+        phase["images"] += int(item["images"])
+    return {
+        "requests": len(schedule),
+        "images": sum(int(item["images"]) for item in schedule),
+        "by_phase": by_phase,
+    }
+
+
 def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: list[str]) -> None:
     """Exercise production preparation, the shared GPU queue and local save.
 
@@ -1188,13 +1242,18 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
         rng = np.random.default_rng(scene.definition["seed"] + 1)
         request_sequence = 0
         job_trace_enabled = os.environ.get("SMARTCAMPUS_BENCHMARK_JOB_TRACE") == "1"
-        while not stop.is_set():
-            amount = scene.phase()["enrollment_images"]
-            if not amount or scene.phase()["name"] == "warmup":
-                stop.wait(.2)
-                continue
+        schedule = enrollment_request_schedule(scene.definition)
+        for scheduled in schedule:
+            if stop.is_set():
+                break
+            due_at = float(scene.started) + float(scheduled["offset_seconds"])
+            wait_seconds = due_at - time.monotonic()
+            if wait_seconds > 0 and stop.wait(wait_seconds):
+                break
+            amount = int(scheduled["images"])
             started = stage_marker()
-            request_phase = scene.phase()["name"]
+            request_phase = str(scheduled["phase"])
+            schedule_delay_ms = max(0.0, (time.monotonic() - due_at) * 1000.0)
             request_sequence += 1
             request_id = f"{engine.run_id}:enrollment-request:{request_sequence}" if job_trace_enabled else None
             if request_id is not None:
@@ -1231,12 +1290,14 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
                 trace.add("enrollment_completed", len(embeddings))
             trace.put({"stage":"enrollment_request", "phase":request_phase,
                        "request_id":request_id,
+                       "request_index":int(scheduled["request_index"]),
+                       "scheduled_offset_seconds":float(scheduled["offset_seconds"]),
+                       "schedule_delay_ms":schedule_delay_ms,
                        "finished_phase":scene.phase()["name"],"requested":amount,"timed_out":timed_out,
                        "interrupted":interrupted,"completed_embeddings":len(embeddings),
                        "start":started, "end":stage_marker(), "count":len(embeddings) if completed else 0})
             if request_id is not None and getattr(scene, "active_enrollment_request_id", None) == request_id:
                 scene.active_enrollment_request_id = None
-            stop.wait(engine.production_config.enrollment.retry_seconds)
     except BaseException as exc:
         if hasattr(scene, "active_enrollment_request_id"):
             scene.active_enrollment_request_id = None
@@ -1657,6 +1718,7 @@ def run(
         ipc_dir=default_ipc_dir(),capture_factory=capture,enrollment_env_paths=[])
     result = {"purpose":"compute", "scope":"full-device synthetic scene", "source":"real camera capture and decode, then moving seeded texture",
         "sampling_schema_version":2,
+        "expected_enrollment_work":expected_enrollment_work(definition),
         "semantic_replacements":["raw detector rows before production filtering","raw pose rows before production decoding","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
                    "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",

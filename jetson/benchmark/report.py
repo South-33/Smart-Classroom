@@ -834,10 +834,31 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             stages[name].get("enrollment_request", []),
             name,
         )
-        if definition["enrollment_images"]:
-            checks["enrollment"] = bool(
-                enrollment_work["requests_succeeded_in_phase"]
+        expected_enrollment = (
+            ((result.get("expected_enrollment_work") or {}).get("by_phase") or {})
+            .get(name)
+        )
+        if expected_enrollment is not None:
+            enrollment_work["expected_requests"] = int(
+                expected_enrollment.get("requests") or 0
             )
+            enrollment_work["expected_images"] = int(
+                expected_enrollment.get("images") or 0
+            )
+        if definition["enrollment_images"]:
+            if expected_enrollment is None:
+                checks["enrollment"] = bool(
+                    enrollment_work["requests_succeeded_in_phase"]
+                )
+            else:
+                checks["enrollment"] = (
+                    enrollment_work["requests_started"]
+                    == enrollment_work["expected_requests"]
+                    and enrollment_work["requests_succeeded"]
+                    == enrollment_work["expected_requests"]
+                    and enrollment_work["successful_images"]
+                    == enrollment_work["expected_images"]
+                )
         for key, value in checks.items():
             if not value:
                 missing.append(f"{name}: {key} did not complete")
@@ -950,6 +971,21 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "recording_stop_reasons":sorted({reason for row in phase for reason in (row.get("recorder") or {}).get("health_reasons",[])}),
             "stages":timing}
     counts = result["counts"]
+    expected_enrollment_work = result.get("expected_enrollment_work")
+    if isinstance(expected_enrollment_work, dict):
+        expected_images = int(expected_enrollment_work.get("images") or 0)
+        requested_images = int(counts.get("enrollment_requested") or 0)
+        completed_images = int(counts.get("enrollment_completed") or 0)
+        if requested_images != expected_images:
+            missing.append(
+                "Enrollment: issued "
+                f"{requested_images}/{expected_images} scheduled image requests"
+            )
+        if completed_images != expected_images:
+            missing.append(
+                "Enrollment: completed "
+                f"{completed_images}/{expected_images} scheduled images"
+            )
     required = ["passage_submit","http_status","http_attendance"]
     if any(p["faces"] for p in scenario["phases"]):required.append("attendance_events")
     if any(p.get("viewers",0) for p in scenario["phases"]):required.extend(("preview_frames_A","preview_frames_B"))
@@ -995,6 +1031,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "compute_target_met":not strict_missing and loaded_fps_met,
         "semantic_replacements":result["semantic_replacements"],"omitted":result["omitted"],
         "added_costs":result["added_costs"], "measurement_method":result.get("measurement_method"),
+        "expected_enrollment_work":expected_enrollment_work,
         "counts":counts,"recorder_error":recorder.get("last_error"),
         "recorder_io_probe":result.get("recorder_io_probe"),
         "settings":result.get("settings"),"recording_policy":_recording_policy(root),
