@@ -492,12 +492,13 @@ class Trace:
         with self.count_lock:
             self.counts[name] += count
 
-    def should_measure(self, stage: str) -> bool:
+    def should_measure(self, stage: str, *, scope: object | None = None) -> bool:
         """Return whether this call gets stage timestamps and a trace row."""
         if stage in FULL_TRACE_STAGES:
             return True
-        call = self.sample_calls[stage]
-        self.sample_calls[stage] = call + 1
+        key = stage if scope is None else (stage, scope)
+        call = self.sample_calls[key]
+        self.sample_calls[key] = call + 1
         return call % TRACE_SAMPLE_EVERY == 0
 
     def measurement_method(self) -> dict[str, object]:
@@ -653,13 +654,28 @@ class Scene:
         return buffer, batches
 
 
-def wrap(trace: Trace, scene: Scene, owner: Any, method: str, stage: str, adapter=None, context=None, on_finish=None) -> None:
+def wrap(
+    trace: Trace,
+    scene: Scene,
+    owner: Any,
+    method: str,
+    stage: str,
+    adapter=None,
+    context=None,
+    on_finish=None,
+    sample_scope=None,
+) -> None:
     original = getattr(owner, method)
 
     @functools.wraps(original)
     def call(*args, **kwargs):
         work_context = {} if context is None else context(*args, **kwargs)
-        measured = trace.should_measure(stage)
+        scope = None if sample_scope is None else sample_scope(*args, **kwargs)
+        measured = (
+            trace.should_measure(stage)
+            if scope is None
+            else trace.should_measure(stage, scope=scope)
+        )
         gpu_graph_stage = stage in {"detector", "pose"}
         graphs = getattr(owner, "_cuda_graphs", None) if gpu_graph_stage else None
         previous_gpu_measure = getattr(graphs, "measure_gpu_execution", False)
@@ -980,6 +996,7 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
             "update",
             "exposure_decision",
             context=lambda *_args, slot_id=slot_id, **_kwargs: {"slot_id": slot_id},
+            sample_scope=lambda *_args, slot_id=slot_id, **_kwargs: slot_id,
         )
     def model_job_context(lane):
         def context(items, *_args, **_kwargs):

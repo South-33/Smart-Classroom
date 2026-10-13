@@ -609,6 +609,33 @@ def test_wrapped_stage_keeps_context_in_saved_trace(tmp_path):
     assert event["slot_id"] == "A"
 
 
+def test_wrapped_stage_samples_independently_by_scope(tmp_path):
+    owner_a = SimpleNamespace(update=lambda _frame: None)
+    owner_b = SimpleNamespace(update=lambda _frame: None)
+    trace = benchmark.Trace(tmp_path)
+    try:
+        scene = benchmark.Scene(json.loads(SCENARIO.read_text()), trace)
+        for owner, slot in ((owner_a, "A"), (owner_b, "B")):
+            benchmark.wrap(
+                trace,
+                scene,
+                owner,
+                "update",
+                "exposure_decision",
+                context=lambda *_args, slot=slot, **_kwargs: {"slot_id": slot},
+                sample_scope=lambda *_args, slot=slot, **_kwargs: slot,
+            )
+        frame = np.empty((2, 2, 3), dtype=np.uint8)
+        for _ in range(benchmark.TRACE_SAMPLE_EVERY):
+            owner_a.update(frame)
+            owner_b.update(frame)
+    finally:
+        trace.close()
+
+    events = [json.loads(line) for line in (tmp_path / "stages.jsonl").read_text().splitlines()]
+    assert [event["slot_id"] for event in events] == ["A", "B"]
+
+
 def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path, monkeypatch):
     monkeypatch.delenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", raising=False)
     trace = benchmark.Trace(tmp_path)
