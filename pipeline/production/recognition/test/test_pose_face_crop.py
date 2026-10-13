@@ -97,6 +97,39 @@ def test_enrollment_restores_source_geometry_and_rejects_multiple_students() -> 
     assert detector.finish_prepared_detection_batch([frame], prepared, [output])[0][0] is None
 
 
+def test_enrollment_does_not_compute_discarded_head_pose(monkeypatch) -> None:
+    import pipeline.production.recognition.pose_face_crop as face
+
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    detector = PoseEnrollmentDetector(
+        SimpleNamespace(input_size=(640, 384)),
+        FaceConfig(),
+        PoseFaceCalibration(),
+        person_confidence=.18,
+    )
+    prepared = detector.prepare_detection_batch([frame])
+    points = np.asarray(_pose_points(), dtype=np.float32)[None, ...]
+    points[..., :2] *= .5
+    points[..., 1] += 12
+    output = PoseFrameDetections(
+        boxes=np.asarray([[95, 87, 225, 337]], dtype=np.float32),
+        confidences=np.asarray([.9], dtype=np.float32),
+        keypoints=points,
+    )
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("enrollment must not compute discarded head pose")
+
+    monkeypatch.setattr(face, "estimate_face_pose", forbidden)
+    detection, rejection = detector.finish_prepared_detection_batch(
+        [frame], prepared, [output]
+    )[0]
+
+    assert rejection is None
+    assert detection is not None
+    assert detection.pose is None
+
+
 def _pose_points(confidence: float = 0.95) -> tuple[tuple[float, float, float], ...]:
     points = np.zeros((17, 3), dtype=np.float32)
     points[0] = (320.0, 220.0, confidence)

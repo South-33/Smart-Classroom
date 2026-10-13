@@ -612,6 +612,8 @@ def pose_face_detection(
     track: PersonTrack,
     face_config: FaceConfig,
     calibration: PoseFaceCalibration | None = None,
+    *,
+    estimate_pose: bool = True,
 ) -> tuple[_FaceDetection | None, str | None]:
     """Create an AdaFace-compatible candidate from existing pose landmarks."""
     geometry, rejection = pose_face_geometry(
@@ -634,11 +636,15 @@ def pose_face_detection(
     if crop.size == 0:
         return None, "Pose face crop unavailable"
     face_size = min(x2 - x1, y2 - y1)
-    pose = estimate_face_pose(
-        geometry.landmarks,
-        frame.shape[:2],
-        face_size,
-        face_config.enrollment_pose,
+    pose = (
+        estimate_face_pose(
+            geometry.landmarks,
+            frame.shape[:2],
+            face_size,
+            face_config.enrollment_pose,
+        )
+        if estimate_pose
+        else None
     )
     metrics = measure_face_crop(crop, geometry.bbox, geometry.landmarks, frame.shape)
     return (
@@ -706,12 +712,17 @@ class PoseEnrollmentDetector:
                 confidence=float(output.confidences[candidate]),
                 pose_keypoints=tuple(tuple(float(value) for value in point) for point in points),
             )
-            detection, rejection = pose_face_detection(frame, track, self.face_config, self.calibration)
-            if detection is not None:
-                # Three observed points plus inferred mouth points are enough
-                # for the production crop, not independent head-angle truth.
-                # The browser's validated capture metadata owns the pose label.
-                detection = replace(detection, pose=None)
+            # Three observed points plus inferred mouth points are enough for
+            # the production crop, not independent head-angle truth. The
+            # browser's validated capture metadata owns the pose label, so do
+            # not compute a head-pose estimate that this path immediately drops.
+            detection, rejection = pose_face_detection(
+                frame,
+                track,
+                self.face_config,
+                self.calibration,
+                estimate_pose=False,
+            )
             results.append((detection, rejection))
         return results
 
