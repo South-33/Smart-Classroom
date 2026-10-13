@@ -1,0 +1,67 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Test whether remote preview JPEG can encode directly from the active shared-memory preview slot, validating the publication header after encode, to remove the 640x360 reader frame copy without changing source pixels, JPEG quality, stream cadence or wire bytes.",
+  "scope": "Disposable off-path mmap encoder probe only. Production preview IPC and remote server source were not changed.",
+  "semantic_gate": {
+    "jpeg_quality": 72,
+    "static_live_camera_a_jpeg_bytes_exact": true,
+    "static_live_camera_b_jpeg_bytes_exact": true,
+    "decoded_max_abs": 0,
+    "live_source_sequence_gaps": 0,
+    "live_success_fps": "approximately 30 for both slots in all reference/candidate windows"
+  },
+  "static_exact_probe": {
+    "rounds_per_variant_per_slot": 600,
+    "camera_a": {
+      "reference_thread_cpu_mean_ms": 1.750322,
+      "candidate_thread_cpu_mean_ms": 1.605978,
+      "saved_ms": 0.144344
+    },
+    "camera_b": {
+      "reference_thread_cpu_mean_ms": 1.744389,
+      "candidate_thread_cpu_mean_ms": 1.584698,
+      "saved_ms": 0.159691
+    },
+    "production_rate_upper_bound": "At 30 encodes/s per camera the measured full-frame read/copy removal is about 9.12 ms CPU/s total, approximately 0.91% of one CPU core."
+  },
+  "live_validation": {
+    "first_candidate_screen_seconds_per_slot": 10,
+    "first_candidate": {
+      "camera_a_fps": 29.9971,
+      "camera_b_fps": 30.0991,
+      "camera_a_validation_races_per_success": 0.3733,
+      "camera_b_validation_races_per_success": 0.3522,
+      "source_sequence_gaps": 0
+    },
+    "isolated_remote_stopped_interleaved_windows": {
+      "window_seconds": 4,
+      "order": ["reference", "candidate", "candidate", "reference"],
+      "reference_thread_cpu_percent_one_core_mean": {
+        "camera_a": 9.1738,
+        "camera_b": 11.2012,
+        "combined": 20.375
+      },
+      "candidate_thread_cpu_percent_one_core_mean": {
+        "camera_a": 7.9958,
+        "camera_b": 9.85,
+        "combined": 17.8458
+      },
+      "combined_delta_points": -2.5292,
+      "candidate_validation_races": {
+        "camera_a": 71,
+        "camera_b": 57,
+        "successful_frames_each_camera_total": 242
+      },
+      "source_sequence_gaps": 0,
+      "post_restore_health": "PASS; production runtime RUNNING, A/B 30 FPS, recorder background 2 FPS"
+    },
+    "polling_note": "The disposable live probe polls every 1 ms. Production RemotePreviewEncoder polls up to 5 ms with a 2 ms post-encode wait, so the live CPU delta overstates production header/syscall polling savings. The static 0.14-0.16 ms/frame result is the cleaner causal bound for removing the owned frame copy."
+  },
+  "restart_safety": {
+    "current_writer": "PreviewStreamWriter opens the stable path with w+b and truncates/reinitializes the same inode on writer restart.",
+    "mmap_risk": "A long-lived read-only mmap can be invalid while that inode is temporarily truncated; making this robust would require changing writer lifecycle to atomic inode replacement or adding another ownership protocol.",
+    "complexity": "That IPC lifecycle rewrite is materially larger than the measured approximately 0.91% one-core causal copy saving."
+  },
+  "decision": "REJECT. Direct mmap encoding is byte-exact and measurably cheaper, but the production-scale causal saving is too small to justify a restart-safe preview IPC lifecycle rewrite. Keep the current owned snapshot copy and already-qualified one-chunk shared-JPEG delivery.",
+  "production_runtime_changed": false
+}
