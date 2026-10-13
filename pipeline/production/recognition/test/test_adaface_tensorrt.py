@@ -93,6 +93,16 @@ def test_legacy_adaface_manifest_remains_loadable_for_rebuild_recovery(
     )
 
 
+def test_adaface_normalization_preserves_all_uint8_values_exactly() -> None:
+    import torch
+    from pipeline.production.recognition.adaface_tensorrt import _normalize_adaface_input_
+
+    values = torch.arange(256, dtype=torch.float32)
+    expected = values.clone().div_(255.0).sub_(0.5).div_(0.5)
+    actual = _normalize_adaface_input_(values.clone())
+
+    assert torch.equal(actual, expected)
+
 def test_adaface_binding_cache_reuses_unchanged_shape_and_rebinds(monkeypatch):
     from types import SimpleNamespace
     from pipeline.production.recognition.adaface_tensorrt import TensorRTAdaFaceRunner

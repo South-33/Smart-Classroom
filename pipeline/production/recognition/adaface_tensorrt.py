@@ -18,6 +18,17 @@ ADAFACE_TENSORRT_SCHEMA = TENSORRT_DEVICE_MANIFEST_SCHEMA
 ADAFACE_TENSORRT_MAX_BATCH = 4
 
 
+def _normalize_adaface_input_(model_input: torch.Tensor) -> torch.Tensor:
+    """Normalize integer-valued float32 pixels with one fewer CUDA kernel.
+
+    TensorRT input is populated from uint8 RGB, so every value is in 0..255.
+    Across that complete domain, ``x / 127.5 - 1`` is bit-identical to the
+    previous ``(x / 255 - 0.5) / 0.5`` float32 sequence while removing the
+    final elementwise divide launch.
+    """
+    return model_input.div_(127.5).sub_(1.0)
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -125,7 +136,7 @@ class TensorRTAdaFaceRunner:
         model_input, embeddings, norms = buffers
         with torch.cuda.stream(self._stream):
             model_input.copy_(rgb_cpu_batch)
-            model_input.div_(255.0).sub_(0.5).div_(0.5)
+            _normalize_adaface_input_(model_input)
             self._bind_batch(shape, model_input, embeddings, norms)
             if not self._context.execute_async_v3(self._stream.cuda_stream):
                 raise RuntimeError("AdaFace TensorRT execution failed")
