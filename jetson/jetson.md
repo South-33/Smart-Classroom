@@ -748,21 +748,23 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ### Compute benchmark
 
-The current accepted full measurement is
-`benchmark/output/detector-warp-full-20261013`: 20 seconds of
+The current accepted full measurement is the independent confirmation
+`benchmark/output/detector-warp-full-repeat-20261013`: 20 seconds of
 warmup and seven 30-second phases, using the minimal display session and current
-service policy. Normal / busy / overload reached about 29.96 / 29.20 / 23.14
-processed FPS per camera. All 176 requested enrollment images completed; 1,377
+service policy. Normal / busy / overload reached about 29.96 / 29.14 / 23.44
+processed FPS per camera. All 176 requested enrollment images completed; 1,381
 recording pairs were written without recorder queue drops and all eight sessions
-sealed. Busy / overload event recording reached about 14.60 / 14.83 FPS against
+sealed. Busy / overload event recording reached about 14.70 / 14.80 FPS against
 the 15 FPS target. GPU clocks stayed at 816 MHz and OC3 was flat at 3 during
-the candidate (the preceding accepted run was flat at 2). Capture misses and
+the repeat (the preceding pose baseline was flat at 2). Capture misses and
 scheduler replacements remain visible. Against the immediately preceding
 `pose-prelaunch-recorder-full-20261013` accepted baseline, qualified 1080p
-detector `input_prepare` wall fell about 55% in busy (4.45 -> 2.00 ms) and 61%
-in overload (4.68 -> 1.84 ms), while caller CPU fell from about 3.74 ms to
-1.41-1.45 ms. Busy / overload processing moved 29.07 -> 29.20 and 23.07 ->
-23.14 FPS; recovery stayed 29.88 -> 29.87. The change exploits the exact 3:1
+detector `input_prepare` wall fell about 58% in busy (4.45 -> 1.85 ms) and 61%
+in overload (4.68 -> 1.83 ms), while caller CPU fell from about 3.74 ms to
+1.40-1.44 ms. Busy / overload processing moved 29.07 -> 29.14 and 23.07 ->
+23.44 FPS; recovery stayed 29.88 -> 29.89. The first full candidate independently
+showed the same preparation saving, so this is a repeated work-removal result
+rather than a short-run artifact. The change exploits the exact 3:1
 camera-to-detector geometry and produces the same letterbox bytes; it does not
 change frame cadence, model geometry, thresholds, recording policy or recognition
 eligibility. The earlier accepted pose prelaunch remains part of this baseline.

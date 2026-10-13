@@ -201,5 +201,58 @@
       "measured_source_matches_worktree": true
     }
   },
-  "decision": "ACCEPT. The full workload shows a repeatable ~55-65% reduction in detector input-preparation wall/CPU cost with essentially flat-to-slightly-better whole-appliance throughput and no loss of requested work. The implementation is a small exact-geometry specialization, so the CPU saving justifies its minimal complexity even though the full appliance FPS gain is modest."
+  "decision": "ACCEPT. The full workload shows a repeatable ~55-65% reduction in detector input-preparation wall/CPU cost with essentially flat-to-slightly-better whole-appliance throughput and no loss of requested work. The implementation is a small exact-geometry specialization, so the CPU saving justifies its minimal complexity even though the full appliance FPS gain is modest.",
+  "repeat_full_confirmation": {
+    "run": "jetson/benchmark/output/detector-warp-full-repeat-20261013",
+    "workload_complete": true,
+    "enrollment_completed": 176,
+    "recording_written_pairs": 1381,
+    "recording_dropped_pairs": 0,
+    "complete_sessions": 8,
+    "unsealed_sessions": 0,
+    "processed_fps_per_camera": {
+      "normal": 29.963,
+      "busy": 29.138,
+      "overload": 23.443,
+      "recovery": 29.892
+    },
+    "recording_fps": {
+      "normal": 2.0,
+      "busy": 14.7,
+      "overload": 14.8,
+      "recovery": 7.2
+    },
+    "input_prepare_wall_ms_mean": {
+      "normal": 1.67,
+      "busy": 1.849,
+      "overload": 1.832,
+      "recovery": 1.58
+    },
+    "input_prepare_thread_cpu_ms_mean": {
+      "normal": 1.364,
+      "busy": 1.398,
+      "overload": 1.435,
+      "recovery": 1.397
+    },
+    "capture_missing_total": {
+      "busy": 14,
+      "overload": 215,
+      "recovery": 7
+    },
+    "scheduler_replacements_total": {
+      "busy": 33,
+      "overload": 163,
+      "recovery": 12
+    },
+    "recognition_queue_evictions": {
+      "busy": 0,
+      "overload": 0
+    },
+    "gpu_clock_hz": 816000000,
+    "oc3_first_last": [
+      3,
+      3
+    ],
+    "note": "Independent full repeat with the same candidate source. It confirms the preparation saving and flat recovery; whole-appliance FPS remains a modest capacity gain rather than the primary reason to retain the branch."
+  }
 }
