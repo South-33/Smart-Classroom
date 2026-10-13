@@ -981,7 +981,15 @@ busy/overload rates were 29.70/24.33/15.36 before and 29.65/24.42/15.73 after.
 Both runs still lost source frames; event recording remained below 15 FPS.
 This proves cheaper measurement, not a repeatable production FPS gain.
 Comparison output includes sampler CPU deltas and identifies this helper as
-measurement code. Shared recording/preview readers also omit an unnecessary
+measurement code. The October 14
+[process-census cleanup](receipts/benchmark-proc-snapshot-accepted-20261014.json)
+keeps that same one-second all-process census and PID/start-time/PPID fields but
+reads each short `/proc/<pid>/stat` record with `os.open`/`os.read` instead of
+constructing a Python file object per PID. On about 282 live processes, the
+process snapshot fell from roughly 7.91 to 6.49 ms thread CPU and a faithful
+complete slow-sampler probe fell from 16.44 to 14.75 ms. This is observer work
+removal only; sampling cadence and evidence are unchanged and no production FPS
+gain is claimed. Shared recording/preview readers also omit an unnecessary
 existence check; a separate leaf probe saved about 3 microseconds per poll.
 Temperature polling reads only the CPU/GPU temperatures it returns; it still
 discovers all zones and reads every OC3 counter each call. The same receipt
