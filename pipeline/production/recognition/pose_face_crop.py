@@ -724,7 +724,12 @@ class PoseEnrollmentDetector:
                 track_id=0,
                 bbox=tuple(int(round(value)) for value in bbox),
                 confidence=float(output.confidences[candidate]),
-                pose_keypoints=tuple(tuple(float(value) for value in point) for point in points),
+                # Enrollment face geometry reads only COCO nose/eyes (0..2).
+                # Do not materialize the other 14 body joints as Python tuples.
+                pose_keypoints=tuple(
+                    tuple(float(value) for value in point)
+                    for point in points[:3]
+                ),
             )
             # Three observed points plus inferred mouth points are enough for
             # the production crop, not independent head-angle truth. The

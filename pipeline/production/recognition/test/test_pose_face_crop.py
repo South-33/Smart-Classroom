@@ -93,6 +93,7 @@ def test_enrollment_restores_source_geometry_and_rejects_multiple_students() -> 
     assert detection.pose is None  # Inferred mouth points cannot verify head angles.
     assert detection.bbox == expected.bbox
     np.testing.assert_array_equal(detection.aligned, expected.aligned)
+    np.testing.assert_array_equal(detection.landmarks, expected.landmarks)
     output.confidences[1] = .8
     assert detector.finish_prepared_detection_batch([frame], prepared, [output])[0][0] is None
 
