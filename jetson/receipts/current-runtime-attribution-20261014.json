@@ -1,0 +1,83 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Refresh whole-appliance quiet-runtime attribution after the latest accepted optimizations so subsequent work targets current owners rather than historical hotspots.",
+  "scope": "Read-only diagnostics on the restored pilot. No service configuration, workload cadence, model, camera, preview, recording or UI source was changed by this attribution pass.",
+  "quiet_process_screen": {
+    "duration_seconds": 8.013,
+    "camera_a_child_video0_cpu_percent_one_core": 29.95,
+    "engine_parent_cpu_percent_one_core": 29.58,
+    "terminal_service_python_cpu_percent_one_core": 15.47,
+    "xorg_cpu_percent_one_core": 11.48,
+    "passage_child_no_video_cpu_percent_one_core": 6.36,
+    "camera_b_child_video2_cpu_percent_one_core": 4.12,
+    "recorder_python_cpu_percent_one_core": 1.50,
+    "recorder_background_ffmpeg_cpu_percent_one_core": [1.75, 1.50],
+    "remote_service_cpu_percent_one_core": 0.62,
+    "camera_processed_fps": {"A": 30.0, "B": 30.0},
+    "remote_note": "No sustained viewer demand during this quiet screen; this is not a loaded remote-preview capacity result."
+  },
+  "camera_worker_attribution": {
+    "camera_a_pid": 359926,
+    "camera_a_device": "/dev/video0",
+    "camera_a_rss_kib": 144804,
+    "camera_b_pid": 359927,
+    "camera_b_device": "/dev/video2",
+    "camera_b_rss_kib": 110888,
+    "passage_pid": 359871,
+    "passage_video_fds": [],
+    "passage_rss_kib": 414700,
+    "camera_a_copy_audit": "Active profile has no flips. Camera reader reserves an unpublished shared-memory slot before capture and passes it as cv2.VideoCapture.read(image=destination); _fill_ring_slot copies only when the backend did not honor that destination. No mandatory orientation/full-frame staging copy remains."
+  },
+  "engine_parent_python_profile": {
+    "run": "jetson/benchmark/output/engine-current-python-profile-20261014",
+    "duration_seconds": 20,
+    "samples": 5219,
+    "read_errors": 0,
+    "project_samples": 3285,
+    "dominant_blocked_callers": {
+      "camera_lease_wait_stack_observations": 1783,
+      "control_ipc_accept_stack_observations": 967
+    },
+    "notable_leaf_observations": {
+      "cuda_stream_synchronize": 156,
+      "multiprocessing_recv": 58,
+      "camera_b_prepare_detector_frame_native": 39,
+      "prepare_detector_frame_for_shape": 33,
+      "runtime_metrics_listcomp": 13,
+      "yuyv_to_bgr": 12
+    },
+    "interpretation": "The engine parent does not expose a new large Python-loop hotspot. Most samples are waits or native/model completion. The active project leaves correspond to files already under concurrent Camera-B preparation, detector geometry and resource-metric optimization."
+  },
+  "terminal_raster_python_profile": {
+    "run": "jetson/benchmark/output/terminal-raster-python-profile-20261014",
+    "duration_seconds": 20,
+    "samples": 929,
+    "read_errors": 0,
+    "qt_event_loop_stack_observations": 836,
+    "active_project_callers": {
+      "refresh": 60,
+      "set_camera_frame": 52,
+      "preview_ipc_read": 21,
+      "pixmap_conversion": 13
+    },
+    "interpretation": "There is no unrelated Python business-logic hotspot in the terminal. The unresolved terminal plus Xorg cost belongs to the native Qt/X11 presentation path, making the existing OpenGL A/B the appropriate next renderer experiment."
+  },
+  "other_screened_boundaries": {
+    "remote_jpeg_tobytes_cpu_ms_per_frame_mean": 0.001468,
+    "remote_jpeg_tobytes_decision": "Too small to justify transport ownership changes; JPEG encode remains the remote hotspot under viewer demand.",
+    "resource_sysfs_topology_cache_cpu_saved_ms_per_1hz_sample": {
+      "clocks": 0.367,
+      "thermal": 0.783,
+      "power": 0.629,
+      "total": 1.779
+    },
+    "resource_cache_note": "Useful but modest observer cleanup. Integration belongs in the shared system_resources owner, which is concurrently modified; no duplicate benchmark-only implementation was added."
+  },
+  "priority_conclusion": [
+    "Camera A remains the largest quiet worker, but direct ring capture is already in place and multiple exact decoder/backend alternatives have been rejected.",
+    "Terminal plus Xorg is the largest unresolved non-engine quiet cost and already has an owned OpenGL candidate awaiting matched A/B qualification.",
+    "Engine parent active Python work is small and overlaps branches already under ownership; do not infer a hidden 29.6%-core Python hotspot from total process CPU.",
+    "Loaded recorder and remote costs remain important but their recent codec/transport alternatives have failed acceptance gates."
+  ],
+  "decision": "DIAGNOSTIC ONLY. Use this as current priority evidence; no production performance claim is derived from Python sample counts or the quiet no-viewer remote rate."
+}
