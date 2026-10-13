@@ -1,0 +1,305 @@
+{
+  "date": "2026-10-13",
+  "source_commit": "6ac1fc3965b80e35833fcddb33f86f6b1220fdc6",
+  "purpose": "Fresh whole-appliance diagnosis; rank substantial optimization leads without changing production behavior.",
+  "runs": {
+    "live": "jetson/benchmark/output/live-appliance-review-20261013",
+    "capacity": "jetson/benchmark/output/appliance-capacity-review2-20261013",
+    "gpu_diagnostic": "jetson/benchmark/output/appliance-gpu-review-20261013"
+  },
+  "method": {
+    "live_seconds": 15,
+    "capacity_warmup_seconds": 20,
+    "capacity_phase_seconds": 30,
+    "capacity_phases": 7,
+    "gpu_warmup_seconds": 20,
+    "gpu_phase_seconds": 8,
+    "gpu_phases": 7,
+    "gpu_detail": "graph envelopes plus sampled detector/pose GPU timing; diagnostic-only FPS"
+  },
+  "live": {
+    "processed_fps_per_camera": 30,
+    "cpu_core_running_percent": [
+      17.091,
+      23.7,
+      22.739,
+      24.51,
+      36.589,
+      32.843
+    ],
+    "gpu_load_mean_percent": 19.4517,
+    "gpu_hz": 816000000,
+    "cpu_max_khz": 1728000,
+    "oc3_first": 2,
+    "oc3_last": 2,
+    "inside_vision": "UNAVAILABLE due to physical darkness, gain/shutter already at endpoint"
+  },
+  "capacity": {
+    "workload_complete": true,
+    "coverage_complete": false,
+    "recorded_pairs": 1335,
+    "recording_dropped_pairs": 0,
+    "missing_work": [
+      "quiet: camera B replaced 1 scheduler frames",
+      "normal: camera B replaced 1 scheduler frames",
+      "enrollment_only: camera B replaced 2 scheduler frames",
+      "enrollment: camera A replaced 4 scheduler frames",
+      "enrollment: camera B replaced 6 scheduler frames",
+      "busy: camera A missed 13 child frames",
+      "busy: camera A replaced 30 scheduler frames",
+      "busy: camera B missed 21 child frames",
+      "busy: camera B replaced 22 scheduler frames",
+      "overload: camera A missed 132 child frames",
+      "overload: camera A replaced 92 scheduler frames",
+      "overload: camera B missed 179 child frames",
+      "overload: camera B replaced 47 scheduler frames",
+      "recovery: camera A missed 3 child frames",
+      "recovery: camera A replaced 6 scheduler frames",
+      "recovery: camera B missed 4 child frames",
+      "recovery: camera B replaced 7 scheduler frames"
+    ]
+  },
+  "capacity_phases": [
+    {
+      "phase": "quiet",
+      "fps": {
+        "A": 30.007,
+        "B": 30.007
+      },
+      "recorded_fps": 2.0,
+      "target_recording_fps": 2.0,
+      "cpu_percent": 32.532812868641294,
+      "gpu_percent": 26.12541806020067,
+      "gpu_clocks": [
+        816000000
+      ],
+      "oc3": {
+        "first": 2,
+        "last": 2
+      }
+    },
+    {
+      "phase": "normal",
+      "fps": {
+        "A": 29.917,
+        "B": 29.917
+      },
+      "recorded_fps": 2.0,
+      "target_recording_fps": 2.0,
+      "cpu_percent": 38.40713586795131,
+      "gpu_percent": 48.42307692307692,
+      "gpu_clocks": [
+        816000000
+      ],
+      "oc3": {
+        "first": 2,
+        "last": 2
+      }
+    },
+    {
+      "phase": "busy",
+      "fps": {
+        "A": 28.481,
+        "B": 28.481
+      },
+      "recorded_fps": 14.533,
+      "target_recording_fps": 14.562289562289562,
+      "cpu_percent": 57.23850806159466,
+      "gpu_percent": 41.93804713804713,
+      "gpu_clocks": [
+        816000000
+      ],
+      "oc3": {
+        "first": 2,
+        "last": 2
+      }
+    },
+    {
+      "phase": "overload",
+      "fps": {
+        "A": 22.037,
+        "B": 22.037
+      },
+      "recorded_fps": 13.4,
+      "target_recording_fps": 15.0,
+      "cpu_percent": 57.78110720298085,
+      "gpu_percent": 34.2312925170068,
+      "gpu_clocks": [
+        816000000
+      ],
+      "oc3": {
+        "first": 2,
+        "last": 2
+      }
+    }
+  ],
+  "enrollment": {
+    "requested": 176,
+    "completed": 176,
+    "accuracy_claim": false
+  },
+  "detector_diagnostic_same_sample_calls": {
+    "phase": "overload",
+    "samples": 21,
+    "sample_wall_ms": 21.003761523809526,
+    "sample_thread_cpu_ms": 5.228367238095238,
+    "sample_off_cpu_ms": 15.775394285714288,
+    "sample_runqueue_ms": 1.0662491428571428,
+    "gpu_execution_ms": 5.720621722085135,
+    "preprocess_wall_ms": 4.677861857142857,
+    "preprocess_off_cpu_ms": 3.3274542380952377,
+    "completion_wait_ms": 5.5557861428571425,
+    "scope": "Same sampled detector calls; profiled diagnostic, not capacity evidence"
+  },
+  "gpu_capture_health": {
+    "application_exit": 0,
+    "perfetto_health": {
+      "warnings": [],
+      "errors": []
+    },
+    "cupti_health": {
+      "process_summaries": [
+        {
+          "dropped_records": 0,
+          "query_errors": 0
+        }
+      ],
+      "dropped_records": 0,
+      "query_errors": 0,
+      "errors": []
+    },
+    "detail_health": null,
+    "python_profile": null
+  },
+  "gpu_zoom": {
+    "start_seconds": 84.315110261,
+    "seconds": 0.1,
+    "pid": 206327,
+    "caller_state_ms": [
+      {
+        "pid": 206327,
+        "tid": 206327,
+        "states": {
+          "Running": 33.740004,
+          "S": 63.297222,
+          "R": 2.962774
+        }
+      },
+      {
+        "pid": 206327,
+        "tid": 206491,
+        "states": {
+          "Running": 5.989141,
+          "S": 93.767263,
+          "R": 0.243596
+        }
+      }
+    ],
+    "longest_host_calls": [
+      {
+        "name": "cudaStreamSynchronize",
+        "pid": 206327,
+        "tid": 206491,
+        "start_seconds": 84.400058068,
+        "wall_ms": 7.137125
+      },
+      {
+        "name": "cudaStreamSynchronize",
+        "pid": 206327,
+        "tid": 206327,
+        "start_seconds": 84.342845481,
+        "wall_ms": 5.423231
+      },
+      {
+        "name": "cudaStreamSynchronize",
+        "pid": 206327,
+        "tid": 206491,
+        "start_seconds": 84.353964209,
+        "wall_ms": 5.286553
+      },
+      {
+        "name": "cudaStreamSynchronize",
+        "pid": 206327,
+        "tid": 206327,
+        "start_seconds": 84.390132253,
+        "wall_ms": 4.956012
+      },
+      {
+        "name": "cudaGraphLaunch",
+        "pid": 206327,
+        "tid": 206491,
+        "start_seconds": 84.399801034,
+        "wall_ms": 0.19108
+      }
+    ]
+  },
+  "optimization_leads": [
+    {
+      "priority": 1,
+      "question": "What makes host work and GPU handoffs stretch under dense load?",
+      "evidence": "Capacity model-batch wall mean grows 21.203 -> 35.279 ms, while GPU load falls 48.42 -> 34.23%. Diagnostic detector execution stays near 5.7 ms; same-sample elapsed time is 21.004 ms and runnable delay is 1.066 ms. Expected completion waits account for part of the elapsed time. Remaining blocking needs targeted attribution, not blind removal of synchronization."
+    },
+    {
+      "priority": 2,
+      "question": "Which dense-scene CPU bursts stop the next camera batch from feeding the GPU?",
+      "evidence": "Diagnostic exposure mean 3.960 ms, median 0.252 ms, p95 16.235 ms. Inspect the owner/overlap and output invariants before changing cadence or repeating rejected exposure micro-optimizations."
+    },
+    {
+      "priority": 3,
+      "question": "Why does event recording write 13.4 pairs/s at a 15 pairs/s target under overload?",
+      "evidence": "Recorder cgroup including encoders uses 94.49% of one CPU core, with zero queue drops. Source losses and atomic-pair/request waiting remain plausible contributors. The recorder already advances an anchored periodic deadline; do not assume it resets its phase after every frame."
+    }
+  ],
+  "separate_user_visible_issue": "Earlier dashboard-query trace found a 30.09-second current-day request with day-manifest loading, JSON decoding and path handling prominent; see whole-jetson-agent-harness-20261013.json. UI redesign remains separate work.",
+  "interpretation_limits": [
+    "One full capacity run establishes current measurements, not a causal performance improvement.",
+    "Deep tracing changes timing and application privilege. Do not subtract profiler cost or use diagnostic FPS as capacity.",
+    "Camera wait in ordinary 30 FPS live operation is expected. No unexpected live CPU hog or new OC3 was observed.",
+    "Synthetic image content increases encoder cost; counts are per camera. Do not equate this workload with an empty/dark live room.",
+    "Closed recorder output and completed enrollment workload do not prove identity accuracy."
+  ],
+  "runtime_changes": false,
+  "collection": {
+    "live_verified_files": 8,
+    "gpu_verified_files": 46,
+    "capacity_verified_files": 65,
+    "device_generated_duplicates_released": true,
+    "real_recordings_deleted": false
+  },
+  "capacity_stage_costs_ms": {
+    "normal": {
+      "model_batch": {
+        "wall_ms": 21.203,
+        "caller_cpu_ms": 5.874
+      },
+      "detector": {
+        "wall_ms": 8.836,
+        "caller_cpu_ms": 2.067
+      },
+      "exposure_decision": {
+        "wall_ms": 0.621,
+        "caller_cpu_ms": 0.461
+      }
+    },
+    "overload": {
+      "model_batch": {
+        "wall_ms": 35.279,
+        "caller_cpu_ms": 12.227
+      },
+      "detector": {
+        "wall_ms": 15.899,
+        "caller_cpu_ms": 2.638
+      },
+      "exposure_decision": {
+        "wall_ms": 4.122,
+        "caller_cpu_ms": 3.386
+      }
+    }
+  },
+  "verification": {
+    "post_run_health": "PASS: all five services active, zero restarts, A/B processing 30.0 FPS, background recording 2 FPS, telemetry fresh",
+    "runtime_source_changes": false,
+    "pending_device_operations": false,
+    "local_checks": "JSON parsed; git diff --check passed. Data/docs-only pass."
+  }
+}
