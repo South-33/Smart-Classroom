@@ -50,6 +50,16 @@ Each camera preview is JPEG-encoded once at the selected rate. Viewers share the
 
 On Oct 11, framed camera delivery was simplified from two ASGI body chunks per frame (protocol header, then the already-shared JPEG) to one contiguous body chunk. The byte stream is unchanged and the client still uses exact-length reads; JPEG encoding, quality, dimensions and cadence are unchanged. In the matched short Jetson A/B, `ui/dashboard/server/server.py` was the only source difference: remote-process CPU fell from about 36.9% to 33.3% of one core in busy and 28.4% to 27.2% in overload, while processed throughput rose from about 25.25 to 25.59 FPS/camera busy and 18.56 to 19.09 overload. Recording-pair drops stayed zero. Keep the change as a small protocol-delivery work reduction; it does not remove the remaining overload misses/replacements. Evidence: [remote-onechunk-20261011.json](../../jetson/receipts/remote-onechunk-20261011.json).
 
+The installed NVIDIA `nvjpegenc` preview path is also closed by whole-process
+evidence. A persistent hardware pipeline can reduce the Python calling-thread
+time, but that hides native plugin-worker CPU. After correcting JPEG/video range
+and raising hardware quality enough to approach the current q72 decoded fidelity,
+an eight-frame live/synthetic suite used about 1.39x the reference process CPU
+and produced JPEGs about 1.16x as large on average; one live frame still missed
+the strict PSNR parity gate. Keep libjpeg-turbo. Native/hardware encoder trials
+must compare process/cgroup CPU rather than `thread_time` alone. Evidence:
+[remote nvjpeg rejection](../../jetson/receipts/remote-nvjpeg-preview-rejected-20261014.json).
+
 Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
 
 Live cameras display their latest frames independently; browser arrival does not

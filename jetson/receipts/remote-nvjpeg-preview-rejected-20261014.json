@@ -1,0 +1,49 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Test whether the installed NVIDIA nvjpegenc path can reduce remote-preview JPEG CPU without lowering the configured 640x360, 30 FPS, quality-72 preview fidelity.",
+  "production_reference": "OpenCV cv2.imencode JPEG at quality 72, backed by the installed libjpeg-turbo8 system library.",
+  "candidate": "Persistent GStreamer nvjpegenc pipeline fed full-range JPEG YCbCr 4:2:0 prepared from the existing BGR preview. Candidate quality 80 was selected only after lower hardware-quality settings failed the decoded-fidelity gate.",
+  "device_capability": {
+    "nvjpegenc_available": true,
+    "plugin": "/usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstnvjpeg.so",
+    "accepted_cpu_visible_formats": [
+      "I420",
+      "YV12",
+      "GRAY8"
+    ],
+    "rgb_capable_nvimagenc_available": false,
+    "opencv_jpeg_library": "libjpeg-turbo8"
+  },
+  "range_followup": {
+    "finding": "Feeding OpenCV video-range I420 directly lifted dark pixels by roughly 15-17 levels and reduced live-frame decoded PSNR to about 24-26 dB. This was a JPEG full-range versus video-range mismatch, not an acceptable quality trade.",
+    "correction": "Convert BGR to full-range JPEG YCbCr and box-filter chroma to 4:2:0 before nvjpegenc.",
+    "result": "The corrected path recovered image quality closely enough to justify a broader suite."
+  },
+  "quality_suite": {
+    "frames": [
+      "gradient",
+      "4px luma checker",
+      "2px chroma checker",
+      "text and sharp edges",
+      "smooth random texture",
+      "random noise",
+      "live camera A",
+      "live camera B"
+    ],
+    "reference_quality": 72,
+    "candidate_quality": 80,
+    "all_candidate_mae_not_worse": true,
+    "all_candidate_psnr_not_worse": false,
+    "live_b_psnr_delta_db": -0.1149,
+    "mean_candidate_to_reference_jpeg_size_ratio": 1.1615,
+    "mean_candidate_to_reference_process_cpu_ratio": 1.3914,
+    "interpretation": "The higher hardware quality generally preserved or improved decoded error, but it still missed the strict PSNR parity gate on one live frame, enlarged network payloads by about 16% on average, and consumed about 39% more process CPU across the representative suite."
+  },
+  "measurement_correction": {
+    "initial_observation": "Calling-thread timing alone made nvjpegenc appear to reduce encode CPU substantially.",
+    "problem": "That timing excludes native/GStreamer worker CPU.",
+    "qualified_measurement": "Process-wide CPU includes the native encoder/plugin worker threads and reverses the conclusion.",
+    "rule": "Use process/cgroup CPU, not Python thread_time alone, when comparing native or hardware-plugin service work."
+  },
+  "decision": "REJECT. Keep the current libjpeg-turbo preview encoder. nvjpegenc does not provide a faithful whole-process CPU reduction on this workload and increases wire bytes. Do not reopen this branch without a materially different RGB/full-range encoder or lower total process CPU with equal-or-better decoded quality."
+}
