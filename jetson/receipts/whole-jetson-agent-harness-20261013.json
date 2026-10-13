@@ -1,0 +1,80 @@
+{
+  "date": "2026-10-13",
+  "goal": "Qualify a worker-first whole-Jetson compute diagnostic harness for LLM agents, with compact text answers, exact ownership where recorded, raw evidence preservation, and a guarded manager comparison layer.",
+  "status": "qualified_worker_harness",
+  "interfaces": {
+    "default_worker": "benchmark trace report <trace-run> [--work <compute-run>]",
+    "bounded_worker": "benchmark trace inspect <trace-run> --events --start <seconds> --seconds <duration> [--pid <pid>] [--work <compute-run>]",
+    "targeted_native_followups": ["--detail io", "--detail stacks --pid <live-pid>", "--detail memory"],
+    "raw_reader": "benchmark trace query <system.sqlite> <read-only SQL>",
+    "manager": "benchmark compare <reference-run> <candidate-run>",
+    "human_secondary": "benchmark trace report ... --html"
+  },
+  "finish_conditions": {
+    "delivered_work": {
+      "qualified": true,
+      "evidence": "Per-camera processing, source/capture losses, queue/frame age, preview loopback delivery, recorder selection, completed recorder-session membership, and requested/completed enrollment work are retained."
+    },
+    "resource_cost": {
+      "qualified": true,
+      "evidence": "Phase-scoped process CPU, top threads, exact scheduler running time per observed core, runnable/sleep evidence, clocks/power/temperature, and optional CUDA APIs/flows/execution/copies/allocations are separate lanes rather than additive latency."
+    },
+    "work_ownership": {
+      "qualified": true,
+      "evidence": "Caller/work IDs, dispatch/frame IDs, exact deferred crop job IDs, enrollment GPU request IDs and enrollment request IDs link recorded work without substituting temporal overlap for identity."
+    },
+    "lifecycle_state": {
+      "qualified": true,
+      "evidence": "Deferred face jobs expose queued/replaced/not-admitted/submitted/finished/failed/discarded/retired states; enrollment GPU requests expose admission, partial claims, caller timeout and terminal state; enrollment requests distinguish produced from locally committed embeddings."
+    },
+    "device_conditions": {
+      "qualified": true,
+      "evidence": "OC counters, selected and observed clocks, board/module power and temperature stay in the same report with observation bounds."
+    },
+    "memory_io_waits": {
+      "qualified": true,
+      "evidence": "Native Perfetto RSS/PSS, syscall intervals and targeted stacks are qualified; logical CUDA allocations remain separate. Wait evidence is not promoted to I/O/lock/driver cause without ownership evidence."
+    },
+    "reproducibility_and_trust": {
+      "qualified": true,
+      "evidence": "Raw pftrace/SQLite, workload JSONL, source/settings/model provenance, boot identity, clock anchors, capture-loss checks, truncation flags, completed-work checks and measured observer cost are preserved."
+    },
+    "graphless_agent_use": {
+      "qualified": true,
+      "evidence": "Default output is compact text/JSON diagnosis with bounded tables and zoom. HTML is optional; deeper evidence uses the same bounded readers or read-only SQL."
+    }
+  },
+  "qualified_captures": {
+    "job_and_output_lineage": "jetson/receipts/job-lineage-tracing-20261013.json",
+    "wait_io_stack_memory": "jetson/receipts/wait-io-stack-tracing-20261013.json",
+    "gpu_and_system_trace": "jetson/receipts/system-tracing-20261012.json"
+  },
+  "observer_cost": {
+    "qualified": true,
+    "method": "Two matched job-link on/off diagnostic screens with raw FPS left uncorrected.",
+    "repeat_raw_fps_delta_percent_on_vs_off": {"normal": -0.62, "enrollment": -0.98, "busy": -0.03, "overload": 2.14, "recovery": -2.51},
+    "repeat_extra_stage_rows": 3979,
+    "repeat_completed_enrollment_images": {"links_on": 60, "links_off": 48},
+    "interpretation": "Small mixed changes do not establish a correction factor or a production capacity gain/loss. The repeat also completed different amounts of enrollment work, so its FPS deltas are not an isolated overhead estimate. The diagnostic observer adds event volume and some timing perturbation."
+  },
+  "production_behavior": {
+    "gpu_queue_observer_default": "disabled (None)",
+    "job_output_observers": "enabled only in launched benchmark traces unless deliberately disabled for a matched observer-cost control",
+    "scheduling_change": false
+  },
+  "verification": {
+    "benchmark_tests": "79 passed",
+    "repository_verify": "PASS: Python/static suites, backend types, ui/web tests+build, ui/dashboard tests+build, native Rust shell",
+    "diff_check": "PASS",
+    "live_health_before_checkpoint": "PASS: five services active, zero restarts, A/B 30.0 FPS, telemetry and recorder current",
+    "live_health_caveat": "Inside vision was UNAVAILABLE because the exposure endpoint was already at gain 100/100 and shutter 200 with luma 18.7/115.0. This is retained as a live input/scene condition, not hidden as compute success."
+  },
+  "explicit_limits": [
+    "Physical-exposure-to-output identity is not claimed; frame IDs begin at the engine-facing captured frame.",
+    "Ordinary already-running production services do not retroactively acquire benchmark deferred-job IDs.",
+    "Per-image enrollment identity correctness and cloud enrollment transport need their own truth/transport evidence.",
+    "Completed recorder-session membership is proved, but no per-frame fsync completion timestamp is claimed.",
+    "Some native/Python symbols can be partial, and exact application byte ownership is not claimed for every packet/block event."
+  ],
+  "decision": "The requested worker-first compute harness is complete at this scope. Preserve the explicit limits instead of adding inferred causality or more collector overhead. Future instrumentation should be driven by a concrete unanswered diagnosis and measured against the existing native-reader workflow."
+}

@@ -75,9 +75,12 @@
   "matched_observer_cost_repeat": {
     "job_observer_on": "jetson/benchmark/output/job-links-on-cost-20261013",
     "job_observer_off": "jetson/benchmark/output/job-links-off-cost-20261013",
-    "same_scenario_sha256": "e756d054cda74c9d90b9d4444a46ae2698b359cdbf2b80c40256d55691ddb232",
+    "same_scenario_sha256": "d383648eb7be0b55675a1b4b68f5fb4d0c798a44f31705bc7743e40d51a1fdf3",
+    "same_source_model_settings_provenance": true,
     "perfetto_errors_each": 0,
     "benchmark_stage_trace_drops_each": 0,
+    "enrollment_completed_images_off": 48,
+    "enrollment_completed_images_on": 60,
     "raw_fps_delta_percent_on_vs_off": {
       "normal": -0.62,
       "enrollment": -0.98,
@@ -93,7 +96,7 @@
     "pftrace_bytes_off": 103839477,
     "recording_complete_sessions_each": 3,
     "recording_unsealed_sessions_each": 0,
-    "decision": "The repeat again has no consistent throughput penalty by load phase. Treat the observer as a diagnostic that adds event volume and some timing perturbation, not as free instrumentation and not as a correction factor."
+    "decision": "The repeat again has no consistent throughput penalty by load phase. The links-on run also completed more enrollment work, so the FPS deltas are not an isolated observer-overhead estimate. Treat the observer as a diagnostic that adds event volume and some timing perturbation, not as free instrumentation and not as a correction factor."
   },
   "enrollment_owner_screen": {
     "run": "jetson/benchmark/output/enrollment-owner-qualified-20261013",

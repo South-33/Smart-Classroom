@@ -296,7 +296,9 @@ The repeat changed normal/enrollment/busy/overload/recovery about
 **-0.62% / -0.98% / -0.03% / +2.14% / -2.51%**. Both controls used the same
 scenario within each pair and had zero benchmark trace drops; the repeat added
 3,979 application stage rows (about 2.4 MB JSONL) while its Perfetto file grew
-by about 0.56 MB. The effect is not a correction factor. Use `--no-job-links`
+by about 0.56 MB. The repeat also completed more enrollment work with links on
+(60 embeddings versus 48), so its FPS deltas are not an isolated observer-cost
+estimate. The effect is not a correction factor. Use `--no-job-links`
 only for matched observer-cost controls; normal launched diagnostic traces keep
 job/output lineage enabled. Use untraced comparisons for capacity and changes.
 
@@ -537,8 +539,8 @@ limits rather than inferring around it.
 Keep raw traces, clock origin, missing fields and observer cost beside
 the compact results; time overlap alone does not establish cause.
 
-The harness is still being developed. Use these worker questions as its finish
-conditions, rather than calling a graph or a single trace complete:
+The worker harness is qualified against these finish conditions. They remain the
+review checklist for future changes; a graph or a single trace is never enough:
 
 | Worker question | Required answer |
 | --- | --- |
@@ -557,6 +559,16 @@ an unexplained wait, and read-only SQL for deeper source evidence. Power observa
 separate hardware protection from software clock response; they do not prove
 the peak electrical waveform. A custom collector or kernel change must provide
 missing evidence or lower measured cost; it is not an upgrade by itself.
+
+This is intentionally worker-first. `benchmark trace report` is the normal agent
+interface for one device/run and keeps uncertainty, truncation, missing work and
+capture loss beside the answer. `benchmark compare` is the manager layer for a
+candidate versus a reference: it checks scenario/workload comparability before
+reporting deltas instead of aggregating incomparable runs. HTML remains a
+secondary human view; neither manager operation replaces the raw trace, saved
+workload evidence or bounded worker readers. The October 13
+[agent-harness closeout](receipts/whole-jetson-agent-harness-20261013.json)
+maps these finish conditions to qualified Jetson captures and verification.
 
 If the wrapper is killed before cleanup, `result.json` retains its collector
 PID and original kernel settings. Stop that Perfetto PID with `sudo kill -TERM`,
