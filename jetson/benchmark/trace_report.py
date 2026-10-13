@@ -201,6 +201,8 @@ def report_trace(root: Path, work: Path | None = None,
                 if "monotonic_ns" in row:
                     hardware.append({"at": (row["monotonic_ns"]-clock[0]-origin)/1e9,
                                      "gpu_load_percent": row.get("gpu_load_raw")/10 if row.get("gpu_load_raw") is not None else None,
+                                     "read_end": (row["read_end_monotonic_ns"]-clock[0]-origin)/1e9 if row.get("read_end_monotonic_ns") is not None else None,
+                                     **row.get("gpu_control", {}), **row.get("oc_events", {}),
                                      **row.get("clocks", {}), **row.get("thermal", {}), **row.get("power", {})})
     timeline = root / "timeline.jsonl"
     limits = {
@@ -249,6 +251,7 @@ def report_trace(root: Path, work: Path | None = None,
                "hardware_samples": findings["hardware_samples"], "detail_window_seconds": detail["window_seconds"],
                "detail_truncated": detail["truncated"], "detail_selection": focus_selection,
                "slowest_camera_calls": slow_calls, "limits": limits,
+               "power_transitions": _power_transitions(hardware),
                "files": {"timeline": str(timeline), "detail": str(root/"detail.json"), "raw": str(root/"system.pftrace"),
                          "workload_summary": str(work/"summary.json") if work_summary else None}}
     window_merged = _union(((r["ts"],r["dur"]) for r in gpu_detail), begin, stop)
@@ -283,6 +286,24 @@ def report_trace(root: Path, work: Path | None = None,
     brief = _brief(root, summary, work_summary, start, seconds, html)
     save(root / "brief.json", brief)
     return brief
+
+
+def _power_transitions(samples):
+    """Report latched counter/clock changes with bounds, never invented spike peaks."""
+    prior, events = {}, []
+    for row in samples:
+        for field in ("oc1_count", "oc2_count", "oc3_count", "gpu_selected_min_hz", "gpu_selected_max_hz", "gpu_observed_hz"):
+            value = row.get(field)
+            if value is None:
+                continue
+            if field in prior and value != prior[field]["value"]:
+                before = prior[field]
+                events.append({"field": field, "before": before["value"], "after": value,
+                               "observed_between_seconds": [before["at"], row.get("read_end")],
+                               "latest_sample_start_seconds": row["at"],
+                               "counter_reset": field.startswith("oc") and value < before["value"]})
+            prior[field] = {"value": value, "at": row["at"]}
+    return events
 
 
 def _brief(root, summary, work_summary, start, seconds, html):
@@ -377,10 +398,13 @@ def _brief(root, summary, work_summary, start, seconds, html):
                  "caller_states_ms": selected["caller_states_ms"],
                  "command": f".\\dev.ps1 benchmark trace inspect {quoted} --events --start {start:.9f} --seconds {seconds}{pid_option} --limit 40"},
         "slowest_camera_calls": summary["slowest_camera_calls"],
+        "power_transitions": {"rows": summary.get("power_transitions", [])[:12],
+                              "truncated": len(summary.get("power_transitions", []))>12,
+                              "limits": "Observed counter/clock transitions, not exact electrical spike times. Full list in diagnosis.json. Hardware throttle and software clock selection are different."},
         "limits": ["This is a diagnostic run, not unprofiled capacity. No corrected FPS.",
                    "CPU scheduling and CUDA events are event-driven, not 100 ms samples. CUDA covers injected processes only.",
                    "Text zoom preserves integer ns, original intervals and recorded links. Timing overlap does not prove a cause.",
-                   "GPU device load is 10 Hz; memory/clocks/power are 1 Hz. They cannot resolve one frame or exact memory peaks.",
+                   "New GPU load/clock controls/OC counters are 10 Hz; CPU/EMC clocks, memory and power are 1 Hz. Older captures keep their recorded cadence. Samples do not resolve electrical spikes or exact memory peaks.",
                    "Synthetic compute controls workload; identity/crossing accuracy needs real-video truth."],
         "work_clock_boot_verified": summary["work_clock_boot_verified"],
         "workload": summary["workload_contract"],

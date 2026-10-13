@@ -1,0 +1,56 @@
+{
+  "date": "2026-10-13",
+  "purpose": "Separate hardware electrical protection from software clock selection without expensive power polling",
+  "device_read_only_check": {
+    "nvpmodel": "25W mode 1",
+    "gpu_mhz": 816,
+    "cpu_mhz": 1728,
+    "emc_mhz": 3199,
+    "oc1_oc2_oc3": [0, 0, 1],
+    "oc_throttles_enabled": [1, 1, 1],
+    "vdd_in_current_max_ma": 5064,
+    "vdd_in_current_crit_ma": 5064,
+    "sampled_voltage_mv": 4944,
+    "power_scope": "Module VDD_IN, not whole carrier/adapter input. The retained board_power_w field has this legacy name."
+  },
+  "ina_sysfs_read_probe": {
+    "reads_per_field": 100,
+    "pause_seconds": 0.002,
+    "columns": ["field", "wall_median_us", "wall_p95_us", "caller_cpu_median_us"],
+    "rows": [["curr1_input", 699.426, 860.330, 182.432], ["in1_input", 680.209, 872.490, 165.984], ["curr1_crit_alarm", 674.064, 862.793, 146.912]],
+    "decision": "Keep INA power at 1 Hz. Faster polling adds I2C work and cannot reconstruct hardware-detected spikes below sensor/driver resolution."
+  },
+  "sampler_screen": {
+    "method": "Same live pilot; reference/candidate/candidate/reference/reference/candidate, three seconds each, 30 rows each. Caller thread CPU includes reads and writes; excludes Perfetto and other threads/interrupt work.",
+    "reference_cpu_ms": [28.094752, 27.775840, 26.796224],
+    "candidate_cpu_ms": [29.284192, 31.179584, 29.545888],
+    "reference_one_core_percent": [0.936430, 0.925746, 0.893093],
+    "candidate_one_core_percent": [0.975976, 1.039170, 0.984630],
+    "candidate_signals": "GPU selected min/max, observed frequency and OC1/2/3 every 100 ms; slow sensor path unchanged.",
+    "implementation": "Open stable sysfs counters once, seek/read each observation, close them at capture end. Unreadable signals remain null.",
+    "limits": "This bounds sampler-thread cost under one light live workload; not whole-trace observer cost, power stability qualification or a capacity FPS comparison."
+  },
+  "integrated_capture": {
+    "run": "../benchmark/output/power-state-live-20261013",
+    "requested_seconds": 15,
+    "complete": true,
+    "perfetto_errors": [],
+    "gpu_control_samples": 147,
+    "oc1_oc2_oc3": [0, 0, 1],
+    "gpu_min_max_observed_mhz": [816, 816, 816],
+    "sampler_read_cpu_mean_ms": 0.795,
+    "files_sha256_verified": 8,
+    "services_stopped": false,
+    "limits": "No new OC event occurred. Changes in counters/clocks use read-start/end observation brackets; old captures lack a verified upper bound. No exact spike time, amplitude or damage claim."
+  },
+  "policy": {
+    "hardware": "NVIDIA's protection stays enabled. Hardware throttling is distinct from selected sysfs frequency bounds.",
+    "software": "Existing immediate step-down and 30-to-300-second recovery policy retained. Logs now distinguish an observed OC event and a software clock response.",
+    "next_measurement": "Compare completed work, queue/frame latency, clock residency and OC event rate before accepting a shorter cooldown or higher clock. A ramp alone does not establish less instantaneous current.",
+    "higher_gpu_profile": "918 MHz is not promoted; the current clock-sweep receipt did not establish a net throughput benefit."
+  },
+  "references": [
+    "https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonOrinNanoSeriesJetsonOrinNxSeriesAndJetsonAgxOrinSeries.html#overcurrent-event-status",
+    "https://forums.developer.nvidia.com/t/oc3-raised-at-current-lower-than-critical/321989"
+  ]
+}

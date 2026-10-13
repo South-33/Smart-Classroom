@@ -270,7 +270,10 @@ def jetson_clock_snapshot(
 def jetson_power_snapshot(
     hwmon_root: Path = Path("/sys/class/hwmon"),
 ) -> dict[str, object]:
-    """Read INA3221 rail power without launching tegrastats."""
+    """Read INA3221 rails; legacy board_power_w means module VDD_IN power.
+
+    This is not adapter/whole-carrier power or an electrical spike waveform.
+    """
 
     if not hwmon_root.exists():
         return {}

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
-from contextlib import closing
+from contextlib import ExitStack, closing
 import hashlib
 import io
 import json
@@ -24,19 +24,45 @@ from .collect import save
 def _hardware_samples(path: Path, stop: threading.Event) -> None:
     from pipeline.production.system_resources import jetson_clock_snapshot, jetson_power_snapshot, jetson_thermal_snapshot
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
+    gpu_root = Path("/sys/devices/platform/17000000.gpu/devfreq_dev")
+    controls = {name: gpu_root / source for name, source in
+                (("gpu_selected_min_hz", "min_freq"), ("gpu_selected_max_hz", "max_freq"), ("gpu_observed_hz", "cur_freq"))}
+    oc_paths = {f"oc{index}_count": tuple(Path("/sys/class/hwmon").glob(f"hwmon*/oc{index}_event_cnt")) for index in (1, 2, 3)}
     slow_at = 0.0
-    with path.open("w", encoding="utf-8") as output:
+    with ExitStack() as resources, path.open("w", encoding="utf-8") as output:
+        # Sysfs counters are seekable. Open stable sources once rather than
+        # opening/closing every counter at each observation.
+        inputs = {}
+        for source in (gpu_path, *controls.values(), *(p for paths in oc_paths.values() for p in paths)):
+            try:
+                inputs[source] = resources.enter_context(source.open(encoding="utf-8"))
+            except OSError:
+                pass
+
+        def read(source):
+            handle = inputs.get(source)
+            if handle is None:
+                return None
+            try:
+                handle.seek(0)
+                return int(handle.read())
+            except (OSError, ValueError):
+                return None
+
         while not stop.is_set():
             started = time.thread_time_ns()
             row = {"wall_ns": time.time_ns(), "monotonic_ns": time.monotonic_ns()}
-            try:
-                row["gpu_load_raw"] = int(gpu_path.read_text())
-            except (OSError, ValueError):
-                row["gpu_load_raw"] = None
+            row["gpu_load_raw"] = read(gpu_path)
+            row["gpu_control"] = {name: read(source) for name, source in controls.items()}
+            row["oc_events"] = {}
+            for name, paths in oc_paths.items():
+                values = [value for source in paths if (value := read(source)) is not None]
+                row["oc_events"][name] = sum(values) if values else None
             if time.monotonic() - slow_at >= 1:
                 row.update(clocks=jetson_clock_snapshot(), thermal=jetson_thermal_snapshot(), power=jetson_power_snapshot())
                 slow_at = time.monotonic()
             row["sampler_read_thread_cpu_ms"] = (time.thread_time_ns()-started)/1e6
+            row["read_end_monotonic_ns"] = time.monotonic_ns()
             output.write(json.dumps(row, separators=(",", ":"))+"\n")
             output.flush()
             stop.wait(0.1)
@@ -316,7 +342,7 @@ def capture(
             if gpu else
             "Diagnostic overhead is included. Shared pages overlap and sampled memory can miss peaks. No corrected FPS."
         ),
-        "hardware": "100 ms sysfs GPU load (raw tenths of a percent); clocks/power/thermal/OC3 once per second through existing readers",
+        "hardware": "100 ms GPU load/selected bounds/observed frequency and OC1/2/3 latched counters; CPU/EMC clocks, power and temperature once per second. Counter changes are observation brackets, not spike waveforms or exact event timestamps.",
         "start_wall_ns": time.time_ns(),
     }
     if gpu:
@@ -917,7 +943,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
             result["gpu_flow_limits"] = "Signed time differences follow recorded flows. GPU work can start before the host API returns; these are not isolated queue-delay measurements."
     result["hardware_samples"], result["kernel_warnings"] = {}, None
     result["hardware_clock"] = "Recorded MONOTONIC snapshot preferred; UTC snapshot used only for older samples without a monotonic clock. Missing anchors leave samples unaligned."
-    result["hardware_limits"] = "GPU load is raw tenths of a percent, sampled every 100 ms; clocks/thermal/OC3/power once per second. Reader CPU excludes writing. No shared-memory ownership or hidden interpolation."
+    result["hardware_limits"] = "GPU load is raw tenths of a percent. New captures sample GPU selected/observed clocks and OC1/2/3 every 100 ms; other clocks, temperature and INA power once per second. Older captures retain their recorded cadence. Reader CPU excludes writing. Hardware can throttle/recover between samples; counter changes bound an observation interval, not the electrical waveform."
     if clock is not None or monotonic_clock is not None:
         values, messages = {}, Counter()
         hardware = root / "hardware.jsonl"
@@ -935,6 +961,7 @@ def inspect(root: Path, start: float = 0, seconds: float | None = None,
                         continue
                     for key, value in {"gpu_load_raw": row.get("gpu_load_raw"),
                                        "sampler_read_thread_cpu_ms": row.get("sampler_read_thread_cpu_ms"),
+                                       **row.get("gpu_control", {}), **row.get("oc_events", {}),
                                        **row.get("clocks", {}), **row.get("thermal", {}),
                                        "board_power_w": row.get("power", {}).get("board_power_w")}.items():
                         if value is not None:

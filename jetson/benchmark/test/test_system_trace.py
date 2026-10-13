@@ -9,6 +9,7 @@ import pytest
 
 import jetson.benchmark.system_trace as system_trace
 from jetson.benchmark.system_trace import _cupti_health, _perfetto_health, inspect, query
+from jetson.benchmark.trace_report import _power_transitions
 
 
 def test_trace_buffer_annotation_is_not_a_writable_setting():
@@ -16,6 +17,21 @@ def test_trace_buffer_annotation_is_not_a_writable_setting():
     assert system_trace._buffer_size("8192") == "8192"
     with pytest.raises(RuntimeError, match="unequal or unknown"):
         system_trace._buffer_size("X")
+
+
+def test_power_transitions_preserve_missing_samples_and_counter_reset():
+    transitions = _power_transitions([
+        {"at": 0, "read_end": .003, "oc3_count": 4, "gpu_selected_max_hz": 816000000},
+        {"at": .1},  # Missing readings must not invent a zero or tighten the bracket.
+        {"at": .2, "read_end": .205, "oc3_count": 5, "gpu_selected_max_hz": 816000000},
+        {"at": .3, "read_end": .301, "oc3_count": 5, "gpu_selected_max_hz": 612000000},
+        {"at": .4, "oc3_count": 0},
+    ])
+    assert transitions[0]["observed_between_seconds"] == [0, .205]
+    assert transitions[0]["field"] == "oc3_count" and not transitions[0]["counter_reset"]
+    assert transitions[1]["field"] == "gpu_selected_max_hz"
+    assert transitions[2]["counter_reset"]  # Reset is not a negative current spike.
+    assert transitions[2]["observed_between_seconds"][1] is None  # Older rows lack a read-end bound.
 
 
 def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):

@@ -280,7 +280,8 @@ Choose evidence by the question, not one universal polling rate:
 | What used or waited for CPU? | Whole-device scheduling/wakeups, process/thread epochs | Every recorded event; drain period is not sampling |
 | Which GPU operation ran or blocked its caller? | Deep CUDA APIs, kernels/copies, recorded links | Every recorded event; expensive diagnostic mode |
 | Is model execution or completion wait costly? | Compute `run --gpu-timing` | Sampled detector/pose CUDA event timing; not all GPU work |
-| Did device conditions change? | GPU load, clocks, power, thermal, OC3 | Load at 10 Hz; other counters at 1 Hz |
+| Did protection or clock selection change? | OC1/2/3 latched counts; GPU selected min/max and observed frequency | 10 Hz, with read-start/end bounds |
+| Did load, power or temperature change? | GPU load; INA module power, CPU/EMC clocks and temperature | Load at 10 Hz; other counters at 1 Hz |
 | What holds memory? | Process RSS; optional `--detail memory` PSS | 1 Hz samples, not exact allocation peaks |
 | Which syscall or stack can explain a wait? | `--detail io` or targeted `--detail stacks --pid` | Recorded syscall events or sampled stacks; preserve limits |
 
@@ -331,7 +332,8 @@ manifest.
 
 Perfetto owns scheduling, wakeups, process lifetime, CPU frequency/idle and
 one-second memory counters. Ordinary sysfs readers collect GPU load every 100 ms
-and clocks/power/thermal/OC3 once per second. Deep CUDA mode adds kernels,
+and selected/observed GPU clocks plus OC1/2/3 counters every 100 ms. INA power,
+CPU/EMC clocks and temperature remain once per second. Deep CUDA mode adds kernels,
 copies, runtime/driver API intervals, streams/contexts, recorded launch-to-GPU
 flows and logical CUDA allocation/free events to the same Perfetto clock.
 Runtime/driver callbacks are enabled across their full domains. Native categories
@@ -412,6 +414,26 @@ ownership. Extend the existing collector when a concrete diagnosis needs that
 evidence. Keep raw traces, clock origin, missing fields and observer cost beside
 the compact results; time overlap alone does not establish cause.
 
+The harness is still being developed. Use these worker questions as its finish
+conditions, rather than calling a graph or a single trace complete:
+
+| Worker question | Required answer |
+| --- | --- |
+| What work did the device actually deliver? | Per-camera processing, recording and viewer delivery; losses, queue age and frame age; declared synthetic replacements and omissions |
+| Which resource costs time? | Phase-scoped process/thread CPU, runnable/sleep intervals, CUDA execution/copies/APIs and recorded links; overlapping time kept separate |
+| Which work owns that cost or wait? | Caller/dispatch/frame or job IDs through submission, execution and publication; distinguish recorded ownership from inferred enclosure |
+| Is it queued, executing, blocked or finished? | Job lifecycle times, resource waits and terminal outcomes; unresolved causes must have a useful targeted query/capture path |
+| Did protection or device conditions change? | Hardware OC counts, software clock selection, observed clocks, module power and temperature with their observation bounds |
+| Does memory or I/O explain the delay? | RSS/PSS and logical allocations; syscall/backpressure evidence and targeted stacks; shared ownership and missing symbols explicit |
+| Can another agent reproduce and trust the answer? | Raw evidence, source/settings/model provenance, one clock, loss checks, completed-work checks and observer cost; matched capacity comparison |
+| Can an agent use it without a graph or a data dump? | Compact default diagnosis, bounded text zoom and raw SQL; one reader per evidence path; analysis off the Jetson |
+
+Current work is to complete the job/output links and wait/I/O explanations above,
+then qualify the full workflow on real Jetson cases. Power observations now
+separate hardware protection from software clock response; they do not prove
+the peak electrical waveform. A custom collector or kernel change must provide
+missing evidence or lower measured cost; it is not an upgrade by itself.
+
 If the wrapper is killed before cleanup, `result.json` retains its collector
 PID and original kernel settings. Stop that Perfetto PID with `sudo kill -TERM`,
 then restore the saved settings before another trace. Normal completion restores
@@ -472,6 +494,28 @@ cooldown, recovery to 816 MHz requires an unchanged OC3 counter plus power and
 temperature margin; repeated events extend the cooldown. Higher turbo/adaptive
 profiles use the same bounded step-down/recovery policy. Do not raise or disable
 the hardware OC limits. Inspect actual clocks and the OC3 counter during a run.
+
+OC1 is under-voltage, OC2 is average overcurrent and OC3 is instantaneous
+overcurrent. These are hardware protection signals; a count increase alone
+does not prove damage. NVIDIA's hardware throttle normally recovers shortly.
+Our software lease adds a separate clock reduction and a 30-second initial
+cooldown, increasing to 300 seconds after repeated events. Keep these two
+responses separate when measuring their cost. The current profile already
+steps down and recovers automatically. A faster retry or higher clock needs
+matched work/latency and event-rate evidence; average power below the limit
+does not prove that there was no brief spike.
+
+New system captures record latched OC counters and selected/observed GPU clocks
+at 10 Hz without increasing slow I2C power polling. `power_transitions` in the
+text report gives observation brackets and distinguishes counter resets from
+increases. It does not claim electrical spike time, amplitude or duration. Old
+rows without a read-end timestamp have an unknown upper bound. Read-only
+inspection on October 13 found the 25W profile, enabled OC1/2/3 protection and
+5064 mA VDD_IN average/instantaneous limits. `board_power_w` is the existing
+field name for the sensor's **module VDD_IN power**, not whole-board or adapter
+input power. The sensor/sysfs path can miss much shorter hardware-detected
+spikes. See [NVIDIA's power guide](https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonOrinNanoSeriesJetsonOrinNxSeriesAndJetsonAgxOrinSeries.html#overcurrent-event-status)
+and [NVIDIA's transient explanation](https://forums.developer.nvidia.com/t/oc3-raised-at-current-lower-than-critical/321989).
 
 The older pre-TrackTrack/Passage-isolation CPU sweep selected 1574.4 MHz because
 1651.2 and 1728 MHz had poor marginal return and could raise OC3 in that older,

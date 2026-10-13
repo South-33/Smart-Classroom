@@ -281,7 +281,10 @@ class JetsonPerformanceLease:
                     self._recover_gpu_after_oc3()
                 continue
             kind, detail = violation
-            logger.error("Jetson performance safety limit exceeded: %s", detail)
+            if kind == "oc3":
+                logger.warning("Jetson hardware OC3 protection observed: %s", detail)
+            else:
+                logger.error("Jetson performance safety limit exceeded: %s", detail)
             with self._lock:
                 if not self.acquired:
                     return
@@ -328,7 +331,7 @@ class JetsonPerformanceLease:
                         self._oc3_fallback_active = True
                         self._oc3_balanced_fallback_active = True
                         logger.warning(
-                            "Jetson GPU fell back to the balanced profile after a second OC3; "
+                            "Jetson software selected the balanced GPU profile after OC3; "
                             "CPU/EMC lease remains active"
                         )
                         continue
