@@ -183,8 +183,14 @@ def process_cpu_summary(rows: list[dict]) -> list[dict]:
             if not np.isfinite(cpu):
                 continue
             parent = process.get("parent_process")
-            key = (name, parent if isinstance(parent, str) and parent else None,
-                   process.get("pid"), process.get("start_ticks"))
+            role = process.get("role")
+            key = (
+                role if isinstance(role, str) and role else None,
+                name,
+                parent if isinstance(parent, str) and parent else None,
+                process.get("pid"),
+                process.get("start_ticks"),
+            )
             sample_cpu[key] += cpu
             sample_instances[key] += 1
         for key, cpu in sample_cpu.items():
@@ -193,10 +199,11 @@ def process_cpu_summary(rows: list[dict]) -> list[dict]:
 
     result = [
         {
-            "process": key[0],
-            "parent_process": key[1],
-            "pid": key[2],
-            "start_ticks": key[3],
+            "role": key[0],
+            "process": key[1],
+            "parent_process": key[2],
+            "pid": key[3],
+            "start_ticks": key[4],
             "cpu_percent_one_core": stats(values),
             "instance_count": stats(instances_by_identity[key]),
         }
@@ -1204,7 +1211,8 @@ def report_run(root: Path) -> dict:
         for process in phase["process_cpu_percent_one_core"]:
             cpu = process["cpu_percent_one_core"]
             process_rows.append(
-                f'<tr><td>{html.escape(process["process"])}</td>'
+                f'<tr><td>{html.escape(process.get("role") or "unknown")}</td>'
+                f'<td>{html.escape(process["process"])}</td>'
                 f'<td>{process["pid"] if process["pid"] is not None else "unknown"}</td>'
                 f'<td>{html.escape(process["parent_process"] or "unknown")}</td>'
                 f'<td>{mean(cpu)}</td><td>{cpu["samples"]}</td></tr>'
@@ -1247,7 +1255,7 @@ def report_run(root: Path) -> dict:
             '<th>Mean wall ms/call</th><th>Mean caller CPU ms/call</th>'
             '<th>Mean off-CPU ms/call</th><th>Intervals</th><th>Trace</th>'
             '</tr></thead><tbody>' + ''.join(stage_rows) + '</tbody></table>'
-            '<h3>Process CPU</h3><table><thead><tr><th>Process</th><th>PID</th><th>Parent</th>'
+            '<h3>Process CPU</h3><table><thead><tr><th>Role</th><th>Process</th><th>PID</th><th>Parent</th>'
             '<th>Mean % of one core when observed</th><th>Samples</th>'
             '</tr></thead><tbody>' + ''.join(process_rows) + '</tbody></table>'
             + ('<p>No process CPU samples.</p>' if not process_rows else '')

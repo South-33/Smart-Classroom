@@ -1455,6 +1455,39 @@ def read_oc3_counters(paths: tuple[Path, ...]) -> int:
         raise RuntimeError("OC3 hardware overcurrent counter unavailable during benchmark") from exc
 
 
+def benchmark_process_roles(engine: Any) -> dict[int, str]:
+    """Name benchmark-owned worker processes without extra device I/O.
+
+    The process sampler intentionally reads only ``/proc/*/stat``.  Keep that
+    cheap census, but attach roles from process objects the benchmark already
+    owns so several hot ``python`` children are not ambiguous in reports.
+    Camera readers can restart, so resolve their current child PID on every
+    slow sample under the capture worker's existing reader lock.
+    """
+
+    roles = {os.getpid(): "engine"}
+    for slot_id, stream in getattr(engine, "streams", {}).items():
+        capture = getattr(stream, "capture", None)
+        if capture is None:
+            continue
+        lock = getattr(capture, "_reader_lock", None)
+        if lock is None:
+            continue
+        with lock:
+            reader = getattr(capture, "_reader", None)
+            process = getattr(reader, "_process", None)
+            pid = getattr(process, "pid", None)
+        if isinstance(pid, int) and pid > 0:
+            roles[pid] = f"camera_{slot_id}"
+
+    passage = getattr(engine, "passage_worker", None)
+    process = getattr(passage, "_process", None)
+    pid = getattr(process, "pid", None)
+    if isinstance(pid, int) and pid > 0:
+        roles[pid] = "passage"
+    return roles
+
+
 def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: threading.Event,
             children: list, errors: list[str], allow_oc3_fallback: bool = False,
             client_units: list[str] | None = None) -> None:
@@ -1538,6 +1571,11 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 processes = _process_cpu_snapshot()
                 processes_at = time.monotonic()
                 process_cpu = _process_cpu_delta(previous_processes, processes, processes_at-previous_at)
+                process_roles = benchmark_process_roles(engine)
+                for process in process_cpu:
+                    role = process_roles.get(process.get("pid"))
+                    if role is not None:
+                        process["role"] = role
                 previous_processes, previous_at = processes, processes_at
                 service_units = {
                     "terminal": "smartcampus-terminal.service",

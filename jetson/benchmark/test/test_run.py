@@ -1396,6 +1396,7 @@ def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes(
     ])
 
     assert summary[0]["process"] == "ffmpeg"
+    assert summary[0]["role"] is None
     assert summary[0]["parent_process"] == "python"
     assert summary[0]["cpu_percent_one_core"]["mean"] == 65.0
     assert summary[0]["cpu_percent_one_core"]["samples"] == 2
@@ -1404,12 +1405,31 @@ def test_process_cpu_summary_groups_matching_processes_without_inventing_zeroes(
     assert summary[1]["cpu_percent_one_core"]["mean"] == 12.0
     assert summary[1]["cpu_percent_one_core"]["samples"] == 1
     distinct = process_cpu_summary([{"process_cpu": [
-        {"pid": 7, "start_ticks": 1, "process": "python", "cpu_percent_one_core": 40},
+        {"pid": 7, "start_ticks": 1, "process": "python", "role": "camera_A", "cpu_percent_one_core": 40},
         {"pid": 8, "start_ticks": 2, "process": "python", "cpu_percent_one_core": 30},
     ]}, {"process_cpu": [
-        {"pid": 7, "start_ticks": 3, "process": "python", "cpu_percent_one_core": 50},
+        {"pid": 7, "start_ticks": 3, "process": "python", "role": "camera_A", "cpu_percent_one_core": 50},
     ]}])
     assert [(r["pid"], r["start_ticks"]) for r in distinct] == [(7, 3), (7, 1), (8, 2)]
+    assert [r["role"] for r in distinct] == ["camera_A", "camera_A", None]
+
+
+def test_benchmark_process_roles_uses_owned_worker_pids_without_proc_reads():
+    camera_process = SimpleNamespace(pid=101)
+    capture = SimpleNamespace(
+        _reader_lock=threading.Lock(),
+        _reader=SimpleNamespace(_process=camera_process),
+    )
+    engine = SimpleNamespace(
+        streams={"A": SimpleNamespace(capture=capture)},
+        passage_worker=SimpleNamespace(_process=SimpleNamespace(pid=202)),
+    )
+
+    roles = benchmark.benchmark_process_roles(engine)
+
+    assert roles[os.getpid()] == "engine"
+    assert roles[101] == "camera_A"
+    assert roles[202] == "passage"
 
 
 def test_service_cgroup_summary_includes_child_cost_and_missing_is_unknown():
