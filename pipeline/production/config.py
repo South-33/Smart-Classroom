@@ -654,6 +654,7 @@ PRODUCTION_SECTIONS = frozenset(
         "engine",
         "preview",
         "enrollment",
+        "face_gallery",
         "passage",
         "resources",
         "recording",
@@ -749,6 +750,28 @@ class EnrollmentPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class FaceGalleryPolicy:
+    """Passive full-resolution evidence capture; never an identity owner."""
+
+    mode: str = "off"
+    min_interval_seconds: float = 1.5
+    max_observations: int = 5_000
+    require_live_pad: bool = True
+
+    def __post_init__(self) -> None:
+        if self.mode not in {"off", "shadow"}:
+            raise ValueError("face_gallery.mode must be 'off' or 'shadow'")
+        if not 0.25 <= self.min_interval_seconds <= 60.0:
+            raise ValueError("face_gallery.min_interval_seconds must be between 0.25 and 60")
+        if not 100 <= self.max_observations <= 100_000:
+            raise ValueError("face_gallery.max_observations must be between 100 and 100000")
+
+    @property
+    def enabled(self) -> bool:
+        return self.mode == "shadow"
+
+
+@dataclass(frozen=True, slots=True)
 class PassagePolicy:
     enabled: bool = False
     model_path: str | None = None
@@ -773,6 +796,7 @@ class ProductionConfig:
     engine: EnginePolicy
     preview: PreviewPolicy
     enrollment: EnrollmentPolicy
+    face_gallery: FaceGalleryPolicy
     passage: PassagePolicy
     resources: ResourcePolicy
 
@@ -837,6 +861,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     anti_spoof = _production_section(payload, "anti_spoof")
     preview = _production_section(payload, "preview")
     enrollment = _production_section(payload, "enrollment")
+    face_gallery = _production_section(payload, "face_gallery")
     passage = _production_section(payload, "passage")
     resources = _production_section(payload, "resources")
 
@@ -928,6 +953,24 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         enabled=bool(passage.get("enabled", False)),
         model_path=_optional_config_path(config_path, passage.get("model_path")),
     )
+    face_gallery_policy = FaceGalleryPolicy(
+        mode=str(face_gallery.get("mode", "off")).strip().lower(),
+        min_interval_seconds=_bounded_float(
+            face_gallery,
+            "min_interval_seconds",
+            1.5,
+            minimum=0.25,
+            maximum=60.0,
+        ),
+        max_observations=_bounded_int(
+            face_gallery,
+            "max_observations",
+            5_000,
+            minimum=100,
+            maximum=100_000,
+        ),
+        require_live_pad=bool(face_gallery.get("require_live_pad", True)),
+    )
 
     inside_detector_reject_luma = _bounded_float(
         engine, "inside_detector_reject_luma", 36.0, minimum=0.0, maximum=254.0
@@ -979,6 +1022,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
                 enrollment, "max_pending_sessions", 1, minimum=1, maximum=1
             ),
         ),
+        face_gallery=face_gallery_policy,
         passage=passage_policy,
         resources=ResourcePolicy(
             memory_warning_mib=_bounded_int(

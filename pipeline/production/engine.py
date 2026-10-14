@@ -59,6 +59,8 @@ from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureContro
 from pipeline.production.cameras.camera_reader_process import CameraReaderProcess
 from pipeline.production.config import AppConfig
 from pipeline.production.recognition.identity import EnrollmentRegistry
+from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
+from pipeline.production.types import track_association_is_ambiguous
 from pipeline.production.jetson_performance import JetsonPerformanceLease, is_jetson
 from pipeline.production.config import (
     DEFAULT_FACE_PATH_MODE,
@@ -666,6 +668,7 @@ class ProductionEngine:
         )
         self.enrollment: EdgeEnrollmentService | None = None
         self.attendance: AttendanceStore | None = None
+        self.face_gallery_shadow: ShadowFaceGalleryStore | None = None
         self._inflight_packets: list[FramePacket] = []
         self._detector_prefetch: Any | None = None
         self._detector_prefetch_key: tuple[tuple[str, int], ...] | None = None
@@ -795,6 +798,15 @@ class ProductionEngine:
             )
         self.registry = EnrollmentRegistry.load(self.registry_path)
         self.enrollment_store = self.registry.get_store(self.face_embedder.backend_id)
+        gallery_policy = self.production_config.face_gallery
+        if gallery_policy.enabled:
+            self.face_gallery_shadow = ShadowFaceGalleryStore(
+                self.registry_path.with_name("face_gallery_shadow.sqlite3"),
+                backend_id=self.face_embedder.backend_id,
+                min_interval_seconds=gallery_policy.min_interval_seconds,
+                max_observations=gallery_policy.max_observations,
+                require_live_pad=gallery_policy.require_live_pad,
+            )
         calibration_kwargs = dict(
             min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
             min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
@@ -1711,6 +1723,42 @@ class ProductionEngine:
             )
             stream.stage_metrics.add("adaface_ms", share_ms)
             state = candidate.evidence
+            if self.face_gallery_shadow is not None:
+                try:
+                    self.face_gallery_shadow.record(
+                        run_id=self.run_id,
+                        slot_id=slot_id,
+                        camera_role=_camera_role(stream.device.role),
+                        track_id=candidate.track.track_id,
+                        frame_index=int(candidate.frame_index or 0),
+                        timestamp_ms=float(
+                            candidate.timestamp_ms
+                            if candidate.timestamp_ms is not None
+                            else stream.latest_captured_at * 1_000.0
+                        ),
+                        embedding=observation.embedding,
+                        embedding_norm=observation.embedding_norm,
+                        pad_status=state.pad_status,
+                        pad_live_score=state.pad_last_live_score,
+                        pad_spoof_score=state.pad_last_spoof_score,
+                        decision_status=state.decision_status,
+                        decision_label=state.decision_label,
+                        best_label=state.last_match_label,
+                        best_score=state.last_match_score,
+                        second_label=state.last_second_label,
+                        second_score=state.last_second_score,
+                        margin=state.last_match_margin,
+                        face_bbox=state.last_face_bbox,
+                        track_bbox=candidate.track.bbox,
+                        pose_direction=candidate.track.pose_direction,
+                        quality_metrics=state.last_face_quality_metrics,
+                        association_ambiguous=track_association_is_ambiguous(
+                            candidate.track,
+                            minimum_margin=0.0,
+                        ),
+                    )
+                except Exception:
+                    logger.exception("Could not retain shadow face-gallery observation")
             if state.locked_label is not None:
                 self._record_identity_observation(
                     slot_id=slot_id,
@@ -1845,6 +1893,11 @@ class ProductionEngine:
                 self.attendance.flush()
             except Exception:
                 logger.exception("Could not flush attendance history")
+        if self.face_gallery_shadow is not None:
+            try:
+                self.face_gallery_shadow.flush()
+            except Exception:
+                logger.exception("Could not flush shadow face-gallery evidence")
         self._status_snapshot_count += 1
         # Current/lifetime counters stay fresh on every snapshot. Percentiles
         # are telemetry and need not sort up to 30 seconds of samples twice a
@@ -2076,6 +2129,18 @@ class ProductionEngine:
                             for snapshot in stream.latest_snapshots
                         ),
                         default=0.0,
+                    ),
+                }
+            ),
+            "face_gallery": (
+                {"mode": "off", "enabled": False}
+                if self.production_config is None
+                else {
+                    "mode": self.production_config.face_gallery.mode,
+                    **(
+                        {"enabled": False}
+                        if self.face_gallery_shadow is None
+                        else self.face_gallery_shadow.status()
                     ),
                 }
             ),
@@ -2413,6 +2478,11 @@ class ProductionEngine:
                 timed("attendance", self.attendance.flush)
             except Exception:
                 logger.exception("Could not flush final attendance history")
+        if self.face_gallery_shadow is not None:
+            try:
+                timed("face_gallery_shadow", self.face_gallery_shadow.close)
+            except Exception:
+                logger.exception("Could not flush final shadow face-gallery evidence")
         timed("inflight_packets", self._release_inflight_packets)
         timed("gpu_queue", self.gpu_queue.close)
         if self.enrollment is not None:

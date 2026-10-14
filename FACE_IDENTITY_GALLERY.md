@@ -46,6 +46,95 @@ A fourth tracked session (2026-10-06) had **17 camera-track IDs but no face boxe
 
 An additional **exploratory, same-enrollment-only** check found a rank correlation of about **+0.47** between the existing sample quality score and the nearest other same-person sample similarity, compared with about **−0.26** for AdaFace norm alone. Head angle, image conditions and sample selection confound both figures; neither predicts cross-visit recognition quality yet. Choosing **one** anchor per identity by quality score, AdaFace norm, or frontal view produced the same **36/36** correct top-1 results on the remaining guided samples. This easy dataset **cannot choose an optimal scoring method**; in particular, a higher norm should not be assumed to always produce a better gallery sample. No extra quality model is justified by these results.
 
+## Living research notes
+
+This section is the **current research snapshot**. Keep it short and update it when evidence changes. Git history owns the detailed chronology; this document should describe what we believe **now**, why, and what would change the decision.
+
+### Evidence we have
+
+| Evidence | Current finding | What it means |
+| --- | --- | --- |
+| Guided enrollment registry | 6 current RGB AdaFace identities; 42/42 source samples prefer their own identity; highest competing source score ≈ 0.254 | Good sanity check, but not cross-visit validation |
+| Jetson recording archive | 4,327 recording sessions across 19 days | We have enough real footage to investigate; new collection is not the immediate bottleneck |
+| Human Passage review | 261 review directories and 255 promoted human-reviewed crossing events | We already have useful event boundaries and same-person track membership across cameras |
+| Attendance journal | 2,002 named identity events covering 6 enrolled identities | Useful for finding candidate visits, **not independent truth** because recognition produced the names |
+| Manual identity corrections | 0 saved operator corrections in the current Jetson attendance journal | We cannot treat the attendance labels as human-confirmed identity truth |
+| Reviewed + recognized overlap | 5/254 usable reviewed events have one unique accepted identity **inside the human review's exact source-frame window**; 1 event has conflicting accepted identities; 1 enrolled candidate spans two reviewed days (2 events total) | Enough to seed one targeted cross-day review, but far less than session-level `known_labels` implied |
+| Recorder replay fidelity | Even an exact saved frame referenced by a current live face match did not reproduce the live AdaFace result from the 960×540 MP4 (live score ≈ 0.694; replay best score ≈ 0.077 to another profile) | Recorder video is excellent visual evidence but must not be treated as a lossless source for current face embeddings |
+| Current capture opportunity | Oct 13 snapshot: 133/505 deduped engine-camera tracks produced face/identity evidence; Oct 14 snapshot: 140/408. Median best face side was ~140 px and ~78 px respectively | Natural current-pipeline face evidence exists in useful quantity; these are track opportunities, **not unique people or recognition recall** |
+| Identity-switch hard case | Across Oct 5–6, one numeric camera track was accepted as one identity, disappeared into tracker-lost state, reappeared with a large localization jump, returned to unknown, then accumulated enough fresh evidence to accept a different identity | Real pilot proof that a raw tracker ID can span multiple recognition epochs; a gallery keyed to `(camera, track_id)` would contaminate itself |
+| Recent natural non-accepted envelope | Full Oct 13–14 scan: 2,177 sessions, 3,403 deduped face-match results; score median ~0.151, p95 ~0.307, p99 ~0.350, max ~0.405. **0** reached the 0.42 hold threshold and **0** identities were accepted | Strong operational evidence that ordinary recent traffic stays well below the current six-person gallery boundary; not an independently labeled false-match rate |
+| Natural known-return operation | 70 non-validation Oct 5–6 sessions contained 80 accepted camera tracks; accepted decision score min ~0.504, median ~0.597, max ~0.731 | Useful operational positive range, but repeated tracks/sessions are correlated and automatic names remain system output rather than independent truth |
+| High-score non-accept safeguards | 5 never-accepted tracks exceeded 0.50. Four lacked enough repeated strong samples; one was blocked because the same identity was already localized on another track | Existing repetition and exclusive-localization rules prevented single-frame/high-score evidence from becoming a durable lock |
+
+The practical conclusion is important: **we do not have a data shortage**. We have an *independent-label assembly task*. Existing automatic identity output should narrow the search space; human-reviewed footage must decide truth.
+
+### Decisions currently held
+
+- **Use existing pilot footage first.** Do not collect a new dataset until the archive fails to answer a specific question.
+- **Automatic labels are search hints, not evaluation truth.** They may nominate a session/person for review but cannot validate the recognizer that produced them.
+- **Identity candidates must be event/track/time-specific.** A recording can contain several different people while its manifest lists one known label, and a tracker ID can cross people. Intersect each fragment with the human review's `source_start_frame..source_end_frame`, then join recognition evidence by sidecar `sample_index`; do not use the camera's long-running `frame_index`.
+- **Human Passage truth is valuable but scoped.** It can certify that track fragments across cameras belong to the same crossing person; a descriptive shirt label is not automatically a durable cross-day identity.
+- **Start with cross-day enrolled identities.** They let us compare natural doorway faces against trusted guided enrollment anchors before solving anonymous clustering.
+- **Keep anchors frozen during evaluation.** A probe must never improve the reference that is used to judge that same probe.
+- **Tracker continuity never authorizes persistent gallery updates.** The Oct 5 identity-switch track remained a valid tracker ID while the accepted face identity changed; every stored face must independently agree with stable anchors.
+- **Track identity needs epochs, not just IDs.** A loss/reappearance or equivalent continuity break starts a new encounter even if TrackTrack reuses the same numeric ID.
+- **Prefer false splits over false merges.** Duplicate provisional profiles are recoverable; contaminated profiles create feedback loops.
+- **Prefer reviewable current footage.** Use 15 FPS current-pipeline recordings for identity truth when available. Low-rate 2 FPS event recordings can locate a case but may miss the exact recognition frame and should not be treated as precise visual ground truth.
+- **No new live model yet.** Current evidence does not justify OFIQ, a second recognizer, another face detector, body ReID, or additional pose inference.
+- **No vector database.** A few hundred or low thousands of 512-D templates are computationally trivial compared with face inference and evidence quality.
+- **Do not use the low-score nearest enrolled label as an unknown-person signature.** On Oct 13–14, 232 tracks changed nearest enrolled candidate across face results while all results stayed below hold threshold. That nearest label is ranking noise, not durable identity evidence.
+- **Preserve repeated-match and exclusive-owner safeguards.** The pilot contains concrete cases where these prevented a high single score from becoming an identity decision.
+
+### Hypotheses to test
+
+These are questions, not design commitments:
+
+1. **Natural cross-day AdaFace separation is large enough** that a conservative threshold + runner-up margin can associate high-quality visits while abstaining on uncertain cases.
+2. **A small set of stable diverse anchors beats continual template growth.** More observations may help review/coverage without becoming matching references.
+3. **Encounter-level aggregation beats single-frame maxima.** Several consistent frames from one visit should reduce lucky impostor matches, but adjacent frames still count as one visit, not independent evidence.
+4. **Existing cheap quality signals are sufficient for capture selection.** Add FIQA only if held-out cross-visit failures show that current quality ranking misses useful faces.
+5. **Broad pose diversity is enough.** Exact head-angle estimation is unnecessary unless natural side-view failures prove otherwise.
+6. **The live pipeline already computes most required evidence.** A shadow gallery should reuse completed PAD/AdaFace work rather than trigger a second inference path.
+
+### Rejected or deferred ideas
+
+| Idea | Current decision | Revisit only if… |
+| --- | --- | --- |
+| Automatically merge provisional profiles | **Reject** | Never by simple similarity/transitivity; only an explicitly safer reviewed mechanism earns reconsideration |
+| Let accepted observations become future anchors automatically | **Reject** | Independent held-out testing demonstrates update safety and rollback is built first |
+| Single-linkage / “A≈B, B≈C, therefore A=C” clustering | **Reject** | No current reason; this is exactly the contamination/chaining failure to avoid |
+| Treat a session's `known_labels` as the identity of each reviewed crossing | **Reject** | Never; exact reviewed track fragments must nominate the candidate because multiple people can share a recording |
+| Re-embed recorder MP4 pixels and call it the live face result | **Reject** | Only if a future lossless/native face source proves replay fidelity; an exact current match frame already failed a direct fidelity check |
+| Treat a 2 FPS saved frame as the exact face that produced a live match | **Reject** | Only the source-timed recognition frame can make that claim; low-rate video is for navigation/context |
+| Treat `(camera, track_id)` as a durable person/profile key | **Reject** | A real pilot ID crossed a lost/reappearance boundary and later formed a different recognition lock |
+| Use low-score nearest enrolled label to cluster unknowns | **Reject** | Recent unknown-heavy tracks frequently changed nearest label without approaching the hold threshold |
+| Add OFIQ / CR-FIQA / SER-FIQ live | **Defer** | Current quality features fail to predict cross-visit usefulness on real pilot data |
+| Add a separate face detector or richer landmarks | **Defer** | Measured natural capture failures are primarily geometry/side-view failures |
+| Add a second face recognizer for consensus | **Defer** | AdaFace false matches remain unacceptable after conservative scoring and the second model shows genuinely uncorrelated errors |
+| Body ReID for durable identity | **Reject for now** | Face evidence proves insufficient and clothing/session instability can be handled safely |
+| Store every good-looking frame | **Reject** | Bounded diverse samples fail to preserve enough evidence for review |
+| Build a vector database/service | **Reject for current scale** | Simple in-process comparison becomes a measured bottleneck |
+
+### Active research queue
+
+Work in this order unless new evidence changes the priority:
+
+1. **Keep runtime-risk measurement reproducible.** The evaluator deduplicates cached `match_frame_index` results, measures score pressure/nearest-label instability and surfaces simultaneous same-candidate contradictions without exposing names.
+2. **Implement the shadow encounter/profile core** with track epochs, bounded observations, immutable anchors, competitor-aware suggestions, provenance and reversible admin actions. It must not alter official enrollment or attendance.
+3. **Stress-test the known poisoning paths**: tracker loss/reuse, candidate-label flips, one lucky high match, simultaneous-track conflicts, A≈B≈C transitive chaining, stale PAD and duplicate adjacent frames.
+4. **Hook shadow capture only after the pure logic is proven.** Reuse the live `FaceObservation` already produced by AdaFace; never add a second detector/recognizer just for gallery capture.
+5. Use future native live embeddings to measure the missing **unknown-to-unknown cross-visit** score distribution that downscaled recordings cannot reconstruct faithfully.
+6. Start with admin-assisted linking/splitting. Automatic cross-visit association remains disabled until held-out native evidence demonstrates a safe operating region.
+
+### How to update these notes
+
+- Promote a result to **Evidence we have** only when it is reproducible and its source/limitations are clear.
+- Move an idea between **held / deferred / rejected** when measurements change the tradeoff; state the reason, not just the outcome.
+- Delete superseded hypotheses instead of accumulating stale bullets.
+- Do not turn experimental thresholds into production constants here. Record the dataset and operating point that earned them first.
+- Keep private names, crops, vectors and sensitive review artifacts out of Git; retain only aggregate findings and reproducible tooling.
+
 ## The failure we must prevent
 
 One wrong association can cause an escalating failure: a stranger's embedding enters a profile, then resembles a third person's sample, then makes later incorrect updates look plausible. More embeddings do not necessarily mean more independent evidence. Consecutive frames of the same bad crop are not independent confirmations.

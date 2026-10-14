@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sqlite3
+
+import numpy as np
+
+from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
+
+
+def _record(
+    store: ShadowFaceGalleryStore,
+    *,
+    timestamp_ms: float,
+    track_id: int = 7,
+    frame_index: int = 10,
+    pad_status: str = "live",
+    best_label: str | None = "candidate",
+    decision_status: str = "unknown",
+) -> bool:
+    return store.record(
+        run_id="run-a",
+        slot_id="A",
+        camera_role="inside",
+        track_id=track_id,
+        frame_index=frame_index,
+        timestamp_ms=timestamp_ms,
+        embedding=np.array([1.0, 2.0, 3.0], dtype=np.float32),
+        embedding_norm=12.5,
+        pad_status=pad_status,
+        pad_live_score=0.99,
+        pad_spoof_score=0.01,
+        decision_status=decision_status,
+        decision_label=None,
+        best_label=best_label,
+        best_score=0.31,
+        second_label="other",
+        second_score=0.11,
+        margin=0.20,
+        face_bbox=(10, 20, 80, 100),
+        track_bbox=(0, 10, 120, 260),
+        pose_direction="FRONT",
+        quality_metrics={"laplacian_var": 81.5},
+        association_ambiguous=False,
+    )
+
+
+def test_shadow_store_requires_live_pad_and_rate_limits_tracks(tmp_path: Path) -> None:
+    store = ShadowFaceGalleryStore(
+        tmp_path / "gallery.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=1.5,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    assert _record(store, timestamp_ms=1_000.0, pad_status="ambiguous") is False
+    assert _record(store, timestamp_ms=2_000.0) is True
+    assert _record(store, timestamp_ms=2_500.0, frame_index=11) is False
+    # A changed recognition signature is evidence worth retaining immediately;
+    # otherwise a confident tracker ID switch could be hidden by sampling.
+    assert _record(
+        store,
+        timestamp_ms=2_600.0,
+        frame_index=12,
+        best_label="different-candidate",
+    ) is True
+    assert _record(store, timestamp_ms=2_500.0, track_id=8, frame_index=11) is True
+    assert _record(store, timestamp_ms=4_200.0, frame_index=13, best_label="different-candidate") is True
+    status = store.status()
+    assert status["recorded"] == 4
+    assert status["skipped_pad"] == 1
+    assert status["skipped_rate"] == 1
+    assert status["pending"] == 4
+
+
+def test_shadow_store_persists_vectors_not_pixels_and_prunes_old_rows(tmp_path: Path) -> None:
+    path = tmp_path / "gallery.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=False,
+    )
+    for index in range(105):
+        assert _record(
+            store,
+            timestamp_ms=float(index * 1_000),
+            track_id=index,
+            frame_index=index,
+            pad_status="untested",
+        )
+    assert store.flush() == 105
+    assert store.status()["persisted"] == 100
+
+    with sqlite3.connect(path) as database:
+        columns = [str(row[1]) for row in database.execute("PRAGMA table_info(observations)")]
+        assert "embedding" in columns
+        assert not any(word in name.casefold() for name in columns for word in ("crop", "image", "jpeg", "pixel"))
+        row = database.execute(
+            "SELECT frame_index, embedding, embedding_dim, quality_json, face_bbox_json "
+            "FROM observations ORDER BY rowid ASC LIMIT 1"
+        ).fetchone()
+        assert row is not None
+        # Five oldest rows were pruned.
+        assert row[0] == 5
+        assert len(row[1]) == 3 * 4
+        assert row[2] == 3
+        assert json.loads(row[3]) == {"laplacian_var": 81.5}
+        assert json.loads(row[4]) == [10, 20, 80, 100]
+
+
+def test_shadow_store_deduplicates_exact_source_observation(tmp_path: Path) -> None:
+    path = tmp_path / "gallery.sqlite3"
+    first = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=False,
+    )
+    assert _record(first, timestamp_ms=1_000.0, frame_index=42)
+    first.flush()
+    first.close()
+
+    second = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=False,
+    )
+    assert _record(second, timestamp_ms=1_000.0, frame_index=42)
+    second.flush()
+    with sqlite3.connect(path) as database:
+        assert database.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 1

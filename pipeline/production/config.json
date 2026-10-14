@@ -226,6 +226,12 @@
     "retry_seconds": 2.0,
     "max_pending_sessions": 1
   },
+  "face_gallery": {
+    "mode": "shadow",
+    "min_interval_seconds": 1.5,
+    "max_observations": 5000,
+    "require_live_pad": true
+  },
   "passage": {
     "enabled": true,
     "model_path": "../passage/scene_crossing_p065_frozen_direction_heads.pt"
