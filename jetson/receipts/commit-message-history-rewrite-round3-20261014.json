@@ -1,0 +1,308 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Document the final message-only cleanup pass after the broader commit-message rewrites.",
+  "scope": {
+    "old_tip": "9d7df19c00b4049b0af0a33165b37e49de18ac2c",
+    "rewritten_equivalent_tip": "9857a7be433496f92cf844d8a9f2f1b664f1d09d",
+    "range_start_old": "88e33f02ae8206d1324e70693f987df269e483b1",
+    "commits_rehashed_due_to_linear_history": 34,
+    "commit_messages_materially_improved": 2,
+    "content_change_in_rewritten_range": false,
+    "parent_structure": "linear and preserved",
+    "authors_and_timestamps": "preserved"
+  },
+  "message_fixes": [
+    "Replace the malformed punctuation in the CUDA allocator-observer commit body without changing its claim.",
+    "Add a full rationale/body to the recorder I/O thread-ownership diagnostic commit and clarify that it is instrumentation-only."
+  ],
+  "provenance_policy": {
+    "historical_sha_references": "left unchanged intentionally in existing benchmark/deployment receipts",
+    "reason": "Those SHAs identify commits actually benchmarked or deployed before history cleanup; the rewrite receipts map them to content-equivalent post-rewrite commits.",
+    "previous_receipts": [
+      "jetson/receipts/commit-message-history-rewrite-20261014.json",
+      "jetson/receipts/commit-message-history-rewrite-round2-20261014.json"
+    ]
+  },
+  "protected_user_work": "FACE_IDENTITY_GALLERY.md remained untouched and untracked.",
+  "mapping": [
+    {
+      "old_commit": "88e33f02ae8206d1324e70693f987df269e483b1",
+      "new_commit": "24efac585a7bd5f1c8d5624b71170dc03a18aa70",
+      "old_subject": "Trim CUDA memory observer work",
+      "new_subject": "Trim CUDA memory observer work",
+      "message_changed": true,
+      "tree": "6f778483f2733737a372d70d7a5f0413f0ac1016"
+    },
+    {
+      "old_commit": "295b50da3a8939eb204e216c2f4fd420311cb3d5",
+      "new_commit": "71c55a3783a7c4ce386afc0c09c0ba25b0efb13f",
+      "old_subject": "Reject the Passage signed-rate branch clamp",
+      "new_subject": "Reject the Passage signed-rate branch clamp",
+      "message_changed": false,
+      "tree": "c3ca9f536922c9391cf423acc5902ed67ca33fc0"
+    },
+    {
+      "old_commit": "2c3c2560a279f9edd8591a607f9dc86cc78a1589",
+      "new_commit": "3bc26d84197a57b37365f5f6dc53cc1528eb70e8",
+      "old_subject": "Confirm the Passage clamp microchange is negligible",
+      "new_subject": "Confirm the Passage clamp microchange is negligible",
+      "message_changed": false,
+      "tree": "9af3a3e9d7dd4d838a475a640261372e2983d169"
+    },
+    {
+      "old_commit": "43c4c85c432b68870376ab97070520c3f17f578b",
+      "new_commit": "a067435ecf433f5bd41a216a67f66b6848d564b5",
+      "old_subject": "Make benchmark evidence collection resumable",
+      "new_subject": "Make benchmark evidence collection resumable",
+      "message_changed": false,
+      "tree": "1c394cd91b768408db54cdc6404a1cd00b19bef4"
+    },
+    {
+      "old_commit": "2aeadae1bc5decd4aa15fc8fe30a55e2fbfe08c7",
+      "new_commit": "025e38384ca225f9fb3d63768ec0eb4b96473e2a",
+      "old_subject": "Expand recorder benchmark attribution",
+      "new_subject": "Expand recorder benchmark attribution",
+      "message_changed": false,
+      "tree": "a2a1ffd0db97a5d85763f3a41fca83163b11c98f"
+    },
+    {
+      "old_commit": "93569b34381b009093eda6ab2284c77081e97747",
+      "new_commit": "cfd4ec3720c0909410a260802a510f38af61b7bc",
+      "old_subject": "Close sibling native ctypes pointer microchanges",
+      "new_subject": "Close sibling native ctypes pointer microchanges",
+      "message_changed": false,
+      "tree": "7200c87490d33163609bca1b1a550736f31f2908"
+    },
+    {
+      "old_commit": "0404bf377efdb88d28ede88009061f7a146f491f",
+      "new_commit": "104a4071d23a7cb4fc9435568279625d77f9923d",
+      "old_subject": "Record the clean integrated main reference",
+      "new_subject": "Record the clean integrated main reference",
+      "message_changed": false,
+      "tree": "350bc0f9d6e2332cb719325ccd2f732be1a9d780"
+    },
+    {
+      "old_commit": "6954e7ecf72c95ac1895f0f144c9b9f10bed659e",
+      "new_commit": "bbc27ed147d417dd91919472e5b5531cf5dea146",
+      "old_subject": "Fuse exact YUYV recording preparation",
+      "new_subject": "Fuse exact YUYV recording preparation",
+      "message_changed": false,
+      "tree": "742eb658c31d4d52be00fe91de9e4faae9211a9d"
+    },
+    {
+      "old_commit": "034c605942cd4e103e5b173bf03a32c5237044dd",
+      "new_commit": "ee88191f853a38f0f80b5348b8dd64ad6773111f",
+      "old_subject": "Preserve recorder queue headroom evidence",
+      "new_subject": "Preserve recorder queue headroom evidence",
+      "message_changed": false,
+      "tree": "7ea4587eb188337bcf5aaca097c0c23e640edaf8"
+    },
+    {
+      "old_commit": "6ae314edf70ac4dd48505bab8d48e2875e1d2336",
+      "new_commit": "87c4fdded3836d1e5539239b66f9a946a625802a",
+      "old_subject": "Reject detector preprocess graph overhead",
+      "new_subject": "Reject detector preprocess graph overhead",
+      "message_changed": false,
+      "tree": "d9147ea6ec68f6a8aed72c8c9684ead6b29a344d"
+    },
+    {
+      "old_commit": "f86c813d99452acb095509e7143ae98a1dfdf5ef",
+      "new_commit": "da57a16f823028e259e4c5fa00b67b755597106e",
+      "old_subject": "Overlap next detector batch with current CPU tail",
+      "new_subject": "Overlap next detector batch with current CPU tail",
+      "message_changed": false,
+      "tree": "16a10f4f070c502117c857b8629e1d29f785369b"
+    },
+    {
+      "old_commit": "31fd8102da473f8d543eebbc1fbfc021af5cce0e",
+      "new_commit": "2c884e09641827badd6b65aee23200affc92feb4",
+      "old_subject": "Record detector prefetch acceptance",
+      "new_subject": "Record detector prefetch acceptance",
+      "message_changed": false,
+      "tree": "1d7de3151609f407583617b3deca56706f3ead0e"
+    },
+    {
+      "old_commit": "3a45d449c13fed006a55c92999cbb44bacaa4950",
+      "new_commit": "b47781d79ae04d7145e279fce942811fbd9c3b80",
+      "old_subject": "Record detector prefetch recognition fairness",
+      "new_subject": "Record detector prefetch recognition fairness",
+      "message_changed": false,
+      "tree": "584cab39d08272f24b0d44e50514a1ee89b39d76"
+    },
+    {
+      "old_commit": "998d0ef086e9157f922edb029d47ffed0f22957d",
+      "new_commit": "0bb0e512b15d9ce3bc3ba23dd050f090d12fb5d5",
+      "old_subject": "Add detector prefetch final repeat evidence",
+      "new_subject": "Add detector prefetch final repeat evidence",
+      "message_changed": false,
+      "tree": "478cdac761be74181dd5bd35d45a4307fc6784d6"
+    },
+    {
+      "old_commit": "74d83de1c658ee88031ab8542d57a751fbec5b57",
+      "new_commit": "7ebc4577a9474a001bc9e34bba6b1927b6de43e9",
+      "old_subject": "Probe recorder durability overlap",
+      "new_subject": "Probe recorder durability overlap",
+      "message_changed": false,
+      "tree": "176f5c7b63cf068da6f863095086200f8e24ab76"
+    },
+    {
+      "old_commit": "f3320679aed1a2f5f80517660f9e7b6837d90153",
+      "new_commit": "ca973538bdd1aeb157ac9175b05973b39769ae28",
+      "old_subject": "Report recorder IO thread ownership",
+      "new_subject": "Report recorder I/O thread ownership",
+      "message_changed": true,
+      "tree": "b0cf8c09295b2fa5f4f0bb2d2b54674f447a9fce"
+    },
+    {
+      "old_commit": "fcb2d42284378410c130f777c68d3df2178f3396",
+      "new_commit": "84cf0be89bd953f6c97a35d4607bec6e27589209",
+      "old_subject": "Record bounded recorder durability overlap",
+      "new_subject": "Record bounded recorder durability overlap",
+      "message_changed": false,
+      "tree": "b7098a36916348a353d1e273d3da07bb8f548a0f"
+    },
+    {
+      "old_commit": "199dce664907676965e3ce70e836e6e86f8bce5b",
+      "new_commit": "4475455822aa676800314cb7a535607cc4e5a15c",
+      "old_subject": "Record exact final whole-appliance verification",
+      "new_subject": "Record exact final whole-appliance verification",
+      "message_changed": false,
+      "tree": "6edb45ddd4679878f8d71d3105615aabddeda83c"
+    },
+    {
+      "old_commit": "21db1cec39834c9b440dfe982c997dad6c8751a8",
+      "new_commit": "4a20e41d714e5f045cad3f3f43dffc89a65764c4",
+      "old_subject": "Summarize the final optimized appliance stack",
+      "new_subject": "Summarize the final optimized appliance stack",
+      "message_changed": false,
+      "tree": "173d02063bc7460e6fac1b39e0489d52b659bea3"
+    },
+    {
+      "old_commit": "e7f06c6f675b147dc3b2b3f64ae7de78e7917da3",
+      "new_commit": "60bb3dcce6f4819c2b036b2601f51d1c73695894",
+      "old_subject": "Expose CUDA owners in compact trace reports",
+      "new_subject": "Expose CUDA owners in compact trace reports",
+      "message_changed": false,
+      "tree": "596006df2f013432eabf5f0071d66c434872f707"
+    },
+    {
+      "old_commit": "e062df60061316ad10278a85c0c9f05d6c4f7861",
+      "new_commit": "648a4ad8f9b2007916d7c138d011b93edebfd753",
+      "old_subject": "Record the reopened whole-appliance anomaly audit",
+      "new_subject": "Record the reopened whole-appliance anomaly audit",
+      "message_changed": false,
+      "tree": "f0f9e3fbe5bd01c822b9e1db61f18fbc99b1efcc"
+    },
+    {
+      "old_commit": "726dfaa228daa044bb7e25933880a8594ef7cd9c",
+      "new_commit": "b3270bd4037236f581cb9bba0d1739456942c52b",
+      "old_subject": "Attribute Passage cost under populated load",
+      "new_subject": "Attribute Passage cost under populated load",
+      "message_changed": false,
+      "tree": "39b3055632649bb078b42216afccf656267c55df"
+    },
+    {
+      "old_commit": "4237c960517fbbd744bf96feb6698ed2698a31f8",
+      "new_commit": "ba3b89281171b545fbd2143e3e2145eb759963dc",
+      "old_subject": "Reject the Passage motion-history list swap",
+      "new_subject": "Reject the Passage motion-history list swap",
+      "message_changed": false,
+      "tree": "a335ab1d9c0695d4e69fc8aa87b952a1bfaa2b7f"
+    },
+    {
+      "old_commit": "4e2c41570f8f06724470e6dcda72ef97a4ca9836",
+      "new_commit": "6f154c26b21bc04b1f2e1ee65a64805d9c05f96f",
+      "old_subject": "Reject cached Passage motion logarithms",
+      "new_subject": "Reject cached Passage motion logarithms",
+      "message_changed": false,
+      "tree": "4593f51302bf3d8508e35961b1eed4f52788f6ca"
+    },
+    {
+      "old_commit": "6c42f526dbae65ec2a761511e6364f688333995b",
+      "new_commit": "308cad58429cee9ec2a98b362265225bd9753d97",
+      "old_subject": "Reject Passage lifecycle reparse reuse",
+      "new_subject": "Reject Passage lifecycle reparse reuse",
+      "message_changed": false,
+      "tree": "54317d1f5781f142b29a8a03df6341236e0484fd"
+    },
+    {
+      "old_commit": "cad46dffedbb30bfc405bdd1ad32d6f53f91c350",
+      "new_commit": "9c6fb740087c4dede1260fb95637a2f2a8325c47",
+      "old_subject": "Separate warmup client retries from measured-phase failures",
+      "new_subject": "Separate warmup client retries from measured-phase failures",
+      "message_changed": false,
+      "tree": "94ad76fd221158b39c6e8ec05de55258cb92b667"
+    },
+    {
+      "old_commit": "35cc9286118fa2d28ef9cefe142a330f37c0a580",
+      "new_commit": "61a7137ded4e9db7118fea1e2431d1d829ada1be",
+      "old_subject": "Record the final post-audit appliance verification",
+      "new_subject": "Record the final post-audit appliance verification",
+      "message_changed": false,
+      "tree": "c5277975ac2ec44b78751a60bf19d0d7a0ffbbbb"
+    },
+    {
+      "old_commit": "e7d6fa10b1da5e71e966a0343ee9dd525515c542",
+      "new_commit": "cb03e055bd46a30c8e110044a8aeacacbdeeb261",
+      "old_subject": "Retry qualified Camera B YUYV before BGR fallback",
+      "new_subject": "Retry qualified Camera B YUYV before BGR fallback",
+      "message_changed": false,
+      "tree": "8f9d821a543ba8ceafc3862ee00df22c50e11434"
+    },
+    {
+      "old_commit": "6144f40626c5f1308046211ca34b18410b53f97e",
+      "new_commit": "8236acf1048325a5674e61d30a4a338224b121ab",
+      "old_subject": "Accept the bounded Camera B YUYV startup reopen",
+      "new_subject": "Accept the bounded Camera B YUYV startup reopen",
+      "message_changed": false,
+      "tree": "33d35a41a4a56b9868e74d47303a3c6be7369d0e"
+    },
+    {
+      "old_commit": "0954b8c7c0bc3a1823f9d4cab8f77b721dd8a335",
+      "new_commit": "91a3fdb729016094b4b3bce7edd4bddf242b9a6d",
+      "old_subject": "Record a superseded YUYV startup follow-up screen",
+      "new_subject": "Record a superseded YUYV startup follow-up screen",
+      "message_changed": false,
+      "tree": "ab4c92978e03c252cd1e617d5540978a113e4bb2"
+    },
+    {
+      "old_commit": "54d8ffbbfa723ea39ed8f00a67e279b46c0394b3",
+      "new_commit": "9d3869774393d30f58755ee2150c270217ba27f0",
+      "old_subject": "Revert the superseded YUYV follow-up receipt",
+      "new_subject": "Revert the superseded YUYV follow-up receipt",
+      "message_changed": false,
+      "tree": "33d35a41a4a56b9868e74d47303a3c6be7369d0e"
+    },
+    {
+      "old_commit": "09425e6b8163caa1b6b9a53da4fbfaa7b8f5b1ae",
+      "new_commit": "a1d1287bacc4d4c58a11e471e5d7947faba30461",
+      "old_subject": "Close optimization repository housekeeping",
+      "new_subject": "Close optimization repository housekeeping",
+      "message_changed": false,
+      "tree": "98fdecd0e270fc2d018f8de70c7132bea1aedf9a"
+    },
+    {
+      "old_commit": "6a61bcc4f9adee8b7790d1845128e7950f2d7489",
+      "new_commit": "4f850efe6ced754487cc1d674883af967efdf8b6",
+      "old_subject": "Document the closeout history rewrite",
+      "new_subject": "Document the closeout history rewrite",
+      "message_changed": false,
+      "tree": "ed5525534276f422acd738f4a453170028992984"
+    },
+    {
+      "old_commit": "9d7df19c00b4049b0af0a33165b37e49de18ac2c",
+      "new_commit": "9857a7be433496f92cf844d8a9f2f1b664f1d09d",
+      "old_subject": "Document the second commit-message rewrite",
+      "new_subject": "Document the second commit-message rewrite",
+      "message_changed": false,
+      "tree": "ac067388e0dabe770816be6d63296089b4b1dbb9"
+    }
+  ],
+  "verification": {
+    "all_trees_identical": true,
+    "all_author_dates_preserved": true,
+    "all_committer_dates_preserved": true,
+    "old_tip_vs_rewritten_tip_diff": "empty"
+  },
+  "decision": "ACCEPT. This pass changes commit messages only and closes the last known recent message-quality defects."
+}
