@@ -105,6 +105,18 @@ class LatestFrameScheduler:
         with self._condition:
             return bool(self._dispatch_ready())
 
+    def peek_batch(self) -> list[FramePacket]:
+        """Return the current dispatchable pair without consuming it.
+
+        The returned packet objects keep their separately-owned prepared detector
+        arrays alive for speculative model input. Native camera-ring ownership is
+        unchanged: callers must not use ``packet.frame`` after a packet has been
+        replaced unless they retain its lease themselves.
+        """
+        with self._condition:
+            ready = self._dispatch_ready()
+            return [self._latest[slot_id] for slot_id in ready]
+
     def has_waiting_frame(self) -> bool:
         """Return whether any fresh camera frame is waiting for dispatch."""
         with self._condition:

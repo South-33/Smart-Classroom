@@ -991,6 +991,29 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
     wrap(trace, scene, engine_module, "process_model_batch", "model_batch", context=frame_context, on_finish=finish_dispatch)
     wrap(trace, scene, tensorrt_graph, "copy_to_reusable_cpu", "model_output_copy", scene.model_rows)
     wrap(trace, scene, engine.tracker.base, "predict_prepared_frames", "detector", context=model_context)
+    original_finish_detector_prefetch = getattr(
+        engine.tracker.base,
+        "finish_prelaunched_frames",
+        None,
+    )
+    if callable(original_finish_detector_prefetch):
+        @functools.wraps(original_finish_detector_prefetch)
+        def finish_detector_prefetch(prefetch):
+            previous = getattr(scene.model_inputs, "frames", None)
+            previous_enrollment_tail = getattr(
+                scene.model_inputs,
+                "enrollment_tail",
+                0,
+            )
+            scene.model_inputs.frames = list(prefetch.model_frames)
+            scene.model_inputs.enrollment_tail = 0
+            try:
+                return original_finish_detector_prefetch(prefetch)
+            finally:
+                scene.model_inputs.frames = previous
+                scene.model_inputs.enrollment_tail = previous_enrollment_tail
+
+        engine.tracker.base.finish_prelaunched_frames = finish_detector_prefetch
     wrap(trace, scene, engine.tracker.base, "_update_tracker", "tracking_cpu")
     original_prepare_mixed_input = engine.tracker.pose.prepare_mixed_input
 

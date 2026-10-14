@@ -73,6 +73,37 @@ def test_shared_batch_path_preserves_production_order_and_cross_stream_batching(
     assert len(result.snapshots) == 2
 
 
+def test_shared_batch_path_reuses_prefetched_detector_results() -> None:
+    events: list[str] = []
+    prefetched = [object(), object()]
+
+    class PrefetchedTracker:
+        def track_frames(
+            self, frames, *, stream_indices, detector_frames=None, detector_results=None
+        ):
+            assert detector_frames is not None
+            assert detector_results == prefetched
+            events.append("prefetched")
+            return [SimpleNamespace(person_tracks=[]) for _ in frames]
+
+    process_model_batch(
+        PrefetchedTracker(),
+        [np.zeros((2, 2, 3), dtype=np.uint8), np.zeros((2, 2, 3), dtype=np.uint8)],
+        [0, 1],
+        [_Pipeline(events, 0), _Pipeline(events, 0)],
+        _Embedder(events),
+        [5, 5],
+        [50.0, 50.0],
+        detector_frames=[
+            np.zeros((32, 32, 3), dtype=np.uint8),
+            np.zeros((32, 32, 3), dtype=np.uint8),
+        ],
+        detector_results=prefetched,
+    )
+
+    assert events == ["prefetched", "prepare:5:50.0", "prepare:5:50.0"]
+
+
 def test_shared_batch_path_does_not_call_embedder_for_empty_candidate_batch() -> None:
     events: list[str] = []
     process_model_batch(

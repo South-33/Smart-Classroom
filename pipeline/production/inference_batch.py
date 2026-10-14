@@ -335,6 +335,7 @@ def process_model_batch(
     frame_indices: Sequence[int],
     timestamps_ms: Sequence[float],
     detector_frames: Sequence[np.ndarray] | None = None,
+    detector_results: Sequence[Any] | None = None,
     trace_timeline: bool = False,
     inference_enabled: Sequence[bool] | None = None,
 ) -> ProcessedModelBatch:
@@ -358,6 +359,8 @@ def process_model_batch(
         raise ValueError("model batch inputs must have equal lengths")
     if detector_frames is not None and len(detector_frames) != count:
         raise ValueError("detector_frames must match model batch length")
+    if detector_results is not None and len(detector_results) != count:
+        raise ValueError("detector_results must match model batch length")
     if inference_enabled is not None and len(inference_enabled) != count:
         raise ValueError("inference_enabled must match model batch length")
     if count == 0:
@@ -388,6 +391,11 @@ def process_model_batch(
                 None
                 if detector_frames is None
                 else [detector_frames[index] for index in active]
+            ),
+            detector_results=(
+                None
+                if detector_results is None
+                else [detector_results[index] for index in active]
             ),
             trace_timeline=trace_timeline,
         )
@@ -465,16 +473,23 @@ def process_model_batch(
 
     mark("batch_start")
     tracker_started = time.perf_counter()
+    detector_kwargs = (
+        {}
+        if detector_results is None
+        else {"detector_results": list(detector_results)}
+    )
     if detector_frames is None:
         tracked = tracker.track_frames(
             list(frames),
             stream_indices=list(stream_indices),
+            **detector_kwargs,
         )
     else:
         tracked = tracker.track_frames(
             list(frames),
             stream_indices=list(stream_indices),
             detector_frames=list(detector_frames),
+            **detector_kwargs,
         )
     tracker_ms = (time.perf_counter() - tracker_started) * 1000.0
     mark("tracker_end")

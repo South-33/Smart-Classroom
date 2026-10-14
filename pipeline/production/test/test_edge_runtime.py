@@ -813,6 +813,24 @@ def test_scheduler_pairs_a_due_frame_without_queuing_history() -> None:
     assert waited == 0.0
 
 
+def test_scheduler_peek_does_not_consume_and_newer_pair_still_wins() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    scheduler.publish(_packet("A", 1, 1.0))
+    scheduler.publish(_packet("B", 1, 1.0))
+
+    peeked = scheduler.peek_batch()
+    assert [(packet.slot_id, packet.frame_index) for packet in peeked] == [("A", 1), ("B", 1)]
+
+    # Speculation must never reserve the pair. A newer camera frame arriving
+    # before real dispatch replaces the peeked packet exactly as before.
+    scheduler.publish(_packet("A", 2, 1.01))
+    scheduler.publish(_packet("B", 2, 1.01))
+    packets, _waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [(packet.slot_id, packet.frame_index) for packet in packets] == [("A", 2), ("B", 2)]
+    assert scheduler.replaced_frames == {"A": 1, "B": 1}
+
+
 def test_scheduler_at_full_rate_dispatches_as_soon_as_both_frames_are_fresh() -> None:
     now = {"value": 1.0}
     scheduler = LatestFrameScheduler(

@@ -30,6 +30,16 @@ AUXILIARY_DISPLAY_CLASSES = {
 }
 
 
+@dataclass(slots=True)
+class PreparedDetectorPrefetch:
+    model_frames: tuple[np.ndarray, ...]
+    model_input: torch.Tensor
+    pending_forward: Any
+    started_ns: int
+    preprocess_ms: float
+
+
+
 def split_prepared_end2end_rows(
     rows: np.ndarray,
     *,
@@ -494,8 +504,6 @@ class BatchedPersonTracker:
         ):
             return None
 
-        from ultralytics.engine.results import Boxes
-
         timeline: dict[str, dict[str, Any]] = {}
 
         def mark(name: str) -> None:
@@ -522,24 +530,67 @@ class BatchedPersonTracker:
             prediction = predictor.inference(image_tensor)
         mark("inference_end")
         inference_end_ns = timeline["inference_end"]["wall_ns"]
+        rows_by_frame = self._prepared_end2end_output_rows(prediction)
+        if rows_by_frame is None:
+            return None
+
+        postprocess_started_ns = inference_end_ns
+        mark("output_copy_end")
+        results = self._prepared_end2end_results(model_frames, rows_by_frame)
+        mark("postprocess_end")
+        postprocess_end_ns = timeline["postprocess_end"]["wall_ns"]
+        output_copy_ms = (timeline["output_copy_end"]["wall_ns"] - postprocess_started_ns) / 1_000_000.0
+        rows_decode_ms = (postprocess_end_ns - timeline["output_copy_end"]["wall_ns"]) / 1_000_000.0
+        preprocess_ms = (preprocess_end_ns - preprocess_started_ns) / 1_000_000.0
+        inference_ms = (inference_end_ns - inference_started_ns) / 1_000_000.0
+        postprocess_ms = (postprocess_end_ns - postprocess_started_ns) / 1_000_000.0
+        self.last_predict_ms = (postprocess_end_ns - predict_started_ns) / 1_000_000.0
+        # These are caller-wall buckets. The production CUDA-graph runner uses
+        # an async TensorRT launch internally, then synchronizes its private
+        # stream before returning. Any queued GPU input conversion therefore
+        # lands in this inference bucket without an extra diagnostic barrier.
+        self.last_predict_breakdown_ms = {
+            "preprocess": preprocess_ms,
+            "inference": inference_ms,
+            "postprocess": postprocess_ms,
+            "output_copy": output_copy_ms,
+            "rows_decode": rows_decode_ms,
+        }
+        self.last_predict_timeline = timeline
+        return results
+
+    def _prepared_end2end_output_rows(
+        self,
+        prediction: Any,
+    ) -> np.ndarray | None:
+        """Copy one qualified end-to-end detector output to reusable CPU rows."""
         if isinstance(prediction, (list, tuple)):
             if len(prediction) != 1:
                 return None
             prediction = prediction[0]
-        if not isinstance(prediction, torch.Tensor) or prediction.ndim != 3 or prediction.shape[-1] != 6:
+        if (
+            not isinstance(prediction, torch.Tensor)
+            or prediction.ndim != 3
+            or prediction.shape[-1] != 6
+        ):
             return None
-
-        postprocess_started_ns = inference_end_ns
         from pipeline.production.tensorrt_graph import copy_to_reusable_cpu
 
         self._prepared_output_cpu, rows_by_frame = copy_to_reusable_cpu(
             prediction.detach(),
             getattr(self, "_prepared_output_cpu", None),
         )
-        mark("output_copy_end")
+        return rows_by_frame
+
+    def _prepared_end2end_results(
+        self,
+        model_frames: list[np.ndarray] | tuple[np.ndarray, ...],
+        rows_by_frame: np.ndarray,
+    ) -> list[SimpleNamespace]:
+        """Decode copied detector rows through the canonical production filter."""
         results: list[SimpleNamespace] = []
+        native_row_filter = getattr(self, "_native_row_filter", None)
         for frame, rows in zip(model_frames, rows_by_frame, strict=True):
-            native_row_filter = getattr(self, "_native_row_filter", None)
             if native_row_filter is not None:
                 people, auxiliary = native_row_filter.filter(
                     rows,
@@ -551,6 +602,8 @@ class BatchedPersonTracker:
                 )
                 compact: Any = people
             else:
+                from ultralytics.engine.results import Boxes
+
                 people, auxiliary = split_prepared_end2end_rows(
                     rows,
                     confidence=self.confidence,
@@ -572,26 +625,83 @@ class BatchedPersonTracker:
                     speed={},
                 )
             )
-        mark("postprocess_end")
-        postprocess_end_ns = timeline["postprocess_end"]["wall_ns"]
-        output_copy_ms = (timeline["output_copy_end"]["wall_ns"] - postprocess_started_ns) / 1_000_000.0
-        rows_decode_ms = (postprocess_end_ns - timeline["output_copy_end"]["wall_ns"]) / 1_000_000.0
-        preprocess_ms = (preprocess_end_ns - preprocess_started_ns) / 1_000_000.0
-        inference_ms = (inference_end_ns - inference_started_ns) / 1_000_000.0
-        postprocess_ms = (postprocess_end_ns - postprocess_started_ns) / 1_000_000.0
-        self.last_predict_ms = (postprocess_end_ns - predict_started_ns) / 1_000_000.0
-        # These are caller-wall buckets. The production CUDA-graph runner uses
-        # an async TensorRT launch internally, then synchronizes its private
-        # stream before returning. Any queued GPU input conversion therefore
-        # lands in this inference bucket without an extra diagnostic barrier.
+        return results
+
+    def prelaunch_prepared_frames(
+        self, model_frames: list[np.ndarray]
+    ) -> PreparedDetectorPrefetch | None:
+        """Launch the qualified prepared detector graph without waiting.
+
+        This is intentionally narrower than ``predict_prepared_frames``: if the
+        exact production CUDA-graph path is unavailable, callers simply skip
+        speculation and retain the synchronous path.
+        """
+        if not model_frames:
+            return None
+        shape = tuple(int(value) for value in model_frames[0].shape[:2])
+        if any(tuple(int(value) for value in frame.shape[:2]) != shape for frame in model_frames):
+            return None
+        predictor = getattr(self.model, "predictor", None)
+        backend = getattr(predictor, "model", None)
+        graphs = getattr(self, "_cuda_graphs", None)
+        if (
+            self.task != "detect"
+            or predictor is None
+            or backend is None
+            or graphs is None
+            or not bool(getattr(backend, "end2end", False))
+            or any(
+                frame.ndim != 3
+                or frame.shape[0] % 32 != 0
+                or frame.shape[1] % 32 != 0
+                for frame in model_frames
+            )
+        ):
+            return None
+        started_ns = time.perf_counter_ns()
+        image_tensor = self._prepared_end2end_input(
+            model_frames,
+            device=getattr(predictor, "device", None),
+            fp16=bool(getattr(backend, "fp16", False)),
+        )
+        self.last_prepared_model_input = image_tensor
+        preprocess_ms = (time.perf_counter_ns() - started_ns) / 1_000_000.0
+        pending = graphs.launch(image_tensor)
+        if pending is None:
+            return None
+        return PreparedDetectorPrefetch(
+            model_frames=tuple(model_frames),
+            model_input=image_tensor,
+            pending_forward=pending,
+            started_ns=started_ns,
+            preprocess_ms=preprocess_ms,
+        )
+
+    def finish_prelaunched_frames(
+        self, prefetch: PreparedDetectorPrefetch
+    ) -> list[Any]:
+        """Finish one speculative detector graph and decode its exact outputs."""
+        graphs = getattr(self, "_cuda_graphs", None)
+        if graphs is None:
+            raise RuntimeError("prepared detector prefetch lost its CUDA graph owner")
+        finish_started = time.perf_counter_ns()
+        prediction = graphs.finish(prefetch.pending_forward)
+        self.last_prepared_model_input = prefetch.model_input
+        rows_by_frame = self._prepared_end2end_output_rows(prediction)
+        if rows_by_frame is None:
+            raise RuntimeError("prepared detector graph returned unexpected shape")
+        results = self._prepared_end2end_results(
+            prefetch.model_frames,
+            rows_by_frame,
+        )
+        finalize_ms = (time.perf_counter_ns() - finish_started) / 1_000_000.0
+        self.last_predict_ms = prefetch.preprocess_ms + finalize_ms
         self.last_predict_breakdown_ms = {
-            "preprocess": preprocess_ms,
-            "inference": inference_ms,
-            "postprocess": postprocess_ms,
-            "output_copy": output_copy_ms,
-            "rows_decode": rows_decode_ms,
+            "preprocess": prefetch.preprocess_ms,
+            "inference": finalize_ms,
+            "postprocess": 0.0,
         }
-        self.last_predict_timeline = timeline
+        self.last_predict_timeline = None
         return results
 
     def predict_prepared_frames(self, model_frames: list[np.ndarray]) -> list[Any]:
@@ -625,9 +735,11 @@ class BatchedPersonTracker:
         *,
         detector_frames: list[np.ndarray] | None = None,
         detections_ready_callback: Callable[[list[Any]], None] | None = None,
+        detector_results: list[Any] | None = None,
     ) -> list[BatchedTrackResult]:
         """Run person detection and tracking on one prepared camera batch."""
-        self.last_prepared_model_input = None
+        if detector_results is None:
+            self.last_prepared_model_input = None
         if not frames:
             return []
         if stream_indices is None:
@@ -636,6 +748,8 @@ class BatchedPersonTracker:
             raise ValueError("stream_indices must match frames length")
         if detector_frames is not None and len(detector_frames) != len(frames):
             raise ValueError("detector_frames must match frames length")
+        if detector_results is not None and len(detector_results) != len(frames):
+            raise ValueError("detector_results must match frames length")
         detector_imgszs = (
             [
                 tuple(int(value) for value in frame.shape[:2])
@@ -657,7 +771,11 @@ class BatchedPersonTracker:
             and all(tuple(frame.shape[:2]) == tuple(batch_imgsz) for frame in detector_frames)
         )
         model_frames = detector_frames if use_prepared_detector_frames else frames
-        if use_prepared_detector_frames:
+        if detector_results is not None:
+            if not use_prepared_detector_frames:
+                raise ValueError("prefetched detector results require prepared detector frames")
+            results = detector_results
+        elif use_prepared_detector_frames:
             results = self.predict_prepared_frames(model_frames)
         else:
             self.last_predict_timeline = None

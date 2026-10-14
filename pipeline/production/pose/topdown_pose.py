@@ -181,12 +181,23 @@ class PoseEnricher:
             getattr(self.pose, "last_preprocess_worker_timelines", ())
         )
 
+    def prelaunch_prepared_frames(self, model_frames: list[np.ndarray]):
+        prelaunch = getattr(self.base, "prelaunch_prepared_frames", None)
+        return None if not callable(prelaunch) else prelaunch(model_frames)
+
+    def finish_prelaunched_frames(self, prefetch):
+        finish = getattr(self.base, "finish_prelaunched_frames", None)
+        if not callable(finish):
+            raise RuntimeError("base tracker cannot finish prepared detector prefetch")
+        return finish(prefetch)
+
     def track_frames(
         self,
         frames: list[np.ndarray],
         stream_indices: list[int] | None = None,
         *,
         detector_frames: list[np.ndarray] | None = None,
+        detector_results: list[Any] | None = None,
     ) -> list[BatchedTrackResult]:
         if not frames:
             return []
@@ -305,12 +316,14 @@ class PoseEnricher:
 
             pose_future = self._pose_executor.submit(run_pose)
 
+        base_kwargs = {} if detector_results is None else {"detector_results": detector_results}
         try:
             base_results = self.base.track_frames(
                 frames,
                 stream_indices=stream_indices,
                 detector_frames=detector_frames,
                 detections_ready_callback=start_pose,
+                **base_kwargs,
             )
         except BaseException as exc:
             if pose_future is not None:

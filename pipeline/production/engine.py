@@ -628,6 +628,10 @@ class ProductionEngine:
                 "batch_preview_submit_ms",
                 "batch_recording_hotpath_ms",
                 "batch_other_ms",
+                "detector_prefetch_launch_ms",
+                "detector_prefetch_finish_ms",
+                "detector_prefetch_hit",
+                "detector_prefetch_waste",
                 "preview_ms",
                 "recording_prepare_ms",
                 "recording_publish_ms",
@@ -663,6 +667,8 @@ class ProductionEngine:
         self.enrollment: EdgeEnrollmentService | None = None
         self.attendance: AttendanceStore | None = None
         self._inflight_packets: list[FramePacket] = []
+        self._detector_prefetch: Any | None = None
+        self._detector_prefetch_key: tuple[tuple[str, int], ...] | None = None
         self.model_batch_contract: dict[str, object] = {}
         self._last_model_batch_input_metadata: dict[str, object] | None = None
 
@@ -1088,6 +1094,24 @@ class ProductionEngine:
                     last_status_at = now
                 continue
             self._inflight_packets = packets
+            detector_results = None
+            if self._detector_prefetch is not None:
+                prefetch = self._detector_prefetch
+                prefetch_key = self._detector_prefetch_key
+                self._detector_prefetch = None
+                self._detector_prefetch_key = None
+                actual_key = tuple((packet.slot_id, packet.frame_index) for packet in packets)
+                prefetch_finish_started = time.perf_counter()
+                completed_prefetch = self.tracker.finish_prelaunched_frames(prefetch)
+                self.global_metrics.add(
+                    "detector_prefetch_finish_ms",
+                    (time.perf_counter() - prefetch_finish_started) * 1000.0,
+                )
+                if prefetch_key == actual_key:
+                    detector_results = completed_prefetch
+                    self.global_metrics.add("detector_prefetch_hit", 1.0)
+                else:
+                    self.global_metrics.add("detector_prefetch_waste", 1.0)
             batch_started = time.perf_counter()
             # Dispatch cadence includes fresh-frame waits and all work between
             # batches, including bounded recognition and enrollment service.
@@ -1143,10 +1167,36 @@ class ProductionEngine:
                 frame_indices,
                 timestamps_ms,
                 detector_frames=detector_frames,
+                detector_results=detector_results,
                 inference_enabled=inference_enabled,
             )
             model_finished_at = time.monotonic()
             model_ms = (time.perf_counter() - model_started) * 1000.0
+            # If camera children have already prepared the next complete pair,
+            # launch only its detector graph now so GPU work overlaps the current
+            # batch's CPU-only publication/exposure tail. The scheduler still
+            # chooses the actual newest pair later; a replaced speculative pair
+            # is finished and discarded instead of being processed.
+            next_packets = self.scheduler.peek_batch()
+            if (
+                self._detector_prefetch is None
+                and len(next_packets) == len(SLOT_IDS)
+                and all(packet.inference_enabled for packet in next_packets)
+                and all(packet.detector_frame is not None for packet in next_packets)
+            ):
+                prefetch_launch_started = time.perf_counter()
+                prefetch = self.tracker.prelaunch_prepared_frames(
+                    [packet.detector_frame for packet in next_packets]
+                )
+                self.global_metrics.add(
+                    "detector_prefetch_launch_ms",
+                    (time.perf_counter() - prefetch_launch_started) * 1000.0,
+                )
+                if prefetch is not None:
+                    self._detector_prefetch = prefetch
+                    self._detector_prefetch_key = tuple(
+                        (packet.slot_id, packet.frame_index) for packet in next_packets
+                    )
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the desktop diagnostics.
