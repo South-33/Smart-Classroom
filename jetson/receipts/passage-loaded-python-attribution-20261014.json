@@ -1,0 +1,53 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Close the earlier Passage profiling follow-up under a populated overload scene after the final detector/recorder stack raised Passage from roughly 7% quiet-room CPU to roughly 23-24% of one core in whole-device tracing.",
+  "baseline_commit": "0135b9bc6943c02eb83f858953fbdea1cfafcd4c",
+  "profile": {
+    "run": "jetson/benchmark/output/passage-loaded-python2-20261014",
+    "method": "49 Hz nonblocking py-spy with subprocess following around an overload-only benchmark, plus the normal whole-device Perfetto trace. Diagnostic observer cost is retained; throughput is not used as capacity evidence.",
+    "phase": {"people": 30, "faces": 20, "viewers": 3, "recording_mode": "event", "warmup_seconds": 5, "phase_seconds": 25},
+    "workload_complete": true,
+    "recording_drops": 0,
+    "passage_process": 513270,
+    "python_stack_samples": 3652,
+    "multiprocessing_recv_leaf_samples": 3140,
+    "passage_project_stack_samples": 418,
+    "active_leaf_observations": {
+      "torch_module_call_impl": 95,
+      "scene_people_features": 26,
+      "motion_features_horizon_rates": 22,
+      "signed_rate": 16,
+      "motion_rates": 19,
+      "pack_people": 9
+    },
+    "interpretation": [
+      "About 86% of Passage Python samples were still blocked receiving IPC even in the populated overload diagnostic, so the worker is not a sustained busy-loop CPU owner.",
+      "The trained Torch model step remains the largest active leaf. Crowd-dependent Python feature work is visible but fragmented across much smaller helpers.",
+      "The motion-history lookup is already the accepted exact bisect implementation, and the signed-rate clamp microchange was independently rejected as negligible."
+    ]
+  },
+  "scene_people_features_screen": {
+    "candidate": "For regular production 17x3 pose tuples, bulk-convert all people to one float64 NumPy array before normalization; retain the existing scalar/malformed fallback and public PersonTrack tuple contract.",
+    "semantics": {
+      "regular_30_person_output_array_equal": true,
+      "regular_max_abs_delta": 0.0,
+      "irregular_partial_pose_output_array_equal": true,
+      "public_pose_representation_changed": false
+    },
+    "jetson_microprobe": {
+      "people": 30,
+      "blocks": 8,
+      "iterations_per_block": 3000,
+      "reference_wall_mean_ms": 0.4539008427085112,
+      "candidate_wall_mean_ms": 0.3893639527923369,
+      "reference_process_cpu_mean_ms": 0.4528158279999999,
+      "candidate_process_cpu_mean_ms": 0.38842992933333353,
+      "wall_saved_ms": 0.0645368899161743,
+      "cpu_saved_ms": 0.06438589866666638,
+      "wall_saved_percent": 14.2182,
+      "upper_bound_one_core_percent_at_20hz_two_cameras": 0.2575
+    },
+    "decision": "REJECT. The helper is measurably faster and exact, but saves only about 0.065 ms for a 30-person camera feature build on Jetson, an upper bound around 0.26% of one core at 20 Hz across two cameras. The guarded fast/fallback path is not worth the extra code and maintenance surface."
+  },
+  "decision": "KEEP the current populated Passage feature pipeline. The loaded profile closes the quiet-profile evidence gap: required Torch model execution dominates active work, while the remaining exact Python packing opportunities are too small to justify added specialization. Revisit only after a materially different model/runtime or feature representation changes the cost distribution."
+}
