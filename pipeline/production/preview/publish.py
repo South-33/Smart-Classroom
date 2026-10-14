@@ -14,6 +14,10 @@ from pipeline.production.recognition.live import RecognitionSnapshot
 from pipeline.production.pose.body_pose import COCO_SKELETON
 from pipeline.production.cameras.frame_lease import FrameLease
 from pipeline.production.preview.ipc import PreviewStreamWriter
+from pipeline.production.preview.native_area_resize import (
+    resize_bgr_1080p_to_640x360_area,
+    warm_native_area_resize,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +108,12 @@ def resize_preview(
     expected_shape = (size[1], size[0], frame.shape[2])
     if dst is None or dst.shape != expected_shape or dst.dtype != frame.dtype:
         dst = np.empty(expected_shape, dtype=frame.dtype)
+    if (
+        size == (640, 360)
+        and tuple(frame.shape) == (1080, 1920, 3)
+        and resize_bgr_1080p_to_640x360_area(frame, dst)
+    ):
+        return dst, scale
     cv2.resize(frame, size, dst=dst, interpolation=cv2.INTER_AREA)
     return dst, scale
 
@@ -455,6 +465,8 @@ class PreviewPublisher:
         )
 
     def start(self) -> None:
+        if self.max_width == 640 and self.max_height == 360:
+            warm_native_area_resize()
         self._thread.start()
 
     @property
