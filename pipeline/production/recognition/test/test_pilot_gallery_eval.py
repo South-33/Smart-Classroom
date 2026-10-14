@@ -490,7 +490,8 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
     rows = []
 
     def track(track_id: int, label: str, score: float, match_frame: int, *,
-              status: str = "unknown", bbox: list[int] | None = None) -> dict:
+              status: str = "unknown", bbox: list[int] | None = None,
+              face_age: int = 1) -> dict:
         return {
             "track_id": track_id,
             "bbox": bbox or [0, 0, 100, 200],
@@ -500,6 +501,13 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
             "match_frame_index": match_frame,
             "decision_status": status,
             "pad_status": "live",
+            "pad_live_score": 0.9,
+            "pad_spoof_score": 0.1,
+            "face_bbox": [10, 20, 50, 80],
+            "face_age_frames": face_age,
+            "face_blur_score": 12.0,
+            "face_brightness_score": 100.0,
+            "pose_direction": "FRONT",
         }
 
     # The same completed match is repeated across recorder rows; it counts once.
@@ -508,8 +516,8 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
         track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200]),
     ]}, "B": {"tracks": []}}})
     rows.append({"sample_index": 1, "tracks": {"A": {"tracks": [
-        track(1, "private-a", 0.35, 10),
-        track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200]),
+        track(1, "private-a", 0.35, 10, face_age=9),
+        track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200], face_age=9),
     ]}, "B": {"tracks": []}}})
     # A later face result on track 1 changes the nearest candidate.
     rows.append({"sample_index": 2, "tracks": {"A": {"tracks": [
@@ -528,5 +536,14 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
     assert report["unique_face_match_results"] == 4
     assert report["tracks_with_multiple_candidate_labels"] == 1
     assert report["candidate_score_counts"]["at_least_0.50"] == 2
+    assert report["per_camera"]["A"]["candidate_rows"] == 6
+    assert report["per_camera"]["A"]["unique_face_match_results"] == 4
+    assert report["per_camera"]["A"]["distinct_session_tracks"] == 3
+    assert report["per_camera"]["A"]["face_side_px"]["median"] == 40.0
+    assert report["per_camera"]["A"]["face_age_frames"]["median"] == 1.0
+    assert report["per_camera"]["A"]["pad_live_score"]["median"] == 0.9
+    assert report["per_camera"]["A"]["pose_direction_counts"] == {"FRONT": 4}
+    assert report["per_camera"]["B"]["candidate_rows"] == 0
+    assert report["per_camera"]["B"]["unique_face_match_results"] == 0
     assert report["same_candidate_low_overlap_track_pairs_at_0_30"] == 2
     assert report["simultaneous_low_overlap_pairs_both_accepted_same_identity"] == 1

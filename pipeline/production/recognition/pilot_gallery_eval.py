@@ -565,6 +565,7 @@ def runtime_risk_diagnostics(
     track_rows = 0
     candidate_rows = 0
     candidate_rows_without_match_frame = 0
+    candidate_rows_by_camera: Counter[str] = Counter()
     distinct_tracks: set[tuple[str, str, int]] = set()
     unique_matches: dict[tuple[str, str, int, int], dict[str, Any]] = {}
     track_candidate_labels: dict[tuple[str, str, int], set[str]] = defaultdict(set)
@@ -604,6 +605,7 @@ def runtime_risk_diagnostics(
                         if score is None or not label:
                             continue
                         candidate_rows += 1
+                        candidate_rows_by_camera[camera] += 1
                         score = float(score)
                         margin = track.get("candidate_margin")
                         margin = None if margin is None else float(margin)
@@ -612,13 +614,49 @@ def runtime_risk_diagnostics(
                             candidate_rows_without_match_frame += 1
                         else:
                             match_key = (session_id, camera, track_id, int(match_frame))
-                            unique_matches[match_key] = {
+                            face_age = track.get("face_age_frames")
+                            face_age = (
+                                None
+                                if not isinstance(face_age, (int, float))
+                                else float(face_age)
+                            )
+                            face_bbox = track.get("face_bbox")
+                            face_side = None
+                            if isinstance(face_bbox, (list, tuple)) and len(face_bbox) == 4:
+                                side = min(
+                                    float(face_bbox[2]) - float(face_bbox[0]),
+                                    float(face_bbox[3]) - float(face_bbox[1]),
+                                )
+                                if side > 0:
+                                    face_side = side
+                            match_value = {
                                 "score": score,
                                 "margin": margin,
                                 "status": str(track.get("decision_status") or "unknown"),
                                 "pad_status": str(track.get("pad_status") or "unavailable"),
                                 "label": label,
+                                "face_side_px": face_side,
+                                "face_age_frames": face_age,
+                                "face_blur_score": track.get("face_blur_score"),
+                                "face_brightness_score": track.get("face_brightness_score"),
+                                "pad_live_score": track.get("pad_live_score"),
+                                "pad_spoof_score": track.get("pad_spoof_score"),
+                                "pose_direction": str(track.get("pose_direction") or "unknown"),
                             }
+                            prior = unique_matches.get(match_key)
+                            prior_age = None if prior is None else prior.get("face_age_frames")
+                            if (
+                                prior is None
+                                or (
+                                    face_age is not None
+                                    and (prior_age is None or face_age < float(prior_age))
+                                )
+                            ):
+                                # A cached result can repeat over many recorder
+                                # rows. Keep the row closest to the actual face
+                                # match so age/quality diagnostics are not biased
+                                # toward the last stale repetition.
+                                unique_matches[match_key] = match_value
                             track_candidate_labels[track_key].add(label)
                         scored_tracks.append({
                             "track_id": track_id,
@@ -674,6 +712,65 @@ def runtime_risk_diagnostics(
         collision_pairs.values(),
         key=lambda row: (-float(row["minimum_score"]), str(row["session"]), int(row["sample_index"])),
     )
+    per_camera: dict[str, dict[str, Any]] = {}
+    for camera in ("A", "B"):
+        camera_matches = [
+            value
+            for key, value in unique_matches.items()
+            if key[1] == camera
+        ]
+        camera_scores = [float(match["score"]) for match in camera_matches]
+        camera_face_sides = [
+            float(match["face_side_px"])
+            for match in camera_matches
+            if match.get("face_side_px") is not None
+        ]
+        camera_face_ages = [
+            float(match["face_age_frames"])
+            for match in camera_matches
+            if match.get("face_age_frames") is not None
+        ]
+        camera_blur = [
+            float(match["face_blur_score"])
+            for match in camera_matches
+            if isinstance(match.get("face_blur_score"), (int, float))
+        ]
+        camera_brightness = [
+            float(match["face_brightness_score"])
+            for match in camera_matches
+            if isinstance(match.get("face_brightness_score"), (int, float))
+        ]
+        camera_pad_live = [
+            float(match["pad_live_score"])
+            for match in camera_matches
+            if isinstance(match.get("pad_live_score"), (int, float))
+        ]
+        camera_pad_spoof = [
+            float(match["pad_spoof_score"])
+            for match in camera_matches
+            if isinstance(match.get("pad_spoof_score"), (int, float))
+        ]
+        camera_pad = Counter(str(match["pad_status"]) for match in camera_matches)
+        camera_status = Counter(str(match["status"]) for match in camera_matches)
+        camera_pose = Counter(str(match["pose_direction"]) for match in camera_matches)
+        per_camera[camera] = {
+            "distinct_session_tracks": sum(
+                track_camera == camera
+                for _session, track_camera, _track_id in distinct_tracks
+            ),
+            "candidate_rows": int(candidate_rows_by_camera[camera]),
+            "unique_face_match_results": len(camera_matches),
+            "candidate_score": _quantiles(camera_scores),
+            "face_side_px": _quantiles(camera_face_sides),
+            "face_age_frames": _quantiles(camera_face_ages),
+            "face_blur_score": _quantiles(camera_blur),
+            "face_brightness_score": _quantiles(camera_brightness),
+            "pad_live_score": _quantiles(camera_pad_live),
+            "pad_spoof_score": _quantiles(camera_pad_spoof),
+            "pose_direction_counts": dict(sorted(camera_pose.items())),
+            "match_result_status": dict(sorted(camera_status.items())),
+            "match_result_pad_status": dict(sorted(camera_pad.items())),
+        }
     return {
         "date_prefixes": list(date_prefixes),
         "sessions_considered": sessions,
@@ -689,6 +786,7 @@ def runtime_risk_diagnostics(
         "match_results_meeting_0_50_and_margin": policy_ready,
         "match_result_status": dict(sorted(statuses.items())),
         "match_result_pad_status": dict(sorted(pad.items())),
+        "per_camera": per_camera,
         "tracks_with_multiple_candidate_labels": unstable_tracks,
         "same_candidate_low_overlap_track_pairs_at_0_30": len(collisions),
         "simultaneous_low_overlap_pairs_both_accepted_same_identity": len(accepted_collision_pairs),
