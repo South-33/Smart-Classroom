@@ -1728,6 +1728,44 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["topdown_pose_runtime"] is None
 
 
+def test_status_publish_survives_shadow_gallery_flush_failure(
+    tmp_path: Path,
+    caplog,
+) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    engine.production_config = load_production_config(
+        Path("pipeline/production/config.json")
+    )
+
+    class FailingShadowGallery:
+        @staticmethod
+        def flush() -> None:
+            raise OSError("simulated shadow persistence outage")
+
+        @staticmethod
+        def status() -> dict[str, object]:
+            return {
+                "enabled": True,
+                "pending": 3,
+                "persisted": 100,
+                "dropped_pending": 2,
+            }
+
+    engine.face_gallery_shadow = FailingShadowGallery()
+
+    engine._publish_status("starting")
+
+    status = json.loads((tmp_path / "ipc" / "status.json").read_text())
+    assert status["state"] == "starting"
+    assert status["health"]["face_gallery"]["enabled"] is True
+    assert status["health"]["face_gallery"]["pending"] == 3
+    assert "Could not flush shadow face-gallery evidence" in caplog.text
+
+
 def test_camera_roles_are_derived_from_viewpoint_not_slot_order() -> None:
     assert _camera_role("outside_cam") == "outside"
     assert _camera_role("Inside Camera") == "inside"
