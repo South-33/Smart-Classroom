@@ -14,6 +14,7 @@ def _record(
     *,
     timestamp_ms: float,
     track_id: int = 7,
+    track_epoch_frame_index: int | None = 1,
     frame_index: int = 10,
     pad_status: str = "live",
     best_label: str | None = "candidate",
@@ -24,6 +25,7 @@ def _record(
         slot_id="A",
         camera_role="inside",
         track_id=track_id,
+        track_epoch_frame_index=track_epoch_frame_index,
         frame_index=frame_index,
         timestamp_ms=timestamp_ms,
         embedding=np.array([1.0, 2.0, 3.0], dtype=np.float32),
@@ -135,3 +137,34 @@ def test_shadow_store_deduplicates_exact_source_observation(tmp_path: Path) -> N
     second.flush()
     with sqlite3.connect(path) as database:
         assert database.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 1
+
+
+def test_shadow_store_preserves_recognition_epoch_for_reused_track_ids(tmp_path: Path) -> None:
+    path = tmp_path / "gallery.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    assert _record(
+        store,
+        timestamp_ms=1_000.0,
+        track_id=79,
+        track_epoch_frame_index=100,
+        frame_index=110,
+    )
+    assert _record(
+        store,
+        timestamp_ms=3_000.0,
+        track_id=79,
+        track_epoch_frame_index=200,
+        frame_index=210,
+    )
+    store.flush()
+    with sqlite3.connect(path) as database:
+        assert database.execute(
+            "SELECT COUNT(DISTINCT track_epoch_frame_index) FROM observations "
+            "WHERE run_id = 'run-a' AND slot_id = 'A' AND track_id = 79"
+        ).fetchone()[0] == 2

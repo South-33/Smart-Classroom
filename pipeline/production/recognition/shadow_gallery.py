@@ -20,7 +20,7 @@ from typing import Any, Mapping
 import numpy as np
 
 
-SHADOW_GALLERY_SCHEMA_VERSION = 1
+SHADOW_GALLERY_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +31,7 @@ class ShadowFaceObservation:
     slot_id: str
     camera_role: str | None
     track_id: int
+    track_epoch_frame_index: int | None
     frame_index: int
     timestamp_ms: float
     backend_id: str
@@ -109,6 +110,7 @@ class ShadowFaceGalleryStore:
                     slot_id TEXT NOT NULL,
                     camera_role TEXT,
                     track_id INTEGER NOT NULL,
+                    track_epoch_frame_index INTEGER,
                     frame_index INTEGER NOT NULL,
                     timestamp_ms REAL NOT NULL,
                     backend_id TEXT NOT NULL,
@@ -133,12 +135,24 @@ class ShadowFaceGalleryStore:
                 )
                 """
             )
+            columns = {
+                str(row[1])
+                for row in database.execute("PRAGMA table_info(observations)").fetchall()
+            }
+            if "track_epoch_frame_index" not in columns:
+                database.execute(
+                    "ALTER TABLE observations ADD COLUMN track_epoch_frame_index INTEGER"
+                )
             database.execute(
                 "CREATE INDEX IF NOT EXISTS idx_shadow_gallery_time ON observations(created_at DESC)"
             )
             database.execute(
                 "CREATE INDEX IF NOT EXISTS idx_shadow_gallery_track "
                 "ON observations(run_id, slot_id, track_id, timestamp_ms)"
+            )
+            database.execute(
+                "CREATE INDEX IF NOT EXISTS idx_shadow_gallery_epoch "
+                "ON observations(run_id, slot_id, track_id, track_epoch_frame_index, timestamp_ms)"
             )
             database.execute(
                 "CREATE INDEX IF NOT EXISTS idx_shadow_gallery_backend "
@@ -157,6 +171,7 @@ class ShadowFaceGalleryStore:
         slot_id: str,
         camera_role: str | None,
         track_id: int,
+        track_epoch_frame_index: int | None,
         frame_index: int,
         timestamp_ms: float,
         embedding: np.ndarray,
@@ -211,6 +226,11 @@ class ShadowFaceGalleryStore:
             slot_id=str(slot_id),
             camera_role=None if camera_role is None else str(camera_role),
             track_id=int(track_id),
+            track_epoch_frame_index=(
+                None
+                if track_epoch_frame_index is None
+                else int(track_epoch_frame_index)
+            ),
             frame_index=int(frame_index),
             timestamp_ms=timestamp,
             backend_id=self.backend_id,
