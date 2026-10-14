@@ -1,0 +1,206 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Establish a clean whole-appliance integration reference after the accepted terminal, recorder, exposure, dense-projection, frame-signal and observer changes, using an immutable archive of committed main rather than the dirty working tree.",
+  "source": {
+    "commit": "2a2fdfc8",
+    "archive_sha256": "8fba5343155259f195c935488644fdbd10881ebcf1de1c80e4b999494b0ad75d",
+    "run": "jetson/benchmark/output/integrated-current-main-2a2fdfc8-20261014",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "comparison_run": "jetson/benchmark/output/integrated-clean-95120db3-retry2-20261014",
+    "comparison_scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30"
+  },
+  "validity": {
+    "workload_complete": true,
+    "services_restored": true,
+    "coverage_complete": false,
+    "loaded_30fps_met": false,
+    "recording_written_pairs": 1387,
+    "recording_dropped_pairs": 0,
+    "recording_complete_sessions": 8,
+    "recording_unsealed_sessions": 0,
+    "oc3_first": 13,
+    "oc3_last": 13,
+    "oc3_delta": 0,
+    "post_run_health": "PASS",
+    "post_run_camera_A_fps": 30.0,
+    "post_run_camera_B_fps": 30.0,
+    "post_run_recorder_background_fps": 2.0,
+    "note": "coverage_complete/loaded_30fps remain false because frame misses/replacements are reported honestly; acceptance does not erase or reinterpret those losses."
+  },
+  "enrollment_work": {
+    "enrollment_only": {
+      "requests": 13,
+      "images": 104,
+      "succeeded_requests": 13,
+      "completed_embeddings": 104
+    },
+    "enrollment": {
+      "requests": 3,
+      "images": 24,
+      "succeeded_requests": 3,
+      "completed_embeddings": 24
+    },
+    "busy": {
+      "requests": 3,
+      "images": 24,
+      "succeeded_requests": 3,
+      "completed_embeddings": 24
+    },
+    "overload": {
+      "requests": 2,
+      "images": 24,
+      "succeeded_requests": 2,
+      "completed_embeddings": 24
+    },
+    "timeouts": 0,
+    "interruptions": 0
+  },
+  "phase_results": {
+    "quiet": {
+      "processed_fps_per_camera": 30.2016666667,
+      "recording_fps": 2.0333333333,
+      "capture_missing": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced": {
+        "A": 0,
+        "B": 1
+      }
+    },
+    "normal": {
+      "processed_fps_per_camera": 30.0919732441,
+      "recording_fps": 1.9666666667,
+      "capture_missing": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced": {
+        "A": 1,
+        "B": 3
+      }
+    },
+    "enrollment_only": {
+      "processed_fps_per_camera": 30.1237458194,
+      "recording_fps": 2.0,
+      "capture_missing": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced": {
+        "A": 1,
+        "B": 2
+      }
+    },
+    "enrollment": {
+      "processed_fps_per_camera": 29.9866220736,
+      "recording_fps": 2.0,
+      "capture_missing": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced": {
+        "A": 5,
+        "B": 7
+      }
+    },
+    "busy": {
+      "processed_fps_per_camera": 29.6313131313,
+      "recording_fps": 14.7333333333,
+      "capture_missing": {
+        "A": 3,
+        "B": 5
+      },
+      "scheduler_replaced": {
+        "A": 12,
+        "B": 12
+      },
+      "recorder_cpu_percent_one_core": 61.0342857143,
+      "remote_cpu_percent_one_core": 36.3889285714,
+      "terminal_cpu_percent_one_core": 10.2685714286,
+      "model_batch_wall_ms": 22.8224276077,
+      "tracking_and_pose_wall_ms": 19.7615223514
+    },
+    "overload": {
+      "processed_fps_per_camera": 26.0779661017,
+      "recording_fps": 14.8666666667,
+      "capture_missing": {
+        "A": 33,
+        "B": 51
+      },
+      "scheduler_replaced": {
+        "A": 93,
+        "B": 77
+      },
+      "recorder_cpu_percent_one_core": 82.1038461538,
+      "remote_cpu_percent_one_core": 34.8507692308,
+      "terminal_cpu_percent_one_core": 10.15,
+      "model_batch_wall_ms": 32.0425982023,
+      "tracking_and_pose_wall_ms": 26.7236935263,
+      "detector_wall_ms": 15.901
+    },
+    "recovery": {
+      "processed_fps_per_camera": 29.905,
+      "recording_fps": 7.2666666667,
+      "capture_missing": {
+        "A": 2,
+        "B": 3
+      },
+      "scheduler_replaced": {
+        "A": 8,
+        "B": 9
+      }
+    }
+  },
+  "same_scenario_vs_previous_clean": {
+    "busy_processed_fps": {
+      "previous": 29.4444444444,
+      "current": 29.6313131313,
+      "change_percent": 0.6347
+    },
+    "overload_processed_fps": {
+      "previous": 23.7986348123,
+      "current": 26.0779661017,
+      "change_percent": 9.5776
+    },
+    "recovery_processed_fps": {
+      "previous": 29.815,
+      "current": 29.905,
+      "change_percent": 0.3019
+    },
+    "busy_capture_missing_total": {
+      "previous": 25,
+      "current": 8
+    },
+    "overload_capture_missing_total": {
+      "previous": 199,
+      "current": 84
+    },
+    "recovery_capture_missing_total": {
+      "previous": 11,
+      "current": 5
+    },
+    "busy_scheduler_replaced_total": {
+      "previous": 22,
+      "current": 24
+    },
+    "overload_scheduler_replaced_total": {
+      "previous": 203,
+      "current": 170
+    },
+    "recovery_scheduler_replaced_total": {
+      "previous": 9,
+      "current": 17
+    },
+    "interpretation": "Busy throughput is effectively flat/slightly better. The strongest integrated movement is overload throughput and capture misses. Some replacement counters are mixed/worse, especially recovery, so this receipt does not claim universal loss reduction or 30 FPS overload."
+  },
+  "accepted_runtime_state": {
+    "terminal": "exact OpenGL camera renderer with raster fallback",
+    "recorder": "pinned FFmpeg 7.0.2-static MPEG-4 Q3 runtime",
+    "exposure": "proof-based close-face headroom shortcut with exact fallback",
+    "dense_box_projection": "exact vectorized detector-to-original box projection for dense batches",
+    "frame_signal": "exact 1080p sparse-luma fast path",
+    "cuda_memory_observer": "nested allocator stats API"
+  },
+  "decision": "ACCEPT as the new clean integrated reference for commit 2a2fdfc8. The unchanged workload remains honest about capacity limits, while overload processing improves materially with recording/enrollment work complete and no OC3 protection event."
+}
