@@ -15,10 +15,78 @@ from pipeline.production.recording.writer import (
     passage_review_windows,
     load_manifest,
     FragmentedVideoWriter,
+    _DurabilitySyncWorker,
     recover_fragmented_recording,
 )
 from pipeline.production.preview.ipc import PreviewFrame
 from pipeline.production.recording.ipc import RecordingFrame
+
+
+def test_durability_sync_runs_off_the_recording_drain_thread(tmp_path, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def blocked_fsync(fd):
+        calls.append((threading.current_thread().name, fd))
+        entered.set()
+        assert release.wait(timeout=5)
+
+    monkeypatch.setattr(recording_writer.os, "fsync", blocked_fsync)
+    path = tmp_path / "samples.jsonl"
+    worker = _DurabilitySyncWorker()
+    with path.open("w") as handle:
+        worker.request((handle.fileno(),), ())
+        assert entered.wait(timeout=5)
+        # The request returned even though the actual fsync is still blocked.
+        assert not worker._pending.done()
+        release.set()
+        worker.finish()
+
+    assert calls
+    assert calls[0][0].startswith("RecordingDurability")
+
+
+def test_durability_sync_allows_only_one_checkpoint_in_flight(tmp_path, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+    second_returned = threading.Event()
+
+    def blocked_fsync(_fd):
+        entered.set()
+        assert release.wait(timeout=5)
+
+    monkeypatch.setattr(recording_writer.os, "fsync", blocked_fsync)
+    path = tmp_path / "samples.jsonl"
+    worker = _DurabilitySyncWorker()
+    with path.open("w") as handle:
+        request = ((handle.fileno(),), ())
+        worker.request(*request)
+        assert entered.wait(timeout=5)
+
+        thread = threading.Thread(
+            target=lambda: (worker.request(*request), second_returned.set()),
+            daemon=True,
+        )
+        thread.start()
+        assert not second_returned.wait(timeout=0.05)
+        release.set()
+        assert second_returned.wait(timeout=5)
+        thread.join(timeout=5)
+        worker.finish()
+
+
+def test_durability_sync_failure_is_not_hidden(tmp_path, monkeypatch):
+    def failed_fsync(_fd):
+        raise OSError("disk sync failed")
+
+    monkeypatch.setattr(recording_writer.os, "fsync", failed_fsync)
+    path = tmp_path / "samples.jsonl"
+    worker = _DurabilitySyncWorker()
+    with path.open("w") as handle:
+        worker.request((handle.fileno(),), ())
+        with pytest.raises(RuntimeError, match="disk sync failed"):
+            worker.finish()
 
 
 def test_default_recorder_queue_absorbs_eight_paired_samples(tmp_path):

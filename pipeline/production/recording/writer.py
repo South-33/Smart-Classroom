@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from concurrent.futures import Future, ThreadPoolExecutor
 from bisect import bisect_left, bisect_right
 import json
 import math
@@ -69,6 +70,59 @@ class _PeakQueue(queue.Queue):
         # The stop sentinel is control traffic, not a queued recording pair.
         if item is not None:
             self.peak = max(self.peak, self._qsize())
+
+
+class _DurabilitySyncWorker:
+    """Keep at most one recording durability checkpoint off the drain thread."""
+
+    def __init__(self) -> None:
+        self._executor = ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="RecordingDurability",
+        )
+        self._pending: Future[None] | None = None
+        self._closed = False
+
+    @staticmethod
+    def _sync(fds: tuple[int, ...], paths: tuple[Path, ...]) -> None:
+        for fd in fds:
+            os.fsync(fd)
+        for path in paths:
+            if path.is_file():
+                with path.open("r+b") as media:
+                    os.fsync(media.fileno())
+
+    def _await_pending(self) -> None:
+        pending = self._pending
+        if pending is None:
+            return
+        self._pending = None
+        try:
+            pending.result()
+        except BaseException as exc:
+            raise RuntimeError(f"recording durability sync failed: {exc}") from exc
+
+    def check(self) -> None:
+        pending = self._pending
+        if pending is not None and pending.done():
+            self._await_pending()
+
+    def request(self, fds: tuple[int, ...], paths: tuple[Path, ...]) -> None:
+        # Waiting here can happen only when the previous one-second checkpoint
+        # itself lasted about a full second. Never queue a second hidden sync.
+        self._await_pending()
+        if self._closed:
+            raise RuntimeError("recording durability worker is closed")
+        self._pending = self._executor.submit(self._sync, tuple(fds), tuple(paths))
+
+    def finish(self) -> None:
+        if self._closed:
+            return
+        try:
+            self._await_pending()
+        finally:
+            self._executor.shutdown(wait=True, cancel_futures=False)
+            self._closed = True
 
 
 class FragmentedVideoWriter:
@@ -876,6 +930,7 @@ class DualPreviewRecorder:
         video_paths: dict[str, Path] = {}
         timing_origin_ms: float | None = None
         last_flush = time.monotonic()
+        durability = _DurabilitySyncWorker()
         try:
             with (
                 (self._session_dir / SAMPLES_JSONL).open("w", encoding="utf-8") as samples,
@@ -883,6 +938,7 @@ class DualPreviewRecorder:
             ):
                 while True:
                     pair = self._queue.get()
+                    durability.check()
                     if pair is None:
                         break
                     camera_a, camera_b, tracks = pair
@@ -946,21 +1002,31 @@ class DualPreviewRecorder:
                     )
                     timing.write(json.dumps(saved_timing, separators=(",", ":")) + "\n")
                     if time.monotonic() - last_flush >= 1:
+                        # Flush Python's userspace sidecar buffers on the writer
+                        # thread, then let one bounded worker wait for storage.
+                        # A second durability checkpoint cannot queue behind the
+                        # first, so the one-second policy never turns into an
+                        # unbounded hidden backlog under slow storage.
                         for handle in (samples, timing):
                             handle.flush()
-                            os.fsync(handle.fileno())
-                        for path in video_paths.values():
-                            if path.is_file():
-                                with path.open("r+b") as media:
-                                    os.fsync(media.fileno())
+                        durability.request(
+                            (samples.fileno(), timing.fileno()),
+                            tuple(video_paths.values()),
+                        )
                         last_flush = time.monotonic()
                     self._timing_rows.append(saved_timing)
                     with self._lock:
                         self._written_pairs += 1
+                durability.finish()
         except Exception as exc:
             with self._lock:
                 self._error = str(exc)
         finally:
+            try:
+                durability.finish()
+            except Exception as exc:
+                with self._lock:
+                    self._error = self._error or str(exc)
             # Closing both inputs first lets both independent FFmpeg processes
             # flush concurrently. Waiting for A before sending EOF to B can use
             # the whole paired-writer stop budget even when both encoders are
