@@ -1241,6 +1241,52 @@ def test_recording_publisher_materializes_raw_yuyv_only_after_request(tmp_path: 
         publisher.close()
 
 
+def test_recording_publisher_uses_native_yuyv_recording_derivation(
+    tmp_path: Path, monkeypatch
+) -> None:
+    publisher = RecordingPublisher(("B",), ipc_dir=tmp_path, max_width=960, max_height=540)
+    published: list[np.ndarray] = []
+    raw = np.zeros((1080, 1920, 2), dtype=np.uint8)
+    expected = np.full((540, 960, 3), 73, dtype=np.uint8)
+    calls: list[np.ndarray | None] = []
+
+    def native(frame, *, dst=None):
+        assert frame is raw
+        calls.append(dst)
+        if dst is None:
+            return expected.copy()
+        np.copyto(dst, expected)
+        return dst
+
+    def unexpected_yuyv(_frame):
+        raise AssertionError("full-frame YUYV conversion should be skipped")
+
+    monkeypatch.setattr(
+        "pipeline.production.recording.publish.prepare_recording_frame_native", native
+    )
+    monkeypatch.setattr(
+        "pipeline.production.recording.publish.yuyv_to_bgr", unexpected_yuyv
+    )
+    publisher.writers["B"].publish = (
+        lambda frame, **_kwargs: published.append(frame.copy())
+    )  # type: ignore[method-assign]
+    request_recording_pair(tmp_path)
+    publisher.start()
+    try:
+        publisher.submit(RecordingPublishItem(
+            slot_id="B", frame_index=1, captured_at=1.0, frame=raw,
+            source_frame_size=(1920, 1080), snapshots=(),
+        ))
+        deadline = time.monotonic() + 1.0
+        while not published and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(published) == 1
+        np.testing.assert_array_equal(published[0], expected)
+        assert calls == [None]
+    finally:
+        publisher.close()
+
+
 def test_recording_preserves_detector_rows_and_tracks_excluded_from_face_id(tmp_path: Path) -> None:
     from pipeline.production.recording.ipc import RecordingStreamReader
 

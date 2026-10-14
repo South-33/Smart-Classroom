@@ -1,0 +1,128 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Fuse the qualified outside-camera 1920x1080 YUYV -> BGR conversion with the exact 2x INTER_AREA recording resize to 960x540, avoiding the full-resolution BGR intermediate while preserving recording pixels exactly.",
+  "implementation": {
+    "native_helper": "nyuv_prepare_recording_1080p_960x540 in the existing native_yuyv owner",
+    "algorithm": "For each 960x540 output pixel, convert and saturate the corresponding four source YUYV pixels with the same OpenCV integer BT.601 constants, then compute the exact rounded 2x2 INTER_AREA mean directly.",
+    "threads": "Fixed four OpenMP workers inside the existing native call. The old OpenCV reference used six OpenCV workers on this Jetson.",
+    "buffer_reuse": "RecordingPublisher passes its existing per-slot 960x540 destination buffer when available.",
+    "fallback": "Non-contiguous/unsupported input or unavailable native build retains the existing full YUYV->BGR plus resize_preview path.",
+    "scope": "Only qualified uint8 contiguous 1920x1080 YUYV with production 960x540 recording output uses the fused helper.",
+    "abi": "native_yuyv ABI 1 -> 2; detector preparation remains unchanged."
+  },
+  "semantic_gate": {
+    "quality_changed": false,
+    "frames_skipped": false,
+    "recording_cadence_changed": false,
+    "codec_or_quality_changed": false,
+    "thresholds_or_models_changed": false,
+    "random_full_frame_parity": "12/12 byte-exact; different_values=0; max_abs=0",
+    "physical_camera_B_parity": "8/8 byte-exact V4L2 YUYV 1920x1080@30 captures; different_values=0; max_abs=0",
+    "physical_capture_fourcc": "YUYV",
+    "physical_capture_backend": "V4L2",
+    "publisher_behavior_test": "Qualified native derivation bypasses full-frame yuyv_to_bgr; unsupported path keeps fallback.",
+    "clean_worktree_tests": "269 passed, 3 skipped across native YUYV, edge runtime and recording tests"
+  },
+  "jetson_isolated_probe": {
+    "opencv_threads": 6,
+    "rounds": "12 parity frames plus timing loop from experiment probe",
+    "reference": {
+      "wall_mean_ms": 2.25257769375,
+      "wall_p95_ms": 2.483377,
+      "process_cpu_mean_ms": 8.135657,
+      "caller_thread_cpu_mean_ms": 2.254655
+    },
+    "candidate_workers_4": {
+      "wall_mean_ms": 1.408959075,
+      "wall_p95_ms": 1.432975,
+      "process_cpu_mean_ms": 5.6499522,
+      "caller_thread_cpu_mean_ms": 1.4074486
+    },
+    "wall_saved_ms": 0.84361861875,
+    "wall_saved_percent": 37.4512,
+    "process_cpu_saved_ms": 2.4857048,
+    "process_cpu_saved_percent": 30.5532,
+    "implied_one_core_percent_saved_at_15fps_for_camera_B": 3.7285572,
+    "worker_selection": "4 workers has nearly the same total process CPU as 3 workers but materially lower wall time (1.409 vs 1.882 ms); 1-2 workers are slower than the reference wall path."
+  },
+  "matched_loaded_ab": {
+    "scenario": "15 s busy + 15 s overload, event recording at 15 FPS, 3 viewers; control and candidate both workload-complete and services-restored",
+    "control": "yuyv-recording-fused-control-20261014",
+    "candidate": "yuyv-recording-fused-candidate-20261014",
+    "recording_drops": {
+      "control": 0,
+      "candidate": 0
+    },
+    "complete_sessions": {
+      "control": 1,
+      "candidate": 1
+    },
+    "unsealed_sessions": {
+      "control": 0,
+      "candidate": 0
+    },
+    "busy": {
+      "processed_fps_control": {
+        "A": 30.110738255,
+        "B": 30.110738255
+      },
+      "processed_fps_candidate": {
+        "A": 30.0738255034,
+        "B": 30.110738255
+      },
+      "recording_fps_control": 15.0,
+      "recording_fps_candidate": 15.0,
+      "capture_missing_control": {
+        "A": 0,
+        "B": 0
+      },
+      "capture_missing_candidate": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced_control": {
+        "A": 1,
+        "B": 1
+      },
+      "scheduler_replaced_candidate": {
+        "A": 0,
+        "B": 1
+      },
+      "recorder_cpu_percent_one_core_control": 72.2678571429,
+      "recorder_cpu_percent_one_core_candidate": 67.5621428571
+    },
+    "overload": {
+      "processed_fps_control": {
+        "A": 27.6677852349,
+        "B": 27.7046979866
+      },
+      "processed_fps_candidate": {
+        "A": 27.9121621622,
+        "B": 27.9121621622
+      },
+      "recording_fps_control": 14.9333333333,
+      "recording_fps_candidate": 14.8666666667,
+      "capture_missing_control": {
+        "A": 8,
+        "B": 11
+      },
+      "capture_missing_candidate": {
+        "A": 10,
+        "B": 10
+      },
+      "scheduler_replaced_control": {
+        "A": 32,
+        "B": 29
+      },
+      "scheduler_replaced_candidate": {
+        "A": 27,
+        "B": 28
+      },
+      "recorder_cpu_percent_one_core_control": 77.7707692308,
+      "recorder_cpu_percent_one_core_candidate": 75.7584615385
+    },
+    "interpretation": "Loaded behavior remains complete with zero recording drops. Recorder CPU direction is favorable in both phases. Small FPS/recording-cadence/loss movements are mixed at short-run granularity and are supporting only; no whole-appliance throughput claim is made."
+  },
+  "complexity_tradeoff": "The change extends an existing exact native YUYV owner and removes a large temporary full-resolution BGR image plus redundant conversion work. It adds no queue, cross-thread ownership, model path, or semantic mode; the OpenCV fallback stays available.",
+  "decision": "ACCEPT. Use the exact fused native recording derivation for qualified Camera B YUYV frames. The direct Jetson path is byte-exact and saves ~37% wall / ~31% total process CPU for Camera B recording preparation while loaded recording remains complete with zero drops."
+}

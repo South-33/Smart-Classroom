@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 from pipeline.production.cameras.frame_lease import FrameLease
+from pipeline.production.cameras.native_yuyv import prepare_recording_frame_native
 from pipeline.production.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.production.types import PersonTrack
 from pipeline.production.detection.prepare import detector_to_original_xyxy
@@ -267,17 +268,28 @@ class RecordingPublisher:
                     if item.recording_available:
                         if item.frame is None:
                             raise ValueError("Available recording item is missing its camera frame")
-                        source_frame = (
-                            yuyv_to_bgr(item.frame)
-                            if is_yuyv_frame(item.frame)
-                            else item.frame
-                        )
-                        recording_frame, _scale = resize_preview(
-                            source_frame,
-                            max_width=self.max_width,
-                            max_height=self.max_height,
-                            dst=self._resize_buffers.get(item.slot_id),
-                        )
+                        recording_frame = None
+                        if (
+                            is_yuyv_frame(item.frame)
+                            and self.max_width == 960
+                            and self.max_height == 540
+                        ):
+                            recording_frame = prepare_recording_frame_native(
+                                item.frame,
+                                dst=self._resize_buffers.get(item.slot_id),
+                            )
+                        if recording_frame is None:
+                            source_frame = (
+                                yuyv_to_bgr(item.frame)
+                                if is_yuyv_frame(item.frame)
+                                else item.frame
+                            )
+                            recording_frame, _scale = resize_preview(
+                                source_frame,
+                                max_width=self.max_width,
+                                max_height=self.max_height,
+                                dst=self._resize_buffers.get(item.slot_id),
+                            )
                         if recording_frame is not item.frame:
                             self._resize_buffers[item.slot_id] = recording_frame
                     else:

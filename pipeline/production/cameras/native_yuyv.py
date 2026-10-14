@@ -14,7 +14,7 @@ import numpy as np
 
 
 logger = logging.getLogger(__name__)
-_ABI_VERSION = 1
+_ABI_VERSION = 2
 _SOURCE = Path(__file__).with_suffix(".cpp")
 _OUTPUT_DIR = Path(__file__).resolve().parent / "output" / "native-yuyv"
 _DLL_CACHE: dict[Path, ctypes.CDLL] = {}
@@ -23,6 +23,7 @@ _LOAD_ERROR: Exception | None = None
 _WARNED = False
 _QUALIFIED_SOURCE_SHAPE = (1080, 1920, 2)
 _QUALIFIED_OUTPUT_SHAPE = (384, 640, 3)
+_QUALIFIED_RECORDING_OUTPUT_SHAPE = (540, 960, 3)
 
 
 def _source_key() -> str:
@@ -62,6 +63,7 @@ def build_native_yuyv() -> Path:
         "-std=c++17",
         "-DNDEBUG",
         "-fPIC",
+        "-fopenmp",
         "-shared",
         str(_SOURCE),
         "-o",
@@ -101,6 +103,13 @@ def _load_library() -> ctypes.CDLL:
         ctypes.c_int,
     ]
     dll.nyuv_prepare_detector_1080p_640.restype = ctypes.c_int
+    dll.nyuv_prepare_recording_1080p_960x540.argtypes = [
+        uint8_p,
+        ctypes.c_int,
+        uint8_p,
+        ctypes.c_int,
+    ]
+    dll.nyuv_prepare_recording_1080p_960x540.restype = ctypes.c_int
     version = int(dll.nyuv_abi_version())
     if version != _ABI_VERSION:
         raise RuntimeError(
@@ -169,3 +178,46 @@ def prepare_detector_frame_native(
     if status != 0:
         raise RuntimeError(f"Native YUYV detector preparation failed: {status}")
     return output
+
+
+def prepare_recording_frame_native(
+    frame: np.ndarray,
+    *,
+    dst: np.ndarray | None = None,
+) -> np.ndarray | None:
+    """Return exact 960x540 recording BGR from qualified 1080p YUYV.
+
+    The native helper fuses the same OpenCV YUY2->BGR conversion with the
+    exact 2x2 INTER_AREA average. Unsupported storage/builds return ``None``
+    so the recording publisher keeps its existing OpenCV fallback.
+    """
+
+    if tuple(frame.shape) != _QUALIFIED_SOURCE_SHAPE or frame.dtype != np.uint8:
+        raise ValueError(
+            "native YUYV recording preparation is qualified only for "
+            "uint8 1920x1080 -> 960x540"
+        )
+    if not frame.flags.c_contiguous:
+        return None
+    if (
+        dst is None
+        or tuple(dst.shape) != _QUALIFIED_RECORDING_OUTPUT_SHAPE
+        or dst.dtype != np.uint8
+        or not dst.flags.c_contiguous
+    ):
+        dst = np.empty(_QUALIFIED_RECORDING_OUTPUT_SHAPE, dtype=np.uint8)
+    dll = _try_library()
+    if dll is None:
+        return None
+    uint8_p = ctypes.POINTER(ctypes.c_uint8)
+    status = int(
+        dll.nyuv_prepare_recording_1080p_960x540(
+            frame.ctypes.data_as(uint8_p),
+            int(frame.strides[0]),
+            dst.ctypes.data_as(uint8_p),
+            int(dst.strides[0]),
+        )
+    )
+    if status != 0:
+        raise RuntimeError(f"Native YUYV recording preparation failed: {status}")
+    return dst
