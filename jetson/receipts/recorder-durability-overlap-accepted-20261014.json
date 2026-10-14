@@ -1,0 +1,105 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Keep the recorder drain thread available while the existing one-second durability checkpoint waits on storage, after FFmpeg 7 reduced encoder-pipe stalls enough for synchronous fsync tails to become visible queue pressure.",
+  "base_commit": "ebc3ff57f1815a933ff81a940b71775cb0bab831",
+  "candidate_commit": "79e972165ce9d4f946982e0f3c1c27d520592279",
+  "design": {
+    "unchanged_policy": "Python sidecar buffers are still flushed on the writer thread at the existing one-second checkpoint; the same sidecar descriptors and current video paths are fsynced.",
+    "overlap": "One single-worker durability task waits for fsync while the recorder thread can continue draining already-accepted pairs.",
+    "bound": "At most one checkpoint is in flight. Requesting the next checkpoint first waits for the previous one, so slow storage cannot create an unbounded hidden durability backlog.",
+    "failure_and_close": "Completed background failures are surfaced on the drain thread; session stop waits for the pending checkpoint and propagates any error before normal completion."
+  },
+  "semantics": {
+    "recording_cadence_changed": false,
+    "codec_changed": false,
+    "quality_changed": false,
+    "frames_or_pairs_skipped": false,
+    "durable_fields_changed": false,
+    "checkpoint_interval_changed": false,
+    "queue_capacity_changed": false,
+    "service_priority_changed": false
+  },
+  "verification": {
+    "focused_recording_tests": "30 passed",
+    "recording_plus_benchmark_tests": "246 passed",
+    "blocked_fsync_test": "A deliberately blocked os.fsync runs on RecordingDurability while request returns; a second checkpoint cannot queue; failures surface and finish waits."
+  },
+  "diagnostic_run": {
+    "run": "jetson/benchmark/output/recorder-async-fsync-io-79e97216-20261014",
+    "observer_warning": "--recorder-io-timing changes execution cost; this run is attribution evidence, not capacity evidence.",
+    "workload_complete": true,
+    "recording_pairs": 1044,
+    "recording_drops": 0,
+    "queue_max_fill_ratio": 0.125,
+    "services_restored": true,
+    "fsync": {
+      "count": 264,
+      "wall_total_ms": 1833.1661330000004,
+      "wall_p50_ms": 3.593169,
+      "wall_p95_ms": 15.190054,
+      "wall_max_ms": 126.57577,
+      "thread_cpu_total_ms": 243.63392,
+      "off_cpu_total_ms": 1589.5322130000004
+    },
+    "encoder_pipe_write": {
+      "count": 2088,
+      "wall_total_ms": 3559.8199719999934,
+      "wall_p50_ms": 1.283124,
+      "wall_p95_ms": 3.656499,
+      "wall_max_ms": 14.007222,
+      "thread_cpu_total_ms": 1335.869376,
+      "off_cpu_total_ms": 2223.9505959999933
+    },
+    "interpretation": "The run encountered a 126.6 ms fsync tail while the bounded writer queue still peaked at only 1/8. This demonstrates useful overlap under a real storage stall; it does not mean fsync became cheaper."
+  },
+  "full_seven_phase": {
+    "run": "jetson/benchmark/output/recorder-async-fsync-full-79e97216-20261014",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "workload_complete": true,
+    "services_restored": true,
+    "recording_pairs": 1388,
+    "recording_drops": 0,
+    "recording_complete_sessions": 8,
+    "recording_unsealed_sessions": 0,
+    "queue_max_fill_ratio": 0.125,
+    "queue_full_events": 0,
+    "enrollment_requested_images": 176,
+    "enrollment_completed_images": 176,
+    "busy": {
+      "processed_fps_per_camera": 29.274554276325084,
+      "recording_fps": 14.766666666666667,
+      "capture_missing_total": 8,
+      "scheduler_replaced_total": 31,
+      "device_cpu_percent": 47.31840547342627,
+      "gpu_percent": 43.61447811447812,
+      "board_power_w": 12.57091245791246
+    },
+    "overload": {
+      "processed_fps_per_camera": 27.24261006668914,
+      "recording_fps": 14.866666666666667,
+      "capture_missing_total": 36,
+      "scheduler_replaced_total": 121,
+      "device_cpu_percent": 54.895847855274255,
+      "gpu_percent": 41.28793103448276,
+      "board_power_w": 12.81788448275862
+    },
+    "overload_recognition": {
+      "admitted_tracks": 100,
+      "pad_completed_tracks": 84,
+      "identity_completed_tracks": 49,
+      "oldest_queue_age_ms_mean": 3999.5503269230776,
+      "oldest_queue_age_ms_p95": 6700.42775
+    },
+    "interpretation": "The combined detector-prefetch + durability-overlap stack completes the full requested workload with zero recorder drops. All eight sessions peak at only 1/8 of the existing queue while overload remains about 27.24 FPS/camera; no buffering, priority, cadence or quality concession is used."
+  },
+  "context_against_detector_only_full": {
+    "run": "jetson/benchmark/output/detector-prefetch-full-4e74ae7b-20261014",
+    "recording_pairs": 1382,
+    "recording_drops": 1,
+    "queue_max_fill_ratio": 1.0,
+    "queue_full_events": 1,
+    "overload_processed_fps_per_camera": 27.283570354109678,
+    "note": "This is supporting context rather than an immediate matched causal A/B: the detector-only full run had one queue-full drop and 8/8 high-water, while the combined full run has zero drops and 1/8 high-water with similar overload camera throughput."
+  },
+  "decision": "ACCEPT. Keep one bounded asynchronous durability checkpoint worker. It removes unnecessary fsync waiting from the only recorder drain thread while preserving the one-second checkpoint policy, low-priority service ownership, queue bound, codecs, pixels and saved evidence. The diagnostic naturally encountered a 126.6 ms fsync tail without queue growth, and the uninstrumented seven-phase integrated run completed 1,388 pairs with zero drops and 1/8 queue high-water. Do not add more workers, deeper queues, or delayed durability from this evidence."
+}
