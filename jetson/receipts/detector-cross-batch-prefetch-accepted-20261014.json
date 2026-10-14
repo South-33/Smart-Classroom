@@ -1,0 +1,224 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Overlap the next exact detector CUDA-graph forward with the current batch CPU publication/exposure tail when a complete prepared camera pair is already waiting, while preserving newest-frame scheduler authority and discarding speculative results when frame keys change.",
+  "base_commit": "234faebd0844f9ba021d381bb5bc4c64e2e0b62c",
+  "candidate_commits_before_squash": [
+    "c4f879db",
+    "a88e1c5e"
+  ],
+  "design": {
+    "launch": "After the current model batch completes, peek only an already-dispatchable complete pair and launch the existing qualified detector CUDA graph on its separately-owned prepared detector frames.",
+    "reuse": "At the next scheduler dispatch, reuse detector results only when both slot/frame keys exactly match the prefetched pair.",
+    "replacement": "If either key changed, finish the one pending graph, discard its decoded result, count detector_prefetch_waste, and run the canonical detector on the scheduler-selected newest pair.",
+    "bounds": "At most one detector forward is pending. Camera leases, ring size, quality, model, thresholds, detector input pixels and scheduler selection policy are unchanged."
+  },
+  "verification": {
+    "focused_tests": "143 passed, 1 skipped across inference, engine runtime, tracking and pose before benchmark harness adaptation.",
+    "benchmark_plus_engine_tests": "195 passed, 1 skipped after scoping benchmark synthetic geometry across prefetched completion.",
+    "real_tensorrt_parity": {
+      "source": "retained candidate benchmark event recording frames",
+      "pairs": 12,
+      "streams_per_pair": 2,
+      "people_rows_exact": true,
+      "auxiliary_rows_exact": true,
+      "note": "Same prepared frames were run through synchronous predict_prepared_frames and prelaunch/finish; decoded production detector rows were np.array_equal."
+    }
+  },
+  "matched_loaded_ab": {
+    "scenario_sha256": "c784dbb79327e570719acba08482daef4f54fea50407bb36399a71f29fa411a7",
+    "control_run": "jetson/benchmark/output/detector-prefetch-control-3b687388-20261014",
+    "candidate_run": "jetson/benchmark/output/detector-prefetch-candidate-4e74ae7b-20261014",
+    "workload_complete_both": true,
+    "recording_drops": {
+      "control": 0,
+      "candidate": 0
+    },
+    "busy": {
+      "control": {
+        "processed_fps_per_camera": 29.850370031043248,
+        "recording_fps": 15.0,
+        "capture_missing_total": 1,
+        "scheduler_replaced_total": 5,
+        "model_batch_wall_ms": 22.719887706473212,
+        "model_batch_thread_cpu_ms": 7.914589035714286,
+        "device_cpu_percent": 48.36471081014218,
+        "gpu_percent": 47.60738255033557
+      },
+      "candidate": {
+        "processed_fps_per_camera": 29.74592929422648,
+        "recording_fps": 15.0,
+        "capture_missing_total": 1,
+        "scheduler_replaced_total": 11,
+        "model_batch_wall_ms": 21.31462167973124,
+        "model_batch_thread_cpu_ms": 7.730602069428891,
+        "device_cpu_percent": 47.79304467324149,
+        "gpu_percent": 44.840268456375846
+      }
+    },
+    "overload": {
+      "control": {
+        "processed_fps_per_camera": 25.890208031021185,
+        "recording_fps": 14.866666666666667,
+        "capture_missing_total": 92,
+        "scheduler_replaced_total": 137,
+        "model_batch_wall_ms": 32.68678909499358,
+        "model_batch_thread_cpu_ms": 12.077034228498075,
+        "device_cpu_percent": 54.25909498707141,
+        "gpu_percent": 36.30612244897959
+      },
+      "candidate": {
+        "processed_fps_per_camera": 27.959455439138505,
+        "recording_fps": 14.9,
+        "capture_missing_total": 38,
+        "scheduler_replaced_total": 87,
+        "model_batch_wall_ms": 22.129235492822964,
+        "model_batch_thread_cpu_ms": 10.62848019138756,
+        "device_cpu_percent": 55.29122848146193,
+        "gpu_percent": 42.11793103448275
+      }
+    },
+    "queue_max_fill_ratio": {
+      "control": 0.75,
+      "candidate": 0.125
+    }
+  },
+  "full_seven_phase": {
+    "scenario_sha256_control": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "scenario_sha256_candidate": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "control_run": "jetson/benchmark/output/whole-appliance-clean-c69e6549-20261014",
+    "candidate_run": "jetson/benchmark/output/detector-prefetch-full-4e74ae7b-20261014",
+    "control_runtime_note": "Control contains the accepted YUYV stack; later 3b687388 only persists already-maintained recorder queue counters at session close.",
+    "recording_drops": {
+      "control": 2,
+      "candidate": 1
+    },
+    "recording_complete_sessions": {
+      "control": 8,
+      "candidate": 8
+    },
+    "busy": {
+      "control": {
+        "processed_fps_per_camera": 29.701665671593673,
+        "recording_fps": 14.766666666666667,
+        "capture_missing_total": 11,
+        "scheduler_replaced_total": 6,
+        "model_batch_wall_ms": 23.366489250843646,
+        "model_batch_thread_cpu_ms": 8.212246857142858,
+        "device_cpu_percent": 48.51431904217892,
+        "gpu_percent": 47.57668918918919
+      },
+      "candidate": {
+        "processed_fps_per_camera": 29.523366263561368,
+        "recording_fps": 14.833333333333334,
+        "capture_missing_total": 8,
+        "scheduler_replaced_total": 15,
+        "model_batch_wall_ms": 22.057418644870353,
+        "model_batch_thread_cpu_ms": 7.906071161217588,
+        "device_cpu_percent": 47.87249717617107,
+        "gpu_percent": 46.11649831649831
+      },
+      "prefetch": {
+        "hits_last_30s": 92,
+        "wastes_last_30s": 7,
+        "hit_rate_percent": 92.92929292929293
+      }
+    },
+    "overload": {
+      "control": {
+        "processed_fps_per_camera": 25.46956400160095,
+        "recording_fps": 14.9,
+        "capture_missing_total": 62,
+        "scheduler_replaced_total": 201,
+        "model_batch_wall_ms": 32.02074634117647,
+        "model_batch_thread_cpu_ms": 12.085861479738561,
+        "device_cpu_percent": 53.664115524905256,
+        "gpu_percent": 38.76711864406779
+      },
+      "candidate": {
+        "processed_fps_per_camera": 27.283570354109678,
+        "recording_fps": 14.8,
+        "capture_missing_total": 33,
+        "scheduler_replaced_total": 121,
+        "model_batch_wall_ms": 22.02346472649572,
+        "model_batch_thread_cpu_ms": 10.747754275946276,
+        "device_cpu_percent": 54.838753518527696,
+        "gpu_percent": 43.98275862068966
+      },
+      "prefetch": {
+        "hits_last_30s": 507,
+        "wastes_last_30s": 68,
+        "hit_rate_percent": 88.17391304347827
+      }
+    },
+    "other_phase_fps": {
+      "quiet": {
+        "control": 29.980672632133874,
+        "candidate": 29.972032802744646
+      },
+      "normal": {
+        "control": 29.819466077131494,
+        "candidate": 29.944541314736462
+      },
+      "enrollment_only": {
+        "control": 29.965942718208805,
+        "candidate": 29.96462606066776
+      },
+      "enrollment": {
+        "control": 29.7369154782573,
+        "candidate": 29.896688563912605
+      },
+      "recovery": {
+        "control": 29.651677244328404,
+        "candidate": 29.69102355929704
+      }
+    },
+    "candidate_queue_pressure": {
+      "max_fill_ratio": 1.0,
+      "full_events": 1
+    },
+    "control_queue_pressure_from_status": {
+      "overload_high_watermark": 8,
+      "overload_full_events": 2
+    },
+    "interpretation": "The full run repeats the overload gain while normal/enrollment/recovery remain essentially flat. Busy is slightly lower and has more scheduler replacements, so the change is accepted for material overload headroom rather than a universal FPS increase. One recorder pair still dropped in candidate overload versus two in control; the change does not claim recorder saturation is solved."
+  },
+  "semantics": {
+    "frames_skipped": false,
+    "quality_changed": false,
+    "thresholds_changed": false,
+    "models_changed": false,
+    "scheduler_policy_changed": false,
+    "recording_cadence_changed": false,
+    "waste_visible": true,
+    "note": "Speculation never substitutes a stale detection. Mismatched prefetch is visible and discarded before canonical processing of the scheduler-selected pair."
+  },
+  "decision": "ACCEPT. Cross-batch detector prelaunch removes required detector wait from much of the overloaded camera critical path without changing frame selection or model results. The matched short run improves overload 25.89 -> 27.96 FPS/camera with zero recorder drops; the full seven-phase run improves overload 25.47 -> 27.28, reduces capture misses 62 -> 33 and scheduler replacements 201 -> 121, with exact TensorRT detector-row parity. Keep the bounded one-pending design and explicit hit/waste counters; do not widen speculation or hide wasted work.",
+  "final_candidate_code_commit": "0aaad25b402a622dd56388f831056fe848e93665",
+  "maintenance_refactor": {
+    "change": "Synchronous and prefetched detector paths now share the same output-copy and row-decoding helpers to prevent semantic drift.",
+    "tests": "238 passed, 1 skipped across benchmark, inference, engine runtime, tracking and pose suites."
+  },
+  "matched_loaded_repeat": {
+    "run": "jetson/benchmark/output/detector-prefetch-candidate-loaded-4e74ae7b-20261014",
+    "workload_complete": true,
+    "recording_drops": 0,
+    "queue_max_fill_ratio": 0.125,
+    "busy": {
+      "processed_fps_per_camera": 29.842365276074958,
+      "recording_fps": 15.0,
+      "capture_missing_total": 1,
+      "scheduler_replaced_total": 7,
+      "model_batch_wall_ms": 21.673985817877092,
+      "model_batch_thread_cpu_ms": 7.730026905027932
+    },
+    "overload": {
+      "processed_fps_per_camera": 27.816697817050215,
+      "recording_fps": 14.866666666666667,
+      "capture_missing_total": 42,
+      "scheduler_replaced_total": 84,
+      "model_batch_wall_ms": 21.439818832735963,
+      "model_batch_thread_cpu_ms": 10.532196052568699
+    },
+    "interpretation": "Independent repeat reproduces the overload gain with zero recorder drops and only 1/8 recorder queue high-water."
+  }
+}
