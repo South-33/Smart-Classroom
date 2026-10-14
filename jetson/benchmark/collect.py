@@ -48,19 +48,50 @@ def save(path: Path, payload: dict) -> None:
     pending.replace(path)
 
 
+def derived_reports(root: Path) -> set[str]:
+    """Return root files that can be rebuilt from a saved compute run."""
+    result_path = root / "result.json"
+    if not result_path.is_file():
+        return set()
+    result = json.loads(result_path.read_text())
+    if result.get("scope") == "full-device synthetic scene":
+        return {"summary.json", "report.html"}
+    return set()
+
+
 def snapshot(name: str) -> dict:
     root = closed_run(name)
     path = root / "collection.json"
+    derived = derived_reports(root)
     if path.is_symlink():
         raise ValueError("Benchmark collection cannot follow links")
     if path.exists():
-        return json.loads(path.read_text())
+        saved = json.loads(path.read_text())
+        # Older receipts included generated compute reports. They can be
+        # rewritten while a large evidence copy is in flight, even though the
+        # raw run is unchanged. Before release starts, narrow that receipt to
+        # immutable source evidence so a safe retry does not require another
+        # multi-minute media transfer.
+        if not saved.get("released") and not saved.get("release_started"):
+            files = {
+                item: digest for item, digest in saved.get("files", {}).items()
+                if item not in derived
+            }
+            if files != saved.get("files", {}):
+                saved["files"] = files
+                saved["sha256"] = hashlib.sha256(
+                    json.dumps(files, sort_keys=True).encode()
+                ).hexdigest()
+                save(path, saved)
+        return saved
     files = {}
     for item in sorted(root.rglob("*")):
         if item.is_symlink():
             raise ValueError("Benchmark collection cannot follow links")
-        if item.is_file() and item != path.with_suffix(".json.tmp"):
-            files[item.relative_to(root).as_posix()] = file_sha(item)
+        relative = item.relative_to(root).as_posix()
+        if (item.is_file() and item != path.with_suffix(".json.tmp")
+                and relative not in derived):
+            files[relative] = file_sha(item)
     payload = {"files": files, "sha256": hashlib.sha256(
         json.dumps(files, sort_keys=True).encode()).hexdigest(), "released": False}
     save(path, payload)

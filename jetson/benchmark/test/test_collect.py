@@ -95,3 +95,37 @@ def test_collection_resumes_an_interrupted_release(closed, monkeypatch):
     assert collect.release("check", receipt["sha256"])["released"]
     assert collect.release("check", receipt["sha256"])["released"]
     assert not (closed / "camera_b.mp4").exists()
+
+
+def test_compute_collection_excludes_rebuildable_reports(closed):
+    (closed / "summary.json").write_text('{"derived":1}')
+    (closed / "report.html").write_text("first report")
+    receipt = collect.snapshot("check")
+
+    assert "summary.json" not in receipt["files"]
+    assert "report.html" not in receipt["files"]
+
+    # A report can be regenerated while a large copy is in flight without
+    # changing the immutable run evidence or blocking release.
+    (closed / "summary.json").write_text('{"derived":2}')
+    (closed / "report.html").write_text("second report")
+    assert collect.release("check", receipt["sha256"])["released"]
+
+
+def test_unreleased_compute_receipt_drops_legacy_report_hashes(closed):
+    (closed / "summary.json").write_text('{"derived":1}')
+    (closed / "report.html").write_text("report")
+    derived = collect.derived_reports
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        monkeypatch.setattr(collect, "derived_reports", lambda _root: set())
+        old = collect.snapshot("check")
+    finally:
+        monkeypatch.undo()
+    assert "summary.json" in old["files"]
+    assert "report.html" in old["files"]
+
+    migrated = collect.snapshot("check")
+    assert "summary.json" not in migrated["files"]
+    assert "report.html" not in migrated["files"]
+    assert migrated["sha256"] != old["sha256"]

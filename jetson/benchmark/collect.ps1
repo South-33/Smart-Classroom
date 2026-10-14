@@ -25,6 +25,7 @@ foreach ($target in @($ownerRoot, $destination, $staging)) {
 }
 $destinationExists = Test-Path -LiteralPath $destination
 $needsTransfer = -not $destinationExists
+$stagedCopy = Join-Path $staging $runName
 if ($destinationExists) {
     # A run directory can already exist locally because reports are copied or
     # generated before the large evidence payload is collected. Treat that as
@@ -40,17 +41,72 @@ if ($destinationExists) {
     }
 }
 
+# A prior collection can fail after a complete transfer but before release.
+# Reuse that staging copy when every protected source-evidence file is present;
+# the hash pass below remains authoritative and will reject altered bytes.
+if ($needsTransfer -and (Test-Path -LiteralPath $stagedCopy -PathType Container)) {
+    $stagingComplete = $true
+    foreach ($entry in $snapshot.files.PSObject.Properties) {
+        $stagedFile = [IO.Path]::GetFullPath((Join-Path $stagedCopy $entry.Name))
+        if (-not $stagedFile.StartsWith($stagedCopy + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
+            -not (Test-Path -LiteralPath $stagedFile -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $stagedFile -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) {
+            $stagingComplete = $false
+            break
+        }
+    }
+    if ($stagingComplete) {
+        $copied = $stagedCopy
+        $needsTransfer = $false
+    }
+}
+
 if ($needsTransfer) {
     if ($snapshot.released) { throw "Device evidence was already collected, but this laptop copy is incomplete: $runName" }
-    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
     $remote = "$($JetsonDefaults.RemotePath)/jetson/benchmark/output/$runName"
-    & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"
-    if ($LASTEXITCODE -ne 0) { throw "Collection transfer failed; run the same command to resume. Device evidence is retained." }
     $copied = Join-Path $staging $runName
+    if (-not (Test-Path -LiteralPath $copied)) {
+        # The first copy stays a single recursive transfer. If the connection
+        # drops, scp leaves the completed files in staging and the next collect
+        # resumes from the immutable device snapshot instead of deleting them.
+        & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"
+        if ($LASTEXITCODE -ne 0) { throw "Collection transfer failed; verified staging is retained. Run the same command to resume. Device evidence is retained." }
+    }
+    else {
+        $resumedFiles = 0
+        $reusedFiles = 0
+        foreach ($entry in $snapshot.files.PSObject.Properties) {
+            $targetFile = [IO.Path]::GetFullPath((Join-Path $copied $entry.Name))
+            if (-not $targetFile.StartsWith($copied + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Collection file is outside its run" }
+            if (
+                (Test-Path -LiteralPath $targetFile -PathType Leaf) -and
+                (Get-FileHash -LiteralPath $targetFile -Algorithm SHA256).Hash.ToLowerInvariant() -eq $entry.Value
+            ) {
+                $reusedFiles += 1
+                continue
+            }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $targetFile) | Out-Null
+            $temporary = "$targetFile.collecting-$PID"
+            Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+            $remoteFile = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote/$($entry.Name)"
+            & scp -q -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new $remoteFile $temporary
+            if ($LASTEXITCODE -ne 0) {
+                Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+                throw "Collection resume failed for $($entry.Name); verified staging is retained. Device evidence is retained."
+            }
+            if ((Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) {
+                Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+                throw "Collection resume hash mismatch: $($entry.Name). Device evidence is retained."
+            }
+            Move-Item -LiteralPath $temporary -Destination $targetFile -Force
+            $resumedFiles += 1
+        }
+        Write-Host "Resumed collection: reused $reusedFiles verified files, copied $resumedFiles missing or incomplete files."
+    }
 }
 else {
-    $copied = $destination
+    if (-not $copied) { $copied = $destination }
 }
 foreach ($entry in $snapshot.files.PSObject.Properties) {
     # After release, these two reports can be rebuilt from the verified source
@@ -82,6 +138,28 @@ if ($copied -ne $destination) {
             Copy-Item -LiteralPath $sourceFile -Destination $targetFile
         }
         Remove-Item -LiteralPath $staging -Recurse -Force
+    }
+}
+
+# Compute summaries and HTML are deterministic views of the verified source
+# evidence. Rebuild them locally after the hash pass so concurrent report
+# generation on the Jetson cannot invalidate a long media transfer.
+$resultPath = Join-Path $destination "result.json"
+if (Test-Path -LiteralPath $resultPath -PathType Leaf) {
+    $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+    if ($result.scope -eq "full-device synthetic scene") {
+        $python = Join-Path $repoRoot ".venv\Scripts\python.exe"
+        if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+            throw "Project Python is required to rebuild collected benchmark reports: $python"
+        }
+        Push-Location $repoRoot
+        try {
+            & $python -m jetson.benchmark report $destination | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                throw "Could not rebuild collected benchmark reports; device evidence is retained."
+            }
+        }
+        finally { Pop-Location }
     }
 }
 if ($snapshot.released) { Write-Host "Run already collected; laptop source evidence verified again: $destination"; return }
