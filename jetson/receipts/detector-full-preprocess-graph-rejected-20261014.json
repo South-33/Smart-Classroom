@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Test whether moving the exact detector pinned upload, BGR-to-RGB layout conversion, normalization and TensorRT execution into one CUDA graph materially reduces the current detector host/preprocess cost without changing inputs or outputs.",
+  "scope": "Off-path Jetson B2 detector probe on current main 3b687388; production engine and recorder were stopped for exclusive GPU measurement and restored afterward.",
+  "semantic_gate": {
+    "detector_sized_inputs": "eight deterministic pairs of 384x640 uint8 BGR frames",
+    "exact_model_input": true,
+    "exact_raw_tensorrt_output": true,
+    "max_model_input_abs_delta": 0.0,
+    "max_raw_output_abs_delta": 0.0,
+    "quality_or_threshold_change": false
+  },
+  "jetson_probe": {
+    "iterations": 200,
+    "reference_wall_mean_ms": 5.76832683,
+    "candidate_wall_mean_ms": 5.6675451,
+    "wall_saved_ms_per_batch": 0.10078173,
+    "reference_thread_cpu_mean_ms": 1.09822112,
+    "candidate_thread_cpu_mean_ms": 0.6070192,
+    "thread_cpu_saved_ms_per_batch": 0.49120192,
+    "reference_wall_p95_ms": 6.13115,
+    "candidate_wall_p95_ms": 6.068235
+  },
+  "interpretation": "The graph is exact and removes about half a millisecond of caller CPU submission work, but detector wall latency improves by only about 0.10 ms per B2 batch. At production batch rates the CPU saving is roughly 1-1.5% of one core. A second detector graph owner, pinned input lifetime and production fallback/error path are not justified for that latency result.",
+  "decision": "REJECT as a standalone production change. Keep the current qualified detector preprocessing plus TensorRT graph. Cross-batch detector prelaunch remains a separate question because it can overlap the whole detector execution rather than only remove submission overhead.",
+  "post_probe_health": "PASS; all five services active, both cameras 30 FPS, recorder background 2 FPS"
+}
