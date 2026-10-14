@@ -1132,6 +1132,34 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         for phase_name in ("normal", "busy", "overload")
     )
     strict_missing = missing + capacity_limits
+    client_failures_outside_measured_phases = None
+    if result.get("client_failure_trace"):
+        measured_start = result.get("measurement_start_wall_ns")
+        phase_seconds = float(scenario.get("phase_seconds") or 0.0)
+        measured_end = (
+            None
+            if measured_start is None or phase_seconds <= 0.0
+            else int(measured_start + len(scenario["phases"]) * phase_seconds * 1e9)
+        )
+        outside = [
+            event for event in events
+            if event.get("stage") == "client_failure"
+            and (
+                measured_start is None
+                or measured_end is None
+                or not (measured_start <= event["end"]["wall_ns"] < measured_end)
+            )
+        ]
+        client_failures_outside_measured_phases = {
+            "total": len(outside),
+            "by_client": {
+                client: sum(event.get("client") == client for event in outside)
+                for client in ("preview", "status", "attendance")
+            },
+            "by_error": dict(sorted(Counter(str(event.get("error") or "unknown") for event in outside).items())),
+            "by_phase_label": dict(sorted(Counter(str(event.get("phase") or "unknown") for event in outside).items())),
+            "scope": "Client failures outside scored phase windows (normally startup/warmup or teardown). They are kept separate from per-phase client_failures and do not imply measured-phase instability.",
+        }
     summary = {"run":str(root.resolve()),"purpose":"compute","scope":result["scope"],"scenario_sha256":result["scenario_sha256"],
         "scenario_timing": {
             "warmup_seconds": scenario.get("warmup_seconds"),
@@ -1155,6 +1183,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "resolved_settings":result.get("resolved_settings"),
         "viewer_delivery_trace":bool(result.get("viewer_delivery_trace")),
         "client_failure_trace":bool(result.get("client_failure_trace")),
+        "client_failures_outside_measured_phases":client_failures_outside_measured_phases,
         "recorder_io_timing_requested":bool(result.get("recorder_io_timing_requested")),
         "service_settings":result.get("service_settings"),
         "software":result.get("software"),"provenance":result.get("provenance"),

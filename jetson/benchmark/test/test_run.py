@@ -2088,6 +2088,16 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
     phase = summary["phases"]["normal"]
     assert all(phase["coverage"][f"preview_{slot}_{viewer}"] for slot in ("A","B") for viewer in range(2))
     assert phase["client_failures"] == {"preview":0,"status":1,"attendance":0}
+    assert summary["client_failures_outside_measured_phases"] == {
+        "total": 2,
+        "by_client": {"preview": 0, "status": 2, "attendance": 0},
+        "by_error": {"URLError": 2},
+        "by_phase_label": {"normal": 1, "warmup": 1},
+        "scope": (
+            "Client failures outside scored phase windows (normally startup/warmup or teardown). "
+            "They are kept separate from per-phase client_failures and do not imply measured-phase instability."
+        ),
+    }
     assert phase["preview"]["A_0"]["fps"] == 1.5
     assert phase["preview"]["A_0"]["bytes"] == 300
     assert phase["preview"]["A_0"]["gap_ms"]["max"] == 900  # Includes the phase end.
