@@ -41,6 +41,102 @@ class ReviewAction:
     other_encounter_id: str | None
 
 
+def replay_review_topology(
+    encounter_ids: Iterable[str],
+    actions: Iterable[ReviewAction],
+) -> dict[str, Any]:
+    """Replay pseudonymous review topology without loading biometric anchors."""
+    saved_ids = {str(encounter_id) for encounter_id in encounter_ids}
+    profiles: dict[str, set[str]] = {
+        encounter_id: {encounter_id}
+        for encounter_id in saved_ids
+    }
+    profile_of = {encounter_id: encounter_id for encounter_id in saved_ids}
+    cannot_link: set[frozenset[str]] = set()
+    replay = {"actions": 0, "applied": 0, "noop": 0, "stale": 0, "invalid": 0}
+
+    def conflicts(encounter_id: str, target_profile: str) -> bool:
+        return any(
+            frozenset((encounter_id, other)) in cannot_link
+            for other in profiles[target_profile]
+            if other != encounter_id
+        )
+
+    for action in actions:
+        replay["actions"] += 1
+        first = str(action.encounter_id)
+        second = (
+            None
+            if action.other_encounter_id is None
+            else str(action.other_encounter_id)
+        )
+        required = [first] + ([] if second is None else [second])
+        if any(encounter_id not in saved_ids for encounter_id in required):
+            replay["stale"] += 1
+            continue
+        if action.action == "link":
+            if second is None:
+                replay["invalid"] += 1
+                continue
+            source = profile_of[first]
+            target = profile_of[second]
+            if source == target:
+                replay["noop"] += 1
+                replay["applied"] += 1
+                continue
+            if conflicts(first, target):
+                replay["invalid"] += 1
+                continue
+            profiles[source].remove(first)
+            if not profiles[source]:
+                del profiles[source]
+            profiles[target].add(first)
+            profile_of[first] = target
+        elif action.action == "split":
+            source = profile_of[first]
+            if len(profiles[source]) == 1:
+                replay["noop"] += 1
+                replay["applied"] += 1
+                continue
+            profiles[source].remove(first)
+            target = f"split:{action.sequence}:{first}"
+            profiles[target] = {first}
+            profile_of[first] = target
+        elif action.action == "cannot_link":
+            if second is None or profile_of[first] == profile_of[second]:
+                replay["invalid"] += 1
+                continue
+            cannot_link.add(frozenset((first, second)))
+        elif action.action == "allow_link":
+            if second is None:
+                replay["invalid"] += 1
+                continue
+            cannot_link.discard(frozenset((first, second)))
+        elif action.action == "trust":
+            if second is None:
+                replay["invalid"] += 1
+                continue
+            # Trust changes reference selection, not same/different topology.
+        else:
+            replay["invalid"] += 1
+            continue
+        replay["applied"] += 1
+
+    ordered_profiles = sorted(
+        (tuple(sorted(members)) for members in profiles.values()),
+        key=lambda members: members,
+    )
+    ordered_cannot_link = sorted(
+        (tuple(sorted(pair)) for pair in cannot_link),
+        key=lambda pair: pair,
+    )
+    return {
+        "profiles": ordered_profiles,
+        "cannot_link_pairs": ordered_cannot_link,
+        "action_replay": replay,
+    }
+
+
 def _connect(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     if os.name != "nt" and not path.exists():

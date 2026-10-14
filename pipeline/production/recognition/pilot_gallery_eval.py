@@ -29,6 +29,11 @@ from itertools import combinations
 
 import numpy as np
 
+from pipeline.production.recognition.provisional_review_store import (
+    ReviewAction,
+    replay_review_topology,
+)
+
 
 def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
@@ -1060,7 +1065,7 @@ def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
             "FROM saved_encounters ORDER BY encounter_id"
         ).fetchall()
         action_rows = database.execute(
-            "SELECT sequence,action,encounter_id,other_encounter_id "
+            "SELECT sequence,action_id,created_at,action,encounter_id,other_encounter_id "
             "FROM review_actions ORDER BY sequence"
         ).fetchall()
     finally:
@@ -1086,80 +1091,30 @@ def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
         }
         backend_counts[backend] += 1
 
-    profiles: dict[str, set[str]] = {
-        encounter_id: {encounter_id}
-        for encounter_id in anchors
-    }
-    profile_of = {encounter_id: encounter_id for encounter_id in anchors}
-    cannot_link: set[frozenset[str]] = set()
-    replay = Counter()
-
-    def conflicts(encounter_id: str, target_profile: str) -> bool:
-        return any(
-            frozenset((encounter_id, other)) in cannot_link
-            for other in profiles[target_profile]
-            if other != encounter_id
+    actions = [
+        ReviewAction(
+            sequence=int(row["sequence"]),
+            action_id=str(row["action_id"]),
+            created_at=float(row["created_at"]),
+            action=str(row["action"]),
+            encounter_id=str(row["encounter_id"]),
+            other_encounter_id=(
+                None
+                if row["other_encounter_id"] is None
+                else str(row["other_encounter_id"])
+            ),
         )
-
-    for row in action_rows:
-        action = str(row["action"])
-        first = str(row["encounter_id"])
-        second = None if row["other_encounter_id"] is None else str(row["other_encounter_id"])
-        required_ids = [first] + ([] if second is None else [second])
-        if any(encounter_id not in anchors for encounter_id in required_ids):
-            replay["stale"] += 1
-            continue
-        if action == "link":
-            assert second is not None
-            target = profile_of[second]
-            current = profile_of[first]
-            if current == target:
-                replay["noop"] += 1
-                replay["applied"] += 1
-                continue
-            if conflicts(first, target):
-                replay["invalid"] += 1
-                continue
-            profiles[current].remove(first)
-            if not profiles[current]:
-                del profiles[current]
-            profiles[target].add(first)
-            profile_of[first] = target
-        elif action == "split":
-            current = profile_of[first]
-            if len(profiles[current]) == 1:
-                replay["noop"] += 1
-                replay["applied"] += 1
-                continue
-            profiles[current].remove(first)
-            target = f"split:{int(row['sequence'])}:{first}"
-            profiles[target] = {first}
-            profile_of[first] = target
-        elif action == "cannot_link":
-            assert second is not None
-            if profile_of[first] == profile_of[second]:
-                replay["invalid"] += 1
-                continue
-            cannot_link.add(frozenset((first, second)))
-        elif action == "allow_link":
-            assert second is not None
-            cannot_link.discard(frozenset((first, second)))
-        elif action == "trust":
-            # Trust selection does not change human same/different labels.
-            pass
-        else:
-            replay["invalid"] += 1
-            continue
-        replay["applied"] += 1
-
+        for row in action_rows
+    ]
+    topology = replay_review_topology(anchors, actions)
     positive_pairs = {
         frozenset(pair)
-        for members in profiles.values()
+        for members in topology["profiles"]
         for pair in combinations(sorted(members), 2)
     }
     negative_pairs = {
-        pair for pair in cannot_link
-        if len(pair) == 2 and all(encounter_id in anchors for encounter_id in pair)
+        frozenset(pair)
+        for pair in topology["cannot_link_pairs"]
     }
     invariant_conflicts = positive_pairs & negative_pairs
 
@@ -1202,21 +1157,17 @@ def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
         "available": True,
         "saved_encounters": len(anchors),
         "backend_counts": dict(sorted(backend_counts.items())),
-        "final_profiles": len(profiles),
-        "multi_encounter_profiles": sum(len(members) > 1 for members in profiles.values()),
+        "final_profiles": len(topology["profiles"]),
+        "multi_encounter_profiles": sum(
+            len(members) > 1 for members in topology["profiles"]
+        ),
         "positive_pairs": len(positive_pairs),
         "negative_pairs": len(negative_pairs),
         "positive_score": _quantiles(positive_scores),
         "negative_score": _quantiles(negative_scores),
         "unscored_unequal_budget_or_backend_pairs": skipped_unequal,
         "review_invariant_conflicts": len(invariant_conflicts),
-        "action_replay": {
-            "actions": len(action_rows),
-            "applied": replay["applied"],
-            "noop": replay["noop"],
-            "stale": replay["stale"],
-            "invalid": replay["invalid"],
-        },
+        "action_replay": topology["action_replay"],
         "observed_min_positive_minus_max_negative": (
             None if observed_gap is None else round(float(observed_gap), 4)
         ),

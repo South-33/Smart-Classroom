@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import hashlib
 import hmac
 from io import BytesIO
 import ipaddress
@@ -44,7 +45,9 @@ from pipeline.production.recording.library import RecordingLibrary
 from pipeline.production.recognition.provisional_gallery import GalleryPolicy
 from pipeline.production.recognition.provisional_review_store import (
     ProvisionalReviewStore,
+    ReviewAction,
     build_review_gallery,
+    replay_review_topology,
 )
 from pipeline.production.recognition.shadow_profiles import (
     build_shadow_encounters,
@@ -73,6 +76,58 @@ LCD_JPEG_QUALITY = 75
 logger = logging.getLogger(__name__)
 DEFAULT_FACE_SHADOW_DB = Path("data/runtime/face_gallery_shadow.sqlite3")
 DEFAULT_FACE_REVIEW_DB = Path("data/runtime/provisional_face_reviews.sqlite3")
+
+
+def _review_profile_graph_readonly(
+    database: sqlite3.Connection,
+    saved_ids: set[str],
+) -> dict[str, Any]:
+    """Replay only pseudonymous review topology; never read anchor vectors."""
+    rows = database.execute(
+        "SELECT sequence,action_id,created_at,action,encounter_id,"
+        "other_encounter_id FROM review_actions ORDER BY sequence"
+    ).fetchall()
+    topology = replay_review_topology(
+        saved_ids,
+        [
+            ReviewAction(
+                sequence=int(row[0]),
+                action_id=str(row[1]),
+                created_at=float(row[2]),
+                action=str(row[3]),
+                encounter_id=str(row[4]),
+                other_encounter_id=(None if row[5] is None else str(row[5])),
+            )
+            for row in rows
+        ],
+    )
+    cannot_link = {
+        frozenset(pair)
+        for pair in topology["cannot_link_pairs"]
+    }
+    encounter_graph: dict[str, dict[str, Any]] = {}
+    for members in topology["profiles"]:
+        ordered = list(members)
+        digest = hashlib.sha256(
+            ("profile:" + ":".join(ordered)).encode("utf-8")
+        ).hexdigest()[:10]
+        for encounter_id in ordered:
+            encounter_graph[encounter_id] = {
+                "profile_id": digest,
+                "profile_size": len(ordered),
+                "cannot_link_count": sum(
+                    encounter_id in pair for pair in cannot_link
+                ),
+            }
+    return {
+        "encounter_graph": encounter_graph,
+        "profile_count": len(topology["profiles"]),
+        "linked_profile_count": sum(
+            len(members) > 1 for members in topology["profiles"]
+        ),
+        "cannot_link_pairs": len(cannot_link),
+        "action_replay": topology["action_replay"],
+    }
 
 
 def _review_store_status_readonly(path: Path) -> dict[str, Any] | None:
@@ -104,16 +159,18 @@ def _review_store_status_readonly(path: Path) -> dict[str, Any] | None:
                 "GROUP BY backend_id ORDER BY backend_id"
             ).fetchall()
         }
+        saved_ids = {
+            str(row[0])
+            for row in database.execute(
+                "SELECT encounter_id FROM saved_encounters ORDER BY encounter_id"
+            ).fetchall()
+        }
+        graph = _review_profile_graph_readonly(database, saved_ids)
         return {
             "saved_encounters": saved,
             "review_actions": actions,
             "deleted_encounters": deleted,
-            "saved_encounter_ids": [
-                str(row[0])
-                for row in database.execute(
-                    "SELECT encounter_id FROM saved_encounters ORDER BY encounter_id"
-                ).fetchall()
-            ],
+            "saved_encounter_ids": sorted(saved_ids),
             "deleted_encounter_ids": [
                 str(row[0])
                 for row in database.execute(
@@ -124,6 +181,7 @@ def _review_store_status_readonly(path: Path) -> dict[str, Any] | None:
             "database_bytes": path.stat().st_size,
             "stores_face_pixels": False,
             "stores_identity_names": False,
+            **graph,
         }
     finally:
         database.close()
@@ -786,11 +844,14 @@ class RemoteServer:
                 encounters.append(row)
 
             review_store = None
+            encounter_graph: dict[str, dict[str, Any]] = {}
             if self.face_review_db_path.is_file():
                 review_store = await run_in_threadpool(
                     _review_store_status_readonly,
                     self.face_review_db_path,
                 )
+                if review_store is not None:
+                    encounter_graph = dict(review_store.pop("encounter_graph", {}))
             saved_ids = set(
                 str(value)
                 for value in (review_store or {}).get("saved_encounter_ids", [])
@@ -805,11 +866,15 @@ class RemoteServer:
                 if str(row.get("encounter_id") or "") not in deleted_ids
             ]
             for row in encounters:
+                encounter_id = str(row.get("encounter_id") or "")
                 row["review_state"] = (
                     "saved"
-                    if str(row.get("encounter_id") or "") in saved_ids
+                    if encounter_id in saved_ids
                     else "live"
                 )
+                graph_row = encounter_graph.get(encounter_id)
+                if graph_row is not None:
+                    row.update(graph_row)
             return self._json({
                 "available": bool(report.get("diagnostics", {}).get("available")),
                 "mode": "review_only",

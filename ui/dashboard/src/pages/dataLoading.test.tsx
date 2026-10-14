@@ -240,7 +240,15 @@ it("links only the two explicitly selected provisional encounters", async () => 
     suggestions_enabled: false,
     encounters: [
       { encounter_id: "encounter-a", sample_count: 3, anchor_count: 3, review_state: "saved" },
-      { encounter_id: "encounter-b", sample_count: 3, anchor_count: 3, review_state: "live" },
+      {
+        encounter_id: "encounter-b",
+        sample_count: 3,
+        anchor_count: 3,
+        review_state: "saved",
+        profile_id: "profile123",
+        profile_size: 2,
+        cannot_link_count: 1,
+      },
     ],
   });
 
@@ -266,4 +274,6 @@ it("links only the two explicitly selected provisional encounters", async () => 
     "encounter-b",
   );
   expect(host.textContent).toContain("Trusted anchors were not changed");
+  expect(host.textContent).toContain("profile profile123 (2 linked)");
+  expect(host.textContent).toContain("1 keep-separate");
 });

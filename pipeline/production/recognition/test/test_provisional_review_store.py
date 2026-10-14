@@ -12,7 +12,9 @@ from pipeline.production.recognition.provisional_gallery import (
 )
 from pipeline.production.recognition.provisional_review_store import (
     ProvisionalReviewStore,
+    ReviewAction,
     build_review_gallery,
+    replay_review_topology,
 )
 
 
@@ -137,6 +139,47 @@ def test_review_actions_are_reversible_and_replayable(tmp_path) -> None:
     )
     assert report["action_replay"]["invalid_actions"] == []
     assert gallery.encounter_profile["e1"] == gallery.encounter_profile["e2"]
+
+
+def test_readonly_topology_replay_matches_review_action_invariants() -> None:
+    def action(
+        sequence: int,
+        name: str,
+        first: str,
+        second: str | None = None,
+    ) -> ReviewAction:
+        return ReviewAction(
+            action_id=f"action-{sequence}",
+            sequence=sequence,
+            created_at=float(sequence),
+            action=name,
+            encounter_id=first,
+            other_encounter_id=second,
+        )
+
+    topology = replay_review_topology(
+        {"e1", "e2", "e3"},
+        [
+            action(1, "link", "e2", "e1"),
+            action(2, "cannot_link", "e1", "e2"),  # invalid while linked
+            action(3, "split", "e2"),
+            action(4, "cannot_link", "e1", "e2"),
+            action(5, "link", "e2", "e1"),  # blocked by cannot-link
+            action(6, "allow_link", "e1", "e2"),
+            action(7, "link", "e2", "e1"),
+            action(8, "trust", "e2", "e1"),
+            action(9, "link", "missing", "e1"),  # stale deleted evidence
+        ],
+    )
+    assert topology["profiles"] == [("e1", "e2"), ("e3",)]
+    assert topology["cannot_link_pairs"] == []
+    assert topology["action_replay"] == {
+        "actions": 9,
+        "applied": 6,
+        "noop": 0,
+        "stale": 1,
+        "invalid": 2,
+    }
 
 
 def test_stale_actions_are_reported_when_reviewed_evidence_is_deleted(tmp_path) -> None:

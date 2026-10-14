@@ -425,6 +425,9 @@ export function EnrollmentPage({
               const linkState = text(link.state).trim();
               const selectedForReview = gallerySelection.includes(encounterId);
               const reviewState = text(encounter.review_state).trim();
+              const profileId = text(encounter.profile_id).trim();
+              const profileSize = number(encounter.profile_size, 0);
+              const cannotLinkCount = number(encounter.cannot_link_count, 0);
               return (
                 <div className={`provisional-review-row ${selectedForReview ? "selected" : ""}`} key={encounterId}>
                   <button
@@ -440,6 +443,8 @@ export function EnrollmentPage({
                     <span>
                       {number(encounter.sample_count, 0)} retained / {number(encounter.anchor_count, 0)} anchors
                       {" · "}worst sample consistency {similarity(encounter.minimum_sample_median_similarity)}
+                      {profileId ? ` · profile ${profileId}${profileSize > 1 ? ` (${profileSize} linked)` : ""}` : ""}
+                      {cannotLinkCount > 0 ? ` · ${cannotLinkCount} keep-separate` : ""}
                     </span>
                   </div>
                   <div className="provisional-review-actions">

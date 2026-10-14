@@ -645,6 +645,9 @@ def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path)
         assert linked["review_store"]["review_actions"] == 1
         after_link = get_review()
         assert {item["review_state"] for item in after_link["encounters"]} == {"saved"}
+        assert len({item["profile_id"] for item in after_link["encounters"]}) == 1
+        assert {item["profile_size"] for item in after_link["encounters"]} == {2}
+        assert after_link["review_store"]["linked_profile_count"] == 1
 
         status, rejected = action({
             "action": "cannot_link",
@@ -657,6 +660,9 @@ def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path)
         status, split = action({"action": "split", "encounter_id": first})
         assert status == 200
         assert split["review_store"]["review_actions"] == 2
+        after_split = get_review()
+        assert len({item["profile_id"] for item in after_split["encounters"]}) == 2
+        assert {item["profile_size"] for item in after_split["encounters"]} == {1}
         status, separated = action({
             "action": "cannot_link",
             "encounter_id": first,
@@ -664,6 +670,9 @@ def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path)
         })
         assert status == 200
         assert separated["review_store"]["review_actions"] == 3
+        after_separate = get_review()
+        assert {item["cannot_link_count"] for item in after_separate["encounters"]} == {1}
+        assert after_separate["review_store"]["cannot_link_pairs"] == 1
 
         status, deleted = action({"action": "delete", "encounter_id": first})
         assert status == 200
