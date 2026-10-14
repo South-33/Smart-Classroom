@@ -108,5 +108,49 @@
     "board_power_w": 10.6,
     "temperature_c": 56.2
   },
-  "decision": "ACCEPT. Retain the proof-based indoor face-headroom shortcut. It is conservative rather than approximate, preserves the exact fallback whenever the proof cannot establish safety, and removes large exposure-decision CPU/tail bursts under overload."
+  "decision": "ACCEPT. Retain the proof-based indoor face-headroom shortcut. It is conservative rather than approximate, preserves the exact fallback whenever the proof cannot establish safety, and removes large exposure-decision CPU/tail bursts under overload.",
+  "reverse_order_overload_ab": {
+    "scenario": "15 s overload-only, 30 people, 20 faces, 3 viewers, event recording",
+    "order": [
+      "candidate",
+      "control"
+    ],
+    "workload_complete_both": true,
+    "services_restored_both": true,
+    "recording_drops_both": 0,
+    "candidate": {
+      "processed_fps_per_camera": 27.4493243243,
+      "capture_missing": {
+        "A": 8,
+        "B": 14
+      },
+      "scheduler_replaced": {
+        "A": 34,
+        "B": 31
+      },
+      "exposure_wall_mean_ms": 0.5531513039,
+      "exposure_wall_p95_ms": 3.65253025,
+      "exposure_cpu_mean_ms": 0.3483620392,
+      "exposure_cpu_p95_ms": 1.7839216
+    },
+    "control": {
+      "processed_fps_per_camera": {
+        "A": 25.7533783784,
+        "B": 25.8277027027
+      },
+      "capture_missing": {
+        "A": 23,
+        "B": 34
+      },
+      "scheduler_replaced": {
+        "A": 45,
+        "B": 35
+      },
+      "exposure_wall_mean_ms": 1.1251696979,
+      "exposure_wall_p95_ms": 15.058216,
+      "exposure_cpu_mean_ms": 1.0093556667,
+      "exposure_cpu_p95_ms": 13.33012
+    },
+    "interpretation": "Reverse ordering independently confirms the exposure-stage reduction and favorable overload capacity/loss direction, reducing concern that the first A/B was dominated by warm-cache or run-order effects."
+  }
 }
