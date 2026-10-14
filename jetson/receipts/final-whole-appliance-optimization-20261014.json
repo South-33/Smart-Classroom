@@ -1,0 +1,109 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Final whole-appliance verification of the accepted SmartCampus Jetson optimization stack after detector cross-batch overlap and bounded recorder durability overlap.",
+  "verified_stack_commit": "64e9f3ea4338e973b9f33194757101e06a802d02",
+  "run": "jetson/benchmark/output/final-whole-appliance-64e9f3ea-20261014",
+  "benchmark_contract": {
+    "warmup_seconds": 20,
+    "phase_seconds": 30,
+    "phases": [
+      "quiet",
+      "normal",
+      "enrollment_only",
+      "enrollment",
+      "busy",
+      "overload",
+      "recovery"
+    ],
+    "workload_complete": true,
+    "coverage_complete": false,
+    "services_restored": true,
+    "loaded_30fps_met": false,
+    "note": "Coverage remains false because real capture misses and newest-frame scheduler replacements remain visible under saturation. No frame skipping, quality reduction, threshold change, or hidden backlog is used."
+  },
+  "requested_work": {
+    "enrollment_requests": 21,
+    "enrollment_images": 176,
+    "enrollment_completed_images": 176,
+    "recording_pairs": 1389,
+    "recording_complete_sessions": 8,
+    "recording_unsealed_sessions": 0,
+    "recording_drops": 0,
+    "client_workload_complete": true
+  },
+  "recorder_queue": {
+    "capacity": 8,
+    "max_high_watermark": 1,
+    "max_fill_ratio": 0.125,
+    "full_events": 0,
+    "unknown_sessions": 0
+  },
+  "final_phases": {
+    "busy": {
+      "processed_fps_per_camera": 29.437291950753277,
+      "capture_missing_total": 5,
+      "scheduler_replaced_total": 20,
+      "recording_fps": 14.8,
+      "device_cpu_percent": 48.36462261738573,
+      "gpu_percent": 45.38310810810811,
+      "model_batch_wall_ms": 21.541646,
+      "detector_wall_ms": 9.525563312500001,
+      "pose_wall_ms": 7.064567996696035
+    },
+    "overload": {
+      "processed_fps_per_camera": 26.858989943058784,
+      "capture_missing_total": 31,
+      "scheduler_replaced_total": 148,
+      "recording_fps": 14.933333333333334,
+      "device_cpu_percent": 54.6469597916006,
+      "gpu_percent": 41.468384879725086,
+      "model_batch_wall_ms": 22.847,
+      "detector_wall_ms": 12.321801005665723,
+      "pose_wall_ms": 7.277081073317307,
+      "recognition_admitted_tracks": 98,
+      "recognition_pad_completed_tracks": 82,
+      "recognition_identity_completed_tracks": 53,
+      "recognition_queue_evictions": 0,
+      "recognition_oldest_queue_age_ms_p95": 6595.355749999998
+    }
+  },
+  "reference_clean_full_run": {
+    "run": "jetson/benchmark/output/whole-appliance-clean-c69e6549-20261014",
+    "busy_processed_fps_per_camera": 29.701665671593673,
+    "overload_processed_fps_per_camera": 25.46956400160095,
+    "overload_capture_missing_total": 62,
+    "overload_scheduler_replaced_total": 201,
+    "recording_drops": 2
+  },
+  "comparison": {
+    "busy_fps_percent": -0.8900972886959679,
+    "overload_fps_percent": 5.455240385624571,
+    "overload_capture_missing_change": -31,
+    "overload_scheduler_replaced_change": -53,
+    "recording_drop_change": -2,
+    "interpretation": "The final stack materially increases overload headroom and freshness while keeping busy near 30 FPS. It is not a universal throughput increase: busy is about 0.9% lower in this full-run pair."
+  },
+  "remaining_owner_screen": {
+    "engine": "Still the dominant loaded owner (~105% of one core in overload). Remaining detector/pose time is mainly required model execution; shared-backbone, alternate pose engine, pinned-output and detector-preprocess graph variants were separately rejected or already overlapped where faithful.",
+    "camera_a": "JPEG decode remains about one third of a core; exact NVIDIA/backend alternatives were screened and rejected for semantic drift or insufficient gain.",
+    "camera_b": "Direct YUYV detector preparation and fused recording resize are already accepted; remaining CPU is small.",
+    "recording": "FFmpeg 7 plus fused YUYV preparation and bounded asynchronous durability remove the material avoidable work/waits without weakening codec, cadence, queue bounds or durability interval.",
+    "remote": "Shared one-encode-per-camera path and terminal/remote screens are complete; async handoff/direct-libjpeg/nvJPEG/mmap variants did not justify complexity or changed byte contracts.",
+    "terminal": "OpenGL renderer is already accepted with large CPU reduction; QImage-side microchanges were not material.",
+    "passage": "Exact empty-token kernel and motion-history bisect gains are accepted; CUDA migration, ownership refactors and scalar clamp rewrites were rejected by Jetson evidence.",
+    "os_power": "816 MHz GPU profile remains the qualified point; 612 MHz materially loses throughput for <0.5 W, xHCI IRQ reassignment did not help, and protection policy stays intact."
+  },
+  "semantics": {
+    "frames_skipped_by_optimization": false,
+    "quality_changed": false,
+    "thresholds_changed": false,
+    "models_changed": false,
+    "camera_target_cadence_changed": false,
+    "recording_codec_or_quality_changed": false,
+    "recording_queue_capacity_changed": false,
+    "durability_interval_changed": false,
+    "scheduler_policy_changed": false,
+    "capacity_losses_visible": true
+  },
+  "decision": "FINAL VERIFIED STACK. Keep the accepted optimizations and stop adding speculative complexity. The 30 FPS overload goal is not met, but the remaining gap is dominated by required model/camera/recording work whose obvious faithful alternatives have been screened."
+}
