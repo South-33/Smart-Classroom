@@ -368,6 +368,20 @@ def _camera_reader_child(
             published_seq.value = 1
         frame_event.set()
 
+        negotiation_payload = (
+            dict(negotiation)
+            if isinstance(negotiation, dict)
+            else asdict(negotiation)
+            if negotiation is not None
+            else None
+        )
+        native_yuyv_active = bool(
+            native_yuyv
+            and len(frame_shape) == 3
+            and frame_shape[2] == 2
+            and isinstance(negotiation_payload, dict)
+            and negotiation_payload.get("pixel_format") == "YUYV/uint8/HWC2"
+        )
         ready_queue.put_nowait(
             {
                 "shm_name": region.name,
@@ -376,13 +390,9 @@ def _camera_reader_child(
                 "fps": float(capture.get(5) or 30.0),
                 "width": frame_shape[1],
                 "height": frame_shape[0],
-                "capture_info": (
-                    dict(negotiation)
-                    if isinstance(negotiation, dict)
-                    else asdict(negotiation)
-                    if negotiation is not None
-                    else None
-                ),
+                "native_yuyv_requested": bool(native_yuyv),
+                "native_yuyv_active": native_yuyv_active,
+                "capture_info": negotiation_payload,
             }
         )
         _put_latest(metrics_queue, {"camera_connection_state": "connected"})

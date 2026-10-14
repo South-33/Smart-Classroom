@@ -1376,6 +1376,60 @@ def test_dispatched_fps_does_not_hide_disabled_camera_inference(tmp_path):
     assert "inference_enabled_A" not in phase["coverage"]
 
 
+def test_summary_marks_requested_native_yuyv_fallback_as_incomplete(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    result.update(run_id="benchmark", measurement_start_wall_ns=0)
+    (root / "result.json").write_text(json.dumps(result))
+    scenario = json.loads((root / "scenario.json").read_text())
+    scenario["phase_seconds"] = 1
+    scenario["phases"][0].update(people=0, faces=0, viewers=0, enrollment_images=0)
+    (root / "scenario.json").write_text(json.dumps(scenario))
+
+    def sample(at: int, active: bool):
+        return {
+            "wall_ns": at,
+            "status_published_at_ns": at,
+            "status_run_id": "benchmark",
+            "phase": "normal",
+            "cpu_percent": 10,
+            "gpu_percent": 10,
+            "memory": {"memory_used_bytes": 100},
+            "streams": {
+                "A": {
+                    "processed": {"current_2s": 30, "lifetime_count": 1},
+                    "capture_health": {
+                        "capture_info": {
+                            "native_yuyv_requested": False,
+                            "native_yuyv_active": False,
+                        }
+                    },
+                },
+                "B": {
+                    "processed": {"current_2s": 30, "lifetime_count": 1},
+                    "capture_health": {
+                        "capture_info": {
+                            "native_yuyv_requested": True,
+                            "native_yuyv_active": active,
+                        }
+                    },
+                },
+            },
+        }
+
+    (root / "resources.jsonl").write_text("\n".join(
+        json.dumps(row) for row in (sample(100_000_000, False), sample(900_000_000, False))
+    ))
+    summary = summarize(root)[0]
+    phase = summary["phases"]["normal"]
+
+    assert phase["capture_paths"]["B"]["native_yuyv_requested_samples"] == 2
+    assert phase["capture_paths"]["B"]["native_yuyv_fallback_samples"] == 2
+    assert phase["coverage"]["native_yuyv_B"] is False
+    assert "normal: native_yuyv_B did not complete" in summary["missing_work"]
+    assert summary["workload_complete"] is False
+
+
 def test_face_model_activity_does_not_prove_unknown_track_acquisition(tmp_path):
     root = empty_run(tmp_path / "run", "same")
     start = {"wall_ns":100, "thread_cpu_ns":100}

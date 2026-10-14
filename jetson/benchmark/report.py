@@ -749,6 +749,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                            if result.get("client_failure_trace") else None)
         checks = {"detector":bool(timing.get("detector",{}).get("items"))}
         inference_usable = {}
+        capture_paths = {}
         signal_rows = [row for row in status_samples if row["phase"] == name] if status_samples else phase
         for slot in ("A", "B"):
             signals = [(row.get("streams", {}).get(slot, {}).get("detector_signal") or {}).get("usable")
@@ -760,6 +761,30 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             }
             if known:
                 checks[f"inference_enabled_{slot}"] = all(known)
+
+            path_rows = []
+            for row in signal_rows:
+                info = (
+                    row.get("streams", {})
+                    .get(slot, {})
+                    .get("capture_health", {})
+                    .get("capture_info")
+                    or {}
+                )
+                requested = info.get("native_yuyv_requested")
+                active = info.get("native_yuyv_active")
+                if isinstance(requested, bool):
+                    path_rows.append((requested, active if isinstance(active, bool) else None))
+            requested_rows = [active for requested, active in path_rows if requested]
+            capture_paths[slot] = {
+                "known": bool(path_rows),
+                "native_yuyv_requested_samples": len(requested_rows),
+                "native_yuyv_active_samples": sum(active is True for active in requested_rows),
+                "native_yuyv_fallback_samples": sum(active is False for active in requested_rows),
+                "native_yuyv_unknown_samples": sum(active is None for active in requested_rows),
+            }
+            if requested_rows:
+                checks[f"native_yuyv_{slot}"] = all(active is True for active in requested_rows)
         passage = [row.get("passage") or {} for row in phase]
         inferences = [row["inference_total"] for row in passage if row.get("inference_total") is not None]
         inference_count = max(inferences)-min(inferences) if inferences else None
@@ -1007,6 +1032,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             elif replaced > 0:
                 capacity_limits.append(f"{name}: camera {slot} replaced {replaced} scheduler frames")
         phases[name] = {"requested":definition,"coverage":checks, "throughput":throughput,
+            "capture_paths": capture_paths,
             "recording_workload": recording_workload,
             "enrollment_work": enrollment_work,
             "face_work": {

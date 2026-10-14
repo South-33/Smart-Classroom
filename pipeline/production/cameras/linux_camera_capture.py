@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
+import time
 from typing import Any
 
 import cv2
@@ -13,6 +14,10 @@ from pipeline.production.cameras.camera_controls import require_arducam_superspe
 
 
 logger = logging.getLogger(__name__)
+
+_NATIVE_YUYV_OPEN_ATTEMPTS = 2
+_NATIVE_YUYV_PROBES_PER_OPEN = 2
+_NATIVE_YUYV_REOPEN_DELAY_SECONDS = 0.05
 
 
 def frame_has_signal(frame: np.ndarray | None) -> bool:
@@ -177,30 +182,48 @@ def open_linux_camera(
     profile = camera_cfg.active_profile()
     apply_v4l2_controls(camera_index, camera_cfg)
     if native_yuyv:
-        capture = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
-        if capture.isOpened():
-            capture.set(cv2.CAP_PROP_CONVERT_RGB, 0)
-            capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
-            capture.set(cv2.CAP_PROP_BUFFERSIZE, 2)
-            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
-            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
-            capture.set(cv2.CAP_PROP_FPS, 30.0)
-            apply_v4l2_controls(camera_index, camera_cfg)
-            frame = _probe(capture, attempts=4)
-            if frame is not None and frame.shape == (1080, 1920, 2) and frame.dtype == np.uint8:
-                info = _capture_info(
-                    backend="V4L2",
-                    profile_id=camera_cfg.profile_id,
-                    capture=capture,
-                    frame=frame,
-                    requested_fourcc="YUYV",
-                    requested_width=1920,
-                    requested_height=1080,
-                    requested_fps=30.0,
+        # Keep the existing four-read startup budget, but split it across two
+        # capture opens. A transient UVC/USB protocol failure can wedge one
+        # stream instance; repeatedly reading that same handle cannot recover
+        # it, while a bounded reopen can. This is startup-only and never adds
+        # work to the live capture loop.
+        for open_attempt in range(1, _NATIVE_YUYV_OPEN_ATTEMPTS + 1):
+            capture = cv2.VideoCapture(camera_index, cv2.CAP_V4L2)
+            if capture.isOpened():
+                capture.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+                capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"YUYV"))
+                capture.set(cv2.CAP_PROP_BUFFERSIZE, 2)
+                capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
+                capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+                capture.set(cv2.CAP_PROP_FPS, 30.0)
+                apply_v4l2_controls(camera_index, camera_cfg)
+                frame = _probe(capture, attempts=_NATIVE_YUYV_PROBES_PER_OPEN)
+                if (
+                    frame is not None
+                    and frame.shape == (1080, 1920, 2)
+                    and frame.dtype == np.uint8
+                ):
+                    info = _capture_info(
+                        backend="V4L2",
+                        profile_id=camera_cfg.profile_id,
+                        capture=capture,
+                        frame=frame,
+                        requested_fourcc="YUYV",
+                        requested_width=1920,
+                        requested_height=1080,
+                        requested_fps=30.0,
+                    )
+                    info["pixel_format"] = "YUYV/uint8/HWC2"
+                    return capture, frame, info
+            capture.release()
+            if open_attempt < _NATIVE_YUYV_OPEN_ATTEMPTS:
+                logger.warning(
+                    "Camera %s raw YUYV probe failed on open %d/%d; reopening",
+                    camera_index,
+                    open_attempt,
+                    _NATIVE_YUYV_OPEN_ATTEMPTS,
                 )
-                info["pixel_format"] = "YUYV/uint8/HWC2"
-                return capture, frame, info
-        capture.release()
+                time.sleep(_NATIVE_YUYV_REOPEN_DELAY_SECONDS)
         logger.warning(
             "Camera %s could not negotiate qualified raw 1920x1080 YUYV; using BGR capture",
             camera_index,
