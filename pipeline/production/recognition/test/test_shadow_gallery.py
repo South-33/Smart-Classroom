@@ -95,7 +95,12 @@ def test_shadow_store_persists_vectors_not_pixels_and_prunes_old_rows(tmp_path: 
             frame_index=index,
             pad_status="untested",
         )
-    assert store.flush() == 105
+    # The pending queue is bounded to the same retention budget, so an
+    # oversized pre-flush burst keeps the newest 100 rows rather than writing
+    # 105 only to delete the oldest five immediately afterward.
+    assert store.status()["pending"] == 100
+    assert store.status()["dropped_pending"] == 5
+    assert store.flush() == 100
     assert store.status()["persisted"] == 100
 
     with sqlite3.connect(path) as database:
@@ -325,6 +330,67 @@ def test_shadow_store_bounds_rate_limit_metadata_to_retention_capacity(tmp_path:
         )
     assert store.status()["rate_limit_keys"] == 3
     assert len(store._last_signature_by_track) == 3
+
+
+def test_shadow_store_bounds_pending_rows_to_retention_capacity(tmp_path: Path) -> None:
+    store = ShadowFaceGalleryStore(
+        tmp_path / "gallery.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_observations=3,
+        require_live_pad=True,
+    )
+    for index in range(5):
+        assert _record(
+            store,
+            timestamp_ms=float(index * 1_000),
+            track_id=index,
+            track_epoch_frame_index=index,
+            frame_index=index,
+        )
+    status = store.status()
+    assert status["pending"] == 3
+    assert status["dropped_pending"] == 2
+    assert [row.frame_index for row in store._pending] == [2, 3, 4]
+
+
+def test_shadow_store_failed_flush_requeue_stays_bounded(tmp_path: Path, monkeypatch) -> None:
+    store = ShadowFaceGalleryStore(
+        tmp_path / "gallery.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_observations=3,
+        require_live_pad=True,
+    )
+    for index in range(3):
+        assert _record(
+            store,
+            timestamp_ms=float(index * 1_000),
+            track_id=index,
+            track_epoch_frame_index=index,
+            frame_index=index,
+        )
+
+    def failing_connect():
+        # Simulate new observations arriving while the status thread has the
+        # original batch detached for a SQLite flush that ultimately fails.
+        for index in (3, 4):
+            assert _record(
+                store,
+                timestamp_ms=float(index * 1_000),
+                track_id=index,
+                track_epoch_frame_index=index,
+                frame_index=index,
+            )
+        raise OSError("simulated SQLite outage")
+
+    monkeypatch.setattr(store, "_connect", failing_connect)
+    with pytest.raises(OSError, match="simulated SQLite outage"):
+        store.flush()
+    status = store.status()
+    assert status["pending"] == 3
+    assert status["dropped_pending"] == 2
+    assert [row.frame_index for row in store._pending] == [2, 3, 4]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not meaningful on Windows")

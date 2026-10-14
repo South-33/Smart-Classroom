@@ -108,8 +108,17 @@ class ShadowFaceGalleryStore:
         self._recorded = 0
         self._skipped_pad = 0
         self._skipped_rate = 0
+        self._dropped_pending = 0
         self._persisted = 0
         self._ensure_database()
+
+    def _bound_pending_locked(self) -> None:
+        """Keep failed/unflushed evidence within the configured retention cap."""
+        overflow = len(self._pending) - self.max_observations
+        if overflow <= 0:
+            return
+        del self._pending[:overflow]
+        self._dropped_pending += overflow
 
     def _connect(self) -> sqlite3.Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -338,6 +347,7 @@ class ShadowFaceGalleryStore:
                 expired_key, _expired_timestamp = self._last_by_track.popitem(last=False)
                 self._last_signature_by_track.pop(expired_key, None)
             self._pending.append(row)
+            self._bound_pending_locked()
             self._recorded += 1
         return True
 
@@ -369,6 +379,7 @@ class ShadowFaceGalleryStore:
         except Exception:
             with self._lock:
                 self._pending = batch + self._pending
+                self._bound_pending_locked()
             raise
         return len(batch)
 
@@ -381,6 +392,7 @@ class ShadowFaceGalleryStore:
                 "recorded": self._recorded,
                 "skipped_pad": self._skipped_pad,
                 "skipped_rate": self._skipped_rate,
+                "dropped_pending": self._dropped_pending,
                 "rate_limit_keys": len(self._last_by_track),
                 "max_observations": self.max_observations,
                 "min_interval_seconds": self.min_interval_ms / 1_000.0,
