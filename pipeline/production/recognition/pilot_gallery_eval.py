@@ -25,6 +25,7 @@ import json
 from pathlib import Path
 import sqlite3
 from typing import Any
+from itertools import combinations
 
 import numpy as np
 
@@ -773,6 +774,213 @@ def simulate_stable_gallery(
     }
 
 
+def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
+    """Measure human-reviewed provisional pairs from the durable review DB.
+
+    The review database is opened SQLite read-only. Final profile membership
+    supplies positive same-person labels; final cannot-link edges supply
+    reviewed negative labels. Only aggregate score distributions are returned.
+    """
+    source = Path(path)
+    if not source.is_file():
+        return {
+            "available": False,
+            "saved_encounters": 0,
+            "positive_pairs": 0,
+            "negative_pairs": 0,
+            "reason": "durable provisional review database does not exist",
+        }
+    database = sqlite3.connect(
+        f"{source.resolve().as_uri()}?mode=ro",
+        uri=True,
+        timeout=2.0,
+    )
+    database.row_factory = sqlite3.Row
+    try:
+        tables = {
+            str(row[0])
+            for row in database.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        required = {"saved_encounters", "review_actions"}
+        if not required.issubset(tables):
+            raise ValueError("provisional review database does not match the expected schema")
+        saved_rows = database.execute(
+            "SELECT encounter_id,backend_id,anchor_count,embedding_dim,anchors "
+            "FROM saved_encounters ORDER BY encounter_id"
+        ).fetchall()
+        action_rows = database.execute(
+            "SELECT sequence,action,encounter_id,other_encounter_id "
+            "FROM review_actions ORDER BY sequence"
+        ).fetchall()
+    finally:
+        database.close()
+
+    anchors: dict[str, dict[str, Any]] = {}
+    backend_counts = Counter()
+    for row in saved_rows:
+        encounter_id = str(row["encounter_id"])
+        backend = str(row["backend_id"])
+        count = int(row["anchor_count"])
+        dimension = int(row["embedding_dim"])
+        flat = np.frombuffer(row["anchors"], dtype="<f4").copy()
+        if count < 1 or dimension < 1 or flat.size != count * dimension:
+            raise ValueError("saved encounter anchor payload is malformed")
+        matrix = flat.reshape(count, dimension)
+        normalized = np.stack([_unit(vector, dimension=dimension) for vector in matrix])
+        anchors[encounter_id] = {
+            "backend": backend,
+            "anchor_count": count,
+            "dimension": dimension,
+            "anchors": normalized,
+        }
+        backend_counts[backend] += 1
+
+    profiles: dict[str, set[str]] = {
+        encounter_id: {encounter_id}
+        for encounter_id in anchors
+    }
+    profile_of = {encounter_id: encounter_id for encounter_id in anchors}
+    cannot_link: set[frozenset[str]] = set()
+    replay = Counter()
+
+    def conflicts(encounter_id: str, target_profile: str) -> bool:
+        return any(
+            frozenset((encounter_id, other)) in cannot_link
+            for other in profiles[target_profile]
+            if other != encounter_id
+        )
+
+    for row in action_rows:
+        action = str(row["action"])
+        first = str(row["encounter_id"])
+        second = None if row["other_encounter_id"] is None else str(row["other_encounter_id"])
+        required_ids = [first] + ([] if second is None else [second])
+        if any(encounter_id not in anchors for encounter_id in required_ids):
+            replay["stale"] += 1
+            continue
+        if action == "link":
+            assert second is not None
+            target = profile_of[second]
+            current = profile_of[first]
+            if current == target:
+                replay["noop"] += 1
+                replay["applied"] += 1
+                continue
+            if conflicts(first, target):
+                replay["invalid"] += 1
+                continue
+            profiles[current].remove(first)
+            if not profiles[current]:
+                del profiles[current]
+            profiles[target].add(first)
+            profile_of[first] = target
+        elif action == "split":
+            current = profile_of[first]
+            if len(profiles[current]) == 1:
+                replay["noop"] += 1
+                replay["applied"] += 1
+                continue
+            profiles[current].remove(first)
+            target = f"split:{int(row['sequence'])}:{first}"
+            profiles[target] = {first}
+            profile_of[first] = target
+        elif action == "cannot_link":
+            assert second is not None
+            if profile_of[first] == profile_of[second]:
+                replay["invalid"] += 1
+                continue
+            cannot_link.add(frozenset((first, second)))
+        elif action == "allow_link":
+            assert second is not None
+            cannot_link.discard(frozenset((first, second)))
+        elif action == "trust":
+            # Trust selection does not change human same/different labels.
+            pass
+        else:
+            replay["invalid"] += 1
+            continue
+        replay["applied"] += 1
+
+    positive_pairs = {
+        frozenset(pair)
+        for members in profiles.values()
+        for pair in combinations(sorted(members), 2)
+    }
+    negative_pairs = {
+        pair for pair in cannot_link
+        if len(pair) == 2 and all(encounter_id in anchors for encounter_id in pair)
+    }
+    invariant_conflicts = positive_pairs & negative_pairs
+
+    def pair_score(pair: frozenset[str]) -> float | None:
+        first_id, second_id = sorted(pair)
+        first = anchors[first_id]
+        second = anchors[second_id]
+        if (
+            first["backend"] != second["backend"]
+            or first["dimension"] != second["dimension"]
+            or first["anchor_count"] != second["anchor_count"]
+        ):
+            return None
+        a = first["anchors"]
+        b = second["anchors"]
+        forward = float(np.median(np.max(a @ b.T, axis=1)))
+        reverse = float(np.median(np.max(b @ a.T, axis=1)))
+        return min(forward, reverse)
+
+    positive_scores: list[float] = []
+    negative_scores: list[float] = []
+    skipped_unequal = 0
+    for pair, target in (
+        *((pair, positive_scores) for pair in sorted(positive_pairs, key=lambda value: sorted(value))),
+        *((pair, negative_scores) for pair in sorted(negative_pairs, key=lambda value: sorted(value))),
+    ):
+        score = pair_score(pair)
+        if score is None:
+            skipped_unequal += 1
+        else:
+            target.append(score)
+
+    observed_gap = None
+    score_overlap = None
+    if positive_scores and negative_scores:
+        observed_gap = min(positive_scores) - max(negative_scores)
+        score_overlap = observed_gap <= 0.0
+
+    return {
+        "available": True,
+        "saved_encounters": len(anchors),
+        "backend_counts": dict(sorted(backend_counts.items())),
+        "final_profiles": len(profiles),
+        "multi_encounter_profiles": sum(len(members) > 1 for members in profiles.values()),
+        "positive_pairs": len(positive_pairs),
+        "negative_pairs": len(negative_pairs),
+        "positive_score": _quantiles(positive_scores),
+        "negative_score": _quantiles(negative_scores),
+        "unscored_unequal_budget_or_backend_pairs": skipped_unequal,
+        "review_invariant_conflicts": len(invariant_conflicts),
+        "action_replay": {
+            "actions": len(action_rows),
+            "applied": replay["applied"],
+            "noop": replay["noop"],
+            "stale": replay["stale"],
+            "invalid": replay["invalid"],
+        },
+        "observed_min_positive_minus_max_negative": (
+            None if observed_gap is None else round(float(observed_gap), 4)
+        ),
+        "observed_score_overlap": score_overlap,
+        "automatic_threshold_validated": False,
+        "privacy": "Aggregate only: no encounter IDs, identity names, embeddings, or face pixels are returned.",
+        "caution": (
+            "Human-reviewed durable provisional state only. Pair counts must span enough independent visits "
+            "before any threshold or automatic association policy is considered."
+        ),
+    }
+
+
 def reviewed_visit_diagnostics(
     path: Path, *, thresholds: tuple[float, ...] = (0.4, 0.5, 0.6, 0.7),
     margins: tuple[float, ...] = (0.06, 0.15),
@@ -872,7 +1080,7 @@ def reviewed_visit_diagnostics(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="command", required=True)
-    for name in ("inventory", "review", "registry", "shadow", "visits"):
+    for name in ("inventory", "review", "registry", "shadow", "visits", "review-store"):
         subcommands.add_parser(name).add_argument("path", type=Path)
     crossday = subcommands.add_parser("crossday")
     crossday.add_argument("path", type=Path, help="recording archive root")
@@ -898,6 +1106,8 @@ def main() -> None:
         result = runtime_risk_diagnostics(args.path, date_prefixes=prefixes)
     elif args.command == "registry":
         result = registry_diagnostics(args.path)
+    elif args.command == "review-store":
+        result = reviewed_provisional_store_diagnostics(args.path)
     else:
         result = reviewed_visit_diagnostics(args.path)
     print(json.dumps(result, indent=2, sort_keys=True))

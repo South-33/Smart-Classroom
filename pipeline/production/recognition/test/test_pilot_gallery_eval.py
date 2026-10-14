@@ -17,8 +17,16 @@ from pipeline.production.recognition.pilot_gallery_eval import (
     registry_diagnostics,
     shadow_gallery_diagnostics,
     simulate_stable_gallery,
+    reviewed_provisional_store_diagnostics,
     reviewed_visit_diagnostics,
 )
+from pipeline.production.recognition.provisional_gallery import (
+    EncounterBuilder,
+    GalleryPolicy,
+    ShadowObservation,
+    TrackEpoch,
+)
+from pipeline.production.recognition.provisional_review_store import ProvisionalReviewStore
 from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
 
 
@@ -34,6 +42,52 @@ def _visit(person: str, encounter: str, split: str, vector: list[float], *,
         "capture_group_id": group or encounter, "split": split,
         "embedding": vector, "reviewed": reviewed, "backend": backend,
     }
+
+
+def _reviewed_encounter(
+    encounter_id: str,
+    epoch_index: int,
+    base: list[float],
+):
+    policy = GalleryPolicy(
+        enrolled_hold_threshold=0.42,
+        minimum_sample_median_similarity=0.4,
+        trusted_anchor_budget=3,
+        minimum_sample_gap_ms=0,
+        duplicate_similarity=0.99999,
+    )
+    epoch = TrackEpoch(
+        "review-run",
+        "A",
+        epoch_index,
+        epoch_index,
+        "adaface-test-rgb-v1",
+    )
+    builder = EncounterBuilder(policy, epoch)
+    base_vector = np.asarray(base, dtype=np.float32)
+    offsets = (
+        ([0.0, 0.0, 0.0], [0.0, 0.12, 0.0], [0.0, 0.0, 0.12])
+        if abs(float(base_vector[0])) >= abs(float(base_vector[1]))
+        else ([0.0, 0.0, 0.0], [0.12, 0.0, 0.0], [0.0, 0.0, 0.12])
+    )
+    for index, offset in enumerate(offsets):
+        vector = base_vector + np.asarray(offset, dtype=np.float32)
+        assert builder.add(ShadowObservation(
+            observation_id=f"{encounter_id}-{index}",
+            epoch=epoch,
+            embedding=vector,
+            frame_index=100 + index,
+            timestamp_ms=1_000.0 + index * 500.0,
+            pad_status="live",
+            official_status="unknown",
+            official_best_score=0.1,
+            association_ambiguous=False,
+            quality_score=0.8,
+            pose_bucket=("front", "left", "right")[index],
+            face_side_px=100,
+            embedding_norm=20.0,
+        ))
+    return builder.finalize(encounter_id=encounter_id)
 
 
 def test_frozen_anchors_do_not_chain_through_a_bad_probe() -> None:
@@ -96,6 +150,60 @@ def test_stable_gallery_abstains_when_two_frozen_profiles_are_plausible() -> Non
     assert ambiguous["best_score"] == pytest.approx(2 ** -0.5, abs=1e-6)
     assert ambiguous["runner_up_score"] == pytest.approx(2 ** -0.5, abs=1e-6)
     assert ambiguous["margin"] == pytest.approx(0.0)
+
+
+def test_reviewed_provisional_store_reports_human_positive_and_negative_scores(tmp_path: Path) -> None:
+    path = tmp_path / "review.sqlite3"
+    store = ProvisionalReviewStore(path)
+    first = _reviewed_encounter("private-a", 1, [1.0, 0.0, 0.0])
+    repeat = _reviewed_encounter("private-b", 2, [0.99, 0.03, 0.0])
+    different = _reviewed_encounter("private-c", 3, [0.0, 1.0, 0.0])
+    for encounter in (first, repeat, different):
+        store.save_encounter(encounter)
+    store.append_action("link", "private-b", other_encounter_id="private-a")
+    store.append_action("cannot_link", "private-a", other_encounter_id="private-c")
+
+    report = reviewed_provisional_store_diagnostics(path)
+    encoded = json.dumps(report)
+    assert report["available"] is True
+    assert report["saved_encounters"] == 3
+    assert report["final_profiles"] == 2
+    assert report["multi_encounter_profiles"] == 1
+    assert report["positive_pairs"] == 1
+    assert report["negative_pairs"] == 1
+    assert report["positive_score"]["min"] > 0.95
+    assert report["negative_score"]["max"] < 0.15
+    assert report["observed_min_positive_minus_max_negative"] > 0.8
+    assert report["observed_score_overlap"] is False
+    assert report["automatic_threshold_validated"] is False
+    assert report["action_replay"] == {
+        "actions": 2,
+        "applied": 2,
+        "noop": 0,
+        "stale": 0,
+        "invalid": 0,
+    }
+    assert "private-a" not in encoded
+    assert "private-b" not in encoded
+    assert "private-c" not in encoded
+    assert '"anchors"' not in encoded
+
+
+def test_reviewed_provisional_store_drops_deleted_pair_from_truth(tmp_path: Path) -> None:
+    path = tmp_path / "review.sqlite3"
+    store = ProvisionalReviewStore(path)
+    first = _reviewed_encounter("e1", 1, [1.0, 0.0, 0.0])
+    different = _reviewed_encounter("e2", 2, [0.0, 1.0, 0.0])
+    store.save_encounter(first)
+    store.save_encounter(different)
+    store.append_action("cannot_link", "e1", other_encounter_id="e2")
+    assert store.delete_saved_encounter("e2")
+
+    report = reviewed_provisional_store_diagnostics(path)
+    assert report["saved_encounters"] == 1
+    assert report["negative_pairs"] == 0
+    assert report["negative_score"]["n"] == 0
+    assert report["action_replay"]["stale"] == 1
 
 
 def test_reviewed_cross_visit_counts_known_and_nonmember_once_per_visit(tmp_path: Path) -> None:
