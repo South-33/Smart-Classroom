@@ -61,6 +61,47 @@ def _quantiles(values: list[float]) -> dict[str, float | int | None]:
     }
 
 
+def _coverage_summary(
+    event_rows: list[dict[str, Any]],
+    *,
+    minimum_embeddings_per_fragment: int,
+) -> dict[str, Any]:
+    fragments = [
+        fragment
+        for event in event_rows
+        for fragment in (event.get("fragments") or [])
+        if isinstance(fragment, dict)
+    ]
+    rejection_counts: Counter[str] = Counter()
+    usable_histogram: Counter[str] = Counter()
+    for fragment in fragments:
+        usable = int(fragment.get("usable") or 0)
+        bucket = str(usable) if usable < minimum_embeddings_per_fragment else f">={minimum_embeddings_per_fragment}"
+        usable_histogram[bucket] += 1
+        for reason, count in (fragment.get("rejections") or {}).items():
+            rejection_counts[str(reason)] += int(count)
+
+    event_coverage: dict[str, int] = {}
+    for threshold in range(1, minimum_embeddings_per_fragment + 1):
+        event_coverage[f"all_fragments_at_least_{threshold}"] = sum(
+            bool(event.get("fragments"))
+            and all(int(fragment.get("usable") or 0) >= threshold for fragment in event["fragments"])
+            for event in event_rows
+        )
+
+    return {
+        "fragments_total": len(fragments),
+        "fragments_with_any_embedding": sum(int(fragment.get("usable") or 0) > 0 for fragment in fragments),
+        "fragments_meeting_minimum": sum(
+            int(fragment.get("usable") or 0) >= minimum_embeddings_per_fragment
+            for fragment in fragments
+        ),
+        "fragment_usable_embedding_histogram": dict(sorted(usable_histogram.items())),
+        "event_coverage": event_coverage,
+        "rejections": dict(sorted(rejection_counts.items(), key=lambda item: (-item[1], item[0]))),
+    }
+
+
 def _head_confidence(track: dict[str, Any] | None) -> float:
     if not track:
         return -1.0
@@ -271,7 +312,7 @@ def reviewed_same_person_scores(
     *,
     config_path: Path = PRODUCTION_CONFIG_PATH,
     max_events: int | None = None,
-    samples_per_fragment: int = 5,
+    samples_per_fragment: int = 9,
     minimum_embeddings_per_fragment: int = 3,
 ) -> dict[str, Any]:
     """Replay available human-reviewed same-person crossings from retained video."""
@@ -362,12 +403,17 @@ def reviewed_same_person_scores(
         for row in event_rows
         if row["conservative_same_person_score"] is not None
     ]
+    coverage = _coverage_summary(
+        event_rows,
+        minimum_embeddings_per_fragment=minimum_embeddings_per_fragment,
+    )
     return {
         "reviewed_events_considered": reviewed_events,
         "events_replayed": len(event_rows),
         "events_with_all_fragments_usable": len(usable_scores),
         "events_missing_recording_files": missing_recordings,
         "same_person_score": _quantiles(usable_scores),
+        "coverage": coverage,
         "events": event_rows,
         "backend": embedder.backend_id,
         "samples_per_fragment": samples_per_fragment,
@@ -387,7 +433,7 @@ def main() -> None:
     parser.add_argument("--reviews", type=Path, required=True)
     parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     parser.add_argument("--max-events", type=int)
-    parser.add_argument("--samples-per-fragment", type=int, default=5)
+    parser.add_argument("--samples-per-fragment", type=int, default=9)
     parser.add_argument("--minimum-embeddings-per-fragment", type=int, default=3)
     args = parser.parse_args()
     print(json.dumps(
