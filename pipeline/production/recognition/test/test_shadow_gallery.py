@@ -115,6 +115,93 @@ def test_shadow_store_persists_vectors_not_pixels_and_prunes_old_rows(tmp_path: 
         assert json.loads(row[4]) == [10, 20, 80, 100]
 
 
+def test_shadow_store_pseudonymizes_recognition_names_at_rest(tmp_path: Path) -> None:
+    path = tmp_path / "gallery.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    assert store.record(
+        run_id="run-a",
+        slot_id="A",
+        camera_role="inside",
+        track_id=7,
+        track_epoch_frame_index=1,
+        frame_index=10,
+        timestamp_ms=1_000.0,
+        embedding=np.array([1.0, 2.0, 3.0], dtype=np.float32),
+        embedding_norm=12.5,
+        pad_status="live",
+        pad_live_score=0.99,
+        pad_spoof_score=0.01,
+        decision_status="accepted",
+        decision_label="Private Person",
+        best_label="Private Person",
+        best_score=0.72,
+        second_label="Other Private Person",
+        second_score=0.11,
+        margin=0.61,
+        face_bbox=(10, 20, 80, 100),
+        track_bbox=(0, 10, 120, 260),
+        pose_direction="FRONT",
+        quality_metrics={"laplacian_var": 81.5},
+        association_ambiguous=False,
+    )
+    store.flush()
+    with sqlite3.connect(path) as database:
+        decision, best, second = database.execute(
+            "SELECT decision_label,best_label,second_label FROM observations"
+        ).fetchone()
+    assert decision == best
+    assert decision.startswith("sha256:")
+    assert second.startswith("sha256:")
+    assert "Private Person" not in decision
+    assert "Other Private Person" not in second
+
+
+def test_shadow_store_migrates_legacy_literal_labels_to_pseudonyms(tmp_path: Path) -> None:
+    path = tmp_path / "gallery.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    assert _record(store, timestamp_ms=1_000.0)
+    store.flush()
+    store.close()
+    with sqlite3.connect(path) as database:
+        database.execute(
+            "UPDATE observations SET decision_label='Legacy Person',"
+            "best_label='Legacy Person',second_label='Legacy Other'"
+        )
+        database.execute("PRAGMA user_version=2")
+        database.commit()
+
+    reopened = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    reopened.close()
+    with sqlite3.connect(path) as database:
+        decision, best, second = database.execute(
+            "SELECT decision_label,best_label,second_label FROM observations"
+        ).fetchone()
+        version = database.execute("PRAGMA user_version").fetchone()[0]
+    assert version == 3
+    assert decision == best
+    assert decision.startswith("sha256:")
+    assert second.startswith("sha256:")
+    assert "Legacy" not in decision + second
+
+
 def test_shadow_store_deduplicates_exact_source_observation(tmp_path: Path) -> None:
     path = tmp_path / "gallery.sqlite3"
     first = ShadowFaceGalleryStore(

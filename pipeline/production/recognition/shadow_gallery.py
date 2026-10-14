@@ -22,7 +22,21 @@ from typing import Any, Mapping
 import numpy as np
 
 
-SHADOW_GALLERY_SCHEMA_VERSION = 2
+SHADOW_GALLERY_SCHEMA_VERSION = 3
+_PRIVATE_LABEL_PREFIX = "sha256:"
+
+
+def _private_label(backend_id: str, label: str | None) -> str | None:
+    """Return a stable non-name token for local shadow diagnostics."""
+    if label is None:
+        return None
+    raw = str(label).strip()
+    if not raw:
+        return None
+    if raw.startswith(_PRIVATE_LABEL_PREFIX):
+        return raw
+    digest = hashlib.sha256(f"{backend_id}\0{raw}".encode("utf-8")).hexdigest()[:24]
+    return _PRIVATE_LABEL_PREFIX + digest
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +177,28 @@ class ShadowFaceGalleryStore:
                 database.execute(
                     "ALTER TABLE observations ADD COLUMN track_epoch_frame_index INTEGER"
                 )
+            # Earlier shadow schema versions retained literal recognition
+            # labels. They are unnecessary for offline gallery research: keep
+            # stable fingerprints for distinct/change diagnostics and remove
+            # raw names in-place when opening an older bounded store.
+            label_updates = []
+            for rowid, backend, decision, best, second in database.execute(
+                "SELECT rowid,backend_id,decision_label,best_label,second_label "
+                "FROM observations"
+            ).fetchall():
+                private = (
+                    _private_label(str(backend), decision),
+                    _private_label(str(backend), best),
+                    _private_label(str(backend), second),
+                )
+                if private != (decision, best, second):
+                    label_updates.append((*private, int(rowid)))
+            if label_updates:
+                database.executemany(
+                    "UPDATE observations SET decision_label=?,best_label=?,second_label=? "
+                    "WHERE rowid=?",
+                    label_updates,
+                )
             database.execute(
                 "CREATE INDEX IF NOT EXISTS idx_shadow_gallery_time ON observations(created_at DESC)"
             )
@@ -228,9 +264,12 @@ class ShadowFaceGalleryStore:
         )
         key = (str(run_id), str(slot_id), int(track_id), epoch_key)
         timestamp = float(timestamp_ms)
+        private_decision_label = _private_label(self.backend_id, decision_label)
+        private_best_label = _private_label(self.backend_id, best_label)
+        private_second_label = _private_label(self.backend_id, second_label)
         signature = (
             str(decision_status or "unknown"),
-            None if best_label is None else str(best_label),
+            private_best_label,
         )
         with self._lock:
             previous = self._last_by_track.get(key)
@@ -269,10 +308,10 @@ class ShadowFaceGalleryStore:
             pad_live_score=None if pad_live_score is None else float(pad_live_score),
             pad_spoof_score=None if pad_spoof_score is None else float(pad_spoof_score),
             decision_status=str(decision_status or "unknown"),
-            decision_label=None if decision_label is None else str(decision_label),
-            best_label=None if best_label is None else str(best_label),
+            decision_label=private_decision_label,
+            best_label=private_best_label,
             best_score=None if best_score is None else float(best_score),
-            second_label=None if second_label is None else str(second_label),
+            second_label=private_second_label,
             second_score=None if second_score is None else float(second_score),
             margin=None if margin is None else float(margin),
             face_bbox_json=json.dumps(None if face_bbox is None else list(face_bbox), separators=(",", ":")),
