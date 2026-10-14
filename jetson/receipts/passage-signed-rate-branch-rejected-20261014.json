@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Evaluate replacing the readable nested max/min signed-rate clamp in Passage motion features with explicit branches.",
+  "production_changed": false,
+  "semantic_gate": {
+    "edge_cases": [
+      "-inf",
+      "finite below/inside/above bounds",
+      "signed zero",
+      "+inf",
+      "nan"
+    ],
+    "parity": "candidate matches established clamp semantics in focused tests"
+  },
+  "local_microprobe": {
+    "reference_median_ns_per_call": 179.52,
+    "candidate_median_ns_per_call": 84.925,
+    "saved_ns_per_call": 94.595
+  },
+  "dense_upper_bound": {
+    "motion_horizons": 3,
+    "feature_rate_hz": 20,
+    "rates_per_reference": 4,
+    "30_people_calls_per_second": 9600,
+    "30_people_one_core_percent_saved": 0.0908112,
+    "60_people_calls_per_second": 19200,
+    "60_people_one_core_percent_saved": 0.1816224
+  },
+  "complexity_tradeoff": "The branch form is slightly faster but less direct than the established clamp expression and the whole-worker ceiling remains sub-0.2% of one core even at 60 people.",
+  "decision": "REJECT. Keep the readable max/min clamp; the measured scalar micro-saving is too small to matter at realistic Passage call rates."
+}
