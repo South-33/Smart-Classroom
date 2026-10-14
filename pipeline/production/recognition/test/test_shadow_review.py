@@ -148,3 +148,54 @@ def test_shadow_review_refuses_far_navigation_frame(tmp_path: Path) -> None:
     assert report["linked"] == 0
     assert report["unlinked"] == 1
     assert report["items"][0]["recording"] is None
+
+
+def test_shadow_review_uses_manifest_run_id_to_skip_unrelated_sidecars(tmp_path: Path) -> None:
+    db = tmp_path / "shadow.sqlite3"
+    store = ShadowFaceGalleryStore(
+        db,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    _record(store, track_id=7, frame_index=100, timestamp_ms=1_000.0)
+    store.flush()
+    local_epoch = datetime(
+        2026, 10, 14, 12, 0, tzinfo=timezone(timedelta(hours=7))
+    ).timestamp()
+    with sqlite3.connect(db) as database:
+        database.execute("UPDATE observations SET created_at = ?", (local_epoch,))
+        database.commit()
+
+    recordings = tmp_path / "recordings"
+    unrelated = recordings / "20261014_000000_unrelated"
+    unrelated.mkdir(parents=True)
+    (unrelated / "manifest.json").write_text(json.dumps({
+        "target_fps": 2,
+        "metadata": {"engine_run_id": "different-run"},
+    }), encoding="utf-8")
+    # If the sidecar were scanned despite its manifest, it would look like an
+    # exact match and win by session ordering. The manifest must exclude it.
+    (unrelated / "samples.jsonl").write_text(json.dumps({
+        "sample_index": 0,
+        "A": {"engine_run_id": "engine-run-private", "frame_index": 100},
+        "B": {},
+    }) + "\n", encoding="utf-8")
+
+    target = recordings / "20261014_120000_target"
+    target.mkdir(parents=True)
+    (target / "manifest.json").write_text(json.dumps({
+        "target_fps": 2,
+        "metadata": {"engine_run_id": "engine-run-private"},
+    }), encoding="utf-8")
+    (target / "samples.jsonl").write_text(json.dumps({
+        "sample_index": 2,
+        "A": {"engine_run_id": "engine-run-private", "frame_index": 100},
+        "B": {},
+    }) + "\n", encoding="utf-8")
+
+    report = shadow_review_links(db, recordings, max_source_frame_delta=0)
+    assert report["exact"] == 1
+    assert report["items"][0]["recording"]["session"] == target.name
+    assert report["items"][0]["recording"]["sample_index"] == 2

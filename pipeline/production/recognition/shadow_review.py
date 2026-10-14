@@ -105,10 +105,30 @@ def _recording_rows_for_targets(
         if session.is_dir()
     )
     seen_sessions: set[Path] = set()
+    target_run_ids = {run_id for run_id, _slot_id in targets}
     for session in sessions:
         if session in seen_sessions:
             continue
         seen_sessions.add(session)
+        # Current recorder manifests already carry the engine run ID. Use that
+        # cheap session-level provenance to avoid decoding every JSONL sidecar
+        # in the surrounding days merely to discover that it cannot match.
+        # Legacy manifests without the field retain the sidecar fallback.
+        manifest_path = session / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError, TypeError):
+                manifest = None
+            if isinstance(manifest, dict):
+                metadata = manifest.get("metadata")
+                manifest_run_id = (
+                    str(metadata.get("engine_run_id") or "").strip()
+                    if isinstance(metadata, dict)
+                    else ""
+                )
+                if manifest_run_id and manifest_run_id not in target_run_ids:
+                    continue
         sidecar = samples_path(session)
         if not sidecar.is_file():
             continue
@@ -218,6 +238,7 @@ def shadow_review_links(
 
     items: list[dict[str, Any]] = []
     exact = near = 0
+    sample_time_cache: dict[tuple[str, int], float | None] = {}
     for row in rows:
         key = (str(row["run_id"]), str(row["slot_id"]))
         nearest = _nearest_position(positions.get(key, []), int(row["frame_index"]))
@@ -232,11 +253,17 @@ def shadow_review_links(
                 else:
                     near += 1
                 session = Path(recording_root) / session_id
+                time_key = (session_id, int(sample_index))
+                if time_key not in sample_time_cache:
+                    sample_time_cache[time_key] = _sample_time(
+                        session,
+                        int(sample_index),
+                    )
                 link = {
                     "state": state,
                     "session": session_id,
                     "sample_index": int(sample_index),
-                    "at_seconds": _sample_time(session, int(sample_index)),
+                    "at_seconds": sample_time_cache[time_key],
                     "saved_source_frame_index": int(nearest_frame),
                     "source_frame_delta": int(delta),
                 }

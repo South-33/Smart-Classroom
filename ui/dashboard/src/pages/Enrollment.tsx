@@ -125,7 +125,7 @@ export function EnrollmentPage({
         if (!isCurrent()) return;
         setGalleryError(reason instanceof Error ? reason.message : String(reason));
       }
-    }, 8000);
+    }, 30000);
     return stop;
   }, [pageActive]);
 
