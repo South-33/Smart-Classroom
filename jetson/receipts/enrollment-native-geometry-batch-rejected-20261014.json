@@ -1,0 +1,35 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Decide whether PoseEnrollmentDetector should batch its four independent pose-face geometry solves through the existing exact native B4+ owner.",
+  "production_changed": false,
+  "source_audit": {
+    "current_behavior": "finish_prepared_detection_batch processes each enrollment frame independently and calls pose_face_detection, which solves one scalar geometry then performs alignment/crop metrics.",
+    "candidate_boundary": "The existing pose_face_geometries native owner can solve B4+ exactly, but it takes one common frame shape. A robust enrollment integration would need to stage tracks, preserve per-frame rejection/order, and group or fall back for mixed original frame shapes before materializing pixels per source frame.",
+    "enrollment_calibration_native_compatible": true
+  },
+  "existing_device_upper_bound": {
+    "receipt": "native-pose-geometry-dense-acceptance-20261012.json",
+    "b4_scalar_geometry_mean_ms": 0.3864,
+    "b4_native_geometry_mean_ms": 0.2555,
+    "maximum_mean_saving_ms_per_b4_geometry_batch": 0.1309,
+    "saving_percent_within_geometry_only": 33.87
+  },
+  "loaded_context": {
+    "receipt": "enrollment-minimal-face-diagnostics-accepted-20261014.json",
+    "enrollment_finisher_cpu_mean_ms_busy_overload": "about 8.3-8.5 ms per sampled finisher call",
+    "upper_bound_fraction_of_finisher_percent": "about 1.5-1.6%",
+    "note": "The native B4 number is an upper-bound screen for this idea; alignment, crop metrics and per-frame materialization remain unchanged."
+  },
+  "complexity": [
+    "Would replace a simple per-frame finisher with staged result ownership across independent images.",
+    "Must preserve exact result ordering/rejection behavior and handle mixed original image shapes by grouping or fallback.",
+    "Touches the same native geometry ownership currently used for the much larger live dense-recognition win, for only ~0.13 ms/B4 gross headroom here."
+  ],
+  "semantics": {
+    "frames_skipped": false,
+    "quality_changed": false,
+    "thresholds_changed": false,
+    "production_runtime_changed": false
+  },
+  "decision": "REJECT. Do not complicate guided-enrollment ownership to recover at most ~0.13 ms per B4 finisher call. Keep the scalar enrollment geometry path; the existing native B4+ owner remains correctly targeted at dense same-frame live recognition where it earns materially larger savings."
+}
