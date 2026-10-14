@@ -8,10 +8,12 @@ and emits entry/exit pulses without cross-camera identity.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass
 import hashlib
 import math
+from operator import attrgetter
 from pathlib import Path
 import time
 from typing import Any, Mapping, Sequence
@@ -38,6 +40,7 @@ MOTION_HORIZONS_MS: tuple[float, ...] = (250.0, 750.0, 1_250.0)
 MOTION_DIM = 7 + 6 * len(MOTION_HORIZONS_MS)
 PERSON_DIM = BASE_PERSON_DIM + MOTION_DIM
 MOTION_MAX_GAP_MS = 1_500.0
+_MOTION_TIMESTAMP = attrgetter("timestamp_ms")
 MAX_TRACK_STATES_PER_SLOT = 32
 LOST_TRACKLET_MAX_AGE_MS = MOTION_MAX_GAP_MS
 RETIRED_TRACKLET_MAX_AGE_MS = 2_500.0
@@ -1188,18 +1191,15 @@ class SceneCrossingFeatureStream:
             confidence_delta,
         ]
         if history:
-            references: list[_TrackMotionState | None] = [None] * len(MOTION_HORIZONS_MS)
-            horizon_index = 0
-            for past in reversed(history):
-                elapsed_ms = now_ms - past.timestamp_ms
-                while elapsed_ms >= MOTION_HORIZONS_MS[horizon_index] - 1e-9:
-                    references[horizon_index] = past
-                    horizon_index += 1
-                    if horizon_index == len(MOTION_HORIZONS_MS):
-                        break
-                if horizon_index == len(MOTION_HORIZONS_MS):
-                    break
-            for horizon_ms, reference in zip(MOTION_HORIZONS_MS, references, strict=True):
+            # Histories are chronological and bounded. Binary search keeps the
+            # exact "newest state at or before the horizon" rule without
+            # rescanning up to ~1.25 seconds of observations for every person.
+            for horizon_ms in MOTION_HORIZONS_MS:
+                cutoff_ms = now_ms - horizon_ms + 1e-9
+                reference_index = (
+                    bisect_right(history, cutoff_ms, key=_MOTION_TIMESTAMP) - 1
+                )
+                reference = history[reference_index] if reference_index >= 0 else None
                 horizon_dt_ms = (
                     0.0 if reference is None else max(0.0, now_ms - reference.timestamp_ms)
                 )

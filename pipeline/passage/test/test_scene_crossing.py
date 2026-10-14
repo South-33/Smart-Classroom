@@ -751,6 +751,42 @@ def test_scene_crossing_feature_stream_adds_camera_local_track_motion() -> None:
     assert motion[6].item() == pytest.approx(0.1)
 
 
+def test_scene_crossing_motion_horizons_use_newest_eligible_history_state() -> None:
+    stream = SceneCrossingFeatureStream()
+    lifecycle = {"active_track_ids": [3], "lost_track_ids": []}
+    for timestamp_ms in (0.0, 100.0, 260.0, 520.0, 800.0, 1_300.0):
+        track = PersonTrack(
+            track_id=3,
+            bbox=(
+                100.0 + timestamp_ms / 10.0,
+                100.0,
+                300.0 + timestamp_ms / 10.0,
+                500.0,
+            ),
+            confidence=0.8,
+        )
+        stream.observe_stream(
+            slot_id="A",
+            camera_role="inside",
+            timestamp_ms=timestamp_ms,
+            frame_size=(1000, 1000),
+            person_tracks=(track,),
+            tracker_lifecycle=lifecycle,
+        )
+
+    frame = stream.advance(1_300.0)
+    assert frame is not None
+    motion = frame.people[0, 0, BASE_PERSON_DIM:]
+    # At 1300 ms the newest states at least 250/750/1250 ms old are the
+    # observations at 800/520/0 ms respectively.
+    assert motion[7].item() == 1.0
+    assert motion[8].item() == pytest.approx(500.0 / 250.0)
+    assert motion[13].item() == 1.0
+    assert motion[14].item() == pytest.approx(780.0 / 750.0)
+    assert motion[19].item() == 1.0
+    assert motion[20].item() == pytest.approx(1_300.0 / 1_250.0)
+
+
 def test_scene_crossing_endpoint_lifecycle_capture_is_opt_in() -> None:
     track = PersonTrack(track_id=3, bbox=(100, 100, 300, 500), confidence=0.8)
     stream = SceneCrossingFeatureStream()
