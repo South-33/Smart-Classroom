@@ -789,6 +789,24 @@ def _brief(root, summary, work_summary, start, seconds, html):
                                 **summary["enrollment_requests"], "trace_drops": summary["work_trace_drops"]},
         "output_lineage": summary["output_lineage"],
         "runnable_threads": {"scope": "Top five runnable-delay groups from a bounded eight-row whole-capture ranking; not a full census. Use zoom for the selected call.", "rows": summary["runnable_threads"][:5]},
+        "gpu_work": (
+            None
+            if summary.get("gpu_work") is None
+            else {
+                "scope": "Top recorded CUDA graph/kernel owners by summed interval; graph envelopes are not utilization and overlapping rows must not be added.",
+                "rows": summary["gpu_work"][:8],
+                "truncated": len(summary["gpu_work"]) > 8,
+            }
+        ),
+        "gpu_flows": (
+            None
+            if summary.get("gpu_flows") is None
+            else {
+                "scope": "Top recorded CUDA API-to-execution causal-flow groups; negative API-end deltas are possible when async execution starts before the host API returns.",
+                "rows": summary["gpu_flows"][:8],
+                "truncated": len(summary["gpu_flows"]) > 8,
+            }
+        ),
         "wait_followup": summary["wait_followup"],
         "command": summary.get("command"),
         "python_functions": summary.get("python_functions"),

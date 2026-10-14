@@ -242,6 +242,10 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert diagnosis["phases"]["normal"]["recorded_cuda_span_percent"] == 40
     assert report["cpu_cores"]["rows"] == [["normal", 0, 80, 80], ["normal", 1, None, 0]]
     assert report["cpu_threads"]["rows"][0][:4] == ["normal", 1, 1, 101]
+    assert report["gpu_work"]["rows"][0]["name"] == "kernel"
+    assert report["gpu_work"]["rows"][0]["pid"] == 77
+    assert report["gpu_flows"]["rows"][0]["source"] == "cudaGraphLaunch"
+    assert report["gpu_flows"]["rows"][0]["destination"] == "kernel"
     passive = report_trace(tmp_path, start=.005, seconds=.025)
     assert passive["cpu_threads"]["rows"][0][:4] == ["whole_capture", 1, 1, 101]
     report_trace(tmp_path, work, start=.005, seconds=.025)
