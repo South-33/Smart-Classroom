@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import threading
@@ -95,7 +96,23 @@ class ShadowFaceGalleryStore:
 
     def _connect(self) -> sqlite3.Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        return sqlite3.connect(self.path, timeout=2.0)
+        database = sqlite3.connect(self.path, timeout=2.0)
+        self._tighten_private_permissions()
+        return database
+
+    def _tighten_private_permissions(self) -> None:
+        """Keep local biometric evidence owner-only on POSIX hosts."""
+        if os.name == "nt":
+            return
+        for path in (
+            self.path,
+            Path(str(self.path) + "-wal"),
+            Path(str(self.path) + "-shm"),
+        ):
+            try:
+                path.chmod(0o600)
+            except FileNotFoundError:
+                continue
 
     def _ensure_database(self) -> None:
         with self._connect() as database:
@@ -298,6 +315,7 @@ class ShadowFaceGalleryStore:
                 self._persisted = int(
                     database.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
                 )
+            self._tighten_private_permissions()
         except Exception:
             with self._lock:
                 self._pending = batch + self._pending

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sqlite3
 
 import numpy as np
+import pytest
 
 from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
 
@@ -196,3 +198,22 @@ def test_new_track_epoch_bypasses_prior_epoch_rate_limit(tmp_path: Path) -> None
     )
     assert store.status()["recorded"] == 2
     assert store.status()["skipped_rate"] == 0
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not meaningful on Windows")
+def test_shadow_store_keeps_biometric_database_owner_only(tmp_path: Path) -> None:
+    path = tmp_path / "gallery.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    assert _record(store, timestamp_ms=1_000.0)
+    store.flush()
+    assert path.stat().st_mode & 0o777 == 0o600
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(str(path) + suffix)
+        if sidecar.exists():
+            assert sidecar.stat().st_mode & 0o777 == 0o600
