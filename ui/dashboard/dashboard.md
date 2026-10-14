@@ -74,6 +74,8 @@ Physical-screen viewing reads the X11 display only while requested. One worker c
 
 The terminal disables X11 blanking at startup. The appliance session also disables dimming and idle suspension. Screen viewing does not keep the display awake.
 
+The physical terminal now presents the two live camera panes through one Qt OpenGL surface while keeping the attendance canvas and waiting/offline labels on the existing raster widgets. On the production 1080x1920 Xorg/xcb display, direct framebuffer comparison matched the prior raster camera pixels exactly. A seven-phase A/B and an interleaved live repeat reduced combined terminal+Xorg CPU from about 32.1% to 17.6% of one core in the repeat (about 45%) without changing preview cadence, image content, recording policy, or model work. GL is the default; `--renderer raster` / `SMARTCAMPUS_TERMINAL_RENDERER=raster` remain explicit overrides, and startup automatically falls back to the raster view if the OpenGL surface is unavailable. Evidence: [terminal OpenGL acceptance](../../jetson/receipts/terminal-opengl-accepted-20261014.json).
+
 ## Live overlays
 
 Live switches change the shared Jetson preview. Show immediate switch feedback and undo it if the request fails. Recording-viewer overlays are independent display choices.

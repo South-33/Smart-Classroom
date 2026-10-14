@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import subprocess
 from pathlib import Path
 import sys
@@ -19,7 +20,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ui.dashboard.terminal.layout import TERMINAL_HEIGHT, TERMINAL_WIDTH  # noqa: E402
-from ui.dashboard.terminal.view import TerminalView  # noqa: E402
+from ui.dashboard.terminal.view import OpenGLTerminalView, TerminalView  # noqa: E402
 from pipeline.production.logging_config import configure_application_logging  # noqa: E402
 from pipeline.production.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
@@ -68,6 +69,7 @@ def run_terminal(
     width: int,
     height: int,
     refresh_fps: float,
+    renderer: str = "raster",
 ) -> None:
     readers = {
         slot_id: PreviewStreamReader(slot_id, ipc_dir=ipc_dir)
@@ -100,7 +102,11 @@ def run_terminal(
     layout = QVBoxLayout(window)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
-    view = TerminalView(width=width, height=height)
+    view = (
+        OpenGLTerminalView(width=width, height=height)
+        if renderer == "gl"
+        else TerminalView(width=width, height=height)
+    )
     layout.addWidget(view)
 
     window.resize(width, height)
@@ -111,13 +117,25 @@ def run_terminal(
     window.raise_()
     window.activateWindow()
     window.setFocus()
+    if isinstance(view, OpenGLTerminalView):
+        app.processEvents()
+        if not view.opengl_available():
+            logger.error("OpenGL terminal surface unavailable; falling back to raster renderer")
+            layout.removeWidget(view)
+            view.deleteLater()
+            view = TerminalView(width=width, height=height)
+            layout.addWidget(view)
+            app.processEvents()
+    active_renderer = "gl" if isinstance(view, OpenGLTerminalView) else "raster"
     logger.info(
-        "Terminal attached to %s at %dx%d (requested %dx%d); Esc or q closes only this client",
+        "Terminal attached to %s at %dx%d (requested %dx%d), renderer=%s; "
+        "Esc or q closes only this client",
         ipc_dir,
         width,
         height,
         requested_width,
         requested_height,
+        active_renderer,
     )
 
     refresh_interval_ms = max(16, round(1000.0 / max(1.0, min(60.0, refresh_fps))))
@@ -202,6 +220,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--width", type=int, default=TERMINAL_WIDTH)
     parser.add_argument("--height", type=int, default=TERMINAL_HEIGHT)
     parser.add_argument("--refresh-fps", type=float, default=30.0)
+    parser.add_argument(
+        "--renderer",
+        choices=("raster", "gl"),
+        default=os.environ.get("SMARTCAMPUS_TERMINAL_RENDERER", "gl"),
+        help="Camera presentation backend. GL keeps the raster renderer as a startup fallback.",
+    )
     return parser.parse_args()
 
 
@@ -216,6 +240,7 @@ def main() -> None:
         width=args.width,
         height=args.height,
         refresh_fps=args.refresh_fps,
+        renderer=args.renderer,
     )
 
 

@@ -1,0 +1,149 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Move physical-terminal camera scaling/composition from the X11 raster QPixmap path to one Qt OpenGL surface, preserving exact displayed camera pixels, 30 FPS refresh policy, overlays/messages, attendance rendering and IPC semantics while reducing sustained terminal+Xorg CPU.",
+  "implementation": {
+    "camera_path": "One QOpenGLWidget owns both camera panes. QPainter.drawImage uses nearest-neighbor scaling with SmoothPixmapTransform disabled and retains the latest NumPy frame owners until paint completes.",
+    "attendance_path": "Unchanged raster QLabel/QPixmap attendance canvas.",
+    "waiting_offline_path": "Existing QLabel messages remain layered over the camera surface and are hidden only when that camera has a live frame.",
+    "selection": "GL is the application default. --renderer raster and SMARTCAMPUS_TERMINAL_RENDERER=raster remain explicit overrides.",
+    "fallback": "After showing the terminal, an invalid OpenGL surface is detected and replaced immediately with the prior raster TerminalView. No separate compositor/window manager is introduced."
+  },
+  "semantic_gate": {
+    "device": "Jetson Orin Nano Super, production Xorg/xcb fullscreen geometry 1080x1920",
+    "camera_region_shape_rgba": [
+      1216,
+      1080,
+      4
+    ],
+    "deterministic_frames": "Two nontrivial 640x360 BGR frames rendered simultaneously through production TerminalView and production OpenGLTerminalView.",
+    "capture_method": "Raster camera region compared with QOpenGLWidget.grabFramebuffer(); top-level QWidget.grab is explicitly not used for the GL child because it does not reliably capture an OpenGL child framebuffer.",
+    "different_pixels": 0,
+    "max_abs_channel_difference": 0,
+    "attendance_implementation_changed": false,
+    "preview_size_quality_or_cadence_changed": false,
+    "camera_or_model_work_changed": false
+  },
+  "saved_seven_phase_ab": {
+    "control": "terminal-gl-short-control-20261014",
+    "candidate": "terminal-gl-short-candidate-20261014",
+    "scenario_sha256_both": "7c4f583f782d0161c5bf2740b477c4e7e419fde2a8a96dccecfeb9a8e20ddc3b",
+    "workload_complete_both": true,
+    "services_restored_both": true,
+    "recording_drops_both": 0,
+    "recording_failures_both": [],
+    "complete_sessions": {
+      "control": 3,
+      "candidate": 3
+    },
+    "combined_terminal_plus_xorg_cpu_percent_one_core": {
+      "normal": {
+        "raster": 30.2478,
+        "gl": 16.17
+      },
+      "busy": {
+        "raster": 29.7256,
+        "gl": 16.8944
+      },
+      "overload": {
+        "raster": 24.6044,
+        "gl": 15.0289
+      },
+      "recovery": {
+        "raster": 29.5633,
+        "gl": 16.9944
+      }
+    },
+    "processed_fps_per_camera_mean": {
+      "normal": {
+        "raster": 30.055,
+        "gl": 30.055
+      },
+      "busy": {
+        "raster": 29.845,
+        "gl": 29.7828
+      },
+      "overload": {
+        "raster": 25.1684,
+        "gl": 25.5714
+      },
+      "recovery": {
+        "raster": 29.205,
+        "gl": 28.7426
+      }
+    },
+    "recording_fps": {
+      "normal": {
+        "raster": 2.0,
+        "gl": 2.0
+      },
+      "busy": {
+        "raster": 14.4,
+        "gl": 14.1
+      },
+      "overload": {
+        "raster": 14.9,
+        "gl": 14.9
+      },
+      "recovery": {
+        "raster": 15.0,
+        "gl": 15.0
+      }
+    },
+    "interpretation": "Throughput and recording movements are mixed short-run noise and are not claimed as causal. The sustained presentation CPU reduction is large and consistent across every phase while all visible losses remain reported."
+  },
+  "interleaved_live_repeat": {
+    "order": [
+      "raster1",
+      "gl1",
+      "gl2",
+      "raster2"
+    ],
+    "seconds_each": 8,
+    "terminal_service_cpu_percent_one_core": {
+      "raster1": 18.14,
+      "gl1": 11.57,
+      "gl2": 11.42,
+      "raster2": 18.51
+    },
+    "xorg_cpu_percent_one_core": {
+      "raster1": 13.37,
+      "gl1": 6.37,
+      "gl2": 5.87,
+      "raster2": 14.24
+    },
+    "combined_mean": {
+      "raster": 32.13,
+      "gl": 17.615
+    },
+    "saved_cpu_points": 14.515,
+    "relative_combined_reduction_percent": 45.17,
+    "engine_cgroup_cpu_percent_one_core": {
+      "raster1": 89.67,
+      "gl1": 88.51,
+      "gl2": 88.88,
+      "raster2": 89.22
+    },
+    "note": "Renderer switch restarted only smartcampus-terminal.service and restored the original selection in an EXIT trap. Engine demand remained comparable."
+  },
+  "production_default_verification": {
+    "renderer_override_present": false,
+    "journal_active_renderer": "gl",
+    "terminal_service_active": true,
+    "framebuffer_exact_after_default_selection": true,
+    "terminal_cpu_percent_one_core": 11.74,
+    "xorg_cpu_percent_one_core": 5.74,
+    "combined_terminal_plus_xorg_cpu_percent_one_core": 17.48,
+    "terminal_cgroup_memory_mib": 106.3,
+    "terminal_memory_high_mib": 256,
+    "gl_fallback_log_seen": false
+  },
+  "verification": {
+    "terminal_layout_and_renderer_tests": "5 passed",
+    "py_compile": "PASS",
+    "git_diff_check": "PASS",
+    "quality_changed": false,
+    "frames_skipped": false,
+    "thresholds_or_models_changed": false
+  },
+  "decision": "ACCEPT. Make the exact OpenGL camera renderer the physical-terminal default and retain the existing raster renderer as an explicit override and automatic startup fallback. The device shows a repeatable ~14.5-point (~45%) reduction in combined terminal+Xorg CPU with byte-exact camera pixels and unchanged workload semantics."
+}
