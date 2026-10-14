@@ -55,6 +55,13 @@
     "pad_scheduler_changed": false,
     "whole_appliance_fps_claim": false
   },
-  "interpretation": "PAD is sparse, so the appliance-wide average saving is small and no throughput gain is claimed. Keep the change because it is exact, directly faster on Jetson, and simpler than the previous allocate-then-stack path.",
-  "decision": "ACCEPT. Retain single-allocation MiniFAS batch preparation as a low-complexity exact CPU/allocation cleanup."
+  "interpretation": "This is an exact simplification and speedup of the CPU/ONNX MiniFAS backend only. The selected Jetson production runtime is TensorRT and bypasses this helper, so no active-appliance CPU/FPS saving is claimed. Keep the simpler fallback implementation, but do not count it as a production capacity optimization.",
+  "decision": "ACCEPT only as a lower-complexity CPU/ONNX fallback cleanup. It is NOT a current Jetson production-performance win because TensorRTMiniFasRunner bypasses prepare_minifas_batch.",
+  "production_runtime_scope": {
+    "active_jetson_runtime": "TensorRTMiniFasRunner",
+    "active_runtime_uses_prepare_minifas_batch": false,
+    "cpu_onnx_backend_uses_prepare_minifas_batch": true,
+    "appliance_capacity_effect": "none on the selected TensorRT production path",
+    "note": "The active TensorRT runner already copies uint8 crops into cached pinned host buffers and converts on GPU. The optimized helper is used only by the CPU/ONNX backend."
+  }
 }
