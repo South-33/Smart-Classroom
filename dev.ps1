@@ -408,6 +408,7 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
+    $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
     foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
@@ -415,7 +416,15 @@ function Remove-DisposableCaches {
     Get-ChildItem -LiteralPath $repoRoot -Directory -Force -Filter "pytest-cache-files-*" -ErrorAction SilentlyContinue |
         ForEach-Object { $targets.Add($_.FullName) }
     Get-ChildItem -LiteralPath $repoRoot -Directory -Recurse -Force -Filter "__pycache__" -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notlike "*\.venv\*" -and $_.FullName -notlike "*\node_modules\*" } |
+        Where-Object {
+            $candidate = [System.IO.Path]::GetFullPath($_.FullName)
+            $candidate -notlike "*\.venv\*" -and
+                $candidate -notlike "*\node_modules\*" -and
+                -not $candidate.StartsWith(
+                    $worktreesRoot + [System.IO.Path]::DirectorySeparatorChar,
+                    [System.StringComparison]::OrdinalIgnoreCase
+                )
+        } |
         ForEach-Object { $targets.Add($_.FullName) }
 
     if (-not $targets.Count) {
@@ -427,6 +436,10 @@ function Remove-DisposableCaches {
         if (-not $resolved.StartsWith([System.IO.Path]::GetFullPath($repoRoot), [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "Refusing to remove a path outside the repository: $resolved"
         }
+        # A parent target (for example tmp/) may already have removed a nested
+        # cache that was discovered during the initial scan. Treat that as a
+        # successful cleanup rather than failing the whole command.
+        if (-not (Test-Path -LiteralPath $resolved)) { continue }
         Write-Host "Removing $resolved"
         try {
             Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction Stop
