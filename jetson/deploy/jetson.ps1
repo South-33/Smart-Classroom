@@ -1369,9 +1369,79 @@ echo "engine_pid=$engine_pid_after engine_restarts=$engine_restarts_after record
             & (Join-Path $repoRoot "jetson/benchmark/collect.ps1") -Run $ForwardArgs[1]
             break
         }
-        $arguments = if ($ForwardArgs.Count) { $ForwardArgs } else { @("--help") }
-        $quoted = @($arguments | ForEach-Object { Quote-BashArgument $_ })
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python -m jetson.benchmark $($quoted -join ' ')" }
+        $arguments = if ($ForwardArgs.Count) { @($ForwardArgs) } else { @("--help") }
+        $remoteScenario = $null
+        try {
+            if ($arguments.Count -gt 1 -and $arguments[0] -eq "run") {
+                for ($index = 1; $index -lt $arguments.Count; $index++) {
+                    $scenarioValue = $null
+                    $scenarioValueIndex = $null
+                    $scenarioInline = $false
+                    if ($arguments[$index] -eq "--scenario") {
+                        if ($index + 1 -ge $arguments.Count) {
+                            throw "--scenario requires a path."
+                        }
+                        $scenarioValueIndex = $index + 1
+                        $scenarioValue = $arguments[$scenarioValueIndex]
+                    }
+                    elseif ($arguments[$index].StartsWith("--scenario=")) {
+                        $scenarioInline = $true
+                        $scenarioValueIndex = $index
+                        $scenarioValue = $arguments[$index].Substring("--scenario=".Length)
+                        if (-not $scenarioValue) { throw "--scenario requires a path." }
+                    }
+                    else {
+                        continue
+                    }
+
+                    $localScenario = $null
+                    $scenarioCandidates = @($scenarioValue)
+                    if (-not [IO.Path]::IsPathRooted($scenarioValue)) {
+                        $scenarioCandidates += (Join-Path $repoRoot $scenarioValue)
+                    }
+                    foreach ($candidate in $scenarioCandidates) {
+                        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                            $localScenario = (Resolve-Path -LiteralPath $candidate).Path
+                            break
+                        }
+                    }
+                    if ($null -eq $localScenario) {
+                        continue
+                    }
+                    if ($null -ne $remoteScenario) {
+                        throw "Benchmark run accepts one locally staged --scenario path."
+                    }
+
+                    . $PSScriptRoot\jetson_env.ps1
+                    Assert-JetsonClientTools -NeedsScp
+                    $remoteScenario = "/tmp/smartcampus-benchmark-scenario-$PID-$([guid]::NewGuid().ToString('N')).json"
+                    $remoteSpec = $JetsonDefaults.User + "@" + $JetsonDefaults.HostName + ":" + $remoteScenario
+                    Invoke-JetsonNative "scp" @(
+                        "-q",
+                        "-i", $JetsonDefaults.KeyPath,
+                        "-o", "ConnectTimeout=7",
+                        "-o", "StrictHostKeyChecking=accept-new",
+                        $localScenario,
+                        $remoteSpec
+                    ) "Could not stage the benchmark scenario"
+                    if ($scenarioInline) {
+                        $arguments[$scenarioValueIndex] = "--scenario=$remoteScenario"
+                    }
+                    else {
+                        $arguments[$scenarioValueIndex] = $remoteScenario
+                    }
+                }
+            }
+            $quoted = @($arguments | ForEach-Object { Quote-BashArgument $_ })
+            Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python -m jetson.benchmark $($quoted -join ' ')" }
+        }
+        finally {
+            if ($null -ne $remoteScenario) {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    Command = "rm -f $(Quote-BashArgument $remoteScenario)"
+                }
+            }
+        }
     }
     "verify-restarts" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/deploy/verify_restart_isolation.sh" }

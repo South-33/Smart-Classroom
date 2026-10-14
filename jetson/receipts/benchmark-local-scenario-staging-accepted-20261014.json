@@ -1,0 +1,22 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Make explicit local benchmark scenarios first-class in the Jetson front door without broadening normal source or experiment sync.",
+  "problem": {
+    "before": "dev.ps1 jetson benchmark run forwarded --scenario literally to the remote checkout. An untracked owner scenario that existed on the laptop therefore failed late on the Jetson with FileNotFoundError after waiting for the exclusive lease.",
+    "cost": "The failure consumed an exclusive-operation attempt and made the documented owner-experiment workflow unnecessarily depend on manually syncing a scenario first."
+  },
+  "implementation": {
+    "owner": "jetson/deploy/jetson.ps1",
+    "behavior": "For benchmark run only, an explicit --scenario value that resolves to a local file is copied to one unique /tmp path, the remote invocation receives that path, and the temporary file is removed in finally.",
+    "scope": "Only the selected scenario file is staged. Default scenarios, benchmark source, model files, output and unrelated experiment directories are unchanged. A scenario value that is not a local file retains the existing remote-path behavior."
+  },
+  "validation": {
+    "powershell_help": "PASS: jetson/deploy/jetson.ps1 help exited 0 after the edit.",
+    "untracked_local_scenario": "PASS: dev.ps1 jetson benchmark run --help --scenario jetson/benchmark/experiment/irq-affinity/scenario.json exited 0 through the Jetson front door; before the fix this same local-only path failed remotely as missing.",
+    "temporary_cleanup": "PASS: a following /tmp scan found no smartcampus-benchmark-scenario-* files.",
+    "workload_started": false,
+    "production_runtime_changed": false
+  },
+  "complexity": "One-file SCP reuses the existing Jetson transport and unique /tmp cleanup pattern already used for Passage review. It does not create a second sync mechanism or copy broad owner directories.",
+  "decision": "ACCEPT. Keep explicit local scenario staging in the benchmark front door so owner experiments fail early locally or run with the intended scenario bytes instead of depending on remote checkout state."
+}
