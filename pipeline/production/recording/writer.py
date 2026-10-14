@@ -1120,6 +1120,7 @@ class DualPreviewRecorder:
                 "recorder_elapsed_seconds": recorder_elapsed_seconds,
                 "paired_samples": self.written_pairs,
                 "dropped_pairs": self.dropped_pairs,
+                "writer_queue_pressure": self.queue_pressure,
                 "payload_bytes": payload_bytes,
                 "error": self.error,
                 "timing": timing_summary,

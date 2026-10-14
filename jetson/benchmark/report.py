@@ -511,8 +511,30 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     }
     dropped_pairs = 0
     recording_failures = []
+    recording_queue_sessions = []
+    recording_queue_unknown_sessions = 0
     for path in (root/"recordings").glob("*/manifest.json"):
         manifest = json.loads(path.read_text())
+        queue_pressure = manifest.get("writer_queue_pressure")
+        if isinstance(queue_pressure, dict):
+            try:
+                capacity = int(queue_pressure["capacity"])
+                high_watermark = int(queue_pressure["high_watermark"])
+                full_events = int(queue_pressure["full_events"])
+            except (KeyError, TypeError, ValueError):
+                recording_queue_unknown_sessions += 1
+            else:
+                recording_queue_sessions.append({
+                    "session": path.parent.name,
+                    "capacity": capacity,
+                    "high_watermark": high_watermark,
+                    "full_events": full_events,
+                })
+        else:
+            # Older manifests did not retain queue pressure. Unknown must stay
+            # distinct from a measured zero so historical runs cannot look
+            # farther from saturation than their evidence supports.
+            recording_queue_unknown_sessions += 1
         state = manifest.get("state")
         if manifest.get("error") or state not in (None, "complete"):
             error = manifest.get("error") or f"Session is {state}"
@@ -1143,6 +1165,20 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "status_sampler_wall_ms":stats((row.get("status_sampler_cost_previous") or {}).get("wall_ms") for row in status_samples),
         "status_sample_count":len(status_samples),
         "recording_written_pairs":len(written_at),"recording_dropped_pairs":dropped_pairs,
+        "recording_queue_pressure":{
+            "sessions": recording_queue_sessions,
+            "unknown_sessions": recording_queue_unknown_sessions,
+            "max_fill_ratio": (
+                max(
+                    row["high_watermark"] / row["capacity"]
+                    for row in recording_queue_sessions
+                    if row["capacity"] > 0
+                )
+                if any(row["capacity"] > 0 for row in recording_queue_sessions)
+                else None
+            ),
+            "full_events": sum(row["full_events"] for row in recording_queue_sessions),
+        },
         "recording_complete_sessions":recording_complete_sessions,
         "recording_unsealed_sessions":recording_unsealed_sessions,
         "recording_failures":recording_failures,

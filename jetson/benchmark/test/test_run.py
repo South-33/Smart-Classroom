@@ -1870,7 +1870,10 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     (root/"scenario.json").write_text(json.dumps(scenario))
     session = root/"recordings"/"session"
     session.mkdir(parents=True)
-    (session/"manifest.json").write_text(json.dumps({"dropped_pairs":1,"timing":{
+    (session/"manifest.json").write_text(json.dumps({
+        "dropped_pairs":1,
+        "writer_queue_pressure":{"capacity":8,"high_watermark":8,"full_events":1},
+        "timing":{
         "index_file":"timing.jsonl","anchor":{"monotonic_ns":"1000000000"}}}))
     (session/"timing.jsonl").write_text("\n".join(json.dumps({"engine_run_id":owner,
         "recorded_monotonic_offset_ms":offset,
@@ -1913,6 +1916,17 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert summary["recording_unsealed_sessions"] == 0
     assert summary["phases"]["normal"]["recording_pair_gap_ms"]["max"] == 1000
     assert summary["recording_dropped_pairs"] == 1
+    assert summary["recording_queue_pressure"] == {
+        "sessions": [{
+            "session": "session",
+            "capacity": 8,
+            "high_watermark": 8,
+            "full_events": 1,
+        }],
+        "unknown_sessions": 0,
+        "max_fill_ratio": 1.0,
+        "full_events": 1,
+    }
     assert "Recording: 1 dropped pair(s)" in summary["missing_work"]
     assert not summary["coverage_complete"]
     manifest = json.loads((session/"manifest.json").read_text())
@@ -1925,6 +1939,18 @@ def test_recording_rate_uses_written_pairs_and_keeps_missing_video_unknown(tmp_p
     assert summary["phases"]["normal"]["frame_links"]["completed_recorded_frame_keys"] is None
     assert summary["recording_failures"] == [{"session":"session","error":"encoder stopped before final flush"}]
     assert "Recording: session: encoder stopped before final flush" in summary["missing_work"]
+    manifest = json.loads((session/"manifest.json").read_text())
+    manifest.pop("writer_queue_pressure")
+    manifest["state"] = "complete"
+    manifest["error"] = None
+    (session/"manifest.json").write_text(json.dumps(manifest))
+    summary,_,_ = summarize(root)
+    assert summary["recording_queue_pressure"] == {
+        "sessions": [],
+        "unknown_sessions": 1,
+        "max_fill_ratio": None,
+        "full_events": 0,
+    }
     (session/"camera_b.mp4").unlink()
     summary,_,_ = summarize(root)
     assert summary["recording_written_pairs"] == 0

@@ -921,6 +921,10 @@ from session age and saved status age; `transition_basis` identifies that estima
 The transition must stay within its bounded grace. Service CPU samples use the
 installed service-user manager during privileged diagnostics and discard counter
 decreases after a cgroup reset instead of reporting negative CPU.
+Completed recorder manifests retain the bounded writer queue's capacity,
+high-water mark and full-event count. Benchmark summaries keep older manifests
+without those counters explicitly unknown, so zero recorded drops is never
+silently treated as proof of unused queue headroom.
 Those qualification fields are benchmark results, not shell status: a completed
 short diagnostic exits successfully even when coverage is false; operational,
 recovery and report failures still fail the command. Neither proves correct

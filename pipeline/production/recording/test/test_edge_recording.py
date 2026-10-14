@@ -157,6 +157,12 @@ def test_bounded_encoder_stall_queue_capacity_preserves_paired_order(
         "full_events": expected_drops,
     }
     assert recorder.written_pairs == 8 - expected_drops
+    manifest = json.loads((session / "manifest.json").read_text())
+    assert manifest["writer_queue_pressure"] == {
+        "capacity": capacity,
+        "high_watermark": min(capacity, 7),
+        "full_events": expected_drops,
+    }
     indices = [json.loads(line)["sample_index"] for line in
                (session / "samples.jsonl").read_text().splitlines()]
     assert indices == list(range(8 - expected_drops))
