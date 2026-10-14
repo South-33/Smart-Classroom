@@ -18,6 +18,16 @@ def test_production_service_uses_qualified_clock_profile() -> None:
     assert "Environment=SMARTCAMPUS_JETSON_CPU_MAX_KHZ=1728000" in install_script
 
 
+def test_recorder_service_requires_qualified_ffmpeg_runtime() -> None:
+    install_script = (
+        Path(__file__).resolve().parents[2] / "jetson" / "deploy" / "install_services.sh"
+    ).read_text(encoding="utf-8")
+
+    assert 'imageio_ffmpeg.__version__ != "0.6.0"' in install_script
+    assert 'version != "7.0.2-static"' in install_script
+    assert "imageio_ffmpeg.get_ffmpeg_exe()" in install_script
+
+
 def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("unused", encoding="utf-8")

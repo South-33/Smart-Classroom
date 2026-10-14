@@ -6,9 +6,11 @@ import json
 import math
 import os
 from pathlib import Path
+import platform
 import queue
 import threading
 import subprocess
+import sys
 import time
 from typing import Any, Iterator, Mapping
 from uuid import uuid4
@@ -40,6 +42,21 @@ REVIEW_LEASE_MARKER = ".review_lease.json"
 RecordableFrame = PreviewFrame | RecordingFrame
 
 
+def _ffmpeg_executable() -> str:
+    """Use the qualified recorder-local FFmpeg on Jetson, system FFmpeg elsewhere."""
+
+    if sys.platform.startswith("linux") and platform.machine().lower() in {"aarch64", "arm64"}:
+        try:
+            import imageio_ffmpeg
+        except ImportError:
+            # Keep recovery/debug environments usable even when optional device
+            # dependencies have not been provisioned yet. The production Jetson
+            # dependency set pins imageio-ffmpeg explicitly.
+            return "ffmpeg"
+        return str(imageio_ffmpeg.get_ffmpeg_exe())
+    return "ffmpeg"
+
+
 class _PeakQueue(queue.Queue):
     """Capture peak queued work under Queue's enqueue mutex."""
 
@@ -61,7 +78,7 @@ class FragmentedVideoWriter:
         width, height = size
         self.path = path
         self._process = subprocess.Popen([
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            _ffmpeg_executable(), "-hide_banner", "-loglevel", "error", "-y",
             "-filter_threads", "1", "-f", "rawvideo", "-pixel_format", "bgr24",
             "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "pipe:0",
             "-an", "-c:v", "mpeg4", "-threads", "1", "-q:v", "3",

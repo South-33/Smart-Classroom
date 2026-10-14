@@ -611,6 +611,10 @@ trap restore_engine EXIT
 echo '[3/$phaseCount] Refreshing project metadata'
 .venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
 .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
+if ! .venv/bin/python -c 'import imageio_ffmpeg; raise SystemExit(0 if imageio_ffmpeg.__version__ == "0.6.0" and imageio_ffmpeg.get_ffmpeg_version() == "7.0.2-static" else 1)' >/dev/null 2>&1; then
+  echo 'Installing pinned recorder FFmpeg runtime (imageio-ffmpeg 0.6.0)'
+  .venv/bin/python -m pip install --disable-pip-version-check --quiet --no-deps --only-binary=:all: 'imageio-ffmpeg==0.6.0'
+fi
 echo '[4/$phaseCount] Refreshing systemd service launchers'
 bash jetson/deploy/install_services.sh --engine-only --defer-restarts
 echo '[5/$phaseCount] Preparing device-local runtime artifacts from pipeline/production/config.json'

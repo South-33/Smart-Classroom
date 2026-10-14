@@ -378,6 +378,29 @@ def test_paired_recorder_sends_eof_to_both_encoders_before_waiting(tmp_path, mon
     assert shutdown_order == ["close:A", "close:B", "release:A", "release:B"]
 
 
+def test_ffmpeg_executable_uses_pinned_jetson_runtime(monkeypatch) -> None:
+    class FakeImageioFfmpeg:
+        @staticmethod
+        def get_ffmpeg_exe() -> str:
+            return "/opt/smartcampus/ffmpeg7"
+
+    monkeypatch.setattr(recording_writer.sys, "platform", "linux")
+    monkeypatch.setattr(recording_writer.platform, "machine", lambda: "aarch64")
+    monkeypatch.setitem(
+        recording_writer.sys.modules,
+        "imageio_ffmpeg",
+        FakeImageioFfmpeg(),
+    )
+
+    assert recording_writer._ffmpeg_executable() == "/opt/smartcampus/ffmpeg7"
+
+
+def test_ffmpeg_executable_keeps_system_binary_off_jetson(monkeypatch) -> None:
+    monkeypatch.setattr(recording_writer.sys, "platform", "win32")
+
+    assert recording_writer._ffmpeg_executable() == "ffmpeg"
+
+
 def test_encoder_stop_timeout_starts_when_eof_is_sent(monkeypatch) -> None:
     class Stdin:
         closed = False

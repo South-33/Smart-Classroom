@@ -16,6 +16,7 @@
   },
   "packages": {
     "convex": "0.8.1",
+    "imageio_ffmpeg": "0.6.0",
     "lap": "0.5.13",
     "numpy": "1.26.4",
     "onnxruntime": "1.24.0",

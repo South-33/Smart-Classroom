@@ -1,0 +1,167 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Use the newer qualified static FFmpeg CLI for the existing recorder MPEG-4 Q3 command, reducing software-encode CPU and pipe backpressure without changing codec, quality, cadence, resolution, frame selection, metadata, or loss accounting.",
+  "candidate": {
+    "python_package": "imageio-ffmpeg==0.6.0",
+    "bundled_ffmpeg_version": "7.0.2-static",
+    "jetson_binary": ".venv/lib/python3.10/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-aarch64-v7.0.2",
+    "production_command_change": "Executable only. Existing mpeg4, threads=1, q:v=3, yuv420p, GOP, fragmented-MP4 and flush arguments are unchanged.",
+    "scope": "Linux aarch64 recorder only; non-Jetson development keeps the system ffmpeg path."
+  },
+  "retained_real_frame_parity": {
+    "source_recording": "integrated-clean-95120db3-retry2-20261014/recordings/20261014_081232_7fa5c329",
+    "pairs": 120,
+    "fps": 15.0,
+    "shape": [
+      540,
+      960,
+      3
+    ],
+    "system_pair_cpu_ms": 51.07971666666666,
+    "candidate_pair_cpu_ms": 37.92934999999999,
+    "cpu_saved_percent": 25.74479171934849,
+    "system_pair_wall_ms": 27.431247016769095,
+    "candidate_pair_wall_ms": 18.229357191618572,
+    "wall_saved_percent": 33.545284396022105,
+    "camera_A": {
+      "system_bytes": 18679303,
+      "candidate_bytes": 18679300,
+      "system_psnr_mean_db": 35.79584923356477,
+      "candidate_psnr_mean_db": 35.79584923356477,
+      "exact_decoded_frames": 120,
+      "compared_frames": 120,
+      "max_abs_pixel_delta": 0
+    },
+    "camera_B": {
+      "system_bytes": 34550063,
+      "candidate_bytes": 34550060,
+      "system_psnr_mean_db": 35.855210044420716,
+      "candidate_psnr_mean_db": 35.855210044420716,
+      "exact_decoded_frames": 120,
+      "compared_frames": 120,
+      "max_abs_pixel_delta": 0
+    },
+    "interpretation": "Both cameras decode byte-for-byte identically for every compared frame and file sizes differ by only three container bytes, while encode CPU falls materially."
+  },
+  "full_appliance_ab": {
+    "baseline": "jetson/benchmark/output/integrated-clean-95120db3-retry2-20261014",
+    "candidate": "jetson/benchmark/output/integrated-clean-95120db3-ffmpeg7-retry2-20261014",
+    "invalid_first_candidate_attempt": "integrated-clean-95120db3-ffmpeg7-20261014 did not produce a complete summary and is excluded from performance evidence.",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "workload_complete_both": true,
+    "services_restored_both": true,
+    "recording_drops_both": 0,
+    "complete_sessions_both": 8,
+    "unsealed_sessions_both": 0,
+    "written_pairs": {
+      "baseline": 1383,
+      "candidate": 1387
+    },
+    "busy": {
+      "processed_fps_per_camera_baseline": 29.444444444444443,
+      "processed_fps_per_camera_candidate_mean": 29.62037037037037,
+      "processed_fps_change_percent": 0.5974842767295647,
+      "recording_fps": {
+        "baseline": 14.733333333333333,
+        "candidate": 14.866666666666667
+      },
+      "recorder_cpu_percent_one_core": {
+        "baseline": 85.4551851851852,
+        "candidate": 71.31925925925925,
+        "saved_points": 14.135925925925946,
+        "saved_percent": 16.54191714088825
+      },
+      "capture_missing": {
+        "baseline": {
+          "A": 11,
+          "B": 14
+        },
+        "candidate": {
+          "A": 8,
+          "B": 10
+        }
+      },
+      "scheduler_replaced": {
+        "baseline": {
+          "A": 12,
+          "B": 10
+        },
+        "candidate": {
+          "A": 9,
+          "B": 10
+        }
+      },
+      "model_batch_wall_ms": {
+        "baseline": 24.347131153318074,
+        "candidate": 23.968943295454544
+      }
+    },
+    "overload": {
+      "processed_fps_per_camera_baseline": 23.79863481228669,
+      "processed_fps_per_camera_candidate": 23.87627118644068,
+      "processed_fps_change_percent": 0.3262219651099807,
+      "recording_fps": {
+        "baseline": 14.766666666666667,
+        "candidate": 14.766666666666667
+      },
+      "recorder_cpu_percent_one_core": {
+        "baseline": 99.57692307692308,
+        "candidate": 85.95555555555555,
+        "saved_points": 13.621367521367532,
+        "saved_percent": 13.6792412342818
+      },
+      "capture_missing": {
+        "baseline": {
+          "A": 87,
+          "B": 112
+        },
+        "candidate": {
+          "A": 88,
+          "B": 113
+        }
+      },
+      "scheduler_replaced": {
+        "baseline": {
+          "A": 113,
+          "B": 90
+        },
+        "candidate": {
+          "A": 106,
+          "B": 84
+        }
+      },
+      "model_batch_wall_ms": {
+        "baseline": 32.997875534008685,
+        "candidate": 33.26292929496403
+      }
+    },
+    "interpretation": "The causal whole-appliance result is lower recorder CPU with complete recording work. Processed FPS moves only modestly and is not the acceptance basis. Overload capture misses remain essentially flat and replacements remain visible rather than being corrected out."
+  },
+  "deployment": {
+    "pyproject": "Pins imageio-ffmpeg 0.6.0 only on Linux aarch64.",
+    "runtime_contract": "Pins imageio_ffmpeg 0.6.0.",
+    "service_install": "Validates package 0.6.0, bundled FFmpeg 7.0.2-static and executable presence so production service installation cannot silently accept a different encoder.",
+    "deploy": "Normal Jetson deploy installs the pinned binary wheel with --no-deps/--only-binary only when the qualified runtime is absent or mismatched.",
+    "global_system_ffmpeg_replaced": false
+  },
+  "live_pilot": {
+    "runtime_contract": "PASS with imageio_ffmpeg 0.6.0",
+    "health": "PASS",
+    "recorder": "active; background/event sessions observed sealing with zero drops after restart",
+    "memory_high_mib": 256,
+    "memory_max_mib": 320,
+    "camera_A_encoder_exe": "/home/jetsonnum/SmartCampus2/.venv/lib/python3.10/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-aarch64-v7.0.2",
+    "camera_B_encoder_exe": "/home/jetsonnum/SmartCampus2/.venv/lib/python3.10/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-aarch64-v7.0.2",
+    "live_command_preserved": "mpeg4, threads 1, q:v 3, yuv420p and existing fragmentation flags observed in both child cmdlines"
+  },
+  "verification": {
+    "focused_recording_runtime_service_tests": "59 passed",
+    "deployment_runtime_tests": "32 passed in the deployment-safety subset before the combined 59-test run",
+    "diff_check": "PASS",
+    "quality_changed": false,
+    "recording_cadence_changed": false,
+    "frames_skipped": false,
+    "thresholds_or_models_changed": false
+  },
+  "decision": "ACCEPT. Use pinned FFmpeg 7.0.2-static for recorder encoding on Jetson. It preserves decoded pixels and storage on retained real A/B frames, completes the full unchanged workload with zero recorder drops, and removes roughly 14 percentage points of one core from recorder load in busy/overload. Treat the small FPS lift as supporting evidence, not the primary claim."
+}

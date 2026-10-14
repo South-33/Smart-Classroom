@@ -23,6 +23,26 @@ if [[ ! -x "$python" ]]; then
   exit 2
 fi
 
+# The recorder's MPEG-4 Q3 path is qualified against the static FFmpeg shipped
+# by imageio-ffmpeg 0.6.0. Fail service installation instead of silently using
+# a different system encoder on the production Jetson.
+"$python" - <<'PY'
+from pathlib import Path
+import imageio_ffmpeg
+
+if imageio_ffmpeg.__version__ != "0.6.0":
+    raise SystemExit(
+        f"SmartCampus recorder requires imageio-ffmpeg 0.6.0, found {imageio_ffmpeg.__version__}"
+    )
+version = imageio_ffmpeg.get_ffmpeg_version()
+if version != "7.0.2-static":
+    raise SystemExit(f"SmartCampus recorder requires FFmpeg 7.0.2-static, found {version}")
+executable = Path(imageio_ffmpeg.get_ffmpeg_exe())
+if not executable.is_file():
+    raise SystemExit(f"Qualified recorder FFmpeg is missing: {executable}")
+print(f"Recorder FFmpeg: {version} ({executable})")
+PY
+
 mkdir -p "$bin_dir" "$unit_dir" "$settings_dir"
 
 # The qualified JetPack user manager delegates only the memory and pids cgroup
