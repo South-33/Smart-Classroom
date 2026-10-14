@@ -1178,6 +1178,7 @@ def recorder_io_probe(root: Path):
         finally:
             io_samples.append({
                 "operation": operation,
+                "thread_name": threading.current_thread().name,
                 "wall_started_ns": wall_started_ns,
                 "wall_ns": time.monotonic_ns() - wall_started_ns,
                 "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
@@ -1193,6 +1194,7 @@ def recorder_io_probe(root: Path):
         finally:
             sample = {
                 "operation": "recording_stream_read",
+                "thread_name": threading.current_thread().name,
                 "wall_started_ns": wall_started_ns,
                 "wall_ns": time.monotonic_ns() - wall_started_ns,
                 "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
@@ -1237,6 +1239,7 @@ def recorder_io_probe(root: Path):
         finally:
             io_samples.append({
                 "operation": "encoder_pipe_write",
+                "thread_name": threading.current_thread().name,
                 "wall_started_ns": wall_started_ns,
                 "wall_ns": time.monotonic_ns() - wall_started_ns,
                 "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
@@ -1256,6 +1259,7 @@ def recorder_io_probe(root: Path):
                 target = None
             io_samples.append({
                 "operation": "fsync",
+                "thread_name": threading.current_thread().name,
                 "wall_started_ns": wall_started_ns,
                 "wall_ns": time.monotonic_ns() - wall_started_ns,
                 "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
@@ -1295,6 +1299,10 @@ def recorder_io_probe(root: Path):
             p95_index = min(len(wall_ms) - 1, round((len(wall_ms) - 1) * 0.95))
             summary[operation] = {
                 "count": len(rows),
+                "thread_counts": {
+                    name: sum(1 for sample in rows if sample.get("thread_name") == name)
+                    for name in sorted({str(sample.get("thread_name")) for sample in rows})
+                },
                 "wall_total_ms": sum(wall_ms),
                 "wall_p50_ms": wall_ms[(len(wall_ms) - 1) // 2],
                 "wall_p95_ms": wall_ms[p95_index],
@@ -1303,7 +1311,7 @@ def recorder_io_probe(root: Path):
                 "off_cpu_total_ms": max(0.0, sum(wall_ms) - sum(cpu_ms)),
             }
         (root/"recorder-io.json").write_text(json.dumps({
-            "schema_version": 2,
+            "schema_version": 3,
             "observer": "benchmark recorder Python method timing",
             "warning": "Observer timing changes recorder execution cost; do not use this run as a capacity comparison.",
             "summary": summary,

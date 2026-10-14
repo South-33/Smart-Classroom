@@ -250,7 +250,7 @@ def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch,
     assert recording_writer.RecordingReviewSummary.observe is expected_observe
     assert benchmark.os.fsync is expected_fsync
     payload = json.loads((tmp_path / "recorder-io.json").read_text())
-    assert payload["schema_version"] == 2
+    assert payload["schema_version"] == 3
     assert "do not use this run as a capacity comparison" in payload["warning"]
     assert payload["summary"]["recording_stream_read"]["count"] == 1
     assert payload["summary"]["track_metadata"]["count"] == 1
@@ -258,6 +258,9 @@ def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch,
     assert payload["summary"]["review_summary_observe"]["count"] == 1
     assert payload["summary"]["encoder_pipe_write"]["count"] == 1
     assert payload["summary"]["fsync"]["count"] == 1
+    assert payload["summary"]["fsync"]["thread_counts"] == {
+        threading.current_thread().name: 1
+    }
     assert [sample["operation"] for sample in payload["samples"]] == [
         "encoder_pipe_write",
         "recording_stream_read",
@@ -270,6 +273,7 @@ def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch,
     assert payload["samples"][0]["path"] == str(video_writer.path)
     assert payload["samples"][1]["bytes"] == frame.nbytes
     assert payload["samples"][-1]["path"] is None
+    assert all(sample["thread_name"] for sample in payload["samples"])
     assert all(sample["wall_ns"] >= 0 for sample in payload["samples"])
     assert all(sample["thread_cpu_ns"] >= 0 for sample in payload["samples"])
 
