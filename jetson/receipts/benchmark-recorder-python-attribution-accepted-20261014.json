@@ -1,0 +1,34 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Expand diagnostic recorder attribution so future optimization work can distinguish Python IPC/bookkeeping from encoder-pipe and fsync stalls instead of inferring from aggregate recorder CPU.",
+  "instrumented_operations": [
+    "recording_stream_read",
+    "track_metadata",
+    "recorder_submit",
+    "review_summary_observe",
+    "encoder_pipe_write",
+    "fsync"
+  ],
+  "metrics": [
+    "wall start/duration",
+    "thread CPU duration",
+    "off-CPU aggregate",
+    "bytes for frame reads/writes",
+    "path where relevant"
+  ],
+  "safety": {
+    "production_source_changed": false,
+    "production_ownership_changed": false,
+    "normal_capacity_benchmark_semantics_changed": false,
+    "diagnostic_warning": "recorder-io.json explicitly states that observer timing changes recorder execution cost and must not be used as a capacity comparison.",
+    "monkeypatch_restore": "Tests verify all wrapped methods and os.fsync restore after the context exits."
+  },
+  "verification": {
+    "full_benchmark_test_suite": "95 passed",
+    "focused_collect_and_run_tests": "73 passed",
+    "schema_version": 2,
+    "diff_check": "PASS"
+  },
+  "usefulness": "Earlier recorder work showed encoder pipe backpressure is dominant while track projection and review-summary bookkeeping are tiny. The expanded probe makes that decomposition available directly in future diagnostic runs, reducing guesswork and duplicate experiments.",
+  "decision": "ACCEPT as diagnostic harness improvement. Keep capacity runs separate from recorder-IO observer runs and use the schema-v2 operation split only for attribution."
+}

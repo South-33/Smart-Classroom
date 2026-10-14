@@ -182,6 +182,8 @@ def test_enrollment_request_schedule_is_fixed_and_short_runs_keep_nominal_cadenc
 
 
 def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch, tmp_path):
+    from pipeline.production.recording import ipc as recording_ipc
+    from pipeline.production.recording import recorder as recording_recorder
     from pipeline.production.recording import writer as recording_writer
 
     calls = []
@@ -192,35 +194,82 @@ def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch,
     def fake_fsync(fd):
         calls.append(("fsync", fd))
 
+    def fake_read(_reader, *args, **kwargs):
+        calls.append(("read", args, kwargs))
+        return SimpleNamespace(frame=np.zeros((2, 3, 3), dtype=np.uint8))
+
+    def fake_track_metadata(_recorder, status):
+        calls.append(("tracks", status))
+        return {"A": {"tracks": []}}
+
+    def fake_submit(_recorder, camera_a, camera_b, *, tracks=None):
+        calls.append(("submit", camera_a, camera_b, tracks))
+        return True
+
+    def fake_observe(_summary, sample_index, tracks, **kwargs):
+        calls.append(("observe", sample_index, tracks, kwargs))
+
     monkeypatch.setattr(recording_writer.FragmentedVideoWriter, "write", fake_write)
+    monkeypatch.setattr(recording_ipc.RecordingStreamReader, "read", fake_read)
+    monkeypatch.setattr(recording_recorder.AutomaticRecorder, "_track_metadata", fake_track_metadata)
+    monkeypatch.setattr(recording_writer.DualPreviewRecorder, "submit", fake_submit)
+    monkeypatch.setattr(recording_writer.RecordingReviewSummary, "observe", fake_observe)
     monkeypatch.setattr(benchmark.os, "fsync", fake_fsync)
     expected_write = recording_writer.FragmentedVideoWriter.write
+    expected_read = recording_ipc.RecordingStreamReader.read
+    expected_track_metadata = recording_recorder.AutomaticRecorder._track_metadata
+    expected_submit = recording_writer.DualPreviewRecorder.submit
+    expected_observe = recording_writer.RecordingReviewSummary.observe
     expected_fsync = benchmark.os.fsync
     video_writer = SimpleNamespace(path=tmp_path / "camera_a.mp4")
     frame = np.zeros((2, 3, 3), dtype=np.uint8)
+    camera = SimpleNamespace(frame=frame)
 
     with benchmark.recorder_io_probe(tmp_path):
         recording_writer.FragmentedVideoWriter.write(video_writer, frame)
+        recording_ipc.RecordingStreamReader.read(SimpleNamespace(), after_sequence=1)
+        recording_recorder.AutomaticRecorder._track_metadata(SimpleNamespace(), {"ok": True})
+        recording_writer.DualPreviewRecorder.submit(
+            SimpleNamespace(), camera, camera, tracks={"A": {"tracks": []}}
+        )
+        recording_writer.RecordingReviewSummary.observe(
+            SimpleNamespace(), 3, {"A": {"tracks": []}}, at_seconds=0.2
+        )
         benchmark.os.fsync(123)
 
-    assert calls == [
-        ("write", video_writer.path, frame.nbytes),
-        ("fsync", 123),
-    ]
+    assert calls[0] == ("write", video_writer.path, frame.nbytes)
+    assert calls[1][0] == "read"
+    assert calls[2] == ("tracks", {"ok": True})
+    assert calls[3][0] == "submit"
+    assert calls[4][0] == "observe"
+    assert calls[5] == ("fsync", 123)
     assert recording_writer.FragmentedVideoWriter.write is expected_write
+    assert recording_ipc.RecordingStreamReader.read is expected_read
+    assert recording_recorder.AutomaticRecorder._track_metadata is expected_track_metadata
+    assert recording_writer.DualPreviewRecorder.submit is expected_submit
+    assert recording_writer.RecordingReviewSummary.observe is expected_observe
     assert benchmark.os.fsync is expected_fsync
     payload = json.loads((tmp_path / "recorder-io.json").read_text())
-    assert payload["schema_version"] == 1
+    assert payload["schema_version"] == 2
     assert "do not use this run as a capacity comparison" in payload["warning"]
+    assert payload["summary"]["recording_stream_read"]["count"] == 1
+    assert payload["summary"]["track_metadata"]["count"] == 1
+    assert payload["summary"]["recorder_submit"]["count"] == 1
+    assert payload["summary"]["review_summary_observe"]["count"] == 1
     assert payload["summary"]["encoder_pipe_write"]["count"] == 1
     assert payload["summary"]["fsync"]["count"] == 1
     assert [sample["operation"] for sample in payload["samples"]] == [
         "encoder_pipe_write",
+        "recording_stream_read",
+        "track_metadata",
+        "recorder_submit",
+        "review_summary_observe",
         "fsync",
     ]
     assert payload["samples"][0]["bytes"] == frame.nbytes
     assert payload["samples"][0]["path"] == str(video_writer.path)
-    assert payload["samples"][1]["path"] is None
+    assert payload["samples"][1]["bytes"] == frame.nbytes
+    assert payload["samples"][-1]["path"] is None
     assert all(sample["wall_ns"] >= 0 for sample in payload["samples"])
     assert all(sample["thread_cpu_ns"] >= 0 for sample in payload["samples"])
 

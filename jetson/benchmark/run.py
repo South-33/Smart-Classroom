@@ -1134,12 +1134,77 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
 
 @contextmanager
 def recorder_io_probe(root: Path):
-    """Measure recorder application I/O without changing production ownership."""
+    """Attribute recorder Python work without changing production ownership."""
+    from pipeline.production.recording import ipc as recording_ipc
+    from pipeline.production.recording import recorder as recording_recorder
     from pipeline.production.recording import writer as recording_writer
 
     io_samples: list[dict[str, Any]] = []
     original_write = recording_writer.FragmentedVideoWriter.write
     original_fsync = os.fsync
+    original_read = recording_ipc.RecordingStreamReader.read
+    original_track_metadata = recording_recorder.AutomaticRecorder._track_metadata
+    original_submit = recording_writer.DualPreviewRecorder.submit
+    original_review_observe = recording_writer.RecordingReviewSummary.observe
+
+    def timed_call(operation: str, function, *args, **kwargs):
+        wall_started_ns = time.monotonic_ns()
+        cpu_started_ns = time.thread_time_ns()
+        try:
+            return function(*args, **kwargs)
+        finally:
+            io_samples.append({
+                "operation": operation,
+                "wall_started_ns": wall_started_ns,
+                "wall_ns": time.monotonic_ns() - wall_started_ns,
+                "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
+            })
+
+    def measured_read(reader, *args, **kwargs):
+        wall_started_ns = time.monotonic_ns()
+        cpu_started_ns = time.thread_time_ns()
+        item = None
+        try:
+            item = original_read(reader, *args, **kwargs)
+            return item
+        finally:
+            sample = {
+                "operation": "recording_stream_read",
+                "wall_started_ns": wall_started_ns,
+                "wall_ns": time.monotonic_ns() - wall_started_ns,
+                "thread_cpu_ns": time.thread_time_ns() - cpu_started_ns,
+            }
+            frame = getattr(item, "frame", None)
+            if frame is not None:
+                sample["bytes"] = int(getattr(frame, "nbytes", 0))
+            io_samples.append(sample)
+
+    def measured_track_metadata(recorder, *args, **kwargs):
+        return timed_call(
+            "track_metadata",
+            original_track_metadata,
+            recorder,
+            *args,
+            **kwargs,
+        )
+
+    def measured_submit(recorder, *args, **kwargs):
+        return timed_call(
+            "recorder_submit",
+            original_submit,
+            recorder,
+            *args,
+            **kwargs,
+        )
+
+    def measured_review_observe(summary, *args, **kwargs):
+        return timed_call(
+            "review_summary_observe",
+            original_review_observe,
+            summary,
+            *args,
+            **kwargs,
+        )
 
     def measured_write(video_writer, frame):
         wall_started_ns = time.monotonic_ns()
@@ -1175,14 +1240,29 @@ def recorder_io_probe(root: Path):
             })
 
     recording_writer.FragmentedVideoWriter.write = measured_write
+    recording_ipc.RecordingStreamReader.read = measured_read
+    recording_recorder.AutomaticRecorder._track_metadata = measured_track_metadata
+    recording_writer.DualPreviewRecorder.submit = measured_submit
+    recording_writer.RecordingReviewSummary.observe = measured_review_observe
     os.fsync = measured_fsync
     try:
         yield
     finally:
         recording_writer.FragmentedVideoWriter.write = original_write
+        recording_ipc.RecordingStreamReader.read = original_read
+        recording_recorder.AutomaticRecorder._track_metadata = original_track_metadata
+        recording_writer.DualPreviewRecorder.submit = original_submit
+        recording_writer.RecordingReviewSummary.observe = original_review_observe
         os.fsync = original_fsync
         summary = {}
-        for operation in ("encoder_pipe_write", "fsync"):
+        for operation in (
+            "recording_stream_read",
+            "track_metadata",
+            "recorder_submit",
+            "review_summary_observe",
+            "encoder_pipe_write",
+            "fsync",
+        ):
             rows = [sample for sample in io_samples if sample["operation"] == operation]
             wall_ms = sorted(sample["wall_ns"] / 1e6 for sample in rows)
             cpu_ms = [sample["thread_cpu_ns"] / 1e6 for sample in rows]
@@ -1200,8 +1280,8 @@ def recorder_io_probe(root: Path):
                 "off_cpu_total_ms": max(0.0, sum(wall_ms) - sum(cpu_ms)),
             }
         (root/"recorder-io.json").write_text(json.dumps({
-            "schema_version": 1,
-            "observer": "benchmark recorder worker method timing",
+            "schema_version": 2,
+            "observer": "benchmark recorder Python method timing",
             "warning": "Observer timing changes recorder execution cost; do not use this run as a capacity comparison.",
             "summary": summary,
             "samples": io_samples,
