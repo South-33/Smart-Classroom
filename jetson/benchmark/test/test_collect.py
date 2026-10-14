@@ -115,7 +115,6 @@ def test_compute_collection_excludes_rebuildable_reports(closed):
 def test_unreleased_compute_receipt_drops_legacy_report_hashes(closed):
     (closed / "summary.json").write_text('{"derived":1}')
     (closed / "report.html").write_text("report")
-    derived = collect.derived_reports
     monkeypatch = pytest.MonkeyPatch()
     try:
         monkeypatch.setattr(collect, "derived_reports", lambda _root: set())

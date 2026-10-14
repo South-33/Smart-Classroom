@@ -8,7 +8,7 @@ cannot alter recognition, enrollment, attendance, or profile membership.
 from __future__ import annotations
 
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 import json
 import math
 from pathlib import Path
