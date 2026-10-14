@@ -17,12 +17,14 @@ def _record(
     track_id: int,
     frame_index: int,
     timestamp_ms: float,
+    track_epoch_frame_index: int = 1,
 ) -> None:
     assert store.record(
         run_id="engine-run-private",
         slot_id="A",
         camera_role="inside",
         track_id=track_id,
+        track_epoch_frame_index=track_epoch_frame_index,
         frame_index=frame_index,
         timestamp_ms=timestamp_ms,
         embedding=np.ones(512, dtype=np.float32),
