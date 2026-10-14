@@ -1,0 +1,24 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Screen whether Passage should parse the same tracker lifecycle active/lost IDs once per camera observation and share the parsed sets between people packing and endpoint lifecycle bookkeeping.",
+  "baseline_commit": "e2a9fc14eb20",
+  "observation": "SceneCrossingFeatureStream._pack_people and _endpoint_lifecycle_edges each normalize active_track_ids/lost_track_ids from the same tracker_lifecycle mapping.",
+  "semantic_contract": {
+    "candidate_would_change_models": false,
+    "candidate_would_change_features": false,
+    "candidate_would_change_frames_or_cadence": false,
+    "candidate_would_change_thresholds": false
+  },
+  "jetson_upper_bound_probe": {
+    "device": "production Jetson under low-priority nice 19 probe",
+    "payload": {"active_track_ids": 30, "lost_track_ids": 10},
+    "warmup_calls": 2000,
+    "blocks": 7,
+    "calls_per_block": 50000,
+    "microseconds_per_parse": [10.27225024, 10.2735968, 10.28880448, 10.28606912, 10.27658304, 10.28051968, 10.29092544],
+    "mean_microseconds_per_parse": 10.281249828571429,
+    "upper_bound_one_core_percent_if_one_parse_removed_at_60_camera_observations_per_second": 0.06168749897142858,
+    "note": "This is already an optimistic upper bound because the candidate would still need one canonical parse plus plumbing of the parsed sets. It does not include any saved allocation being offset by argument/plumbing overhead."
+  },
+  "decision": "REJECT. The duplicated lifecycle normalization is real but too small to justify widening Passage helper signatures or adding parsed-lifecycle ownership. Keep the simpler current code unless lifecycle payload size changes materially."
+}
