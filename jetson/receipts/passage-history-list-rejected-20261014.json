@@ -1,0 +1,51 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Test whether replacing Passage's bounded deque motion histories with bounded Python lists makes the existing bisect-based multi-horizon lookup materially cheaper under populated load.",
+  "baseline_commit": "843e30fd683989eb77d71376bb33323b1dd96c9b",
+  "candidate": {
+    "change": "Use list[_TrackMotionState] instead of deque(maxlen=MOTION_HISTORY_MAX_STATES), append each observation, and delete index 0 when the bound is exceeded.",
+    "motivation": "bisect_right performs indexed probes; list indexing is O(1) while deque indexing can require traversal.",
+    "models_changed": false,
+    "features_changed": false,
+    "sample_cadence_changed": false,
+    "frames_skipped": false,
+    "thresholds_changed": false
+  },
+  "diagnostic_instrumentation": {
+    "scope": "Benchmark-only Passage worker attribution enabled by SMARTCAMPUS_BENCHMARK_PASSAGE_TIMING.",
+    "substeps": ["observe_stream_ms", "motion_ms", "base_features_ms", "advance_ms", "snapshot_ms"],
+    "production_instrumentation_retained": false,
+    "tests": "79 passed for Passage runtime and worker after restoring the inner attribution hook. Earlier full diagnostic wiring passed 151 tests."
+  },
+  "matched_short_screen": {
+    "scenario": "busy + overload, 5 s warmup, 8 s phases, identical synthetic demand and service settings",
+    "note": "The short screen intentionally does not complete the scheduled overload enrollment workload (8/20 images in both variants), so it is rejection/filter evidence only and not acceptance evidence.",
+    "control_run": "jetson/benchmark/output/passage-history-deque-control2-20261014",
+    "candidate_run": "jetson/benchmark/output/passage-history-list-candidate-20261014",
+    "recording_drops_both": 0,
+    "services_restored_both": true,
+    "busy": {
+      "processed_fps_per_camera": {"control": 29.902015499076576, "candidate": 29.938743360011067},
+      "passage_compute_ms": {"control": 5.1630375, "candidate": 5.0675875},
+      "motion_ms": {"control": 0.98765, "candidate": 0.984325},
+      "observe_stream_ms": {"control": 2.5977625, "candidate": 2.624575}
+    },
+    "overload": {
+      "processed_fps_per_camera": {"control": 28.09787050945371, "candidate": 27.933740944737014},
+      "passage_compute_ms": {"control": 7.614194805194804, "candidate": 7.0673125},
+      "passage_lag_ms": {"control": 14.540233766233763, "candidate": 14.6223375},
+      "observe_stream_ms": {"control": 4.960506493506494, "candidate": 4.4282875},
+      "motion_ms": {"control": 2.025701298701299, "candidate": 1.97095},
+      "motion_saved_ms": 0.05475129870129906,
+      "base_features_ms": {"control": 1.3869090909090906, "candidate": 1.4453125},
+      "advance_ms": {"control": 2.6096883116883114, "candidate": 2.5941375}
+    }
+  },
+  "interpretation": [
+    "The predicted deque-indexing bottleneck is small in the real bounded histories: the directly attributed overload motion stage improves by only about 0.055 ms per Passage batch.",
+    "The larger total Passage-compute difference is not corroborated by the isolated substages or appliance throughput and is treated as short-run variation rather than a causal gain.",
+    "Whole-appliance overload throughput is slightly lower with the candidate, while busy throughput is effectively flat.",
+    "Replacing deque(maxlen=...) with a list plus explicit front deletion gives up the established constant-space ownership primitive for no material device benefit."
+  ],
+  "decision": "REJECT. Keep bounded deque motion histories. Do not integrate the list container swap or pursue container-level microchanges without materially new evidence."
+}
