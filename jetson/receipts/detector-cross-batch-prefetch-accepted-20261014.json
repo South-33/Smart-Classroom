@@ -182,6 +182,65 @@
     },
     "interpretation": "The full run repeats the overload gain while normal/enrollment/recovery remain essentially flat. Busy is slightly lower and has more scheduler replacements, so the change is accepted for material overload headroom rather than a universal FPS increase. One recorder pair still dropped in candidate overload versus two in control; the change does not claim recorder saturation is solved."
   },
+  "recognition_fairness": {
+    "matched_loaded_ab": {
+      "busy": {
+        "control": {
+          "pad_completed_tracks": 12,
+          "identity_completed_tracks": 12,
+          "oldest_queue_age_ms_mean": 2126.8319444444446,
+          "oldest_queue_age_ms_p95": 2972.2237,
+          "max_track_work_age_ms_mean": 2846.1093333333333,
+          "max_track_work_age_ms_p95": 2991.4639
+        },
+        "candidate": {
+          "pad_completed_tracks": 12,
+          "identity_completed_tracks": 12,
+          "oldest_queue_age_ms_mean": 1991.7980925925929,
+          "oldest_queue_age_ms_p95": 2781.0272499999996,
+          "max_track_work_age_ms_mean": 2542.4929166666666,
+          "max_track_work_age_ms_p95": 2794.7222500000003
+        }
+      },
+      "overload": {
+        "control": {
+          "admitted_tracks": 40,
+          "pad_completed_tracks": 40,
+          "identity_completed_tracks": 34,
+          "queue_evictions": 0,
+          "oldest_queue_age_ms_mean": 6129.766759259261,
+          "oldest_queue_age_ms_p95": 8011.24485,
+          "oldest_unadmitted_age_ms_mean": 2820.1864,
+          "oldest_unadmitted_age_ms_p95": 5101.6556,
+          "max_track_work_age_ms_mean": 5718.820475,
+          "max_track_work_age_ms_p95": 8015.2864
+        },
+        "candidate": {
+          "admitted_tracks": 40,
+          "pad_completed_tracks": 40,
+          "identity_completed_tracks": 34,
+          "queue_evictions": 0,
+          "oldest_queue_age_ms_mean": 6125.334192307693,
+          "oldest_queue_age_ms_p95": 8027.692,
+          "oldest_unadmitted_age_ms_mean": 3419.664166666667,
+          "oldest_unadmitted_age_ms_p95": 6232.8349,
+          "max_track_work_age_ms_mean": 5948.893525,
+          "max_track_work_age_ms_p95": 8031.69365
+        }
+      },
+      "interpretation": "The matched loaded pair shows no lost recognition completions or queue evictions: busy improves queue age, while overload keeps completed PAD/identity work and oldest-queue p95 essentially flat. The candidate does worsen the short-run unadmitted p95 tail (about 5.10 -> 6.23 s) and max-track-work mean by about 0.23 s. Do not claim recognition freshness improves; retain this as an explicit fairness limitation and monitor it in future full runs."
+    },
+    "full_run_context": {
+      "control_and_candidate_not_immediately_matched": true,
+      "control_overload_pad_completed_tracks": 86,
+      "candidate_overload_pad_completed_tracks": 84,
+      "control_overload_identity_completed_tracks": 50,
+      "candidate_overload_identity_completed_tracks": 50,
+      "control_oldest_queue_age_ms_mean": 3797.2991666666667,
+      "candidate_oldest_queue_age_ms_mean": 4313.87173076923,
+      "note": "The full candidate has a somewhat older recognition queue than the earlier control, but the runs were not an immediate matched A/B. Treat that difference as a monitoring signal, not a causal regression claim."
+    }
+  },
   "semantics": {
     "frames_skipped": false,
     "quality_changed": false,
