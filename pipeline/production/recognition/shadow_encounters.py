@@ -18,6 +18,8 @@ from typing import Any
 
 import numpy as np
 
+from pipeline.production.recognition.gallery_ids import shadow_encounter_id
+
 
 def _unit(vector: np.ndarray) -> np.ndarray:
     values = np.asarray(vector, dtype=np.float32).reshape(-1)
@@ -40,17 +42,6 @@ def _quantiles(values: list[float]) -> dict[str, float | int] | None:
         "p95": round(float(np.quantile(array, 0.95)), 4),
         "max": round(float(array.max()), 4),
     }
-
-
-def _encounter_id(
-    run_id: str,
-    slot_id: str,
-    track_id: int,
-    epoch: int | None,
-    backend_id: str,
-) -> str:
-    source = f"{run_id}:{slot_id}:{track_id}:{epoch}:{backend_id}"
-    return hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
 
 
 def _pairwise_similarity(vectors: list[np.ndarray], *, limit: int = 32) -> dict[str, Any] | None:
@@ -192,7 +183,9 @@ def shadow_encounter_diagnostics(
         reviewable = not review_reasons
         structurally_reviewable += int(reviewable)
         items.append({
-            "encounter_id": _encounter_id(run_id, slot_id, track_id, epoch, backend_id),
+            "encounter_id": shadow_encounter_id(
+                run_id, slot_id, track_id, epoch, backend_id
+            ),
             "slot_id": slot_id,
             "camera_role": next(iter(camera_roles)) if len(camera_roles) == 1 else None,
             "track_id": track_id,
@@ -226,7 +219,10 @@ def shadow_encounter_diagnostics(
         "min_observations_for_review": min_observations_for_review,
         "items": items,
         "privacy": "Aggregate/pseudonymous only: no identity labels, face pixels, or embedding vectors are returned.",
-        "caution": "Structural reviewability is not an identity match. Similarity thresholds still require held-out human-reviewed evidence.",
+        "caution": (
+            "Structural reviewability is not an identity match. Similarity thresholds still require held-out human-reviewed evidence. "
+            "Inspect full-encounter pairwise consistency before trusting any selected anchor subset; a dominant cluster can otherwise hide minority contamination."
+        ),
     }
 
 

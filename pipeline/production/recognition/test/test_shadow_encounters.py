@@ -7,6 +7,7 @@ import numpy as np
 
 from pipeline.production.recognition.shadow_encounters import shadow_encounter_diagnostics
 from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
+from pipeline.production.recognition.shadow_review import shadow_review_links
 
 
 def _record(
@@ -110,3 +111,50 @@ def test_shadow_encounter_requires_multiple_observations_before_review(tmp_path:
     assert report["singleton_encounters"] == 1
     assert report["structurally_reviewable_encounters"] == 0
     assert report["items"][0]["review_blockers"] == ["too_few_observations"]
+
+
+def test_shadow_review_and_encounter_diagnostics_share_encounter_id(tmp_path: Path) -> None:
+    path = tmp_path / "shadow.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    _record(store, epoch=500, frame=510, timestamp_ms=1_000, vector=[1, 0])
+    store.flush()
+
+    diagnostics = shadow_encounter_diagnostics(path, min_observations_for_review=1)
+    review = shadow_review_links(path, tmp_path / "recordings")
+    assert diagnostics["items"][0]["encounter_id"] == review["items"][0]["encounter_id"]
+
+
+def test_shadow_encounter_reports_full_bimodal_consistency_not_just_majority_cluster(tmp_path: Path) -> None:
+    path = tmp_path / "shadow.sqlite3"
+    store = ShadowFaceGalleryStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.25,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    majority = ([1, 0.02, 0], [1, -0.03, 0], [0.99, 0.05, 0], [0.99, -0.04, 0], [1, 0.07, 0])
+    minority = ([0, 1, 0.02], [0, 1, -0.03], [0, 0.99, 0.05])
+    for index, vector in enumerate((*majority, *minority)):
+        _record(
+            store,
+            epoch=500,
+            frame=510 + index,
+            timestamp_ms=1_000 + index * 300,
+            vector=list(vector),
+        )
+    store.flush()
+
+    report = shadow_encounter_diagnostics(path)
+    consistency = report["items"][0]["internal_pairwise_similarity"]
+    assert consistency is not None
+    # The full encounter exposes the mixed-person geometry even though a
+    # majority-only anchor selector could choose three mutually consistent rows.
+    assert consistency["median"] < 0.2
+    assert consistency["max"] > 0.99
