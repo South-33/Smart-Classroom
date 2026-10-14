@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 import gzip
 import hashlib
 import json
@@ -288,6 +289,7 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
             continue
 
         evidence: list[Counter[str]] = [Counter() for _ in events]
+        accepted_scores: list[dict[str, list[float]]] = [defaultdict(list) for _ in events]
         opener = gzip.open if sidecar.suffix == ".gz" else open
         with opener(sidecar, "rt", encoding="utf-8") as stream:
             for line in stream:
@@ -314,6 +316,11 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
                                 # long-running source frame_index.
                                 if start_frame <= sample_index <= end_frame:
                                     evidence[event_index][label] += 1
+                                    raw_score = track.get("decision_score")
+                                    if raw_score is None:
+                                        raw_score = track.get("candidate_score")
+                                    if isinstance(raw_score, (int, float)) and np.isfinite(float(raw_score)):
+                                        accepted_scores[event_index][label].append(float(raw_score))
 
         for event_index, event in enumerate(events):
             reviewed_events += 1
@@ -331,6 +338,7 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
                     "start_seconds": event.get("start_seconds"),
                     "end_seconds": event.get("end_seconds"),
                     "accepted_track_rows": int(accepted_rows),
+                    "accepted_live_score": _quantiles(accepted_scores[event_index].get(label, [])),
                     "track_refs": track_refs,
                 })
             elif len(event_evidence) > 1:
@@ -359,7 +367,10 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
         "cross_day_candidate_count": len(cross_day),
         "cross_day_candidates": cross_day,
         "conflicts": conflicts,
-        "caution": "Recognition labels only nominate human review targets. They are not independent identity truth and must not be used as evaluation labels without separate verification.",
+        "caution": (
+            "Recognition labels only nominate human review targets. They are not independent identity truth and must not be used as evaluation labels without separate verification. "
+            "accepted_live_score summarizes cached recorder rows inside one reviewed encounter; repeated rows are not independent face samples."
+        ),
     }
 
 
@@ -563,9 +574,17 @@ def shadow_gallery_diagnostics(path: Path) -> dict[str, Any]:
         pad_counts = dict(database.execute(
             "SELECT pad_status, COUNT(*) FROM observations GROUP BY pad_status ORDER BY pad_status"
         ).fetchall())
-        distinct_tracks = int(database.execute(
-            "SELECT COUNT(*) FROM (SELECT DISTINCT run_id, slot_id, track_id FROM observations)"
-        ).fetchone()[0])
+        epoch_aware = "track_epoch_frame_index" in columns
+        if epoch_aware:
+            distinct_tracks = int(database.execute(
+                "SELECT COUNT(*) FROM ("
+                "SELECT DISTINCT run_id, slot_id, track_id, track_epoch_frame_index "
+                "FROM observations)"
+            ).fetchone()[0])
+        else:
+            distinct_tracks = int(database.execute(
+                "SELECT COUNT(*) FROM (SELECT DISTINCT run_id, slot_id, track_id FROM observations)"
+            ).fetchone()[0])
         distinct_runs = int(database.execute("SELECT COUNT(DISTINCT run_id) FROM observations").fetchone()[0])
         distinct_named = int(database.execute(
             "SELECT COUNT(DISTINCT decision_label) FROM observations "
@@ -602,6 +621,7 @@ def shadow_gallery_diagnostics(path: Path) -> dict[str, Any]:
         "database_bytes": path.stat().st_size,
         "runs": distinct_runs,
         "camera_track_encounters": distinct_tracks,
+        "track_epoch_aware": epoch_aware,
         "distinct_accepted_labels": distinct_named,
         "backend_counts": backend_counts,
         "decision_status_counts": decision_counts,
@@ -636,6 +656,121 @@ def ranked_anchor_scores(
         key=lambda item: item[1],
         reverse=True,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class _StableProfile:
+    profile_id: str
+    birth_encounter_id: str
+    anchors: np.ndarray
+
+
+def simulate_stable_gallery(
+    encounters: list[tuple[str, np.ndarray]],
+    *,
+    accept_threshold: float,
+    review_threshold: float,
+    margin: float,
+) -> dict[str, Any]:
+    """Simulate the minimum no-chaining provisional-gallery policy.
+
+    Each new profile freezes the vectors from its birth encounter. Later
+    encounters may associate with that profile, but never become anchors and
+    never cause profile-to-profile merges. A near/ambiguous observation is
+    abstained instead of creating a competing profile beside a plausible one.
+
+    Thresholds are experiment inputs, not production defaults.
+    """
+    if not -1.0 <= review_threshold <= accept_threshold <= 1.0:
+        raise ValueError("expected -1 <= review_threshold <= accept_threshold <= 1")
+    if margin < 0.0:
+        raise ValueError("margin must be non-negative")
+
+    profiles: list[_StableProfile] = []
+    actions: list[dict[str, Any]] = []
+    dimension: int | None = None
+    for encounter_id, raw_vectors in encounters:
+        vectors = np.asarray(raw_vectors, dtype=np.float32)
+        if vectors.ndim == 1:
+            vectors = vectors.reshape(1, -1)
+        if vectors.ndim != 2 or not len(vectors):
+            raise ValueError("each encounter needs at least one embedding")
+        normalized = np.stack([
+            _unit(row, dimension=dimension)
+            for row in vectors
+        ])
+        if dimension is None:
+            dimension = int(normalized.shape[1])
+
+        if not profiles:
+            anchors = normalized.copy()
+            anchors.setflags(write=False)
+            profile = _StableProfile("P1", str(encounter_id), anchors)
+            profiles.append(profile)
+            actions.append({
+                "encounter_id": str(encounter_id),
+                "action": "new_profile",
+                "profile_id": profile.profile_id,
+                "best_score": None,
+                "runner_up_score": None,
+                "margin": None,
+            })
+            continue
+
+        scores = ranked_anchor_scores(
+            normalized,
+            {profile.profile_id: profile.anchors for profile in profiles},
+        )
+        best_profile, best_score = scores[0]
+        runner_up_score = None if len(scores) < 2 else float(scores[1][1])
+        score_margin = None if runner_up_score is None else float(best_score - runner_up_score)
+        separated = score_margin is None or score_margin >= margin
+
+        if best_score >= accept_threshold and separated:
+            action = "associate"
+            selected_profile = best_profile
+        elif best_score >= review_threshold:
+            action = "abstain"
+            selected_profile = None
+        else:
+            anchors = normalized.copy()
+            anchors.setflags(write=False)
+            selected_profile = f"P{len(profiles) + 1}"
+            profiles.append(
+                _StableProfile(selected_profile, str(encounter_id), anchors)
+            )
+            action = "new_profile"
+
+        actions.append({
+            "encounter_id": str(encounter_id),
+            "action": action,
+            "profile_id": selected_profile,
+            "best_profile_id": best_profile,
+            "best_score": round(float(best_score), 6),
+            "runner_up_score": (
+                None if runner_up_score is None else round(runner_up_score, 6)
+            ),
+            "margin": None if score_margin is None else round(score_margin, 6),
+        })
+
+    return {
+        "profiles": [
+            {
+                "profile_id": profile.profile_id,
+                "birth_encounter_id": profile.birth_encounter_id,
+                "anchor_count": int(len(profile.anchors)),
+            }
+            for profile in profiles
+        ],
+        "actions": actions,
+        "policy": {
+            "accept_threshold": accept_threshold,
+            "review_threshold": review_threshold,
+            "margin": margin,
+            "later_observations_become_anchors": False,
+            "automatic_profile_merge": False,
+        },
+    }
 
 
 def reviewed_visit_diagnostics(

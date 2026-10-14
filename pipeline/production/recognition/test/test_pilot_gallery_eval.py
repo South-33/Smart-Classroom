@@ -16,6 +16,7 @@ from pipeline.production.recognition.pilot_gallery_eval import (
     runtime_risk_diagnostics,
     registry_diagnostics,
     shadow_gallery_diagnostics,
+    simulate_stable_gallery,
     reviewed_visit_diagnostics,
 )
 from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
@@ -48,6 +49,53 @@ def test_frozen_anchors_do_not_chain_through_a_bad_probe() -> None:
     # A provisional matching proposal does not mutate the original reference.
     np.testing.assert_array_equal(a, original_anchor)
     assert ranked_anchor_scores(c, {"A": a})[0][1] < 0.5
+
+
+def test_stable_gallery_association_cannot_chain_through_accepted_probe() -> None:
+    # B is close enough to join A, and C is close to B. If B were promoted to
+    # an anchor, single-link style growth would incorrectly pull C into A.
+    report = simulate_stable_gallery(
+        [
+            ("A", np.array([[1.0, 0.0]], dtype=np.float32)),
+            ("B", np.array([[0.8, 0.6]], dtype=np.float32)),
+            ("C", np.array([[0.28, 0.96]], dtype=np.float32)),
+        ],
+        accept_threshold=0.75,
+        review_threshold=0.5,
+        margin=0.06,
+    )
+    assert [row["action"] for row in report["actions"]] == [
+        "new_profile", "associate", "new_profile",
+    ]
+    assert report["actions"][1]["profile_id"] == "P1"
+    assert report["actions"][2]["profile_id"] == "P2"
+    assert report["profiles"] == [
+        {"profile_id": "P1", "birth_encounter_id": "A", "anchor_count": 1},
+        {"profile_id": "P2", "birth_encounter_id": "C", "anchor_count": 1},
+    ]
+    assert report["policy"]["later_observations_become_anchors"] is False
+    assert report["policy"]["automatic_profile_merge"] is False
+
+
+def test_stable_gallery_abstains_when_two_frozen_profiles_are_plausible() -> None:
+    report = simulate_stable_gallery(
+        [
+            ("left", np.array([[1.0, 0.0]], dtype=np.float32)),
+            ("right", np.array([[0.0, 1.0]], dtype=np.float32)),
+            ("ambiguous", np.array([[1.0, 1.0]], dtype=np.float32)),
+        ],
+        accept_threshold=0.65,
+        review_threshold=0.4,
+        margin=0.1,
+    )
+    assert [row["action"] for row in report["actions"]] == [
+        "new_profile", "new_profile", "abstain",
+    ]
+    ambiguous = report["actions"][2]
+    assert ambiguous["profile_id"] is None
+    assert ambiguous["best_score"] == pytest.approx(2 ** -0.5, abs=1e-6)
+    assert ambiguous["runner_up_score"] == pytest.approx(2 ** -0.5, abs=1e-6)
+    assert ambiguous["margin"] == pytest.approx(0.0)
 
 
 def test_reviewed_cross_visit_counts_known_and_nonmember_once_per_visit(tmp_path: Path) -> None:
@@ -138,6 +186,7 @@ def test_shadow_gallery_diagnostics_stays_aggregate(tmp_path: Path) -> None:
     )
     assert store.record(
         run_id="run", slot_id="A", camera_role="inside", track_id=7,
+        track_epoch_frame_index=1,
         frame_index=10, timestamp_ms=1000.0,
         embedding=np.array([1.0, 0.0, 0.0], dtype=np.float32), embedding_norm=21.0,
         pad_status="live", pad_live_score=0.99, pad_spoof_score=0.01,
@@ -153,6 +202,7 @@ def test_shadow_gallery_diagnostics_stays_aggregate(tmp_path: Path) -> None:
     encoded = json.dumps(report)
     assert report["observations"] == 1
     assert report["camera_track_encounters"] == 1
+    assert report["track_epoch_aware"] is True
     assert report["distinct_accepted_labels"] == 1
     assert report["malformed_vector_rows"] == 0
     assert report["face_side_px"]["median"] == 80.0
@@ -194,12 +244,14 @@ def test_reviewed_identity_candidates_requires_event_specific_track_evidence(tmp
                 "track_id": track_id,
                 "decision_status": "accepted",
                 "decision_label": label,
+                "decision_score": 0.64,
             }]
             if second_label is not None:
                 tracks.append({
                     "track_id": track_id + 1,
                     "decision_status": "accepted",
                     "decision_label": second_label,
+                    "decision_score": 0.55,
                 })
             rows.append({"sample_index": sample_index, "tracks": {"A": {"tracks": tracks}, "B": {"tracks": []}}})
         # A tracker-ID reuse/identity change inside the track fragment but
@@ -254,6 +306,7 @@ def test_reviewed_identity_candidates_requires_event_specific_track_evidence(tmp
     assert report["cross_day_candidate_count"] == 1
     candidate = report["cross_day_candidates"][0]
     assert candidate["days"] == ["20261001", "20261002"]
+    assert candidate["events"][0]["accepted_live_score"]["median"] == 0.64
     assert [event["track_refs"] for event in candidate["events"]] == [
         [{
             "camera": "A", "track_id": 10, "start_frame": 0, "end_frame": 1,
