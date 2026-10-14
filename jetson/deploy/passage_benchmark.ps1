@@ -63,10 +63,6 @@ if (-not (Test-Path -LiteralPath $modelPath -PathType Leaf)) {
 }
 $modelRelative = $modelPath.Substring($rootPrefix.Length).Replace("\", "/")
 $EvaluationArgs[$modelIndex + 1] = $modelRelative
-$extraModel = @()
-if (-not $modelRelative.StartsWith("pipeline/", [StringComparison]::OrdinalIgnoreCase)) {
-    $extraModel = @($modelRelative)
-}
 
 if (-not $Output) {
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -90,6 +86,7 @@ function Quote-BashArgument {
 
 $id = [Guid]::NewGuid().ToString("N")
 $archive = Join-Path ([IO.Path]::GetTempPath()) "smartcampus-passage-current-$id.tar.gz"
+$archiveList = Join-Path ([IO.Path]::GetTempPath()) "smartcampus-passage-current-$id.files.txt"
 $remoteArchive = "/tmp/smartcampus-passage-current-$id.tar.gz"
 $remoteStage = "/tmp/smartcampus-passage-current-$id"
 $remoteReport = "/tmp/smartcampus-passage-current-$id.json"
@@ -104,19 +101,30 @@ try {
     & $localPython -m pipeline.passage.training.synthetic_runtime_evaluation @EvaluationArgs `
         --prepare-only $preparedPath --report $outputPath
     if ($LASTEXITCODE -ne 0) { throw "Could not prepare the synthetic Passage benchmark observations." }
+
+    # Package the same canonical source set that the evaluator hashes for
+    # provenance. Broad directory archives accidentally include multi-gigabyte
+    # training caches, benchmark output and production evidence that cannot
+    # affect this off-path replay. Keep the selected checkpoint and prepared
+    # tape explicit because artifact bindings own those bytes separately.
+    $sourcePaths = @(
+        & $localPython -c "from pipeline.passage.training.source_binding import source_bindings; print('\n'.join(source_bindings()))"
+    ) | Where-Object { $_ -and $_.Trim() }
+    if ($LASTEXITCODE -ne 0 -or -not $sourcePaths) {
+        throw "Could not enumerate the Passage benchmark source binding."
+    }
+    $archivePaths = @(
+        $sourcePaths
+        "pipeline/__init__.py"
+        $modelRelative
+        $preparedRelative
+    ) |
+        Sort-Object -Unique
+    Set-Content -LiteralPath $archiveList -Value $archivePaths -Encoding ascii
+
     Push-Location $repoRoot
     try {
-        & tar -czf $archive `
-            --exclude="pipeline/production/recognition/models" `
-            --exclude="pipeline/production/detection/models" `
-            --exclude="*/__pycache__" `
-            pipeline/production `
-            pipeline/passage `
-            pipeline/passage/training/reconstructions `
-            $preparedRelative `
-            pipeline/production/config.json `
-            dev.ps1 `
-            @extraModel
+        & tar -czf $archive -T $archiveList
         if ($LASTEXITCODE -ne 0) {
             throw "Could not package the current Passage benchmark source."
         }
@@ -124,6 +132,12 @@ try {
     finally {
         Pop-Location
     }
+
+    $archiveBytes = (Get-Item -LiteralPath $archive).Length
+    Write-Host (
+        "Passage benchmark payload: {0:N1} MiB across {1} files" -f `
+        ($archiveBytes / 1MB), $archivePaths.Count
+    )
 
     Invoke-JetsonNative "scp" @(
         "-i", $JetsonDefaults.KeyPath,
@@ -167,6 +181,9 @@ finally {
     }
     if (Test-Path -LiteralPath $archive) {
         Remove-Item -Force -LiteralPath $archive
+    }
+    if (Test-Path -LiteralPath $archiveList) {
+        Remove-Item -Force -LiteralPath $archiveList
     }
     $cleanup = "rm -rf $(Quote-BashArgument $remoteStage) $(Quote-BashArgument $remoteArchive) $(Quote-BashArgument $remoteReport)"
     try {
