@@ -182,6 +182,64 @@ def test_readonly_topology_replay_matches_review_action_invariants() -> None:
     }
 
 
+def test_readonly_topology_replay_matches_gallery_replay(tmp_path) -> None:
+    store = ProvisionalReviewStore(tmp_path / "review.sqlite3")
+    encounters = (
+        _encounter("e1", 1, np.array([1.0, 0.0, 0.0], dtype=np.float32)),
+        _encounter("e2", 2, np.array([0.99, 0.03, 0.0], dtype=np.float32)),
+        _encounter("e3", 3, np.array([0.0, 1.0, 0.0], dtype=np.float32)),
+    )
+    for encounter in encounters:
+        store.save_encounter(encounter)
+    actions = (
+        ("link", "e2", "e1"),
+        ("cannot_link", "e1", "e2"),  # invalid while linked
+        ("split", "e2", None),
+        ("cannot_link", "e1", "e2"),
+        ("link", "e2", "e1"),  # invalid because cannot-link is active
+        ("allow_link", "e1", "e2"),
+        ("link", "e2", "e1"),
+        ("trust", "e2", "e1"),
+    )
+    for index, (name, first, second) in enumerate(actions, start=1):
+        store.append_action(
+            name,
+            first,
+            other_encounter_id=second,
+            action_id=f"action-{index}",
+        )
+
+    gallery, report = build_review_gallery(
+        [],
+        policy=_policy(),
+        store=store,
+        backend_id="adaface-test-rgb-v1",
+    )
+    topology = replay_review_topology(
+        {encounter.encounter_id for encounter in encounters},
+        store.actions(),
+    )
+    actual_profiles = sorted(
+        tuple(sorted(profile.encounter_ids))
+        for profile in gallery.profiles.values()
+    )
+    actual_cannot_link = sorted(
+        tuple(sorted(pair))
+        for pair in gallery.cannot_link
+    )
+    assert topology["profiles"] == actual_profiles
+    assert topology["cannot_link_pairs"] == actual_cannot_link
+    assert topology["action_replay"]["actions"] == report["action_replay"]["actions"]
+    assert topology["action_replay"]["applied"] == report["action_replay"]["applied"]
+    assert topology["action_replay"]["noop"] == report["action_replay"]["noops"]
+    assert topology["action_replay"]["stale"] == len(
+        report["action_replay"]["stale_action_ids"]
+    )
+    assert topology["action_replay"]["invalid"] == len(
+        report["action_replay"]["invalid_actions"]
+    )
+
+
 def test_stale_actions_are_reported_when_reviewed_evidence_is_deleted(tmp_path) -> None:
     store = ProvisionalReviewStore(tmp_path / "review.sqlite3")
     first = _encounter("e1", 1, np.array([1.0, 0.0, 0.0], dtype=np.float32))
