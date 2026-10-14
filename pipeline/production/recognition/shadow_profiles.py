@@ -339,7 +339,6 @@ def shadow_profile_report(
             "trusted_anchor_budget": policy.trusted_anchor_budget,
             "minimum_sample_gap_ms": policy.minimum_sample_gap_ms,
             "duplicate_similarity": policy.duplicate_similarity,
-            "min_face_side_px": policy.min_face_side_px,
         },
         "safety": {
             "automatic_linking": False,

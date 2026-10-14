@@ -52,7 +52,6 @@ class GalleryPolicy:
     trusted_anchor_budget: int = 3
     minimum_sample_gap_ms: float = 350.0
     duplicate_similarity: float = 0.985
-    min_face_side_px: int = 50
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.enrolled_hold_threshold <= 1.0:
@@ -70,8 +69,6 @@ class GalleryPolicy:
             raise ValueError("minimum_sample_gap_ms must be nonnegative")
         if not -1.0 <= self.duplicate_similarity <= 1.0:
             raise ValueError("duplicate_similarity must be within [-1, 1]")
-        if self.min_face_side_px < 1:
-            raise ValueError("min_face_side_px must be positive")
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,8 +234,6 @@ class EncounterBuilder:
             and float(observation.official_best_score) >= self.policy.enrolled_hold_threshold
         ):
             return self._reject("too_close_to_official_gallery")
-        if int(observation.face_side_px) < self.policy.min_face_side_px:
-            return self._reject("face_too_small")
         if not math.isfinite(float(observation.quality_score)):
             return self._reject("invalid_quality")
 

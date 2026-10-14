@@ -92,16 +92,17 @@ def test_builder_rejects_evidence_that_can_poison_an_unknown_profile() -> None:
         [1, 0], observation_id="ambiguous", timestamp_ms=4, frame_index=4,
         association_ambiguous=True,
     ))
-    assert not builder.add(_observation(
-        [1, 0], observation_id="small", timestamp_ms=5, frame_index=5,
-        face_side=49,
+    # Face size is provenance/ranking metadata, not a second acceptance gate.
+    # The live pose/PAD/AdaFace path already decided this embedding was usable.
+    assert builder.add(_observation(
+        [0, 1], observation_id="small", timestamp_ms=5, frame_index=5,
+        face_side=20,
     ))
     assert builder.rejections == {
         "pad_not_live": 1,
         "official_identity_not_clear": 1,
         "too_close_to_official_gallery": 1,
         "association_ambiguous": 1,
-        "face_too_small": 1,
     }
 
 

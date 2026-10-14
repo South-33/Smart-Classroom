@@ -739,7 +739,6 @@ class RemoteServer:
                 # a cross-profile consistency threshold yet, so suggestions
                 # remain disabled in the admin surface.
                 minimum_sample_median_similarity=None,
-                min_face_side_px=config.app.face.min_face_size,
             )
             report = await run_in_threadpool(
                 shadow_profile_report,
@@ -871,7 +870,6 @@ class RemoteServer:
             policy = GalleryPolicy(
                 enrolled_hold_threshold=config.app.face.hold_threshold,
                 minimum_sample_median_similarity=None,
-                min_face_side_px=config.app.face.min_face_size,
             )
             current, _diagnostics = await run_in_threadpool(
                 build_shadow_encounters,
