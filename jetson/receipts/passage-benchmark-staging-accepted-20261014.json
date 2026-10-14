@@ -1,0 +1,64 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Remove accidental multi-gigabyte source staging from the off-path Jetson Passage benchmark without weakening source provenance, model binding, prepared-data binding, or isolation from the live appliance.",
+  "problem": {
+    "control_helper": "jetson/deploy/passage_benchmark.ps1 archived broad pipeline/production and pipeline/passage directory trees before every off-path replay.",
+    "observed_control_archive_bytes": 3952568054,
+    "observed_control_workload": "8 dense-crowd worlds, scale 0, dataset-workers 1",
+    "large_local_trees_mib": {
+      "pipeline_passage": 21577.5,
+      "pipeline_passage_training": 20774.5,
+      "pipeline_passage_benchmark_output": 532.1,
+      "pipeline_production": 2792.0,
+      "pipeline_production_tracking": 1816.4,
+      "pipeline_production_recording_data": 131.2
+    },
+    "interpretation": "Most staged bytes were training caches, benchmark outputs, recordings or other artifacts that cannot affect the requested Passage runtime replay. The old 8-world attempt spent its time transferring this archive and did not produce the expected report locally."
+  },
+  "implementation": {
+    "source_selection": "Reuse pipeline.passage.training.source_binding.source_bindings() as the canonical list of source files that can change Passage validation behavior.",
+    "explicit_additions": [
+      "pipeline/__init__.py so the temporary tree is the imported top-level package rather than a namespace that can fall through to the live checkout",
+      "the explicitly selected scene-crossing checkpoint",
+      "the generated prepared synthetic dataset"
+    ],
+    "archive_method": "Write the canonical relative paths to a temporary tar file list and create the gzip archive from that list.",
+    "observability": "The helper now prints compressed payload MiB and file count before SCP.",
+    "cleanup": "The temporary archive file list is removed in the existing finally path together with the archive, prepared dataset and remote stage."
+  },
+  "payload_evidence": {
+    "canonical_bound_source_files": 131,
+    "canonical_bound_source_mib": 2.65,
+    "same_8_world_candidate_archive_bytes": 12509842,
+    "same_8_world_candidate_files": 134,
+    "same_8_world_candidate_archive_mib": 11.93,
+    "control_to_candidate_byte_ratio": 315.96,
+    "note": "The 8-world candidate archive was built locally from the same prepared workload shape. The end-to-end Jetson smoke below used one dense-crowd world so validation would not race the active Passage owner for several minutes of local synthetic preparation."
+  },
+  "provenance_checks": {
+    "extracted_stage_import": "After adding pipeline/__init__.py, pipeline.passage.training.source_binding imported from the temporary extracted stage and reported that stage as ROOT.",
+    "source_binding_match": true,
+    "mixed_source_guard": "A longer 8-world validation attempt was intentionally discarded by require_stable_source_binding when a concurrent owner changed pipeline/passage/scene_crossing.py during preparation. No mixed-source report was emitted.",
+    "semantic_change": false
+  },
+  "end_to_end_jetson_smoke": {
+    "worlds": 1,
+    "family": "dense_crowd",
+    "scale": 0,
+    "dataset_workers": 1,
+    "reported_payload_mib": 3.3,
+    "reported_payload_files": 134,
+    "result": "PASS",
+    "report": "pipeline/passage/benchmark/output/jetson/staging-smoke-20261014.json",
+    "report_sha256": "92ad7a8c81e51dde787a78787bebbd18062f9edf26972a68532d86bd066e9363",
+    "live_checkout_services": "untouched",
+    "remote_cleanup": "completed",
+    "note": "The one-world event score is not a model-quality result; this smoke validates staging, temporary-tree imports, provenance checks, Jetson execution, report retrieval and cleanup."
+  },
+  "local_verification": {
+    "powershell_help_path": "PASS",
+    "git_diff_check": "PASS",
+    "synthetic_runtime_evaluation_tests": "3 passed"
+  },
+  "decision": "ACCEPT. Keep canonical source-binding staging. This is a benchmark setup/transfer work reduction only; it makes off-path Passage measurement dramatically cheaper without changing the live runtime, requested synthetic work, model bytes, validation semantics or provenance checks."
+}
