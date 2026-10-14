@@ -1,0 +1,458 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Document the second message-only history pass that expanded the earlier accepted/rejected optimization commits which still had title-only messages after the closeout rewrite.",
+  "scope": {
+    "old_tip": "ea8f12a00a669de57118b8831e11ec044f25834f",
+    "rewritten_equivalent_tip": "6a61bcc4f9adee8b7790d1845128e7950f2d7489",
+    "range_start_old": "e34c81ea08fdee7b87980d9576888c06f2073b9c",
+    "commits_rehashed_due_to_linear_history": 41,
+    "commit_messages_materially_improved": 16,
+    "content_change_in_rewritten_range": false,
+    "parent_structure": "linear and preserved",
+    "authors_and_timestamps": "preserved"
+  },
+  "message_policy": {
+    "improved_topics": [
+      "exact OpenGL terminal rendering",
+      "qualified FFmpeg 7 recorder runtime",
+      "proof-based face exposure shortcut",
+      "reverse-order exposure evidence",
+      "dense detector box projection",
+      "native ctypes pointer rejections",
+      "exact 1080p frame-signal metering",
+      "CUDA allocator observer cleanup",
+      "Passage clamp rejections",
+      "resumable evidence collection",
+      "recorder attribution",
+      "clean integrated reference",
+      "fused YUYV recording preparation"
+    ],
+    "later_messages": "preserved exactly when the first rewrite or original commit already had a useful body",
+    "evidence_source": "Committed acceptance/rejection receipts and the actual code diffs; no new performance claims were invented during the rewrite."
+  },
+  "provenance_policy": {
+    "historical_sha_references": "left unchanged intentionally in existing benchmark/deployment receipts",
+    "reason": "Those SHAs identify the commits actually benchmarked/deployed at the time. This mapping connects them through the message-only rewrite without falsifying historical provenance.",
+    "previous_rewrite_receipt": "jetson/receipts/commit-message-history-rewrite-20261014.json"
+  },
+  "protected_user_work": "FACE_IDENTITY_GALLERY.md remained untouched and untracked.",
+  "mapping": [
+    {
+      "old_commit": "e34c81ea08fdee7b87980d9576888c06f2073b9c",
+      "new_commit": "57ab015a89d3dcc6d70885b790c5d078ba86430b",
+      "message_changed": true,
+      "old_subject": "Use exact OpenGL terminal rendering",
+      "new_subject": "Use exact OpenGL terminal rendering",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "e64527d6df1e237f36e45f7d00443652b8885ae4",
+      "new_commit": "b2d16359511be6f8fce5183fc51e866bfff0481f",
+      "message_changed": true,
+      "old_subject": "Use qualified FFmpeg 7 recorder runtime",
+      "new_subject": "Use the qualified FFmpeg 7 recorder runtime",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "537be63b73588df33a297ddf6c6db1ff6bd962e1",
+      "new_commit": "fa684daa2bb4eb04fbfb398a823b608f69b65d83",
+      "message_changed": true,
+      "old_subject": "Skip provably irrelevant face exposure work",
+      "new_subject": "Skip provably irrelevant face exposure work",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "db66c729deda7297b4cc42c7a95e87cf7fe17b6a",
+      "new_commit": "a5f536274473d626a62455a6264d0b571f1ce605",
+      "message_changed": true,
+      "old_subject": "Confirm exposure headroom win in reverse order",
+      "new_subject": "Confirm the exposure headroom win in reverse order",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "624de6b983457d3f229d40d32fe32020797ba460",
+      "new_commit": "960e1dbacf54d6660a2b45e3308c66ddcc94c026",
+      "message_changed": true,
+      "old_subject": "Vectorize dense detector box projection",
+      "new_subject": "Vectorize dense detector box projection",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "ac5de215c2b3588ffc603b82c1f217917debbe84",
+      "new_commit": "d374e33e537da937669626c9f54dde4aa172a351",
+      "message_changed": true,
+      "old_subject": "Reject native tracker pointer cast microchange",
+      "new_subject": "Reject the native tracker pointer-cast microchange",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "bd2875d27e8f11931f14c424549524754dc2f8d1",
+      "new_commit": "4b6e92caafffa1e9de65cbc0a23a76d6556ff819",
+      "message_changed": true,
+      "old_subject": "Reject negligible ctypes pointer micro-optimization",
+      "new_subject": "Close the negligible ctypes pointer optimization",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "aae1d260cf8d6c5d06e3679673885d5ee9a4141d",
+      "new_commit": "93e2434ae194cf4d8e416a55bf608196ca52a7a2",
+      "message_changed": true,
+      "old_subject": "Speed exact 1080p frame signal metering",
+      "new_subject": "Speed exact 1080p frame-signal metering",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "c3783d81428e7d4d7caddeedb6fdbcbab2ec04b9",
+      "new_commit": "88e33f02ae8206d1324e70693f987df269e483b1",
+      "message_changed": true,
+      "old_subject": "Trim CUDA memory observer work",
+      "new_subject": "Trim CUDA memory observer work",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "0897ea28959dba2d6d8fec23a5426a2f88c6cd69",
+      "new_commit": "295b50da3a8939eb204e216c2f4fd420311cb3d5",
+      "message_changed": true,
+      "old_subject": "Reject negligible Passage clamp microchange",
+      "new_subject": "Reject the Passage signed-rate branch clamp",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "342c3c5139d7269428f57d7fd979ad79655e9171",
+      "new_commit": "2c3c2560a279f9edd8591a607f9dc86cc78a1589",
+      "message_changed": true,
+      "old_subject": "Reject negligible Passage clamp microchange",
+      "new_subject": "Confirm the Passage clamp microchange is negligible",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "703c26584409a9d81ad33f484b154fa529a92ac5",
+      "new_commit": "43c4c85c432b68870376ab97070520c3f17f578b",
+      "message_changed": true,
+      "old_subject": "Make benchmark collection resumable",
+      "new_subject": "Make benchmark evidence collection resumable",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "01a1a214e772b8cab5837d68f57ee8d54abbcd43",
+      "new_commit": "2aeadae1bc5decd4aa15fc8fe30a55e2fbfe08c7",
+      "message_changed": true,
+      "old_subject": "Expand recorder benchmark attribution",
+      "new_subject": "Expand recorder benchmark attribution",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "2a2fdfc84918feef2749bf007ea96a2f2f579d51",
+      "new_commit": "93569b34381b009093eda6ab2284c77081e97747",
+      "message_changed": true,
+      "old_subject": "Close native ctypes pointer microchanges",
+      "new_subject": "Close sibling native ctypes pointer microchanges",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "c9e26348b8edb52a047c44e781387a58d4cc452b",
+      "new_commit": "0404bf377efdb88d28ede88009061f7a146f491f",
+      "message_changed": true,
+      "old_subject": "Record current main integration reference",
+      "new_subject": "Record the clean integrated main reference",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "70ab3b0a449ab06be4d5f926bdf48c2f55ec46c2",
+      "new_commit": "6954e7ecf72c95ac1895f0f144c9b9f10bed659e",
+      "message_changed": true,
+      "old_subject": "Fuse exact YUYV recording preparation",
+      "new_subject": "Fuse exact YUYV recording preparation",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "3b6873889d76a3b8dd44427a01a98c94689928b1",
+      "new_commit": "034c605942cd4e103e5b173bf03a32c5237044dd",
+      "message_changed": false,
+      "old_subject": "Preserve recorder queue headroom evidence",
+      "new_subject": "Preserve recorder queue headroom evidence",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "234faebd0844f9ba021d381bb5bc4c64e2e0b62c",
+      "new_commit": "6ae314edf70ac4dd48505bab8d48e2875e1d2336",
+      "message_changed": false,
+      "old_subject": "Reject detector preprocess graph overhead",
+      "new_subject": "Reject detector preprocess graph overhead",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "0aaad25b402a622dd56388f831056fe848e93665",
+      "new_commit": "f86c813d99452acb095509e7143ae98a1dfdf5ef",
+      "message_changed": false,
+      "old_subject": "Overlap next detector batch with current CPU tail",
+      "new_subject": "Overlap next detector batch with current CPU tail",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "800bd491d4ee719a25048c7b38e5e1b4ef792532",
+      "new_commit": "31fd8102da473f8d543eebbc1fbfc021af5cce0e",
+      "message_changed": false,
+      "old_subject": "Record detector prefetch acceptance",
+      "new_subject": "Record detector prefetch acceptance",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "ebc3ff57f1815a933ff81a940b71775cb0bab831",
+      "new_commit": "3a45d449c13fed006a55c92999cbb44bacaa4950",
+      "message_changed": false,
+      "old_subject": "Record detector prefetch recognition fairness",
+      "new_subject": "Record detector prefetch recognition fairness",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "ecd7c0bf88f55231b38a63454a9b66f47b060d35",
+      "new_commit": "998d0ef086e9157f922edb029d47ffed0f22957d",
+      "message_changed": false,
+      "old_subject": "Add detector prefetch final repeat evidence",
+      "new_subject": "Add detector prefetch final repeat evidence",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "89b25cfdc6eb3c6180f31e0d1685e5d174a25d5b",
+      "new_commit": "74d83de1c658ee88031ab8542d57a751fbec5b57",
+      "message_changed": false,
+      "old_subject": "Probe recorder durability overlap",
+      "new_subject": "Probe recorder durability overlap",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "9a982cf4eae175c0323b3728ba2f80b3c11be10c",
+      "new_commit": "f3320679aed1a2f5f80517660f9e7b6837d90153",
+      "message_changed": false,
+      "old_subject": "Report recorder IO thread ownership",
+      "new_subject": "Report recorder IO thread ownership",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "64e9f3ea4338e973b9f33194757101e06a802d02",
+      "new_commit": "fcb2d42284378410c130f777c68d3df2178f3396",
+      "message_changed": false,
+      "old_subject": "Record bounded recorder durability overlap",
+      "new_subject": "Record bounded recorder durability overlap",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "1b8d6bb7bbcd716744aa5457d6e604d08405a6bc",
+      "new_commit": "199dce664907676965e3ce70e836e6e86f8bce5b",
+      "message_changed": false,
+      "old_subject": "Record exact final whole-appliance verification",
+      "new_subject": "Record exact final whole-appliance verification",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "1ba6af9dbda792b9181c08fa3a27e6ba96d10740",
+      "new_commit": "21db1cec39834c9b440dfe982c997dad6c8751a8",
+      "message_changed": false,
+      "old_subject": "Summarize the final optimized appliance stack",
+      "new_subject": "Summarize the final optimized appliance stack",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "8d91bb7360481a3fa69ea382547edafb30fe0cb9",
+      "new_commit": "e7f06c6f675b147dc3b2b3f64ae7de78e7917da3",
+      "message_changed": false,
+      "old_subject": "Expose CUDA owners in compact trace reports",
+      "new_subject": "Expose CUDA owners in compact trace reports",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "26e5ded1f8ae5d63dd863a5d5e3873d71e1e560f",
+      "new_commit": "e062df60061316ad10278a85c0c9f05d6c4f7861",
+      "message_changed": false,
+      "old_subject": "Record the reopened whole-appliance anomaly audit",
+      "new_subject": "Record the reopened whole-appliance anomaly audit",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "457271a8458eb3563cd7e20b57b0961f3b7b990e",
+      "new_commit": "726dfaa228daa044bb7e25933880a8594ef7cd9c",
+      "message_changed": false,
+      "old_subject": "Attribute Passage cost under populated load",
+      "new_subject": "Attribute Passage cost under populated load",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "b437369dfac96aba7380c2dab347c1f63a8987ac",
+      "new_commit": "4237c960517fbbd744bf96feb6698ed2698a31f8",
+      "message_changed": false,
+      "old_subject": "Reject the Passage motion-history list swap",
+      "new_subject": "Reject the Passage motion-history list swap",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "a7b3db7d8b4bc02f3d529ad3fdc838262c4150d5",
+      "new_commit": "4e2c41570f8f06724470e6dcda72ef97a4ca9836",
+      "message_changed": false,
+      "old_subject": "Reject cached Passage motion logarithms",
+      "new_subject": "Reject cached Passage motion logarithms",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "249cf8a7968c2b8d96aa02c809ca1b9f102f1ae7",
+      "new_commit": "6c42f526dbae65ec2a761511e6364f688333995b",
+      "message_changed": false,
+      "old_subject": "Reject Passage lifecycle reparse reuse",
+      "new_subject": "Reject Passage lifecycle reparse reuse",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "8306eeac7b92c2ef33e604ce2bf82fde8b2a46e5",
+      "new_commit": "cad46dffedbb30bfc405bdd1ad32d6f53f91c350",
+      "message_changed": false,
+      "old_subject": "Separate warmup client retries from measured-phase failures",
+      "new_subject": "Separate warmup client retries from measured-phase failures",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "aa739548d1f7c942a0988f4facabb61f0f2240d6",
+      "new_commit": "35cc9286118fa2d28ef9cefe142a330f37c0a580",
+      "message_changed": false,
+      "old_subject": "Record the final post-audit appliance verification",
+      "new_subject": "Record the final post-audit appliance verification",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "ff74f299d01fde1ec8253f858dae34f0e35e8856",
+      "new_commit": "e7d6fa10b1da5e71e966a0343ee9dd525515c542",
+      "message_changed": false,
+      "old_subject": "Retry qualified Camera B YUYV before BGR fallback",
+      "new_subject": "Retry qualified Camera B YUYV before BGR fallback",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "204de41a9e10730f9206d4d5d6d2741c9d1b89c4",
+      "new_commit": "6144f40626c5f1308046211ca34b18410b53f97e",
+      "message_changed": false,
+      "old_subject": "Accept the bounded Camera B YUYV startup reopen",
+      "new_subject": "Accept the bounded Camera B YUYV startup reopen",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "01771cc22ef6cc2ca564ac2f4aa1e6d4564951f1",
+      "new_commit": "0954b8c7c0bc3a1823f9d4cab8f77b721dd8a335",
+      "message_changed": false,
+      "old_subject": "Record a superseded YUYV startup follow-up screen",
+      "new_subject": "Record a superseded YUYV startup follow-up screen",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "b0e6f5e320813075da18de2c45f464c5335f2287",
+      "new_commit": "54d8ffbbfa723ea39ed8f00a67e279b46c0394b3",
+      "message_changed": false,
+      "old_subject": "Revert the superseded YUYV follow-up receipt",
+      "new_subject": "Revert the superseded YUYV follow-up receipt",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "0c88e1b577a442c0abb2e1f81dca444a71b94fcc",
+      "new_commit": "09425e6b8163caa1b6b9a53da4fbfaa7b8f5b1ae",
+      "message_changed": false,
+      "old_subject": "Close optimization repository housekeeping",
+      "new_subject": "Close optimization repository housekeeping",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    },
+    {
+      "old_commit": "ea8f12a00a669de57118b8831e11ec044f25834f",
+      "new_commit": "6a61bcc4f9adee8b7790d1845128e7950f2d7489",
+      "message_changed": false,
+      "old_subject": "Document the closeout history rewrite",
+      "new_subject": "Document the closeout history rewrite",
+      "tree_identical": true,
+      "author_date_preserved": true,
+      "committer_date_preserved": true
+    }
+  ],
+  "verification": {
+    "all_trees_identical": true,
+    "all_author_dates_preserved": true,
+    "all_committer_dates_preserved": true,
+    "old_tip_vs_rewritten_tip_diff": "empty"
+  },
+  "decision": "ACCEPT. The second pass makes the accepted/rejected runtime history substantially more readable without changing repository content or rewriting historical benchmark claims."
+}
