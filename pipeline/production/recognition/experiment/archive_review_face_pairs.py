@@ -61,15 +61,6 @@ def _quantiles(values: list[float]) -> dict[str, float | int | None]:
     }
 
 
-def _sample_indexes(start: int, end: int, limit: int) -> list[int]:
-    if limit < 1 or end < start:
-        return []
-    count = min(limit, end - start + 1)
-    if count == 1:
-        return [int(round((start + end) / 2.0))]
-    return sorted({int(round(value)) for value in np.linspace(start, end, count)})
-
-
 def _head_confidence(track: dict[str, Any] | None) -> float:
     if not track:
         return -1.0
