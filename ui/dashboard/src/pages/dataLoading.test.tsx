@@ -228,7 +228,7 @@ it("renders exact native candidate faces for review", async () => {
     .toContain("data:image/png");
 });
 
-it("links only the two explicitly selected provisional encounters", async () => {
+it("links only the two explicitly selected candidate encounters", async () => {
   vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
   vi.mocked(apiGet).mockResolvedValue({
     available: true,
@@ -262,7 +262,7 @@ it("links only the two explicitly selected provisional encounters", async () => 
     />,
   ));
 
-  const selectButtons = [...host.querySelectorAll<HTMLButtonElement>(".provisional-review-select")];
+  const selectButtons = [...host.querySelectorAll<HTMLButtonElement>(".candidate-review-select")];
   expect(selectButtons).toHaveLength(2);
   await act(async () => selectButtons[0].click());
   await act(async () => selectButtons[1].click());

@@ -155,22 +155,22 @@ export function EnrollmentPage({
     .filter((row) => row.label.toLowerCase().includes(search.toLowerCase()));
 
   const selectedRow = rows.find((row) => row.label === selected) ?? null;
-  const allProvisionalEncounters = Array.isArray(galleryReview?.encounters)
+  const allCandidateEncounters = Array.isArray(galleryReview?.encounters)
     ? galleryReview.encounters
     : [];
   const focusedEncounter = gallerySelection.length
-    ? allProvisionalEncounters.find((item) => item.encounter_id === gallerySelection[0])
+    ? allCandidateEncounters.find((item) => item.encounter_id === gallerySelection[0])
     : null;
   const focusedIds = new Set([
     ...gallerySelection,
     ...(focusedEncounter?.candidate_encounter_ids ?? []),
   ]);
-  const provisionalEncounters = focusedIds.size
+  const candidateEncounters = focusedIds.size
     ? [
-        ...allProvisionalEncounters.filter((item) => focusedIds.has(text(item.encounter_id))),
-        ...allProvisionalEncounters.filter((item) => !focusedIds.has(text(item.encounter_id))),
+        ...allCandidateEncounters.filter((item) => focusedIds.has(text(item.encounter_id))),
+        ...allCandidateEncounters.filter((item) => !focusedIds.has(text(item.encounter_id))),
       ].slice(0, 12)
-    : allProvisionalEncounters.slice(0, 12);
+    : allCandidateEncounters.slice(0, 12);
   const promotionReady = (
     gallerySelection.length === 1
     && number(focusedEncounter?.profile_size, 0) >= 2
@@ -190,7 +190,7 @@ export function EnrollmentPage({
     const pairAction = action === "link" || action === "cannot_link" || action === "allow_link";
     if (!first || (pairAction && !second)) return;
     if (action === "delete" && !window.confirm(
-      "Delete this provisional biometric evidence? The current encounter will be tombstoned so it cannot silently recreate itself.",
+      "Delete this candidate biometric evidence? The current encounter will be tombstoned so it cannot silently recreate itself.",
     )) return;
     setGalleryWorking(true);
     setGalleryMessage(null);
@@ -200,10 +200,10 @@ export function EnrollmentPage({
       await refreshGalleryReview();
       const message: Record<FaceGalleryReviewAction, string> = {
         link: "Marked same person. The two reviewed profiles are now linked.",
-        split: "Encounter split back into its own provisional profile.",
+        split: "Encounter split back into its own candidate profile.",
         cannot_link: "Marked different people. This pair will stay separate.",
         allow_link: "Different-person constraint cleared.",
-        delete: "Provisional evidence deleted and tombstoned.",
+        delete: "Candidate evidence deleted and tombstoned.",
       };
       setGalleryMessage(message[action]);
     } catch (reason) {
@@ -436,16 +436,16 @@ export function EnrollmentPage({
         </main>
       </div>
 
-      <section className="provisional-review" aria-label="Provisional face review">
-        <header className="provisional-review-head">
+      <section className="candidate-review" aria-label="Candidate face review">
+        <header className="candidate-review-head">
           <div>
             <strong>Candidate face review</strong>
             <span>These are the exact aligned faces used for AdaFace. Similarity only decides what to show next.</span>
           </div>
-          <span className="provisional-review-mode">Review only</span>
+          <span className="candidate-review-mode">Review only</span>
         </header>
-        {galleryMessage ? <div className="provisional-review-message">{galleryMessage}</div> : null}
-        <div className="provisional-review-toolbar" aria-label="Provisional review actions">
+        {galleryMessage ? <div className="candidate-review-message">{galleryMessage}</div> : null}
+        <div className="candidate-review-toolbar" aria-label="Candidate review actions">
           <span>{gallerySelection.length ? `${gallerySelection.length} selected` : "Select up to two reviewed encounters"}</span>
           <div>
             <button type="button" disabled={galleryWorking || gallerySelection.length !== 1} onClick={() => void runGalleryAction("split")}>Split profile</button>
@@ -465,7 +465,7 @@ export function EnrollmentPage({
             <button type="button" className="danger-text-button" disabled={galleryWorking || gallerySelection.length !== 1} onClick={() => void runGalleryAction("delete")}>Delete evidence</button>
           </div>
         </div>
-        <div className="provisional-review-promote">
+        <div className="candidate-review-promote">
           <input
             value={galleryLabelDraft}
             onChange={(event) => setGalleryLabelDraft(event.target.value)}
@@ -485,10 +485,10 @@ export function EnrollmentPage({
           </span>
         </div>
         {galleryError ? (
-          <div className="provisional-review-empty"><strong>Review feed unavailable</strong><span>{galleryError}</span></div>
-        ) : provisionalEncounters.length ? (
-          <div className="provisional-review-list">
-            {provisionalEncounters.map((encounter) => {
+          <div className="candidate-review-empty"><strong>Review feed unavailable</strong><span>{galleryError}</span></div>
+        ) : candidateEncounters.length ? (
+          <div className="candidate-review-list">
+            {candidateEncounters.map((encounter) => {
               const encounterId = text(encounter.encounter_id).trim();
               const selectedForReview = gallerySelection.includes(encounterId);
               const profileId = text(encounter.profile_id).trim();
@@ -501,10 +501,10 @@ export function EnrollmentPage({
                 && focusedEncounter.candidate_encounter_ids?.includes(encounterId),
               );
               return (
-                <div className={`provisional-review-row ${selectedForReview ? "selected" : ""}`} key={encounterId}>
+                <div className={`candidate-review-row ${selectedForReview ? "selected" : ""}`} key={encounterId}>
                   <button
                     type="button"
-                    className="provisional-review-select"
+                    className="candidate-review-select"
                     aria-pressed={selectedForReview}
                     onClick={() => toggleGallerySelection(encounterId)}
                   >
@@ -515,7 +515,7 @@ export function EnrollmentPage({
                       <GalleryCaptureImage key={text(capture.capture_id)} capture={capture} />
                     ))}
                   </div>
-                  <div className="provisional-review-copy">
+                  <div className="candidate-review-copy">
                     <strong>Encounter {encounterId || "unknown"}</strong>
                     <span>
                       {number(encounter.capture_count, captures.length)} exact face{captures.length === 1 ? "" : "s"}
@@ -529,12 +529,12 @@ export function EnrollmentPage({
             })}
           </div>
         ) : (
-          <div className="provisional-review-empty">
+          <div className="candidate-review-empty">
             <strong>No reviewable native encounters yet</strong>
             <span>{galleryReview?.reason || "No clear live-PAD unknown face has been retained yet."}</span>
           </div>
         )}
-        <footer className="provisional-review-note">
+        <footer className="candidate-review-note">
           Same/different decisions come from these saved face images. Embeddings are retrieval only; nothing links automatically.
         </footer>
       </section>

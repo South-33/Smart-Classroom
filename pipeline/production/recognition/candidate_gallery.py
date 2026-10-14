@@ -1,9 +1,9 @@
-"""Bounded native face captures for agent-reviewed provisional enrollment.
+"""Bounded native face captures for agent-reviewed candidate enrollment.
 
 The live engine already owns face alignment and AdaFace inference.  This store
 keeps only a few exact aligned face images with the embeddings produced from
 those same pixels.  Embedding similarity is used for retrieval only; review
-actions are the sole authority for same/different provisional identity state.
+actions are the sole authority for same/different candidate identity state.
 """
 
 from __future__ import annotations
@@ -244,6 +244,31 @@ def _existing_encounter_ids(database: sqlite3.Connection) -> set[str]:
             "SELECT DISTINCT encounter_id FROM captures"
         ).fetchall()
     }
+
+
+def _delete_review_state(
+    database: sqlite3.Connection,
+    encounter_ids: Iterable[str],
+) -> None:
+    identifiers = tuple(sorted({str(value) for value in encounter_ids if str(value)}))
+    if not identifiers:
+        return
+    placeholders = ",".join("?" for _ in identifiers)
+    database.execute(
+        f"DELETE FROM review_actions WHERE encounter_id IN ({placeholders}) "
+        f"OR other_encounter_id IN ({placeholders})",
+        identifiers + identifiers,
+    )
+
+
+def _prune_deleted_encounters(database: sqlite3.Connection) -> None:
+    # Old run/epoch IDs cannot reappear after the engine that created them is
+    # gone. Keep only a bounded recent tombstone set for the active pilot.
+    database.execute(
+        "DELETE FROM deleted_encounters WHERE rowid IN ("
+        "SELECT rowid FROM deleted_encounters ORDER BY deleted_at DESC "
+        "LIMIT -1 OFFSET 5000)"
+    )
 
 
 def _file_signature(path: Path) -> tuple[int, int] | None:
@@ -1077,13 +1102,8 @@ def apply_candidate_review_action(
                 "(encounter_id,deleted_at) VALUES (?,?)",
                 (first, time.time()),
             )
-            # Keep tombstones bounded; old run/epoch IDs cannot reappear once
-            # the engine that created them is gone.
-            database.execute(
-                "DELETE FROM deleted_encounters WHERE rowid IN ("
-                "SELECT rowid FROM deleted_encounters ORDER BY deleted_at DESC "
-                "LIMIT -1 OFFSET 5000)"
-            )
+            _delete_review_state(database, (first,))
+            _prune_deleted_encounters(database)
             database.commit()
             return {
                 "ok": True,
@@ -1258,6 +1278,8 @@ def delete_candidate_profile(path: Path, encounter_id: str) -> int:
             "(encounter_id,deleted_at) VALUES (?,?)",
             [(member, now) for member in members],
         )
+        _delete_review_state(database, members)
+        _prune_deleted_encounters(database)
         database.commit()
     return removed
 

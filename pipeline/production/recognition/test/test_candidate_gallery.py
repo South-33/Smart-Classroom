@@ -12,6 +12,7 @@ from pipeline.production.recognition.candidate_gallery import (
     candidate_face_image,
     candidate_profile_export,
     candidate_review_payload,
+    delete_candidate_profile,
 )
 
 
@@ -304,6 +305,11 @@ def test_review_actions_are_explicit_reversible_and_delete_pixels(tmp_path) -> N
             "SELECT COUNT(*) FROM deleted_encounters WHERE encounter_id=?",
             (different,),
         ).fetchone()[0] == 1
+        assert database.execute(
+            "SELECT COUNT(*) FROM review_actions "
+            "WHERE encounter_id=? OR other_encounter_id=?",
+            (different, different),
+        ).fetchone()[0] == 0
 
 
 def test_corrupted_face_bytes_are_rejected_before_serving_or_promotion(tmp_path) -> None:
@@ -489,3 +495,8 @@ def test_promotion_export_requires_linked_encounters_and_round_robins_faces(tmp_
         min(first, second),
         max(first, second),
     ]
+    assert delete_candidate_profile(path, first) == 6
+    with sqlite3.connect(path) as database:
+        assert database.execute("SELECT COUNT(*) FROM captures").fetchone()[0] == 0
+        assert database.execute("SELECT COUNT(*) FROM review_actions").fetchone()[0] == 0
+        assert database.execute("SELECT COUNT(*) FROM deleted_encounters").fetchone()[0] == 2

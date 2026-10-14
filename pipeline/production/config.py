@@ -751,7 +751,7 @@ class EnrollmentPolicy:
 
 @dataclass(frozen=True, slots=True)
 class FaceGalleryPolicy:
-    """Bounded exact-face capture for agent-reviewed provisional enrollment."""
+    """Bounded exact-face capture for agent-reviewed candidate enrollment."""
 
     mode: str = "off"
     min_interval_seconds: float = 1.5

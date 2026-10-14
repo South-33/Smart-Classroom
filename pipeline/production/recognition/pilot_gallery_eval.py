@@ -1,4 +1,4 @@
-"""Read-only, privacy-minimized diagnostics for a proposed provisional face gallery.
+"""Read-only, privacy-minimized diagnostics for the candidate face gallery.
 
 No face recognition models are loaded. Recording sidecars establish capture
 coverage, not identity truth. Only manually reviewed, visit-separated vectors
