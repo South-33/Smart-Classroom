@@ -239,6 +239,35 @@
       "control_oldest_queue_age_ms_mean": 3797.2991666666667,
       "candidate_oldest_queue_age_ms_mean": 4313.87173076923,
       "note": "The full candidate has a somewhat older recognition queue than the earlier control, but the runs were not an immediate matched A/B. Treat that difference as a monitoring signal, not a causal regression claim."
+    },
+    "final_loaded_repeat": {
+      "run": "jetson/benchmark/output/detector-prefetch-final-800bd491-loaded-20261014",
+      "workload_complete": true,
+      "recording_drops": 0,
+      "queue_max_fill_ratio": 0.125,
+      "busy": {
+        "processed_fps_per_camera": 29.77423211724524,
+        "prefetch_hits_last_30s": 60,
+        "prefetch_wastes_last_30s": 0,
+        "pad_completed_tracks": 12,
+        "identity_completed_tracks": 12,
+        "oldest_queue_age_ms_mean": 2286.4754444444443,
+        "oldest_queue_age_ms_p95": 2947.75685
+      },
+      "overload": {
+        "processed_fps_per_camera": 27.427620632324118,
+        "capture_missing_total": 43,
+        "scheduler_replaced_total": 102,
+        "prefetch_hits_last_30s": 531,
+        "prefetch_wastes_last_30s": 53,
+        "prefetch_hit_rate_percent": 90.92465753424658,
+        "pad_completed_tracks": 40,
+        "identity_completed_tracks": 36,
+        "oldest_queue_age_ms_mean": 5626.841923076922,
+        "oldest_queue_age_ms_p95": 7681.0857000000005,
+        "oldest_unadmitted_age_ms_p95": 5221.8774
+      },
+      "interpretation": "A third loaded candidate run remains lossless in the recorder, repeats the material overload throughput gain, and does not show recognition starvation. It completes all 40 PAD tracks and 36 identity tracks while queue tails are no worse than the matched control screen. This supports the bounded overlap while retaining the explicit rule that recognition freshness is monitored separately from camera FPS."
     }
   },
   "semantics": {
