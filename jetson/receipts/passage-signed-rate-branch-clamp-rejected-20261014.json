@@ -1,0 +1,29 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Evaluate replacing max/min signed-rate clamping with explicit branches in Passage feature packing.",
+  "semantic_gate": {
+    "nan_inf_and_finite_clamp_semantics_preserved": true,
+    "production_changed": false
+  },
+  "call_frequency_upper_bound": {
+    "people": 30,
+    "calls_per_person_per_pack": 4,
+    "pack_hz": 20,
+    "calls_per_second": 2400
+  },
+  "local_microprobe": {
+    "reference_us_per_call": 0.2532568,
+    "candidate_us_per_call": 0.16309065,
+    "saved_us_per_call": 0.09016615,
+    "implied_one_core_percent_at_2400hz": 0.021639876
+  },
+  "jetson_microprobe": {
+    "rounds": 750000,
+    "reference_us_per_call": 0.8349318347,
+    "candidate_us_per_call": 0.5140193067,
+    "saved_us_per_call": 0.320912528,
+    "implied_one_core_percent_at_2400hz": 0.07701900672
+  },
+  "complexity_tradeoff": "The branch version is longer and less immediately readable than max/min while saving less than 0.1% of one core even under an intentionally dense 30-person Passage workload.",
+  "decision": "REJECT. Keep the existing max/min clamp. The device saving is too small to justify the code-shape regression."
+}
