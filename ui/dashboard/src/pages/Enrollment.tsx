@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiGet, sendControl } from "../api";
+import {
+  apiGet,
+  sendControl,
+  setFaceGalleryReviewAction,
+  type FaceGalleryReviewAction,
+} from "../api";
 import { Switch } from "../components/Controls";
 import { number, record, text } from "../lib/data";
 import { IDENTITY_ROLES, identityRoleLabels, type IdentityRole } from "../lib/identityRoles";
@@ -68,6 +73,9 @@ export function EnrollmentPage({
   const [working, setWorking] = useState(false);
   const [galleryReview, setGalleryReview] = useState<FaceGalleryReviewPayload | null>(null);
   const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [gallerySelection, setGallerySelection] = useState<string[]>([]);
+  const [galleryWorking, setGalleryWorking] = useState(false);
+  const [galleryMessage, setGalleryMessage] = useState<string | null>(null);
   const pendingIdentityState = useRef(new Map<string, boolean>());
   const pendingIdentityRoles = useRef(new Map<string, IdentityRole[]>());
 
@@ -93,6 +101,15 @@ export function EnrollmentPage({
     setNameDraft(selected ?? "");
   }, [selected]);
 
+  async function refreshGalleryReview() {
+    const next = await apiGet<FaceGalleryReviewPayload>("/api/v1/face-gallery/review");
+    setGalleryReview(next);
+    setGalleryError(null);
+    setGallerySelection((current) => current.filter((encounterId) => (
+      next.encounters?.some((encounter) => encounter.encounter_id === encounterId)
+    )));
+  }
+
   useEffect(() => {
     if (!pageActive) return;
     const stop = startSerialPoll(async (isCurrent) => {
@@ -101,6 +118,9 @@ export function EnrollmentPage({
         if (!isCurrent()) return;
         setGalleryReview(next);
         setGalleryError(null);
+        setGallerySelection((current) => current.filter((encounterId) => (
+          next.encounters?.some((encounter) => encounter.encounter_id === encounterId)
+        )));
       } catch (reason) {
         if (!isCurrent()) return;
         setGalleryError(reason instanceof Error ? reason.message : String(reason));
@@ -135,6 +155,43 @@ export function EnrollmentPage({
     const atSeconds = number(link.at_seconds, Number.NaN);
     if (!encounterId || !sessionId || startedAt == null || !Number.isFinite(atSeconds)) return;
     onOpenGalleryRecording(encounterId, startedAt as string | number, sessionId, atSeconds);
+  }
+
+  function toggleGallerySelection(encounterId: string) {
+    setGallerySelection((current) => {
+      if (current.includes(encounterId)) return current.filter((value) => value !== encounterId);
+      if (current.length >= 2) return [current[1], encounterId];
+      return [...current, encounterId];
+    });
+  }
+
+  async function runGalleryAction(action: FaceGalleryReviewAction) {
+    const [first, second] = gallerySelection;
+    const pairAction = action === "link" || action === "cannot_link" || action === "allow_link";
+    if (!first || (pairAction && !second)) return;
+    if (action === "delete" && !window.confirm(
+      "Delete this provisional biometric evidence? It will be tombstoned so the retained shadow row cannot silently recreate it.",
+    )) return;
+    setGalleryWorking(true);
+    setGalleryMessage(null);
+    try {
+      await setFaceGalleryReviewAction(action, first, pairAction ? second : undefined);
+      setGallerySelection([]);
+      await refreshGalleryReview();
+      const message: Record<FaceGalleryReviewAction, string> = {
+        save: "Evidence frozen for durable review.",
+        link: "Reviewed encounters linked. Trusted anchors were not changed.",
+        split: "Encounter split back into its own provisional profile.",
+        cannot_link: "Pair marked keep-separate.",
+        allow_link: "Keep-separate constraint cleared.",
+        delete: "Provisional evidence deleted and tombstoned.",
+      };
+      setGalleryMessage(message[action]);
+    } catch (reason) {
+      setGalleryMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setGalleryWorking(false);
+    }
   }
 
   async function toggleIdentity(label: string, enabled: boolean) {
@@ -345,6 +402,18 @@ export function EnrollmentPage({
           </div>
           <span className="provisional-review-mode">Review only</span>
         </header>
+        {galleryMessage ? <div className="provisional-review-message">{galleryMessage}</div> : null}
+        <div className="provisional-review-toolbar" aria-label="Provisional review actions">
+          <span>{gallerySelection.length ? `${gallerySelection.length} selected` : "Select up to two reviewed encounters"}</span>
+          <div>
+            <button type="button" disabled={galleryWorking || gallerySelection.length !== 1} onClick={() => void runGalleryAction("save")}>Freeze evidence</button>
+            <button type="button" disabled={galleryWorking || gallerySelection.length !== 1} onClick={() => void runGalleryAction("split")}>Split profile</button>
+            <button type="button" disabled={galleryWorking || gallerySelection.length !== 2} onClick={() => void runGalleryAction("link")}>Link selected</button>
+            <button type="button" disabled={galleryWorking || gallerySelection.length !== 2} onClick={() => void runGalleryAction("cannot_link")}>Keep separate</button>
+            <button type="button" disabled={galleryWorking || gallerySelection.length !== 2} onClick={() => void runGalleryAction("allow_link")}>Allow link</button>
+            <button type="button" className="danger-text-button" disabled={galleryWorking || gallerySelection.length !== 1} onClick={() => void runGalleryAction("delete")}>Delete evidence</button>
+          </div>
+        </div>
         {galleryError ? (
           <div className="provisional-review-empty"><strong>Review feed unavailable</strong><span>{galleryError}</span></div>
         ) : provisionalEncounters.length ? (
@@ -354,8 +423,18 @@ export function EnrollmentPage({
               const link = record(encounter.recording);
               const hasRecording = Boolean(text(link.session).trim()) && link.at_seconds != null && link.started_at != null;
               const linkState = text(link.state).trim();
+              const selectedForReview = gallerySelection.includes(encounterId);
+              const reviewState = text(encounter.review_state).trim();
               return (
-                <div className="provisional-review-row" key={encounterId}>
+                <div className={`provisional-review-row ${selectedForReview ? "selected" : ""}`} key={encounterId}>
+                  <button
+                    type="button"
+                    className="provisional-review-select"
+                    aria-pressed={selectedForReview}
+                    onClick={() => toggleGallerySelection(encounterId)}
+                  >
+                    {selectedForReview ? "Selected" : "Select"}
+                  </button>
                   <div className="provisional-review-copy">
                     <strong>Encounter {encounterId || "unknown"}</strong>
                     <span>
@@ -364,6 +443,7 @@ export function EnrollmentPage({
                     </span>
                   </div>
                   <div className="provisional-review-actions">
+                    {reviewState === "saved" ? <span className="provisional-evidence-badge saved">frozen</span> : null}
                     {linkState ? <span className={`provisional-evidence-badge ${linkState}`}>{linkState} footage</span> : null}
                     <button
                       type="button"

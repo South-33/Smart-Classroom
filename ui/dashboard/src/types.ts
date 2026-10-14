@@ -61,6 +61,7 @@ export interface FaceGalleryEncounter extends UnknownRecord {
   recording?: FaceGalleryRecordingLink | null;
   recording_exact_links?: number;
   recording_near_links?: number;
+  review_state?: "live" | "saved" | string;
 }
 
 export interface FaceGalleryReviewPayload extends UnknownRecord {

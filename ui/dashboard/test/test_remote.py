@@ -538,6 +538,146 @@ def test_remote_bridge_exposes_read_only_face_gallery_review_links(tmp_path) -> 
             server_thread.join(timeout=3.0)
 
 
+def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path) -> None:
+    shadow_db = tmp_path / "face_gallery_shadow.sqlite3"
+    store = ShadowFaceGalleryStore(
+        shadow_db,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    observation_index = 0
+    for epoch, vectors in {
+        100: ([1.0, 0.0, 0.0], [0.95, 0.31, 0.0], [0.95, -0.31, 0.0]),
+        200: ([0.99, 0.02, 0.0], [0.94, 0.34, 0.0], [0.96, -0.28, 0.0]),
+    }.items():
+        for vector in vectors:
+            assert store.record(
+                run_id="review-run",
+                slot_id="A",
+                camera_role="inside",
+                track_id=epoch,
+                track_epoch_frame_index=epoch,
+                frame_index=100 + observation_index,
+                timestamp_ms=1_000.0 + observation_index * 500.0,
+                embedding=np.asarray(vector, dtype=np.float32),
+                embedding_norm=20.0,
+                pad_status="live",
+                pad_live_score=0.99,
+                pad_spoof_score=0.01,
+                decision_status="unknown",
+                decision_label=None,
+                best_label="Private Candidate",
+                best_score=0.20,
+                second_label="Other Private Candidate",
+                second_score=0.10,
+                margin=0.10,
+                face_bbox=(10, 20, 110, 140),
+                track_bbox=(0, 0, 140, 300),
+                pose_direction=("FRONT", "LEFT", "RIGHT")[observation_index % 3],
+                quality_metrics={"laplacian_var": 80.0 + observation_index},
+                association_ambiguous=False,
+            )
+            observation_index += 1
+    store.flush()
+    store.close()
+
+    review_db = tmp_path / "provisional_face_reviews.sqlite3"
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        recordings_root=tmp_path / "recordings",
+        production_config_path=Path("pipeline/production/config.json"),
+        face_shadow_db_path=shadow_db,
+        face_review_db_path=review_db,
+    )
+    server_thread = _server_thread(server)
+
+    def get_review() -> dict:
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        try:
+            connection.request("GET", "/api/v1/face-gallery/review")
+            response = connection.getresponse()
+            payload = json.loads(response.read().decode("utf-8"))
+            assert response.status == 200
+            return payload
+        finally:
+            connection.close()
+
+    def action(payload: dict) -> tuple[int, dict]:
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        body = json.dumps(payload).encode("utf-8")
+        try:
+            connection.request(
+                "POST",
+                "/api/v1/face-gallery/review/action",
+                body=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Content-Length": str(len(body)),
+                },
+            )
+            response = connection.getresponse()
+            return response.status, json.loads(response.read().decode("utf-8"))
+        finally:
+            connection.close()
+
+    try:
+        server_thread.start()
+        initial = get_review()
+        ids = sorted(item["encounter_id"] for item in initial["encounters"])
+        assert len(ids) == 2
+        first, second = ids
+
+        status, linked = action({
+            "action": "link",
+            "encounter_id": first,
+            "other_encounter_id": second,
+        })
+        assert status == 200
+        assert linked["review_store"]["saved_encounters"] == 2
+        assert linked["review_store"]["review_actions"] == 1
+        after_link = get_review()
+        assert {item["review_state"] for item in after_link["encounters"]} == {"saved"}
+
+        status, rejected = action({
+            "action": "cannot_link",
+            "encounter_id": first,
+            "other_encounter_id": second,
+        })
+        assert status == 400
+        assert "split encounters" in rejected["error"]
+
+        status, split = action({"action": "split", "encounter_id": first})
+        assert status == 200
+        assert split["review_store"]["review_actions"] == 2
+        status, separated = action({
+            "action": "cannot_link",
+            "encounter_id": first,
+            "other_encounter_id": second,
+        })
+        assert status == 200
+        assert separated["review_store"]["review_actions"] == 3
+
+        status, deleted = action({"action": "delete", "encounter_id": first})
+        assert status == 200
+        assert deleted["review_store"]["deleted_encounters"] == 1
+        final = get_review()
+        assert [item["encounter_id"] for item in final["encounters"]] == [second]
+        assert final["review_store"]["saved_encounters"] == 1
+        assert final["review_store"]["deleted_encounters"] == 1
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
 def test_remote_control_reports_reconnecting_engine_channel_cleanly(tmp_path, monkeypatch) -> None:
     def missing_control_socket(*_args, **_kwargs):
         raise FileNotFoundError("control.sock")

@@ -42,7 +42,14 @@ from pipeline.production.runtime_metrics import MetricSet, RollingRate
 from pipeline.production.recording.status import read_recorder_status
 from pipeline.production.recording.library import RecordingLibrary
 from pipeline.production.recognition.provisional_gallery import GalleryPolicy
-from pipeline.production.recognition.shadow_profiles import shadow_profile_report
+from pipeline.production.recognition.provisional_review_store import (
+    ProvisionalReviewStore,
+    build_review_gallery,
+)
+from pipeline.production.recognition.shadow_profiles import (
+    build_shadow_encounters,
+    shadow_profile_report,
+)
 from pipeline.production.recognition.shadow_review import shadow_review_links
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
@@ -101,6 +108,18 @@ def _review_store_status_readonly(path: Path) -> dict[str, Any] | None:
             "saved_encounters": saved,
             "review_actions": actions,
             "deleted_encounters": deleted,
+            "saved_encounter_ids": [
+                str(row[0])
+                for row in database.execute(
+                    "SELECT encounter_id FROM saved_encounters ORDER BY encounter_id"
+                ).fetchall()
+            ],
+            "deleted_encounter_ids": [
+                str(row[0])
+                for row in database.execute(
+                    "SELECT encounter_id FROM deleted_encounters ORDER BY encounter_id"
+                ).fetchall()
+            ] if "deleted_encounters" in tables else [],
             "backend_counts": backends,
             "database_bytes": path.stat().st_size,
             "stores_face_pixels": False,
@@ -524,6 +543,11 @@ class RemoteServer:
             Route("/api/v1/recordings", self._recordings, methods=["GET"]),
             Route("/api/v1/face-gallery/review", self._face_gallery_review, methods=["GET"]),
             Route(
+                "/api/v1/face-gallery/review/action",
+                self._face_gallery_review_action,
+                methods=["POST"],
+            ),
+            Route(
                 "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
                 self._recording_frame,
                 methods=["GET"],
@@ -768,6 +792,25 @@ class RemoteServer:
                     _review_store_status_readonly,
                     self.face_review_db_path,
                 )
+            saved_ids = set(
+                str(value)
+                for value in (review_store or {}).get("saved_encounter_ids", [])
+            )
+            deleted_ids = set(
+                str(value)
+                for value in (review_store or {}).get("deleted_encounter_ids", [])
+            )
+            encounters = [
+                row
+                for row in encounters
+                if str(row.get("encounter_id") or "") not in deleted_ids
+            ]
+            for row in encounters:
+                row["review_state"] = (
+                    "saved"
+                    if str(row.get("encounter_id") or "") in saved_ids
+                    else "live"
+                )
             return self._json({
                 "available": bool(report.get("diagnostics", {}).get("available")),
                 "mode": "review_only",
@@ -794,6 +837,121 @@ class RemoteServer:
             })
         except (OSError, ValueError, sqlite3.Error) as exc:
             return self._json({"error": str(exc)}, status_code=422)
+
+    async def _face_gallery_review_action(self, request: Request) -> Response:
+        """Apply one explicit human review action to pseudonymous encounters."""
+        if error := self._auth_error(request):
+            return error
+        try:
+            payload = await self._payload(request)
+            action = str(payload.get("action") or "").strip().casefold()
+            first = str(payload.get("encounter_id") or "").strip()
+            second = str(payload.get("other_encounter_id") or "").strip() or None
+            supported = {
+                "save",
+                "link",
+                "split",
+                "cannot_link",
+                "allow_link",
+                "delete",
+            }
+            if action not in supported:
+                raise ValueError("unsupported face-gallery review action")
+            if not first:
+                raise ValueError("encounter_id is required")
+            if action in {"link", "cannot_link", "allow_link"} and second is None:
+                raise ValueError(f"{action} requires other_encounter_id")
+            if second == first:
+                raise ValueError("review actions require distinct encounters")
+
+            config = await run_in_threadpool(
+                load_production_config,
+                self.production_config_path,
+            )
+            policy = GalleryPolicy(
+                enrolled_hold_threshold=config.app.face.hold_threshold,
+                minimum_sample_median_similarity=None,
+                min_face_side_px=config.app.face.min_face_size,
+            )
+            current, _diagnostics = await run_in_threadpool(
+                build_shadow_encounters,
+                self.face_shadow_db_path,
+                policy=policy,
+            )
+            current_by_id = {item.encounter_id: item for item in current}
+            store = await run_in_threadpool(
+                ProvisionalReviewStore,
+                self.face_review_db_path,
+            )
+
+            if action == "delete":
+                await run_in_threadpool(store.delete_saved_encounter, first)
+                return self._json({
+                    "ok": True,
+                    "action": action,
+                    "encounter_id": first,
+                    "review_store": store.status(),
+                })
+
+            required = [first] + ([] if second is None else [second])
+            saved_ids = {
+                encounter.encounter_id
+                for encounter in await run_in_threadpool(store.load_saved_encounters)
+            }
+            deleted_ids = await run_in_threadpool(store.deleted_encounter_ids)
+            for encounter_id in required:
+                if encounter_id in deleted_ids:
+                    raise ValueError("deleted/tombstoned encounter cannot be reviewed implicitly")
+                if encounter_id in saved_ids:
+                    continue
+                encounter = current_by_id.get(encounter_id)
+                if encounter is None:
+                    raise ValueError("encounter is no longer available in the shadow inbox")
+                await run_in_threadpool(store.save_encounter, encounter)
+                saved_ids.add(encounter_id)
+
+            if action != "save":
+                gallery, _report = await run_in_threadpool(
+                    build_review_gallery,
+                    current,
+                    policy=policy,
+                    store=store,
+                    backend_id=(
+                        current_by_id[first].epoch.backend_id
+                        if first in current_by_id
+                        else next(
+                            encounter.epoch.backend_id
+                            for encounter in store.load_saved_encounters()
+                            if encounter.encounter_id == first
+                        )
+                    ),
+                )
+                if action == "link":
+                    assert second is not None
+                    gallery.link_encounter(first, gallery.encounter_profile[second])
+                elif action == "split":
+                    gallery.unlink_encounter(first)
+                elif action == "cannot_link":
+                    assert second is not None
+                    gallery.mark_cannot_link(first, second)
+                elif action == "allow_link":
+                    assert second is not None
+                    gallery.clear_cannot_link(first, second)
+                await run_in_threadpool(
+                    store.append_action,
+                    action,
+                    first,
+                    other_encounter_id=second,
+                )
+            return self._json({
+                "ok": True,
+                "action": action,
+                "encounter_id": first,
+                "other_encounter_id": second,
+                "review_store": store.status(),
+            })
+        except (KeyError, OSError, StopIteration, ValueError, sqlite3.Error) as exc:
+            return self._json({"error": str(exc)}, status_code=400)
 
     async def _recording_frame(self, request: Request) -> Response:
         if error := self._auth_error(request):

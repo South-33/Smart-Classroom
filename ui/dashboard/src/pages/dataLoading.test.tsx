@@ -6,10 +6,11 @@ vi.mock("../api", () => ({
   apiGet: vi.fn(),
   recordingFramePair: vi.fn(),
   sendControl: vi.fn(),
+  setFaceGalleryReviewAction: vi.fn(),
   setRecordingPassageIdentity: vi.fn(),
 }));
 vi.mock("../components/CameraPreview", () => ({ CameraPreview: () => null }));
-import { apiGet, recordingFramePair } from "../api";
+import { apiGet, recordingFramePair, setFaceGalleryReviewAction } from "../api";
 import { AttendancePage } from "./Attendance";
 import { EnrollmentPage } from "./Enrollment";
 import { RecordingsPage } from "./Recordings";
@@ -22,6 +23,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(apiGet).mockReset();
   vi.mocked(recordingFramePair).mockReset();
+  vi.mocked(setFaceGalleryReviewAction).mockReset();
   host = document.createElement("div");
   root = createRoot(host);
 });
@@ -227,4 +229,41 @@ it("opens provisional review evidence in Recordings at the exact retained source
     "20261014_120000_gallery",
     1.5,
   );
+});
+
+it("links only the two explicitly selected provisional encounters", async () => {
+  vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
+  vi.mocked(apiGet).mockResolvedValue({
+    available: true,
+    mode: "review_only",
+    automatic_linking: false,
+    suggestions_enabled: false,
+    encounters: [
+      { encounter_id: "encounter-a", sample_count: 3, anchor_count: 3, review_state: "saved" },
+      { encounter_id: "encounter-b", sample_count: 3, anchor_count: 3, review_state: "live" },
+    ],
+  });
+
+  await act(async () => root.render(
+    <EnrollmentPage
+      status={null}
+      pageActive
+      onOpenGalleryRecording={vi.fn()}
+    />,
+  ));
+
+  const selectButtons = [...host.querySelectorAll<HTMLButtonElement>(".provisional-review-select")];
+  expect(selectButtons).toHaveLength(2);
+  await act(async () => selectButtons[0].click());
+  await act(async () => selectButtons[1].click());
+  const link = [...host.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.trim() === "Link selected");
+  expect(link?.disabled).toBe(false);
+  await act(async () => link?.click());
+  expect(setFaceGalleryReviewAction).toHaveBeenCalledWith(
+    "link",
+    "encounter-a",
+    "encounter-b",
+  );
+  expect(host.textContent).toContain("Trusted anchors were not changed");
 });

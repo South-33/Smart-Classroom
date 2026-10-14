@@ -391,3 +391,21 @@ export const setRecordingPassageIdentity = (
   event_id: eventId,
   identity_label: identityLabel,
 });
+
+export type FaceGalleryReviewAction =
+  | "save"
+  | "link"
+  | "split"
+  | "cannot_link"
+  | "allow_link"
+  | "delete";
+
+export const setFaceGalleryReviewAction = (
+  action: FaceGalleryReviewAction,
+  encounterId: string,
+  otherEncounterId?: string,
+) => apiPost<JsonObject>("/api/v1/face-gallery/review/action", {
+  action,
+  encounter_id: encounterId,
+  ...(otherEncounterId ? { other_encounter_id: otherEncounterId } : {}),
+});
