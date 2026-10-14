@@ -171,7 +171,6 @@ class ShadowFaceGalleryStore:
         slot_id: str,
         camera_role: str | None,
         track_id: int,
-        track_epoch_frame_index: int | None,
         frame_index: int,
         timestamp_ms: float,
         embedding: np.ndarray,
@@ -191,6 +190,7 @@ class ShadowFaceGalleryStore:
         pose_direction: str | None,
         quality_metrics: Mapping[str, Any] | None,
         association_ambiguous: bool,
+        track_epoch_frame_index: int | None = None,
     ) -> bool:
         pad = str(pad_status or "untested")
         if self.require_live_pad and pad != "live":
