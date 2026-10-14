@@ -1,0 +1,98 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Establish a coherent whole-appliance compute checkpoint from exact committed main without overwriting the Jetson live checkout, which was carrying concurrent selective experimental overlays.",
+  "commit": "95120db3626a594402fc26566c8de6df445bcf7b",
+  "isolation": {
+    "method": "git archive of the exact commit on the laptop, synced as one experiment artifact, extracted under /tmp on Jetson, with symlinks only to existing immutable detector/pose/recognition model directories and the installed Passage checkpoint; production services were paused/restored only by the normal benchmark runner.",
+    "archive_sha256": "06b528828390a8902d8f2928b9786f962a8652b41ac4ef5cffdde2ddbc1f3a7e",
+    "production_config_probe": "PASS",
+    "native_preview_warm": "PASS",
+    "native_preview_jetson_tests": "3 passed",
+    "live_checkout_source_overwritten": false
+  },
+  "attempts": {
+    "first": {
+      "run": "jetson/benchmark/output/integrated-clean-95120db3-20261014",
+      "result": "INVALID PERFORMANCE TRIAL",
+      "reason": "Benchmark fail-fast detected hardware OC3 counter increase 10 -> 11 during enrollment_only. Services and production performance lease restored; do not use partial throughput as performance evidence."
+    },
+    "retry": {
+      "run": "jetson/benchmark/output/integrated-clean-95120db3-retry2-20261014",
+      "workload_complete": true,
+      "services_restored": true,
+      "missing_requested_work": [],
+      "oc3_counter": {
+        "first": 12,
+        "last": 12
+      },
+      "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+      "source_digest_sha256": "09774ca516a023b92fef2cebdadd4667be66f4a08527a0e11850fd77bbeadd80",
+      "artifact_digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+      "processed_fps_per_camera": {
+        "busy": 29.150615338667972,
+        "overload": 22.91151868790212,
+        "recovery": 29.917647595901627
+      },
+      "recording_fps": {
+        "busy": 14.733333333333333,
+        "overload": 14.766666666666667,
+        "recovery": 7.266666666666667
+      },
+      "enrollment": {
+        "enrollment_only": {
+          "requests": 13,
+          "images": 104,
+          "succeeded_requests": 13,
+          "completed_embeddings": 104
+        },
+        "enrollment": {
+          "requests": 3,
+          "images": 24,
+          "succeeded_requests": 3,
+          "completed_embeddings": 24
+        },
+        "busy": {
+          "requests": 3,
+          "images": 24,
+          "succeeded_requests": 3,
+          "completed_embeddings": 24
+        },
+        "overload": {
+          "requests": 2,
+          "images": 24,
+          "succeeded_requests": 2,
+          "completed_embeddings": 24
+        },
+        "timeouts": 0,
+        "interruptions": 0
+      },
+      "capture_process_cpu_ms_per_frame": {
+        "busy_A": 11.40822222222222,
+        "overload_A": 11.35888395904437,
+        "recovery_A": 11.318733333333332
+      }
+    }
+  },
+  "historical_mixed_run_comparison": {
+    "reference": "jetson/benchmark/output/current-integrated-full-20261014",
+    "scenario_equal": true,
+    "artifacts_equal": true,
+    "sampling_schema_equal": true,
+    "reference_source_digest_sha256": "7b6a77cd137de743f3db493d085eccf1505e324c2cf977b82204f414f8475fa0",
+    "source_files_changed_total": 33,
+    "runtime_source_files_changed": 23,
+    "fps_delta_percent_clean_vs_reference": {
+      "busy": -1.666826315930281,
+      "overload": -4.525028652061335,
+      "recovery": 0.05076687372900235
+    },
+    "camera_a_capture_cpu_ms_per_frame": {
+      "reference_busy": 9.979036912751678,
+      "clean_busy": 11.40822222222222,
+      "reference_overload": 10.009586440677968,
+      "clean_overload": 11.35888395904437
+    },
+    "interpretation": "NON-CAUSAL. The historical run used a mixed selectively-overlaid source tree, including runtime files that differ from committed main, and Camera A real MJPEG decode CPU also changed materially with real camera content. Do not attribute the FPS delta to the accepted committed optimizations or use it as a rollback gate."
+  },
+  "decision": "DIAGNOSTIC BASELINE. Keep the accepted committed optimizations. Use the successful clean commit run as coherent integration evidence for main and use matched same-source/same-condition A/B runs for causal optimization decisions. The benchmark intentionally reports observed frame misses/replacements; no work loss is hidden."
+}
