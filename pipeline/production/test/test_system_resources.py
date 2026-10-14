@@ -49,7 +49,7 @@ def test_thermal_snapshot_reads_fresh_temperatures_and_all_oc3_counters(tmp_path
     }
 
 
-def test_linux_memory_snapshot_reads_cuda_allocator_stats_once(tmp_path, monkeypatch):
+def test_linux_memory_snapshot_reads_nested_cuda_allocator_stats_once(tmp_path, monkeypatch):
     meminfo = tmp_path / "meminfo"
     status = tmp_path / "status"
     meminfo.write_text(
@@ -70,13 +70,11 @@ def test_linux_memory_snapshot_reads_cuda_allocator_stats_once(tmp_path, monkeyp
             return True
 
         @staticmethod
-        def memory_stats():
-            calls.append("memory_stats")
+        def memory_stats_as_nested_dict():
+            calls.append("memory_stats_as_nested_dict")
             return {
-                "allocated_bytes.all.current": 11,
-                "reserved_bytes.all.current": 22,
-                "allocated_bytes.all.peak": 33,
-                "reserved_bytes.all.peak": 44,
+                "allocated_bytes": {"all": {"current": 11, "peak": 33}},
+                "reserved_bytes": {"all": {"current": 22, "peak": 44}},
             }
 
     monkeypatch.setitem(
@@ -87,7 +85,7 @@ def test_linux_memory_snapshot_reads_cuda_allocator_stats_once(tmp_path, monkeyp
 
     snapshot = _linux_memory_snapshot(meminfo, status)
 
-    assert calls == ["memory_stats"]
+    assert calls == ["memory_stats_as_nested_dict"]
     assert snapshot["pytorch_cuda_allocated_bytes"] == 11
     assert snapshot["pytorch_cuda_reserved_bytes"] == 22
     assert snapshot["pytorch_cuda_peak_allocated_bytes"] == 33
