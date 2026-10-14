@@ -14,6 +14,7 @@ from pipeline.production.detection.prepare import (
     detector_imgsz_for_shape,
     detector_to_original_points,
     detector_to_original_xyxy,
+    detector_to_original_xyxy_batch,
     warmup_tensorrt_detector,
 )
 from pipeline.production.pose.body_pose import PoseKeypoints, estimate_pose_direction
@@ -691,6 +692,16 @@ class BatchedPersonTracker:
             strict=True,
         ):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
+            projection_detector_shape = (
+                tuple(int(value) for value in detector_imgsz)
+                if use_prepared_detector_frames
+                else None
+            )
+            projection_original_shape = (
+                tuple(int(value) for value in frame.shape[:2])
+                if use_prepared_detector_frames
+                else None
+            )
             decoded_boxes = None
             decoded_records: np.ndarray | None = None
             if len(result.boxes):
@@ -718,11 +729,13 @@ class BatchedPersonTracker:
                     if bool(getattr(self, "forensic_trace_enabled", False)):
                         records = decoded_records.copy()
                         if use_prepared_detector_frames:
-                            detector_shape = tuple(int(value) for value in detector_imgsz)
-                            original_shape = tuple(int(value) for value in frame.shape[:2])
+                            assert projection_detector_shape is not None
+                            assert projection_original_shape is not None
                             for record in records:
                                 record[:4] = detector_to_original_xyxy(
-                                    record[:4], detector_shape, original_shape
+                                    record[:4],
+                                    projection_detector_shape,
+                                    projection_original_shape,
                                 )
                         detection_records.append(records.tolist())
                     else:
@@ -762,10 +775,12 @@ class BatchedPersonTracker:
                 )
                 pose_data = self._pose_data(result)
                 if pose_data is not None and use_prepared_detector_frames:
+                    assert projection_detector_shape is not None
+                    assert projection_original_shape is not None
                     pose_data = detector_to_original_points(
                         pose_data,
-                        tuple(int(value) for value in detector_imgsz),
-                        tuple(int(value) for value in frame.shape[:2]),
+                        projection_detector_shape,
+                        projection_original_shape,
                     )
                 output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
                 if len(boxes) == 0 and not self._tracker_has_live_state(tracker):
@@ -802,8 +817,8 @@ class BatchedPersonTracker:
                 if use_prepared_detector_frames:
                     ax1, ay1, ax2, ay2 = detector_to_original_xyxy(
                         (ax1, ay1, ax2, ay2),
-                        tuple(int(value) for value in detector_imgsz),
-                        tuple(int(value) for value in frame.shape[:2]),
+                        projection_detector_shape,
+                        projection_original_shape,
                     )
                 class_index = int(auxiliary_class)
                 class_name = AUXILIARY_DISPLAY_CLASSES.get(class_index)
@@ -822,7 +837,16 @@ class BatchedPersonTracker:
                         class_name=class_name,
                     )
                 )
-            for row in tracked:
+            restored_tracked_boxes = (
+                detector_to_original_xyxy_batch(
+                    tracked[:, :4],
+                    projection_detector_shape,
+                    projection_original_shape,
+                )
+                if use_prepared_detector_frames and len(tracked) >= 6
+                else None
+            )
+            for tracked_index, row in enumerate(tracked):
                 x1, y1, x2, y2, track_id, score, class_id = row[:7]
                 if active_track_state and int(track_id) not in active_track_state:
                     continue
@@ -830,11 +854,13 @@ class BatchedPersonTracker:
                 class_name = self._class_name(result.names, class_index)
                 if class_name != PERSON_CLASS_NAME:
                     continue
-                if use_prepared_detector_frames:
+                if restored_tracked_boxes is not None:
+                    x1, y1, x2, y2 = restored_tracked_boxes[tracked_index]
+                elif use_prepared_detector_frames:
                     x1, y1, x2, y2 = detector_to_original_xyxy(
                         (x1, y1, x2, y2),
-                        tuple(int(value) for value in detector_imgsz),
-                        tuple(int(value) for value in frame.shape[:2]),
+                        projection_detector_shape,
+                        projection_original_shape,
                     )
                 bbox = (
                     int(round(x1)),

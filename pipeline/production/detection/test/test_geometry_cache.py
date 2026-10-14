@@ -5,6 +5,7 @@ import numpy as np
 from pipeline.production.detection.prepare import (
     _original_box_geometry,
     detector_to_original_xyxy,
+    detector_to_original_xyxy_batch,
 )
 
 
@@ -44,3 +45,34 @@ def test_cached_detector_box_geometry_matches_uncached_at_random_boundaries() ->
             _reference(box, detector_shape, original_shape)
         )
     assert _original_box_geometry.cache_info().currsize <= 32
+
+
+def test_batch_detector_box_geometry_is_scalar_exact() -> None:
+    rng = np.random.default_rng(20261014)
+    shapes = [
+        ((384, 640), (1080, 1920)),
+        ((352, 608), (1080, 1920)),
+        ((640, 640), (480, 640)),
+    ]
+    for detector_shape, original_shape in shapes:
+        for count in (0, 1, 4, 12, 30, 50):
+            for _ in range(40):
+                boxes = rng.normal(300.0, 500.0, (count, 6)).astype(np.float32)
+                expected = np.asarray(
+                    [
+                        detector_to_original_xyxy(
+                            box, detector_shape, original_shape
+                        )
+                        for box in boxes
+                    ],
+                    dtype=np.float64,
+                ).reshape(count, 4)
+                actual = detector_to_original_xyxy_batch(
+                    boxes, detector_shape, original_shape
+                )
+                np.testing.assert_array_equal(actual, expected)
+
+    with np.testing.assert_raises(ValueError):
+        detector_to_original_xyxy_batch(
+            np.empty((3, 3), dtype=np.float32), (384, 640), (1080, 1920)
+        )

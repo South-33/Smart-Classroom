@@ -16,6 +16,7 @@ from pipeline.production.pose.body_pose import PoseKeypoints
 from pipeline.production.detection.prepare import (
     detector_to_original_points,
     detector_to_original_xyxy,
+    detector_to_original_xyxy_batch,
 )
 from pipeline.production.timing_trace import stage_marker
 
@@ -76,10 +77,19 @@ def match_pose_to_tracks(
     if not track_boxes or len(detections.boxes) == 0 or detections.keypoints.size == 0:
         return {}
 
-    restored_boxes = [
-        detector_to_original_xyxy(box, detector_shape, original_shape)
-        for box in detections.boxes
-    ]
+    restored_boxes = (
+        detector_to_original_xyxy_batch(
+            detections.boxes, detector_shape, original_shape
+        )
+        if len(detections.boxes) >= 6
+        else np.asarray(
+            [
+                detector_to_original_xyxy(box, detector_shape, original_shape)
+                for box in detections.boxes
+            ],
+            dtype=np.float64,
+        ).reshape(-1, 4)
+    )
     restored_points = detector_to_original_points(
         detections.keypoints,
         detector_shape,
@@ -87,7 +97,7 @@ def match_pose_to_tracks(
     )
 
     # Compute overlaps once, then keep the same scalar score and greedy order.
-    pose_boxes = np.asarray(restored_boxes, dtype=np.float64)
+    pose_boxes = restored_boxes
     tracks = np.asarray(list(track_boxes.values()), dtype=np.float64)
     intersection_size = np.maximum(0.0, np.minimum(tracks[:, None, 2:], pose_boxes[None, :, 2:])
                                    - np.maximum(tracks[:, None, :2], pose_boxes[None, :, :2]))

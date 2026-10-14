@@ -154,6 +154,36 @@ def detector_to_original_xyxy(
     return x1, y1, x2, y2
 
 
+def detector_to_original_xyxy_batch(
+    boxes: np.ndarray,
+    detector_shape: tuple[int, int],
+    original_shape: tuple[int, int],
+) -> np.ndarray:
+    """Undo centered letterboxing for a dense detector-space box batch.
+
+    Float64 preserves the scalar helper's Python-float arithmetic exactly.
+    Callers keep tiny batches on :func:`detector_to_original_xyxy` because
+    NumPy's fixed dispatch cost is larger than a few scalar boxes.
+    """
+
+    values = np.asarray(boxes)
+    if values.ndim != 2 or values.shape[1] < 4:
+        raise ValueError(f"detector boxes must be Nx4+, got {values.shape}")
+    original_height, original_width, gain, pad_x, pad_y = _original_box_geometry(
+        tuple(detector_shape), tuple(original_shape),
+    )
+    restored = np.array(values[:, :4], dtype=np.float64, copy=True, order="C")
+    restored -= (pad_x, pad_y, pad_x, pad_y)
+    restored /= gain
+    np.maximum(restored, 0.0, out=restored)
+    np.minimum(
+        restored,
+        (original_width, original_height, original_width, original_height),
+        out=restored,
+    )
+    return restored
+
+
 def detector_to_original_points(
     points: np.ndarray,
     detector_shape: tuple[int, int],
