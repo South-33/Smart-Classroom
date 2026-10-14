@@ -1,0 +1,235 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Final exact whole-appliance verification of the consolidated faithful performance stack after detector cross-batch overlap and bounded recorder durability overlap.",
+  "verified_commit": "64e9f3ea4338e973b9f33194757101e06a802d02",
+  "run": "jetson/benchmark/output/final-whole-appliance-64e9f3ea-20261014",
+  "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+  "scenario_timing": {
+    "warmup_seconds": 20,
+    "phase_seconds": 30,
+    "phase_names": [
+      "quiet",
+      "normal",
+      "enrollment_only",
+      "enrollment",
+      "busy",
+      "overload",
+      "recovery"
+    ]
+  },
+  "provenance": {
+    "complete": true,
+    "combined_digest_sha256": "f868db77844aacae29363fdcf583a10a49918fd2ddfbab15c26a854818ec7698"
+  },
+  "verification": {
+    "combined_regression_tests": "416 passed, 1 skipped",
+    "workload_complete": true,
+    "coverage_complete": false,
+    "services_restored": true,
+    "expected_enrollment_requests": 21,
+    "expected_enrollment_images": 176,
+    "enrollment_completed_images": 176,
+    "recording_written_pairs": 1389,
+    "recording_dropped_pairs": 0,
+    "recording_complete_sessions": 8,
+    "recording_unsealed_sessions": 0,
+    "recording_failures": [],
+    "recording_queue_pressure": {
+      "sessions": [
+        {
+          "session": "20261014_120632_3a7b53a2",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120702_96005c08",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120602_1a5279c7",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120833_89022eac",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120501_ec832859",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120821_9b4a0d8e",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120721_b2d04c47",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        },
+        {
+          "session": "20261014_120532_2283ed9c",
+          "capacity": 8,
+          "high_watermark": 1,
+          "full_events": 0
+        }
+      ],
+      "unknown_sessions": 0,
+      "max_fill_ratio": 0.125,
+      "full_events": 0
+    }
+  },
+  "phases": {
+    "quiet": {
+      "processed_fps_per_camera": 29.96461901342533,
+      "capture_missing_sequences": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced_frames": {
+        "A": 0,
+        "B": 1
+      },
+      "recording_written_fps": 2.0,
+      "device_cpu_percent_mean": 27.400283127272118,
+      "gpu_percent_mean": 29.896321070234112,
+      "model_batch_wall_ms_mean": 8.608730171301445
+    },
+    "normal": {
+      "processed_fps_per_camera": 29.787455480743382,
+      "capture_missing_sequences": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced_frames": {
+        "A": 3,
+        "B": 5
+      },
+      "recording_written_fps": 2.0,
+      "device_cpu_percent_mean": 34.06933770771357,
+      "gpu_percent_mean": 51.64916387959866,
+      "model_batch_wall_ms_mean": 19.71198104916201
+    },
+    "enrollment_only": {
+      "processed_fps_per_camera": 29.926386585609855,
+      "capture_missing_sequences": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced_frames": {
+        "A": 1,
+        "B": 2
+      },
+      "recording_written_fps": 2.0,
+      "device_cpu_percent_mean": 28.353634032096913,
+      "gpu_percent_mean": 28.347666666666665,
+      "model_batch_wall_ms_mean": 9.31675944160178
+    },
+    "enrollment": {
+      "processed_fps_per_camera": 29.915140562458586,
+      "capture_missing_sequences": {
+        "A": 0,
+        "B": 0
+      },
+      "scheduler_replaced_frames": {
+        "A": 2,
+        "B": 4
+      },
+      "recording_written_fps": 2.0,
+      "device_cpu_percent_mean": 33.912080608829825,
+      "gpu_percent_mean": 51.6876254180602,
+      "model_batch_wall_ms_mean": 19.62258613169643
+    },
+    "busy": {
+      "processed_fps_per_camera": 29.437291950753277,
+      "capture_missing_sequences": {
+        "A": 2,
+        "B": 3
+      },
+      "scheduler_replaced_frames": {
+        "A": 10,
+        "B": 10
+      },
+      "recording_written_fps": 14.8,
+      "device_cpu_percent_mean": 48.36462261738573,
+      "gpu_percent_mean": 45.38310810810811,
+      "model_batch_wall_ms_mean": 21.54244144004525
+    },
+    "overload": {
+      "processed_fps_per_camera": 26.858989943058784,
+      "capture_missing_sequences": {
+        "A": 15,
+        "B": 16
+      },
+      "scheduler_replaced_frames": {
+        "A": 74,
+        "B": 74
+      },
+      "recording_written_fps": 14.933333333333334,
+      "device_cpu_percent_mean": 54.6469597916006,
+      "gpu_percent_mean": 41.468384879725086,
+      "model_batch_wall_ms_mean": 22.847117997524755
+    },
+    "recovery": {
+      "processed_fps_per_camera": 29.783976024256706,
+      "capture_missing_sequences": {
+        "A": 1,
+        "B": 2
+      },
+      "scheduler_replaced_frames": {
+        "A": 6,
+        "B": 8
+      },
+      "recording_written_fps": 7.233333333333333,
+      "device_cpu_percent_mean": 35.91810819797433,
+      "gpu_percent_mean": 42.8638795986622,
+      "model_batch_wall_ms_mean": 18.441515319148937
+    }
+  },
+  "visible_capacity_limits": [
+    "quiet: camera B replaced 1 scheduler frames",
+    "normal: camera A replaced 3 scheduler frames",
+    "normal: camera B replaced 5 scheduler frames",
+    "enrollment_only: camera A replaced 1 scheduler frames",
+    "enrollment_only: camera B replaced 2 scheduler frames",
+    "enrollment: camera A replaced 2 scheduler frames",
+    "enrollment: camera B replaced 4 scheduler frames",
+    "busy: camera A missed 2 child frames",
+    "busy: camera A replaced 10 scheduler frames",
+    "busy: camera B missed 3 child frames",
+    "busy: camera B replaced 10 scheduler frames",
+    "overload: camera A missed 15 child frames",
+    "overload: camera A replaced 74 scheduler frames",
+    "overload: camera B missed 16 child frames",
+    "overload: camera B replaced 74 scheduler frames",
+    "recovery: camera A missed 1 child frames",
+    "recovery: camera A replaced 6 scheduler frames",
+    "recovery: camera B missed 2 child frames",
+    "recovery: camera B replaced 8 scheduler frames"
+  ],
+  "post_run_health": {
+    "result": "PASS",
+    "services": "all five active with zero reported restarts",
+    "camera_fps": {
+      "A": 30.0,
+      "B": 30.0
+    },
+    "runtime": "TensorRT detector/pose/face",
+    "recorder": "background 2 FPS/current",
+    "telemetry": "fresh",
+    "inside_vision": "DEGRADED only by the existing real low-light exposure endpoint; thresholds/settings unchanged"
+  },
+  "interpretation": "The exact consolidated stack completes all requested enrollment and recording work with zero recorder drops. Recorder queue headroom remains 1/8 across all eight sessions. Overload completes 26.86 FPS/camera in this run; capture misses and scheduler replacements remain visible, so coverage_complete is intentionally false. This is accepted as faithful capacity/headroom improvement, not as a claim that the 30 FPS overload goal is fully met.",
+  "decision": "FINAL VERIFY PASS. Keep the accepted detector prefetch and one-pending durability worker; do not loosen frame selection, quality, thresholds, recording cadence, queue bounds, or durability policy to chase 30 FPS."
+}
