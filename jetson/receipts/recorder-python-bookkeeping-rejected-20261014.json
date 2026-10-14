@@ -1,0 +1,51 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Screen recorder-side Python bookkeeping on real dense saved metadata after codec, pipe, IPC and serializer work had already been attributed, without changing recording cadence, quality, durable fields or evidence semantics.",
+  "source_evidence": {
+    "run": "jetson/benchmark/output/current-integrated-full-20261014",
+    "recording": "recordings/20261014_062807_61dd6620/samples.jsonl",
+    "saved_pairs": 897,
+    "target_fps": 15.0,
+    "mean_people_per_pair": 41.8506,
+    "p95_people_per_pair": 60,
+    "max_people_per_pair": 60,
+    "note": "Measurements replayed the exact collected durable track payload locally; no synthetic track schema was substituted."
+  },
+  "review_summary_observe": {
+    "mean_ms_per_pair": 0.0945,
+    "p95_ms_per_pair": 0.1288,
+    "max_ms_per_pair": 0.2607,
+    "implied_one_core_percent_at_15fps": 0.142,
+    "decision": "Too small to justify changing incremental browse-index semantics or data ownership."
+  },
+  "durable_track_projection": {
+    "mean_ms_per_pair": 0.1166,
+    "p95_ms_per_pair": 0.1774,
+    "max_ms_per_pair": 0.4173,
+    "implied_one_core_percent_at_15fps": 0.175,
+    "decision": "Too small to justify moving durable-contract projection into the already-hot engine or weakening the recorder ownership boundary."
+  },
+  "stdlib_json_screen": {
+    "mean_payload_bytes": 78156.6,
+    "max_payload_bytes": 119378,
+    "reference_dumps_mean_ms": 0.8875,
+    "check_circular_false_mean_ms": 0.8097,
+    "reused_encoder_check_circular_false_mean_ms": 0.8048,
+    "best_local_saved_percent": 9.32,
+    "best_implied_one_core_percent_saved_at_15fps": 0.124,
+    "byte_mismatches": 0,
+    "interpretation": "The captured IPC-derived payloads are acyclic, but disabling the generic cycle guard changes failure behavior for malformed future Python objects. The absolute saving is too small to justify narrowing serializer safety or adding a special encoder object."
+  },
+  "context": [
+    "The earlier dense serializer receipt already rejected new JSON dependencies because their absolute gain did not justify dependency/semantic complexity.",
+    "The earlier recorder I/O receipt showed FFmpeg stdin backpressure dominates recorder wall stalls; these bookkeeping costs do not change that conclusion."
+  ],
+  "semantics": {
+    "production_source_changed": false,
+    "recording_quality_changed": false,
+    "recording_cadence_changed": false,
+    "durable_fields_changed": false,
+    "frames_or_pairs_skipped": false
+  },
+  "decision": "REJECT. Keep current review-summary, durable projection and stdlib JSON behavior. Their measured CPU is small relative to encoder work and the available micro-optimizations do not justify semantic or ownership complexity."
+}
