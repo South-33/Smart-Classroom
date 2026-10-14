@@ -104,6 +104,35 @@ def test_prepare_minifas_batch_keeps_raw_bgr_255_scale() -> None:
     assert float(batch[0, 2, 0, 0]) == 200.0
 
 
+def test_prepare_minifas_batch_matches_individual_cast_and_stack_exactly() -> None:
+    rng = np.random.default_rng(20261014)
+    crops = [
+        rng.integers(0, 256, (80, 80, 3), dtype=np.uint8),
+        rng.integers(0, 256, (96, 72, 3), dtype=np.uint8),
+        rng.random((80, 80, 3), dtype=np.float32) * 255.0,
+    ]
+    expected = np.ascontiguousarray(
+        np.stack(
+            [
+                np.transpose(
+                    crop
+                    if crop.shape[:2] == (80, 80)
+                    else cv2.resize(crop, (80, 80), interpolation=cv2.INTER_LINEAR),
+                    (2, 0, 1),
+                ).astype(np.float32, copy=False)
+                for crop in crops
+            ],
+            axis=0,
+        ),
+        dtype=np.float32,
+    )
+
+    actual = prepare_minifas_batch(crops)
+
+    assert actual.flags.c_contiguous
+    np.testing.assert_array_equal(actual, expected)
+
+
 def test_minifas_results_treats_only_class_one_as_bona_fide() -> None:
     results = minifas_results(
         np.asarray(

@@ -96,8 +96,11 @@ def expanded_face_crop(
 def prepare_minifas_batch(crops: Sequence[np.ndarray]) -> np.ndarray:
     if not crops:
         return np.empty((0, 3, MINIFAS_INPUT_SIZE[1], MINIFAS_INPUT_SIZE[0]), dtype=np.float32)
-    prepared: list[np.ndarray] = []
-    for crop in crops:
+    batch = np.empty(
+        (len(crops), 3, MINIFAS_INPUT_SIZE[1], MINIFAS_INPUT_SIZE[0]),
+        dtype=np.float32,
+    )
+    for index, crop in enumerate(crops):
         if crop.shape[:2] != (MINIFAS_INPUT_SIZE[1], MINIFAS_INPUT_SIZE[0]):
             crop = cv2.resize(
                 crop,
@@ -106,9 +109,11 @@ def prepare_minifas_batch(crops: Sequence[np.ndarray]) -> np.ndarray:
             )
         if crop.ndim != 3 or crop.shape[2] != 3:
             raise ValueError("MiniFAS crop must be a BGR HxWx3 image")
-        # The released MiniFASNetV2 ONNX consumes raw BGR 0..255 float values.
-        prepared.append(np.transpose(crop, (2, 0, 1)).astype(np.float32, copy=False))
-    return np.ascontiguousarray(np.stack(prepared, axis=0), dtype=np.float32)
+        # Cast directly into the final contiguous batch. Building one float
+        # array per crop and stacking them immediately afterward only adds an
+        # allocation and full second copy of the same 80x80 pixels.
+        batch[index] = np.transpose(crop, (2, 0, 1))
+    return batch
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
