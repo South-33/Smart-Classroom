@@ -1,0 +1,32 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Evaluate replacing NumPy ndarray.ctypes.data_as() pointer wrappers with ctypes.cast(ndarray.ctypes.data, pointer_type) inside native TrackTrack bindings.",
+  "production_changed": false,
+  "focused_tests": "8 passed",
+  "jetson_pointer_microprobe": {
+    "rounds_per_operation": 200000,
+    "float_pointer_cpu_mean_us": {
+      "data_as": 5.28249632,
+      "raw_cast": 4.62738192,
+      "saved_us": 0.6551144
+    },
+    "int64_pointer_cpu_mean_us": {
+      "data_as": 5.1573976,
+      "raw_cast": 4.52804768,
+      "saved_us": 0.62934992
+    },
+    "uint8_pointer_cpu_mean_us": {
+      "data_as": 5.21816672,
+      "raw_cast": 4.55706448,
+      "saved_us": 0.66110224
+    },
+    "interpretation": "Savings are about 0.63-0.66 microseconds per conversion. Even several conversions per camera update amount to only a few microseconds, far below the tracker/model and whole-appliance noise floor."
+  },
+  "complexity": "Raw-address casts require more ctypes ownership reasoning and comments while providing no meaningful end-to-end headroom.",
+  "semantics": {
+    "frames_skipped": false,
+    "quality_changed": false,
+    "thresholds_changed": false
+  },
+  "decision": "REJECT. Keep ndarray.ctypes.data_as() in production; the raw-address cast micro-saving is too small to justify lower-level pointer handling."
+}
