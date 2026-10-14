@@ -13,6 +13,7 @@ from pipeline.production.recognition.pilot_gallery_eval import (
     ranked_anchor_scores,
     review_candidates,
     reviewed_identity_candidates,
+    known_visit_candidates,
     runtime_risk_diagnostics,
     registry_diagnostics,
     shadow_gallery_diagnostics,
@@ -425,6 +426,62 @@ def test_reviewed_identity_candidates_requires_event_specific_track_evidence(tmp
             "track_start_frame": 0, "track_end_frame": 10,
         }],
     ]
+
+
+def test_known_visit_candidates_collapses_cached_rows_and_hides_labels(tmp_path: Path) -> None:
+    def write_session(session_id: str, label: str, *, pad_status: str = "live") -> None:
+        session = tmp_path / session_id
+        session.mkdir()
+        (session / "manifest.json").write_text(json.dumps({
+            "review_summary": {"known_count": 1, "known_labels": [label]},
+        }), encoding="utf-8")
+        rows = []
+        for sample_index in range(4):
+            rows.append({
+                "sample_index": sample_index,
+                "tracks": {
+                    "A": {"tracks": [{
+                        "track_id": 7,
+                        "decision_status": "accepted",
+                        "decision_label": label,
+                        "decision_score": 0.61 + sample_index * 0.01,
+                        "pad_status": pad_status,
+                        "match_frame_index": 100,
+                        "pose_direction": "FRONT",
+                        "face_bbox": [10, 20, 90, 120],
+                    }]},
+                    "B": {"tracks": []},
+                },
+            })
+        (session / "samples.jsonl").write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n",
+            encoding="utf-8",
+        )
+
+    write_session("20261005_first", "private-person")
+    write_session("20261006_second", "private-person")
+    write_session("20261007_ambiguous", "other-private", pad_status="ambiguous")
+    skipped = tmp_path / "20261008_unknown_only"
+    skipped.mkdir()
+    (skipped / "manifest.json").write_text(json.dumps({
+        "review_summary": {"known_count": 0, "known_labels": []},
+    }), encoding="utf-8")
+    (skipped / "samples.jsonl").write_text("", encoding="utf-8")
+
+    report = known_visit_candidates(tmp_path)
+    encoded = json.dumps(report)
+    assert "private-person" not in encoded
+    assert "other-private" not in encoded
+    assert report["sessions_seen"] == 4
+    assert report["sessions_scanned_for_known_evidence"] == 3
+    assert report["multi_day_candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["days"] == ["20261005", "20261006"]
+    assert candidate["camera_track_encounters"] == 2
+    assert len(candidate["visits"]) == 2
+    assert candidate["visits"][0]["unique_match_frames"] == 1
+    assert candidate["visits"][0]["accepted_live_score"]["n"] == 4
+    assert candidate["visits"][0]["face_side_px"]["median"] == 80.0
 
 
 def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Path) -> None:

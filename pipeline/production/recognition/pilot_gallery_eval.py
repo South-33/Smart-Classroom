@@ -375,6 +375,157 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
     }
 
 
+def known_visit_candidates(root: Path) -> dict[str, Any]:
+    """Rank multi-day accepted live-PAD identity tracks for human review.
+
+    Automatic enrolled labels are pseudonymized and used only as search hints.
+    Repeated recorder rows are collapsed into one camera-track encounter, so a
+    cached accepted decision cannot masquerade as many independent samples.
+    """
+    grouped: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    sessions_seen = 0
+    sessions_scanned = 0
+    accepted_rows = 0
+    live_rows = 0
+
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        sessions_seen += 1
+        manifest_path = directory / "manifest.json"
+        manifest: dict[str, Any] = {}
+        if manifest_path.is_file():
+            try:
+                raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    manifest = raw
+            except (OSError, json.JSONDecodeError, TypeError):
+                manifest = {}
+        review_summary = manifest.get("review_summary")
+        if isinstance(review_summary, dict):
+            known_count = int(review_summary.get("known_count") or 0)
+            known_labels = review_summary.get("known_labels") or []
+            if known_count <= 0 and not known_labels:
+                continue
+
+        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
+        if sidecar is None:
+            continue
+        sessions_scanned += 1
+        by_track: dict[tuple[str, int, str], dict[str, Any]] = {}
+        opener = gzip.open if sidecar.suffix == ".gz" else open
+        with opener(sidecar, "rt", encoding="utf-8") as stream:
+            for order, line in enumerate(stream):
+                if not line.strip():
+                    continue
+                sample = json.loads(line)
+                sample_index = int(sample.get("sample_index", order))
+                for camera in ("A", "B"):
+                    tracks = sample.get("tracks", {}).get(camera, {}).get("tracks") or []
+                    for track in tracks:
+                        if track.get("decision_status") != "accepted":
+                            continue
+                        label = str(track.get("decision_label") or "").strip()
+                        track_id = track.get("track_id")
+                        if not label or not isinstance(track_id, int):
+                            continue
+                        accepted_rows += 1
+                        if str(track.get("pad_status") or "") != "live":
+                            continue
+                        live_rows += 1
+                        key = (camera, int(track_id), label)
+                        item = by_track.setdefault(key, {
+                            "camera": camera,
+                            "track_id": int(track_id),
+                            "first_sample": sample_index,
+                            "last_sample": sample_index,
+                            "scores": [],
+                            "match_frames": set(),
+                            "pose_directions": set(),
+                            "face_sides": [],
+                        })
+                        item["first_sample"] = min(int(item["first_sample"]), sample_index)
+                        item["last_sample"] = max(int(item["last_sample"]), sample_index)
+                        score = track.get("decision_score")
+                        if score is None:
+                            score = track.get("candidate_score")
+                        if isinstance(score, (int, float)) and np.isfinite(float(score)):
+                            item["scores"].append(float(score))
+                        match_frame = track.get("match_frame_index")
+                        if isinstance(match_frame, int):
+                            item["match_frames"].add(int(match_frame))
+                        pose = str(track.get("pose_direction") or "").strip()
+                        if pose:
+                            item["pose_directions"].add(pose)
+                        bbox = track.get("face_bbox")
+                        if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+                            side = min(
+                                float(bbox[2]) - float(bbox[0]),
+                                float(bbox[3]) - float(bbox[1]),
+                            )
+                            if side > 0:
+                                item["face_sides"].append(side)
+
+        day = directory.name[:8]
+        for (_camera, _track_id, label), item in by_track.items():
+            candidate_id = hashlib.sha256(label.encode("utf-8")).hexdigest()[:8]
+            grouped[candidate_id][day].append({
+                "session": directory.name,
+                "camera": item["camera"],
+                "track_id": item["track_id"],
+                "first_sample": item["first_sample"],
+                "last_sample": item["last_sample"],
+                "accepted_live_score": _quantiles(item["scores"]),
+                "unique_match_frames": len(item["match_frames"]),
+                "pose_directions": sorted(item["pose_directions"]),
+                "face_side_px": _quantiles(item["face_sides"]),
+            })
+
+    candidates: list[dict[str, Any]] = []
+    for candidate_id, days in grouped.items():
+        if len(days) < 2:
+            continue
+        visits = [
+            visit
+            for day in sorted(days)
+            for visit in sorted(
+                days[day],
+                key=lambda row: (
+                    str(row["session"]),
+                    str(row["camera"]),
+                    int(row["track_id"]),
+                ),
+            )
+        ]
+        candidates.append({
+            "candidate_id": candidate_id,
+            "days": sorted(days),
+            "camera_track_encounters": len(visits),
+            "visits": visits,
+        })
+    candidates.sort(
+        key=lambda row: (
+            -len(row["days"]),
+            -int(row["camera_track_encounters"]),
+            str(row["candidate_id"]),
+        )
+    )
+    return {
+        "sessions_seen": sessions_seen,
+        "sessions_scanned_for_known_evidence": sessions_scanned,
+        "accepted_identity_rows": accepted_rows,
+        "accepted_live_pad_rows": live_rows,
+        "multi_day_candidate_count": len(candidates),
+        "candidates": candidates,
+        "caution": (
+            "Candidate-search hints only. Automatic recognition labels are not independent identity truth; "
+            "human review must decide whether visits are the same person before evaluation uses them."
+        ),
+    }
+
+
 def _bbox_iou(left: Any, right: Any) -> float:
     if not (
         isinstance(left, (list, tuple))
@@ -1085,6 +1236,8 @@ def main() -> None:
     crossday = subcommands.add_parser("crossday")
     crossday.add_argument("path", type=Path, help="recording archive root")
     crossday.add_argument("--reviews", type=Path, required=True, help="canonical Passage review root")
+    known_visits = subcommands.add_parser("known-visits")
+    known_visits.add_argument("path", type=Path, help="recording archive root")
     runtime = subcommands.add_parser("runtime")
     runtime.add_argument("path", type=Path, help="recording archive root")
     runtime.add_argument(
@@ -1099,6 +1252,8 @@ def main() -> None:
         result = review_candidates(args.path)
     elif args.command == "crossday":
         result = reviewed_identity_candidates(args.path, args.reviews)
+    elif args.command == "known-visits":
+        result = known_visit_candidates(args.path)
     elif args.command == "shadow":
         result = shadow_gallery_diagnostics(args.path)
     elif args.command == "runtime":
