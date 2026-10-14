@@ -1,4 +1,4 @@
-"""Relative AdaFace research on human-reviewed retained recording fragments.
+"""Relative AdaFace research on agent-reviewed retained recording fragments.
 
 This experiment intentionally reuses the current production pose alignment and
 AdaFace checkpoint on downscaled retained recorder media. Recorder pixels are
@@ -315,7 +315,7 @@ def reviewed_same_person_scores(
     samples_per_fragment: int = 9,
     minimum_embeddings_per_fragment: int = 3,
 ) -> dict[str, Any]:
-    """Replay available human-reviewed same-person crossings from retained video."""
+    """Replay available agent-reviewed same-person crossings from retained video."""
     if minimum_embeddings_per_fragment < 1:
         raise ValueError("minimum_embeddings_per_fragment must be positive")
     production = check_production_config(config_path)

@@ -2,7 +2,7 @@
 
 This module is intentionally a review bridge, not an identity system. It never
 reads embedding bytes or identity labels. It maps shadow observations to the
-nearest saved recorder sample so an operator can inspect the existing footage
+nearest saved recorder sample so a reviewing agent can inspect the existing footage
 with the existing recording tools.
 """
 

@@ -1,7 +1,7 @@
 """Build review-only provisional encounters from the passive shadow store.
 
 Embeddings are read locally and never included in the report.  The report is
-advisory: it can surface similar epoch-scoped encounters for human review, but
+advisory: it can surface similar epoch-scoped encounters for agent review, but
 cannot alter recognition, enrollment, attendance, or profile membership.
 """
 

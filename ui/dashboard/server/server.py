@@ -795,7 +795,7 @@ class RemoteServer:
                 enrolled_hold_threshold=config.app.face.hold_threshold,
                 # Intentionally unset. Native held-out evidence has not earned
                 # a cross-profile consistency threshold yet, so suggestions
-                # remain disabled in the admin surface.
+                # remain disabled in the review surface.
                 minimum_sample_median_similarity=None,
             )
             report = await run_in_threadpool(
@@ -882,7 +882,7 @@ class RemoteServer:
                 "suggestions_enabled": False,
                 "reason": (
                     "Cross-profile suggestions stay disabled until held-out native "
-                    "human-reviewed evidence earns an internal-consistency floor."
+                    "replicated blind agent review earns an internal-consistency floor."
                 ),
                 "diagnostics": report.get("diagnostics") or {},
                 "encounters": encounters,
@@ -903,7 +903,7 @@ class RemoteServer:
             return self._json({"error": str(exc)}, status_code=422)
 
     async def _face_gallery_review_action(self, request: Request) -> Response:
-        """Apply one explicit human review action to pseudonymous encounters."""
+        """Apply one explicit review action to pseudonymous encounters."""
         if error := self._auth_error(request):
             return error
         try:

@@ -167,7 +167,7 @@ def recording_inventory(root: Path) -> dict[str, Any]:
 
 
 def review_candidates(root: Path, *, per_session: int = 8) -> dict[str, Any]:
-    """Find a few promising existing recording moments for human review.
+    """Find a few promising existing recording moments for blind visual agent review.
 
     No face crops are extracted. The suggested camera track is only a search
     hint for the recording browser; it is not a persistent person identity.
@@ -374,14 +374,14 @@ def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dic
         "cross_day_candidates": cross_day,
         "conflicts": conflicts,
         "caution": (
-            "Recognition labels only nominate human review targets. They are not independent identity truth and must not be used as evaluation labels without separate verification. "
+            "Recognition labels only nominate visual-review targets. They are not independent identity truth and must not be used as evaluation labels without separate review evidence. "
             "accepted_live_score summarizes cached recorder rows inside one reviewed encounter; repeated rows are not independent face samples."
         ),
     }
 
 
 def known_visit_candidates(root: Path) -> dict[str, Any]:
-    """Rank multi-day accepted live-PAD identity tracks for human review.
+    """Rank multi-day accepted live-PAD identity tracks for blind visual agent review.
 
     Automatic enrolled labels are pseudonymized and used only as search hints.
     Repeated recorder rows are collapsed into one camera-track encounter, so a
@@ -526,7 +526,7 @@ def known_visit_candidates(root: Path) -> dict[str, Any]:
         "candidates": candidates,
         "caution": (
             "Candidate-search hints only. Automatic recognition labels are not independent identity truth; "
-            "human review must decide whether visits are the same person before evaluation uses them."
+            "a recognizer-blind visual review must decide whether visits are the same person before evaluation uses them."
         ),
     }
 
@@ -1029,7 +1029,7 @@ def simulate_stable_gallery(
 
 
 def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
-    """Measure human-reviewed provisional pairs from the durable review DB.
+    """Measure agent-reviewed provisional pairs from the durable review DB.
 
     The review database is opened SQLite read-only. Final profile membership
     supplies positive same-person labels; final cannot-link edges supply
@@ -1175,8 +1175,8 @@ def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
         "automatic_threshold_validated": False,
         "privacy": "Aggregate only: no encounter IDs, identity names, embeddings, or face pixels are returned.",
         "caution": (
-            "Human-reviewed durable provisional state only. Pair counts must span enough independent visits "
-            "before any threshold or automatic association policy is considered."
+            "Agent-reviewed durable provisional state only. One LLM-agent pass is not human ground truth; "
+            "threshold claims require replicated blind agreement across enough independent visits."
         ),
     }
 
@@ -1185,7 +1185,7 @@ def reviewed_visit_diagnostics(
     path: Path, *, thresholds: tuple[float, ...] = (0.4, 0.5, 0.6, 0.7),
     margins: tuple[float, ...] = (0.06, 0.15),
 ) -> dict[str, Any]:
-    """Evaluate 1:N proposals using independent human-reviewed encounters.
+    """Evaluate 1:N proposals using recognizer-blind reviewed encounters.
 
     Input is private JSONL: each line has encounter_id, capture_group_id,
     person_id (a pseudonym), split (reference/probe), reviewed=true, backend,
@@ -1202,7 +1202,7 @@ def reviewed_visit_diagnostics(
                 continue
             record = json.loads(line)
             if record.get("reviewed") is not True:
-                raise ValueError(f"Line {line_number}: independent human review is required")
+                raise ValueError(f"Line {line_number}: independent visual review is required")
             split = record.get("split")
             if split not in {"reference", "probe"}:
                 raise ValueError(f"Line {line_number}: expected reference/probe split")

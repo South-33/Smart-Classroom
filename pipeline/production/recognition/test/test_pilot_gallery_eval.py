@@ -364,7 +364,7 @@ def test_reviewed_identity_candidates_requires_event_specific_track_evidence(tmp
                 })
             rows.append({"sample_index": sample_index, "tracks": {"A": {"tracks": tracks}, "B": {"tracks": []}}})
         # A tracker-ID reuse/identity change inside the track fragment but
-        # outside the human-reviewed source window must not contaminate the
+        # outside the agent-reviewed source window must not contaminate the
         # event candidate.
         rows.append({"sample_index": 2, "tracks": {"A": {"tracks": [{
             "track_id": track_id,

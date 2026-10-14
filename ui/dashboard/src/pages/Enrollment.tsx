@@ -470,7 +470,7 @@ export function EnrollmentPage({
           </div>
         )}
         <footer className="provisional-review-note">
-          Cross-profile suggestions and automatic linking stay disabled until held-out native human-reviewed evidence earns a safe consistency floor.
+          Cross-profile suggestions and automatic linking stay disabled until held-out native evidence has replicated blind agent review and earns a safe consistency floor.
         </footer>
       </section>
 
