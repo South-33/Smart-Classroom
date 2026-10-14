@@ -1,0 +1,84 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Keep Camera B on the qualified raw 1920x1080 YUYV ingest path across transient UVC startup failures, and make benchmark qualification fail visibly if that selected path falls back to BGR.",
+  "baseline_commit": "748e96ff",
+  "candidate_commit": "dc009113be2b",
+  "failure_reproduction": {
+    "run": "jetson/benchmark/output/whole-appliance-final-audit-4798ab2-20261014",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "startup_observation": [
+      "Camera B produced repeated V4L2 select() timeouts during startup.",
+      "The raw-YUYV probe exhausted its four reads on one capture handle and permanently selected the faithful BGR fallback for that reader lifetime.",
+      "Kernel logs contained uvcvideo non-zero status -71 (EPROTO) around the transition.",
+      "After benchmark service restoration, the same physical camera immediately returned to 1920x1080 YUYV at 30 FPS, establishing a transient startup/stream-instance failure rather than lost format capability."
+    ],
+    "fallback_cost": {
+      "camera_b_capture_cpu_ms_per_frame_busy": 6.624464646464647,
+      "camera_b_capture_cpu_ms_per_frame_overload": 6.619659793814432,
+      "qualified_raw_yuyv_reference_ms_per_frame_approx": 1.44,
+      "approx_extra_one_core_percent_at_30fps": 31.1,
+      "note": "Whole-appliance FPS from the fallback run is not used as causal performance evidence because the camera path changed. The camera-owner CPU delta is the direct evidence."
+    },
+    "harness_gap": "The pre-candidate benchmark could report workload_complete=true without proving that Camera B remained on the selected raw-YUYV path."
+  },
+  "candidate": {
+    "runtime_change": [
+      "Retain the existing total raw startup probe budget of four capture.read calls.",
+      "Split that budget across two V4L2 YUYV opens with two probes each, releasing the first handle before one bounded reopen and a 50 ms startup-only pause.",
+      "If both raw opens fail, keep the existing BGR fallback and warning; no frame, quality, model, threshold or cadence contract changes.",
+      "No per-frame/live-loop work is added."
+    ],
+    "telemetry_and_harness": [
+      "Camera reader ready metadata now reports native_yuyv_requested and native_yuyv_active.",
+      "Benchmark summaries expose per-phase raw-path requested/active/fallback/unknown sample counts.",
+      "A phase with requested raw YUYV but any fallback sample fails the native_yuyv_<slot> coverage check and therefore cannot claim workload_complete."
+    ]
+  },
+  "tests": {
+    "focused_after_rebase": "85 passed",
+    "broader_regression": "297 passed, 3 skipped",
+    "unit_contract": "First raw handle can fail, is released, second succeeds; probe budgets are [2,2] for the same total of four reads; benchmark fallback gate marks workload incomplete."
+  },
+  "physical_candidate_qualification": {
+    "run": "jetson/benchmark/output/whole-appliance-yuyv-reopen-dc009113-20261014",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "timing": "20 s warmup + seven 30 s standard phases",
+    "workload_complete": true,
+    "coverage_complete": false,
+    "coverage_note": "False only because real capture misses and scheduler replacements remain visible capacity outcomes.",
+    "services_restored": true,
+    "enrollment": {"requests": 21, "images": 176, "timeouts": 0, "interruptions": 0},
+    "recording": {
+      "written_pairs": 1385,
+      "dropped_pairs": 0,
+      "complete_sessions": 8,
+      "unsealed_sessions": 0,
+      "queue_capacity": 8,
+      "queue_high_watermark": 1,
+      "queue_full_events": 0
+    },
+    "busy_fps_per_camera": 29.555150511258198,
+    "overload_fps_per_camera": 26.856896039548698,
+    "camera_b_raw_path": {
+      "quiet": {"requested": 27, "active": 27, "fallback": 0},
+      "normal": {"requested": 27, "active": 27, "fallback": 0},
+      "enrollment_only": {"requested": 27, "active": 27, "fallback": 0},
+      "enrollment": {"requested": 28, "active": 28, "fallback": 0},
+      "busy": {"requested": 27, "active": 27, "fallback": 0},
+      "overload": {"requested": 26, "active": 26, "fallback": 0},
+      "recovery": {"requested": 28, "active": 28, "fallback": 0}
+    },
+    "camera_b_capture_cpu_ms_per_frame": {
+      "quiet": 1.3768461538461538,
+      "normal": 1.4086856187290973,
+      "enrollment_only": 1.3780267558528427,
+      "enrollment": 1.4040066666666666,
+      "busy": 1.4202188552188555,
+      "overload": 1.4392852233676976,
+      "recovery": 1.3902166666666667
+    },
+    "kernel_context": "uvcvideo -71 protocol errors remained visible during deployment/benchmark transitions; this candidate does not claim to repair USB transport. It makes startup resilient to one transient stream instance and makes fallback impossible to miss in benchmark evidence.",
+    "post_run_health": "PASS: all five services active with zero restarts, TensorRT detector/pose/face, cameras A/B 30 FPS, recorder background 2 FPS."
+  },
+  "decision": "ACCEPT. The change is bounded startup-only resilience plus an evidence correctness gate. It preserves the same raw probe-read budget, keeps the faithful BGR fallback, restores the qualified low-CPU YUYV path across transient startup faults, and prevents future full-device benchmarks from silently certifying fallback runs."
+}
