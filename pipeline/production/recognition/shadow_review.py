@@ -12,7 +12,6 @@ import argparse
 from bisect import bisect_left
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -20,22 +19,20 @@ from typing import Any
 
 from pipeline.production.recording.sidecars import open_jsonl_text, samples_path
 from pipeline.production.recording.timing import TimingIndex
+from pipeline.production.recognition.gallery_ids import shadow_encounter_id
 
 
 DEFAULT_REVIEW_UTC_OFFSET_MINUTES = 420
 
 
 def _encounter_id(row: dict[str, Any]) -> str:
-    epoch = row.get("track_epoch_frame_index")
-    source = ":".join(
-        (
-            str(row["run_id"]),
-            str(row["slot_id"]),
-            str(row["track_id"]),
-            "legacy" if epoch is None else str(epoch),
-        )
+    return shadow_encounter_id(
+        str(row["run_id"]),
+        str(row["slot_id"]),
+        int(row["track_id"]),
+        row.get("track_epoch_frame_index"),
+        str(row["backend_id"]),
     )
-    return hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
 
 
 def _shadow_rows(path: Path) -> tuple[list[dict[str, Any]], bool]:
