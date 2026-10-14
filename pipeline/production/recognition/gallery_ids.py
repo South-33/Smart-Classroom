@@ -1,11 +1,11 @@
-"""Stable pseudonymous identifiers shared by face-gallery review tooling."""
+"""Stable pseudonymous identifiers shared by candidate-face review tooling."""
 
 from __future__ import annotations
 
 import hashlib
 
 
-def shadow_encounter_id(
+def candidate_encounter_id(
     run_id: str,
     slot_id: str,
     track_id: int,

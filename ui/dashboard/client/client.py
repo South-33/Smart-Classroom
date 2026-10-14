@@ -6,7 +6,7 @@ import socket
 import threading
 import time
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import cv2
 import numpy as np
@@ -60,7 +60,13 @@ class RemoteClient:
             "POST",
             "/api/v1/control",
             request.payload(),
-            timeout=40.0 if action.startswith("identity.") else 10.0,
+            timeout=(
+                65.0
+                if action == "face_gallery.promote"
+                else 40.0
+                if action.startswith("identity.")
+                else 10.0
+            ),
         )
         if status != 200:
             raise RuntimeError(_error_message(payload, f"remote control failed ({status})"))
@@ -99,6 +105,51 @@ class RemoteClient:
                 _error_message(payload, f"face gallery review failed ({status})")
             )
         return payload
+
+    def get_face_gallery_capture_image(self, capture_id: str) -> bytes:
+        key = str(capture_id).strip()
+        if not key:
+            raise ValueError("capture_id is required")
+        status, content_type, raw = self._raw_request(
+            "GET",
+            f"/api/v1/face-gallery/capture/{quote(key, safe='')}/image",
+            timeout=8.0,
+            accept="image/png",
+        )
+        if status != 200:
+            payload = self._decode_json(raw)
+            raise RuntimeError(
+                _error_message(payload, f"candidate face image failed ({status})")
+            )
+        if content_type != "image/png":
+            raise RuntimeError("candidate face endpoint returned a non-PNG payload")
+        return raw
+
+    def set_face_gallery_review_action(
+        self,
+        action: str,
+        encounter_id: str,
+        other_encounter_id: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "action": str(action).strip(),
+            "encounter_id": str(encounter_id).strip(),
+        }
+        if other_encounter_id is not None:
+            payload["other_encounter_id"] = str(other_encounter_id).strip()
+        status, response = self._json_request(
+            "POST",
+            "/api/v1/face-gallery/review/action",
+            payload,
+            # Promotion serializes candidate mutations for up to 60 seconds so
+            # a review decision cannot change the profile being published.
+            timeout=65.0,
+        )
+        if status != 200:
+            raise RuntimeError(
+                _error_message(response, f"face gallery review action failed ({status})")
+            )
+        return response
 
     def send_room_control(self, payload: dict[str, Any]) -> dict[str, Any]:
         status, response = self._json_request(
@@ -152,8 +203,25 @@ class RemoteClient:
         *,
         timeout: float,
     ) -> tuple[int, dict[str, Any]]:
+        status, _content_type, raw = self._raw_request(
+            method,
+            path,
+            payload,
+            timeout=timeout,
+        )
+        return status, self._decode_json(raw)
+
+    def _raw_request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        timeout: float,
+        accept: str = "application/json",
+    ) -> tuple[int, str, bytes]:
         body = None
-        headers = {"Accept": "application/json", "Connection": "close"}
+        headers = {"Accept": accept, "Connection": "close"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         if payload is not None:
@@ -164,9 +232,15 @@ class RemoteClient:
         try:
             connection.request(method, path, body=body, headers=headers)
             response = connection.getresponse()
+            status = response.status
+            content_type = str(response.getheader("Content-Type") or "").split(";", 1)[0].strip().lower()
             raw = response.read()
         finally:
             connection.close()
+        return status, content_type, raw
+
+    @staticmethod
+    def _decode_json(raw: bytes) -> dict[str, Any]:
         decoded: Any = {}
         if raw:
             try:
@@ -175,7 +249,7 @@ class RemoteClient:
                 raise RuntimeError("remote endpoint returned invalid JSON") from exc
         if not isinstance(decoded, dict):
             raise RuntimeError("remote endpoint returned a non-object JSON payload")
-        return response.status, decoded
+        return decoded
 
 
 class RemotePreviewStreamReader:

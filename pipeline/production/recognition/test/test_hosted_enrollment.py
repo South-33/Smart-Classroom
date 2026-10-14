@@ -527,9 +527,11 @@ def test_completed_session_renews_claim_before_cloud_and_local_commit(
     assert calls == ["claim", "renew", "replace", "complete", "local_save", "finalize"]
 
 
+@pytest.mark.parametrize("local_save_fails", [False, True])
 def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embeddings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    local_save_fails: bool,
 ) -> None:
     backend = "adaface-test-rgb-v1"
     source_hash = "c" * 64
@@ -666,13 +668,19 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     live_store = EnrollmentStore([], embedding_backend=backend)
     staged_store = EnrollmentStore([], embedding_backend=backend)
     registry = EnrollmentRegistry({backend: live_store})
+
+    def save_local() -> None:
+        calls.append("local_save")
+        if local_save_fails:
+            raise OSError("simulated local registry write failure")
+
     runtime = SimpleNamespace(
         _embedder_proxy=SimpleNamespace(backend_id=backend),
         enrollment_lock=threading.RLock(),
         enrollment_registry=registry,
         registry_path=tmp_path / "registry.json",
         store_for_config=lambda _config: staged_store,
-        _save_enrollment_registry_locked=lambda: calls.append("local_save"),
+        _save_enrollment_registry_locked=save_local,
         discard_staged_enrollment_store=lambda: calls.append("discard"),
     )
     sync = HostedEnrollmentSync(
@@ -700,7 +708,7 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         ("https://upload/1", face_bytes, "image/png"),
     ]
     assert deleted == [(tmp_path / "candidate.sqlite3", "enc-1")]
-    assert calls == [
+    expected_calls = [
         "create",
         "plan",
         "mark_uploaded",
@@ -710,8 +718,11 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         "replace",
         "complete",
         "local_save",
-        "finalize",
     ]
+    if local_save_fails:
+        expected_calls.append("discard")
+    expected_calls.append("finalize")
+    assert calls == expected_calls
 
 
 def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(

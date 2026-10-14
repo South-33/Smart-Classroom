@@ -1690,9 +1690,17 @@ class HostedEnrollmentSync:
                 template_embedding_count=0,
                 processing_claim_id=claim_id,
             )
-            with self.runtime.enrollment_lock:
-                self.runtime._save_enrollment_registry_locked()
-            local_store_committed = True
+            try:
+                with self.runtime.enrollment_lock:
+                    self.runtime._save_enrollment_registry_locked()
+                local_store_committed = True
+            except Exception as exc:
+                logger.warning(
+                    "Candidate promotion %s completed in the cloud but local registry "
+                    "commit failed; identity convergence will retry it: %s",
+                    session_id,
+                    exc,
+                )
 
             first_face = cv2.imdecode(
                 np.frombuffer(bytes(samples[0]["face_png"]), dtype=np.uint8),

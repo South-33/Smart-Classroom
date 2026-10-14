@@ -21,7 +21,7 @@ from typing import Any, Iterable, Mapping
 import cv2
 import numpy as np
 
-from pipeline.production.recognition.gallery_ids import shadow_encounter_id
+from pipeline.production.recognition.gallery_ids import candidate_encounter_id
 
 
 CANDIDATE_GALLERY_SCHEMA_VERSION = 1
@@ -246,6 +246,14 @@ def _existing_encounter_ids(database: sqlite3.Connection) -> set[str]:
     }
 
 
+def _file_signature(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return (int(stat.st_mtime_ns), int(stat.st_size))
+
+
 class CandidateFaceStore:
     """Persist a few exact model-input faces for each clear unknown encounter."""
 
@@ -274,6 +282,10 @@ class CandidateFaceStore:
         self._last_by_encounter: dict[str, float] = {}
         self._deleted_encounters: set[str] = set()
         self._protected_encounters: set[str] = set()
+        self._storage_signature: tuple[
+            tuple[int, int] | None,
+            tuple[int, int] | None,
+        ] | None = None
         self._persisted = 0
         self._captured = 0
         self._skipped_pad = 0
@@ -286,6 +298,14 @@ class CandidateFaceStore:
         self._dropped_pending = 0
         self._ensure_database()
         self._refresh_runtime_state()
+
+    def _database_signature(
+        self,
+    ) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
+        return (
+            _file_signature(self.path),
+            _file_signature(Path(str(self.path) + "-wal")),
+        )
 
     def _ensure_database(self) -> None:
         with _connect(self.path) as database:
@@ -357,41 +377,47 @@ class CandidateFaceStore:
         _tighten_private_permissions(self.path)
 
     def _refresh_runtime_state(self) -> None:
-        with _connect(self.path) as database:
-            rows = database.execute(
-                "SELECT encounter_id,COUNT(*) AS capture_count,"
-                "MAX(timestamp_ms) AS last_timestamp "
-                "FROM captures GROUP BY encounter_id"
-            ).fetchall()
-            deleted = {
-                str(row[0])
-                for row in database.execute(
-                    "SELECT encounter_id FROM deleted_encounters"
+        signature = self._database_signature()
+        for attempt in range(2):
+            before = signature
+            with _connect(self.path) as database:
+                rows = database.execute(
+                    "SELECT encounter_id,COUNT(*) AS capture_count,"
+                    "MAX(timestamp_ms) AS last_timestamp "
+                    "FROM captures GROUP BY encounter_id"
                 ).fetchall()
-            }
-            actions = _read_actions(database)
-            topology = replay_review_topology(
-                (str(row["encounter_id"]) for row in rows),
-                actions,
-            )
-            protected = {
-                encounter_id
-                for members in topology["profiles"]
-                if len(members) > 1
-                for encounter_id in members
-            }
-            protected.update(
-                encounter_id
-                for action in actions
-                for encounter_id in (
-                    action.encounter_id,
-                    action.other_encounter_id,
+                deleted = {
+                    str(row[0])
+                    for row in database.execute(
+                        "SELECT encounter_id FROM deleted_encounters"
+                    ).fetchall()
+                }
+                actions = _read_actions(database)
+                topology = replay_review_topology(
+                    (str(row["encounter_id"]) for row in rows),
+                    actions,
                 )
-                if encounter_id is not None
-            )
-            persisted = int(
-                database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]
-            )
+                protected = {
+                    encounter_id
+                    for members in topology["profiles"]
+                    if len(members) > 1
+                    for encounter_id in members
+                }
+                protected.update(
+                    encounter_id
+                    for action in actions
+                    for encounter_id in (
+                        action.encounter_id,
+                        action.other_encounter_id,
+                    )
+                    if encounter_id is not None
+                )
+                persisted = int(
+                    database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]
+                )
+            signature = self._database_signature()
+            if before == signature or attempt == 1:
+                break
         with self._lock:
             pending_counts: dict[str, int] = {}
             pending_last: dict[str, float] = {}
@@ -425,6 +451,7 @@ class CandidateFaceStore:
             self._deleted_encounters = deleted
             self._protected_encounters = protected
             self._persisted = persisted
+            self._storage_signature = signature
 
     def record(
         self,
@@ -482,7 +509,7 @@ class CandidateFaceStore:
         if face.shape != (112, 112, 3):
             return False
 
-        encounter_id = shadow_encounter_id(
+        encounter_id = candidate_encounter_id(
             str(run_id),
             str(slot_id),
             int(track_id),
@@ -621,10 +648,11 @@ class CandidateFaceStore:
                 batch = self._pending
                 self._pending = []
         if not batch:
-            self._refresh_runtime_state()
+            if self._database_signature() != self._storage_signature:
+                self._refresh_runtime_state()
             return 0
-        rows = [self._encoded_row(item) for item in batch]
         try:
+            rows = [self._encoded_row(item) for item in batch]
             with _connect(self.path) as database:
                 database.executemany(
                     """
@@ -781,10 +809,6 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
     for row in rows:
         by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
     topology = replay_review_topology(by_encounter, actions)
-    cannot_link = {
-        frozenset(pair)
-        for pair in topology["cannot_link_pairs"]
-    }
     centroids: dict[str, tuple[str, np.ndarray]] = {}
     for encounter_id, captures in by_encounter.items():
         vectors: list[np.ndarray] = []
@@ -806,11 +830,25 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
                 _unit(np.mean(np.stack(vectors), axis=0)),
             )
 
-    profile_members: dict[str, set[str]] = {}
-    for members in topology["profiles"]:
-        member_set = set(members)
-        profile_id = _profile_id(members)
-        profile_members[profile_id] = member_set
+    profile_by_encounter = {
+        encounter_id: str(
+            topology["encounter_graph"].get(encounter_id, {}).get("profile_id")
+            or _profile_id((encounter_id,))
+        )
+        for encounter_id in by_encounter
+    }
+    conflicting_profiles = {
+        frozenset(
+            (
+                profile_by_encounter[first],
+                profile_by_encounter[second],
+            )
+        )
+        for first, second in topology["cannot_link_pairs"]
+        if first in profile_by_encounter
+        and second in profile_by_encounter
+        and profile_by_encounter[first] != profile_by_encounter[second]
+    }
 
     ranked_candidates: dict[str, list[str]] = {
         encounter_id: [] for encounter_id in by_encounter
@@ -827,35 +865,36 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
         group_ids.sort()
         matrix = np.stack([centroids[encounter_id][1] for encounter_id in group_ids])
         similarities = matrix @ matrix.T
+        profile_positions: dict[str, list[int]] = {}
+        for index, encounter_id in enumerate(group_ids):
+            profile_positions.setdefault(
+                profile_by_encounter[encounter_id],
+                [],
+            ).append(index)
+        for positions in profile_positions.values():
+            similarities[np.ix_(positions, positions)] = -np.inf
+        for conflict in conflicting_profiles:
+            first_profile, second_profile = tuple(conflict)
+            first_positions = profile_positions.get(first_profile)
+            second_positions = profile_positions.get(second_profile)
+            if first_positions and second_positions:
+                similarities[np.ix_(first_positions, second_positions)] = -np.inf
+                similarities[np.ix_(second_positions, first_positions)] = -np.inf
+
+        # The store is capped at 1,500 captures. Sorting each row in NumPy keeps
+        # the bounded all-to-all retrieval work in native code instead of a
+        # Python loop over every encounter pair. Stable sorting preserves the
+        # prior deterministic encounter-id tie order.
+        ranked_columns = np.argsort(
+            -similarities,
+            axis=1,
+            kind="stable",
+        )[:, :5]
         for row_index, encounter_id in enumerate(group_ids):
-            own_graph = topology["encounter_graph"].get(encounter_id, {})
-            own_profile = str(
-                own_graph.get("profile_id") or _profile_id((encounter_id,))
-            )
-            own_members = profile_members.get(own_profile, {encounter_id})
-            candidates: list[tuple[str, float]] = []
-            for column_index, other_id in enumerate(group_ids):
-                if other_id == encounter_id:
-                    continue
-                other_graph = topology["encounter_graph"].get(other_id, {})
-                other_profile = str(
-                    other_graph.get("profile_id") or _profile_id((other_id,))
-                )
-                if other_profile == own_profile:
-                    continue
-                other_members = profile_members.get(other_profile, {other_id})
-                if any(
-                    frozenset((first, second)) in cannot_link
-                    for first in own_members
-                    for second in other_members
-                ):
-                    continue
-                candidates.append(
-                    (other_id, float(similarities[row_index, column_index]))
-                )
-            candidates.sort(key=lambda item: item[1], reverse=True)
             ranked_candidates[encounter_id] = [
-                other_id for other_id, _score in candidates[:5]
+                group_ids[int(column_index)]
+                for column_index in ranked_columns[row_index]
+                if np.isfinite(similarities[row_index, int(column_index)])
             ]
 
     encounter_rows: list[dict[str, Any]] = []
@@ -919,7 +958,7 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
             "linked_profiles": sum(
                 len(members) > 1 for members in topology["profiles"]
             ),
-            "cannot_link_pairs": len(cannot_link),
+            "cannot_link_pairs": len(topology["cannot_link_pairs"]),
             "database_bytes": source.stat().st_size,
             "stores_face_pixels": True,
             "stores_identity_names": False,
@@ -949,7 +988,11 @@ def candidate_face_image(
         ).fetchone()
     if row is None:
         return None
-    return bytes(row[0]), str(row[1])
+    face_png = bytes(row[0])
+    expected_sha256 = str(row[1])
+    if hashlib.sha256(face_png).hexdigest() != expected_sha256:
+        raise ValueError("candidate face image failed integrity verification")
+    return face_png, expected_sha256
 
 
 def _validate_review_action(
@@ -1146,6 +1189,10 @@ def candidate_profile_export(
         vector = np.frombuffer(row["embedding"], dtype="<f4").copy()
         if vector.size != dimension:
             raise ValueError("candidate embedding payload is malformed")
+        face_png = bytes(row["face_png"])
+        face_sha256 = str(row["face_sha256"])
+        if hashlib.sha256(face_png).hexdigest() != face_sha256:
+            raise ValueError("candidate face image failed integrity verification")
         try:
             quality = json.loads(str(row["quality_json"] or "{}"))
         except (TypeError, ValueError, json.JSONDecodeError):
@@ -1162,8 +1209,8 @@ def candidate_profile_export(
                 if row["embedding_norm"] is None
                 else float(row["embedding_norm"])
             ),
-            "face_png": bytes(row["face_png"]),
-            "face_sha256": str(row["face_sha256"]),
+            "face_png": face_png,
+            "face_sha256": face_sha256,
             "quality": quality if isinstance(quality, dict) else {},
         })
     return {

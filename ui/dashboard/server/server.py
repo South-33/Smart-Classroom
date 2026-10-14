@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 from dataclasses import dataclass
 import hmac
 from io import BytesIO
@@ -411,6 +412,7 @@ class RemoteServer:
         self.face_candidate_db_path = Path(
             face_candidate_db_path or DEFAULT_FACE_CANDIDATE_DB
         ).expanduser().resolve()
+        self._face_gallery_mutation_lock = asyncio.Lock()
         self.room_error = ""
         if room_controller is AUTO_ROOM_CONTROLLER:
             try:
@@ -707,13 +709,14 @@ class RemoteServer:
             action = str(payload.get("action") or "").strip().casefold()
             first = str(payload.get("encounter_id") or "").strip()
             second = str(payload.get("other_encounter_id") or "").strip() or None
-            result = await run_in_threadpool(
-                apply_candidate_review_action,
-                self.face_candidate_db_path,
-                action,
-                first,
-                second,
-            )
+            async with self._face_gallery_mutation_lock:
+                result = await run_in_threadpool(
+                    apply_candidate_review_action,
+                    self.face_candidate_db_path,
+                    action,
+                    first,
+                    second,
+                )
             return self._json(result)
         except (KeyError, OSError, StopIteration, ValueError, sqlite3.Error) as exc:
             return self._json({"error": str(exc)}, status_code=400)
@@ -875,18 +878,25 @@ class RemoteServer:
             payload = await self._payload(request)
             control_request = ControlRequest.from_payload(payload)
             try:
-                response = await run_in_threadpool(
-                    send_control_request,
-                    self.control_path,
-                    control_request,
-                    timeout=(
-                        60.0
-                        if control_request.action == "face_gallery.promote"
-                        else 35.0
-                        if control_request.action.startswith("identity.")
-                        else 8.0
-                    ),
-                )
+                async def forward_control() -> ControlResponse:
+                    return await run_in_threadpool(
+                        send_control_request,
+                        self.control_path,
+                        control_request,
+                        timeout=(
+                            60.0
+                            if control_request.action == "face_gallery.promote"
+                            else 35.0
+                            if control_request.action.startswith("identity.")
+                            else 8.0
+                        ),
+                    )
+
+                if control_request.action == "face_gallery.promote":
+                    async with self._face_gallery_mutation_lock:
+                        response = await forward_control()
+                else:
+                    response = await forward_control()
             except (FileNotFoundError, ConnectionRefusedError):
                 response = ControlResponse.failure(
                     control_request.request_id,

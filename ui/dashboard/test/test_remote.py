@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from pipeline.production.control_ipc import ControlServer
+from pipeline.production.ipc_contracts import ControlResponse
 from pipeline.production.attendance.store import AttendanceStore
 from pipeline.production.recognition.candidate_gallery import CandidateFaceStore
 from ui.dashboard.client.client import RemoteClient
@@ -498,23 +499,25 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         assert capture["image_path"].endswith(f"/{capture['capture_id']}/image")
         assert '"embedding":' not in encoded.casefold()
 
+        image_bytes = client.get_face_gallery_capture_image(capture["capture_id"])
+        decoded = cv2.imdecode(
+            np.frombuffer(image_bytes, dtype=np.uint8),
+            cv2.IMREAD_COLOR,
+        )
+        np.testing.assert_array_equal(decoded, expected_face)
+
         connection = http.client.HTTPConnection(
             "127.0.0.1", server.httpd.server_port, timeout=5.0,
         )
         try:
             connection.request("GET", capture["image_path"])
             response = connection.getresponse()
-            image_bytes = response.read()
+            response.read()
             assert response.status == 200
             assert response.getheader("Content-Type") == "image/png"
             assert response.getheader("Cache-Control") == "private, no-store"
         finally:
             connection.close()
-        decoded = cv2.imdecode(
-            np.frombuffer(image_bytes, dtype=np.uint8),
-            cv2.IMREAD_COLOR,
-        )
-        np.testing.assert_array_equal(decoded, expected_face)
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()
@@ -568,82 +571,34 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
     )
     server_thread = _server_thread(server)
 
-    def get_review() -> dict:
-        connection = http.client.HTTPConnection(
-            "127.0.0.1", server.httpd.server_port, timeout=5.0,
-        )
-        try:
-            connection.request("GET", "/api/v1/face-gallery/review")
-            response = connection.getresponse()
-            payload = json.loads(response.read().decode("utf-8"))
-            assert response.status == 200
-            return payload
-        finally:
-            connection.close()
-
-    def action(payload: dict) -> tuple[int, dict]:
-        connection = http.client.HTTPConnection(
-            "127.0.0.1", server.httpd.server_port, timeout=5.0,
-        )
-        body = json.dumps(payload).encode("utf-8")
-        try:
-            connection.request(
-                "POST",
-                "/api/v1/face-gallery/review/action",
-                body=body,
-                headers={
-                    "Content-Type": "application/json",
-                    "Content-Length": str(len(body)),
-                },
-            )
-            response = connection.getresponse()
-            return response.status, json.loads(response.read().decode("utf-8"))
-        finally:
-            connection.close()
-
     try:
         server_thread.start()
-        initial = get_review()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        initial = client.get_face_gallery_review()
         ids = sorted(item["encounter_id"] for item in initial["encounters"])
         assert len(ids) == 2
         first, second = ids
 
-        status, linked = action({
-            "action": "link",
-            "encounter_id": first,
-            "other_encounter_id": second,
-        })
-        assert status == 200
+        linked = client.set_face_gallery_review_action("link", first, second)
         assert linked["action"] == "link"
-        after_link = get_review()
+        after_link = client.get_face_gallery_review()
         assert len({item["profile_id"] for item in after_link["encounters"]}) == 1
         assert {item["profile_size"] for item in after_link["encounters"]} == {2}
         assert after_link["review_store"]["linked_profiles"] == 1
         assert after_link["review_store"]["review_actions"] == 1
 
-        status, rejected = action({
-            "action": "cannot_link",
-            "encounter_id": first,
-            "other_encounter_id": second,
-        })
-        assert status == 400
-        assert "split linked encounters" in rejected["error"]
+        with pytest.raises(RuntimeError, match="split linked encounters"):
+            client.set_face_gallery_review_action("cannot_link", first, second)
 
-        status, split = action({"action": "split", "encounter_id": first})
-        assert status == 200
+        split = client.set_face_gallery_review_action("split", first)
         assert split["action"] == "split"
-        after_split = get_review()
+        after_split = client.get_face_gallery_review()
         assert len({item["profile_id"] for item in after_split["encounters"]}) == 2
         assert {item["profile_size"] for item in after_split["encounters"]} == {1}
         assert after_split["review_store"]["review_actions"] == 2
-        status, separated = action({
-            "action": "cannot_link",
-            "encounter_id": first,
-            "other_encounter_id": second,
-        })
-        assert status == 200
+        separated = client.set_face_gallery_review_action("cannot_link", first, second)
         assert separated["action"] == "cannot_link"
-        after_separate = get_review()
+        after_separate = client.get_face_gallery_review()
         assert {item["cannot_link_count"] for item in after_separate["encounters"]} == {1}
         assert after_separate["review_store"]["cannot_link_pairs"] == 1
         assert after_separate["review_store"]["review_actions"] == 3
@@ -653,10 +608,9 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
             for item in after_separate["encounters"]
             if item["encounter_id"] == first
         )
-        status, deleted = action({"action": "delete", "encounter_id": first})
-        assert status == 200
+        deleted = client.set_face_gallery_review_action("delete", first)
         assert deleted["action"] == "delete"
-        final = get_review()
+        final = client.get_face_gallery_review()
         assert [item["encounter_id"] for item in final["encounters"]] == [second]
         assert final["review_store"]["captures"] == 1
         assert final["review_store"]["deleted_encounters"] == 1
@@ -701,6 +655,109 @@ def test_remote_control_reports_reconnecting_engine_channel_cleanly(tmp_path, mo
         with pytest.raises(RuntimeError, match="Engine control channel is reconnecting"):
             client.send_control("camera.controls.get", {"slot_id": "A"})
     finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_candidate_review_mutation_waits_for_promotion(tmp_path, monkeypatch) -> None:
+    candidate_db = tmp_path / "candidate_faces.sqlite3"
+    store = CandidateFaceStore(
+        candidate_db,
+        backend_id="adaface-test-rgb-v1",
+        enrolled_hold_threshold=0.4,
+        min_interval_seconds=0.0,
+        max_captures=10,
+        max_captures_per_encounter=1,
+    )
+    assert store.record(
+        run_id="review-run",
+        slot_id="A",
+        camera_role="inside",
+        track_id=1,
+        track_epoch_frame_index=1,
+        frame_index=1,
+        timestamp_ms=1_000.0,
+        embedding=np.asarray([1.0, 0.0], dtype=np.float32),
+        embedding_norm=20.0,
+        aligned_face=np.full((112, 112, 3), 60, dtype=np.uint8),
+        pad_status="live",
+        pad_live_score=0.99,
+        decision_status="unknown",
+        best_score=0.20,
+        face_bbox=(10, 20, 110, 140),
+        track_bbox=(0, 0, 140, 300),
+        quality_metrics={"laplacian_var": 80.0},
+        association_ambiguous=False,
+    )
+    store.flush()
+    store.close()
+
+    promotion_started = threading.Event()
+    release_promotion = threading.Event()
+
+    def held_promotion(_path, request, *, timeout):
+        assert timeout == 60.0
+        promotion_started.set()
+        assert release_promotion.wait(timeout=3.0)
+        return ControlResponse.success(request.request_id, {"promoted": True})
+
+    monkeypatch.setattr(
+        "ui.dashboard.server.server.send_control_request",
+        held_promotion,
+    )
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        room_controller=None,
+        face_candidate_db_path=candidate_db,
+    )
+    server_thread = _server_thread(server)
+    promotion_errors: list[Exception] = []
+    review_errors: list[Exception] = []
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        encounter_id = client.get_face_gallery_review()["encounters"][0]["encounter_id"]
+
+        def promote() -> None:
+            try:
+                client.send_control(
+                    "face_gallery.promote",
+                    {"encounter_id": encounter_id, "label": "alice"},
+                )
+            except Exception as exc:  # pragma: no cover - asserted below
+                promotion_errors.append(exc)
+
+        def review() -> None:
+            try:
+                client.set_face_gallery_review_action("delete", encounter_id)
+            except Exception as exc:  # pragma: no cover - asserted below
+                review_errors.append(exc)
+
+        promotion_thread = threading.Thread(target=promote, daemon=True)
+        review_thread = threading.Thread(target=review, daemon=True)
+        promotion_thread.start()
+        if not promotion_started.wait(timeout=2.0):
+            promotion_thread.join(timeout=0.2)
+            raise AssertionError(
+                f"promotion request did not reach control stub: {promotion_errors!r}"
+            )
+        review_thread.start()
+        time.sleep(0.1)
+        assert review_thread.is_alive()
+
+        release_promotion.set()
+        promotion_thread.join(timeout=3.0)
+        review_thread.join(timeout=3.0)
+        assert not promotion_thread.is_alive()
+        assert not review_thread.is_alive()
+        assert promotion_errors == []
+        assert review_errors == []
+        assert client.get_face_gallery_review()["encounters"] == []
+    finally:
+        release_promotion.set()
         if server_thread.ident is not None:
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)

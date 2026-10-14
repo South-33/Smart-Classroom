@@ -283,6 +283,44 @@ def test_control_request_rejects_unknown_action() -> None:
         ControlRequest.create("engine.erase_everything")
 
 
+def test_candidate_promotion_control_is_reachable_and_uses_existing_enrollment_owner(
+    tmp_path: Path,
+) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    events: list[object] = []
+    candidate_path = tmp_path / "candidate_faces.sqlite3"
+    engine.face_gallery = SimpleNamespace(
+        path=candidate_path,
+        flush=lambda: events.append("flush"),
+    )
+    engine.enrollment = SimpleNamespace(
+        promote_candidate=lambda path, encounter_id, label: (
+            events.append(("promote", path, encounter_id, label))
+            or {"promoted": True, "label": label}
+        ),
+    )
+    engine._request_status = lambda state, **_kwargs: events.append(("status", state))
+
+    result = engine._dispatch_control(
+        ControlRequest.create(
+            "face_gallery.promote",
+            {"encounter_id": "enc-1", "label": "alice"},
+        )
+    )
+
+    assert result == {"promoted": True, "label": "alice"}
+    assert events == [
+        "flush",
+        ("promote", candidate_path, "enc-1", "alice"),
+        "flush",
+        ("status", "running"),
+    ]
+
+
 def test_identity_controls_persist_enabled_and_role_membership(tmp_path: Path) -> None:
     backend = "adaface-test"
     store = EnrollmentStore([], embedding_backend=backend)

@@ -190,6 +190,28 @@ def test_candidate_store_keeps_three_spaced_faces_per_encounter(tmp_path) -> Non
     assert store.status()["skipped_encounter_full"] == 1
 
 
+def test_failed_png_encode_keeps_pending_capture_for_retry(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    assert _record(
+        store,
+        track_id=4,
+        frame_index=1,
+        timestamp_ms=1_000,
+        vector=[1.0, 0.0],
+        face_value=45,
+    )
+    original = cv2.imencode
+    monkeypatch.setattr(cv2, "imencode", lambda *_args, **_kwargs: (False, None))
+    with pytest.raises(RuntimeError, match="encode candidate face PNG"):
+        store.flush()
+    assert store.status()["pending"] == 1
+
+    monkeypatch.setattr(cv2, "imencode", original)
+    assert store.flush() == 1
+    assert candidate_review_payload(path)["review_store"]["captures"] == 1
+
+
 def test_retrieval_ranks_candidates_but_never_links_automatically(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)
@@ -282,6 +304,37 @@ def test_review_actions_are_explicit_reversible_and_delete_pixels(tmp_path) -> N
             "SELECT COUNT(*) FROM deleted_encounters WHERE encounter_id=?",
             (different,),
         ).fetchone()[0] == 1
+
+
+def test_corrupted_face_bytes_are_rejected_before_serving_or_promotion(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track_id in (1, 2):
+        assert _record(
+            store,
+            track_id=track_id,
+            frame_index=track_id,
+            timestamp_ms=track_id * 1_000,
+            vector=[1.0, track_id * 0.01],
+            face_value=track_id * 30,
+        )
+    store.flush()
+    review = candidate_review_payload(path)
+    first, second = [item["encounter_id"] for item in review["encounters"]]
+    capture_id = review["encounters"][0]["captures"][0]["capture_id"]
+    apply_candidate_review_action(path, "link", first, second)
+
+    with sqlite3.connect(path) as database:
+        database.execute(
+            "UPDATE captures SET face_png=? WHERE capture_id=?",
+            (b"not-the-saved-face", capture_id),
+        )
+        database.commit()
+
+    with pytest.raises(ValueError, match="integrity verification"):
+        candidate_face_image(path, capture_id)
+    with pytest.raises(ValueError, match="integrity verification"):
+        candidate_profile_export(path, first)
 
 
 def test_live_store_refreshes_external_delete_tombstone_without_pending_rows(tmp_path) -> None:

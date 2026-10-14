@@ -232,7 +232,7 @@ The implementation has dedicated coverage for:
 - retrieval-only ranking;
 - explicit reversible same/different/split/delete state;
 - pixel deletion;
-- authenticated remote image serving;
+- remote image serving behind the existing Tailscale/dashboard access boundary;
 - source-backed promotion using existing embeddings;
 - cloud-before-local enrollment commit ordering;
 - production runtime failure isolation.
@@ -245,7 +245,7 @@ Deployment verification must confirm:
 - candidate_faces.sqlite3 is owner-only;
 - status reports candidate capture counters;
 - exact face endpoint serves future real candidates;
-- the old empty face_gallery_shadow.sqlite3 is removed after successful rollout.
+- the retired empty shadow database is absent after rollout.
 
 ## Next real evidence
 
