@@ -114,6 +114,26 @@ def test_shadow_store_persists_vectors_not_pixels_and_prunes_old_rows(tmp_path: 
         assert json.loads(row[3]) == {"laplacian_var": 81.5}
         assert json.loads(row[4]) == [10, 20, 80, 100]
 
+    # Retention must remain exact under steady-state incremental flushes, not
+    # only when one oversized initial batch is trimmed.
+    for index in range(105, 110):
+        assert _record(
+            store,
+            timestamp_ms=float(index * 1_000),
+            track_id=index,
+            frame_index=index,
+            pad_status="untested",
+        )
+        assert store.flush() == 1
+    assert store.status()["persisted"] == 100
+    with sqlite3.connect(path) as database:
+        count, oldest, newest = database.execute(
+            "SELECT COUNT(*), MIN(frame_index), MAX(frame_index) FROM observations"
+        ).fetchone()
+    assert count == 100
+    assert oldest == 10
+    assert newest == 109
+
 
 def test_shadow_store_pseudonymizes_recognition_names_at_rest(tmp_path: Path) -> None:
     path = tmp_path / "gallery.sqlite3"

@@ -356,9 +356,10 @@ class ShadowFaceGalleryStore:
                     [row.sql_values() for row in batch],
                 )
                 database.execute(
-                    "DELETE FROM observations WHERE rowid NOT IN "
-                    "(SELECT rowid FROM observations ORDER BY rowid DESC LIMIT ?)",
-                    (self.max_observations,),
+                    "DELETE FROM observations WHERE rowid < COALESCE("
+                    "(SELECT rowid FROM observations "
+                    "ORDER BY rowid DESC LIMIT 1 OFFSET ?), -1)",
+                    (self.max_observations - 1,),
                 )
                 database.commit()
                 self._persisted = int(
