@@ -341,8 +341,15 @@ export const createFrameUploadUrls = action({
       sessionId: args.sessionId,
       sessionToken: args.sessionToken,
     });
+    const extensionFor = (contentType: string) => {
+      if (contentType === "image/png") return "png";
+      return "jpg";
+    };
     const frameRecords = args.frames.map((frame, index) => {
-      const objectKey = `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.jpg`;
+      const objectKey = (
+        `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.`
+        + extensionFor(frame.contentType)
+      );
       const processingObjectKey = frame.processingContentType
         ? `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.process.jpg`
         : undefined;

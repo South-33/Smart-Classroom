@@ -59,7 +59,7 @@ from pipeline.production.cameras.adaptive_exposure import AdaptiveExposureContro
 from pipeline.production.cameras.camera_reader_process import CameraReaderProcess
 from pipeline.production.config import AppConfig
 from pipeline.production.recognition.identity import EnrollmentRegistry
-from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
+from pipeline.production.recognition.candidate_gallery import CandidateFaceStore
 from pipeline.production.types import track_association_is_ambiguous
 from pipeline.production.jetson_performance import JetsonPerformanceLease, is_jetson
 from pipeline.production.config import (
@@ -668,7 +668,7 @@ class ProductionEngine:
         )
         self.enrollment: EdgeEnrollmentService | None = None
         self.attendance: AttendanceStore | None = None
-        self.face_gallery_shadow: ShadowFaceGalleryStore | None = None
+        self.face_gallery: CandidateFaceStore | None = None
         self._inflight_packets: list[FramePacket] = []
         self._detector_prefetch: Any | None = None
         self._detector_prefetch_key: tuple[tuple[str, int], ...] | None = None
@@ -800,12 +800,15 @@ class ProductionEngine:
         self.enrollment_store = self.registry.get_store(self.face_embedder.backend_id)
         gallery_policy = self.production_config.face_gallery
         if gallery_policy.enabled:
-            self.face_gallery_shadow = ShadowFaceGalleryStore(
-                self.registry_path.with_name("face_gallery_shadow.sqlite3"),
+            self.face_gallery = CandidateFaceStore(
+                self.registry_path.with_name("candidate_faces.sqlite3"),
                 backend_id=self.face_embedder.backend_id,
+                enrolled_hold_threshold=self.config.face.hold_threshold,
                 min_interval_seconds=gallery_policy.min_interval_seconds,
-                max_observations=gallery_policy.max_observations,
-                require_live_pad=gallery_policy.require_live_pad,
+                max_captures=gallery_policy.max_captures,
+                max_captures_per_encounter=(
+                    gallery_policy.max_captures_per_encounter
+                ),
             )
         calibration_kwargs = dict(
             min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
@@ -1723,9 +1726,9 @@ class ProductionEngine:
             )
             stream.stage_metrics.add("adaface_ms", share_ms)
             state = candidate.evidence
-            if self.face_gallery_shadow is not None:
+            if self.face_gallery is not None:
                 try:
-                    self.face_gallery_shadow.record(
+                    self.face_gallery.record(
                         run_id=self.run_id,
                         slot_id=slot_id,
                         camera_role=_camera_role(stream.device.role),
@@ -1739,19 +1742,13 @@ class ProductionEngine:
                         ),
                         embedding=observation.embedding,
                         embedding_norm=observation.embedding_norm,
+                        aligned_face=candidate.detection.aligned,
                         pad_status=state.pad_status,
                         pad_live_score=state.pad_last_live_score,
-                        pad_spoof_score=state.pad_last_spoof_score,
                         decision_status=state.decision_status,
-                        decision_label=state.decision_label,
-                        best_label=state.last_match_label,
                         best_score=state.last_match_score,
-                        second_label=state.last_second_label,
-                        second_score=state.last_second_score,
-                        margin=state.last_match_margin,
                         face_bbox=state.last_face_bbox,
                         track_bbox=candidate.track.bbox,
-                        pose_direction=candidate.track.pose_direction,
                         quality_metrics=state.last_face_quality_metrics,
                         association_ambiguous=track_association_is_ambiguous(
                             candidate.track,
@@ -1759,7 +1756,7 @@ class ProductionEngine:
                         ),
                     )
                 except Exception:
-                    logger.exception("Could not retain shadow face-gallery observation")
+                    logger.exception("Could not retain candidate face capture")
             if state.locked_label is not None:
                 self._record_identity_observation(
                     slot_id=slot_id,
@@ -1894,11 +1891,11 @@ class ProductionEngine:
                 self.attendance.flush()
             except Exception:
                 logger.exception("Could not flush attendance history")
-        if self.face_gallery_shadow is not None:
+        if self.face_gallery is not None:
             try:
-                self.face_gallery_shadow.flush()
+                self.face_gallery.flush()
             except Exception:
-                logger.exception("Could not flush shadow face-gallery evidence")
+                logger.exception("Could not flush candidate face evidence")
         self._status_snapshot_count += 1
         # Current/lifetime counters stay fresh on every snapshot. Percentiles
         # are telemetry and need not sort up to 30 seconds of samples twice a
@@ -2140,8 +2137,8 @@ class ProductionEngine:
                     "mode": self.production_config.face_gallery.mode,
                     **(
                         {"enabled": False}
-                        if self.face_gallery_shadow is None
-                        else self.face_gallery_shadow.status()
+                        if self.face_gallery is None
+                        else self.face_gallery.status()
                     ),
                 }
             ),
@@ -2418,6 +2415,26 @@ class ProductionEngine:
                 return {"queued": False, "reason": "Enrollment sync is not configured"}
             self.enrollment.retry(str(params.get("session_id") or ""))
             return {"queued": True}
+        if request.action == "face_gallery.promote":
+            if self.face_gallery is None:
+                raise RuntimeError("Candidate face capture is not enabled")
+            if self.enrollment is None:
+                raise RuntimeError("Enrollment sync is not configured")
+            encounter_id = str(params.get("encounter_id") or "").strip()
+            label = str(params.get("label") or "").strip()
+            if not encounter_id:
+                raise ValueError("encounter_id is required")
+            if not label:
+                raise ValueError("label is required")
+            self.face_gallery.flush()
+            result = self.enrollment.promote_candidate(
+                self.face_gallery.path,
+                encounter_id,
+                label,
+            )
+            self.face_gallery.flush()
+            self._request_status("running")
+            return result
         raise ValueError(f"Unsupported control action: {request.action}")
 
     def _persist_camera_controls(self, profile_id: str, controls: dict[str, Any]) -> None:
@@ -2479,11 +2496,11 @@ class ProductionEngine:
                 timed("attendance", self.attendance.flush)
             except Exception:
                 logger.exception("Could not flush final attendance history")
-        if self.face_gallery_shadow is not None:
+        if self.face_gallery is not None:
             try:
-                timed("face_gallery_shadow", self.face_gallery_shadow.close)
+                timed("face_gallery", self.face_gallery.close)
             except Exception:
-                logger.exception("Could not flush final shadow face-gallery evidence")
+                logger.exception("Could not flush final candidate face evidence")
         timed("inflight_packets", self._release_inflight_packets)
         timed("gpu_queue", self.gpu_queue.close)
         if self.enrollment is not None:

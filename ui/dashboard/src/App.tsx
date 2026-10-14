@@ -210,25 +210,6 @@ export default function App() {
     setPage("recordings");
   }
 
-  function openGalleryFootage(
-    encounterId: string,
-    startedAt: string | number,
-    sessionId: string,
-    atSeconds: number,
-  ) {
-    const startedAtMs = new Date(startedAt).getTime();
-    if (!Number.isFinite(startedAtMs) || !sessionId || !Number.isFinite(atSeconds)) return;
-    recordingRequestId.current += 1;
-    setRecordingOpenRequest({
-      id: recordingRequestId.current,
-      person: `Encounter ${encounterId}`,
-      atMs: startedAtMs + Math.max(0, atSeconds) * 1000,
-      sessionId,
-      atSeconds: Math.max(0, atSeconds),
-    });
-    setPage("recordings");
-  }
-
   function setActiveOverlay(name: RecordingOverlayName, enabled: boolean) {
     if (page === "recordings") {
       setRecordingOverlays((current) => ({ ...current, [name]: enabled }));
@@ -316,7 +297,6 @@ export default function App() {
                   key={`enrollment-${connectionRevision}`}
                   status={status}
                   pageActive={visible && page === "enrollment"}
-                  onOpenGalleryRecording={openGalleryFootage}
                 />
               </div>
             </>

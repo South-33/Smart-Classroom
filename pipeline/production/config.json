@@ -227,10 +227,10 @@
     "max_pending_sessions": 1
   },
   "face_gallery": {
-    "mode": "shadow",
+    "mode": "capture",
     "min_interval_seconds": 1.5,
-    "max_observations": 5000,
-    "require_live_pad": true
+    "max_captures": 1500,
+    "max_captures_per_encounter": 3
   },
   "passage": {
     "enabled": true,

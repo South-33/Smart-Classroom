@@ -527,6 +527,193 @@ def test_completed_session_renews_claim_before_cloud_and_local_commit(
     assert calls == ["claim", "renew", "replace", "complete", "local_save", "finalize"]
 
 
+def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embeddings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend = "adaface-test-rgb-v1"
+    source_hash = "c" * 64
+    face_bytes = b"exact-native-face"
+    uploads: list[tuple[str, bytes, str]] = []
+    deleted: list[tuple[Path, str]] = []
+    calls: list[str] = []
+
+    monkeypatch.setattr(
+        hosted,
+        "candidate_profile_export",
+        lambda _path, _encounter: {
+            "profile_id": "profile-test",
+            "encounter_ids": ["enc-1", "enc-2"],
+            "backend_id": backend,
+            "embedding_dim": 2,
+            "samples": [
+                {
+                    "capture_id": "capture-1",
+                    "encounter_id": "enc-1",
+                    "track_id": 1,
+                    "frame_index": 10,
+                    "timestamp_ms": 1_000.0,
+                    "embedding": np.array([1.0, 0.0], dtype=np.float32),
+                    "embedding_norm": 20.0,
+                    "face_png": face_bytes,
+                    "face_sha256": hosted.hashlib.sha256(face_bytes).hexdigest(),
+                    "quality": {},
+                },
+                {
+                    "capture_id": "capture-2",
+                    "encounter_id": "enc-2",
+                    "track_id": 2,
+                    "frame_index": 20,
+                    "timestamp_ms": 2_000.0,
+                    "embedding": np.array([0.99, 0.03], dtype=np.float32),
+                    "embedding_norm": 19.0,
+                    "face_png": face_bytes,
+                    "face_sha256": hosted.hashlib.sha256(face_bytes).hexdigest(),
+                    "quality": {},
+                },
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        hosted,
+        "delete_candidate_profile",
+        lambda path, encounter: deleted.append((Path(path), encounter)) or 2,
+    )
+    monkeypatch.setattr(
+        hosted,
+        "_upload_signed_bytes",
+        lambda url, payload, content_type: uploads.append((url, payload, content_type)),
+    )
+    monkeypatch.setattr(
+        hosted,
+        "default_enrollment_config",
+        lambda _runtime: SimpleNamespace(
+            model=SimpleNamespace(adaface_model_path=None),
+        ),
+    )
+
+    class Client:
+        def mutation(self, path, args):
+            if path == "enrollment:createSession":
+                calls.append("create")
+                assert args["studentId"] == "alice"
+                assert args["targetCount"] == 2
+                return {"sessionId": "session-promote"}
+            if path == "enrollment:markFramesUploaded":
+                calls.append("mark_uploaded")
+                assert len(args["frames"]) == 2
+                return None
+            if path == "enrollment:claimUploadedSessionForWorker":
+                calls.append("claim")
+                return {"claimed": True, "status": "processing"}
+            if path == "enrollment:renewProcessingClaimForWorker":
+                calls.append("renew")
+                return {"renewed": True, "status": "processing"}
+            if path == "identitySync:replaceForWorker":
+                calls.append("replace")
+                assert args["embeddingBackend"] == backend
+                assert args["label"] == "alice"
+                assert len(args["embeddings"]) == 2
+                provenance = args["embeddingProvenance"]
+                assert all(item["sourceSessionId"] == "session-promote" for item in provenance)
+                assert all(item["sourceMediaManifestHash"] == source_hash for item in provenance)
+                assert [item["sourceObjectKey"] for item in provenance] == [
+                    "enrollment/session-promote/000.png",
+                    "enrollment/session-promote/001.png",
+                ]
+                return None
+            if path == "enrollment:updateProcessingStatus":
+                calls.append("complete")
+                assert args["status"] == "completed"
+                assert args["acceptedCount"] == 2
+                return None
+            raise AssertionError(path)
+
+        def action(self, path, args):
+            if path == "r2:createFrameUploadUrls":
+                calls.append("plan")
+                assert [item["contentType"] for item in args["frames"]] == [
+                    "image/png",
+                    "image/png",
+                ]
+                return {
+                    "uploads": [
+                        {
+                            "objectKey": "enrollment/session-promote/000.png",
+                            "url": "https://upload/0",
+                            "contentType": "image/png",
+                        },
+                        {
+                            "objectKey": "enrollment/session-promote/001.png",
+                            "url": "https://upload/1",
+                            "contentType": "image/png",
+                        },
+                    ],
+                }
+            if path == "r2:verifySourceMediaForWorker":
+                calls.append("verify")
+                return {
+                    "sourceMediaState": "verified",
+                    "sourceMediaManifestHash": source_hash,
+                    "missingCount": 0,
+                    "corruptCount": 0,
+                }
+            if path == "r2:finalizeSourceMediaForWorker":
+                calls.append("finalize")
+                return {"retained": True, "deleted": 0}
+            raise AssertionError(path)
+
+    live_store = EnrollmentStore([], embedding_backend=backend)
+    staged_store = EnrollmentStore([], embedding_backend=backend)
+    registry = EnrollmentRegistry({backend: live_store})
+    runtime = SimpleNamespace(
+        _embedder_proxy=SimpleNamespace(backend_id=backend),
+        enrollment_lock=threading.RLock(),
+        enrollment_registry=registry,
+        registry_path=tmp_path / "registry.json",
+        store_for_config=lambda _config: staged_store,
+        _save_enrollment_registry_locked=lambda: calls.append("local_save"),
+        discard_staged_enrollment_store=lambda: calls.append("discard"),
+    )
+    sync = HostedEnrollmentSync(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    sync.client = Client()
+
+    result = sync.promote_candidate_profile(
+        tmp_path / "candidate.sqlite3",
+        "enc-1",
+        "alice",
+    )
+
+    assert result == {
+        "promoted": True,
+        "label": "alice",
+        "session_id": "session-promote",
+        "source_faces": 2,
+        "candidate_captures_removed": 2,
+    }
+    assert uploads == [
+        ("https://upload/0", face_bytes, "image/png"),
+        ("https://upload/1", face_bytes, "image/png"),
+    ]
+    assert deleted == [(tmp_path / "candidate.sqlite3", "enc-1")]
+    assert calls == [
+        "create",
+        "plan",
+        "mark_uploaded",
+        "claim",
+        "verify",
+        "renew",
+        "replace",
+        "complete",
+        "local_save",
+        "finalize",
+    ]
+
+
 def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

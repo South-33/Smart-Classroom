@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-import hashlib
 import hmac
 from io import BytesIO
 import ipaddress
@@ -42,18 +41,11 @@ from pipeline.production.control_ipc import send_control_request
 from pipeline.production.runtime_metrics import MetricSet, RollingRate
 from pipeline.production.recording.status import read_recorder_status
 from pipeline.production.recording.library import RecordingLibrary
-from pipeline.production.recognition.provisional_gallery import GalleryPolicy
-from pipeline.production.recognition.provisional_review_store import (
-    ProvisionalReviewStore,
-    ReviewAction,
-    build_review_gallery,
-    replay_review_topology,
+from pipeline.production.recognition.candidate_gallery import (
+    apply_candidate_review_action,
+    candidate_face_image,
+    candidate_review_payload,
 )
-from pipeline.production.recognition.shadow_profiles import (
-    build_shadow_encounters,
-    shadow_profile_report,
-)
-from pipeline.production.recognition.shadow_review import shadow_review_links
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
@@ -74,117 +66,7 @@ LCD_FPS = 4.0
 LCD_MAX_WIDTH = 540
 LCD_JPEG_QUALITY = 75
 logger = logging.getLogger(__name__)
-DEFAULT_FACE_SHADOW_DB = Path("data/runtime/face_gallery_shadow.sqlite3")
-DEFAULT_FACE_REVIEW_DB = Path("data/runtime/provisional_face_reviews.sqlite3")
-
-
-def _review_profile_graph_readonly(
-    database: sqlite3.Connection,
-    saved_ids: set[str],
-) -> dict[str, Any]:
-    """Replay only pseudonymous review topology; never read anchor vectors."""
-    rows = database.execute(
-        "SELECT sequence,action_id,created_at,action,encounter_id,"
-        "other_encounter_id FROM review_actions ORDER BY sequence"
-    ).fetchall()
-    topology = replay_review_topology(
-        saved_ids,
-        [
-            ReviewAction(
-                sequence=int(row[0]),
-                action_id=str(row[1]),
-                created_at=float(row[2]),
-                action=str(row[3]),
-                encounter_id=str(row[4]),
-                other_encounter_id=(None if row[5] is None else str(row[5])),
-            )
-            for row in rows
-        ],
-    )
-    cannot_link = {
-        frozenset(pair)
-        for pair in topology["cannot_link_pairs"]
-    }
-    encounter_graph: dict[str, dict[str, Any]] = {}
-    for members in topology["profiles"]:
-        ordered = list(members)
-        digest = hashlib.sha256(
-            ("profile:" + ":".join(ordered)).encode("utf-8")
-        ).hexdigest()[:10]
-        for encounter_id in ordered:
-            encounter_graph[encounter_id] = {
-                "profile_id": digest,
-                "profile_size": len(ordered),
-                "cannot_link_count": sum(
-                    encounter_id in pair for pair in cannot_link
-                ),
-            }
-    return {
-        "encounter_graph": encounter_graph,
-        "profile_count": len(topology["profiles"]),
-        "linked_profile_count": sum(
-            len(members) > 1 for members in topology["profiles"]
-        ),
-        "cannot_link_pairs": len(cannot_link),
-        "action_replay": topology["action_replay"],
-    }
-
-
-def _review_store_status_readonly(path: Path) -> dict[str, Any] | None:
-    """Read aggregate durable-review state without creating or migrating it."""
-    path = Path(path)
-    if not path.is_file():
-        return None
-    database = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
-    try:
-        tables = {
-            str(row[0])
-            for row in database.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            ).fetchall()
-        }
-        if "saved_encounters" not in tables or "review_actions" not in tables:
-            raise ValueError("provisional review database does not match the expected schema")
-        saved = int(database.execute("SELECT COUNT(*) FROM saved_encounters").fetchone()[0])
-        actions = int(database.execute("SELECT COUNT(*) FROM review_actions").fetchone()[0])
-        deleted = (
-            int(database.execute("SELECT COUNT(*) FROM deleted_encounters").fetchone()[0])
-            if "deleted_encounters" in tables
-            else 0
-        )
-        backends = {
-            str(row[0]): int(row[1])
-            for row in database.execute(
-                "SELECT backend_id,COUNT(*) FROM saved_encounters "
-                "GROUP BY backend_id ORDER BY backend_id"
-            ).fetchall()
-        }
-        saved_ids = {
-            str(row[0])
-            for row in database.execute(
-                "SELECT encounter_id FROM saved_encounters ORDER BY encounter_id"
-            ).fetchall()
-        }
-        graph = _review_profile_graph_readonly(database, saved_ids)
-        return {
-            "saved_encounters": saved,
-            "review_actions": actions,
-            "deleted_encounters": deleted,
-            "saved_encounter_ids": sorted(saved_ids),
-            "deleted_encounter_ids": [
-                str(row[0])
-                for row in database.execute(
-                    "SELECT encounter_id FROM deleted_encounters ORDER BY encounter_id"
-                ).fetchall()
-            ] if "deleted_encounters" in tables else [],
-            "backend_counts": backends,
-            "database_bytes": path.stat().st_size,
-            "stores_face_pixels": False,
-            "stores_identity_names": False,
-            **graph,
-        }
-    finally:
-        database.close()
+DEFAULT_FACE_CANDIDATE_DB = Path("data/runtime/candidate_faces.sqlite3")
 
 
 @dataclass(frozen=True, slots=True)
@@ -511,8 +393,7 @@ class RemoteServer:
         recordings_root: Path | None = None,
         dashboard_dir: Path | None = None,
         production_config_path: Path | None = None,
-        face_shadow_db_path: Path | None = None,
-        face_review_db_path: Path | None = None,
+        face_candidate_db_path: Path | None = None,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -527,11 +408,8 @@ class RemoteServer:
         self.production_config_path = Path(
             production_config_path or PRODUCTION_CONFIG_PATH
         ).expanduser().resolve()
-        self.face_shadow_db_path = Path(
-            face_shadow_db_path or DEFAULT_FACE_SHADOW_DB
-        ).expanduser().resolve()
-        self.face_review_db_path = Path(
-            face_review_db_path or DEFAULT_FACE_REVIEW_DB
+        self.face_candidate_db_path = Path(
+            face_candidate_db_path or DEFAULT_FACE_CANDIDATE_DB
         ).expanduser().resolve()
         self.room_error = ""
         if room_controller is AUTO_ROOM_CONTROLLER:
@@ -604,6 +482,11 @@ class RemoteServer:
                 "/api/v1/face-gallery/review/action",
                 self._face_gallery_review_action,
                 methods=["POST"],
+            ),
+            Route(
+                "/api/v1/face-gallery/capture/{capture_id:str}/image",
+                self._face_gallery_capture_image,
+                methods=["GET"],
             ),
             Route(
                 "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
@@ -783,127 +666,40 @@ class RemoteServer:
         return self._json(payload)
 
     async def _face_gallery_review(self, request: Request) -> Response:
-        """Return pseudonymous, evidence-only provisional review metadata."""
+        """Return native candidate faces for explicit visual review."""
         if error := self._auth_error(request):
             return error
         try:
-            config = await run_in_threadpool(
-                load_production_config,
-                self.production_config_path,
-            )
-            policy = GalleryPolicy(
-                enrolled_hold_threshold=config.app.face.hold_threshold,
-                # Intentionally unset. Native held-out evidence has not earned
-                # a cross-profile consistency threshold yet, so suggestions
-                # remain disabled in the review surface.
-                minimum_sample_median_similarity=None,
-            )
             report = await run_in_threadpool(
-                shadow_profile_report,
-                self.face_shadow_db_path,
-                policy=policy,
+                candidate_review_payload,
+                self.face_candidate_db_path,
             )
-            review_links = await run_in_threadpool(
-                shadow_review_links,
-                self.face_shadow_db_path,
-                self.recordings.root(),
-            )
-
-            links_by_encounter: dict[str, list[dict[str, Any]]] = {}
-            for item in review_links.get("items") or []:
-                if not isinstance(item, dict):
-                    continue
-                encounter_id = str(item.get("encounter_id") or "").strip()
-                recording = item.get("recording")
-                if not encounter_id or not isinstance(recording, dict):
-                    continue
-                links_by_encounter.setdefault(encounter_id, []).append(recording)
-
             encounters = []
             for raw in report.get("encounters") or []:
                 if not isinstance(raw, dict):
                     continue
-                row = dict(raw)
-                links = links_by_encounter.get(str(row.get("encounter_id") or ""), [])
-                exact = [link for link in links if link.get("state") == "exact"]
-                near = [link for link in links if link.get("state") == "near"]
-                preferred = (exact or near or [None])[0]
-                if isinstance(preferred, dict):
-                    preferred = dict(preferred)
-                    session_id = str(preferred.get("session") or "").strip()
-                    manifest_path = self.recordings.root() / session_id / "manifest.json"
-                    if manifest_path.is_file():
-                        try:
-                            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                            preferred["started_at"] = manifest.get("started_at")
-                        except (OSError, json.JSONDecodeError, TypeError):
-                            preferred["started_at"] = None
-                row["recording"] = preferred
-                row["recording_exact_links"] = len(exact)
-                row["recording_near_links"] = len(near)
-                encounters.append(row)
-
-            review_store = None
-            encounter_graph: dict[str, dict[str, Any]] = {}
-            if self.face_review_db_path.is_file():
-                review_store = await run_in_threadpool(
-                    _review_store_status_readonly,
-                    self.face_review_db_path,
-                )
-                if review_store is not None:
-                    encounter_graph = dict(review_store.pop("encounter_graph", {}))
-            saved_ids = set(
-                str(value)
-                for value in (review_store or {}).get("saved_encounter_ids", [])
-            )
-            deleted_ids = set(
-                str(value)
-                for value in (review_store or {}).get("deleted_encounter_ids", [])
-            )
-            encounters = [
-                row
-                for row in encounters
-                if str(row.get("encounter_id") or "") not in deleted_ids
-            ]
-            for row in encounters:
-                encounter_id = str(row.get("encounter_id") or "")
-                row["review_state"] = (
-                    "saved"
-                    if encounter_id in saved_ids
-                    else "live"
-                )
-                graph_row = encounter_graph.get(encounter_id)
-                if graph_row is not None:
-                    row.update(graph_row)
-            return self._json({
-                "available": bool(report.get("diagnostics", {}).get("available")),
-                "mode": "review_only",
-                "automatic_linking": False,
-                "suggestions_enabled": False,
-                "reason": (
-                    "Cross-profile suggestions stay disabled until held-out native "
-                    "replicated blind agent review earns an internal-consistency floor."
-                ),
-                "diagnostics": report.get("diagnostics") or {},
-                "encounters": encounters,
-                "suggestions": [],
-                "review_store": review_store,
-                "recording_link_summary": {
-                    "observations": review_links.get("observations", 0),
-                    "linked": review_links.get("linked", 0),
-                    "exact": review_links.get("exact", 0),
-                    "near": review_links.get("near", 0),
-                    "unlinked": review_links.get("unlinked", 0),
-                },
-                "privacy": (
-                    "No identity names, face pixels, or embedding vectors are returned."
-                ),
-            })
+                encounter = dict(raw)
+                captures = []
+                for raw_capture in encounter.get("captures") or []:
+                    if not isinstance(raw_capture, dict):
+                        continue
+                    capture = dict(raw_capture)
+                    capture_id = str(capture.get("capture_id") or "").strip()
+                    if capture_id:
+                        capture["image_path"] = (
+                            f"/api/v1/face-gallery/capture/{capture_id}/image"
+                        )
+                    captures.append(capture)
+                encounter["captures"] = captures
+                encounters.append(encounter)
+            payload = dict(report)
+            payload["encounters"] = encounters
+            return self._json(payload)
         except (OSError, ValueError, sqlite3.Error) as exc:
             return self._json({"error": str(exc)}, status_code=422)
 
     async def _face_gallery_review_action(self, request: Request) -> Response:
-        """Apply one explicit review action to pseudonymous encounters."""
+        """Apply one explicit same/different maintenance action."""
         if error := self._auth_error(request):
             return error
         try:
@@ -911,110 +707,44 @@ class RemoteServer:
             action = str(payload.get("action") or "").strip().casefold()
             first = str(payload.get("encounter_id") or "").strip()
             second = str(payload.get("other_encounter_id") or "").strip() or None
-            supported = {
-                "save",
-                "link",
-                "split",
-                "cannot_link",
-                "allow_link",
-                "delete",
-            }
-            if action not in supported:
-                raise ValueError("unsupported face-gallery review action")
-            if not first:
-                raise ValueError("encounter_id is required")
-            if action in {"link", "cannot_link", "allow_link"} and second is None:
-                raise ValueError(f"{action} requires other_encounter_id")
-            if second == first:
-                raise ValueError("review actions require distinct encounters")
-
-            config = await run_in_threadpool(
-                load_production_config,
-                self.production_config_path,
+            result = await run_in_threadpool(
+                apply_candidate_review_action,
+                self.face_candidate_db_path,
+                action,
+                first,
+                second,
             )
-            policy = GalleryPolicy(
-                enrolled_hold_threshold=config.app.face.hold_threshold,
-                minimum_sample_median_similarity=None,
-            )
-            current, _diagnostics = await run_in_threadpool(
-                build_shadow_encounters,
-                self.face_shadow_db_path,
-                policy=policy,
-            )
-            current_by_id = {item.encounter_id: item for item in current}
-            store = await run_in_threadpool(
-                ProvisionalReviewStore,
-                self.face_review_db_path,
-            )
-
-            if action == "delete":
-                await run_in_threadpool(store.delete_saved_encounter, first)
-                return self._json({
-                    "ok": True,
-                    "action": action,
-                    "encounter_id": first,
-                    "review_store": store.status(),
-                })
-
-            required = [first] + ([] if second is None else [second])
-            saved_ids = {
-                encounter.encounter_id
-                for encounter in await run_in_threadpool(store.load_saved_encounters)
-            }
-            deleted_ids = await run_in_threadpool(store.deleted_encounter_ids)
-            for encounter_id in required:
-                if encounter_id in deleted_ids:
-                    raise ValueError("deleted/tombstoned encounter cannot be reviewed implicitly")
-                if encounter_id in saved_ids:
-                    continue
-                encounter = current_by_id.get(encounter_id)
-                if encounter is None:
-                    raise ValueError("encounter is no longer available in the shadow inbox")
-                await run_in_threadpool(store.save_encounter, encounter)
-                saved_ids.add(encounter_id)
-
-            if action != "save":
-                gallery, _report = await run_in_threadpool(
-                    build_review_gallery,
-                    current,
-                    policy=policy,
-                    store=store,
-                    backend_id=(
-                        current_by_id[first].epoch.backend_id
-                        if first in current_by_id
-                        else next(
-                            encounter.epoch.backend_id
-                            for encounter in store.load_saved_encounters()
-                            if encounter.encounter_id == first
-                        )
-                    ),
-                )
-                if action == "link":
-                    assert second is not None
-                    gallery.link_encounter(first, gallery.encounter_profile[second])
-                elif action == "split":
-                    gallery.unlink_encounter(first)
-                elif action == "cannot_link":
-                    assert second is not None
-                    gallery.mark_cannot_link(first, second)
-                elif action == "allow_link":
-                    assert second is not None
-                    gallery.clear_cannot_link(first, second)
-                await run_in_threadpool(
-                    store.append_action,
-                    action,
-                    first,
-                    other_encounter_id=second,
-                )
-            return self._json({
-                "ok": True,
-                "action": action,
-                "encounter_id": first,
-                "other_encounter_id": second,
-                "review_store": store.status(),
-            })
+            return self._json(result)
         except (KeyError, OSError, StopIteration, ValueError, sqlite3.Error) as exc:
             return self._json({"error": str(exc)}, status_code=400)
+
+    async def _face_gallery_capture_image(self, request: Request) -> Response:
+        """Return one exact aligned face image; never expose it without auth."""
+        if error := self._auth_error(request):
+            return error
+        capture_id = str(request.path_params.get("capture_id") or "").strip()
+        if not capture_id:
+            return self._json({"error": "capture_id is required"}, status_code=400)
+        try:
+            result = await run_in_threadpool(
+                candidate_face_image,
+                self.face_candidate_db_path,
+                capture_id,
+            )
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            return self._json({"error": str(exc)}, status_code=422)
+        if result is None:
+            return self._json({"error": "candidate face not found"}, status_code=404)
+        image, sha256 = result
+        return Response(
+            image,
+            media_type="image/png",
+            headers={
+                "Cache-Control": "private, no-store",
+                "ETag": f'"{sha256}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     async def _recording_frame(self, request: Request) -> Response:
         if error := self._auth_error(request):
@@ -1149,7 +879,13 @@ class RemoteServer:
                     send_control_request,
                     self.control_path,
                     control_request,
-                    timeout=35.0 if control_request.action.startswith("identity.") else 8.0,
+                    timeout=(
+                        60.0
+                        if control_request.action == "face_gallery.promote"
+                        else 35.0
+                        if control_request.action.startswith("identity.")
+                        else 8.0
+                    ),
                 )
             except (FileNotFoundError, ConnectionRefusedError):
                 response = ControlResponse.failure(
@@ -1356,14 +1092,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     parser.add_argument(
-        "--face-shadow-db",
+        "--face-candidate-db",
         type=Path,
-        default=DEFAULT_FACE_SHADOW_DB,
-    )
-    parser.add_argument(
-        "--face-review-db",
-        type=Path,
-        default=DEFAULT_FACE_REVIEW_DB,
+        default=DEFAULT_FACE_CANDIDATE_DB,
     )
     parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
     parser.add_argument(
@@ -1401,8 +1132,7 @@ def main() -> int:
         jpeg_quality=preview.jpeg_quality,
         token=args.token,
         production_config_path=args.config.expanduser(),
-        face_shadow_db_path=args.face_shadow_db.expanduser(),
-        face_review_db_path=args.face_review_db.expanduser(),
+        face_candidate_db_path=args.face_candidate_db.expanduser(),
         attendance_path=args.attendance_path.expanduser(),
         tuya_env_file=args.tuya_env_file.expanduser(),
         room_automation_path=args.room_automation_path.expanduser(),

@@ -15,9 +15,14 @@ import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import cv2
 import numpy as np
 
 from pipeline.production.config import load_config
+from pipeline.production.recognition.candidate_gallery import (
+    candidate_profile_export,
+    delete_candidate_profile,
+)
 from pipeline.production.recognition.enrollment_pose_targets import pitch_matches_vertical_target
 from pipeline.production.recognition.enrollment_video import (
     enroll_from_frame_files,
@@ -128,6 +133,29 @@ def _embedding_key(embedding: object) -> str:
     if values.size == 0 or values.size > 2048 or not np.all(np.isfinite(values)):
         raise ValueError("Identity sync received an invalid embedding")
     return hashlib.sha256(values.tobytes()).hexdigest()
+
+
+def _upload_signed_bytes(url: str, payload: bytes, content_type: str) -> None:
+    request = Request(
+        str(url),
+        data=payload,
+        headers={
+            "Content-Type": str(content_type),
+            "Content-Length": str(len(payload)),
+        },
+        method="PUT",
+    )
+    try:
+        with urlopen(request, timeout=30) as response:
+            status = int(getattr(response, "status", 200))
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise HostedEnrollmentTransportError(
+            f"Unable to upload reviewed candidate source media: {exc}"
+        ) from exc
+    if status < 200 or status >= 300:
+        raise HostedEnrollmentTransportError(
+            f"Reviewed candidate source upload returned HTTP {status}"
+        )
 
 
 def _model_manifest_contract(manifest: object) -> object:
@@ -1467,6 +1495,266 @@ class HostedEnrollmentSync:
                 self.worker_token,
                 sessions,
             )
+
+    def promote_candidate_profile(
+        self,
+        candidate_db_path: Path,
+        encounter_id: str,
+        label: str,
+    ) -> dict[str, Any]:
+        """Publish one agent-reviewed candidate profile as source-backed enrollment."""
+        if not self.worker_token:
+            raise RuntimeError("Candidate promotion requires MODEL_WORKER_TOKEN")
+        normalized_label = str(label).strip()
+        if not normalized_label:
+            raise ValueError("label is required")
+
+        profile = candidate_profile_export(candidate_db_path, encounter_id)
+        backend_id = str(profile["backend_id"])
+        active_backend = str(self.runtime._embedder_proxy.backend_id)
+        if backend_id != active_backend:
+            raise ValueError(
+                "candidate profile backend does not match the active enrollment backend"
+            )
+        with self.runtime.enrollment_lock:
+            live_store = self.runtime.enrollment_registry.get_store(active_backend)
+            if live_store.has_label(normalized_label):
+                raise ValueError(f"Identity '{normalized_label}' already exists")
+
+        samples = list(profile["samples"])
+        if len(samples) < 2:
+            raise ValueError("candidate promotion requires at least two source faces")
+
+        session_token = uuid.uuid4().hex + uuid.uuid4().hex
+        created = self.client.mutation(
+            "enrollment:createSession",
+            {
+                "studentId": normalized_label,
+                "sessionToken": session_token,
+                "sourceName": "reviewed-candidate-gallery",
+                "deviceLabel": "SmartCampus Jetson",
+                "targetCount": len(samples),
+            },
+        )
+        session_id = str((created or {}).get("sessionId") or "").strip()
+        if not session_id:
+            raise RuntimeError("Candidate promotion did not create an enrollment session")
+
+        upload_plan = self.client.action(
+            "r2:createFrameUploadUrls",
+            {
+                "sessionId": session_id,
+                "sessionToken": session_token,
+                "frames": [
+                    {
+                        "contentType": "image/png",
+                        "timestampMs": float(sample["timestamp_ms"]),
+                    }
+                    for sample in samples
+                ],
+            },
+        )
+        uploads = list((upload_plan or {}).get("uploads") or [])
+        if len(uploads) != len(samples):
+            raise RuntimeError("Candidate promotion upload plan is incomplete")
+
+        uploaded_manifest: list[dict[str, Any]] = []
+        for sample, upload in zip(samples, uploads, strict=True):
+            payload = bytes(sample["face_png"])
+            content_type = str(upload.get("contentType") or "image/png")
+            _upload_signed_bytes(str(upload["url"]), payload, content_type)
+            uploaded_manifest.append({
+                "objectKey": str(upload["objectKey"]),
+                "sizeBytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            })
+        self.client.mutation(
+            "enrollment:markFramesUploaded",
+            {
+                "sessionId": session_id,
+                "sessionToken": session_token,
+                "frames": uploaded_manifest,
+            },
+        )
+
+        claim_id = uuid.uuid4().hex
+        claim = self.client.mutation(
+            "enrollment:claimUploadedSessionForWorker",
+            {
+                "sessionId": session_id,
+                "claimId": claim_id,
+                **worker_args(self.worker_token),
+            },
+        )
+        if not claim or not claim.get("claimed"):
+            status = "unknown" if not claim else str(claim.get("status") or "unknown")
+            raise HostedEnrollmentAlreadyClaimed(
+                f"Candidate promotion session {session_id} is already {status}"
+            )
+
+        local_store_committed = False
+        published = False
+        try:
+            verification = self.client.action(
+                "r2:verifySourceMediaForWorker",
+                {
+                    "sessionId": session_id,
+                    **worker_args(self.worker_token),
+                },
+            )
+            if verification.get("sourceMediaState") != "verified":
+                raise RuntimeError(
+                    "Candidate promotion source media failed integrity verification: "
+                    f"state={verification.get('sourceMediaState')}, "
+                    f"missing={verification.get('missingCount', 0)}, "
+                    f"corrupt={verification.get('corruptCount', 0)}"
+                )
+            source_manifest_hash = str(
+                verification.get("sourceMediaManifestHash") or ""
+            )
+            if len(source_manifest_hash) != 64:
+                raise RuntimeError(
+                    "Candidate promotion source verification did not return a manifest hash"
+                )
+
+            config = default_enrollment_config(self.runtime)
+            store = self.runtime.store_for_config(config)
+            enrollment_samples: list[EnrollmentSample] = []
+            for sample, upload in zip(samples, uploaded_manifest, strict=True):
+                quality = sample.get("quality") or {}
+                enrollment_samples.append(
+                    EnrollmentSample(
+                        embedding=np.asarray(sample["embedding"], dtype=np.float32),
+                        quality_score=(
+                            None
+                            if not isinstance(quality.get("quality_score"), (int, float))
+                            else float(quality["quality_score"])
+                        ),
+                        embedding_norm=sample.get("embedding_norm"),
+                        face_size=112,
+                        frame_index=int(sample["frame_index"]),
+                        timestamp_ms=float(sample["timestamp_ms"]),
+                        source_track_id=int(sample["track_id"]),
+                        source_session_id=session_id,
+                        source_object_key=str(upload["objectKey"]),
+                        source_sha256=str(upload["sha256"]),
+                        source_media_manifest_hash=source_manifest_hash,
+                    )
+                )
+            store.model_manifest = build_embedding_model_manifest(
+                backend_namespace=active_backend,
+                model_path=config.model.adaface_model_path,
+                embedding_dimension=int(profile["embedding_dim"]),
+            )
+            record = store.replace_samples(
+                normalized_label,
+                enrollment_samples,
+                active_backend,
+            )
+            aggregate_source_hash = store.source_media_manifest_hash()
+            if aggregate_source_hash:
+                store.model_manifest["sourceMediaManifestHash"] = aggregate_source_hash
+            identity = _identity_payload(
+                record.label,
+                list(record.embeddings),
+                model_manifest=store.model_manifest,
+                samples=record.samples,
+            )
+            if not _is_source_backed_identity(identity):
+                raise RuntimeError(
+                    "Candidate promotion failed the source-backed enrollment contract"
+                )
+
+            renew_processing_claim(
+                self.client,
+                session_id=session_id,
+                token=self.worker_token,
+                claim_id=claim_id,
+            )
+            self.client.mutation(
+                "identitySync:replaceForWorker",
+                {
+                    "embeddingBackend": active_backend,
+                    **identity,
+                    "workerToken": self.worker_token,
+                },
+            )
+            published = True
+            update_processing_status(
+                self.client,
+                session_id=session_id,
+                token=self.worker_token,
+                status="completed",
+                accepted_count=len(enrollment_samples),
+                saved_embedding_count=len(enrollment_samples),
+                template_embedding_count=0,
+                processing_claim_id=claim_id,
+            )
+            with self.runtime.enrollment_lock:
+                self.runtime._save_enrollment_registry_locked()
+            local_store_committed = True
+
+            first_face = cv2.imdecode(
+                np.frombuffer(bytes(samples[0]["face_png"]), dtype=np.uint8),
+                cv2.IMREAD_COLOR,
+            )
+            if first_face is not None:
+                try:
+                    save_profile_image(
+                        normalized_label,
+                        first_face,
+                        registry_path=self.runtime.registry_path,
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Candidate promotion %s completed without profile thumbnail: %s",
+                        normalized_label,
+                        exc,
+                    )
+        except Exception as exc:
+            if not published:
+                try:
+                    update_processing_status(
+                        self.client,
+                        session_id=session_id,
+                        token=self.worker_token,
+                        status="failed",
+                        error=str(exc),
+                        processing_claim_id=claim_id,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Could not mark failed candidate promotion %s",
+                        session_id,
+                    )
+            raise
+        finally:
+            if not local_store_committed:
+                _discard_staged_enrollment_store(self.runtime)
+
+        try:
+            self.client.action(
+                "r2:finalizeSourceMediaForWorker",
+                {
+                    "sessionId": session_id,
+                    "workerToken": self.worker_token,
+                },
+            )
+        except Exception as exc:
+            logger.warning(
+                "Candidate promotion %s completed, but source-media finalization failed: %s",
+                session_id,
+                exc,
+            )
+
+        removed = delete_candidate_profile(candidate_db_path, encounter_id)
+        return {
+            "promoted": True,
+            "label": normalized_label,
+            "session_id": session_id,
+            "source_faces": len(samples),
+            "candidate_captures_removed": removed,
+        }
 
     def delete_identity(self, embedding_backend: str, label: str) -> None:
         if not self.worker_token:

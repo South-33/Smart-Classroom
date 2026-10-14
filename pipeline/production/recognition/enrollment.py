@@ -313,6 +313,19 @@ class EdgeEnrollmentService:
             raise ValueError("session_id is required")
         self.sync.retry_session(session_id)
 
+    def promote_candidate(
+        self,
+        candidate_db_path: Path,
+        encounter_id: str,
+        label: str,
+    ) -> dict[str, Any]:
+        with self.runtime.inference_admission_lock:
+            return self.sync.promote_candidate_profile(
+                candidate_db_path,
+                encounter_id,
+                label,
+            )
+
     def _flush_local_tombstones(self) -> None:
         path = self.runtime.registry_path.with_name("identity_tombstones.json")
         try:

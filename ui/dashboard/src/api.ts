@@ -130,6 +130,21 @@ export async function apiGet<T = JsonObject>(path: string): Promise<T> {
   return current as Promise<T>;
 }
 
+export async function getFaceGalleryCaptureImage(captureId: string): Promise<string> {
+  const key = captureId.trim();
+  if (!key) throw new Error("capture id is required");
+  const response = await request(
+    `/api/v1/face-gallery/capture/${encodeURIComponent(key)}/image`,
+  );
+  const blob = await response.blob();
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read candidate face image"));
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.readAsDataURL(blob);
+  });
+}
+
 async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {
   const response = await request(path, {
     method: "POST",
@@ -393,7 +408,6 @@ export const setRecordingPassageIdentity = (
 });
 
 export type FaceGalleryReviewAction =
-  | "save"
   | "link"
   | "split"
   | "cannot_link"

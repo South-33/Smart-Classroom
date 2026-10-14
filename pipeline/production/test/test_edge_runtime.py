@@ -1728,7 +1728,7 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["topdown_pose_runtime"] is None
 
 
-def test_status_publish_survives_shadow_gallery_flush_failure(
+def test_status_publish_survives_candidate_gallery_flush_failure(
     tmp_path: Path,
     caplog,
 ) -> None:
@@ -1741,10 +1741,10 @@ def test_status_publish_survives_shadow_gallery_flush_failure(
         Path("pipeline/production/config.json")
     )
 
-    class FailingShadowGallery:
+    class FailingCandidateGallery:
         @staticmethod
         def flush() -> None:
-            raise OSError("simulated shadow persistence outage")
+            raise OSError("simulated candidate persistence outage")
 
         @staticmethod
         def status() -> dict[str, object]:
@@ -1755,7 +1755,7 @@ def test_status_publish_survives_shadow_gallery_flush_failure(
                 "dropped_pending": 2,
             }
 
-    engine.face_gallery_shadow = FailingShadowGallery()
+    engine.face_gallery = FailingCandidateGallery()
 
     engine._publish_status("starting")
 
@@ -1763,7 +1763,7 @@ def test_status_publish_survives_shadow_gallery_flush_failure(
     assert status["state"] == "starting"
     assert status["health"]["face_gallery"]["enabled"] is True
     assert status["health"]["face_gallery"]["pending"] == 3
-    assert "Could not flush shadow face-gallery evidence" in caplog.text
+    assert "Could not flush candidate face evidence" in caplog.text
 
 
 def test_camera_roles_are_derived_from_viewpoint_not_slot_order() -> None:

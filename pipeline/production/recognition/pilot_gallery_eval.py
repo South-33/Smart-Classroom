@@ -18,22 +18,13 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 import gzip
 import hashlib
 import json
 from pathlib import Path
-import sqlite3
 from typing import Any
-from itertools import combinations
 
 import numpy as np
-
-from pipeline.production.recognition.provisional_review_store import (
-    ReviewAction,
-    replay_review_topology,
-)
-
 
 def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
@@ -803,488 +794,19 @@ def runtime_risk_diagnostics(
     }
 
 
-def shadow_gallery_diagnostics(path: Path) -> dict[str, Any]:
-    """Summarize passive full-resolution evidence without exposing vectors/names."""
-    if not path.exists():
-        return {"available": False, "observations": 0}
-    with sqlite3.connect(path) as database:
-        columns = {
-            str(row[1])
-            for row in database.execute("PRAGMA table_info(observations)").fetchall()
-        }
-        required = {
-            "run_id", "slot_id", "track_id", "backend_id", "embedding",
-            "embedding_dim", "embedding_norm", "pad_status", "decision_status",
-            "decision_label", "best_score", "face_bbox_json", "association_ambiguous",
-        }
-        if not required.issubset(columns):
-            raise ValueError("shadow gallery database does not match the expected observation schema")
-        total = int(database.execute("SELECT COUNT(*) FROM observations").fetchone()[0])
-        backend_counts = dict(database.execute(
-            "SELECT backend_id, COUNT(*) FROM observations GROUP BY backend_id ORDER BY backend_id"
-        ).fetchall())
-        decision_counts = dict(database.execute(
-            "SELECT decision_status, COUNT(*) FROM observations GROUP BY decision_status ORDER BY decision_status"
-        ).fetchall())
-        pad_counts = dict(database.execute(
-            "SELECT pad_status, COUNT(*) FROM observations GROUP BY pad_status ORDER BY pad_status"
-        ).fetchall())
-        epoch_aware = "track_epoch_frame_index" in columns
-        if epoch_aware:
-            distinct_tracks = int(database.execute(
-                "SELECT COUNT(*) FROM ("
-                "SELECT DISTINCT run_id, slot_id, track_id, track_epoch_frame_index "
-                "FROM observations)"
-            ).fetchone()[0])
-        else:
-            distinct_tracks = int(database.execute(
-                "SELECT COUNT(*) FROM (SELECT DISTINCT run_id, slot_id, track_id FROM observations)"
-            ).fetchone()[0])
-        distinct_runs = int(database.execute("SELECT COUNT(DISTINCT run_id) FROM observations").fetchone()[0])
-        distinct_named = int(database.execute(
-            "SELECT COUNT(DISTINCT decision_label) FROM observations "
-            "WHERE decision_label IS NOT NULL AND TRIM(decision_label) != ''"
-        ).fetchone()[0])
-        ambiguous = int(database.execute(
-            "SELECT COUNT(*) FROM observations WHERE association_ambiguous != 0"
-        ).fetchone()[0])
-        score_rows = database.execute(
-            "SELECT decision_status, best_score, embedding_norm, face_bbox_json, embedding_dim, LENGTH(embedding) "
-            "FROM observations"
-        ).fetchall()
-
-    by_status_scores: dict[str, list[float]] = defaultdict(list)
-    norms: list[float] = []
-    face_sides: list[float] = []
-    malformed_vectors = 0
-    for status, score, norm, face_bbox_json, dimension, byte_count in score_rows:
-        if score is not None:
-            by_status_scores[str(status or "unknown")].append(float(score))
-        if norm is not None:
-            norms.append(float(norm))
-        if int(byte_count or 0) != int(dimension or 0) * 4:
-            malformed_vectors += 1
-        try:
-            bbox = json.loads(face_bbox_json)
-        except (TypeError, ValueError, json.JSONDecodeError):
-            bbox = None
-        if isinstance(bbox, list) and len(bbox) == 4:
-            face_sides.append(float(min(float(bbox[2]) - float(bbox[0]), float(bbox[3]) - float(bbox[1]))))
-    return {
-        "available": True,
-        "observations": total,
-        "database_bytes": path.stat().st_size,
-        "runs": distinct_runs,
-        "camera_track_encounters": distinct_tracks,
-        "track_epoch_aware": epoch_aware,
-        "distinct_accepted_labels": distinct_named,
-        "backend_counts": backend_counts,
-        "decision_status_counts": decision_counts,
-        "pad_status_counts": pad_counts,
-        "association_ambiguous_observations": ambiguous,
-        "embedding_norm": _quantiles(norms),
-        "face_side_px": _quantiles(face_sides),
-        "best_score_by_decision": {
-            status: _quantiles(values)
-            for status, values in sorted(by_status_scores.items())
-        },
-        "malformed_vector_rows": malformed_vectors,
-        "privacy": "Aggregate only: no identity labels, embeddings, or face pixels are returned.",
-    }
-
-
-def ranked_anchor_scores(
-    probes: np.ndarray, anchors: dict[str, np.ndarray]
-) -> list[tuple[str, float]]:
-    """Rank against frozen references, never against accepted probe updates.
-
-    A median over a probe encounter limits a single lucky/high-scoring frame;
-    it does not establish independence between adjacent frames.
-    """
-    if not len(probes):
-        return []
-    return sorted(
-        (
-            (person, float(np.median((probes @ reference.T).max(axis=1))))
-            for person, reference in anchors.items()
-        ),
-        key=lambda item: item[1],
-        reverse=True,
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class _StableProfile:
-    profile_id: str
-    birth_encounter_id: str
-    anchors: np.ndarray
-
-
-def simulate_stable_gallery(
-    encounters: list[tuple[str, np.ndarray]],
-    *,
-    accept_threshold: float,
-    review_threshold: float,
-    margin: float,
-) -> dict[str, Any]:
-    """Simulate the minimum no-chaining provisional-gallery policy.
-
-    Each new profile freezes the vectors from its birth encounter. Later
-    encounters may associate with that profile, but never become anchors and
-    never cause profile-to-profile merges. A near/ambiguous observation is
-    abstained instead of creating a competing profile beside a plausible one.
-
-    Thresholds are experiment inputs, not production defaults.
-    """
-    if not -1.0 <= review_threshold <= accept_threshold <= 1.0:
-        raise ValueError("expected -1 <= review_threshold <= accept_threshold <= 1")
-    if margin < 0.0:
-        raise ValueError("margin must be non-negative")
-
-    profiles: list[_StableProfile] = []
-    actions: list[dict[str, Any]] = []
-    dimension: int | None = None
-    for encounter_id, raw_vectors in encounters:
-        vectors = np.asarray(raw_vectors, dtype=np.float32)
-        if vectors.ndim == 1:
-            vectors = vectors.reshape(1, -1)
-        if vectors.ndim != 2 or not len(vectors):
-            raise ValueError("each encounter needs at least one embedding")
-        normalized = np.stack([
-            _unit(row, dimension=dimension)
-            for row in vectors
-        ])
-        if dimension is None:
-            dimension = int(normalized.shape[1])
-
-        if not profiles:
-            anchors = normalized.copy()
-            anchors.setflags(write=False)
-            profile = _StableProfile("P1", str(encounter_id), anchors)
-            profiles.append(profile)
-            actions.append({
-                "encounter_id": str(encounter_id),
-                "action": "new_profile",
-                "profile_id": profile.profile_id,
-                "best_score": None,
-                "runner_up_score": None,
-                "margin": None,
-            })
-            continue
-
-        scores = ranked_anchor_scores(
-            normalized,
-            {profile.profile_id: profile.anchors for profile in profiles},
-        )
-        best_profile, best_score = scores[0]
-        runner_up_score = None if len(scores) < 2 else float(scores[1][1])
-        score_margin = None if runner_up_score is None else float(best_score - runner_up_score)
-        separated = score_margin is None or score_margin >= margin
-
-        if best_score >= accept_threshold and separated:
-            action = "associate"
-            selected_profile = best_profile
-        elif best_score >= review_threshold:
-            action = "abstain"
-            selected_profile = None
-        else:
-            anchors = normalized.copy()
-            anchors.setflags(write=False)
-            selected_profile = f"P{len(profiles) + 1}"
-            profiles.append(
-                _StableProfile(selected_profile, str(encounter_id), anchors)
-            )
-            action = "new_profile"
-
-        actions.append({
-            "encounter_id": str(encounter_id),
-            "action": action,
-            "profile_id": selected_profile,
-            "best_profile_id": best_profile,
-            "best_score": round(float(best_score), 6),
-            "runner_up_score": (
-                None if runner_up_score is None else round(runner_up_score, 6)
-            ),
-            "margin": None if score_margin is None else round(score_margin, 6),
-        })
-
-    return {
-        "profiles": [
-            {
-                "profile_id": profile.profile_id,
-                "birth_encounter_id": profile.birth_encounter_id,
-                "anchor_count": int(len(profile.anchors)),
-            }
-            for profile in profiles
-        ],
-        "actions": actions,
-        "policy": {
-            "accept_threshold": accept_threshold,
-            "review_threshold": review_threshold,
-            "margin": margin,
-            "later_observations_become_anchors": False,
-            "automatic_profile_merge": False,
-        },
-    }
-
-
-def reviewed_provisional_store_diagnostics(path: Path) -> dict[str, Any]:
-    """Measure agent-reviewed provisional pairs from the durable review DB.
-
-    The review database is opened SQLite read-only. Final profile membership
-    supplies positive same-person labels; final cannot-link edges supply
-    reviewed negative labels. Only aggregate score distributions are returned.
-    """
-    source = Path(path)
-    if not source.is_file():
-        return {
-            "available": False,
-            "saved_encounters": 0,
-            "positive_pairs": 0,
-            "negative_pairs": 0,
-            "reason": "durable provisional review database does not exist",
-        }
-    database = sqlite3.connect(
-        f"{source.resolve().as_uri()}?mode=ro",
-        uri=True,
-        timeout=2.0,
-    )
-    database.row_factory = sqlite3.Row
-    try:
-        tables = {
-            str(row[0])
-            for row in database.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            ).fetchall()
-        }
-        required = {"saved_encounters", "review_actions"}
-        if not required.issubset(tables):
-            raise ValueError("provisional review database does not match the expected schema")
-        saved_rows = database.execute(
-            "SELECT encounter_id,backend_id,anchor_count,embedding_dim,anchors "
-            "FROM saved_encounters ORDER BY encounter_id"
-        ).fetchall()
-        action_rows = database.execute(
-            "SELECT sequence,action_id,created_at,action,encounter_id,other_encounter_id "
-            "FROM review_actions ORDER BY sequence"
-        ).fetchall()
-    finally:
-        database.close()
-
-    anchors: dict[str, dict[str, Any]] = {}
-    backend_counts = Counter()
-    for row in saved_rows:
-        encounter_id = str(row["encounter_id"])
-        backend = str(row["backend_id"])
-        count = int(row["anchor_count"])
-        dimension = int(row["embedding_dim"])
-        flat = np.frombuffer(row["anchors"], dtype="<f4").copy()
-        if count < 1 or dimension < 1 or flat.size != count * dimension:
-            raise ValueError("saved encounter anchor payload is malformed")
-        matrix = flat.reshape(count, dimension)
-        normalized = np.stack([_unit(vector, dimension=dimension) for vector in matrix])
-        anchors[encounter_id] = {
-            "backend": backend,
-            "anchor_count": count,
-            "dimension": dimension,
-            "anchors": normalized,
-        }
-        backend_counts[backend] += 1
-
-    actions = [
-        ReviewAction(
-            sequence=int(row["sequence"]),
-            action_id=str(row["action_id"]),
-            created_at=float(row["created_at"]),
-            action=str(row["action"]),
-            encounter_id=str(row["encounter_id"]),
-            other_encounter_id=(
-                None
-                if row["other_encounter_id"] is None
-                else str(row["other_encounter_id"])
-            ),
-        )
-        for row in action_rows
-    ]
-    topology = replay_review_topology(anchors, actions)
-    positive_pairs = {
-        frozenset(pair)
-        for members in topology["profiles"]
-        for pair in combinations(sorted(members), 2)
-    }
-    negative_pairs = {
-        frozenset(pair)
-        for pair in topology["cannot_link_pairs"]
-    }
-    invariant_conflicts = positive_pairs & negative_pairs
-
-    def pair_score(pair: frozenset[str]) -> float | None:
-        first_id, second_id = sorted(pair)
-        first = anchors[first_id]
-        second = anchors[second_id]
-        if (
-            first["backend"] != second["backend"]
-            or first["dimension"] != second["dimension"]
-            or first["anchor_count"] != second["anchor_count"]
-        ):
-            return None
-        a = first["anchors"]
-        b = second["anchors"]
-        forward = float(np.median(np.max(a @ b.T, axis=1)))
-        reverse = float(np.median(np.max(b @ a.T, axis=1)))
-        return min(forward, reverse)
-
-    positive_scores: list[float] = []
-    negative_scores: list[float] = []
-    skipped_unequal = 0
-    for pair, target in (
-        *((pair, positive_scores) for pair in sorted(positive_pairs, key=lambda value: sorted(value))),
-        *((pair, negative_scores) for pair in sorted(negative_pairs, key=lambda value: sorted(value))),
-    ):
-        score = pair_score(pair)
-        if score is None:
-            skipped_unequal += 1
-        else:
-            target.append(score)
-
-    observed_gap = None
-    score_overlap = None
-    if positive_scores and negative_scores:
-        observed_gap = min(positive_scores) - max(negative_scores)
-        score_overlap = observed_gap <= 0.0
-
-    return {
-        "available": True,
-        "saved_encounters": len(anchors),
-        "backend_counts": dict(sorted(backend_counts.items())),
-        "final_profiles": len(topology["profiles"]),
-        "multi_encounter_profiles": sum(
-            len(members) > 1 for members in topology["profiles"]
-        ),
-        "positive_pairs": len(positive_pairs),
-        "negative_pairs": len(negative_pairs),
-        "positive_score": _quantiles(positive_scores),
-        "negative_score": _quantiles(negative_scores),
-        "unscored_unequal_budget_or_backend_pairs": skipped_unequal,
-        "review_invariant_conflicts": len(invariant_conflicts),
-        "action_replay": topology["action_replay"],
-        "observed_min_positive_minus_max_negative": (
-            None if observed_gap is None else round(float(observed_gap), 4)
-        ),
-        "observed_score_overlap": score_overlap,
-        "automatic_threshold_validated": False,
-        "privacy": "Aggregate only: no encounter IDs, identity names, embeddings, or face pixels are returned.",
-        "caution": (
-            "Agent-reviewed durable provisional state only. One LLM-agent pass is not human ground truth; "
-            "threshold claims require replicated blind agreement across enough independent visits."
-        ),
-    }
-
-
-def reviewed_visit_diagnostics(
-    path: Path, *, thresholds: tuple[float, ...] = (0.4, 0.5, 0.6, 0.7),
-    margins: tuple[float, ...] = (0.06, 0.15),
-) -> dict[str, Any]:
-    """Evaluate 1:N proposals using recognizer-blind reviewed encounters.
-
-    Input is private JSONL: each line has encounter_id, capture_group_id,
-    person_id (a pseudonym), split (reference/probe), reviewed=true, backend,
-    and embedding (float vector). Multiple lines may belong to one encounter.
-    A capture group (recording/session/day) cannot span reference and probe.
-    """
-    encounters: dict[str, dict[str, Any]] = {}
-    capture_groups: dict[str, str] = {}
-    namespace: str | None = None
-    dimension: int | None = None
-    with path.open(encoding="utf-8") as stream:
-        for line_number, line in enumerate(stream, 1):
-            if not line.strip():
-                continue
-            record = json.loads(line)
-            if record.get("reviewed") is not True:
-                raise ValueError(f"Line {line_number}: independent visual review is required")
-            split = record.get("split")
-            if split not in {"reference", "probe"}:
-                raise ValueError(f"Line {line_number}: expected reference/probe split")
-            group_id = record.get("capture_group_id")
-            encounter_id = record.get("encounter_id")
-            person_id = record.get("person_id")
-            backend = record.get("backend")
-            if not all(isinstance(value, str) and value.strip() for value in
-                       (group_id, encounter_id, person_id, backend)):
-                raise ValueError(f"Line {line_number}: missing reviewed encounter/provenance")
-            if group_id in capture_groups and capture_groups[group_id] != split:
-                raise ValueError("Capture group leakage between references and probes")
-            capture_groups[group_id] = split
-            if namespace is not None and backend != namespace:
-                raise ValueError("Cannot compare different AdaFace model namespaces")
-            namespace = backend
-            vector = _unit(record.get("embedding"), dimension=dimension)
-            dimension = len(vector)
-            entry = encounters.setdefault(encounter_id, {
-                "split": split, "person": person_id, "group": group_id, "vectors": [],
-            })
-            if (entry["split"], entry["person"], entry["group"]) != (split, person_id, group_id):
-                raise ValueError("One encounter must identify one reviewed person and capture group")
-            entry["vectors"].append(vector)
-
-    anchor_rows: dict[str, list[np.ndarray]] = defaultdict(list)
-    probes: list[dict[str, Any]] = []
-    for entry in encounters.values():
-        if entry["split"] == "reference":
-            anchor_rows[entry["person"]].extend(entry["vectors"])
-        else:
-            probes.append(entry)
-    if not anchor_rows or not probes:
-        raise ValueError("Evaluation needs both reviewed reference and held-out probe encounters")
-    anchors = {person: np.stack(rows) for person, rows in anchor_rows.items()}
-    ranked = [(entry["person"], ranked_anchor_scores(np.stack(entry["vectors"]), anchors)) for entry in probes]
-
-    points = []
-    for threshold in thresholds:
-        for margin in margins:
-            counts = Counter()
-            for truth, scores in ranked:
-                best, score = scores[0]
-                lead = score - scores[1][1] if len(scores) > 1 else float("inf")
-                accepted = score >= threshold and lead >= margin
-                known = truth in anchors
-                if not known:
-                    counts["unknown_false_identified" if accepted else "unknown_rejected"] += 1
-                elif not accepted:
-                    counts["known_abstained"] += 1
-                elif best == truth:
-                    counts["known_correct"] += 1
-                else:
-                    counts["known_wrong_identity"] += 1
-            points.append({
-                "threshold": threshold, "margin": margin,
-                **{key: counts[key] for key in (
-                    "known_correct", "known_wrong_identity", "known_abstained",
-                    "unknown_false_identified", "unknown_rejected",
-                )},
-            })
-
-    return {
-        "backend": namespace,
-        "reference_identities": len(anchors),
-        "reference_encounters": sum(e["split"] == "reference" for e in encounters.values()),
-        "held_out_probe_encounters": len(probes),
-        "held_out_known_encounters": sum(e["person"] in anchors for e in probes),
-        "held_out_nonmember_encounters": sum(e["person"] not in anchors for e in probes),
-        "experimental_operating_points": points,
-        "caution": "Human-reviewed cross-visit evidence only; no threshold has been validated or promoted to production.",
-    }
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="command", required=True)
-    for name in ("inventory", "review", "registry", "shadow", "visits", "review-store"):
+    for name in ("inventory", "review", "registry"):
         subcommands.add_parser(name).add_argument("path", type=Path)
     crossday = subcommands.add_parser("crossday")
     crossday.add_argument("path", type=Path, help="recording archive root")
-    crossday.add_argument("--reviews", type=Path, required=True, help="canonical Passage review root")
+    crossday.add_argument(
+        "--reviews",
+        type=Path,
+        required=True,
+        help="canonical Passage review root",
+    )
     known_visits = subcommands.add_parser("known-visits")
     known_visits.add_argument("path", type=Path, help="recording archive root")
     runtime = subcommands.add_parser("runtime")
@@ -1292,7 +814,10 @@ def main() -> None:
     runtime.add_argument(
         "--dates",
         default="",
-        help="optional comma-separated session/date prefixes, for example 20261013,20261014",
+        help=(
+            "optional comma-separated session/date prefixes, "
+            "for example 20261013,20261014"
+        ),
     )
     args = parser.parse_args()
     if args.command == "inventory":
@@ -1303,17 +828,15 @@ def main() -> None:
         result = reviewed_identity_candidates(args.path, args.reviews)
     elif args.command == "known-visits":
         result = known_visit_candidates(args.path)
-    elif args.command == "shadow":
-        result = shadow_gallery_diagnostics(args.path)
     elif args.command == "runtime":
-        prefixes = tuple(value.strip() for value in str(args.dates).split(",") if value.strip())
+        prefixes = tuple(
+            value.strip()
+            for value in str(args.dates).split(",")
+            if value.strip()
+        )
         result = runtime_risk_diagnostics(args.path, date_prefixes=prefixes)
-    elif args.command == "registry":
-        result = registry_diagnostics(args.path)
-    elif args.command == "review-store":
-        result = reviewed_provisional_store_diagnostics(args.path)
     else:
-        result = reviewed_visit_diagnostics(args.path)
+        result = registry_diagnostics(args.path)
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

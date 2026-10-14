@@ -37,47 +37,43 @@ export interface SmartCampusStatus extends UnknownRecord {
   remote_transport?: UnknownRecord;
 }
 
-interface FaceGalleryRecordingLink extends UnknownRecord {
-  state?: "exact" | "near" | string;
-  session?: string;
-  sample_index?: number;
-  at_seconds?: number | null;
-  saved_source_frame_index?: number;
-  source_frame_delta?: number;
-  started_at?: string | number | null;
+export interface FaceGalleryCapture extends UnknownRecord {
+  capture_id?: string;
+  created_at?: number;
+  frame_index?: number;
+  timestamp_ms?: number;
+  face_sha256?: string;
+  face_width?: number;
+  face_height?: number;
+  pad_live_score?: number | null;
+  image_path?: string;
 }
 
-export interface FaceGalleryEncounter extends UnknownRecord {
+interface FaceGalleryEncounter extends UnknownRecord {
   encounter_id?: string;
-  epoch?: string;
-  sample_count?: number;
-  anchor_count?: number;
-  trusted_pairwise_min?: number | null;
-  trusted_pairwise_median?: number | null;
-  minimum_sample_median_similarity?: number | null;
-  sample_median_similarity_p25?: number | null;
-  started_at_ms?: number;
-  ended_at_ms?: number;
-  recording?: FaceGalleryRecordingLink | null;
-  recording_exact_links?: number;
-  recording_near_links?: number;
-  review_state?: "live" | "saved" | string;
+  created_at?: number;
+  run_id?: string;
+  slot_id?: string;
+  camera_role?: string | null;
+  track_id?: number;
+  track_epoch_frame_index?: number | null;
+  backend_id?: string;
+  capture_count?: number;
   profile_id?: string;
   profile_size?: number;
   cannot_link_count?: number;
+  candidate_encounter_ids?: string[];
+  captures?: FaceGalleryCapture[];
 }
 
 export interface FaceGalleryReviewPayload extends UnknownRecord {
   available?: boolean;
   mode?: string;
   automatic_linking?: boolean;
-  suggestions_enabled?: boolean;
+  similarity_role?: string;
   reason?: string;
-  diagnostics?: UnknownRecord;
   encounters?: FaceGalleryEncounter[];
-  suggestions?: UnknownRecord[];
   review_store?: UnknownRecord | null;
-  recording_link_summary?: UnknownRecord;
   privacy?: string;
   error?: string;
 }

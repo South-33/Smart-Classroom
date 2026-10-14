@@ -4,13 +4,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../api", () => ({
   apiGet: vi.fn(),
+  getFaceGalleryCaptureImage: vi.fn(),
   recordingFramePair: vi.fn(),
   sendControl: vi.fn(),
   setFaceGalleryReviewAction: vi.fn(),
   setRecordingPassageIdentity: vi.fn(),
 }));
 vi.mock("../components/CameraPreview", () => ({ CameraPreview: () => null }));
-import { apiGet, recordingFramePair, setFaceGalleryReviewAction } from "../api";
+import {
+  apiGet,
+  getFaceGalleryCaptureImage,
+  recordingFramePair,
+  setFaceGalleryReviewAction,
+} from "../api";
 import { AttendancePage } from "./Attendance";
 import { EnrollmentPage } from "./Enrollment";
 import { RecordingsPage } from "./Recordings";
@@ -22,6 +28,8 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.useFakeTimers();
   vi.mocked(apiGet).mockReset();
+  vi.mocked(getFaceGalleryCaptureImage).mockReset();
+  vi.mocked(getFaceGalleryCaptureImage).mockResolvedValue("data:image/png;base64,AA==");
   vi.mocked(recordingFramePair).mockReset();
   vi.mocked(setFaceGalleryReviewAction).mockReset();
   host = document.createElement("div");
@@ -184,26 +192,23 @@ it("does not poll room devices while their page is hidden", async () => {
   expect(apiGet).toHaveBeenCalledTimes(1);
 });
 
-it("opens provisional review evidence in Recordings at the exact retained source moment", async () => {
-  const open = vi.fn();
+it("renders exact native candidate faces for review", async () => {
   vi.mocked(apiGet).mockResolvedValue({
     available: true,
-    mode: "review_only",
+    mode: "capture_review",
     automatic_linking: false,
-    suggestions_enabled: false,
+    similarity_role: "retrieval_only",
     encounters: [{
       encounter_id: "abc123def4567890",
-      sample_count: 3,
-      anchor_count: 3,
-      minimum_sample_median_similarity: 0.91,
-      recording: {
-        state: "exact",
-        session: "20261014_120000_gallery",
-        at_seconds: 1.5,
-        started_at: "2026-10-14T05:00:00.000+00:00",
-      },
-      recording_exact_links: 3,
-      recording_near_links: 0,
+      capture_count: 1,
+      profile_id: "profile-a",
+      profile_size: 1,
+      candidate_encounter_ids: [],
+      captures: [{
+        capture_id: "capture-a",
+        face_width: 112,
+        face_height: 112,
+      }],
     }],
   });
 
@@ -211,40 +216,38 @@ it("opens provisional review evidence in Recordings at the exact retained source
     <EnrollmentPage
       status={null}
       pageActive
-      onOpenGalleryRecording={open}
     />,
   ));
 
-  expect(host.textContent).toContain("Provisional review");
+  expect(host.textContent).toContain("Candidate face review");
   expect(host.textContent).toContain("Encounter abc123def4567890");
-  expect(host.textContent).toContain("exact footage");
-  expect(host.textContent).toContain("Nothing here changes enrollment automatically");
-  const button = [...host.querySelectorAll<HTMLButtonElement>("button")]
-    .find((item) => item.textContent?.trim() === "Open footage");
-  expect(button?.disabled).toBe(false);
-  await act(async () => button?.click());
-  expect(open).toHaveBeenCalledWith(
-    "abc123def4567890",
-    "2026-10-14T05:00:00.000+00:00",
-    "20261014_120000_gallery",
-    1.5,
-  );
+  expect(host.textContent).toContain("exact face");
+  expect(getFaceGalleryCaptureImage).toHaveBeenCalledWith("capture-a");
+  await act(async () => Promise.resolve());
+  expect(host.querySelector<HTMLImageElement>("img.candidate-face")?.src)
+    .toContain("data:image/png");
 });
 
 it("links only the two explicitly selected provisional encounters", async () => {
   vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
   vi.mocked(apiGet).mockResolvedValue({
     available: true,
-    mode: "review_only",
+    mode: "capture_review",
     automatic_linking: false,
-    suggestions_enabled: false,
+    similarity_role: "retrieval_only",
     encounters: [
-      { encounter_id: "encounter-a", sample_count: 3, anchor_count: 3, review_state: "saved" },
+      {
+        encounter_id: "encounter-a",
+        capture_count: 1,
+        profile_id: "profile-a",
+        profile_size: 1,
+        candidate_encounter_ids: ["encounter-b"],
+        captures: [{ capture_id: "capture-a" }],
+      },
       {
         encounter_id: "encounter-b",
-        sample_count: 3,
-        anchor_count: 3,
-        review_state: "saved",
+        capture_count: 1,
+        captures: [{ capture_id: "capture-b" }],
         profile_id: "profile123",
         profile_size: 2,
         cannot_link_count: 1,
@@ -256,7 +259,6 @@ it("links only the two explicitly selected provisional encounters", async () => 
     <EnrollmentPage
       status={null}
       pageActive
-      onOpenGalleryRecording={vi.fn()}
     />,
   ));
 
@@ -265,7 +267,7 @@ it("links only the two explicitly selected provisional encounters", async () => 
   await act(async () => selectButtons[0].click());
   await act(async () => selectButtons[1].click());
   const link = [...host.querySelectorAll<HTMLButtonElement>("button")]
-    .find((button) => button.textContent?.trim() === "Link selected");
+    .find((button) => button.textContent?.trim() === "Same person");
   expect(link?.disabled).toBe(false);
   await act(async () => link?.click());
   expect(setFaceGalleryReviewAction).toHaveBeenCalledWith(
@@ -273,7 +275,7 @@ it("links only the two explicitly selected provisional encounters", async () => 
     "encounter-a",
     "encounter-b",
   );
-  expect(host.textContent).toContain("Trusted anchors were not changed");
-  expect(host.textContent).toContain("profile profile123 (2 linked)");
-  expect(host.textContent).toContain("1 keep-separate");
+  expect(host.textContent).toContain("Marked same person");
+  expect(host.textContent).toContain("2 linked encounters");
+  expect(host.textContent).toContain("1 known-different");
 });

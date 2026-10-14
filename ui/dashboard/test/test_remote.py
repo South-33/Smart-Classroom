@@ -13,7 +13,7 @@ import pytest
 
 from pipeline.production.control_ipc import ControlServer
 from pipeline.production.attendance.store import AttendanceStore
-from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
+from pipeline.production.recognition.candidate_gallery import CandidateFaceStore
 from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.server import RemoteServer
 from pipeline.production.preview.ipc import PreviewStreamWriter, write_status
@@ -429,41 +429,19 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
             server_thread.join(timeout=3.0)
 
 
-def test_remote_bridge_exposes_read_only_face_gallery_review_links(tmp_path) -> None:
-    recordings = tmp_path / "recordings"
-    session = recordings / "20261014_120000_gallery"
-    session.mkdir(parents=True)
-    (session / "manifest.json").write_text(
-        json.dumps({
-            "session_id": session.name,
-            "state": "complete",
-            "started_at": "2026-10-14T05:00:00.000+00:00",
-            "duration_seconds": 4.0,
-            "target_fps": 2.0,
-            "samples_file": "samples.jsonl",
-        }),
-        encoding="utf-8",
-    )
-    (session / "samples.jsonl").write_text(
-        "\n".join(json.dumps({
-            "sample_index": index,
-            "A": {
-                "engine_run_id": "review-run",
-                "frame_index": 100 + index,
-            },
-            "B": {},
-        }) for index in range(3)) + "\n",
-        encoding="utf-8",
-    )
-
-    shadow_db = tmp_path / "face_gallery_shadow.sqlite3"
-    store = ShadowFaceGalleryStore(
-        shadow_db,
+def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -> None:
+    candidate_db = tmp_path / "candidate_faces.sqlite3"
+    store = CandidateFaceStore(
+        candidate_db,
         backend_id="adaface-test-rgb-v1",
+        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
-        max_observations=100,
-        require_live_pad=True,
+        max_captures=100,
+        max_captures_per_encounter=3,
     )
+    expected_face = np.zeros((112, 112, 3), dtype=np.uint8)
+    expected_face[:, :, 0] = 37
+    expected_face[30:82, 30:82, 1] = 121
     for index, vector in enumerate((
         [1.0, 0.0, 0.0],
         [0.95, 0.31, 0.0],
@@ -479,34 +457,25 @@ def test_remote_bridge_exposes_read_only_face_gallery_review_links(tmp_path) -> 
             timestamp_ms=1_000.0 + index * 500.0,
             embedding=np.asarray(vector, dtype=np.float32),
             embedding_norm=20.0,
+            aligned_face=expected_face,
             pad_status="live",
             pad_live_score=0.99,
-            pad_spoof_score=0.01,
             decision_status="unknown",
-            decision_label=None,
-            best_label="Private Candidate",
             best_score=0.20,
-            second_label="Other Private Candidate",
-            second_score=0.10,
-            margin=0.10,
             face_bbox=(10, 20, 110, 140),
             track_bbox=(0, 0, 140, 300),
-            pose_direction=("FRONT", "LEFT", "RIGHT")[index],
             quality_metrics={"laplacian_var": 80.0 + index},
             association_ambiguous=False,
         )
     store.flush()
     store.close()
 
-    review_db = tmp_path / "provisional_face_reviews.sqlite3"
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path / "ipc",
-        recordings_root=recordings,
         production_config_path=Path("pipeline/production/config.json"),
-        face_shadow_db_path=shadow_db,
-        face_review_db_path=review_db,
+        face_candidate_db_path=candidate_db,
     )
     server_thread = _server_thread(server)
     try:
@@ -515,83 +484,87 @@ def test_remote_bridge_exposes_read_only_face_gallery_review_links(tmp_path) -> 
         payload = client.get_face_gallery_review()
         encoded = json.dumps(payload)
         assert payload["available"] is True
-        assert payload["mode"] == "review_only"
+        assert payload["mode"] == "capture_review"
         assert payload["automatic_linking"] is False
-        assert payload["suggestions_enabled"] is False
-        assert payload["suggestions"] == []
+        assert payload["similarity_role"] == "retrieval_only"
         assert len(payload["encounters"]) == 1
         encounter = payload["encounters"][0]
         assert len(encounter["encounter_id"]) == 16
-        assert encounter["sample_count"] == 3
-        assert encounter["recording"]["state"] == "exact"
-        assert encounter["recording"]["session"] == session.name
-        assert encounter["recording_exact_links"] == 3
-        assert payload["recording_link_summary"]["exact"] == 3
-        assert payload["review_store"] is None
-        assert not review_db.exists()
-        assert "Private Candidate" not in encoded
-        assert "Other Private Candidate" not in encoded
-        assert '"embedding"' not in encoded.casefold()
+        assert encounter["capture_count"] == 3
+        assert payload["review_store"]["stores_face_pixels"] is True
+        capture = encounter["captures"][0]
+        assert capture["face_width"] == 112
+        assert capture["face_height"] == 112
+        assert capture["image_path"].endswith(f"/{capture['capture_id']}/image")
+        assert '"embedding":' not in encoded.casefold()
+
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        try:
+            connection.request("GET", capture["image_path"])
+            response = connection.getresponse()
+            image_bytes = response.read()
+            assert response.status == 200
+            assert response.getheader("Content-Type") == "image/png"
+            assert response.getheader("Cache-Control") == "private, no-store"
+        finally:
+            connection.close()
+        decoded = cv2.imdecode(
+            np.frombuffer(image_bytes, dtype=np.uint8),
+            cv2.IMREAD_COLOR,
+        )
+        np.testing.assert_array_equal(decoded, expected_face)
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
 
 
-def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path) -> None:
-    shadow_db = tmp_path / "face_gallery_shadow.sqlite3"
-    store = ShadowFaceGalleryStore(
-        shadow_db,
+def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_path) -> None:
+    candidate_db = tmp_path / "candidate_faces.sqlite3"
+    store = CandidateFaceStore(
+        candidate_db,
         backend_id="adaface-test-rgb-v1",
+        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
-        max_observations=100,
-        require_live_pad=True,
+        max_captures=100,
+        max_captures_per_encounter=3,
     )
-    observation_index = 0
-    for epoch, vectors in {
-        100: ([1.0, 0.0, 0.0], [0.95, 0.31, 0.0], [0.95, -0.31, 0.0]),
-        200: ([0.99, 0.02, 0.0], [0.94, 0.34, 0.0], [0.96, -0.28, 0.0]),
-    }.items():
-        for vector in vectors:
-            assert store.record(
-                run_id="review-run",
-                slot_id="A",
-                camera_role="inside",
-                track_id=epoch,
-                track_epoch_frame_index=epoch,
-                frame_index=100 + observation_index,
-                timestamp_ms=1_000.0 + observation_index * 500.0,
-                embedding=np.asarray(vector, dtype=np.float32),
-                embedding_norm=20.0,
-                pad_status="live",
-                pad_live_score=0.99,
-                pad_spoof_score=0.01,
-                decision_status="unknown",
-                decision_label=None,
-                best_label="Private Candidate",
-                best_score=0.20,
-                second_label="Other Private Candidate",
-                second_score=0.10,
-                margin=0.10,
-                face_bbox=(10, 20, 110, 140),
-                track_bbox=(0, 0, 140, 300),
-                pose_direction=("FRONT", "LEFT", "RIGHT")[observation_index % 3],
-                quality_metrics={"laplacian_var": 80.0 + observation_index},
-                association_ambiguous=False,
-            )
-            observation_index += 1
+    for track_id, vector, value in (
+        (100, [1.0, 0.0, 0.0], 30),
+        (200, [0.99, 0.02, 0.0], 60),
+    ):
+        face = np.full((112, 112, 3), value, dtype=np.uint8)
+        assert store.record(
+            run_id="review-run",
+            slot_id="A",
+            camera_role="inside",
+            track_id=track_id,
+            track_epoch_frame_index=track_id,
+            frame_index=track_id,
+            timestamp_ms=float(track_id * 10),
+            embedding=np.asarray(vector, dtype=np.float32),
+            embedding_norm=20.0,
+            aligned_face=face,
+            pad_status="live",
+            pad_live_score=0.99,
+            decision_status="unknown",
+            best_score=0.20,
+            face_bbox=(10, 20, 110, 140),
+            track_bbox=(0, 0, 140, 300),
+            quality_metrics={"laplacian_var": 80.0},
+            association_ambiguous=False,
+        )
     store.flush()
     store.close()
 
-    review_db = tmp_path / "provisional_face_reviews.sqlite3"
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path / "ipc",
-        recordings_root=tmp_path / "recordings",
         production_config_path=Path("pipeline/production/config.json"),
-        face_shadow_db_path=shadow_db,
-        face_review_db_path=review_db,
+        face_candidate_db_path=candidate_db,
     )
     server_thread = _server_thread(server)
 
@@ -641,13 +614,12 @@ def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path)
             "other_encounter_id": second,
         })
         assert status == 200
-        assert linked["review_store"]["saved_encounters"] == 2
-        assert linked["review_store"]["review_actions"] == 1
+        assert linked["action"] == "link"
         after_link = get_review()
-        assert {item["review_state"] for item in after_link["encounters"]} == {"saved"}
         assert len({item["profile_id"] for item in after_link["encounters"]}) == 1
         assert {item["profile_size"] for item in after_link["encounters"]} == {2}
-        assert after_link["review_store"]["linked_profile_count"] == 1
+        assert after_link["review_store"]["linked_profiles"] == 1
+        assert after_link["review_store"]["review_actions"] == 1
 
         status, rejected = action({
             "action": "cannot_link",
@@ -655,32 +627,53 @@ def test_remote_face_gallery_review_actions_freeze_split_and_tombstone(tmp_path)
             "other_encounter_id": second,
         })
         assert status == 400
-        assert "split encounters" in rejected["error"]
+        assert "split linked encounters" in rejected["error"]
 
         status, split = action({"action": "split", "encounter_id": first})
         assert status == 200
-        assert split["review_store"]["review_actions"] == 2
+        assert split["action"] == "split"
         after_split = get_review()
         assert len({item["profile_id"] for item in after_split["encounters"]}) == 2
         assert {item["profile_size"] for item in after_split["encounters"]} == {1}
+        assert after_split["review_store"]["review_actions"] == 2
         status, separated = action({
             "action": "cannot_link",
             "encounter_id": first,
             "other_encounter_id": second,
         })
         assert status == 200
-        assert separated["review_store"]["review_actions"] == 3
+        assert separated["action"] == "cannot_link"
         after_separate = get_review()
         assert {item["cannot_link_count"] for item in after_separate["encounters"]} == {1}
         assert after_separate["review_store"]["cannot_link_pairs"] == 1
+        assert after_separate["review_store"]["review_actions"] == 3
 
+        first_capture = next(
+            item["captures"][0]["capture_id"]
+            for item in after_separate["encounters"]
+            if item["encounter_id"] == first
+        )
         status, deleted = action({"action": "delete", "encounter_id": first})
         assert status == 200
-        assert deleted["review_store"]["deleted_encounters"] == 1
+        assert deleted["action"] == "delete"
         final = get_review()
         assert [item["encounter_id"] for item in final["encounters"]] == [second]
-        assert final["review_store"]["saved_encounters"] == 1
+        assert final["review_store"]["captures"] == 1
         assert final["review_store"]["deleted_encounters"] == 1
+
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        try:
+            connection.request(
+                "GET",
+                f"/api/v1/face-gallery/capture/{first_capture}/image",
+            )
+            response = connection.getresponse()
+            response.read()
+            assert response.status == 404
+        finally:
+            connection.close()
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

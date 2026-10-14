@@ -751,24 +751,32 @@ class EnrollmentPolicy:
 
 @dataclass(frozen=True, slots=True)
 class FaceGalleryPolicy:
-    """Passive full-resolution evidence capture; never an identity owner."""
+    """Bounded exact-face capture for agent-reviewed provisional enrollment."""
 
     mode: str = "off"
     min_interval_seconds: float = 1.5
-    max_observations: int = 5_000
-    require_live_pad: bool = True
+    max_captures: int = 1_500
+    max_captures_per_encounter: int = 3
 
     def __post_init__(self) -> None:
-        if self.mode not in {"off", "shadow"}:
-            raise ValueError("face_gallery.mode must be 'off' or 'shadow'")
+        if self.mode not in {"off", "capture"}:
+            raise ValueError("face_gallery.mode must be 'off' or 'capture'")
         if not 0.25 <= self.min_interval_seconds <= 60.0:
             raise ValueError("face_gallery.min_interval_seconds must be between 0.25 and 60")
-        if not 100 <= self.max_observations <= 100_000:
-            raise ValueError("face_gallery.max_observations must be between 100 and 100000")
+        if not 100 <= self.max_captures <= 10_000:
+            raise ValueError("face_gallery.max_captures must be between 100 and 10000")
+        if not 1 <= self.max_captures_per_encounter <= 8:
+            raise ValueError(
+                "face_gallery.max_captures_per_encounter must be between 1 and 8"
+            )
+        if self.max_captures_per_encounter > self.max_captures:
+            raise ValueError(
+                "face_gallery.max_captures_per_encounter must fit max_captures"
+            )
 
     @property
     def enabled(self) -> bool:
-        return self.mode == "shadow"
+        return self.mode == "capture"
 
 
 @dataclass(frozen=True, slots=True)
@@ -962,14 +970,20 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             minimum=0.25,
             maximum=60.0,
         ),
-        max_observations=_bounded_int(
+        max_captures=_bounded_int(
             face_gallery,
-            "max_observations",
-            5_000,
+            "max_captures",
+            1_500,
             minimum=100,
-            maximum=100_000,
+            maximum=10_000,
         ),
-        require_live_pad=bool(face_gallery.get("require_live_pad", True)),
+        max_captures_per_encounter=_bounded_int(
+            face_gallery,
+            "max_captures_per_encounter",
+            3,
+            minimum=1,
+            maximum=8,
+        ),
     )
 
     inside_detector_reject_luma = _bounded_float(
