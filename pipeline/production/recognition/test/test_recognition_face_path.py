@@ -549,6 +549,7 @@ def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
     _lock_state(pipeline, 7, "Alice", timestamp_ms=33.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 1
     pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
         best_label="Bob", best_score=.92, second_label="Alice",
         second_score=.20, score_margin=.72, accepted_label="Bob",
@@ -564,6 +565,8 @@ def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
     assert state.locked_label is None
     assert state.decision_status == "unknown"
     assert "contradicted by Bob" in state.decision_reason
+    assert state.gallery_epoch_frame_index == 2
+    assert prepared.candidates[0].track_epoch_frame_index == 2
     assert pipeline.hard_identities["Alice"].current_track_id is None
 
 
@@ -611,6 +614,27 @@ def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> No
     candidate = pipeline.pop_pending_candidate()
     assert candidate is not None
     assert candidate.track.track_id == 7
+
+
+def test_saved_face_keeps_source_gallery_epoch_across_track_recovery() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(
+        AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 1
+    pipeline.prepare(
+        frame, [], frame_index=2, timestamp_ms=66.0, lost_track_ids=(7,)
+    )
+    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=99.0)
+
+    assert pipeline.states[7].gallery_epoch_frame_index == 3
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.frame_index == 1
+    assert candidate.track_epoch_frame_index == 1
 
 
 def test_late_saved_face_records_evidence_without_owning_an_expired_track() -> None:
@@ -854,14 +878,17 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
     state = pipeline.states[7]
     state.locked_label = "Known"
     state.locked_score = 0.9
+    assert state.gallery_epoch_frame_index == 1
     pipeline.prepare(
         frame, [], frame_index=2, timestamp_ms=66.0, lost_track_ids=(7,),
     )
     assert pipeline.states[7] is state
+    assert state.gallery_epoch_frame_index == 1
     recovered = pipeline.prepare(
         frame, [_track()], frame_index=3, timestamp_ms=99.0,
     )
     assert recovered.labels[7] == "Known"
+    assert state.gallery_epoch_frame_index == 3
     pipeline.prepare(frame, [], frame_index=4, timestamp_ms=132.0)
     assert 7 not in pipeline.states
     retired = pipeline.progress_snapshot(now_ms=132.0)["recent_retirements"][-1]
@@ -872,6 +899,36 @@ def test_same_tracker_recovers_identity_until_tracker_expires_it() -> None:
         frame, [_track()], frame_index=5, timestamp_ms=165.0,
     )
     assert reused.labels[7].startswith("Unknown-")
+
+
+def test_association_ambiguity_starts_one_new_gallery_epoch() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), source)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    clear = replace(
+        _track(),
+        association_stage="high",
+        association_margin=0.4,
+        association_reciprocal=True,
+    )
+    ambiguous = replace(
+        clear,
+        association_margin=-0.01,
+        association_reciprocal=False,
+    )
+
+    pipeline.prepare(frame, [clear], frame_index=1, timestamp_ms=33.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 1
+    pipeline.prepare(frame, [clear], frame_index=2, timestamp_ms=66.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 1
+    pipeline.prepare(frame, [ambiguous], frame_index=3, timestamp_ms=99.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 3
+    pipeline.prepare(frame, [ambiguous], frame_index=4, timestamp_ms=132.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 3
+    pipeline.prepare(frame, [clear], frame_index=5, timestamp_ms=165.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 3
+    pipeline.prepare(frame, [ambiguous], frame_index=6, timestamp_ms=198.0)
+    assert pipeline.states[7].gallery_epoch_frame_index == 6
 
 
 def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:

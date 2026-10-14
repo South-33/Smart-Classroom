@@ -1730,7 +1730,7 @@ class ProductionEngine:
                         slot_id=slot_id,
                         camera_role=_camera_role(stream.device.role),
                         track_id=candidate.track.track_id,
-                        track_epoch_frame_index=state.first_seen_frame_index,
+                        track_epoch_frame_index=candidate.track_epoch_frame_index,
                         frame_index=int(candidate.frame_index or 0),
                         timestamp_ms=float(
                             candidate.timestamp_ms

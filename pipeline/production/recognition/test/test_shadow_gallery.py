@@ -168,3 +168,31 @@ def test_shadow_store_preserves_recognition_epoch_for_reused_track_ids(tmp_path:
             "SELECT COUNT(DISTINCT track_epoch_frame_index) FROM observations "
             "WHERE run_id = 'run-a' AND slot_id = 'A' AND track_id = 79"
         ).fetchone()[0] == 2
+
+
+def test_new_track_epoch_bypasses_prior_epoch_rate_limit(tmp_path: Path) -> None:
+    store = ShadowFaceGalleryStore(
+        tmp_path / "gallery.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=1.5,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    assert _record(
+        store,
+        timestamp_ms=1_000.0,
+        track_id=79,
+        track_epoch_frame_index=100,
+        frame_index=110,
+    )
+    # Same numeric tracker ID, same recognition signature, but a new gallery
+    # epoch must retain its first evidence even inside the normal sample gap.
+    assert _record(
+        store,
+        timestamp_ms=1_100.0,
+        track_id=79,
+        track_epoch_frame_index=200,
+        frame_index=210,
+    )
+    assert store.status()["recorded"] == 2
+    assert store.status()["skipped_rate"] == 0

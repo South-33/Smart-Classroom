@@ -83,9 +83,9 @@ class ShadowFaceGalleryStore:
         self.require_live_pad = bool(require_live_pad)
         self._lock = threading.Lock()
         self._pending: list[ShadowFaceObservation] = []
-        self._last_by_track: dict[tuple[str, str, int], float] = {}
+        self._last_by_track: dict[tuple[str, str, int, int | None], float] = {}
         self._last_signature_by_track: dict[
-            tuple[str, str, int], tuple[str, str | None]
+            tuple[str, str, int, int | None], tuple[str, str | None]
         ] = {}
         self._recorded = 0
         self._skipped_pad = 0
@@ -198,7 +198,12 @@ class ShadowFaceGalleryStore:
                 self._skipped_pad += 1
             return False
 
-        key = (str(run_id), str(slot_id), int(track_id))
+        epoch_key = (
+            None
+            if track_epoch_frame_index is None
+            else int(track_epoch_frame_index)
+        )
+        key = (str(run_id), str(slot_id), int(track_id), epoch_key)
         timestamp = float(timestamp_ms)
         signature = (
             str(decision_status or "unknown"),

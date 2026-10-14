@@ -19,6 +19,9 @@ from pipeline.production.types import FaceObservation, PersonTrack, track_associ
 class IdentityEvidence:
     unknown_label: str
     first_seen_frame_index: int | None = None
+    gallery_epoch_frame_index: int | None = None
+    last_present_sequence: int | None = None
+    gallery_association_ambiguous: bool = False
     first_eligible_frame_index: int | None = None
     first_eligible_timestamp_ms: float | None = None
     first_admitted_frame_index: int | None = None
@@ -169,6 +172,7 @@ class FaceCandidate:
     selected_path: str = "pose"
     frame_index: int | None = None
     timestamp_ms: float | None = None
+    track_epoch_frame_index: int | None = None
 
 
 @dataclass(slots=True)
@@ -183,6 +187,7 @@ class PendingFace:
     frame_index: int
     timestamp_ms: float
     queue_entered_at_ms: float
+    track_epoch_frame_index: int | None = None
     anti_spoof_crop: np.ndarray | None = None
     anti_spoof_priority: float = 0.0
 
@@ -317,6 +322,34 @@ class RecognitionPipeline:
         state = self._new_state()
         self.states[track.track_id] = state
         return state
+
+    def _update_gallery_epoch(
+        self,
+        state: IdentityEvidence,
+        track: PersonTrack,
+        *,
+        frame_index: int,
+    ) -> None:
+        """Conservatively split passive gallery evidence at continuity risk.
+
+        Live identity intentionally tolerates short TrackTrack lost/recovery
+        windows. The research gallery has a different failure cost: a false
+        split is reviewable, while joining two people poisons later evidence.
+        """
+        ambiguous = track_association_is_ambiguous(track, minimum_margin=0.0)
+        continuity_gap = bool(
+            state.last_present_sequence is not None
+            and state.last_present_sequence != self._sequence - 1
+        )
+        ambiguity_started = ambiguous and not state.gallery_association_ambiguous
+        if (
+            state.gallery_epoch_frame_index is None
+            or continuity_gap
+            or ambiguity_started
+        ):
+            state.gallery_epoch_frame_index = int(frame_index)
+        state.last_present_sequence = self._sequence
+        state.gallery_association_ambiguous = ambiguous
 
     def _localize_hard_identity(
         self,
@@ -545,6 +578,7 @@ class RecognitionPipeline:
             state = self._state_for(track)
             if state.first_seen_frame_index is None:
                 state.first_seen_frame_index = int(frame_index)
+            self._update_gallery_epoch(state, track, frame_index=frame_index)
             labels[track.track_id] = state.locked_label or state.unknown_label
 
         if not self.face_acquisition_enabled:
@@ -692,6 +726,7 @@ class RecognitionPipeline:
                         frame_index=frame_index,
                         timestamp_ms=timestamp_ms,
                         queue_entered_at_ms=time.monotonic() * 1_000.0,
+                        track_epoch_frame_index=state.gallery_epoch_frame_index,
                         anti_spoof_crop=anti_spoof_crop,
                         anti_spoof_priority=anti_spoof_priority,
                     ),
@@ -762,6 +797,7 @@ class RecognitionPipeline:
                     ),
                     frame_index=frame_index,
                     timestamp_ms=timestamp_ms,
+                    track_epoch_frame_index=state.gallery_epoch_frame_index,
                 )
             )
 
@@ -1027,6 +1063,7 @@ class RecognitionPipeline:
                     selected_path=pending.selected_path,
                     frame_index=pending.frame_index,
                     timestamp_ms=pending.timestamp_ms,
+                    track_epoch_frame_index=pending.track_epoch_frame_index,
                 )
             opportunity = pending.opportunity
             materialize = getattr(self.face_embedder, "materialize_opportunity", None)
@@ -1050,6 +1087,7 @@ class RecognitionPipeline:
                 selected_path=pending.selected_path,
                 frame_index=pending.frame_index,
                 timestamp_ms=pending.timestamp_ms,
+                track_epoch_frame_index=pending.track_epoch_frame_index,
             )
         return None
 
@@ -1071,7 +1109,16 @@ class RecognitionPipeline:
         state.last_second_label = match.second_label
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
+        previous_gallery_epoch = state.gallery_epoch_frame_index
         self._apply_match(candidate.track.track_id, state, match)
+        if (
+            state.gallery_epoch_frame_index != previous_gallery_epoch
+            and state.gallery_epoch_frame_index == candidate.frame_index
+        ):
+            # A strong contradiction can start a new identity epoch at the
+            # source face that caused it. Keep that observation with the new
+            # epoch while preserving old queued faces in their captured epoch.
+            candidate.track_epoch_frame_index = state.gallery_epoch_frame_index
         self._refresh_retired_progress(candidate.track.track_id, state)
 
     def resolve(
@@ -1224,6 +1271,8 @@ class RecognitionPipeline:
             return True
         if strong_match and match.best_label != locked_label:
             contradicted_by = str(match.best_label)
+            if state.last_match_frame_index is not None:
+                state.gallery_epoch_frame_index = int(state.last_match_frame_index)
             self._unlocalize_hard_identity(
                 label=locked_label, track_id=track_id, score=state.locked_score
             )
