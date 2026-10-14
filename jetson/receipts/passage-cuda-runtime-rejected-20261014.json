@@ -1,0 +1,54 @@
+﻿{
+  "date": "2026-10-14",
+  "purpose": "Test whether the small CPU-resident Passage recurrent model should move to CUDA to trade CPU contention for otherwise intermittent GPU capacity without changing cadence, features, checkpoint, thresholds, settlement or observations.",
+  "scope": "Off-path feasibility probe on the production Jetson while services remained running. No production source, service configuration, camera/model cadence or checkpoint was changed.",
+  "model": {
+    "checkpoint": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "checkpoint_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "parameters": 418696,
+    "parameter_mib": 1.597,
+    "sample_hz": 20.0
+  },
+  "architecture_screen": {
+    "current_runtime": "CPU resident",
+    "device_port_note": "SceneCrossingDirectionalModel.new_step_state constructs traced helper buffers on CPU, so a CUDA probe required an off-path device-aware copy of the step-state construction. Production code was not modified.",
+    "semantic_boundary": "Each measured CUDA step included CPU-to-GPU people/mask/camera tensors and the device-to-host logits needed immediately by CPU settlement. The existing host-side empty-token predicate was also preserved, including its synchronization semantics.",
+    "why_this_matters": "A GPU-only kernel benchmark would omit the actual live ownership boundary and falsely treat transfer/synchronization work as free."
+  },
+  "jetson_probe": {
+    "torch_version": "2.8.0",
+    "nice": 15,
+    "measured_steps": 180,
+    "cpu_wall_ms_per_step": 2.4325823944107268,
+    "cpu_process_ms_per_step": 2.4249336888888924,
+    "cuda_wall_ms_per_step": 25.621937833380393,
+    "cuda_process_ms_per_step": 21.198937777777775,
+    "cuda_over_cpu_wall_ratio": 10.532813972612466,
+    "cuda_allocated_mib": 22.3779296875,
+    "cuda_reserved_mib": 36.0,
+    "implied_cpu_core_percent_at_20hz": 4.849867377777785,
+    "implied_cuda_driver_host_core_percent_at_20hz": 42.39787555555555,
+    "max_abs_logit_delta": 2.86102294921875e-06,
+    "mean_abs_logit_delta": 4.24476127136586e-07,
+    "exact_logits": false
+  },
+  "interpretation": [
+    "The faithful CUDA ownership boundary is about 10.5x slower in wall time than the existing CPU step on this Jetson.",
+    "CUDA also consumes substantially more host process CPU at the retained 20 Hz cadence, before accounting for interference with detector, pose, face and enrollment TensorRT bursts.",
+    "The model is only about 1.6 MiB of weights, so launch, transfer and synchronization overhead dominate rather than providing useful accelerator leverage.",
+    "CUDA logits are numerically close but not bit-identical; a migration would therefore require event-level qualification even if it were faster.",
+    "Low average GPU utilization is not evidence of spare critical-path capacity for this workload."
+  ],
+  "post_probe_health": {
+    "state": "PASS",
+    "service_restarts": 0,
+    "camera_a_fps": 30.0,
+    "camera_b_fps": 30.0,
+    "recorder_mode": "background",
+    "recorder_fps": 2.0,
+    "available_memory_gib": 3.8,
+    "temperature_c": 55.3
+  },
+  "decision": "REJECT. Keep Passage inference on CPU. Do not add a CUDA context, device-aware recurrent-state path or per-step transfers for the current model. Revisit only for a materially different architecture where Passage features and recurrent state are already device-resident/fused and whole-appliance testing proves no interference or semantic regression.",
+  "production_runtime_changed": false
+}
