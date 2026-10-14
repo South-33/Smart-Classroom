@@ -377,32 +377,41 @@ class AdaptiveExposureController:
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
         room_sample: _RegionSample | None = None
         # Indoor face pixels are only an upper safety bound for a close face.
-        # When every recognized face is below that geometric threshold, face
-        # luminance cannot affect the control decision: the room remains the
-        # sole exposure signal. Meter the room first and skip the otherwise
-        # O(face_count) weighted face percentiles when that room sample exists.
-        if (
-            self._inside_policy
-            and source == "face"
-            and not self._inside_face_is_close(frame.shape, regions)
-        ):
+        # Meter the room first. If no face is geometrically close, or every
+        # sampled face channel is already below the highlight headroom bound,
+        # the weighted face percentiles provably cannot affect the decision.
+        # The latter check is only an upper bound: any ambiguous/bright face
+        # falls through to the exact weighted-percentile path below.
+        if self._inside_policy and source == "face":
             room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
             if room_sample is not None:
-                self._has_subject_metering = True
-                self._update_inside_control(
-                    frame=frame,
-                    snapshots=snapshots,
-                    scene_room_sample=room_sample,
-                    close_face_reversal_only=False,
-                    source=source,
-                    regions=regions,
-                    samples=(),
-                    raw_measured_luma=float(room_sample.measured_luma),
-                    clipped_fraction=0.0,
-                    highlight_luma=float(room_sample.highlight_luma),
-                    roi_count=len(regions),
-                )
-                return
+                close_face = self._inside_face_is_close(frame.shape, regions)
+                safe_highlight_upper = None
+                if not close_face:
+                    safe_highlight_upper = float(room_sample.highlight_luma)
+                elif not (settling and urgent_close_face_reversal):
+                    safe_highlight_upper = _regions_luma_upper_bound_below(
+                        frame,
+                        regions,
+                        float(self.config.close_face_highlight_target_luma)
+                        - float(self.config.deadband_luma),
+                    )
+                if safe_highlight_upper is not None:
+                    self._has_subject_metering = True
+                    self._update_inside_control(
+                        frame=frame,
+                        snapshots=snapshots,
+                        scene_room_sample=room_sample,
+                        close_face_reversal_only=False,
+                        source=source,
+                        regions=regions,
+                        samples=(),
+                        raw_measured_luma=float(room_sample.measured_luma),
+                        clipped_fraction=0.0,
+                        highlight_luma=safe_highlight_upper,
+                        roi_count=len(regions),
+                    )
+                    return
         if source == "scene":
             if self._inside_policy:
                 room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
@@ -723,9 +732,13 @@ class AdaptiveExposureController:
     ) -> None:
         # Scene selection already sampled these exact native-frame pixels.
         # Do not mask and percentile the room a second time in the same update.
+        # Face-source calls have already sampled the room before deciding
+        # whether the cheap headroom proof can replace exact face metering.
+        # Preserve a measured ``None`` (room occluded) instead of scanning the
+        # same room grid a second time on the exact-face fallback.
         room_sample = (
             scene_room_sample
-            if scene_room_sample is not None
+            if source == "face" or scene_room_sample is not None
             else _inside_room_sample_stats(frame, self.config, snapshots)
         )
         room_luma = None if room_sample is None else float(room_sample.measured_luma)
@@ -1820,6 +1833,44 @@ def _region_samples_stats(
         if sample is not None:
             result.append((region, sample))
     return result
+
+
+def _regions_luma_upper_bound_below(
+    frame: np.ndarray,
+    regions: Sequence[_MeteringRegion],
+    threshold: float,
+) -> float | None:
+    """Return a safe face-luma upper bound only when every ROI is below it.
+
+    Exposure's close-face brake uses luma, a positive weighted sum of B/G/R
+    channels whose coefficients sum to one. Therefore the largest sampled
+    channel is an upper bound on every sampled luma value and on every
+    Gaussian-weighted luma percentile. This cheap scan can prove that the
+    expensive weighted-percentile result is below *threshold* without
+    approximating it. Any region that reaches the threshold uses the original
+    exact metering path.
+    """
+    if not regions:
+        return None
+    upper_bound = 0.0
+    for region in regions:
+        x1, y1, x2, y2 = region.bbox
+        crop = frame[y1:y2, x1:x2]
+        if crop.size == 0:
+            return None
+        if is_yuyv_frame(frame):
+            sampled = sample_region_bgr(frame, region.bbox)
+        else:
+            stride_y = max(1, crop.shape[0] // 48)
+            stride_x = max(1, crop.shape[1] // 48)
+            sampled = crop[::stride_y, ::stride_x]
+        if sampled.size == 0:
+            return None
+        region_upper = float(np.max(sampled))
+        if region_upper >= threshold:
+            return None
+        upper_bound = max(upper_bound, region_upper)
+    return upper_bound
 
 
 def _sample_start_index(value: int, origin: int, stride: int, count: int) -> int:

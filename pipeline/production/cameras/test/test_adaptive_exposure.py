@@ -2387,7 +2387,9 @@ def test_inside_close_face_holds_room_brightening_near_highlight_limit() -> None
     assert writes == []
 
 
-def test_inside_dark_close_face_does_not_block_room_brightening_with_headroom() -> None:
+def test_inside_dark_close_face_does_not_block_room_brightening_with_headroom(
+    monkeypatch,
+) -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 35
     profile.adaptive_exposure.scene_target_luma = 115
@@ -2401,6 +2403,15 @@ def test_inside_dark_close_face_does_not_block_room_brightening_with_headroom() 
         profile,
         setter=lambda *args: writes.append(args),
     )
+    face_sample_calls = 0
+    original_region_samples = metering._region_samples_stats
+
+    def count_region_samples(*args, **kwargs):
+        nonlocal face_sample_calls
+        face_sample_calls += 1
+        return original_region_samples(*args, **kwargs)
+
+    monkeypatch.setattr(metering, "_region_samples_stats", count_region_samples)
     frame = np.full((200, 300, 3), 50, dtype=np.uint8)
     frame[20:100, 100:200] = 65
     snapshot = SimpleNamespace(
@@ -2418,6 +2429,7 @@ def test_inside_dark_close_face_does_not_block_room_brightening_with_headroom() 
     assert telemetry["adaptive_exposure_source"] == "scene"
     assert telemetry["adaptive_exposure_target_luma"] == 115.0
     assert telemetry["adaptive_exposure_decision"] == "brighten_shutter"
+    assert face_sample_calls == 0
     assert writes and writes[0][1] == "exposure_time_absolute"
     assert writes[0][2] > 35
 
@@ -2456,6 +2468,80 @@ def test_inside_close_face_safe_highlights_do_not_darken_good_room() -> None:
     assert writes == []
 
 
+def test_inside_safe_close_face_headroom_matches_exact_metering(monkeypatch) -> None:
+    """The headroom proof may skip work, never change the exposure decision."""
+    rng = np.random.default_rng(20261014)
+    snapshots = [
+        SimpleNamespace(
+            bbox=(20 + 42 * index, 8, 82 + 42 * index, 190),
+            face_bbox=(30 + 42 * index, 24, 68 + 42 * index, 72),
+            face_age_frames=0,
+            pose_keypoints=None,
+            pose_direction="FRONT",
+        )
+        for index in range(6)
+    ]
+
+    for _ in range(8):
+        # Every channel is strictly below 180, the configured 190 highlight
+        # limit minus its 10-luma deadband. The exact Gaussian p90 therefore
+        # cannot reach the hold/darken threshold.
+        frame = rng.integers(35, 180, (200, 300, 3), dtype=np.uint8)
+        profile = _inside_profile()
+        profile.uvc_controls["exposure_time_absolute"] = 70
+        profile.adaptive_exposure.scene_target_luma = 115
+        profile.adaptive_exposure.close_face_highlight_target_luma = 190
+        profile.adaptive_exposure.close_face_height_ratio = 0.10
+        profile.adaptive_exposure.deadband_luma = 10
+
+        reference_writes: list[tuple[int, str, int]] = []
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                metering,
+                "_regions_luma_upper_bound_below",
+                lambda *_args, **_kwargs: None,
+            )
+            reference = AdaptiveExposureController(
+                0,
+                profile,
+                setter=lambda *args: reference_writes.append(args),
+            )
+            reference_telemetry = reference.observe(frame, snapshots, now=1.0)
+            if reference_telemetry["adaptive_exposure_control_direction"] != "hold":
+                _wait_for_write(reference_writes)
+            reference.close()
+
+        candidate_writes: list[tuple[int, str, int]] = []
+        candidate = AdaptiveExposureController(
+            0,
+            profile,
+            setter=lambda *args: candidate_writes.append(args),
+        )
+        candidate_telemetry = candidate.observe(frame, snapshots, now=1.0)
+        if candidate_telemetry["adaptive_exposure_control_direction"] != "hold":
+            _wait_for_write(candidate_writes)
+        candidate.close()
+
+        for key in (
+            "adaptive_exposure_source",
+            "adaptive_exposure_raw_measured_luma",
+            "adaptive_exposure_measured_luma",
+            "adaptive_exposure_target_luma",
+            "adaptive_exposure_decision",
+            "adaptive_exposure_requested_exposure",
+            "adaptive_exposure_shutter_exposure",
+            "adaptive_exposure_measurement_samples",
+            "adaptive_exposure_roi_count",
+            "adaptive_exposure_clipped_fraction",
+            "adaptive_exposure_highlight_luma",
+            "adaptive_exposure_scene_luma",
+            "adaptive_exposure_scene_clipped_fraction",
+            "adaptive_exposure_control_direction",
+        ):
+            assert candidate_telemetry[key] == reference_telemetry[key]
+        assert candidate_writes == reference_writes
+
+
 def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 110
@@ -2489,7 +2575,9 @@ def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
     assert writes == []
 
 
-def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> None:
+def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok(
+    monkeypatch,
+) -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 70
     profile.adaptive_exposure.scene_target_luma = 115
@@ -2504,6 +2592,15 @@ def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> No
         profile,
         setter=lambda *args: writes.append(args),
     )
+    face_sample_calls = 0
+    original_region_samples = metering._region_samples_stats
+
+    def count_region_samples(*args, **kwargs):
+        nonlocal face_sample_calls
+        face_sample_calls += 1
+        return original_region_samples(*args, **kwargs)
+
+    monkeypatch.setattr(metering, "_region_samples_stats", count_region_samples)
     frame = np.full((200, 300, 3), 115, dtype=np.uint8)
     # Most of the close face is already around the desired level, but a
     # doorway-lit patch is visibly hot. The p90 highlight brake should make a
@@ -2527,6 +2624,7 @@ def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> No
     assert float(telemetry["adaptive_exposure_measured_luma"]) > 200
     assert float(telemetry["adaptive_exposure_highlight_luma"]) > 200
     assert telemetry["adaptive_exposure_decision"] == "darken_face"
+    assert face_sample_calls == 1
     assert writes and writes[0][1] == "exposure_time_absolute"
     assert 55 <= writes[0][2] < 70
 
