@@ -8,6 +8,7 @@ the status thread via :meth:`flush`.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 import hashlib
 import json
@@ -84,7 +85,9 @@ class ShadowFaceGalleryStore:
         self.require_live_pad = bool(require_live_pad)
         self._lock = threading.Lock()
         self._pending: list[ShadowFaceObservation] = []
-        self._last_by_track: dict[tuple[str, str, int, int | None], float] = {}
+        self._last_by_track: OrderedDict[
+            tuple[str, str, int, int | None], float
+        ] = OrderedDict()
         self._last_signature_by_track: dict[
             tuple[str, str, int, int | None], tuple[str, str | None]
         ] = {}
@@ -180,6 +183,9 @@ class ShadowFaceGalleryStore:
             self._persisted = int(
                 database.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
             )
+        # WAL/SHM may be created by PRAGMA journal_mode after _connect() has
+        # already tightened the main DB. Close that initial permission window.
+        self._tighten_private_permissions()
 
     def record(
         self,
@@ -287,7 +293,11 @@ class ShadowFaceGalleryStore:
                 self._skipped_rate += 1
                 return False
             self._last_by_track[key] = timestamp
+            self._last_by_track.move_to_end(key)
             self._last_signature_by_track[key] = signature
+            while len(self._last_by_track) > self.max_observations:
+                expired_key, _expired_timestamp = self._last_by_track.popitem(last=False)
+                self._last_signature_by_track.pop(expired_key, None)
             self._pending.append(row)
             self._recorded += 1
         return True
@@ -331,6 +341,7 @@ class ShadowFaceGalleryStore:
                 "recorded": self._recorded,
                 "skipped_pad": self._skipped_pad,
                 "skipped_rate": self._skipped_rate,
+                "rate_limit_keys": len(self._last_by_track),
                 "max_observations": self.max_observations,
                 "min_interval_seconds": self.min_interval_ms / 1_000.0,
                 "require_live_pad": self.require_live_pad,

@@ -200,6 +200,26 @@ def test_new_track_epoch_bypasses_prior_epoch_rate_limit(tmp_path: Path) -> None
     assert store.status()["skipped_rate"] == 0
 
 
+def test_shadow_store_bounds_rate_limit_metadata_to_retention_capacity(tmp_path: Path) -> None:
+    store = ShadowFaceGalleryStore(
+        tmp_path / "gallery.sqlite3",
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=1.5,
+        max_observations=3,
+        require_live_pad=True,
+    )
+    for index in range(8):
+        assert _record(
+            store,
+            timestamp_ms=float(index * 2_000),
+            track_id=index,
+            track_epoch_frame_index=100 + index,
+            frame_index=200 + index,
+        )
+    assert store.status()["rate_limit_keys"] == 3
+    assert len(store._last_signature_by_track) == 3
+
+
 @pytest.mark.skipif(os.name == "nt", reason="POSIX file modes are not meaningful on Windows")
 def test_shadow_store_keeps_biometric_database_owner_only(tmp_path: Path) -> None:
     path = tmp_path / "gallery.sqlite3"
