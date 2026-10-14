@@ -1,0 +1,72 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Re-open the finalized whole-appliance optimization pass with system and deep-CUDA tracing to look for unexplored bottlenecks or suspicious waits after detector prefetch and bounded recorder durability overlap.",
+  "baseline_commit": "445f27ee4f643aae4ceca9ff801b261fd88ca484",
+  "system_trace": {
+    "run": "jetson/benchmark/output/anomaly-scan-final-main-20261014",
+    "attention_flags": [],
+    "interpretation": [
+      "No aggregate CPU saturation or automatic trace-health anomaly was found.",
+      "The engine remains the dominant loaded application owner; loaded camera calls spend substantial time sleeping on GPU completion rather than waiting runnable for CPU.",
+      "FFmpeg MPEG-4 encoder threads accumulated visible runnable delay, but the qualified full run still records at target cadence with zero drops and 1/8 queue high-water, so runnable delay alone is not evidence for priority or affinity changes.",
+      "Enrollment first-GPU-claim p95 near 0.5 s aligns with the explicit FACE_GPU_MAX_DEFER_SECONDS starvation bound and is not unexplained scheduler jitter."
+    ]
+  },
+  "deep_gpu_trace": {
+    "run": "jetson/benchmark/output/anomaly-gpu-final-main-20261014",
+    "trace_complete": true,
+    "perfetto_loss": 0,
+    "cupti_dropped_records": 0,
+    "cupti_query_errors": 0,
+    "overload_processed_fps_per_camera_diagnostic": 26.37,
+    "overload_recorded_cuda_span_union_percent": 37.3,
+    "detail_window": {
+      "recorded_cuda_span_ms": 36.316285,
+      "main_thread_cuda_stream_synchronize_max_ms": 7.16102,
+      "pose_worker_cuda_stream_synchronize_max_ms": 5.468665
+    },
+    "limits": "Deep GPU tracing is observer-heavy and is diagnostic evidence, not capacity FPS. Graph-envelope span is recorded execution coverage, not SM utilization or proof that gaps are freely usable."
+  },
+  "detector_pose_concurrency_screen": {
+    "question": "Can the next detector graph overlap the current pose graph rather than waiting until current pose completes?",
+    "ownership_finding": "Current pose intentionally shares the detector CUDA graph input tensor by address. Early next-detector preparation would overwrite current-pose input unless pose receives a separate stable input buffer.",
+    "candidate": "Copy current B2 normalized tensor into an independent pose input, then launch current pose and next detector graphs on their existing separate streams. Same models, shapes and graph outputs; no frame/threshold/cadence changes.",
+    "pose_input_bytes": 5898240,
+    "rounds": 240,
+    "parity": {
+      "pose_independent_vs_shared_exact": true,
+      "pose_concurrent_vs_shared_exact": true,
+      "detector_concurrent_vs_reference_exact": true
+    },
+    "current_serial_wall_ms": {
+      "mean": 11.153000891666666,
+      "p50": 11.149864,
+      "p95": 11.167625,
+      "max": 11.419219
+    },
+    "candidate_concurrent_wall_ms": {
+      "mean": 10.860768695833332,
+      "p50": 10.842651,
+      "p95": 10.998913,
+      "max": 11.092166
+    },
+    "mean_wall_saved_ms": 0.2922321958333338,
+    "mean_wall_saved_percent": 2.6202113554181117,
+    "thread_cpu_note": "Candidate thread CPU was slightly higher (0.487 vs 0.474 ms mean).",
+    "probe_scope": "Off-path Jetson screening with production TensorRT engines and graph implementation under the qualified 816 MHz / 1728 MHz CPU / locked-EMC lease. The side-by-side probe allocated a disposable independent pose graph owner; a production version could reuse the existing pose engine/workspace but would still require separate input storage and explicit lifetime/synchronization ownership.",
+    "decision": "REJECT production prototype. The exact concurrency mechanism exists but saves only about 0.29 ms in the isolated combined segment, too little to justify a new 5.9 MB pose input buffer and cross-batch CUDA lifetime/synchronization path. Keep the simpler shared-input pose reuse."
+  },
+  "recognition_enrollment_queue_review": {
+    "finding": "Multi-second loaded queue age remains visible, but the obvious fairness/batching knobs have already been qualified: cross-track eviction removal and overdue PAD B2 are accepted; deadline-forced service and overdue AdaFace B2 were rejected because they harm camera service or do not improve overload availability.",
+    "decision": "Keep the current priority/defer policy. Do not lower the 0.5 s defer bound or widen overdue AdaFace batches without materially new evidence."
+  },
+  "harness_improvement": {
+    "commit": "b97bd1a2",
+    "change": "brief.json now surfaces the already-computed top eight gpu_work and gpu_flows rows with truncation and scope warnings, instead of forcing a second diagnosis.json parse.",
+    "tests": "95 benchmark tests passed; targeted trace suite 9 passed.",
+    "saved_trace_regeneration": "Existing deep-GPU trace regenerated successfully; compact output directly exposed CUDA graph 5 as the top GPU owner and cudaLaunchKernel -> scale as the top causal-flow group.",
+    "production_runtime_changed": false
+  },
+  "post_probe_health": "PASS after telemetry refresh; all five services active, TensorRT detector/pose/face, both cameras 30 FPS, recorder background 2 FPS.",
+  "conclusion": "The reopened trace audit found no hidden CPU/OS bottleneck that justifies another production change. The remaining loaded critical path is primarily required detector/pose/face GPU execution and bounded service policy. The one newly screened detector/pose overlap is exact but too small for its ownership complexity. Keep capacity losses and queue age visible rather than tuning policy to hide them."
+}
