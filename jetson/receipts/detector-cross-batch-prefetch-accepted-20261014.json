@@ -308,5 +308,51 @@
       "model_batch_thread_cpu_ms": 10.532196052568699
     },
     "interpretation": "Independent repeat reproduces the overload gain with zero recorder drops and only 1/8 recorder queue high-water."
+  },
+  "final_exact_commit_verification": {
+    "deployed_commit": "800bd491d4ee",
+    "runtime_change_commit": "0aaad25b402a622dd56388f831056fe848e93665",
+    "alignment": "PASS (719/719 files)",
+    "focused_tests": "238 passed, 1 skipped",
+    "run": "jetson/benchmark/output/detector-prefetch-final-800bd491-loaded-20261014",
+    "workload_complete": true,
+    "services_restored": true,
+    "recording_drops": 0,
+    "recording_queue": {
+      "capacity": 8,
+      "max_high_watermark": 1,
+      "full_events": 0,
+      "unknown_sessions": 0
+    },
+    "busy": {
+      "processed_fps_per_camera": 29.77423211724524,
+      "capture_missing_total": 1,
+      "scheduler_replaced_total": 9,
+      "model_batch_wall_ms": 21.432,
+      "model_batch_thread_cpu_ms": 7.732,
+      "prefetch_hits": 85,
+      "prefetch_wastes": 2,
+      "prefetch_hit_rate_percent": 97.70114942528735
+    },
+    "overload": {
+      "processed_fps_per_camera": 27.427620632324118,
+      "capture_missing_total": 43,
+      "scheduler_replaced_total": 102,
+      "model_batch_wall_ms": 21.885,
+      "model_batch_thread_cpu_ms": 10.501,
+      "prefetch_hits": 531,
+      "prefetch_wastes": 53,
+      "prefetch_hit_rate_percent": 90.92465753424658
+    },
+    "control_reference": {
+      "run": "jetson/benchmark/output/detector-prefetch-control-3b687388-20261014",
+      "busy_processed_fps_per_camera": 29.850370031043248,
+      "overload_processed_fps_per_camera": 25.890208031021185,
+      "overload_capture_missing_total": 92,
+      "overload_scheduler_replaced_total": 137,
+      "overload_model_batch_wall_ms": 32.68678909499358,
+      "recording_drops": 0
+    },
+    "interpretation": "The exact final refactored runtime repeats the material overload gain against the matched control: 25.89 -> 27.43 FPS/camera (+5.94%), while capture misses fall 92 -> 43 and scheduler replacements 137 -> 102. Busy remains effectively flat. Prefetch speculation is bounded to one forward and remains useful for 90.9% of overload launches. Recorder queue headroom is 1/8 with zero full events/drops. This verifies the post-refactor commit rather than relying only on its pre-refactor benchmark ancestor."
   }
 }

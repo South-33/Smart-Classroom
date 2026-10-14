@@ -131,10 +131,17 @@ consumer actually needs:
 The qualified outside path keeps camera-native ownership, derives the exact detector
 canvas from sparse source rows, meters exposure from exact sampled raw regions,
 reuses detector content for preview, and converts only accepted recognition/PAD
-rectangles. Full 1080p BGR is materialized only after a recording request. If Camera
-B cannot negotiate the qualified raw format, the opener falls back to the existing
-BGR capture path. Native YUYV is enabled only for the outside role at detector side
-640 with no configured flips.
+rectangles. Full 1080p BGR is materialized only after a recording request. Camera B
+keeps the same four-read raw-YUYV startup qualification budget, but may split it across
+at most two V4L2 opens (two probes each) with one bounded 50 ms reopen delay. This
+handles one transient wedged UVC stream instance without adding any per-frame work. If
+both qualified raw opens fail, the existing BGR capture path remains the faithful
+fallback. Reader status reports whether native YUYV was requested and actually active,
+and the device benchmark treats a requested-but-fallen-back path as incomplete instead
+of silently certifying the slower workload. In the full qualification run Camera B was
+raw YUYV in every measured phase with zero fallback samples and about 1.38-1.44 ms
+capture CPU per frame. Native YUYV is enabled only for the outside role at detector
+side 640 with no configured flips. See the [startup-reopen acceptance receipt](../../../jetson/receipts/camera-b-yuyv-startup-reopen-accepted-20261014.json).
 
 This is the retained endpoint for Camera B: one native source buffer with explicit
 derived views and no full-resolution BGR copy unless a real consumer needs it.
