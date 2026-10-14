@@ -49,8 +49,15 @@ def sparse_bright_luma(frame: np.ndarray) -> float:
     """Return noise-resistant sparse p95 luma on the 0..255 scale."""
 
     luma = _sparse_luma(frame).reshape(-1)
+    # Production 1920x1080 uint8 input yields a fixed 49x64 grid. Its linear
+    # p95 is always 25% of the way from order statistic 2978 to 2979. Partition
+    # the fresh luma array in place and avoid NumPy's generic percentile work.
+    # Every other geometry/dtype retains the established implementation.
+    if frame.dtype == np.uint8 and frame.shape[:2] == (1080, 1920):
+        luma.partition((2978, 2979))
+        lower = luma[2978]
+        return float(lower + (luma[2979] - lower) * 0.25)
     return float(np.percentile(luma, 95.0))
-
 
 def _sparse_luma(frame: np.ndarray) -> np.ndarray:
     """Return a bounded grid of noise-resistant luma samples.
@@ -69,21 +76,34 @@ def _sparse_luma(frame: np.ndarray) -> np.ndarray:
 
     step_y = max(1, height // 48)
     step_x = max(1, width // 64)
+    if frame.dtype == np.uint8 and (height, width) == (1080, 1920):
+        # Four uint8 samples sum to at most 1020, exactly representable in
+        # uint16 and float32. Accumulate once before the float conversion.
+        averaged = frame[
+            0 : height - 2 : step_y, 0 : width - 2 : step_x, :3
+        ].astype(np.uint16)
+        averaged += frame[0 : height - 2 : step_y, 2:width:step_x, :3]
+        averaged += frame[2:height:step_y, 0 : width - 2 : step_x, :3]
+        averaged += frame[2:height:step_y, 2:width:step_x, :3]
+        averaged = averaged.astype(np.float32)
+        averaged *= 0.25
+        return (
+            averaged[..., 0] * 0.114
+            + averaged[..., 1] * 0.587
+            + averaged[..., 2] * 0.299
+        )
+
     top_left = frame[0 : height - 2 : step_y, 0 : width - 2 : step_x, :3].astype(
-        np.float32,
-        copy=False,
+        np.float32, copy=False
     )
     top_right = frame[0 : height - 2 : step_y, 2:width:step_x, :3].astype(
-        np.float32,
-        copy=False,
+        np.float32, copy=False
     )
     bottom_left = frame[2:height:step_y, 0 : width - 2 : step_x, :3].astype(
-        np.float32,
-        copy=False,
+        np.float32, copy=False
     )
     bottom_right = frame[2:height:step_y, 2:width:step_x, :3].astype(
-        np.float32,
-        copy=False,
+        np.float32, copy=False
     )
     blue = (
         top_left[..., 0]
