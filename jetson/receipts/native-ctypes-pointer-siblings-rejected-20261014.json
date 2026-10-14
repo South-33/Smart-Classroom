@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Close stale raw-address ctypes.cast candidates in native YUYV and native pose geometry using the already-measured Jetson pointer-conversion cost from the equivalent TrackTrack binding experiment.",
+  "basis": {
+    "receipt": "native-tracktrack-ctypes-pointer-cast-rejected-20261014.json",
+    "jetson_saved_us_per_four_pointer_conversions": 2.15738093,
+    "reason_reusable": "All candidates replace ndarray.ctypes.data_as(pointer_type) with ctypes.cast(ndarray.ctypes.data, pointer_type) around synchronous native calls; the Python pointer-wrapper work is the same mechanism."
+  },
+  "native_yuyv": {
+    "pointer_conversions_per_detector_call": 2,
+    "qualified_call_rate_hz": 30,
+    "estimated_saved_us_per_call": 1.078690465,
+    "estimated_one_core_percent_saved": 0.003236071395,
+    "decision": "REJECT raw-address pointer change; retain data_as()."
+  },
+  "native_pose_geometry": {
+    "pointer_conversions_per_geometry_call": 9,
+    "generous_call_rate_hz": 60,
+    "estimated_saved_us_per_call": 4.8541070925,
+    "estimated_one_core_percent_saved": 0.029124642555,
+    "decision": "REJECT raw-address pointer change; retain data_as()."
+  },
+  "tradeoff": "Both candidates make ndarray lifetime ownership more implicit for well under 0.05% of one core even under generous call-rate assumptions. No model, pixel, cadence, or threshold changes are involved; the rejection is purely value/maintainability.",
+  "production_changed": false,
+  "decision": "REJECT both sibling raw-address ctypes microchanges. Do not spend device benchmark time on this optimization class again unless the binding architecture changes materially."
+}
