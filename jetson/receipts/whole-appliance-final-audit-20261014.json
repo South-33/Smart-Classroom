@@ -1,0 +1,104 @@
+{
+  "date": "2026-10-14",
+  "purpose": "Final whole-appliance verification after the reopened anomaly audit and Passage follow-up screens.",
+  "benchmark": {
+    "run": "jetson/benchmark/output/whole-appliance-final-audit-4798ab2-20261014",
+    "benchmarked_main": "4798ab2d94a7151f3cf0d3092ec245216c1b233a",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "provenance_combined_digest_sha256": "19a071ec3d4ae05ec49614b16afd8022ce10707c785b399673ccae815db96e1a",
+    "timing": {
+      "warmup_seconds": 20,
+      "phase_seconds": 30,
+      "phases": [
+        "quiet",
+        "normal",
+        "enrollment_only",
+        "enrollment",
+        "busy",
+        "overload",
+        "recovery"
+      ]
+    },
+    "workload_complete": true,
+    "coverage_complete": false,
+    "services_restored": true,
+    "capacity_note": "coverage_complete remains false because real capture misses and scheduler replacements are retained as visible overload outcomes; no loss is hidden.",
+    "enrollment": {
+      "requests_expected": 21,
+      "requests_completed": 21,
+      "images_expected": 176,
+      "images_completed": 176,
+      "timeouts": 0,
+      "interruptions": 0
+    },
+    "recording": {
+      "written_pairs": 1393,
+      "complete_sessions": 8,
+      "unsealed_sessions": 0,
+      "dropped_pairs": 0,
+      "queue_capacity": 8,
+      "queue_high_watermark": 1,
+      "queue_full_events": 0
+    },
+    "busy": {
+      "throughput_fps_per_camera": 29.439467161536186,
+      "recording_fps": 14.8,
+      "capture_missing": {
+        "A": 2,
+        "B": 4
+      },
+      "scheduler_replacements": {
+        "A": 9,
+        "B": 11
+      }
+    },
+    "overload": {
+      "throughput_fps_per_camera": 27.085795275485474,
+      "recording_fps": 14.9,
+      "capture_missing": {
+        "A": 18,
+        "B": 19
+      },
+      "scheduler_replacements": {
+        "A": 66,
+        "B": 65
+      }
+    }
+  },
+  "client_failure_audit": {
+    "measured_phase_failures": 0,
+    "outside_measured_phase_failures": 536,
+    "outside_breakdown": {
+      "preview": 486,
+      "status": 25,
+      "attendance": 25,
+      "URLError": 524,
+      "TimeoutError": 12
+    },
+    "phase_labels": {
+      "warmup": 536
+    },
+    "interpretation": "Benchmark client watcher threads begin before the remote benchmark service is ready. All observed client failures occurred during warmup/startup and none occurred inside scored phase windows."
+  },
+  "final_followups": {
+    "passage_loaded_profile": "Required Torch execution remains the largest active leaf; exact feature-packing specialization screened at only about 0.065 ms per 30-person camera and was rejected.",
+    "passage_history_list": "Rejected: motion stage saved about 0.055 ms/batch and whole-appliance overload throughput was slightly lower.",
+    "passage_cached_motion_logs": "Rejected: populated float32 feature bytes were exact, but matched overload throughput was about 0.28 FPS/camera lower and scheduler replacements increased.",
+    "passage_lifecycle_reparse": "Rejected: removing one duplicate parse has an optimistic upper bound of about 10.28 us per camera observation, about 0.062% of one core at 60 observations/s.",
+    "detector_pose_concurrency": "Rejected: exact isolated overlap saved about 0.29 ms but required a new 5.9 MB stable pose input plus additional CUDA lifetime/synchronization ownership."
+  },
+  "harness_improvements": {
+    "cuda_brief_commit": "b97bd1a2",
+    "warmup_client_failure_commit": "e88b5481",
+    "tests": "95 benchmark tests passed for the final reporting change; prior targeted trace suite also passed.",
+    "production_runtime_changed": false
+  },
+  "final_deployment": {
+    "commit": "e88b5481126bfd4a52d40f921ac83d99d364289f",
+    "origin_main_same_commit": true,
+    "alignment": "PASS 727/727 files",
+    "settled_health": "PASS: all five services active with zero restarts; TensorRT detector/pose/face; cameras A 30.0 FPS and B 30.5 FPS; recorder background 2 FPS.",
+    "known_environment_warning": "Camera A inside exposure remains low-light/degraded at the endpoint; warning is retained rather than hidden or threshold-loosened."
+  },
+  "conclusion": "No remaining evidence-backed whole-appliance optimization justifies additional production complexity under the current workload. Remaining overload losses are explicit capacity outcomes, not skipped work or reporting suppression."
+}
