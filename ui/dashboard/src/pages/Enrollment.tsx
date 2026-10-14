@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { sendControl } from "../api";
+import { apiGet, sendControl } from "../api";
 import { Switch } from "../components/Controls";
 import { number, record, text } from "../lib/data";
 import { IDENTITY_ROLES, identityRoleLabels, type IdentityRole } from "../lib/identityRoles";
-import type { SmartCampusStatus, UnknownRecord } from "../types";
+import { startSerialPoll } from "../lib/serialPoll";
+import type {
+  FaceGalleryEncounter,
+  FaceGalleryReviewPayload,
+  SmartCampusStatus,
+  UnknownRecord,
+} from "../types";
 
 interface IdentityRow {
   label: string;
@@ -33,7 +39,24 @@ function identitiesFrom(status: SmartCampusStatus | null): IdentityRow[] {
     .filter((item) => item.label);
 }
 
-export function EnrollmentPage({ status }: { status: SmartCampusStatus | null }) {
+function similarity(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(3) : "--";
+}
+
+export function EnrollmentPage({
+  status,
+  pageActive,
+  onOpenGalleryRecording,
+}: {
+  status: SmartCampusStatus | null;
+  pageActive: boolean;
+  onOpenGalleryRecording: (
+    encounterId: string,
+    startedAt: string | number,
+    sessionId: string,
+    atSeconds: number,
+  ) => void;
+}) {
   const serverRows = useMemo(() => identitiesFrom(status), [status]);
   const [rows, setRows] = useState<IdentityRow[]>(serverRows);
   const [selected, setSelected] = useState<string | null>(null);
@@ -43,6 +66,8 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
   const [recoveryId, setRecoveryId] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [galleryReview, setGalleryReview] = useState<FaceGalleryReviewPayload | null>(null);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
   const pendingIdentityState = useRef(new Map<string, boolean>());
   const pendingIdentityRoles = useRef(new Map<string, IdentityRole[]>());
 
@@ -68,6 +93,22 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
     setNameDraft(selected ?? "");
   }, [selected]);
 
+  useEffect(() => {
+    if (!pageActive) return;
+    const stop = startSerialPoll(async (isCurrent) => {
+      try {
+        const next = await apiGet<FaceGalleryReviewPayload>("/api/v1/face-gallery/review");
+        if (!isCurrent()) return;
+        setGalleryReview(next);
+        setGalleryError(null);
+      } catch (reason) {
+        if (!isCurrent()) return;
+        setGalleryError(reason instanceof Error ? reason.message : String(reason));
+      }
+    }, 8000);
+    return stop;
+  }, [pageActive]);
+
   const enrollment = record(status?.enrollment);
   const count = number(enrollment.identity_count, rows.length);
   const active = rows.filter((row) => row.enabled).length;
@@ -82,6 +123,19 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
     .filter((row) => row.label.toLowerCase().includes(search.toLowerCase()));
 
   const selectedRow = rows.find((row) => row.label === selected) ?? null;
+  const provisionalEncounters = Array.isArray(galleryReview?.encounters)
+    ? galleryReview.encounters.slice(0, 12)
+    : [];
+
+  function openEncounterFootage(encounter: FaceGalleryEncounter) {
+    const encounterId = text(encounter.encounter_id).trim();
+    const link = record(encounter.recording);
+    const sessionId = text(link.session).trim();
+    const startedAt = link.started_at;
+    const atSeconds = number(link.at_seconds, Number.NaN);
+    if (!encounterId || !sessionId || startedAt == null || !Number.isFinite(atSeconds)) return;
+    onOpenGalleryRecording(encounterId, startedAt as string | number, sessionId, atSeconds);
+  }
 
   async function toggleIdentity(label: string, enabled: boolean) {
     pendingIdentityState.current.set(label, enabled);
@@ -282,6 +336,58 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
           )}
         </main>
       </div>
+
+      <section className="provisional-review" aria-label="Provisional face review">
+        <header className="provisional-review-head">
+          <div>
+            <strong>Provisional review</strong>
+            <span>Native face evidence only. Nothing here changes enrollment automatically.</span>
+          </div>
+          <span className="provisional-review-mode">Review only</span>
+        </header>
+        {galleryError ? (
+          <div className="provisional-review-empty"><strong>Review feed unavailable</strong><span>{galleryError}</span></div>
+        ) : provisionalEncounters.length ? (
+          <div className="provisional-review-list">
+            {provisionalEncounters.map((encounter) => {
+              const encounterId = text(encounter.encounter_id).trim();
+              const link = record(encounter.recording);
+              const hasRecording = Boolean(text(link.session).trim()) && link.at_seconds != null && link.started_at != null;
+              const linkState = text(link.state).trim();
+              return (
+                <div className="provisional-review-row" key={encounterId}>
+                  <div className="provisional-review-copy">
+                    <strong>Encounter {encounterId || "unknown"}</strong>
+                    <span>
+                      {number(encounter.sample_count, 0)} retained / {number(encounter.anchor_count, 0)} anchors
+                      {" · "}worst sample consistency {similarity(encounter.minimum_sample_median_similarity)}
+                    </span>
+                  </div>
+                  <div className="provisional-review-actions">
+                    {linkState ? <span className={`provisional-evidence-badge ${linkState}`}>{linkState} footage</span> : null}
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={!hasRecording}
+                      onClick={() => openEncounterFootage(encounter)}
+                    >
+                      Open footage
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="provisional-review-empty">
+            <strong>No reviewable native encounters yet</strong>
+            <span>{galleryReview?.reason || "The shadow collector has not retained enough qualifying live face evidence yet."}</span>
+          </div>
+        )}
+        <footer className="provisional-review-note">
+          Cross-profile suggestions and automatic linking stay disabled until held-out native human-reviewed evidence earns a safe consistency floor.
+        </footer>
+      </section>
 
       <details className="advanced-section">
         <summary>Enrollment recovery</summary>

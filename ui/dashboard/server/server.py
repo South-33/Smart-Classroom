@@ -10,6 +10,7 @@ import logging
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import threading
 import time
@@ -40,6 +41,9 @@ from pipeline.production.control_ipc import send_control_request
 from pipeline.production.runtime_metrics import MetricSet, RollingRate
 from pipeline.production.recording.status import read_recorder_status
 from pipeline.production.recording.library import RecordingLibrary
+from pipeline.production.recognition.provisional_gallery import GalleryPolicy
+from pipeline.production.recognition.shadow_profiles import shadow_profile_report
+from pipeline.production.recognition.shadow_review import shadow_review_links
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
 from pipeline.production.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
@@ -60,6 +64,50 @@ LCD_FPS = 4.0
 LCD_MAX_WIDTH = 540
 LCD_JPEG_QUALITY = 75
 logger = logging.getLogger(__name__)
+DEFAULT_FACE_SHADOW_DB = Path("data/runtime/face_gallery_shadow.sqlite3")
+DEFAULT_FACE_REVIEW_DB = Path("data/runtime/provisional_face_reviews.sqlite3")
+
+
+def _review_store_status_readonly(path: Path) -> dict[str, Any] | None:
+    """Read aggregate durable-review state without creating or migrating it."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    database = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
+    try:
+        tables = {
+            str(row[0])
+            for row in database.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        if "saved_encounters" not in tables or "review_actions" not in tables:
+            raise ValueError("provisional review database does not match the expected schema")
+        saved = int(database.execute("SELECT COUNT(*) FROM saved_encounters").fetchone()[0])
+        actions = int(database.execute("SELECT COUNT(*) FROM review_actions").fetchone()[0])
+        deleted = (
+            int(database.execute("SELECT COUNT(*) FROM deleted_encounters").fetchone()[0])
+            if "deleted_encounters" in tables
+            else 0
+        )
+        backends = {
+            str(row[0]): int(row[1])
+            for row in database.execute(
+                "SELECT backend_id,COUNT(*) FROM saved_encounters "
+                "GROUP BY backend_id ORDER BY backend_id"
+            ).fetchall()
+        }
+        return {
+            "saved_encounters": saved,
+            "review_actions": actions,
+            "deleted_encounters": deleted,
+            "backend_counts": backends,
+            "database_bytes": path.stat().st_size,
+            "stores_face_pixels": False,
+            "stores_identity_names": False,
+        }
+    finally:
+        database.close()
 
 
 @dataclass(frozen=True, slots=True)
@@ -385,6 +433,9 @@ class RemoteServer:
         room_controller: Any = AUTO_ROOM_CONTROLLER,
         recordings_root: Path | None = None,
         dashboard_dir: Path | None = None,
+        production_config_path: Path | None = None,
+        face_shadow_db_path: Path | None = None,
+        face_review_db_path: Path | None = None,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -396,6 +447,15 @@ class RemoteServer:
             default_attendance_path() if attendance_path is None else Path(attendance_path)
         )
         self.dashboard_dir = Path(dashboard_dir or "ui/dashboard/dist")
+        self.production_config_path = Path(
+            production_config_path or PRODUCTION_CONFIG_PATH
+        ).expanduser().resolve()
+        self.face_shadow_db_path = Path(
+            face_shadow_db_path or DEFAULT_FACE_SHADOW_DB
+        ).expanduser().resolve()
+        self.face_review_db_path = Path(
+            face_review_db_path or DEFAULT_FACE_REVIEW_DB
+        ).expanduser().resolve()
         self.room_error = ""
         if room_controller is AUTO_ROOM_CONTROLLER:
             try:
@@ -462,6 +522,7 @@ class RemoteServer:
             Route("/api/v1/attendance/calendar", self._attendance_calendar, methods=["GET"]),
             Route("/api/v1/attendance", self._attendance, methods=["GET"]),
             Route("/api/v1/recordings", self._recordings, methods=["GET"]),
+            Route("/api/v1/face-gallery/review", self._face_gallery_review, methods=["GET"]),
             Route(
                 "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
                 self._recording_frame,
@@ -638,6 +699,101 @@ class RemoteServer:
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         return self._json(payload)
+
+    async def _face_gallery_review(self, request: Request) -> Response:
+        """Return pseudonymous, evidence-only provisional review metadata."""
+        if error := self._auth_error(request):
+            return error
+        try:
+            config = await run_in_threadpool(
+                load_production_config,
+                self.production_config_path,
+            )
+            policy = GalleryPolicy(
+                enrolled_hold_threshold=config.app.face.hold_threshold,
+                # Intentionally unset. Native held-out evidence has not earned
+                # a cross-profile consistency threshold yet, so suggestions
+                # remain disabled in the admin surface.
+                minimum_sample_median_similarity=None,
+                min_face_side_px=config.app.face.min_face_size,
+            )
+            report = await run_in_threadpool(
+                shadow_profile_report,
+                self.face_shadow_db_path,
+                policy=policy,
+            )
+            review_links = await run_in_threadpool(
+                shadow_review_links,
+                self.face_shadow_db_path,
+                self.recordings.root(),
+            )
+
+            links_by_encounter: dict[str, list[dict[str, Any]]] = {}
+            for item in review_links.get("items") or []:
+                if not isinstance(item, dict):
+                    continue
+                encounter_id = str(item.get("encounter_id") or "").strip()
+                recording = item.get("recording")
+                if not encounter_id or not isinstance(recording, dict):
+                    continue
+                links_by_encounter.setdefault(encounter_id, []).append(recording)
+
+            encounters = []
+            for raw in report.get("encounters") or []:
+                if not isinstance(raw, dict):
+                    continue
+                row = dict(raw)
+                links = links_by_encounter.get(str(row.get("encounter_id") or ""), [])
+                exact = [link for link in links if link.get("state") == "exact"]
+                near = [link for link in links if link.get("state") == "near"]
+                preferred = (exact or near or [None])[0]
+                if isinstance(preferred, dict):
+                    preferred = dict(preferred)
+                    session_id = str(preferred.get("session") or "").strip()
+                    manifest_path = self.recordings.root() / session_id / "manifest.json"
+                    if manifest_path.is_file():
+                        try:
+                            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                            preferred["started_at"] = manifest.get("started_at")
+                        except (OSError, json.JSONDecodeError, TypeError):
+                            preferred["started_at"] = None
+                row["recording"] = preferred
+                row["recording_exact_links"] = len(exact)
+                row["recording_near_links"] = len(near)
+                encounters.append(row)
+
+            review_store = None
+            if self.face_review_db_path.is_file():
+                review_store = await run_in_threadpool(
+                    _review_store_status_readonly,
+                    self.face_review_db_path,
+                )
+            return self._json({
+                "available": bool(report.get("diagnostics", {}).get("available")),
+                "mode": "review_only",
+                "automatic_linking": False,
+                "suggestions_enabled": False,
+                "reason": (
+                    "Cross-profile suggestions stay disabled until held-out native "
+                    "human-reviewed evidence earns an internal-consistency floor."
+                ),
+                "diagnostics": report.get("diagnostics") or {},
+                "encounters": encounters,
+                "suggestions": [],
+                "review_store": review_store,
+                "recording_link_summary": {
+                    "observations": review_links.get("observations", 0),
+                    "linked": review_links.get("linked", 0),
+                    "exact": review_links.get("exact", 0),
+                    "near": review_links.get("near", 0),
+                    "unlinked": review_links.get("unlinked", 0),
+                },
+                "privacy": (
+                    "No identity names, face pixels, or embedding vectors are returned."
+                ),
+            })
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            return self._json({"error": str(exc)}, status_code=422)
 
     async def _recording_frame(self, request: Request) -> Response:
         if error := self._auth_error(request):
@@ -978,6 +1134,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
+    parser.add_argument(
+        "--face-shadow-db",
+        type=Path,
+        default=DEFAULT_FACE_SHADOW_DB,
+    )
+    parser.add_argument(
+        "--face-review-db",
+        type=Path,
+        default=DEFAULT_FACE_REVIEW_DB,
+    )
     parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
     parser.add_argument(
         "--attendance-path",
@@ -1013,6 +1179,9 @@ def main() -> int:
         preview_fps=preview.fps,
         jpeg_quality=preview.jpeg_quality,
         token=args.token,
+        production_config_path=args.config.expanduser(),
+        face_shadow_db_path=args.face_shadow_db.expanduser(),
+        face_review_db_path=args.face_review_db.expanduser(),
         attendance_path=args.attendance_path.expanduser(),
         tuya_env_file=args.tuya_env_file.expanduser(),
         room_automation_path=args.room_automation_path.expanduser(),

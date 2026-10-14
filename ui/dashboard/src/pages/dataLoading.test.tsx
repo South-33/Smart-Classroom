@@ -2,10 +2,16 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("../api", () => ({ apiGet: vi.fn(), recordingFramePair: vi.fn(), setRecordingPassageIdentity: vi.fn() }));
+vi.mock("../api", () => ({
+  apiGet: vi.fn(),
+  recordingFramePair: vi.fn(),
+  sendControl: vi.fn(),
+  setRecordingPassageIdentity: vi.fn(),
+}));
 vi.mock("../components/CameraPreview", () => ({ CameraPreview: () => null }));
 import { apiGet, recordingFramePair } from "../api";
 import { AttendancePage } from "./Attendance";
+import { EnrollmentPage } from "./Enrollment";
 import { RecordingsPage } from "./Recordings";
 import { RoomPage } from "./Room";
 
@@ -174,4 +180,51 @@ it("does not poll room devices while their page is hidden", async () => {
   await act(async () => root.render(<RoomPage active={false} />));
   await act(async () => vi.advanceTimersByTimeAsync(30000));
   expect(apiGet).toHaveBeenCalledTimes(1);
+});
+
+it("opens provisional review evidence in Recordings at the exact retained source moment", async () => {
+  const open = vi.fn();
+  vi.mocked(apiGet).mockResolvedValue({
+    available: true,
+    mode: "review_only",
+    automatic_linking: false,
+    suggestions_enabled: false,
+    encounters: [{
+      encounter_id: "abc123def4567890",
+      sample_count: 3,
+      anchor_count: 3,
+      minimum_sample_median_similarity: 0.91,
+      recording: {
+        state: "exact",
+        session: "20261014_120000_gallery",
+        at_seconds: 1.5,
+        started_at: "2026-10-14T05:00:00.000+00:00",
+      },
+      recording_exact_links: 3,
+      recording_near_links: 0,
+    }],
+  });
+
+  await act(async () => root.render(
+    <EnrollmentPage
+      status={null}
+      pageActive
+      onOpenGalleryRecording={open}
+    />,
+  ));
+
+  expect(host.textContent).toContain("Provisional review");
+  expect(host.textContent).toContain("Encounter abc123def4567890");
+  expect(host.textContent).toContain("exact footage");
+  expect(host.textContent).toContain("Nothing here changes enrollment automatically");
+  const button = [...host.querySelectorAll<HTMLButtonElement>("button")]
+    .find((item) => item.textContent?.trim() === "Open footage");
+  expect(button?.disabled).toBe(false);
+  await act(async () => button?.click());
+  expect(open).toHaveBeenCalledWith(
+    "abc123def4567890",
+    "2026-10-14T05:00:00.000+00:00",
+    "20261014_120000_gallery",
+    1.5,
+  );
 });

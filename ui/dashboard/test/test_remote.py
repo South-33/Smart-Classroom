@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import http.client
 import json
+from pathlib import Path
 import socket
 import threading
 import time
@@ -12,6 +13,7 @@ import pytest
 
 from pipeline.production.control_ipc import ControlServer
 from pipeline.production.attendance.store import AttendanceStore
+from pipeline.production.recognition.shadow_gallery import ShadowFaceGalleryStore
 from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.server import RemoteServer
 from pipeline.production.preview.ipc import PreviewStreamWriter, write_status
@@ -421,6 +423,115 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
             assert decoded.shape == (48, 64, 3)
         finally:
             connection.close()
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_remote_bridge_exposes_read_only_face_gallery_review_links(tmp_path) -> None:
+    recordings = tmp_path / "recordings"
+    session = recordings / "20261014_120000_gallery"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(
+        json.dumps({
+            "session_id": session.name,
+            "state": "complete",
+            "started_at": "2026-10-14T05:00:00.000+00:00",
+            "duration_seconds": 4.0,
+            "target_fps": 2.0,
+            "samples_file": "samples.jsonl",
+        }),
+        encoding="utf-8",
+    )
+    (session / "samples.jsonl").write_text(
+        "\n".join(json.dumps({
+            "sample_index": index,
+            "A": {
+                "engine_run_id": "review-run",
+                "frame_index": 100 + index,
+            },
+            "B": {},
+        }) for index in range(3)) + "\n",
+        encoding="utf-8",
+    )
+
+    shadow_db = tmp_path / "face_gallery_shadow.sqlite3"
+    store = ShadowFaceGalleryStore(
+        shadow_db,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_observations=100,
+        require_live_pad=True,
+    )
+    for index, vector in enumerate((
+        [1.0, 0.0, 0.0],
+        [0.95, 0.31, 0.0],
+        [0.95, -0.31, 0.0],
+    )):
+        assert store.record(
+            run_id="review-run",
+            slot_id="A",
+            camera_role="inside",
+            track_id=7,
+            track_epoch_frame_index=100,
+            frame_index=100 + index,
+            timestamp_ms=1_000.0 + index * 500.0,
+            embedding=np.asarray(vector, dtype=np.float32),
+            embedding_norm=20.0,
+            pad_status="live",
+            pad_live_score=0.99,
+            pad_spoof_score=0.01,
+            decision_status="unknown",
+            decision_label=None,
+            best_label="Private Candidate",
+            best_score=0.20,
+            second_label="Other Private Candidate",
+            second_score=0.10,
+            margin=0.10,
+            face_bbox=(10, 20, 110, 140),
+            track_bbox=(0, 0, 140, 300),
+            pose_direction=("FRONT", "LEFT", "RIGHT")[index],
+            quality_metrics={"laplacian_var": 80.0 + index},
+            association_ambiguous=False,
+        )
+    store.flush()
+    store.close()
+
+    review_db = tmp_path / "provisional_face_reviews.sqlite3"
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        recordings_root=recordings,
+        production_config_path=Path("pipeline/production/config.json"),
+        face_shadow_db_path=shadow_db,
+        face_review_db_path=review_db,
+    )
+    server_thread = _server_thread(server)
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        payload = client.get_face_gallery_review()
+        encoded = json.dumps(payload)
+        assert payload["available"] is True
+        assert payload["mode"] == "review_only"
+        assert payload["automatic_linking"] is False
+        assert payload["suggestions_enabled"] is False
+        assert payload["suggestions"] == []
+        assert len(payload["encounters"]) == 1
+        encounter = payload["encounters"][0]
+        assert len(encounter["encounter_id"]) == 16
+        assert encounter["sample_count"] == 3
+        assert encounter["recording"]["state"] == "exact"
+        assert encounter["recording"]["session"] == session.name
+        assert encounter["recording_exact_links"] == 3
+        assert payload["recording_link_summary"]["exact"] == 3
+        assert payload["review_store"] is None
+        assert not review_db.exists()
+        assert "Private Candidate" not in encoded
+        assert "Other Private Candidate" not in encoded
+        assert '"embedding"' not in encoded.casefold()
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

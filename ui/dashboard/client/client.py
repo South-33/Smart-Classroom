@@ -88,6 +88,18 @@ class RemoteClient:
             raise RuntimeError(_error_message(payload, f"recordings failed ({status})"))
         return payload
 
+    def get_face_gallery_review(self) -> dict[str, Any]:
+        status, payload = self._json_request(
+            "GET",
+            "/api/v1/face-gallery/review",
+            timeout=8.0,
+        )
+        if status != 200:
+            raise RuntimeError(
+                _error_message(payload, f"face gallery review failed ({status})")
+            )
+        return payload
+
     def send_room_control(self, payload: dict[str, Any]) -> dict[str, Any]:
         status, response = self._json_request(
             "POST",
