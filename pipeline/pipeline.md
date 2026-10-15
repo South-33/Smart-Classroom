@@ -161,6 +161,8 @@ There is no age expiry during this pilot. The 1,500-capture cap still applies: r
 
 Use `python -m pipeline.production.recognition.pilot_gallery_eval candidates data/runtime/candidate_faces.sqlite3` for capture/quality coverage. Add `--labels <private.jsonl>` only for independent rows containing `encounter_id`, pseudonymous `person_id`, `visit_id` and `reviewed: true`. The report excludes same-visit pairs and never derives truth from recognizer output. Remaining acceptance is natural current-contract capture, independently reviewed returns and different people, an authorized naming action, then normal recognition on a later held-out visit. Loaded Jetson checks must preserve camera freshness, enrollment and recording; synthetic or replay evidence cannot establish live identity accuracy.
 
+The [October 15 pilot receipt](../jetson/receipts/face-profile-pilot-20261015.json) keeps the source-footprint reproduction, full loaded regression and native capture audit. On Jetson, a 1,500-capture/512-dimension synthetic grouping check took about 253 ms median on one BLAS thread; review caches this work off the inference path. No real cross-visit identity-accuracy claim is established.
+
 ## Enrollment
 
 - **Current:** guided enrollment prepares images and finishes crop geometry on its worker. The engine services its one pending GPU request between camera batches using resident pose and AdaFace models. Requests can finish across smaller calls. Identity templates save through the existing registry.

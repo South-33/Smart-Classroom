@@ -1,0 +1,446 @@
+{
+  "date": "2026-10-15",
+  "purpose": "Ship a bounded passive unnamed-face review pilot without allowing suggested identity chains to become enrollment authority.",
+  "reference_commit": "508d40e1",
+  "benchmark_candidate_commit": "7cf27099",
+  "final_runtime_commit": "3e210150",
+  "runtime_delta_after_benchmark": "Only explicit dashboard group correction, its client/API transaction and tests changed. Camera inference, alignment, capture selection and automatic suggestions are the measured candidate implementation.",
+  "alignment": {
+    "machine": "aarch64",
+    "opencv_version": "4.8.0",
+    "independent_checks_passed": 3,
+    "synthetic_nonblack_source_black_pixels": 0,
+    "legacy_source_box_only_black_pixels": 7845,
+    "reference_max_channel_difference": 0.0,
+    "reference_mean_channel_difference": 0.0
+  },
+  "profile_compute": {
+    "captures": 1500,
+    "embedding_dimension": 512,
+    "profiles": 500,
+    "trials": 5,
+    "wall_ms": [
+      366.8912849971093,
+      263.95222899736837,
+      252.24663302651607,
+      252.7664279914461,
+      252.78540400904603
+    ],
+    "median_wall_ms": 252.78540400904603,
+    "blas_threads": 1,
+    "scope": "isolated synthetic CPU grouping; no model inference or identity-accuracy evidence"
+  },
+  "native_evidence": {
+    "captures": 6,
+    "encounters": 4,
+    "profiles": 4,
+    "current_crop_encounters": 0,
+    "suggested_groups": 0,
+    "view_sets_filled": 0,
+    "capture_views": {
+      "unknown": 6
+    },
+    "quality_defects": {
+      "Low sharpness": 4,
+      "Low light": 3,
+      "Clipped lighting": 1
+    },
+    "selection_score": {
+      "n": 6,
+      "min": 0.3885,
+      "median": 0.6944,
+      "max": 0.7678
+    },
+    "native_face_side_px": {
+      "n": 6,
+      "min": 105.0,
+      "median": 131.0,
+      "max": 149.0
+    },
+    "labelled_encounters": 0,
+    "labelled_visits": 0,
+    "independent_cross_visit_pairs": {},
+    "identity_accuracy_established": false,
+    "caution": "Selection scores and view coverage are capture diagnostics. Suggested groups require operator confirmation. Pair counts describe only the independently labelled sample; repeated pairs are correlated and do not establish a population error rate."
+  },
+  "benchmarks": [
+    {
+      "run": "jetson/benchmark/output/face-profile-reference-20261015",
+      "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+      "timing": "20 s warmup + seven 30 s standard phases",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "services_restored": true,
+      "recording_written_pairs": 1389,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0,
+      "loaded_30fps_met": false,
+      "enrollment": {
+        "requested_images": 176,
+        "completed_images": 176
+      },
+      "face_work": {
+        "pad_items": 3510,
+        "face_id_items": 1362
+      },
+      "phases": {
+        "normal": {
+          "processed_fps": {
+            "A": 29.875007161969535,
+            "B": 29.875007161969535
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 0,
+            "B": 1
+          },
+          "scheduler_replacements": {
+            "A": 1,
+            "B": 1
+          },
+          "frame_age_p95_ms": {
+            "A": 29.865,
+            "B": 30.568
+          },
+          "recognition_progress": {
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 27,
+            "native_yuyv_active_samples": 27,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 29.528427342931337,
+            "B": 29.528427342931337
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 2,
+            "B": 4
+          },
+          "scheduler_replacements": {
+            "A": 9,
+            "B": 11
+          },
+          "frame_age_p95_ms": {
+            "A": 30.383,
+            "B": 25.938
+          },
+          "recognition_progress": {
+            "eligible_tracks": 52,
+            "admitted_tracks": 52,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 44,
+            "identity_completed_tracks": 40,
+            "confirmed_tracks": 1,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 27,
+            "native_yuyv_active_samples": 27,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 26.899661016817518,
+            "B": 26.899661016817518
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 16,
+            "B": 19
+          },
+          "scheduler_replacements": {
+            "A": 71,
+            "B": 69
+          },
+          "frame_age_p95_ms": {
+            "A": 25.999,
+            "B": 25.226
+          },
+          "recognition_progress": {
+            "eligible_tracks": 120,
+            "admitted_tracks": 100,
+            "eligible_without_admission": 20,
+            "pad_completed_tracks": 84,
+            "identity_completed_tracks": 48,
+            "confirmed_tracks": 0,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 26,
+            "native_yuyv_active_samples": 26,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 29.76699292703467,
+            "B": 29.76699292703467
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 3,
+            "B": 3
+          },
+          "scheduler_replacements": {
+            "A": 7,
+            "B": 8
+          },
+          "frame_age_p95_ms": {
+            "A": 29.016,
+            "B": 30.129
+          },
+          "recognition_progress": {
+            "eligible_tracks": 40,
+            "admitted_tracks": 24,
+            "eligible_without_admission": 16,
+            "pad_completed_tracks": 24,
+            "identity_completed_tracks": 22,
+            "confirmed_tracks": 2,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 28,
+            "native_yuyv_active_samples": 28,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        }
+      }
+    },
+    {
+      "run": "jetson/benchmark/output/face-profile-candidate-20261015",
+      "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+      "timing": "20 s warmup + seven 30 s standard phases",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "services_restored": true,
+      "recording_written_pairs": 1388,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0,
+      "loaded_30fps_met": false,
+      "enrollment": {
+        "requested_images": 176,
+        "completed_images": 176
+      },
+      "face_work": {
+        "pad_items": 2393,
+        "face_id_items": 1110
+      },
+      "phases": {
+        "normal": {
+          "processed_fps": {
+            "A": 29.882750906304807,
+            "B": 29.882750906304807
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replacements": {
+            "A": 0,
+            "B": 2
+          },
+          "frame_age_p95_ms": {
+            "A": 28.524,
+            "B": 27.322
+          },
+          "recognition_progress": {
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 27,
+            "native_yuyv_active_samples": 27,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        },
+        "busy": {
+          "processed_fps": {
+            "A": 29.490127183391788,
+            "B": 29.490127183391788
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 1,
+            "B": 6
+          },
+          "scheduler_replacements": {
+            "A": 12,
+            "B": 10
+          },
+          "frame_age_p95_ms": {
+            "A": 20.136,
+            "B": 27.728
+          },
+          "recognition_progress": {
+            "eligible_tracks": 50,
+            "admitted_tracks": 50,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 45,
+            "identity_completed_tracks": 40,
+            "confirmed_tracks": 1,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 27,
+            "native_yuyv_active_samples": 27,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        },
+        "overload": {
+          "processed_fps": {
+            "A": 26.753501529635304,
+            "B": 26.753501529635304
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 15,
+            "B": 16
+          },
+          "scheduler_replacements": {
+            "A": 75,
+            "B": 75
+          },
+          "frame_age_p95_ms": {
+            "A": 22.156,
+            "B": 26.745
+          },
+          "recognition_progress": {
+            "eligible_tracks": 120,
+            "admitted_tracks": 98,
+            "eligible_without_admission": 22,
+            "pad_completed_tracks": 82,
+            "identity_completed_tracks": 51,
+            "confirmed_tracks": 0,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 26,
+            "native_yuyv_active_samples": 26,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        },
+        "recovery": {
+          "processed_fps": {
+            "A": 29.835152550107956,
+            "B": 29.835152550107956
+          },
+          "fps_basis": {
+            "A": "completed_counter_delta",
+            "B": "completed_counter_delta"
+          },
+          "capture_misses": {
+            "A": 5,
+            "B": 2
+          },
+          "scheduler_replacements": {
+            "A": 8,
+            "B": 11
+          },
+          "frame_age_p95_ms": {
+            "A": 34.932,
+            "B": 30.218
+          },
+          "recognition_progress": {
+            "eligible_tracks": 40,
+            "admitted_tracks": 24,
+            "eligible_without_admission": 16,
+            "pad_completed_tracks": 24,
+            "identity_completed_tracks": 21,
+            "confirmed_tracks": 2,
+            "retirements_with_pending_work": 0
+          },
+          "camera_b_native_yuyv": {
+            "known": true,
+            "native_yuyv_requested_samples": 28,
+            "native_yuyv_active_samples": 28,
+            "native_yuyv_fallback_samples": 0,
+            "native_yuyv_unknown_samples": 0
+          }
+        }
+      }
+    }
+  ],
+  "interpretation": [
+    "The independent source-footprint check reproduced thousands of artificial black pixels on the old method. The new path retains the full alignment footprint, including rotated/clipped boundaries and native YUYV equivalence.",
+    "Both complete requested synthetic workloads and all 176 enrollment images finished with eight sealed sessions and no recording drops. Loaded 30 FPS and lossless capture remain unmet.",
+    "Dense acquisition is also capacity-limited: overload had 120 eligible tracks and 98 admitted tracks in the candidate, versus 120/100 in the reference. Model activity and completed enrollment do not prove that every visible face obtained an embedding.",
+    "Corrected source pixels change PAD and recognition decisions; actual face-model item counts differ. This pair is deployment/regression evidence, not an equal-model-call optimization or an identity-accuracy comparison.",
+    "The 1500-capture grouping check is a single-thread synthetic CPU operation, cached off the inference path. It establishes neither real identity separation nor whole-device capacity.",
+    "Existing six morning native crops across four encounters predate the corrected contract. They remain preserved and inspectable but cannot seed current suggestions or be promoted.",
+    "No independent current-contract cross-visit labels or authorized real naming acceptance were available. Recognition accuracy remains unmeasured."
+  ],
+  "verification": {
+    "full_dev_verify": "PASS before final explicit-correction change: Python suites, backend typecheck, both web builds/tests and desktop Rust check",
+    "latest_changed_domains": {
+      "recognition_tests": 173,
+      "dashboard_http_bridge_tests": 14,
+      "dashboard_web_tests": 73,
+      "dashboard_typecheck_and_build": "PASS"
+    },
+    "backend_deployment": "Matching source-session completion and metadata schema/functions deployed successfully before the worker",
+    "device_deployment": "Full source payload verified against 3e210150; 737/737 synced files matched",
+    "live_browser": "Unnamed profiles renders exact saved images and quality; pre-correction sources show Needs new capture and cannot enroll",
+    "housekeeping": "Nine temporary inspection copies removed on laptop and Jetson; original candidate SQLite and recordings preserved"
+  },
+  "remaining_acceptance": [
+    "Observe fresh natural current-contract face captures and useful views across ordinary visits.",
+    "Obtain independently reviewed pseudonymous encounter/person/visit labels; measure both wrong-person joins and missed returns on held-out visits.",
+    "An authorized administrator confirms the exact included faces and supplies a real name; verify canonical publication, local convergence and recognition on a later independent visit.",
+    "Set any stronger automatic completion or indefinite-retention policy only after real separation and capture-usefulness evidence supports it."
+  ]
+}

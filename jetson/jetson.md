@@ -14,6 +14,8 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
 Candidate naming uses the Convex source-session completion and sample-metadata contract. Deploy its matching backend schema/functions before a worker that sends those fields; the Jetson deploy command updates device services, not Convex. Candidate capture/quality audits belong to `pipeline.production.recognition.pilot_gallery_eval candidates`; native current-contract evidence and independent visit labels remain necessary for identity claims.
+
+The [October 15 unnamed-profile pilot check](receipts/face-profile-pilot-20261015.json) verifies the corrected full-source face alignment and the dashboard review flow. The standard loaded run completed all 176 enrollment images, sealed eight recording sessions and dropped no recording pairs; busy/overload reached 29.49/26.75 FPS per camera. Capture losses and dense recognition admission limits remain visible. The retained morning crops predate the correction, so natural current-contract captures, independent return-visit labels and authorized naming acceptance remain open.
 `sync <file> ...` and `plan <file> ...` include explicitly selected work files,
 including owner experiments. Normal full sync still excludes experiments and
 generated output. Keep a trial in its owner; remove it after the decision.
