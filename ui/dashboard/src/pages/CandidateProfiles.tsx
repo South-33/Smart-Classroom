@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, getFaceGalleryCaptureImage, sendControl, setFaceGalleryReviewAction } from "../api";
 import { number, record, text } from "../lib/data";
-import { startSerialPoll } from "../lib/serialPoll";
+import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type { FaceGalleryCapture, FaceGalleryReviewPayload, SmartCampusStatus } from "../types";
+
+async function fetchProfiles() {
+  const report = await apiGet<FaceGalleryReviewPayload>("/api/v1/face-gallery/review");
+  if (report.error) throw new Error(report.error);
+  return report;
+}
 
 function FaceImage({ capture }: { capture: FaceGalleryCapture }) {
   const [source, setSource] = useState("");
@@ -26,8 +32,9 @@ function seenAt(value: number | undefined): string {
 }
 
 export function CandidateProfilesPage({ active, status }: { active: boolean; status?: SmartCampusStatus | null }) {
-  const [report, setReport] = useState<FaceGalleryReviewPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: report, error, retry: refresh } = useRemoteQuery("profiles", fetchProfiles, {
+    active, intervalMs: 10000, cacheSize: 1,
+  });
   const [message, setMessage] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<FaceGalleryReviewPayload | null>(null);
@@ -37,27 +44,6 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const [name, setName] = useState("");
   const [working, setWorking] = useState(false);
   const [page, setPage] = useState(0);
-
-  async function refresh() {
-    const next = await apiGet<FaceGalleryReviewPayload>("/api/v1/face-gallery/review");
-    if (next.error) throw new Error(next.error);
-    setReport(next);
-    setError(null);
-  }
-  useEffect(() => {
-    if (!active) return;
-    return startSerialPoll(async (isCurrent) => {
-      try {
-        const next = await apiGet<FaceGalleryReviewPayload>("/api/v1/face-gallery/review");
-        if (!isCurrent()) return;
-        if (next.error) throw new Error(next.error);
-        setReport(next);
-        setError(null);
-      } catch (reason) {
-        if (isCurrent()) setError(reason instanceof Error ? reason.message : String(reason));
-      }
-    }, 10000);
-  }, [active]);
 
   const profiles = report?.profiles ?? [];
   const encounters = report?.encounters ?? [];
@@ -103,7 +89,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       setSelectedId(null);
       setSnapshot(null);
       setName("");
-      await refresh();
+      refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -120,7 +106,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       setSelectedId(null);
       setSnapshot(null);
       setExcluded([]);
-      await refresh();
+      refresh();
       setMessage("Kept these encounters separate.");
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -136,7 +122,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       await setFaceGalleryReviewAction("delete", encounterId);
       setSelectedId(null);
       setSnapshot(null);
-      await refresh();
+      refresh();
       setMessage("Encounter evidence deleted.");
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -159,7 +145,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       setSelectedId(null);
       setSnapshot(null);
       setLastSeparation(null);
-      await refresh();
+      refresh();
       setMessage(action === "link" ? "Confirmed these profiles belong to the same person." : "Cleared the different-person constraint.");
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));

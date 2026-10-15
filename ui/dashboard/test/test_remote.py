@@ -486,7 +486,7 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         assert payload["available"] is True
         assert payload["mode"] == "capture_review"
         assert payload["automatic_linking"] is False
-        assert payload["similarity_role"] == "retrieval_only"
+        assert payload["grouping_role"] == "suggestion_only"
         assert len(payload["encounters"]) == 1
         encounter = payload["encounters"][0]
         assert len(encounter["encounter_id"]) == 16

@@ -80,7 +80,7 @@ def capture_view(landmarks: np.ndarray | None) -> str:
     return "left" if offset < -0.15 else "right" if offset > 0.15 else "center"
 
 
-def _quality(row: Mapping[str, Any]) -> dict[str, Any]:
+def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
     metrics = json.loads(str(row["quality_json"] or "{}"))
     bbox = json.loads(str(row["face_bbox_json"] or "null"))
     return sample_quality(metrics, bbox, float(metrics.get("face_confidence", 1.0)))
@@ -88,10 +88,11 @@ def _quality(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def select_capture_ids(rows: Sequence[Mapping[str, Any]], maximum: int = 5) -> list[str]:
     """Choose useful observed views, then the best distinct remaining pixels."""
-    ranked = sorted(rows, key=lambda row: _quality(row)["selection_score"], reverse=True)
+    qualities = {str(row["capture_id"]): capture_quality(row) for row in rows}
+    ranked = sorted(rows, key=lambda row: qualities[str(row["capture_id"])]["selection_score"], reverse=True)
     selected: list[Mapping[str, Any]] = []
     for view, _label in VIEWS:
-        best = next((row for row in ranked if _quality(row)["view"] == view), None)
+        best = next((row for row in ranked if qualities[str(row["capture_id"])]["view"] == view), None)
         if best is not None:
             selected.append(best)
     used_ids = {str(row["capture_id"]) for row in selected}
@@ -157,7 +158,7 @@ def build_candidate_profiles(
     sequence = []
     for position, row in enumerate(rows):
         by_encounter.setdefault(str(row["encounter_id"]), []).append(position)
-        quality = _quality(row)
+        quality = capture_quality(row)
         qualities.append(quality)
         sequence.append(float(row["capture_sequence"]) if "capture_sequence" in row.keys() else float(row["created_at"]))
         contract = str(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") or "")

@@ -99,4 +99,19 @@ describe("remote page data", () => {
     await act(async () => root.render(<Page key="new-device" date="Wednesday" />));
     expect(result.data).toBeUndefined();
   });
+  it("refreshes after a mutation without reusing or publishing an earlier poll", async () => {
+    const earlier = deferred<string>();
+    const fresh = deferred<string>();
+    fetcher.mockReturnValueOnce(earlier.promise).mockReturnValueOnce(fresh.promise);
+    await render("Monday");
+    await act(async () => result.retry());
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => earlier.resolve("Before correction"));
+    expect(result.data).toBeUndefined();
+    await render("Monday", false);
+    await render("Monday");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => fresh.resolve("After correction"));
+    expect(result.data).toBe("After correction");
+  });
 });

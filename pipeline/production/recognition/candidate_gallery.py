@@ -2,8 +2,8 @@
 
 The live engine already owns face alignment and AdaFace inference.  This store
 keeps only a few exact aligned face images with the embeddings produced from
-those same pixels.  Embedding similarity is used for retrieval only; review
-actions are the sole authority for same/different candidate identity state.
+those same pixels. Similarity suggests provisional groups. Explicit review
+actions are the sole authority for confirmed same/different candidate state.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from pipeline.production.recognition.candidate_profiles import (
     CAPTURE_CONTRACT,
     SAMPLE_IMPROVEMENT,
     build_candidate_profiles,
+    capture_quality,
     sample_quality,
     select_capture_ids,
 )
@@ -421,23 +422,20 @@ class CandidateFaceStore:
             before = signature
             with _connect(self.path) as database:
                 database.execute("BEGIN")
-                rows = database.execute(
-                    "SELECT encounter_id,COUNT(*) AS capture_count,"
-                    "MAX(timestamp_ms) AS last_timestamp "
-                    "FROM captures GROUP BY encounter_id"
-                ).fetchall()
+                rows = _capture_rows(database)
                 saved_samples: dict[str, list[dict[str, Any]]] = {}
-                for row in _capture_rows(database):
+                last_by_encounter: dict[str, float] = {}
+                for row in rows:
                     vector = np.frombuffer(row["embedding"], dtype="<f4").copy()
-                    metrics = json.loads(str(row["quality_json"] or "{}"))
-                    saved_samples.setdefault(str(row["encounter_id"]), []).append({
+                    encounter_id = str(row["encounter_id"])
+                    last_by_encounter[encounter_id] = max(
+                        last_by_encounter.get(encounter_id, float("-inf")),
+                        float(row["timestamp_ms"]),
+                    )
+                    saved_samples.setdefault(encounter_id, []).append({
                         "capture_id": str(row["capture_id"]),
                         "embedding": _unit(vector),
-                        "quality": sample_quality(
-                            metrics,
-                            json.loads(str(row["face_bbox_json"] or "null")),
-                            float(metrics.get("face_confidence", 1.0)),
-                        ),
+                        "quality": capture_quality(row),
                     })
                 deleted = {
                     str(row[0])
@@ -447,7 +445,7 @@ class CandidateFaceStore:
                 }
                 actions = _read_actions(database)
                 topology = replay_review_topology(
-                    (str(row["encounter_id"]) for row in rows),
+                    saved_samples,
                     actions,
                 )
                 protected = {
@@ -465,9 +463,7 @@ class CandidateFaceStore:
                     )
                     if encounter_id is not None
                 )
-                persisted = int(
-                    database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]
-                )
+                persisted = len(rows)
             signature = self._database_signature()
             if before == signature or attempt == 1:
                 break
@@ -483,33 +479,16 @@ class CandidateFaceStore:
                     "embedding": _unit(np.frombuffer(item.embedding, dtype="<f4")),
                     "quality": sample_quality(metrics, json.loads(item.face_bbox_json), float(metrics.get("face_confidence", 1.0))),
                 })
-            self._samples_by_encounter = saved_samples
-            pending_counts: dict[str, int] = {}
-            pending_last: dict[str, float] = {}
-            for item in self._pending:
-                pending_counts[item.encounter_id] = (
-                    pending_counts.get(item.encounter_id, 0) + 1
-                )
-                pending_last[item.encounter_id] = max(
-                    pending_last.get(item.encounter_id, float("-inf")),
+                last_by_encounter[item.encounter_id] = max(
+                    last_by_encounter.get(item.encounter_id, float("-inf")),
                     item.timestamp_ms,
                 )
+            self._samples_by_encounter = saved_samples
             self._encounter_counts = {
                 encounter_id: len(samples)
                 for encounter_id, samples in saved_samples.items()
             }
-            self._last_by_encounter = {
-                str(row["encounter_id"]): max(
-                    float(row["last_timestamp"]),
-                    pending_last.get(
-                        str(row["encounter_id"]),
-                        float("-inf"),
-                    ),
-                )
-                for row in rows
-            }
-            for encounter_id, timestamp in pending_last.items():
-                self._last_by_encounter.setdefault(encounter_id, timestamp)
+            self._last_by_encounter = last_by_encounter
             self._deleted_encounters = deleted
             self._protected_encounters = protected
             self._persisted = persisted
@@ -911,7 +890,7 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
 
 @lru_cache(maxsize=2)
 def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[str, Any]:
-    """Return review metadata and retrieval ranking, never vectors or pixels."""
+    """Return source metadata and provisional profiles, never vectors or pixels."""
     source = Path(path)
     if not source.is_file():
         return {
@@ -945,94 +924,6 @@ def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[st
     for row in rows:
         by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
     topology = replay_review_topology(by_encounter, actions)
-    centroids: dict[str, tuple[str, np.ndarray]] = {}
-    for encounter_id, captures in by_encounter.items():
-        vectors: list[np.ndarray] = []
-        backends = {str(row["backend_id"]) for row in captures}
-        if len(backends) != 1:
-            continue
-        for row in captures:
-            dimension = int(row["embedding_dim"])
-            vector = np.frombuffer(row["embedding"], dtype="<f4")
-            if vector.size != dimension:
-                continue
-            vectors.append(_unit(vector))
-        if vectors:
-            dimensions = {int(vector.size) for vector in vectors}
-            if len(dimensions) != 1:
-                continue
-            centroids[encounter_id] = (
-                next(iter(backends)),
-                _unit(np.mean(np.stack(vectors), axis=0)),
-            )
-
-    profile_by_encounter = {
-        encounter_id: str(
-            topology["encounter_graph"].get(encounter_id, {}).get("profile_id")
-            or _profile_id((encounter_id,))
-        )
-        for encounter_id in by_encounter
-    }
-    conflicting_profiles = {
-        frozenset(
-            (
-                profile_by_encounter[first],
-                profile_by_encounter[second],
-            )
-        )
-        for first, second in topology["cannot_link_pairs"]
-        if first in profile_by_encounter
-        and second in profile_by_encounter
-        and profile_by_encounter[first] != profile_by_encounter[second]
-    }
-
-    ranked_candidates: dict[str, list[str]] = {
-        encounter_id: [] for encounter_id in by_encounter
-    }
-    compatible_groups: dict[tuple[str, int], list[str]] = {}
-    for encounter_id, (backend_id, centroid) in centroids.items():
-        compatible_groups.setdefault(
-            (backend_id, int(centroid.size)),
-            [],
-        ).append(encounter_id)
-    for group_ids in compatible_groups.values():
-        if len(group_ids) < 2:
-            continue
-        group_ids.sort()
-        matrix = np.stack([centroids[encounter_id][1] for encounter_id in group_ids])
-        similarities = matrix @ matrix.T
-        profile_positions: dict[str, list[int]] = {}
-        for index, encounter_id in enumerate(group_ids):
-            profile_positions.setdefault(
-                profile_by_encounter[encounter_id],
-                [],
-            ).append(index)
-        for positions in profile_positions.values():
-            similarities[np.ix_(positions, positions)] = -np.inf
-        for conflict in conflicting_profiles:
-            first_profile, second_profile = tuple(conflict)
-            first_positions = profile_positions.get(first_profile)
-            second_positions = profile_positions.get(second_profile)
-            if first_positions and second_positions:
-                similarities[np.ix_(first_positions, second_positions)] = -np.inf
-                similarities[np.ix_(second_positions, first_positions)] = -np.inf
-
-        # The store is capped at 1,500 captures. Sorting each row in NumPy keeps
-        # the bounded all-to-all retrieval work in native code instead of a
-        # Python loop over every encounter pair. Stable sorting preserves the
-        # prior deterministic encounter-id tie order.
-        ranked_columns = np.argsort(
-            -similarities,
-            axis=1,
-            kind="stable",
-        )[:, :5]
-        for row_index, encounter_id in enumerate(group_ids):
-            ranked_candidates[encounter_id] = [
-                group_ids[int(column_index)]
-                for column_index in ranked_columns[row_index]
-                if np.isfinite(similarities[row_index, int(column_index)])
-            ]
-
     encounter_rows: list[dict[str, Any]] = []
     for encounter_id, captures in by_encounter.items():
         graph = topology["encounter_graph"].get(
@@ -1056,7 +947,6 @@ def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[st
             "backend_id": str(first["backend_id"]),
             "capture_count": len(captures),
             **graph,
-            "candidate_encounter_ids": ranked_candidates[encounter_id],
             "captures": [
                 {
                     "capture_id": str(row["capture_id"]),
@@ -1067,11 +957,7 @@ def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[st
                     "face_width": int(row["face_width"]),
                     "face_height": int(row["face_height"]),
                     "pad_live_score": row["pad_live_score"],
-                    **sample_quality(
-                        json.loads(str(row["quality_json"] or "{}")),
-                        json.loads(str(row["face_bbox_json"] or "null")),
-                        float(json.loads(str(row["quality_json"] or "{}")).get("face_confidence", 1.0)),
-                    ),
+                    **capture_quality(row),
                 }
                 for row in captures
             ],
@@ -1084,10 +970,10 @@ def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[st
         "available": bool(encounter_rows),
         "mode": "capture_review",
         "automatic_linking": False,
-        "similarity_role": "retrieval_only",
+        "grouping_role": "suggestion_only",
         "reason": (
-            "Similarity only ranks previous encounters to inspect. "
-            "Same/different decisions come from the exact saved face images."
+            "Profile groups are suggestions. Confirm the exact saved faces "
+            "before naming or combining people."
         ),
         "encounters": encounter_rows,
         "profiles": build_candidate_profiles(rows, topology),

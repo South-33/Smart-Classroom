@@ -215,7 +215,7 @@ def test_failed_png_encode_keeps_pending_capture_for_retry(tmp_path, monkeypatch
     assert candidate_review_payload(path)["review_store"]["captures"] == 1
 
 
-def test_retrieval_ranks_candidates_but_never_links_automatically(tmp_path) -> None:
+def test_single_capture_encounters_remain_unconfirmed(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)
     assert _record(
@@ -245,10 +245,11 @@ def test_retrieval_ranks_candidates_but_never_links_automatically(tmp_path) -> N
     store.flush()
     payload = candidate_review_payload(path)
     by_track = {row["track_id"]: row for row in payload["encounters"]}
-    assert by_track[1]["candidate_encounter_ids"][0] == by_track[2]["encounter_id"]
+    assert len(payload["profiles"]) == 3
+    assert all(not profile["suggested_group"] for profile in payload["profiles"])
     assert by_track[1]["profile_size"] == 1
     assert payload["automatic_linking"] is False
-    assert payload["similarity_role"] == "retrieval_only"
+    assert payload["grouping_role"] == "suggestion_only"
 
 
 def test_review_actions_are_explicit_reversible_and_delete_pixels(tmp_path) -> None:
@@ -284,7 +285,10 @@ def test_review_actions_are_explicit_reversible_and_delete_pixels(tmp_path) -> N
     separated = candidate_review_payload(path)
     separated_by_id = {row["encounter_id"]: row for row in separated["encounters"]}
     assert separated_by_id[first]["cannot_link_count"] == 1
-    assert different not in separated_by_id[first]["candidate_encounter_ids"]
+    assert all(
+        not {first, different}.issubset(profile["encounter_ids"])
+        for profile in separated["profiles"]
+    )
 
     with pytest.raises(ValueError, match="different-person"):
         apply_candidate_review_action(path, "link", repeat, different)
@@ -413,10 +417,8 @@ def test_review_ranking_ignores_incompatible_embedding_backend(tmp_path) -> None
 
     payload = candidate_review_payload(path)
     assert len(payload["encounters"]) == 2
-    assert all(
-        encounter["candidate_encounter_ids"] == []
-        for encounter in payload["encounters"]
-    )
+    assert len(payload["profiles"]) == 2
+    assert all(len(profile["encounter_ids"]) == 1 for profile in payload["profiles"])
 
 
 def test_reviewed_evidence_is_protected_when_retention_is_full(tmp_path) -> None:

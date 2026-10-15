@@ -12,7 +12,11 @@ export function useRemoteQuery<T>(
   const pending = useRef(new Map<string, Promise<T>>());
   const [snapshot, setSnapshot] = useState<{ key: string; data?: T; error?: string; refreshing: boolean }>({ key, refreshing: false });
   const [revision, setRevision] = useState(0);
-  const retry = useCallback(() => setRevision((value) => value + 1), []);
+  const retry = useCallback(() => {
+    // A mutation needs a new read even if an earlier poll is still in flight.
+    pending.current.delete(key);
+    setRevision((value) => value + 1);
+  }, [key]);
 
   useEffect(() => {
     if (!active) return;
@@ -25,7 +29,10 @@ export function useRemoteQuery<T>(
         if (!request) {
           request = fetcher(key);
           pending.current.set(key, request);
-          void request.finally(() => pending.current.delete(key)).catch(() => undefined);
+          const currentRequest = request;
+          void request.finally(() => {
+            if (pending.current.get(key) === currentRequest) pending.current.delete(key);
+          }).catch(() => undefined);
         }
         const next = await request;
         if (!isCurrent()) return;

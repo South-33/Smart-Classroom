@@ -66,7 +66,6 @@ interface FaceGalleryEncounter extends UnknownRecord {
   profile_id?: string;
   profile_size?: number;
   cannot_link_count?: number;
-  candidate_encounter_ids?: string[];
   captures?: FaceGalleryCapture[];
 }
 
@@ -74,7 +73,7 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
   available?: boolean;
   mode?: string;
   automatic_linking?: boolean;
-  similarity_role?: string;
+  grouping_role?: string;
   reason?: string;
   encounters?: FaceGalleryEncounter[];
   profiles?: Array<{
