@@ -130,6 +130,8 @@ class RemoteClient:
         action: str,
         encounter_id: str,
         other_encounter_id: str | None = None,
+        *,
+        confirmed_encounter_ids: list[str] | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "action": str(action).strip(),
@@ -137,6 +139,8 @@ class RemoteClient:
         }
         if other_encounter_id is not None:
             payload["other_encounter_id"] = str(other_encounter_id).strip()
+        if confirmed_encounter_ids is not None:
+            payload["confirmed_encounter_ids"] = confirmed_encounter_ids
         status, response = self._json_request(
             "POST",
             "/api/v1/face-gallery/review/action",

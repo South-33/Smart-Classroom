@@ -252,6 +252,29 @@ it("separates a suggested encounter through one explicit correction", async () =
   expect(setFaceGalleryReviewAction).toHaveBeenCalledWith("separate", "encounter-a", "encounter-b");
 });
 
+it("combines every confirmed member and shows the other profile's sources", async () => {
+  const report = candidateReport();
+  const first = report.profiles![0]!;
+  report.profiles!.push({ ...first, profile_id: "other-profile", encounter_id: "encounter-c",
+    display_name: "Unnamed other", encounter_ids: ["encounter-c", "encounter-d"], selected_capture_ids: ["capture-c"] });
+  report.encounters!.push(
+    { encounter_id: "encounter-c", captures: [{ capture_id: "capture-c", selection_score: 0.8, native_face_side_px: 112 }] },
+    { encounter_id: "encounter-d", captures: [{ capture_id: "capture-d", selection_score: 0.8, native_face_side_px: 112 }] },
+  );
+  vi.mocked(apiGet).mockResolvedValue(report);
+  vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")?.click());
+  const other = host.querySelector<HTMLSelectElement>(".candidate-profile-correction select")!;
+  await act(async () => { other.value = "other-profile"; other.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(host.textContent).toContain("Check every face in both profiles");
+  expect(getFaceGalleryCaptureImage).toHaveBeenCalledWith("capture-d");
+  const combine = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Same person");
+  await act(async () => combine?.click());
+  expect(setFaceGalleryReviewAction).toHaveBeenCalledWith("link", "encounter-a", "encounter-c",
+    ["encounter-a", "encounter-b", "encounter-c", "encounter-d"]);
+});
+
 it("does not poll profiles while the page is hidden", async () => {
   await act(async () => root.render(<CandidateProfilesPage active={false} />));
   await act(async () => vi.advanceTimersByTimeAsync(30000));

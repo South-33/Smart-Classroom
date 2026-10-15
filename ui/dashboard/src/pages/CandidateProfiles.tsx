@@ -151,7 +151,11 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
     if (!pair) return;
     setWorking(true);
     try {
-      await setFaceGalleryReviewAction(action, pair[0], pair[1]);
+      if (action === "link" && selected && other) {
+        await setFaceGalleryReviewAction(action, pair[0], pair[1], [...selected.encounter_ids, ...other.encounter_ids]);
+      } else {
+        await setFaceGalleryReviewAction(action, pair[0], pair[1]);
+      }
       setSelectedId(null);
       setSnapshot(null);
       setLastSeparation(null);
@@ -242,8 +246,11 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
             </select></label>
             {combineId && (() => {
               const other = profiles.find((profile) => profile.profile_id === combineId);
-              const cover = other ? captures.get(other.selected_capture_ids[0]) : null;
-              return <div>{cover && <FaceImage capture={cover} />}<button disabled={working || !selected.current_crop_contract} onClick={() => void correctGroup("link")}>Same person</button></div>;
+              const sources = encounters.filter((encounter) => other?.encounter_ids.includes(text(encounter.encounter_id)))
+                .flatMap((encounter) => encounter.captures ?? []);
+              return <div><p>Check every face in both profiles before combining.</p>
+                <div className="candidate-source-faces">{sources.map((capture) => <FaceImage key={capture.capture_id} capture={capture} />)}</div>
+                <button disabled={working || !selected.current_crop_contract} onClick={() => void correctGroup("link")}>Same person</button></div>;
             })()}
           </details>
         </> : <div className="empty-detail"><h2>Select a profile</h2><p>Inspect its saved face images and capture quality before adding a name.</p></div>}

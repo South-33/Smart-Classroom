@@ -716,6 +716,7 @@ class RemoteServer:
                     action,
                     first,
                     second,
+                    confirmed_encounter_ids=payload.get("confirmed_encounter_ids"),
                 )
             return self._json(result)
         except (KeyError, OSError, StopIteration, ValueError, sqlite3.Error) as exc:

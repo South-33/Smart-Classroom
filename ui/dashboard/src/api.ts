@@ -419,8 +419,10 @@ export const setFaceGalleryReviewAction = (
   action: FaceGalleryReviewAction,
   encounterId: string,
   otherEncounterId?: string,
+  confirmedEncounterIds?: string[],
 ) => apiPost<JsonObject>("/api/v1/face-gallery/review/action", {
   action,
   encounter_id: encounterId,
   ...(otherEncounterId ? { other_encounter_id: otherEncounterId } : {}),
+  ...(confirmedEncounterIds ? { confirmed_encounter_ids: confirmedEncounterIds } : {}),
 });

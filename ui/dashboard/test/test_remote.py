@@ -579,8 +579,9 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
         assert len(ids) == 2
         first, second = ids
 
-        linked = client.set_face_gallery_review_action("link", first, second)
+        linked = client.set_face_gallery_review_action("link", first, second, confirmed_encounter_ids=ids)
         assert linked["action"] == "link"
+        assert linked["confirmed_encounter_ids"] == ids
         after_link = client.get_face_gallery_review()
         assert len({item["profile_id"] for item in after_link["encounters"]}) == 1
         assert {item["profile_size"] for item in after_link["encounters"]} == {2}

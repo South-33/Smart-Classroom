@@ -598,3 +598,38 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     assert audit["independent_cross_visit_pairs"] == {"correct_return_pairs": 1, "correct_separations": 2}
     assert "private-person" not in str(audit)
     assert audit["identity_accuracy_established"] is False
+
+
+def test_same_person_review_combines_every_confirmed_profile_member_atomically(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track in range(1, 5):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0] if track <= 2 else [0, 1], face_value=track * 30 + index)
+    store.flush()
+    report = candidate_review_payload(path)
+    assert len(report["profiles"]) == 2
+    identifiers = [row["encounter_id"] for row in report["encounters"]]
+    apply_candidate_review_action(path, "link", *identifiers[:2], confirmed_encounter_ids=identifiers)
+    report = candidate_review_payload(path)
+    assert len(report["profiles"]) == 1
+    assert set(report["profiles"][0]["encounter_ids"]) == set(identifiers)
+    assert report["review_store"]["linked_profiles"] == 1
+
+
+def test_same_person_review_rejects_a_conflicting_member_without_partial_links(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track in range(1, 5):
+        assert _record(store, track_id=track, frame_index=track, timestamp_ms=track * 10000,
+                       vector=[1, 0], face_value=track * 30)
+    store.flush()
+    identifiers = [row["encounter_id"] for row in candidate_review_payload(path)["encounters"]]
+    apply_candidate_review_action(path, "cannot_link", *identifiers[-2:])
+    with pytest.raises(ValueError, match="different-person"):
+        apply_candidate_review_action(path, "link", *identifiers[:2], confirmed_encounter_ids=identifiers)
+    report = candidate_review_payload(path)
+    assert report["review_store"]["review_actions"] == 1
+    assert report["review_store"]["linked_profiles"] == 0

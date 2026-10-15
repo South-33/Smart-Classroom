@@ -1196,6 +1196,8 @@ def apply_candidate_review_action(
     action: str,
     encounter_id: str,
     other_encounter_id: str | None = None,
+    *,
+    confirmed_encounter_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Persist one explicit review decision in the candidate database."""
     source = Path(path)
@@ -1214,12 +1216,37 @@ def apply_candidate_review_action(
         raise ValueError("candidate face database does not exist")
 
     with _connect(source) as database:
+        database.execute("BEGIN IMMEDIATE")
         _require_candidate_schema(database)
         encounter_ids = _existing_encounter_ids(database)
+        actions = _read_actions(database)
         topology = replay_review_topology(
             encounter_ids,
-            _read_actions(database),
+            actions,
         )
+        if confirmed_encounter_ids is not None:
+            if (
+                normalized != "link"
+                or not isinstance(confirmed_encounter_ids, list)
+                or any(not isinstance(value, str) or not value.strip() for value in confirmed_encounter_ids)
+            ):
+                raise ValueError("confirmed encounters require a same-person review")
+            members = set(confirmed_encounter_ids)
+            if first == second or first not in members or second not in members or not members.issubset(encounter_ids):
+                raise ValueError("confirmed profile encounters are no longer available")
+            additions = []
+            sequence = max((item.sequence for item in actions), default=0)
+            for member in sorted(members - {first}):
+                _validate_review_action(topology, "link", first, member)
+                sequence += 1
+                decision = ReviewAction(sequence, time.time(), "link", first, member)
+                additions.append(decision)
+                topology = replay_review_topology(encounter_ids, [*actions, *additions])
+            database.executemany(
+                "INSERT INTO review_actions (created_at,action,encounter_id,other_encounter_id) VALUES (?,?,?,?)",
+                [(item.created_at, item.action, item.encounter_id, item.other_encounter_id) for item in additions],
+            )
+            return {"ok": True, "action": normalized, "confirmed_encounter_ids": sorted(members)}
         if normalized == "separate":
             if second is None or first == second or not {first, second}.issubset(encounter_ids):
                 raise ValueError("separation requires two available distinct encounters")
