@@ -11,9 +11,9 @@ from urllib.parse import quote, urlsplit
 import cv2
 import numpy as np
 
-from pipeline.production.ipc_contracts import ControlRequest, ControlResponse
+from pipeline.runtime.ipc_contracts import ControlRequest, ControlResponse
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION, read_exact
-from pipeline.production.preview.ipc import PreviewFrame
+from pipeline.preview.ipc import PreviewFrame
 
 
 DEFAULT_REMOTE_PORT = 8765

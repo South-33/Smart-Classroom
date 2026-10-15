@@ -26,9 +26,9 @@ from jetson.benchmark.report import (
     resource_rows,
     summarize,
 )
-from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
-from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
-from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
+from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, load_production_config
+from pipeline.pose.yolo_pose_frame import decode_end2end_pose_rows
+from pipeline.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
 
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
@@ -182,9 +182,9 @@ def test_enrollment_request_schedule_is_fixed_and_short_runs_keep_nominal_cadenc
 
 
 def test_recorder_io_probe_times_pipe_writes_and_fsync_and_restores(monkeypatch, tmp_path):
-    from pipeline.production.recording import ipc as recording_ipc
-    from pipeline.production.recording import recorder as recording_recorder
-    from pipeline.production.recording import writer as recording_writer
+    from pipeline.recording import ipc as recording_ipc
+    from pipeline.recording import recorder as recording_recorder
+    from pipeline.recording import writer as recording_writer
 
     calls = []
 
@@ -731,7 +731,7 @@ def test_synthetic_enrollment_reaches_real_crop(tmp_path):
 
 @pytest.mark.parametrize("people,faces", [(30, 3), (30, 30), (0, 0)])
 def test_controlled_people_and_faces_pass_production_decoding(tmp_path, monkeypatch, people, faces):
-    from pipeline.production.tracking.tracker import split_prepared_end2end_rows
+    from pipeline.tracking.tracker import split_prepared_end2end_rows
 
     trace = benchmark.Trace(tmp_path)
     try:
@@ -777,7 +777,7 @@ def test_controlled_people_and_faces_pass_production_decoding(tmp_path, monkeypa
 
 
 def test_moving_scene_preserves_source_and_prepared_pixels():
-    from pipeline.production.detection.prepare import prepare_detector_frame
+    from pipeline.detection.prepare import prepare_detector_frame
 
     definition = json.loads(SCENARIO.read_text())
     scene = benchmark.Scene(definition, SimpleNamespace(put=lambda _event: None))
@@ -2197,7 +2197,7 @@ def test_oc3_monitor_fails_closed_before_workload(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from jetson.benchmark import run as benchmark
     from jetson.deploy import soak
-    from pipeline.production import system_resources
+    from pipeline.runtime import system_resources
 
     monkeypatch.setattr(soak, "_process_cpu_snapshot", lambda: {})
     monkeypatch.setattr(system_resources, "jetson_thermal_snapshot", lambda: {"oc3_count": None})
@@ -2216,8 +2216,8 @@ def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
     from types import SimpleNamespace
 
     from jetson.benchmark.run import Scene
-    from pipeline.production.engine import _update_bottom_contact
-    from pipeline.production.tracking.tracker import (
+    from pipeline.runtime.engine import _update_bottom_contact
+    from pipeline.tracking.tracker import (
         BatchedTrackResult,
         split_prepared_end2end_rows,
     )

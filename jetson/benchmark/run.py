@@ -28,9 +28,9 @@ from urllib.request import urlopen
 
 import numpy as np
 
-from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, load_production_config
-from pipeline.production.preview.ipc import default_ipc_dir, read_status
-from pipeline.production.timing_trace import stage_marker
+from pipeline.runtime.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, load_production_config
+from pipeline.preview.ipc import default_ipc_dir, read_status
+from pipeline.runtime.timing_trace import stage_marker
 
 
 UNITS = [f"smartcampus-{name}.service" for name in ("engine", "recorder", "remote", "terminal", "telemetry")]
@@ -934,9 +934,9 @@ def wrap(
 
 
 def install_scene(engine, scene: Scene, trace: Trace) -> None:
-    from pipeline.production import engine as engine_module
-    from pipeline.production import tensorrt_graph
-    from pipeline.production.recognition.anti_spoof import AntiSpoofResult
+    from pipeline.runtime import engine as engine_module
+    from pipeline.runtime import tensorrt_graph
+    from pipeline.recognition.anti_spoof import AntiSpoofResult
     from .job_trace import install_enrollment_jobs, install_face_jobs
     job_trace_enabled = os.environ.get("SMARTCAMPUS_BENCHMARK_JOB_TRACE") == "1"
     if job_trace_enabled:
@@ -1079,7 +1079,7 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
             exposure=stream.exposure,
             **_kwargs,
         ):
-            from pipeline.production.cameras.adaptive_exposure import (
+            from pipeline.cameras.adaptive_exposure import (
                 _inside_metering_regions,
             )
 
@@ -1137,8 +1137,8 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
              context=model_job_context("pad") if job_trace_enabled else None)
     if engine.passage_worker is not None:
         wrap(trace, scene, engine.passage_worker, "submit", "passage_submit")
-    from pipeline.production.preview import publish as preview
-    from pipeline.production.recording import publish as recording
+    from pipeline.preview import publish as preview
+    from pipeline.recording import publish as recording
     wrap(trace, scene, preview, "annotate_preview", "preview_overlay")
     wrap(trace, scene, preview, "resize_preview", "preview_resize")
     wrap(trace, scene, recording, "resize_preview", "recording_resize")
@@ -1158,9 +1158,9 @@ def install_scene(engine, scene: Scene, trace: Trace) -> None:
 @contextmanager
 def recorder_io_probe(root: Path):
     """Attribute recorder Python work without changing production ownership."""
-    from pipeline.production.recording import ipc as recording_ipc
-    from pipeline.production.recording import recorder as recording_recorder
-    from pipeline.production.recording import writer as recording_writer
+    from pipeline.recording import ipc as recording_ipc
+    from pipeline.recording import recorder as recording_recorder
+    from pipeline.recording import writer as recording_writer
 
     io_samples: list[dict[str, Any]] = []
     original_write = recording_writer.FragmentedVideoWriter.write
@@ -1325,8 +1325,8 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     os.nice(settings["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
     selected = load_production_config(config)
     if kind == "recorder":
-        from pipeline.production.recording.policy import AutomaticRecordingPolicy
-        from pipeline.production.recording.recorder import AutomaticRecorder
+        from pipeline.recording.policy import AutomaticRecordingPolicy
+        from pipeline.recording.recorder import AutomaticRecorder
 
         policy = replace(AutomaticRecordingPolicy.from_config(config), root=root/"recordings")
         recorder = AutomaticRecorder(policy=policy, ipc_dir=ipc, status_path=root/"recorder.json")
@@ -1409,8 +1409,8 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
     Remote download/claim/watch costs are deliberately outside this local benchmark.
     One bounded request runs at a time, as in the selected enrollment policy.
     """
-    from pipeline.production.gpu_queue import EnrollmentEmbedderProxy
-    from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector
+    from pipeline.runtime.gpu_queue import EnrollmentEmbedderProxy
+    from pipeline.recognition.pose_face_crop import PoseEnrollmentDetector
     try:
         while scene.started is None and not stop.wait(.1):
             pass
@@ -1602,8 +1602,8 @@ def benchmark_process_roles(engine: Any) -> dict[int, str]:
 def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: threading.Event,
             children: list, errors: list[str], allow_oc3_fallback: bool = False,
             client_units: list[str] | None = None) -> None:
-    from pipeline.production.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
-    from pipeline.production.recording.status import read_recorder_status
+    from pipeline.runtime.system_resources import system_memory_snapshot, jetson_clock_snapshot, jetson_thermal_snapshot, jetson_power_snapshot
+    from pipeline.recording.status import read_recorder_status
     from jetson.deploy.soak import _process_cpu_snapshot, _process_cpu_delta
     from jetson.benchmark.process_cpu_probe import cgroup_sample, unit_control_group
     viewers: list[tuple[threading.Event, threading.Thread]] = []
@@ -1822,9 +1822,9 @@ def run(
     allow_oc3_fallback: bool = False,
     recorder_io_timing: bool = False,
 ) -> dict:
-    from pipeline.production.runtime_provenance import build_runtime_provenance, ArtifactSpec
-    from pipeline.production.recording.status import read_recorder_status
-    from pipeline.production.recording.policy import AutomaticRecordingPolicy
+    from pipeline.runtime.runtime_provenance import build_runtime_provenance, ArtifactSpec
+    from pipeline.recording.status import read_recorder_status
+    from pipeline.recording.policy import AutomaticRecordingPolicy
     if not Path("/etc/nv_tegra_release").is_file():
         raise RuntimeError("Run appliance measurements on the Jetson. Report and compare work on the laptop.")
     selected = load_production_config(config)
@@ -1871,15 +1871,15 @@ def run(
         raise RuntimeError("The saved workload needs more recording space above the cleanup trigger. Collect disposable benchmark runs or let normal archive maintenance refill working room; keep real evidence.")
     os.environ.update(settings["engine"]["environment"])
     os.nice(settings["engine"]["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
-    from pipeline.production.engine import ProductionEngine, CaptureWorker
+    from pipeline.runtime.engine import ProductionEngine, CaptureWorker
     (root/"scenario.json").write_text(json.dumps(definition,indent=2))
     trace = Trace(root)
     scene = Scene(definition,trace)
     # Capture imports its preparation callable when the thread starts.
     # Wrap the owner before initialization, rather than an engine alias.
-    from pipeline.production.detection import prepare
+    from pipeline.detection import prepare
     wrap(trace,scene,prepare,"prepare_detector_frame","input_prepare")
-    from pipeline.production.cameras import yuyv
+    from pipeline.cameras import yuyv
     wrap(
         trace,
         scene,

@@ -85,7 +85,7 @@ echo '=== current IPC/status ==='
 if [ -x .venv/bin/python ]; then
   .venv/bin/python - <<'PY' || true
 import json
-from pipeline.production.preview.ipc import default_ipc_dir
+from pipeline.preview.ipc import default_ipc_dir
 
 path = default_ipc_dir() / "status.json"
 if not path.exists():

@@ -9,12 +9,12 @@ from typing import Any, Mapping, Sequence
 
 import cv2
 
-from pipeline.production.config import load_production_config
-from pipeline.production.detection.prepare import prepare_detector_frame_for_shape
-from pipeline.production.config import DEFAULT_TOPDOWN_POSE_INPUT
-from pipeline.production.backends import create_person_tracker
-from pipeline.production.types import PersonTrack
-from pipeline.production.recording.publish import tracker_lifecycle_snapshot
+from pipeline.runtime.config import load_production_config
+from pipeline.detection.prepare import prepare_detector_frame_for_shape
+from pipeline.runtime.config import DEFAULT_TOPDOWN_POSE_INPUT
+from pipeline.runtime.backends import create_person_tracker
+from pipeline.runtime.types import PersonTrack
+from pipeline.recording.publish import tracker_lifecycle_snapshot
 from pipeline.passage.training.runtime_tape import (
     LifecycleWindow,
     lifecycle_windows,
@@ -636,7 +636,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "and preserve anonymous TrackTrack lifecycle evidence."
         ),
     )
-    parser.add_argument("--config", type=Path, default=Path("pipeline/production/config.json"))
+    parser.add_argument("--config", type=Path, default=Path("pipeline/runtime/config.json"))
     parser.add_argument(
         "--session",
         type=Path,

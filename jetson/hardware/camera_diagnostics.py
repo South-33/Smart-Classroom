@@ -16,9 +16,9 @@ SRC = ROOT / "."
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from pipeline.production.cameras.camera_reader_process import CameraReaderProcess  # noqa: E402
-from pipeline.production.config import load_config, load_production_config  # noqa: E402
-from pipeline.production.cameras.devices import discover_linux_cameras  # noqa: E402
+from pipeline.cameras.camera_reader_process import CameraReaderProcess  # noqa: E402
+from pipeline.runtime.config import load_config, load_production_config  # noqa: E402
+from pipeline.cameras.devices import discover_linux_cameras  # noqa: E402
 
 
 def _summary(values: list[float]) -> dict[str, float | None]:
@@ -47,7 +47,7 @@ def main() -> int:
     parser.add_argument(
         "--config",
         type=Path,
-        default=ROOT / "pipeline/production/config.json",
+        default=ROOT / "pipeline/runtime/config.json",
     )
     parser.add_argument("--camera", type=int, nargs="*")
     parser.add_argument("--preview-frames", type=int, default=120)

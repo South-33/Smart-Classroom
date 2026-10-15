@@ -5,7 +5,7 @@ from typing import Sequence
 
 import numpy as np
 
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 
 PERSON_DIM = 68
 _FEATURE_LOW = np.asarray((-.25, -.25, 0, 0, 0, 0, 0, *(-1, -1, 0) * 17,

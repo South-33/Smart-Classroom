@@ -1,0 +1,244 @@
+"""Offline gallery evidence checks; no runtime models, cameras or identity writes."""
+
+from __future__ import annotations
+
+import json
+import gzip
+from pathlib import Path
+
+from pipeline.recognition.pilot_gallery_eval import (
+    review_candidates,
+    reviewed_identity_candidates,
+    known_visit_candidates,
+    runtime_risk_diagnostics,
+)
+
+
+def test_review_candidates_selects_only_one_moment_per_camera_track(tmp_path: Path) -> None:
+    recording = tmp_path / "20261014_test"
+    recording.mkdir()
+    sidecar = recording / "samples.jsonl.gz"
+    with gzip.open(sidecar, "wt", encoding="utf-8") as stream:
+        for index, quality in enumerate((0.4, 0.8, 0.6)):
+            track = {
+                "track_id": 7, "face_bbox": [0, 0, 110, 110],
+                "face_quality_score": quality, "pad_status": "live",
+                "decision_status": "unknown",
+            }
+            stream.write(json.dumps({"sample_index": index, "tracks": {
+                "A": {"tracks": [track]}, "B": {"tracks": []},
+            }}) + "\n")
+    report = review_candidates(tmp_path)
+    assert len(report["candidate_moments"]) == 1
+    assert report["candidate_moments"][0]["sample_index"] == 1
+    assert report["candidate_moments"][0]["track_id"] == 7
+    assert "identity_label" not in json.dumps(report)
+
+
+def test_reviewed_identity_candidates_requires_event_specific_track_evidence(tmp_path: Path) -> None:
+    recordings = tmp_path / "recordings"
+    reviews = tmp_path / "reviews"
+
+    def write_session(session_id: str, track_id: int, label: str, *, second_label: str | None = None) -> None:
+        session = recordings / session_id
+        session.mkdir(parents=True)
+        rows = []
+        for sample_index in range(2):
+            tracks = [{
+                "track_id": track_id,
+                "decision_status": "accepted",
+                "decision_label": label,
+                "decision_score": 0.64,
+            }]
+            if second_label is not None:
+                tracks.append({
+                    "track_id": track_id + 1,
+                    "decision_status": "accepted",
+                    "decision_label": second_label,
+                    "decision_score": 0.55,
+                })
+            rows.append({"sample_index": sample_index, "tracks": {"A": {"tracks": tracks}, "B": {"tracks": []}}})
+        # A tracker-ID reuse/identity change inside the track fragment but
+        # outside the agent-reviewed source window must not contaminate the
+        # event candidate.
+        rows.append({"sample_index": 2, "tracks": {"A": {"tracks": [{
+            "track_id": track_id,
+            "decision_status": "accepted",
+            "decision_label": "outside-reviewed-window",
+        }]}, "B": {"tracks": []}}})
+        (session / "samples.jsonl").write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+        )
+
+        truth_dir = reviews / session_id
+        truth_dir.mkdir(parents=True)
+        fragments = [{
+            "camera": "inside", "track_id": track_id,
+            "start_frame": 0, "end_frame": 10,
+        }]
+        if second_label is not None:
+            fragments.append({
+                "camera": "inside", "track_id": track_id + 1,
+                "start_frame": 0, "end_frame": 10,
+            })
+        (truth_dir / "frozen_truth.json").write_text(json.dumps({
+            "events": [{
+                "event_id": f"event-{session_id}",
+                "direction": "entry",
+                "start_seconds": 1.0,
+                "end_seconds": 2.0,
+                "details": {
+                    "review_timing": {"source_start_frame": 0, "source_end_frame": 1},
+                    "track_fragments": fragments,
+                },
+            }]
+        }), encoding="utf-8")
+
+    write_session("20261001_a", 10, "private-person")
+    write_session("20261002_b", 20, "private-person")
+    write_session("20261003_c", 30, "wrong-a", second_label="wrong-b")
+
+    report = reviewed_identity_candidates(recordings, reviews)
+    encoded = json.dumps(report)
+    assert "private-person" not in encoded
+    assert "wrong-a" not in encoded
+    assert "wrong-b" not in encoded
+    assert "outside-reviewed-window" not in encoded
+    assert report["reviewed_events_with_recording_sidecars"] == 3
+    assert report["events_with_one_event_specific_accepted_identity"] == 2
+    assert report["events_with_conflicting_accepted_identities"] == 1
+    assert report["cross_day_candidate_count"] == 1
+    candidate = report["cross_day_candidates"][0]
+    assert candidate["days"] == ["20261001", "20261002"]
+    assert candidate["events"][0]["accepted_live_score"]["median"] == 0.64
+    assert [event["track_refs"] for event in candidate["events"]] == [
+        [{
+            "camera": "A", "track_id": 10, "start_frame": 0, "end_frame": 1,
+            "track_start_frame": 0, "track_end_frame": 10,
+        }],
+        [{
+            "camera": "A", "track_id": 20, "start_frame": 0, "end_frame": 1,
+            "track_start_frame": 0, "track_end_frame": 10,
+        }],
+    ]
+
+
+def test_known_visit_candidates_collapses_cached_rows_and_hides_labels(tmp_path: Path) -> None:
+    def write_session(session_id: str, label: str, *, pad_status: str = "live") -> None:
+        session = tmp_path / session_id
+        session.mkdir()
+        (session / "manifest.json").write_text(json.dumps({
+            "review_summary": {"known_count": 1, "known_labels": [label]},
+        }), encoding="utf-8")
+        rows = []
+        for sample_index in range(4):
+            rows.append({
+                "sample_index": sample_index,
+                "tracks": {
+                    "A": {"tracks": [{
+                        "track_id": 7,
+                        "decision_status": "accepted",
+                        "decision_label": label,
+                        "decision_score": 0.61 + sample_index * 0.01,
+                        "pad_status": pad_status,
+                        "match_frame_index": 100,
+                        "pose_direction": "FRONT",
+                        "face_bbox": [10, 20, 90, 120],
+                    }]},
+                    "B": {"tracks": []},
+                },
+            })
+        (session / "samples.jsonl").write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n",
+            encoding="utf-8",
+        )
+
+    write_session("20261005_first", "private-person")
+    write_session("20261006_second", "private-person")
+    write_session("20261007_ambiguous", "other-private", pad_status="ambiguous")
+    skipped = tmp_path / "20261008_unknown_only"
+    skipped.mkdir()
+    (skipped / "manifest.json").write_text(json.dumps({
+        "review_summary": {"known_count": 0, "known_labels": []},
+    }), encoding="utf-8")
+    (skipped / "samples.jsonl").write_text("", encoding="utf-8")
+
+    report = known_visit_candidates(tmp_path)
+    encoded = json.dumps(report)
+    assert "private-person" not in encoded
+    assert "other-private" not in encoded
+    assert report["sessions_seen"] == 4
+    assert report["sessions_scanned_for_known_evidence"] == 3
+    assert report["multi_day_candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["days"] == ["20261005", "20261006"]
+    assert candidate["camera_track_encounters"] == 2
+    assert len(candidate["visits"]) == 2
+    assert candidate["visits"][0]["unique_match_frames"] == 1
+    assert candidate["visits"][0]["accepted_live_score"]["n"] == 4
+    assert candidate["visits"][0]["face_side_px"]["median"] == 80.0
+
+
+def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Path) -> None:
+    session = tmp_path / "20261014_case"
+    session.mkdir()
+    rows = []
+
+    def track(track_id: int, label: str, score: float, match_frame: int, *,
+              status: str = "unknown", bbox: list[int] | None = None,
+              face_age: int = 1) -> dict:
+        return {
+            "track_id": track_id,
+            "bbox": bbox or [0, 0, 100, 200],
+            "candidate_label": label,
+            "candidate_score": score,
+            "candidate_margin": 0.08,
+            "match_frame_index": match_frame,
+            "decision_status": status,
+            "pad_status": "live",
+            "pad_live_score": 0.9,
+            "pad_spoof_score": 0.1,
+            "face_bbox": [10, 20, 50, 80],
+            "face_age_frames": face_age,
+            "face_blur_score": 12.0,
+            "face_brightness_score": 100.0,
+            "pose_direction": "FRONT",
+        }
+
+    # The same completed match is repeated across recorder rows; it counts once.
+    rows.append({"sample_index": 0, "tracks": {"A": {"tracks": [
+        track(1, "private-a", 0.35, 10),
+        track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200]),
+    ]}, "B": {"tracks": []}}})
+    rows.append({"sample_index": 1, "tracks": {"A": {"tracks": [
+        track(1, "private-a", 0.35, 10, face_age=9),
+        track(2, "private-a", 0.36, 11, bbox=[300, 0, 400, 200], face_age=9),
+    ]}, "B": {"tracks": []}}})
+    # A later face result on track 1 changes the nearest candidate.
+    rows.append({"sample_index": 2, "tracks": {"A": {"tracks": [
+        track(1, "private-b", 0.55, 12, status="accepted"),
+        track(3, "private-b", 0.54, 13, status="accepted", bbox=[500, 0, 600, 200]),
+    ]}, "B": {"tracks": []}}})
+    (session / "samples.jsonl").write_text(
+        "\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+    )
+
+    report = runtime_risk_diagnostics(tmp_path, date_prefixes=("20261014",))
+    encoded = json.dumps(report)
+    assert "private-a" not in encoded
+    assert "private-b" not in encoded
+    assert report["candidate_rows"] == 6
+    assert report["unique_face_match_results"] == 4
+    assert report["tracks_with_multiple_candidate_labels"] == 1
+    assert report["candidate_score_counts"]["at_least_0.50"] == 2
+    assert report["per_camera"]["A"]["candidate_rows"] == 6
+    assert report["per_camera"]["A"]["unique_face_match_results"] == 4
+    assert report["per_camera"]["A"]["distinct_session_tracks"] == 3
+    assert report["per_camera"]["A"]["face_side_px"]["median"] == 40.0
+    assert report["per_camera"]["A"]["face_age_frames"]["median"] == 1.0
+    assert report["per_camera"]["A"]["pad_live_score"]["median"] == 0.9
+    assert report["per_camera"]["A"]["pose_direction_counts"] == {"FRONT": 4}
+    assert report["per_camera"]["B"]["candidate_rows"] == 0
+    assert report["per_camera"]["B"]["unique_face_match_results"] == 0
+    assert report["same_candidate_low_overlap_track_pairs_at_0_30"] == 2
+    assert report["simultaneous_low_overlap_pairs_both_accepted_same_identity"] == 1

@@ -15,7 +15,7 @@ import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from pipeline.production.recording.sidecars import open_jsonl_text
+from pipeline.recording.sidecars import open_jsonl_text
 
 from pipeline.passage.training.runtime_tape import lifecycle_windows, recorded_runtime_tape
 

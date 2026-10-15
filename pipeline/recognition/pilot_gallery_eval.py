@@ -1,0 +1,1086 @@
+"""Read-only diagnostics for automatically collected face profiles.
+
+No face recognition models are loaded. Recording sidecars establish capture
+coverage, not identity truth. Only manually reviewed, visit-separated vectors
+may be used to measure cross-visit recognition. The compare command produces
+private named reference comparisons, not independently verified identities.
+
+Examples::
+
+    python -m pipeline.recognition.pilot_gallery_eval inventory \
+        pipeline/recording/data
+    python -m pipeline.recognition.pilot_gallery_eval registry \
+        data/runtime/enrollment_registry.json
+    python -m pipeline.recognition.pilot_gallery_eval candidates \
+        data/runtime/candidate_faces.sqlite3
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+from typing import Any
+from datetime import date, datetime, time, timedelta
+
+import numpy as np
+
+from pipeline.runtime.config import load_production_config
+from pipeline.attendance.store import read_attendance_events
+from pipeline.recognition.candidate_gallery import (
+    _capture_rows,
+    candidate_review_payload,
+    replay_review_topology,
+)
+from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT, build_candidate_profiles, sample_quality
+from pipeline.recognition.identity import EnrollmentStore
+from pipeline.recording.library import SITE_TIME_ZONE
+
+def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
+    vector = np.asarray(values, dtype=np.float32).reshape(-1)
+    if not len(vector) or not np.all(np.isfinite(vector)):
+        raise ValueError("Embeddings must be nonempty and finite")
+    if dimension is not None and len(vector) != dimension:
+        raise ValueError("Cannot compare embeddings with different dimensions")
+    norm = float(np.linalg.norm(vector))
+    if norm <= 0:
+        raise ValueError("Cannot compare zero-length embeddings")
+    return vector / norm
+
+
+def _quantiles(values: list[float]) -> dict[str, float | int | None]:
+    if not values:
+        return {"n": 0, "min": None, "median": None, "max": None}
+    return {
+        "n": len(values),
+        "min": round(min(values), 4),
+        "median": round(float(np.median(values)), 4),
+        "max": round(max(values), 4),
+    }
+
+
+def registry_diagnostics(path: Path) -> dict[str, Any]:
+    """Report only aggregate statistics; never print names or embeddings."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    stores = payload.get("stores", [payload])
+    reports: list[dict[str, Any]] = []
+    for store in stores:
+        people = [p for p in store.get("identities", []) if p.get("enabled", True)]
+        raw: list[np.ndarray] = []
+        for person in people:
+            samples = person.get("samples") or []
+            vectors = person.get("embeddings") or []
+            if samples and len(samples) != len(vectors):
+                raise ValueError("Enrollment samples and embedding vectors disagree")
+            chosen = [v for v, s in zip(vectors, samples) if not s.get("is_template")] if samples else vectors
+            raw.append(np.stack([_unit(vector) for vector in chosen]) if chosen else np.empty((0, 0)))
+
+        within: list[float] = []
+        between: list[float] = []
+        own_wins = 0
+        evaluated = 0
+        for index, query_vectors in enumerate(raw):
+            for sample_index, query in enumerate(query_vectors):
+                own_others = np.delete(query_vectors, sample_index, axis=0)
+                if not len(own_others):
+                    continue
+                own = float((own_others @ query).max())
+                within.append(own)
+                rivals = [float((others @ query).max()) for j, others in enumerate(raw) if j != index and len(others)]
+                if rivals:
+                    rival = max(rivals)
+                    between.append(rival)
+                    own_wins += own > rival
+                    evaluated += 1
+
+        reports.append({
+            "backend": store.get("embedding_backend"),
+            "enabled_profiles": len(people),
+            "source_samples": sum(len(v) for v in raw),
+            "other_sample_similarity": _quantiles(between),
+            "same_profile_leave_one_out_similarity": _quantiles(within),
+            "samples_closer_to_own_profile": own_wins,
+            "samples_with_competing_profiles": evaluated,
+            "evidence_kind": "guided_enrollment_in_sample_only",
+        })
+    return {"stores": reports, "cross_visit_accuracy": "not_measured"}
+
+
+def recording_inventory(root: Path) -> dict[str, Any]:
+    """Summarize existing sidecars without extracting faces or identities."""
+    sessions: list[dict[str, Any]] = []
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
+        if sidecar is None:
+            continue
+        rows = 0
+        tracks = 0
+        face_rows = 0
+        quality_rows = 0
+        camera_tracks: set[tuple[str, int]] = set()
+        camera_tracks_with_face: set[tuple[str, int]] = set()
+        camera_tracks_with_large_face: set[tuple[str, int]] = set()
+        pad = Counter()
+        opener = gzip.open if sidecar.suffix == ".gz" else open
+        with opener(sidecar, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                sample = json.loads(line)
+                rows += 1
+                for camera in ("A", "B"):
+                    for track in (sample.get("tracks", {}).get(camera, {}).get("tracks") or []):
+                        tracks += 1
+                        track_key = ((camera, int(track["track_id"]))
+                                     if track.get("track_id") is not None else None)
+                        if track_key is not None:
+                            camera_tracks.add(track_key)
+                        if track.get("face_bbox"):
+                            face_rows += 1
+                            if track_key is not None:
+                                camera_tracks_with_face.add(track_key)
+                                face_box = track["face_bbox"]
+                                if (len(face_box) == 4 and
+                                        min(float(face_box[2]) - float(face_box[0]),
+                                            float(face_box[3]) - float(face_box[1])) >= 50):
+                                    camera_tracks_with_large_face.add(track_key)
+                        if track.get("face_quality_score") is not None or track.get("face_quality_metrics"):
+                            quality_rows += 1
+                        if track.get("pad_status"):
+                            pad[str(track["pad_status"])] += 1
+        sessions.append({
+            "session": directory.name,
+            "paired_recording_samples": rows,
+            "track_rows": tracks,
+            "distinct_camera_track_ids": len(camera_tracks),
+            "camera_track_ids_with_face_bbox": len(camera_tracks_with_face),
+            "camera_track_ids_with_face_side_at_least_50px": len(camera_tracks_with_large_face),
+            "track_rows_with_face_bbox": face_rows,
+            "track_rows_with_face_quality": quality_rows,
+            "pad_status_rows": dict(sorted(pad.items())),
+        })
+    return {
+        "sessions": sessions,
+        "note": "Repeated sidecar rows and tracker IDs are NOT distinct faces, people, visits, or verified identity labels.",
+    }
+
+
+def review_candidates(root: Path, *, per_session: int = 8) -> dict[str, Any]:
+    """Find a few promising existing recording moments for blind visual agent review.
+
+    No face crops are extracted. The suggested camera track is only a search
+    hint for the recording browser; it is not a persistent person identity.
+    """
+    candidates: list[dict[str, Any]] = []
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
+        if sidecar is None:
+            continue
+        best_by_track: dict[tuple[str, int], dict[str, Any]] = {}
+        opener = gzip.open if sidecar.suffix == ".gz" else open
+        with opener(sidecar, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                sample = json.loads(line)
+                for camera in ("A", "B"):
+                    for track in (sample.get("tracks", {}).get(camera, {}).get("tracks") or []):
+                        bbox = track.get("face_bbox")
+                        track_id = track.get("track_id")
+                        if not isinstance(bbox, list) or len(bbox) != 4 or track_id is None:
+                            continue
+                        face_side = min(float(bbox[2]) - float(bbox[0]),
+                                        float(bbox[3]) - float(bbox[1]))
+                        if face_side <= 0:
+                            continue
+                        pad = str(track.get("pad_status") or "unavailable")
+                        raw_quality = track.get("face_quality_score")
+                        quality = float(raw_quality) if isinstance(raw_quality, (int, float)) else None
+                        if quality is not None and not np.isfinite(quality):
+                            quality = None
+                        # Rank large usable faces, with live PAD and available
+                        # quality evidence. This selects review moments, not IDs.
+                        rank = (pad == "live", quality is not None,
+                                -1.0 if quality is None else quality, face_side)
+                        key = (camera, int(track_id))
+                        prior = best_by_track.get(key)
+                        if prior is not None and rank <= prior["rank"]:
+                            continue
+                        best_by_track[key] = {
+                            "rank": rank,
+                            "session": directory.name,
+                            "camera": camera,
+                            "track_id": int(track_id),
+                            "sample_index": int(sample["sample_index"]),
+                            "face_side_px": round(face_side, 1),
+                            "quality_score": quality,
+                            "pad_status": pad,
+                            "pose_direction": str(track.get("pose_direction") or "unknown"),
+                            "automatic_recognition_status": str(track.get("decision_status") or "unknown"),
+                        }
+        selected = sorted(best_by_track.values(), key=lambda x: x["rank"], reverse=True)[:per_session]
+        for row in selected:
+            row.pop("rank")
+        candidates.extend(selected)
+    return {
+        "candidate_moments": candidates,
+        "caution": "Review hints only, not verified distinct people or cross-visit identity truth. Inspect source footage before assigning independent labels.",
+    }
+
+
+def reviewed_identity_candidates(recording_root: Path, review_root: Path) -> dict[str, Any]:
+    """Find cross-day review targets without exposing identity labels.
+
+    Passage truth decides which camera-track fragments belong to one reviewed
+    crossing. Recognition output is then used only to nominate an enrolled
+    identity for that exact event. It does not become evaluation truth.
+    """
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    conflicts: list[dict[str, Any]] = []
+    reviewed_events = 0
+    mapped_events = 0
+
+    for truth_path in sorted(review_root.glob("*/frozen_truth.json")):
+        session_id = truth_path.parent.name
+        session = recording_root / session_id
+        sidecar = next(iter(sorted(session.glob("samples.jsonl*"))), None)
+        if sidecar is None:
+            continue
+        truth = json.loads(truth_path.read_text(encoding="utf-8"))
+        events = truth.get("events") or []
+        windows: dict[tuple[str, int], list[tuple[int, int, int]]] = defaultdict(list)
+        event_track_refs: list[list[dict[str, Any]]] = [[] for _ in events]
+        for event_index, event in enumerate(events):
+            review_timing = (event.get("details") or {}).get("review_timing") or {}
+            reviewed_start = review_timing.get("source_start_frame")
+            reviewed_end = review_timing.get("source_end_frame")
+            reviewed_start = None if reviewed_start is None else int(reviewed_start)
+            reviewed_end = None if reviewed_end is None else int(reviewed_end)
+            for fragment in (event.get("details") or {}).get("track_fragments") or []:
+                camera = "A" if fragment.get("camera") == "inside" else "B"
+                if (
+                    fragment.get("track_id") is None
+                    or fragment.get("start_frame") is None
+                    or fragment.get("end_frame") is None
+                ):
+                    continue
+                track_id = int(fragment["track_id"])
+                track_start_frame = int(fragment["start_frame"])
+                track_end_frame = int(fragment["end_frame"])
+                start_frame = (
+                    track_start_frame
+                    if reviewed_start is None
+                    else max(track_start_frame, reviewed_start)
+                )
+                end_frame = (
+                    track_end_frame
+                    if reviewed_end is None
+                    else min(track_end_frame, reviewed_end)
+                )
+                if end_frame < start_frame:
+                    continue
+                windows[(camera, track_id)].append((event_index, start_frame, end_frame))
+                event_track_refs[event_index].append({
+                    "camera": camera,
+                    "track_id": track_id,
+                    "start_frame": start_frame,
+                    "end_frame": end_frame,
+                    "track_start_frame": track_start_frame,
+                    "track_end_frame": track_end_frame,
+                })
+        if not windows:
+            continue
+
+        evidence: list[Counter[str]] = [Counter() for _ in events]
+        accepted_scores: list[dict[str, list[float]]] = [defaultdict(list) for _ in events]
+        opener = gzip.open if sidecar.suffix == ".gz" else open
+        with opener(sidecar, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                sample_index = row.get("sample_index")
+                if sample_index is None:
+                    continue
+                sample_index = int(sample_index)
+                for camera in ("A", "B"):
+                    for track in (row.get("tracks", {}).get(camera, {}).get("tracks") or []):
+                        if track.get("track_id") is None:
+                            continue
+                        key = (camera, int(track["track_id"]))
+                        track_windows = windows.get(key)
+                        if not track_windows or track.get("decision_status") != "accepted":
+                            continue
+                        label = str(track.get("decision_label") or "").strip()
+                        if label:
+                            for event_index, start_frame, end_frame in track_windows:
+                                # Passage review frames refer to the saved-media
+                                # / sidecar sample timebase, not the camera's
+                                # long-running source frame_index.
+                                if start_frame <= sample_index <= end_frame:
+                                    evidence[event_index][label] += 1
+                                    raw_score = track.get("decision_score")
+                                    if raw_score is None:
+                                        raw_score = track.get("candidate_score")
+                                    if isinstance(raw_score, (int, float)) and np.isfinite(float(raw_score)):
+                                        accepted_scores[event_index][label].append(float(raw_score))
+
+        for event_index, event in enumerate(events):
+            reviewed_events += 1
+            event_evidence = evidence[event_index]
+            track_refs = event_track_refs[event_index]
+            if len(event_evidence) == 1:
+                label, accepted_rows = event_evidence.most_common(1)[0]
+                pseudonym = hashlib.sha256(label.encode("utf-8")).hexdigest()[:12]
+                mapped_events += 1
+                grouped[pseudonym].append({
+                    "session": session_id,
+                    "date": session_id[:8],
+                    "event_id": event.get("event_id"),
+                    "direction": event.get("direction"),
+                    "start_seconds": event.get("start_seconds"),
+                    "end_seconds": event.get("end_seconds"),
+                    "accepted_track_rows": int(accepted_rows),
+                    "accepted_live_score": _quantiles(accepted_scores[event_index].get(label, [])),
+                    "track_refs": track_refs,
+                })
+            elif len(event_evidence) > 1:
+                conflicts.append({
+                    "session": session_id,
+                    "event_id": event.get("event_id"),
+                    "candidate_count": len(event_evidence),
+                    "track_refs": track_refs,
+                })
+
+    cross_day = []
+    for pseudonym, events in grouped.items():
+        days = sorted({str(event["date"]) for event in events})
+        if len(days) < 2:
+            continue
+        cross_day.append({
+            "candidate_id": pseudonym,
+            "days": days,
+            "events": sorted(events, key=lambda row: (str(row["date"]), str(row["session"]), str(row["event_id"]))),
+        })
+    cross_day.sort(key=lambda row: (-len(row["days"]), row["candidate_id"]))
+    return {
+        "reviewed_events_with_recording_sidecars": reviewed_events,
+        "events_with_one_event_specific_accepted_identity": mapped_events,
+        "events_with_conflicting_accepted_identities": len(conflicts),
+        "cross_day_candidate_count": len(cross_day),
+        "cross_day_candidates": cross_day,
+        "conflicts": conflicts,
+        "caution": (
+            "Recognition labels only nominate visual-review targets. They are not independent identity truth and must not be used as evaluation labels without separate review evidence. "
+            "accepted_live_score summarizes cached recorder rows inside one reviewed encounter; repeated rows are not independent face samples."
+        ),
+    }
+
+
+def known_visit_candidates(root: Path) -> dict[str, Any]:
+    """Rank multi-day accepted live-PAD identity tracks for blind visual agent review.
+
+    Automatic enrolled labels are pseudonymized and used only as search hints.
+    Repeated recorder rows are collapsed into one camera-track encounter, so a
+    cached accepted decision cannot masquerade as many independent samples.
+    """
+    grouped: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    sessions_seen = 0
+    sessions_scanned = 0
+    accepted_rows = 0
+    live_rows = 0
+
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        sessions_seen += 1
+        manifest_path = directory / "manifest.json"
+        manifest: dict[str, Any] = {}
+        if manifest_path.is_file():
+            try:
+                raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    manifest = raw
+            except (OSError, json.JSONDecodeError, TypeError):
+                manifest = {}
+        review_summary = manifest.get("review_summary")
+        if isinstance(review_summary, dict):
+            known_count = int(review_summary.get("known_count") or 0)
+            known_labels = review_summary.get("known_labels") or []
+            if known_count <= 0 and not known_labels:
+                continue
+
+        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
+        if sidecar is None:
+            continue
+        sessions_scanned += 1
+        by_track: dict[tuple[str, int, str], dict[str, Any]] = {}
+        opener = gzip.open if sidecar.suffix == ".gz" else open
+        with opener(sidecar, "rt", encoding="utf-8") as stream:
+            for order, line in enumerate(stream):
+                if not line.strip():
+                    continue
+                sample = json.loads(line)
+                sample_index = int(sample.get("sample_index", order))
+                for camera in ("A", "B"):
+                    tracks = sample.get("tracks", {}).get(camera, {}).get("tracks") or []
+                    for track in tracks:
+                        if track.get("decision_status") != "accepted":
+                            continue
+                        label = str(track.get("decision_label") or "").strip()
+                        track_id = track.get("track_id")
+                        if not label or not isinstance(track_id, int):
+                            continue
+                        accepted_rows += 1
+                        if str(track.get("pad_status") or "") != "live":
+                            continue
+                        live_rows += 1
+                        key = (camera, int(track_id), label)
+                        item = by_track.setdefault(key, {
+                            "camera": camera,
+                            "track_id": int(track_id),
+                            "first_sample": sample_index,
+                            "last_sample": sample_index,
+                            "scores": [],
+                            "match_frames": set(),
+                            "pose_directions": set(),
+                            "face_sides": [],
+                        })
+                        item["first_sample"] = min(int(item["first_sample"]), sample_index)
+                        item["last_sample"] = max(int(item["last_sample"]), sample_index)
+                        score = track.get("decision_score")
+                        if score is None:
+                            score = track.get("candidate_score")
+                        if isinstance(score, (int, float)) and np.isfinite(float(score)):
+                            item["scores"].append(float(score))
+                        match_frame = track.get("match_frame_index")
+                        if isinstance(match_frame, int):
+                            item["match_frames"].add(int(match_frame))
+                        pose = str(track.get("pose_direction") or "").strip()
+                        if pose:
+                            item["pose_directions"].add(pose)
+                        bbox = track.get("face_bbox")
+                        if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+                            side = min(
+                                float(bbox[2]) - float(bbox[0]),
+                                float(bbox[3]) - float(bbox[1]),
+                            )
+                            if side > 0:
+                                item["face_sides"].append(side)
+
+        day = directory.name[:8]
+        for (_camera, _track_id, label), item in by_track.items():
+            candidate_id = hashlib.sha256(label.encode("utf-8")).hexdigest()[:8]
+            grouped[candidate_id][day].append({
+                "session": directory.name,
+                "camera": item["camera"],
+                "track_id": item["track_id"],
+                "first_sample": item["first_sample"],
+                "last_sample": item["last_sample"],
+                "accepted_live_score": _quantiles(item["scores"]),
+                "unique_match_frames": len(item["match_frames"]),
+                "pose_directions": sorted(item["pose_directions"]),
+                "face_side_px": _quantiles(item["face_sides"]),
+            })
+
+    candidates: list[dict[str, Any]] = []
+    for candidate_id, days in grouped.items():
+        if len(days) < 2:
+            continue
+        visits = [
+            visit
+            for day in sorted(days)
+            for visit in sorted(
+                days[day],
+                key=lambda row: (
+                    str(row["session"]),
+                    str(row["camera"]),
+                    int(row["track_id"]),
+                ),
+            )
+        ]
+        candidates.append({
+            "candidate_id": candidate_id,
+            "days": sorted(days),
+            "camera_track_encounters": len(visits),
+            "visits": visits,
+        })
+    candidates.sort(
+        key=lambda row: (
+            -len(row["days"]),
+            -int(row["camera_track_encounters"]),
+            str(row["candidate_id"]),
+        )
+    )
+    return {
+        "sessions_seen": sessions_seen,
+        "sessions_scanned_for_known_evidence": sessions_scanned,
+        "accepted_identity_rows": accepted_rows,
+        "accepted_live_pad_rows": live_rows,
+        "multi_day_candidate_count": len(candidates),
+        "candidates": candidates,
+        "caution": (
+            "Candidate-search hints only. Automatic recognition labels are not independent identity truth; "
+            "a recognizer-blind visual review must decide whether visits are the same person before evaluation uses them."
+        ),
+    }
+
+
+def _bbox_iou(left: Any, right: Any) -> float:
+    if not (
+        isinstance(left, (list, tuple))
+        and isinstance(right, (list, tuple))
+        and len(left) == 4
+        and len(right) == 4
+    ):
+        return 0.0
+    lx1, ly1, lx2, ly2 = (float(value) for value in left)
+    rx1, ry1, rx2, ry2 = (float(value) for value in right)
+    ix1, iy1 = max(lx1, rx1), max(ly1, ry1)
+    ix2, iy2 = min(lx2, rx2), min(ly2, ry2)
+    intersection = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    left_area = max(0.0, lx2 - lx1) * max(0.0, ly2 - ly1)
+    right_area = max(0.0, rx2 - rx1) * max(0.0, ry2 - ry1)
+    union = left_area + right_area - intersection
+    return 0.0 if union <= 0.0 else intersection / union
+
+
+def runtime_risk_diagnostics(
+    root: Path,
+    *,
+    date_prefixes: tuple[str, ...] = (),
+    thresholds: tuple[float, ...] = (0.2, 0.3, 0.4, 0.42, 0.5, 0.6),
+    policy_margin: float = 0.06,
+    collision_min_score: float = 0.3,
+    collision_max_iou: float = 0.2,
+) -> dict[str, Any]:
+    """Measure live gallery pressure from recorded production decisions.
+
+    Candidate labels are never emitted. A distinct face result is keyed by the
+    source ``match_frame_index`` so cached decisions repeated over many recorder
+    rows do not masquerade as independent evidence.
+    """
+    sessions = 0
+    sidecars = 0
+    track_rows = 0
+    candidate_rows = 0
+    candidate_rows_without_match_frame = 0
+    candidate_rows_by_camera: Counter[str] = Counter()
+    distinct_tracks: set[tuple[str, str, int]] = set()
+    unique_matches: dict[tuple[str, str, int, int], dict[str, Any]] = {}
+    track_candidate_labels: dict[tuple[str, str, int], set[str]] = defaultdict(set)
+    collision_pairs: dict[tuple[str, str, int, int, str], dict[str, Any]] = {}
+    accepted_collision_pairs: set[tuple[str, str, int, int, str]] = set()
+
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        session_id = directory.name
+        if date_prefixes and not any(session_id.startswith(prefix) for prefix in date_prefixes):
+            continue
+        sessions += 1
+        sidecar = next(iter(sorted(directory.glob("samples.jsonl*"))), None)
+        if sidecar is None:
+            continue
+        sidecars += 1
+        opener = gzip.open if sidecar.suffix == ".gz" else open
+        with opener(sidecar, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                sample = json.loads(line)
+                sample_index = int(sample.get("sample_index", 0))
+                for camera in ("A", "B"):
+                    tracks = sample.get("tracks", {}).get(camera, {}).get("tracks") or []
+                    scored_tracks: list[dict[str, Any]] = []
+                    for track in tracks:
+                        track_rows += 1
+                        if track.get("track_id") is None:
+                            continue
+                        track_id = int(track["track_id"])
+                        track_key = (session_id, camera, track_id)
+                        distinct_tracks.add(track_key)
+                        score = track.get("candidate_score")
+                        label = str(track.get("candidate_label") or "").strip()
+                        if score is None or not label:
+                            continue
+                        candidate_rows += 1
+                        candidate_rows_by_camera[camera] += 1
+                        score = float(score)
+                        margin = track.get("candidate_margin")
+                        margin = None if margin is None else float(margin)
+                        match_frame = track.get("match_frame_index")
+                        if match_frame is None:
+                            candidate_rows_without_match_frame += 1
+                        else:
+                            match_key = (session_id, camera, track_id, int(match_frame))
+                            face_age = track.get("face_age_frames")
+                            face_age = (
+                                None
+                                if not isinstance(face_age, (int, float))
+                                else float(face_age)
+                            )
+                            face_bbox = track.get("face_bbox")
+                            face_side = None
+                            if isinstance(face_bbox, (list, tuple)) and len(face_bbox) == 4:
+                                side = min(
+                                    float(face_bbox[2]) - float(face_bbox[0]),
+                                    float(face_bbox[3]) - float(face_bbox[1]),
+                                )
+                                if side > 0:
+                                    face_side = side
+                            match_value = {
+                                "score": score,
+                                "margin": margin,
+                                "status": str(track.get("decision_status") or "unknown"),
+                                "pad_status": str(track.get("pad_status") or "unavailable"),
+                                "label": label,
+                                "face_side_px": face_side,
+                                "face_age_frames": face_age,
+                                "face_blur_score": track.get("face_blur_score"),
+                                "face_brightness_score": track.get("face_brightness_score"),
+                                "pad_live_score": track.get("pad_live_score"),
+                                "pad_spoof_score": track.get("pad_spoof_score"),
+                                "pose_direction": str(track.get("pose_direction") or "unknown"),
+                            }
+                            prior = unique_matches.get(match_key)
+                            prior_age = None if prior is None else prior.get("face_age_frames")
+                            if (
+                                prior is None
+                                or (
+                                    face_age is not None
+                                    and (prior_age is None or face_age < float(prior_age))
+                                )
+                            ):
+                                # A cached result can repeat over many recorder
+                                # rows. Keep the row closest to the actual face
+                                # match so age/quality diagnostics are not biased
+                                # toward the last stale repetition.
+                                unique_matches[match_key] = match_value
+                            track_candidate_labels[track_key].add(label)
+                        scored_tracks.append({
+                            "track_id": track_id,
+                            "label": label,
+                            "score": score,
+                            "status": str(track.get("decision_status") or "unknown"),
+                            "bbox": track.get("bbox"),
+                        })
+
+                    for left_index, left in enumerate(scored_tracks):
+                        for right in scored_tracks[left_index + 1:]:
+                            if left["label"] != right["label"]:
+                                continue
+                            iou = _bbox_iou(left["bbox"], right["bbox"])
+                            if iou > collision_max_iou:
+                                continue
+                            first, second = sorted((int(left["track_id"]), int(right["track_id"])))
+                            pair_key = (session_id, camera, first, second, left["label"])
+                            if left["status"] == "accepted" and right["status"] == "accepted":
+                                accepted_collision_pairs.add(pair_key)
+                            minimum_score = min(float(left["score"]), float(right["score"]))
+                            if minimum_score < collision_min_score:
+                                continue
+                            prior = collision_pairs.get(pair_key)
+                            if prior is None or minimum_score > prior["minimum_score"]:
+                                collision_pairs[pair_key] = {
+                                    "session": session_id,
+                                    "sample_index": sample_index,
+                                    "camera": camera,
+                                    "track_ids": [first, second],
+                                    "minimum_score": round(minimum_score, 4),
+                                    "iou": round(iou, 4),
+                                    "both_accepted": left["status"] == "accepted" and right["status"] == "accepted",
+                                }
+
+    matches = list(unique_matches.values())
+    scores = [float(match["score"]) for match in matches]
+    margins = [float(match["margin"]) for match in matches if match["margin"] is not None]
+    pad = Counter(str(match["pad_status"]) for match in matches)
+    statuses = Counter(str(match["status"]) for match in matches)
+    threshold_counts = {
+        f"at_least_{threshold:.2f}": sum(score >= threshold for score in scores)
+        for threshold in thresholds
+    }
+    policy_ready = sum(
+        float(match["score"]) >= 0.5
+        and match["margin"] is not None
+        and float(match["margin"]) >= policy_margin
+        for match in matches
+    )
+    unstable_tracks = sum(len(labels) > 1 for labels in track_candidate_labels.values())
+    collisions = sorted(
+        collision_pairs.values(),
+        key=lambda row: (-float(row["minimum_score"]), str(row["session"]), int(row["sample_index"])),
+    )
+    per_camera: dict[str, dict[str, Any]] = {}
+    for camera in ("A", "B"):
+        camera_matches = [
+            value
+            for key, value in unique_matches.items()
+            if key[1] == camera
+        ]
+        camera_scores = [float(match["score"]) for match in camera_matches]
+        camera_face_sides = [
+            float(match["face_side_px"])
+            for match in camera_matches
+            if match.get("face_side_px") is not None
+        ]
+        camera_face_ages = [
+            float(match["face_age_frames"])
+            for match in camera_matches
+            if match.get("face_age_frames") is not None
+        ]
+        camera_blur = [
+            float(match["face_blur_score"])
+            for match in camera_matches
+            if isinstance(match.get("face_blur_score"), (int, float))
+        ]
+        camera_brightness = [
+            float(match["face_brightness_score"])
+            for match in camera_matches
+            if isinstance(match.get("face_brightness_score"), (int, float))
+        ]
+        camera_pad_live = [
+            float(match["pad_live_score"])
+            for match in camera_matches
+            if isinstance(match.get("pad_live_score"), (int, float))
+        ]
+        camera_pad_spoof = [
+            float(match["pad_spoof_score"])
+            for match in camera_matches
+            if isinstance(match.get("pad_spoof_score"), (int, float))
+        ]
+        camera_pad = Counter(str(match["pad_status"]) for match in camera_matches)
+        camera_status = Counter(str(match["status"]) for match in camera_matches)
+        camera_pose = Counter(str(match["pose_direction"]) for match in camera_matches)
+        per_camera[camera] = {
+            "distinct_session_tracks": sum(
+                track_camera == camera
+                for _session, track_camera, _track_id in distinct_tracks
+            ),
+            "candidate_rows": int(candidate_rows_by_camera[camera]),
+            "unique_face_match_results": len(camera_matches),
+            "candidate_score": _quantiles(camera_scores),
+            "face_side_px": _quantiles(camera_face_sides),
+            "face_age_frames": _quantiles(camera_face_ages),
+            "face_blur_score": _quantiles(camera_blur),
+            "face_brightness_score": _quantiles(camera_brightness),
+            "pad_live_score": _quantiles(camera_pad_live),
+            "pad_spoof_score": _quantiles(camera_pad_spoof),
+            "pose_direction_counts": dict(sorted(camera_pose.items())),
+            "match_result_status": dict(sorted(camera_status.items())),
+            "match_result_pad_status": dict(sorted(camera_pad.items())),
+        }
+    return {
+        "date_prefixes": list(date_prefixes),
+        "sessions_considered": sessions,
+        "sessions_with_sidecars": sidecars,
+        "track_rows": track_rows,
+        "distinct_session_camera_tracks": len(distinct_tracks),
+        "candidate_rows": candidate_rows,
+        "candidate_rows_without_match_frame": candidate_rows_without_match_frame,
+        "unique_face_match_results": len(matches),
+        "candidate_score": _quantiles(scores),
+        "candidate_margin": _quantiles(margins),
+        "candidate_score_counts": threshold_counts,
+        "match_results_meeting_0_50_and_margin": policy_ready,
+        "match_result_status": dict(sorted(statuses.items())),
+        "match_result_pad_status": dict(sorted(pad.items())),
+        "per_camera": per_camera,
+        "tracks_with_multiple_candidate_labels": unstable_tracks,
+        "same_candidate_low_overlap_track_pairs_at_0_30": len(collisions),
+        "simultaneous_low_overlap_pairs_both_accepted_same_identity": len(accepted_collision_pairs),
+        "collision_review_candidates": collisions[:20],
+        "caution": (
+            "These are production score/stability diagnostics, not identity ground truth. "
+            "A non-accepted track is not automatically an unknown person, and tracker fragmentation can create duplicate boxes."
+        ),
+    }
+
+
+def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, Any]:
+    """Audit native capture and optional independent, visit-separated labels.
+
+    Private label JSONL rows require encounter_id, person_id, visit_id and
+    reviewed=true. Recognizer output and suggested groups are not truth labels.
+    """
+    report = candidate_review_payload(path)
+    encounters = report.get("encounters") or []
+    profiles = report.get("profiles") or []
+    captures = [capture for encounter in encounters for capture in encounter["captures"]]
+    current_members = {
+        member
+        for profile in profiles if profile["current_crop_contract"]
+        for member in profile["encounter_ids"]
+    }
+    profile_of = {
+        member: profile["profile_id"]
+        for profile in profiles for member in profile["encounter_ids"]
+    }
+    truth = {}
+    if labels is not None:
+        for line_number, line in enumerate(labels.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            required = ("encounter_id", "person_id", "visit_id")
+            if item.get("reviewed") is not True or any(not isinstance(item.get(key), str) or not item[key].strip() for key in required):
+                raise ValueError(f"label row {line_number} requires reviewed independent person/visit labels")
+            identifier = item["encounter_id"]
+            label = (item["person_id"], item["visit_id"])
+            if identifier in truth and truth[identifier] != label:
+                raise ValueError("conflicting identity truth for one encounter")
+            if identifier in current_members:
+                truth[identifier] = label
+    outcomes = Counter()
+    labelled = sorted(truth)
+    for index, first in enumerate(labelled):
+        for second in labelled[index + 1:]:
+            if truth[first][1] == truth[second][1]:
+                continue
+            same_person = truth[first][0] == truth[second][0]
+            joined = profile_of[first] == profile_of[second]
+            outcome = (
+                "correct_return_pairs" if same_person and joined else
+                "missed_return_pairs" if same_person else
+                "wrong_person_joins" if joined else "correct_separations"
+            )
+            outcomes[outcome] += 1
+    return {
+        "captures": len(captures),
+        "encounters": len(encounters),
+        "profiles": len(profiles),
+        "current_crop_encounters": len(current_members),
+        "suggested_groups": sum(profile["suggested_group"] for profile in profiles),
+        "view_sets_filled": sum(profile["coverage_complete"] for profile in profiles if profile["current_crop_contract"]),
+        "capture_views": dict(Counter(capture["view"] for capture in captures)),
+        "quality_defects": dict(Counter(defect for capture in captures for defect in capture["defects"])),
+        "selection_score": _quantiles([float(capture["selection_score"]) for capture in captures]),
+        "native_face_side_px": _quantiles([float(capture["native_face_side_px"]) for capture in captures]),
+        "labelled_encounters": len(truth),
+        "labelled_visits": len({label[1] for label in truth.values()}),
+        "independent_cross_visit_pairs": dict(outcomes),
+        "identity_accuracy_established": False,
+        "caution": (
+            "Selection scores and view coverage are capture diagnostics. Suggested groups "
+            "require operator confirmation. Pair counts describe only the independently "
+            "labelled sample; repeated pairs are correlated and do not establish a population error rate."
+        ),
+    }
+
+
+def compare_collected_profiles(
+    path: Path,
+    registry_path: Path,
+    *,
+    day: str | None = None,
+    attendance_path: Path | None = None,
+) -> dict[str, Any]:
+    """Compare the blind passive collection with existing named enrollments.
+
+    Uses retained native vectors and the production matcher. Named enrollments
+    and attendance are references for inspection, never grouping inputs or truth.
+    """
+    campus_zone = SITE_TIME_ZONE
+    selected_day = None if day is None else date.fromisoformat(day)
+    reference_bytes = registry_path.read_bytes()
+    registry = json.loads(reference_bytes)
+    stores = [EnrollmentStore.from_payload(item) for item in registry.get("stores", [registry])]
+    snapshots = {store.embedding_backend: store.snapshot() for store in stores}
+    source_hashes = {
+        sample.source_sha256 for store in stores for record in store.records
+        if record.enabled for sample in record.samples or [] if sample.source_sha256
+    }
+    reference_faces = load_production_config().app.face
+    with sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0) as database:
+        database.row_factory = sqlite3.Row
+        all_rows = _capture_rows(database)
+    selected_rows = [row for row in all_rows if selected_day is None or datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() == selected_day]
+    current_rows = [row for row in selected_rows if json.loads(str(row["quality_json"] or "{}")).get("capture_contract") == CAPTURE_CONTRACT]
+    # Reproduce automatic collection without allowing manual corrections or
+    # existing names to hide a raw grouping mistake in this comparison.
+    topology = replay_review_topology({str(row["encounter_id"]) for row in current_rows}, [])
+    profiles = build_candidate_profiles(current_rows, topology)
+    by_encounter: dict[str, list[Any]] = defaultdict(list)
+    for row in current_rows:
+        by_encounter[str(row["encounter_id"])].append(row)
+
+    if selected_day is not None:
+        first_day = last_day = selected_day
+    elif selected_rows:
+        days = [datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() for row in selected_rows]
+        first_day, last_day = min(days), max(days)
+    else:
+        first_day = last_day = None
+    attendance = {"available": False, "complete": False, "events": []}
+    if first_day is not None:
+        attendance = read_attendance_events(
+            path=attendance_path,
+            start_epoch=datetime.combine(first_day, time(), campus_zone).timestamp(),
+            end_epoch=datetime.combine(last_day + timedelta(days=1), time(), campus_zone).timestamp(),
+            limit=20_000,
+        )
+    results = []
+    matched_profiles: dict[str, list[str]] = defaultdict(list)
+    for profile in profiles:
+        rows = [row for member in profile["encounter_ids"] for row in by_encounter[member]]
+        captures = []
+        clear_votes: Counter[str] = Counter()
+        for row in rows:
+            snapshot = snapshots.get(str(row["backend_id"]))
+            reason = None
+            if str(row["face_sha256"]) in source_hashes:
+                reason = "already_an_enrollment_source"
+            elif snapshot is None or not len(snapshot.template_matrix):
+                reason = "no_compatible_enrollment"
+            elif snapshot.template_matrix.shape[1] != int(row["embedding_dim"]):
+                reason = "incompatible_embedding_dimension"
+            match = None
+            if reason is None:
+                vector = _unit(np.frombuffer(row["embedding"], dtype="<f4"), dimension=int(row["embedding_dim"]))
+                match = snapshot.match(vector, reference_faces.match_threshold, str(row["backend_id"]))
+            separated = bool(match is not None and match.is_known and (match.score_margin is None or match.score_margin >= reference_faces.match_margin))
+            if separated:
+                clear_votes[str(match.best_label)] += 1
+            metrics = json.loads(str(row["quality_json"] or "{}"))
+            captures.append({
+                "capture_id": str(row["capture_id"]),
+                "encounter_id": str(row["encounter_id"]),
+                "captured_at": datetime.fromtimestamp(float(row["created_at"]), campus_zone).isoformat(),
+                "camera": str(row["slot_id"]), "track_id": int(row["track_id"]),
+                "source_frame": int(row["frame_index"]),
+                **sample_quality(metrics, json.loads(str(row["face_bbox_json"] or "null")), float(metrics.get("face_confidence", 1.0))),
+                "closest_enrolled_label": None if match is None else match.best_label,
+                "similarity": None if match is None else match.best_score,
+                "competing_enrolled_label": None if match is None else match.second_label,
+                "competing_similarity": None if match is None else match.second_score,
+                "margin": None if match is None else match.score_margin,
+                "clearly_separated": separated,
+                "excluded_reason": reason,
+            })
+        verdict = "uncertain"
+        if len(clear_votes) > 1:
+            verdict = "possible_mixed_people"
+        elif len(clear_votes) == 1 and sum(clear_votes.values()) == len(rows) and len({str(row["face_sha256"]) for row in rows}) >= 2:
+            verdict = "consistent_reference_match"
+            matched_profiles[next(iter(clear_votes))].append(profile["profile_id"])
+        context = sorted({str(event["identity_label"]) for event in attendance.get("events", [])
+                          if any(event.get("camera_role") == row["camera_role"]
+                                 and event.get("track_id") == row["track_id"]
+                                 and abs(float(event.get("monotonic_ms") or 0) - float(row["timestamp_ms"])) <= 1000
+                                 and abs(float(event["occurred_at"]) - float(row["created_at"])) <= 30
+                                 for row in rows)})
+        results.append({
+            "profile_id": profile["profile_id"], "encounter_ids": profile["encounter_ids"],
+            "verdict": verdict, "clear_reference_votes": dict(clear_votes),
+            "view_set_filled": profile["coverage_complete"],
+            "attendance_context_labels": context,
+            "attendance_reference_disagreement": bool(context and clear_votes and set(context).isdisjoint(clear_votes)),
+            "captures": captures,
+        })
+    return {
+        "capture_day": day, "timezone": str(campus_zone),
+        "grouping_basis": "automatic_anonymous_profiles_without_named_or_manual_inputs",
+        "comparison_basis": "current_saved_enrollment_reference_agreement",
+        "reference_registry_sha256": hashlib.sha256(reference_bytes).hexdigest(),
+        "operating_point": {"match_threshold": reference_faces.match_threshold, "match_margin": reference_faces.match_margin},
+        "reference_profiles": sum(len(snapshot.identities) for snapshot in snapshots.values()),
+        "selected_captures": len(selected_rows), "current_contract_captures": len(current_rows),
+        "excluded_old_crops": len(selected_rows) - len(current_rows),
+        "verdict_counts": dict(Counter(item["verdict"] for item in results)),
+        "possible_duplicate_profiles": [{"reference_label": label, "profile_ids": identifiers} for label, identifiers in matched_profiles.items() if len(identifiers) > 1],
+        "attendance_context_complete": bool(attendance.get("complete")),
+        "attendance_context_basis": "journal_same_track_and_source_time_only",
+        "attendance_context_labels": sorted({str(event["identity_label"]) for event in attendance.get("events", [])}),
+        "profiles": results,
+        "identity_accuracy_established": False,
+        "caution": "Private named diagnostic. Similarity and attendance agreement are not independent identity truth or a percentage of enrollment quality. Reused enrollment source images are excluded. Samples are selected by the live PAD, tracking, consistency and quality policies; missing captures and near-identical frames limit what this retained set can establish.",
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    for name in ("inventory", "review", "registry"):
+        subcommands.add_parser(name).add_argument("path", type=Path)
+    candidates = subcommands.add_parser("candidates")
+    candidates.add_argument("path", type=Path, help="native candidate SQLite store")
+    candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
+    comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
+    comparison.add_argument("path", type=Path, help="native face collection SQLite store")
+    comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
+    comparison.add_argument("--day", help="optional campus date, YYYY-MM-DD")
+    comparison.add_argument("--attendance", type=Path, help="attendance journal; defaults to the existing owner path")
+    comparison.add_argument("--output", type=Path, help="save the private named comparison for review")
+    crossday = subcommands.add_parser("crossday")
+    crossday.add_argument("path", type=Path, help="recording archive root")
+    crossday.add_argument(
+        "--reviews",
+        type=Path,
+        required=True,
+        help="canonical Passage review root",
+    )
+    known_visits = subcommands.add_parser("known-visits")
+    known_visits.add_argument("path", type=Path, help="recording archive root")
+    runtime = subcommands.add_parser("runtime")
+    runtime.add_argument("path", type=Path, help="recording archive root")
+    runtime.add_argument(
+        "--dates",
+        default="",
+        help=(
+            "optional comma-separated session/date prefixes, "
+            "for example 20261013,20261014"
+        ),
+    )
+    args = parser.parse_args()
+    if args.command == "inventory":
+        result = recording_inventory(args.path)
+    elif args.command == "candidates":
+        result = candidate_diagnostics(args.path, args.labels)
+    elif args.command == "compare":
+        result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance)
+        if args.output is not None:
+            protected_inputs = {args.path.resolve(), args.registry.resolve()}
+            if args.attendance is not None:
+                protected_inputs.add(args.attendance.resolve())
+            if args.output.resolve() in protected_inputs:
+                raise ValueError("comparison output must not overwrite its source data")
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+                if os.name != "nt":
+                    os.fchmod(output.fileno(), 0o600)
+                output.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
+            print(json.dumps({"output": str(args.output), "current_contract_captures": result["current_contract_captures"], "verdict_counts": result["verdict_counts"]}, sort_keys=True))
+            return
+    elif args.command == "review":
+        result = review_candidates(args.path)
+    elif args.command == "crossday":
+        result = reviewed_identity_candidates(args.path, args.reviews)
+    elif args.command == "known-visits":
+        result = known_visit_candidates(args.path)
+    elif args.command == "runtime":
+        prefixes = tuple(
+            value.strip()
+            for value in str(args.dates).split(",")
+            if value.strip()
+        )
+        result = runtime_risk_diagnostics(args.path, date_prefixes=prefixes)
+    else:
+        result = registry_diagnostics(args.path)
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

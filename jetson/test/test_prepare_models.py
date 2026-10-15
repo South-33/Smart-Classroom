@@ -87,10 +87,10 @@ def test_prepare_builds_selected_models_once(
 
     assert selected_configs == [config.resolve()]
     assert [command[2] for command in calls] == [
-        "pipeline.production.detection.build",
-        "pipeline.production.detection.build",
-        "pipeline.production.recognition.build_adaface",
-        *(["pipeline.production.recognition.build_pad"] if pad_enabled else []),
+        "pipeline.detection.build",
+        "pipeline.detection.build",
+        "pipeline.recognition.build_adaface",
+        *(["pipeline.recognition.build_pad"] if pad_enabled else []),
     ]
     assert [command[command.index("--model") + 1] for command in calls] == [
         str(path) for path in paths[:(4 if pad_enabled else 3)]
@@ -291,7 +291,7 @@ def test_prepare_can_build_only_detector_component(
     )
 
     assert len(calls) == 1
-    assert calls[0][2] == "pipeline.production.detection.build"
+    assert calls[0][2] == "pipeline.detection.build"
     assert calls[0][calls[0].index("--model") + 1] == str(detector)
 
 

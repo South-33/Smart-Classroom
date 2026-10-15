@@ -9,7 +9,7 @@ from jetson.benchmark.trace_report import (
     _face_job_summary,
     _output_lineage,
 )
-from pipeline.production.gpu_queue import LowPriorityGpuQueue
+from pipeline.runtime.gpu_queue import LowPriorityGpuQueue
 
 
 def _pending(track, frame, score):

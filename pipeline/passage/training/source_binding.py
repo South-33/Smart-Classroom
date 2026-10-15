@@ -61,7 +61,7 @@ def source_bindings(
 ) -> dict[str, str]:
     """Hash source that can change the requested Passage validation behavior."""
 
-    smartcampus = root / "pipeline/production"
+    smartcampus = root / "pipeline"
     if scored_runtime_only:
         roots = (root / "pipeline/passage", smartcampus / "tracking", smartcampus / "detection")
         paths = {
@@ -73,19 +73,19 @@ def source_bindings(
             and path.suffix in {".py", ".yaml", ".yml"}
             and not set(path.relative_to(source_root).parts) & {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
         }
-        shared_types = smartcampus / "types.py"
+        shared_types = smartcampus / "runtime/types.py"
         if shared_types.is_file():
             paths.add(shared_types)
     else:
         paths = {
             path
-            for source_root in (smartcampus, root / "pipeline/passage")
+            for source_root in (smartcampus,)
             for path in source_root.rglob("*")
             if path.is_file()
             and path.suffix in {".py", ".yaml", ".yml"}
             and not set(path.relative_to(source_root).parts) & {"test", "tests", "experiment", "output", "tmp", "data", "__pycache__"}
         }
-        paths.update(root / name for name in ("pipeline/production/config.json", "dev.ps1"))
+        paths.update(root / name for name in ("pipeline/runtime/config.json", "dev.ps1"))
     return {
         path.relative_to(root).as_posix(): sha256_file(path)
         for path in sorted(paths | {

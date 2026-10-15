@@ -44,9 +44,9 @@ if str(_PIPELINE_SRC) not in sys.path:
 
 from pipeline.passage.review import DEFAULT_REVIEW_ROOT
 
-from pipeline.production.recording.sidecars import open_jsonl_text
-from pipeline.production.recording.policy import default_automatic_recordings_dir
-from pipeline.production.recording.writer import (
+from pipeline.recording.sidecars import open_jsonl_text
+from pipeline.recording.policy import default_automatic_recordings_dir
+from pipeline.recording.writer import (
     PASSAGE_CONTACT_PAIR_SECONDS,
     REVIEW_LEASE_MARKER,
     REVIEW_SUMMARY_VERSION,
@@ -7611,7 +7611,7 @@ def main() -> None:
         "--root",
         type=Path,
         default=default_automatic_recordings_dir(),
-        help="recording archive root; defaults to pipeline/production/recording/data",
+        help="recording archive root; defaults to pipeline/recording/data",
     )
     p.add_argument("--date", help="recording day, YYYY-MM-DD; omit for retained-archive coverage")
     p.add_argument("--benchmark-manifest", type=Path, default=_REPO_ROOT / "pipeline" / "passage" / "review" / "labels" / "passage_current_real_benchmark.json")

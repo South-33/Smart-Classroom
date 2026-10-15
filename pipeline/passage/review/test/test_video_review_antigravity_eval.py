@@ -90,7 +90,7 @@ def test_certified_scoring_accepts_type_as_direction_alias(tmp_path: Path) -> No
 
 
 def test_scoring_a_later_clip_maps_its_clock_and_excludes_unseen_truth(tmp_path: Path) -> None:
-    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
+    from pipeline.recording.writer import REVIEW_SUMMARY_VERSION
     session = tmp_path / "session"
     session.mkdir()
     for slot in ("a", "b"):

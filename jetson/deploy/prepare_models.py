@@ -10,8 +10,8 @@ import subprocess
 import sys
 import time
 
-from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
-from pipeline.production.jetson_performance import JetsonPerformanceLease
+from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, load_production_config
+from pipeline.runtime.jetson_performance import JetsonPerformanceLease
 
 
 OC3_COUNTER_ROOT = Path("/sys/class/hwmon")
@@ -166,16 +166,16 @@ def prepare(
     selected = load_production_config(config_path)
     model = selected.app.model
     builds = [
-        ("detector", "pipeline.production.detection.build", model.yolo_model, model.yolo_engine_path,
+        ("detector", "pipeline.detection.build", model.yolo_model, model.yolo_engine_path,
          ["--task", "detect", "--imgsz", str(model.detector_max_side)]),
-        ("pose", "pipeline.production.detection.build", model.topdown_pose_model,
+        ("pose", "pipeline.detection.build", model.topdown_pose_model,
          model.topdown_pose_engine_path, ["--task", "pose", "--imgsz", str(max(model.topdown_pose_input))]),
-        ("adaface", "pipeline.production.recognition.build_adaface", model.adaface_model_path,
+        ("adaface", "pipeline.recognition.build_adaface", model.adaface_model_path,
          model.adaface_engine_path, []),
     ]
     pad = selected.anti_spoof
     if pad.enabled and pad.runtime == "tensorrt":
-        builds.append(("pad", "pipeline.production.recognition.build_pad", pad.model_path, pad.engine_path, []))
+        builds.append(("pad", "pipeline.recognition.build_pad", pad.model_path, pad.engine_path, []))
     selected_components = set(MODEL_COMPONENTS if components is None else components)
     unknown = selected_components - set(MODEL_COMPONENTS)
     if unknown:

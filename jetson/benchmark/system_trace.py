@@ -22,7 +22,7 @@ from .collect import save
 
 
 def _hardware_samples(path: Path, stop: threading.Event) -> None:
-    from pipeline.production.system_resources import jetson_clock_snapshot, jetson_power_snapshot, jetson_thermal_snapshot
+    from pipeline.runtime.system_resources import jetson_clock_snapshot, jetson_power_snapshot, jetson_thermal_snapshot
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
     gpu_root = Path("/sys/devices/platform/17000000.gpu/devfreq_dev")
     controls = {name: gpu_root / source for name, source in
@@ -315,7 +315,7 @@ def capture(
         raise RuntimeError("Kernel tracing is already configured; finish that trace first")
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=False)
-    from pipeline.production.recording.policy import AutomaticRecordingPolicy
+    from pipeline.recording.policy import AutomaticRecordingPolicy
     reserve = AutomaticRecordingPolicy.from_config().recording_reserve_bytes
     if shutil.disk_usage(root).free < reserve + 512 * 1024**2:
         raise RuntimeError("Collect old benchmark output first; tracing needs 512 MiB above the recording reserve")

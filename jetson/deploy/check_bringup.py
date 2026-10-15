@@ -13,7 +13,7 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "output" / "jetson_bringup"
-DEFAULT_CONFIG_PATH = ROOT_DIR / "pipeline/production/config.json"
+DEFAULT_CONFIG_PATH = ROOT_DIR / "pipeline/runtime/config.json"
 SUMMARY_TAIL_CHARS = 4000
 
 

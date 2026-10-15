@@ -8,15 +8,15 @@ import time
 
 import numpy as np
 
-from pipeline.production.config import FaceConfig
-from pipeline.production.recognition.pose_face_crop import (
+from pipeline.runtime.config import FaceConfig
+from pipeline.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseFaceGeometry,
     _native_pose_face_geometries,
     pose_face_geometries,
     pose_face_geometry,
 )
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 
 
 FRAME_SHAPE = (720, 1280, 3)

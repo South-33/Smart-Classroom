@@ -10,8 +10,8 @@ session. Use -NoCd -NoVenv for a raw host command that does not need the repo.
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson_exec.ps1 -Command @'
 cd ~/SmartCampus
 .venv/bin/python - <<'PY'
-from pipeline.production.config import load_production_config
-print(load_production_config("pipeline/production/config.json").version)
+from pipeline.runtime.config import load_production_config
+print(load_production_config("pipeline/runtime/config.json").app.model.yolo_model)
 PY
 '@
 

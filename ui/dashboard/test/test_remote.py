@@ -11,13 +11,13 @@ import cv2
 import numpy as np
 import pytest
 
-from pipeline.production.control_ipc import ControlServer
-from pipeline.production.ipc_contracts import ControlResponse
-from pipeline.production.attendance.store import AttendanceStore
-from pipeline.production.recognition.candidate_gallery import CandidateFaceStore
+from pipeline.runtime.control_ipc import ControlServer
+from pipeline.runtime.ipc_contracts import ControlResponse
+from pipeline.attendance.store import AttendanceStore
+from pipeline.recognition.candidate_gallery import CandidateFaceStore
 from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.server import RemoteServer
-from pipeline.production.preview.ipc import PreviewStreamWriter, write_status
+from pipeline.preview.ipc import PreviewStreamWriter, write_status
 
 
 def _wait_for_preview(reader, *, timeout: float = 3.0):
@@ -474,7 +474,7 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path / "ipc",
-        production_config_path=Path("pipeline/production/config.json"),
+        production_config_path=Path("pipeline/runtime/config.json"),
         face_candidate_db_path=candidate_db,
     )
     server_thread = _server_thread(server)
@@ -564,7 +564,7 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path / "ipc",
-        production_config_path=Path("pipeline/production/config.json"),
+        production_config_path=Path("pipeline/runtime/config.json"),
         face_candidate_db_path=candidate_db,
     )
     server_thread = _server_thread(server)

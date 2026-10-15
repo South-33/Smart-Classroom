@@ -119,7 +119,7 @@ _EXAMPLE_CACHE_SOURCE_PATHS = (
     "pipeline/passage/training/timing.py",
     "pipeline/passage/training/worlds.py",
     "pipeline/passage/features.py",
-    "pipeline/production/tracking/tracktrack.yaml",
+    "pipeline/tracking/tracktrack.yaml",
     "pyproject.toml",
 )
 

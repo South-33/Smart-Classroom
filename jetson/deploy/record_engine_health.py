@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from pipeline.production.ipc_paths import default_ipc_dir
+from pipeline.runtime.ipc_paths import default_ipc_dir
 
 
 TELEMETRY_SCHEMA_VERSION = 1

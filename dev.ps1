@@ -33,7 +33,7 @@ $validationCommands = [ordered]@{
     "video" = @{ Args = @("pipeline/passage/review/recordings.py"); Summary = "Recording diagnostics and frozen-label audits; normal review uses jetson passage-review" }
     "replay" = @{ Args = @("pipeline/passage/benchmark/replay.py"); Summary = "Replay recorded video through production inference" }
     "remote" = @{ Args = @("ui/dashboard/client/client.py"); Summary = "Exercise remote previews during a Jetson soak" }
-    "record" = @{ Args = @("pipeline/production/cameras/record.py"); Summary = "Record synchronized doorway cameras" }
+    "record" = @{ Args = @("pipeline/cameras/record.py"); Summary = "Record synchronized doorway cameras" }
     "inspect" = @{ Args = @("pipeline/passage/review/replay.py"); Summary = "Build the synchronized replay viewer" }
 }
 
@@ -349,7 +349,7 @@ function Invoke-Doctor {
     if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
         $version = & $venvPython --version 2>&1
         Write-Host ("Python     : OK - {0}" -f $version)
-        & $venvPython -c "import pipeline.production; print('Package    : OK - ' + pipeline.production.__file__)"
+        & $venvPython -c "import pipeline.runtime; print('Package    : OK - ' + pipeline.runtime.__file__)"
         if ($LASTEXITCODE -ne 0) { $failures.Add("smartcampus is not importable from .venv") }
         $torchStatus = @(& $venvPython -c "import json, torch; print(json.dumps({'version':torch.__version__,'cuda_available':torch.cuda.is_available(),'cuda_build':torch.version.cuda,'device':torch.cuda.get_device_name(0) if torch.cuda.is_available() else None}))" 2>$null)
         if ($LASTEXITCODE -eq 0 -and $torchStatus.Count) {
@@ -385,7 +385,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("pipeline/production/config.json", "ui\web\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
+    foreach ($path in @("pipeline/runtime/config.json", "ui\web\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -548,7 +548,7 @@ try {
         "doctor" { Invoke-Doctor }
         "check" {
             Require-VenvPython
-            Invoke-NativeChecked $venvPython @("-m", "pipeline.production.config", "--config", "pipeline/production/config.json") "Production settings are invalid"
+            Invoke-NativeChecked $venvPython @("-m", "pipeline.runtime.config", "--config", "pipeline/runtime/config.json") "Production settings are invalid"
         }
         "validate" {
             $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "help" }
@@ -593,7 +593,7 @@ try {
             $jetsonAction = if ($ActionArgs.Count) { [string]$ActionArgs[0] } else { "help" }
             if ($jetsonAction.ToLowerInvariant() -in @("deploy", "engine-deploy")) {
                 Require-VenvPython
-                $configArgs = @("-m", "pipeline.production.config", "--config", "pipeline/production/config.json")
+                $configArgs = @("-m", "pipeline.runtime.config", "--config", "pipeline/runtime/config.json")
                 Invoke-NativeChecked $venvPython $configArgs "Production settings are invalid" | Out-Null
             }
             $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"

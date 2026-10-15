@@ -40,7 +40,7 @@ from pipeline.passage.training.timing import (
 )
 
 
-DEFAULT_TRACKER = Path("pipeline/production/tracking/tracktrack.yaml")
+DEFAULT_TRACKER = Path("pipeline/tracking/tracktrack.yaml")
 
 
 DEFAULT_SAMPLE_HZ = 10.0

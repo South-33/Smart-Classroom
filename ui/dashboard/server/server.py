@@ -28,29 +28,29 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 import uvicorn
 
-from pipeline.production.ipc_contracts import (
+from pipeline.runtime.ipc_contracts import (
     MAX_CONTROL_MESSAGE_BYTES,
     ControlRequest,
     ControlResponse,
 )
-from pipeline.production.attendance.store import (
+from pipeline.attendance.store import (
     default_attendance_path,
     read_attendance_day,
 )
-from pipeline.production.attendance.calendar import AttendanceCalendar
-from pipeline.production.control_ipc import send_control_request
-from pipeline.production.runtime_metrics import MetricSet, RollingRate
-from pipeline.production.recording.status import read_recorder_status
-from pipeline.production.recording.library import RecordingLibrary
-from pipeline.production.recognition.candidate_gallery import (
+from pipeline.attendance.calendar import AttendanceCalendar
+from pipeline.runtime.control_ipc import send_control_request
+from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
+from pipeline.recording.status import read_recorder_status
+from pipeline.recording.library import RecordingLibrary
+from pipeline.recognition.candidate_gallery import (
     apply_candidate_review_action,
     candidate_face_image,
     candidate_review_payload,
 )
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
-from pipeline.production.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
-from pipeline.production.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
+from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
+from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
 from classroom.control import RoomController
 from classroom.automation import RoomAutomation

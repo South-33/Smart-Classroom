@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
-from pipeline.production.inference_batch import pop_pending_recognition_batch
+from pipeline.runtime.inference_batch import pop_pending_recognition_batch
 
 
 import pipeline.passage.benchmark.replay as REPLAY
@@ -70,7 +70,7 @@ def test_pose_free_replay_uses_production_tracker_base_without_weakening_product
             topdown_pose_model=None,
             yolo_model="detector.pt",
             yolo_engine_path="detector.engine",
-            tracker=str(Path(__file__).resolve().parents[3] / "production/tracking/tracktrack.yaml"),
+            tracker=str(Path(__file__).resolve().parents[3] / "tracking/tracktrack.yaml"),
             person_confidence=0.18,
             yolo_task="detect",
             detector_max_side=640,

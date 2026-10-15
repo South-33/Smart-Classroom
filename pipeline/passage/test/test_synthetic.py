@@ -1171,13 +1171,13 @@ def test_passage_runtime_observations_keep_pose_but_strip_actor_identity() -> No
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
     )
     second_observations, second_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
     )
 
     assert first_observations
@@ -1221,13 +1221,13 @@ def test_bbox_only_replay_preserves_tracker_lifecycle_without_pose_work() -> Non
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
     )
     bbox_only, bbox_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         include_pose=False,
     )
 
@@ -1271,20 +1271,20 @@ def test_passage_cadence_stress_happens_before_tracktrack_and_keeps_real_time() 
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
     )
     first_observations, first_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         cadence_profile=profile,
     )
     second_observations, second_labels = _runtime_observations(
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         cadence_profile=profile,
     )
 
@@ -1327,7 +1327,7 @@ def test_synthetic_replay_uses_actual_tracktrack_retirement_not_last_observation
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         cadence_profile=no_gaps,
     )
 
@@ -1361,7 +1361,7 @@ def test_synthetic_clip_boundary_is_censored_when_retirement_is_not_observed() -
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         cadence_profile=SyntheticCadenceProfile(
             gap_start_probability=0.0,
             gap_min_ms=0.0,
@@ -1461,7 +1461,7 @@ def test_wrong_person_pose_payload_still_goes_through_production_pose_matcher() 
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         pose_profile=SyntheticPoseProfile(
             **common,
             candidate_keypoint_permutation_probability=0.0,
@@ -1472,7 +1472,7 @@ def test_wrong_person_pose_payload_still_goes_through_production_pose_matcher() 
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         pose_profile=SyntheticPoseProfile(
             **common,
             candidate_keypoint_permutation_probability=1.0,
@@ -1580,7 +1580,7 @@ def test_forced_motion_style_round_trips_from_detector_stream_into_pose_replay()
         world,
         stream,
         cameras=cameras,
-        tracker_args=_tracker_args(Path("pipeline/production/tracking/tracktrack.yaml")),
+        tracker_args=_tracker_args(Path("pipeline/tracking/tracktrack.yaml")),
         pose_profile=SyntheticPoseProfile(
             full_dropout_probability=0.0,
             base_joint_dropout_probability=0.0,

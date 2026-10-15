@@ -34,7 +34,7 @@ One React/Vite app runs in the browser. The existing Jetson remote service uses 
 
 The laptop can open that same URL in the small Tauri wrapper under `desktop`. It owns no API, authentication, camera transport, state or frontend assets. The installed `smartcampus` command opens that window.
 
-The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.production.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
+The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
 Saved-footage frame requests have a ten-second timeout. A stalled decode or
 connection releases playback's one pending request so its existing retry logic
@@ -46,7 +46,7 @@ Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the bro
 
 ## Streaming
 
-Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. `pipeline/production/config.json:preview` owns rate, JPEG quality and size. Server startup and the device benchmark read that same selection. The current selection retains 30 FPS and JPEG quality 72; delivered rate follows available processed frames. These settings do not change camera capture FPS.
+Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. `pipeline/runtime/config.json:preview` owns rate, JPEG quality and size. Server startup and the device benchmark read that same selection. The current selection retains 30 FPS and JPEG quality 72; delivered rate follows available processed frames. These settings do not change camera capture FPS.
 
 On Oct 11, framed camera delivery was simplified from two ASGI body chunks per frame (protocol header, then the already-shared JPEG) to one contiguous body chunk. The byte stream is unchanged and the client still uses exact-length reads; JPEG encoding, quality, dimensions and cadence are unchanged. In the matched short Jetson A/B, `ui/dashboard/server/server.py` was the only source difference: remote-process CPU fell from about 36.9% to 33.3% of one core in busy and 28.4% to 27.2% in overload, while processed throughput rose from about 25.25 to 25.59 FPS/camera busy and 18.56 to 19.09 overload. Recording-pair drops stayed zero. Keep the change as a small protocol-delivery work reduction; it does not remove the remaining overload misses/replacements. Evidence: [remote-onechunk-20261011.json](../../jetson/receipts/remote-onechunk-20261011.json).
 

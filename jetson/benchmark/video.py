@@ -15,7 +15,7 @@ DEFAULT_MANIFEST = Path(__file__).parent / "data" / "real-recordings-20261008.js
 
 def score_reviewed_crossings(window: dict, result: dict) -> dict | None:
     """Reuse existing review truth and scoring, limited to complete window intervals."""
-    from pipeline.production.recording.timing import load_timing_rows
+    from pipeline.recording.timing import load_timing_rows
     from pipeline.passage.training.installed_evaluation import (
         map_reviewed_intervals_to_capture_time, _score_settled_events,
     )
@@ -82,7 +82,7 @@ def selected_windows(manifest: Path, case: str | None = None) -> list[dict]:
             raise ValueError("Case names must be unique directory names")
         names.add(name)
         source = (ROOT / window["source_directory"]).resolve()
-        if not source.is_relative_to((ROOT / "pipeline/production/recording/data").resolve()):
+        if not source.is_relative_to((ROOT / "pipeline/recording/data").resolve()):
             raise ValueError("Recording sources must stay with the recording owner")
         for filename, expected in window["source_file_hashes"].items():
             path = (source / filename).resolve()

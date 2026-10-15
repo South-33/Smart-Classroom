@@ -24,7 +24,7 @@ import numpy as np
 
 from ultralytics.engine.results import Boxes
 from ultralytics.trackers.track_tracker import TRACKTRACK, TTSTrack
-from pipeline.production.pose.yolo_pose_frame import PoseFrameDetections, match_pose_to_tracks
+from pipeline.pose.yolo_pose_frame import PoseFrameDetections, match_pose_to_tracks
 
 from pipeline.passage.training.worlds import (
     Actor,

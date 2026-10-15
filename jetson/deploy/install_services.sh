@@ -106,8 +106,8 @@ else
   echo "WARNING: passwordless sudo unavailable; system service trim and the Jetson performance helper were not refreshed" >&2
 fi
 
-if [[ ! -f "$repo_root/pipeline/production/config.json" ]]; then
-  echo "Tracked production config is missing: $repo_root/pipeline/production/config.json" >&2
+if [[ ! -f "$repo_root/pipeline/runtime/config.json" ]]; then
+  echo "Tracked production config is missing: $repo_root/pipeline/runtime/config.json" >&2
   exit 4
 fi
 
@@ -123,7 +123,7 @@ cat >"$bin_dir/smartcampus-engine" <<EOF
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
-exec $(printf '%q' "$python") -m pipeline.production.run --config pipeline/production/config.json
+exec $(printf '%q' "$python") -m pipeline.runtime.run --config pipeline/runtime/config.json
 EOF
 
 cat >"$bin_dir/smartcampus-recorder" <<EOF
@@ -131,7 +131,7 @@ cat >"$bin_dir/smartcampus-recorder" <<EOF
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
-exec $(printf '%q' "$python") -m pipeline.production.recording.recorder
+exec $(printf '%q' "$python") -m pipeline.recording.recorder
 EOF
 
 cat >"$bin_dir/smartcampus-remote" <<EOF
@@ -176,7 +176,7 @@ chmod 0755 \
   "$bin_dir/smartcampus-remote" \
   "$bin_dir/smartcampus-terminal"
 
-# Recording policy lives in pipeline/production/config.json.
+# Recording policy lives in pipeline/runtime/config.json.
 
 if [[ ! -f "$settings_dir/remote.env" ]]; then
   cat >"$settings_dir/remote.env" <<'EOF'

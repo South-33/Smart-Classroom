@@ -1,7 +1,7 @@
 import numpy as np
 
 from pipeline.passage.features import scene_people_features
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 
 
 def test_batch_features_keep_missing_pose_clipping_and_association_semantics():

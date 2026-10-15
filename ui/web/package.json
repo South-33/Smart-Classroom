@@ -2,7 +2,6 @@
   "name": "smartcampus-enrollment",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@12.9.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

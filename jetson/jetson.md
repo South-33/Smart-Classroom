@@ -1,6 +1,10 @@
 # Jetson operations
 
-This is the operational runbook for the SmartCampus Jetson. Keep it short. Architecture belongs in [`../pipeline/pipeline.md`](../pipeline/pipeline.md), camera behavior in [`../pipeline/production/cameras/cameras.md`](../pipeline/production/cameras/cameras.md), and Passage work in [`../pipeline/passage/passage.md`](../pipeline/passage/passage.md).
+This is the operational runbook for the SmartCampus Jetson. Keep it short. Architecture belongs in [`../pipeline/pipeline.md`](../pipeline/pipeline.md), camera behavior in [`../pipeline/cameras/cameras.md`](../pipeline/cameras/cameras.md), and Passage work in [`../pipeline/passage/passage.md`](../pipeline/passage/passage.md).
+
+`receipts/` keeps measurements referenced by current decisions and their source
+receipts. One-off reports with no active references live in Git history; do not
+add a separate archive or keep a running log of routine checks.
 
 ## Normal workflow
 
@@ -13,7 +17,7 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 ```
 
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
-Candidate naming uses the Convex source-session completion and sample-metadata contract. Deploy its matching backend schema/functions before a worker that sends those fields; the Jetson deploy command updates device services, not Convex. Candidate capture/quality audits belong to `pipeline.production.recognition.pilot_gallery_eval candidates`; native current-contract evidence and independent visit labels remain necessary for identity claims.
+Candidate naming uses the Convex source-session completion and sample-metadata contract. Deploy its matching backend schema/functions before a worker that sends those fields; the Jetson deploy command updates device services, not Convex. Candidate capture/quality audits belong to `pipeline.recognition.pilot_gallery_eval candidates`; native current-contract evidence and independent visit labels remain necessary for identity claims.
 
 The [October 15 pilot receipt](receipts/face-profile-pilot-20261015.json) records
 native face alignment, the review flow, all-person collection and loaded checks.
@@ -70,9 +74,9 @@ An optional research-audit schedule is not a deployment requirement. Recorder
 code owns its persistence. Engine-only deployment still refuses an active audit
 and checks that the recorder was not restarted.
 
-Recorder deployment accepts runtime Python files directly under `pipeline/production/recording`, including its policy reader. It follows the owner folder rather than a second filename list. Use normal `deploy` when changing the shared production config.
+Recorder deployment accepts runtime Python files directly under `pipeline/recording`, including its policy reader. It follows the owner folder rather than a second filename list. Use normal `deploy` when changing the shared production config.
 
-`pipeline/production/recording/ipc.py` is shared by the engine writer and recorder reader. Its v2 reader accepts legacy v1 JSON metadata. For a selective IPC protocol rollout, deploy the backward-compatible recorder reader first, verify health, then deploy the engine writer. A normal full deploy can update both together.
+`pipeline/recording/ipc.py` is shared by the engine writer and recorder reader. Its v2 reader accepts legacy v1 JSON metadata. For a selective IPC protocol rollout, deploy the backward-compatible recorder reader first, verify health, then deploy the engine writer. A normal full deploy can update both together.
 
 For read-only investigation:
 
@@ -202,7 +206,7 @@ journalctl --user -u smartcampus-recorder.service -n 100 --no-pager
 
 ## Device-local engines
 
-Deployment builds the artifacts selected by `pipeline/production/config.json`. Stage builders own their model formats. Paths are relative to the config folder. Rebuild device artifacts when their manifests are stale. Do not edit manifests to hide a mismatch.
+Deployment builds the artifacts selected by `pipeline/runtime/config.json`. Stage builders own their model formats. Paths are relative to the config folder. Rebuild device artifacts when their manifests are stale. Do not edit manifests to hide a mismatch.
 
 Full tracked sync and deployment save their file manifest in
 `jetson/deploy/output/source_manifest.json`. The alignment command checks those
@@ -213,15 +217,15 @@ full-deployment receipt.
 Inspect installed manifests with:
 
 ```bash
-cat pipeline/production/detection/models/yolo26n.engine.json
-cat pipeline/production/pose/models/yolo26n-pose.engine.json
+cat pipeline/detection/models/yolo26n.engine.json
+cat pipeline/pose/models/yolo26n-pose.engine.json
 ```
 
 ## Automatic recording
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `pipeline/production/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/production/config.json:recording`; the recorder and benchmark use the same reader. The old `recorder.env` selectors and audit mutation commands are retired. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space.
+The recorder uses one root, `pipeline/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/runtime/config.json:recording`; the recorder and benchmark use the same reader. The old `recorder.env` selectors and audit mutation commands are retired. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space.
 
 Recorder shutdown lets the parent drain and close its encoders before forced cleanup (`KillMode=mixed`, with the existing 10-second timeout). Benchmark clients copy these installed stop settings. A zero service exit does not prove each video closed successfully; reports inspect session state and errors. See the [Jetson shutdown check](receipts/recording-shutdown-20261008.json).
 
@@ -608,7 +612,7 @@ the kernel buffer size, clock and tracing state.
 
 ```bash
 df -h /
-du -sh pipeline/production/recording/data
+du -sh pipeline/recording/data
 ```
 
 ## Health
@@ -740,7 +744,7 @@ For hardware-specific checks:
 
 ```bash
 python jetson/hardware/check_acceleration.py
-python jetson/hardware/camera_diagnostics.py --config pipeline/production/config.json
+python jetson/hardware/camera_diagnostics.py --config pipeline/runtime/config.json
 ```
 
 ## Models and enrollment

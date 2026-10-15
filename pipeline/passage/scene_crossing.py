@@ -23,7 +23,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 from pipeline.passage.features import scene_people_features
 
 

@@ -9,10 +9,10 @@ import os
 from pathlib import Path
 import sys
 
-from pipeline.production.runtime_env import configure_inference_process_environment
+from pipeline.runtime.runtime_env import configure_inference_process_environment
 configure_inference_process_environment()
-from pipeline.production.config import PRODUCTION_CONFIG_PATH
-from pipeline.production.jetson_performance import (
+from pipeline.runtime.config import PRODUCTION_CONFIG_PATH
+from pipeline.runtime.jetson_performance import (
     CPU_MAX_FREQUENCIES_KHZ,
     GPU_PROFILE_MHZ,
     GPU_PROFILE_RANGES,
@@ -137,7 +137,7 @@ def main() -> int:
     )
     video = commands.add_parser("video", help="Replay frozen real windows; no synthetic outputs or accuracy claims without labels")
     from .video import DEFAULT_MANIFEST
-    from pipeline.production.run import DEFAULT_REGISTRY_PATH
+    from pipeline.runtime.run import DEFAULT_REGISTRY_PATH
     video.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     video.add_argument("--case", help="One selected case; default runs all windows")
     video.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)

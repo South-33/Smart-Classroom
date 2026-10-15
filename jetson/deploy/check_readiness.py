@@ -17,8 +17,8 @@ for path in (ROOT_DIR, SRC_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from pipeline.production.logging_config import preload_onnxruntime  # noqa: E402
-from pipeline.production.config import (
+from pipeline.runtime.logging_config import preload_onnxruntime  # noqa: E402
+from pipeline.runtime.config import (
     DEFAULT_ADAFACE_MODEL_SOURCE,
     PRODUCTION_CONFIG_PATH,
     load_production_config,
@@ -189,12 +189,12 @@ def _missing_model_files(models: dict[str, Any]) -> list[str]:
 
 def _project_import_info() -> dict[str, Any]:
     modules = [
-        "pipeline.production.config",
-        "pipeline.production.engine",
+        "pipeline.runtime.config",
+        "pipeline.runtime.engine",
         "ui.dashboard.terminal.app",
-        "pipeline.production.cameras.camera_reader_process",
-        "pipeline.production.tracking.tracker",
-        "pipeline.production.recognition.adaface_embedder",
+        "pipeline.cameras.camera_reader_process",
+        "pipeline.tracking.tracker",
+        "pipeline.recognition.adaface_embedder",
     ]
     return {name: _module_status(name) for name in modules}
 

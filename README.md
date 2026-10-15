@@ -79,7 +79,7 @@ For focused work, use these entry points; each domain owns its detailed command 
 
 Completed work lives on `main`; temporary agent worktrees are integrated and removed.
 Each owner keeps its ignored generated files in `output/` and durable inputs in
-`data/`. Recordings live under `pipeline/production/recording/data`. Preserve
+`data/`. Recordings live under `pipeline/recording/data`. Preserve
 evidence needed to reproduce a result. Generated caches and build output can be
 removed with `.\dev.ps1 clean`.
 
@@ -87,7 +87,7 @@ removed with `.\dev.ps1 clean`.
 
 - [`pipeline/pipeline.md`](pipeline/pipeline.md) for shared engineering decisions and measured constraints.
 - [`pipeline/passage/passage.md`](pipeline/passage/passage.md) for Passage inputs, the synthetic training loop, real diagnostics and Jetson evaluation.
-- [`pipeline/production/cameras/cameras.md`](pipeline/production/cameras/cameras.md) for camera setup and exposure policy.
+- [`pipeline/cameras/cameras.md`](pipeline/cameras/cameras.md) for camera setup and exposure policy.
 - [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.
 - [`classroom/classroom.md`](classroom/classroom.md)
   for verified Room 5 device mappings, automation semantics, and gateway recovery.

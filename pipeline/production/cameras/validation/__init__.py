@@ -1,1 +1,0 @@
-"""Camera-specific validation tools."""

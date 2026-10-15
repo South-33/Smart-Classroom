@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from pipeline.production import jetson_performance
+from pipeline.runtime import jetson_performance
 
 
 def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:

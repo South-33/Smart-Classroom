@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+
+import numpy as np
+import pytest
+
+from pipeline.recognition.candidate_profiles import (
+    build_candidate_profiles,
+    capture_view,
+    sample_quality,
+    CAPTURE_CONTRACT,
+)
+from pipeline.recognition.candidate_gallery import replay_review_topology
+
+
+def _rows(encounter: str, angles: list[float], *, visit: int, slot: str = "A") -> list[dict]:
+    rows = []
+    for index, angle in enumerate(angles):
+        radians = math.radians(angle)
+        capture_id = f"{encounter}-{index}"
+        rows.append({
+            "capture_id": capture_id,
+            "encounter_id": encounter,
+            "created_at": visit * 10 + index,
+            "timestamp_ms": visit * 10000 + index * 1000,
+            "run_id": "run",
+            "slot_id": slot,
+            "backend_id": "test-rgb",
+            "embedding_dim": 2,
+            "embedding": np.array([math.cos(radians), math.sin(radians)], dtype="<f4").tobytes(),
+            "face_sha256": hashlib.sha256(capture_id.encode()).hexdigest(),
+            "quality_json": json.dumps({"laplacian_var": 80, "mean_luma": 110, "capture_view": "center", "capture_contract": CAPTURE_CONTRACT}),
+            "face_bbox_json": "[0,0,112,112]",
+        })
+    return rows
+
+
+def _profiles(rows: list[dict]) -> list[dict]:
+    return build_candidate_profiles(rows, replay_review_topology({row["encounter_id"] for row in rows}, []))
+
+
+def test_one_lucky_embedding_does_not_join_profiles() -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("b", [0, 100], visit=2)
+    assert len(_profiles(rows)) == 2
+
+
+def test_added_visits_cannot_extend_the_fixed_identity_reference() -> None:
+    rows = _rows("a", [0, 1], visit=1)
+    rows += _rows("b", [49, 50], visit=2)
+    rows += _rows("c", [99, 100], visit=3)
+    profiles = _profiles(rows)
+    assert sorted(sorted(profile["encounter_ids"]) for profile in profiles) == [["a", "b"], ["c"]]
+
+
+def test_ambiguous_competitors_remain_separate() -> None:
+    rows = _rows("a", [0, 1], visit=1)
+    rows += _rows("b", [100, 101], visit=2)
+    rows += _rows("c", [50, 51], visit=3)
+    assert len(_profiles(rows)) == 3
+
+
+def test_mixed_seed_cannot_authorize_future_members() -> None:
+    rows = _rows("a", [0, 100], visit=1) + _rows("b", [0, 1], visit=2)
+    assert len(_profiles(rows)) == 2
+
+
+def test_simultaneous_same_camera_tracks_stay_separate() -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("b", [0, 1], visit=1)
+    assert len(_profiles(rows)) == 2
+
+
+def test_one_source_face_cannot_authorize_a_cross_visit_group() -> None:
+    rows = _rows("a", [0], visit=1) + _rows("b", [0, 1], visit=2)
+    assert len(_profiles(rows)) == 2
+
+
+def test_incompatible_backends_cannot_join() -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("b", [0, 1], visit=2)
+    for row in rows[2:]:
+        row["backend_id"] = "different-checkpoint"
+    assert len(_profiles(rows)) == 2
+
+
+def test_earlier_incomplete_crop_contract_cannot_seed_new_profiles() -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("b", [0, 1], visit=2)
+    for row in rows[:2]:
+        row["quality_json"] = "{}"
+    profiles = _profiles(rows)
+    assert len(profiles) == 2
+    assert sum(profile["current_crop_contract"] for profile in profiles) == 1
+
+
+def test_quality_ranks_native_detail_and_reports_darkness_separately() -> None:
+    good = sample_quality({"laplacian_var": 100, "mean_luma": 135}, [0, 0, 112, 112])
+    poor = sample_quality({"laplacian_var": 20, "mean_luma": 10, "black_clip_ratio": 0.4}, [0, 0, 40, 40])
+    assert good["selection_score"] > poor["selection_score"]
+    assert "Low light" in poor["defects"]
+    assert "Small native face" in poor["defects"]
+
+
+@pytest.mark.parametrize(("offset", "expected"), [(-20, "left"), (0, "center"), (20, "right")])
+def test_view_uses_only_observed_eyes_and_nose(offset: int, expected: str) -> None:
+    points = np.array([[0, 0], [100, 0], [50 + offset, 50], [-999, 999], [999, -999]], dtype=np.float32)
+    assert capture_view(points) == expected

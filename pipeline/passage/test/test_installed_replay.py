@@ -10,9 +10,9 @@ from pipeline.passage.training.installed_replay import (
     _source_only_contract,
     _timing_report,
 )
-from pipeline.production.detection.prepare import prepare_detector_frame_for_shape
+from pipeline.detection.prepare import prepare_detector_frame_for_shape
 from pipeline.passage.training.runtime_tape import lifecycle_windows, recorded_runtime_tape
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 
 import cv2
 import numpy as np

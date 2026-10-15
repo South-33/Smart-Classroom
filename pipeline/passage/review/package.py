@@ -29,15 +29,15 @@ _PIPELINE_SRC = _REPO_ROOT / "."
 if str(_PIPELINE_SRC) not in sys.path:
     sys.path.insert(0, str(_PIPELINE_SRC))
 
-from pipeline.production.recording.writer import (
+from pipeline.recording.writer import (
     PASSAGE_BOTTOM_CONTACT_RATIO,
     REVIEW_SUMMARY_VERSION,
     build_recording_review_summary,
     passage_review_windows,
 )
-from pipeline.production.recording.sidecars import open_jsonl_text, samples_path
-from pipeline.production.recording.timing import load_timing_rows
-from pipeline.production.recording.library import SITE_TIME_ZONE
+from pipeline.recording.sidecars import open_jsonl_text, samples_path
+from pipeline.recording.timing import load_timing_rows
+from pipeline.recording.library import SITE_TIME_ZONE
 
 
 PACKAGE_FILENAME = "package.json"

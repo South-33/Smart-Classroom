@@ -130,7 +130,7 @@ def _ensure_trace(
             f"benchmark source session mismatch for {session_id}: {resolved_session_id!r}"
         )
     replay_installed_session(
-        config_path=_REPO_ROOT / "pipeline/production/config.json",
+        config_path=_REPO_ROOT / "pipeline/runtime/config.json",
         inside_video=inside_video,
         outside_video=outside_video,
         ground_truth_path=ground_truth,
@@ -670,9 +670,9 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     selected_model = args.scene_crossing_model
     if selected_model is None:
-        from pipeline.production.config import load_production_config
+        from pipeline.runtime.config import load_production_config
 
-        policy = load_production_config(_REPO_ROOT / "pipeline/production/config.json").passage
+        policy = load_production_config(_REPO_ROOT / "pipeline/runtime/config.json").passage
         if not policy.enabled or policy.model_path is None:
             parser.error("Passage is disabled in production; specify a model to evaluate a candidate")
         selected_model = Path(policy.model_path)

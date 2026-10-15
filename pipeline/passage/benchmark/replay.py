@@ -38,28 +38,28 @@ for path in (ROOT, PIPELINE_ROOT, SRC):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from pipeline.production.runtime_env import configure_inference_process_environment  # noqa: E402
+from pipeline.runtime.runtime_env import configure_inference_process_environment  # noqa: E402
 
 configure_inference_process_environment()
 
 import cv2  # noqa: E402
-from pipeline.production.backends import create_face_embedder, create_person_tracker  # noqa: E402
-from pipeline.production.recognition.anti_spoof import MiniFasRunner  # noqa: E402
-from pipeline.production.recognition.pose_face_crop import (
+from pipeline.runtime.backends import create_face_embedder, create_person_tracker  # noqa: E402
+from pipeline.recognition.anti_spoof import MiniFasRunner  # noqa: E402
+from pipeline.recognition.pose_face_crop import (
     PoseFaceCalibration,
     PoseKeypointFaceEmbedder,
 )
-from pipeline.production.tracking.tracker import BatchedPersonTracker  # noqa: E402
-from pipeline.production.detection.prepare import (
+from pipeline.tracking.tracker import BatchedPersonTracker  # noqa: E402
+from pipeline.detection.prepare import (
     prepare_detector_frame,
     prepare_detector_frame_for_shape,
 )
-from pipeline.production.config import (
+from pipeline.runtime.config import (
     available_runtime_artifact,
     load_config,
     preferred_runtime_artifact,
 )
-from pipeline.production.inference_batch import (
+from pipeline.runtime.inference_batch import (
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -71,13 +71,13 @@ from pipeline.production.inference_batch import (
     sha256_file,
     validate_model_batch_contract,
 )
-from pipeline.production.runtime_provenance import ArtifactSpec, build_runtime_provenance
-from pipeline.production.passage_publish import PassageObservationBatch, PassageStreamObservation
-from pipeline.production.config import load_production_config  # noqa: E402
-from pipeline.production.recognition.live import RecognitionPipeline  # noqa: E402
-from pipeline.production.timing_trace import stage_marker  # noqa: E402
-from pipeline.production.recognition.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
-from pipeline.production.jetson_performance import (
+from pipeline.runtime.runtime_provenance import ArtifactSpec, build_runtime_provenance
+from pipeline.runtime.passage_publish import PassageObservationBatch, PassageStreamObservation
+from pipeline.runtime.config import load_production_config  # noqa: E402
+from pipeline.recognition.live import RecognitionPipeline  # noqa: E402
+from pipeline.runtime.timing_trace import stage_marker  # noqa: E402
+from pipeline.recognition.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
+from pipeline.runtime.jetson_performance import (
     DEFAULT_HELPER,
     HELPER_ENV,
     GPU_PROFILE_MHZ,
@@ -85,7 +85,7 @@ from pipeline.production.jetson_performance import (
     JetsonPerformanceLease,
     is_jetson,
 )
-from pipeline.production.system_resources import (
+from pipeline.runtime.system_resources import (
     jetson_clock_snapshot,
     jetson_power_snapshot,
     jetson_thermal_snapshot,
@@ -828,7 +828,7 @@ def _runtime_metadata(
 ) -> dict[str, object]:
     model_config = config.model
     model_path = Path(str(model_config.adaface_model_path))
-    shared_execution_module = SRC / "pipeline" / "production" / "inference_batch.py"
+    shared_execution_module = SRC / "pipeline" / "runtime" / "inference_batch.py"
     has_full_runtime_contract = bool(
         production_config is not None
         and anti_spoof_policy is not None
@@ -960,7 +960,7 @@ def _runtime_metadata(
         "face_detector_resident": getattr(source_embedder, "detector", None) is not None,
         "benchmark_source_sha256": _file_sha256(Path(__file__).resolve()),
         "production_adapter_source_sha256": _file_sha256(
-            SRC / "pipeline" / "production" / "engine.py"
+            SRC / "pipeline" / "runtime" / "engine.py"
         ),
         "shared_execution_module_sha256": _file_sha256(shared_execution_module),
         "runtime_provenance": runtime_provenance,
@@ -1634,7 +1634,7 @@ def _arguments() -> argparse.Namespace:
         help=(
             "Validation-only switch for the shared top-down pose stage. Use "
             "--no-topdown-pose to measure a genuinely pose-free detector/tracker/face path "
-            "without changing pipeline/production/config.json."
+            "without changing pipeline/runtime/config.json."
         ),
     )
     parser.add_argument(
@@ -1702,7 +1702,7 @@ def _arguments() -> argparse.Namespace:
         default=None,
         help=(
             "Validation-only PAD override. By default replay follows anti_spoof.enabled "
-            "from the production config without modifying pipeline/production/config.json."
+            "from the production config without modifying pipeline/runtime/config.json."
         ),
     )
     parser.add_argument(
@@ -1909,8 +1909,8 @@ def _create_replay_person_tracker(
     tracker_kind = yaml.safe_load(Path(config.model.tracker).read_text())["tracker_type"]
     if tracker_kind != "tracktrack":
         # Alternate associations belong to an explicit offline experiment.
-        from pipeline.production.tracking.benchmark.tracker_comparison import ComparisonPersonTracker
-        from pipeline.production.backends import attach_pose
+        from pipeline.tracking.benchmark.tracker_comparison import ComparisonPersonTracker
+        from pipeline.runtime.backends import attach_pose
 
         base = ComparisonPersonTracker(
             model_name=preferred_runtime_artifact(config.model.yolo_model, config.model.yolo_engine_path),

@@ -2,7 +2,7 @@
   "schema": "smartcampus2-fixed-real-recordings-v1",
   "created_date": "2026-10-08",
   "owner": "jetson/benchmark",
-  "source_owner": "pipeline/production/recording/data",
+  "source_owner": "pipeline/recording/data",
   "data_location": "same laptop, referenced original source sessions, no duplicated pixels",
   "bytes_on_disk_referenced": 70174541,
   "new_video_bytes": 0,
@@ -10,7 +10,7 @@
     {
       "case_id": "crowd-occlusion",
       "session_id": "20260923_083353_8a514ddc",
-      "source_directory": "pipeline/production/recording/data/20260923_083353_8a514ddc",
+      "source_directory": "pipeline/recording/data/20260923_083353_8a514ddc",
       "source_file_hashes": {
         "camera_a.mp4": {
           "sha256": "90a57eb9f7a9bf9fc95efb774f2440e1da0f94af4ae107464708b103ee54a417",
@@ -65,7 +65,7 @@
     {
       "case_id": "ordinary-crossing-candidates",
       "session_id": "20260923_090339_f1fc32d7",
-      "source_directory": "pipeline/production/recording/data/20260923_090339_f1fc32d7",
+      "source_directory": "pipeline/recording/data/20260923_090339_f1fc32d7",
       "source_file_hashes": {
         "camera_a.mp4": {
           "sha256": "9811daa2c3fc20c63c8acd1550df68c368d83a1ea835653ddba9e85ca7ed5a5c",
@@ -120,7 +120,7 @@
     {
       "case_id": "faces-close",
       "session_id": "20261005_164720_450c2743",
-      "source_directory": "pipeline/production/recording/data/20261005_164720_450c2743",
+      "source_directory": "pipeline/recording/data/20261005_164720_450c2743",
       "source_file_hashes": {
         "camera_a.mp4": {
           "sha256": "27e5aadff131c7eeb64019214970690fc70b66c885288f1c9e557eeafc154633",
@@ -175,7 +175,7 @@
     {
       "case_id": "seated-activity",
       "session_id": "20261006_092916_d2b1f3f1",
-      "source_directory": "pipeline/production/recording/data/20261006_092916_d2b1f3f1",
+      "source_directory": "pipeline/recording/data/20261006_092916_d2b1f3f1",
       "source_file_hashes": {
         "camera_a.mp4": {
           "sha256": "249f0e7f01781996c8001bacf9a65521029dc3cfbaa502261173a7063408c02a",
@@ -230,7 +230,7 @@
     {
       "case_id": "quiet-night",
       "session_id": "20261005_195935_7a7a0fb2",
-      "source_directory": "pipeline/production/recording/data/20261005_195935_7a7a0fb2",
+      "source_directory": "pipeline/recording/data/20261005_195935_7a7a0fb2",
       "source_file_hashes": {
         "camera_a.mp4": {
           "sha256": "f49594ef66d04e6913e0fa4360645cd8e493a1820a1d25e6ff2e697816ca22ef",

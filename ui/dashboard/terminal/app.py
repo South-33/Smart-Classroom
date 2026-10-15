@@ -21,8 +21,8 @@ if str(SRC_DIR) not in sys.path:
 
 from ui.dashboard.terminal.layout import TERMINAL_HEIGHT, TERMINAL_WIDTH  # noqa: E402
 from ui.dashboard.terminal.view import OpenGLTerminalView, TerminalView  # noqa: E402
-from pipeline.production.logging_config import configure_application_logging  # noqa: E402
-from pipeline.production.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
+from pipeline.runtime.logging_config import configure_application_logging  # noqa: E402
+from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
 
 logger = logging.getLogger("smartcampus.terminal")

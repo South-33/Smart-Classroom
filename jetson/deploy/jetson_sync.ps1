@@ -130,9 +130,9 @@ function Test-SyncSourceAllowed {
     }
     if ($WithGit -and ($path -eq ".git" -or $path.StartsWith(".git/"))) { return $true }
     if ($WithModels) {
-        if ($path.StartsWith("pipeline/production/detection/models/")) { return $true }
-        if ($path.StartsWith("pipeline/production/pose/models/")) { return $true }
-        if ($path.StartsWith("pipeline/production/recognition/models/")) { return $true }
+        if ($path.StartsWith("pipeline/detection/models/")) { return $true }
+        if ($path.StartsWith("pipeline/pose/models/")) { return $true }
+        if ($path.StartsWith("pipeline/recognition/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }
     if ($WithDataModels -and $path.StartsWith("data/models/")) { return $true }
@@ -233,9 +233,9 @@ function Test-SyncExcluded {
 
     if (-not $WithGit -and $dirPath.StartsWith(".git/")) { return $true }
     if (-not $WithModels) {
-        if ($dirPath.StartsWith("pipeline/production/detection/models/")) { return $true }
-        if ($dirPath.StartsWith("pipeline/production/pose/models/")) { return $true }
-        if ($dirPath.StartsWith("pipeline/production/recognition/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/detection/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/pose/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/recognition/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }
 
@@ -509,7 +509,7 @@ try {
         "**/tmp/***",
         "**/experiment/***",
         "**/data/***",
-        "/pipeline/production/recording/data/",
+        "/pipeline/recording/data/",
         "**/node_modules/***",
         "**/target/***",
         "/*.engine",
@@ -536,9 +536,9 @@ try {
     }
     if (-not $WithGit) { $deleteProtect += "/.git/" }
     if (-not $WithModels) {
-        $deleteProtect += "/pipeline/production/detection/models/"
-        $deleteProtect += "/pipeline/production/pose/models/"
-        $deleteProtect += "/pipeline/production/recognition/models/"
+        $deleteProtect += "/pipeline/detection/models/"
+        $deleteProtect += "/pipeline/pose/models/"
+        $deleteProtect += "/pipeline/recognition/models/"
     }
     if (-not ($WithDataModels -or $WithDataBenchmarks -or $WithDataJobs)) {
         $deleteProtect += "/data/"

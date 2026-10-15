@@ -13,7 +13,7 @@ SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from pipeline.production.logging_config import preload_onnxruntime  # noqa: E402
+from pipeline.runtime.logging_config import preload_onnxruntime  # noqa: E402
 
 
 def main() -> int:

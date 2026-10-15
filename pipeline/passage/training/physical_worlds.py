@@ -345,7 +345,7 @@ def installed_research_cameras() -> dict[Role, Camera]:
             origin=(3.15988824, 0.13800000, 1.68100000),
             forward=(0.0, -1.0, 0.0),
             hfov_deg=88.0,
-            hfov_source="pipeline/production/cameras/cameras.md B0497 measured/estimated installed FOV",
+            hfov_source="pipeline/cameras/cameras.md B0497 measured/estimated installed FOV",
         ),
         "inside": Camera(
             slot_id="A",

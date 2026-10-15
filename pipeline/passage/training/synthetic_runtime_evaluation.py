@@ -15,7 +15,7 @@ from pathlib import Path
 import time
 from typing import Sequence
 
-from pipeline.production.runtime_env import configure_inference_process_environment
+from pipeline.runtime.runtime_env import configure_inference_process_environment
 
 configure_inference_process_environment()
 

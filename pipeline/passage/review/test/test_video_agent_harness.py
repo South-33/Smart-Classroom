@@ -46,7 +46,7 @@ from pipeline.passage.review.recordings import (
     _build_dense_overviews,
     _compact_cli_result,
 )
-from pipeline.production.recording.writer import REVIEW_LEASE_MARKER
+from pipeline.recording.writer import REVIEW_LEASE_MARKER
 
 
 def test_batch_save_preserves_durable_truth_until_wiring_and_keeps_group_details(tmp_path: Path) -> None:
@@ -936,7 +936,7 @@ def test_saved_recorded_observations_benchmark_after_pixels_are_deleted(tmp_path
     assert frozen[11]["tracks"]["A"]["tracks"][0]["track_association"]["cost"] == .1
     audit = audit_installed_suite(manifest_path=manifest)
     assert audit["errors"] == []
-    from pipeline.production.config import load_production_config, PRODUCTION_CONFIG_PATH
+    from pipeline.runtime.config import load_production_config, PRODUCTION_CONFIG_PATH
     model_path = Path(load_production_config(PRODUCTION_CONFIG_PATH).passage.model_path)
     result = evaluate_installed_scene_crossing(
         trace_dir=observations, ground_truth_path=Path(row["ground_truth"]),
@@ -1239,7 +1239,7 @@ def test_navigation_resolves_file_edges_from_metadata_before_pixels(tmp_path: Pa
 
 
 def test_claim_refreshes_neighbor_metadata_before_downloading_one_sided_passby(tmp_path: Path) -> None:
-    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
+    from pipeline.recording.writer import REVIEW_SUMMARY_VERSION
     root = tmp_path / "recordings"
     previous = "20260923_075959_previous"
     target = "20260923_080000_passby"

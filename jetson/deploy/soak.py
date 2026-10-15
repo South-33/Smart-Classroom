@@ -19,7 +19,7 @@ SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from pipeline.production.preview.ipc import default_ipc_dir, read_status  # noqa: E402
+from pipeline.preview.ipc import default_ipc_dir, read_status  # noqa: E402
 
 
 SERVICES = {
@@ -93,8 +93,8 @@ def _recording_stress(ipc_dir: Path, fps: float):
     if fps <= 0:
         yield None
         return
-    from pipeline.production.recording.ipc import RecordingStreamReader, request_recording_pair
-    from pipeline.production.recording.writer import DualPreviewRecorder
+    from pipeline.recording.ipc import RecordingStreamReader, request_recording_pair
+    from pipeline.recording.writer import DualPreviewRecorder
 
     stop = threading.Event()
     report = {"target_fps": fps, "submitted_pairs": 0, "source_misses": 0, "error": None}

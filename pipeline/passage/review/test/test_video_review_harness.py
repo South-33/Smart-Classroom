@@ -111,7 +111,7 @@ def test_prepare_review_video_preserves_motion_and_source_binding(tmp_path: Path
 
 
 def test_prepare_encodes_only_the_planners_resolved_windows(tmp_path: Path) -> None:
-    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
+    from pipeline.recording.writer import REVIEW_SUMMARY_VERSION
     session = tmp_path / "session"
     session.mkdir()
     for name in ("camera_a.mp4", "camera_b.mp4"):
@@ -307,7 +307,7 @@ def test_stage_agent_workspace_exposes_only_video(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("fps", [10, 15])
 def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path, fps: int) -> None:
-    from pipeline.production.recording.writer import RecordingReviewSummary
+    from pipeline.recording.writer import RecordingReviewSummary
     session = tmp_path / "session"
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=fps, frames=16 * fps)
@@ -415,7 +415,7 @@ def test_long_clips_map_local_and_refined_times_without_reviewer_math(tmp_path: 
 
 
 def _write_clock_session(session: Path) -> None:
-    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
+    from pipeline.recording.writer import REVIEW_SUMMARY_VERSION
     session.mkdir()
     _write_video(session / "camera_a.mp4", fps=15, frames=30)
     _write_video(session / "camera_b.mp4", fps=15, frames=30, offset=40)
@@ -612,7 +612,7 @@ def test_absolute_clock_and_track_membership_survive_durable_truth_promotion(tmp
 
 
 def test_absolute_clock_maps_every_trimmed_clip_boundary(tmp_path: Path) -> None:
-    from pipeline.production.recording.writer import REVIEW_SUMMARY_VERSION
+    from pipeline.recording.writer import REVIEW_SUMMARY_VERSION
     session = tmp_path / "source"
     session.mkdir()
     for name in ("camera_a.mp4", "camera_b.mp4"):

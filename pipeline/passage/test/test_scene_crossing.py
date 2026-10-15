@@ -78,7 +78,7 @@ from pipeline.passage.training.scene_crossing import (
 )
 from pipeline.passage.training.curriculum import DEFAULT_COUNTS
 from pipeline.passage.training.train import TruthEvent
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 
 
 def test_scene_crossing_reconstruction_specs_are_cache_bound_without_changing_base_cache() -> None:

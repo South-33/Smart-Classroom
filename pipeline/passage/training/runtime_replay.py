@@ -12,7 +12,7 @@ from collections import defaultdict
 import math
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
-from pipeline.production.types import PersonTrack
+from pipeline.runtime.types import PersonTrack
 
 from pipeline.passage.training.geometry import recording_constrained_cameras
 from pipeline.passage.training.runtime_tape import RuntimeTape, SettledEvent

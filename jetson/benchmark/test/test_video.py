@@ -10,7 +10,7 @@ from jetson.benchmark import run, video
 @pytest.fixture
 def selection(tmp_path, monkeypatch):
     monkeypatch.setattr(video, "ROOT", tmp_path)
-    folder = tmp_path / "pipeline/production/recording/data/session"
+    folder = tmp_path / "pipeline/recording/data/session"
     folder.mkdir(parents=True)
     source = folder / "camera_a.mp4"
     source.write_bytes(b"original pixels")
@@ -56,7 +56,7 @@ def test_crossing_scores_use_source_clock_and_exclude_clipped_truth(tmp_path, mo
     rows = [{"video_index": i, "cameras": {"A": {"source_offset_ms": ms},
                                              "B": {"source_offset_ms": ms - 5}}}
             for i, ms in enumerate((0, 100, 200, 800, 900, 1000))]
-    from pipeline.production.recording import timing
+    from pipeline.recording import timing
     monkeypatch.setattr(timing, "load_timing_rows", lambda *_args: rows)
     window = {"session_id": "session", "source_directory": "recording",
               "source_file_hashes": {"camera_a.mp4": {"sha256": "a"}, "camera_b.mp4": {"sha256": "b"}},

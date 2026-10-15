@@ -30,7 +30,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
-$recordingArchiveRelative = "pipeline/production/recording/data"
+$recordingArchiveRelative = "pipeline/recording/data"
 $passageReviewRootRelative = "pipeline/passage/review/data/reviews"
 $passageReviewOutputRelative = "pipeline/passage/review/output"
 $passageVideoReviewsRelative = "$passageReviewOutputRelative/video_reviews"
@@ -617,7 +617,7 @@ if ! .venv/bin/python -c 'import imageio_ffmpeg; raise SystemExit(0 if imageio_f
 fi
 echo '[4/$phaseCount] Refreshing systemd service launchers'
 bash jetson/deploy/install_services.sh --engine-only --defer-restarts
-echo '[5/$phaseCount] Preparing device-local runtime artifacts from pipeline/production/config.json'
+echo '[5/$phaseCount] Preparing device-local runtime artifacts from pipeline/runtime/config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.
 # The outer deploy owns the engine stop/start, so prepare_models does not bounce
 # the service between CUDA-heavy deployment phases.
@@ -1048,7 +1048,7 @@ trap - EXIT
     }
     "engine-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
-            throw "Usage: .\dev.ps1 jetson engine-deploy pipeline/production/config.json pipeline/production/engine.py [other engine-owned paths]"
+            throw "Usage: .\dev.ps1 jetson engine-deploy pipeline/runtime/config.json pipeline/runtime/engine.py [other engine-owned paths]"
         }
         # Ownership follows folders, not a second list of runtime filenames.
         $repoPrefix = $repoRoot.Path.TrimEnd("\") + "\"
@@ -1063,10 +1063,10 @@ trap - EXIT
             }
         ) | Select-Object -Unique
         $unexpected = @($requested | Where-Object {
-            $production = $_ -match '^pipeline/production/.*\.(py|cpp|cu|ya?ml)$' -or $_ -eq 'pipeline/production/config.json'
+            $pipeline = $_ -match '^pipeline/(?!passage/).*\.(py|cpp|cu|ya?ml)$' -or $_ -eq 'pipeline/runtime/config.json'
             $passage = $_ -match '^pipeline/passage/[^/]+\.(py|pt)$'
             $check = $_ -eq 'jetson/deploy/check_production_runtime.py'
-            $_ -match '/(test|experiment|output|data|models)/' -or -not ($production -or $passage -or $check)
+            $_ -match '/(tests?|experiment|output|data|models)/' -or -not ($pipeline -or $passage -or $check)
         })
         if ($unexpected.Count) {
             throw "Engine deploy accepts only engine-owned runtime files. Refusing: $($unexpected -join ', ')"
@@ -1105,7 +1105,7 @@ echo '[2/4] Checking source and recorder boundary'
 __SOURCE_HASH_CHECKS__
 __COMPILE_COMMAND__
 .venv/bin/python - <<'PY'
-from pipeline.production.recording.status import read_recorder_status
+from pipeline.recording.status import read_recorder_status
 
 status = read_recorder_status(max_age_seconds=15.0)
 if not status:
@@ -1125,13 +1125,13 @@ python jetson/deploy/check_production_runtime.py --engine-only --wait-seconds 12
 
 echo '[4/4] Verifying engine feature ownership and recorder isolation'
 .venv/bin/python - <<'PY'
-from pipeline.production.config import load_production_config
-from pipeline.production.preview.ipc import read_status
+from pipeline.runtime.config import load_production_config
+from pipeline.preview.ipc import read_status
 
 status = read_status(max_age_seconds=5.0)
 if not status:
     raise SystemExit('Engine status is unavailable or stale after restart')
-config = load_production_config('pipeline/production/config.json')
+config = load_production_config('pipeline/runtime/config.json')
 passage = status.get('passage') or {}
 if config.passage.enabled:
     if not bool(passage.get('enabled')):
@@ -1170,7 +1170,7 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
     }
     "recorder-deploy" {
         if (-not $ForwardArgs -or $ForwardArgs.Count -eq 0) {
-            throw "Usage: .\dev.ps1 jetson recorder-deploy pipeline/production/recording/recorder.py [other recorder runtime .py paths]"
+            throw "Usage: .\dev.ps1 jetson recorder-deploy pipeline/recording/recorder.py [other recorder runtime .py paths]"
         }
         $repoPrefix = $repoRoot.Path.TrimEnd("\") + "\"
         $requested = @(
@@ -1185,7 +1185,7 @@ echo "recorder_pid=$recorder_pid_after recorder_restarts=$recorder_restarts_afte
         ) | Select-Object -Unique
         # Direct runtime modules belong to recording. Tests, trials and data
         # are subfolders; shared production settings use the full deploy.
-        $unexpected = @($requested | Where-Object { $_ -notmatch '^pipeline/production/recording/[^/]+\.py$' })
+        $unexpected = @($requested | Where-Object { $_ -notmatch '^pipeline/recording/[^/]+\.py$' })
         if ($unexpected.Count) {
             throw "Recorder deploy accepts only recorder-owned runtime files. Refusing: $($unexpected -join ', ')"
         }

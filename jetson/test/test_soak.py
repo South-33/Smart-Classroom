@@ -83,7 +83,7 @@ def test_passage_worker_gate_requires_lossless_progressing_evidence():
 
 
 def test_stress_recorder_encodes_owned_readonly_ipc_snapshots(tmp_path, monkeypatch):
-    from pipeline.production.recording.ipc import RecordingStreamWriter
+    from pipeline.recording.ipc import RecordingStreamWriter
 
     monkeypatch.setattr(module.os, "setpriority", lambda *_: None, raising=False)
     monkeypatch.setattr(module.os, "PRIO_PROCESS", 0, raising=False)

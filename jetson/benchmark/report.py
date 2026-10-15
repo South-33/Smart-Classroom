@@ -479,7 +479,7 @@ def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run
 
 
 def summarize(root: Path) -> tuple[dict,list,list]:
-    from pipeline.production.recording.timing import load_timing_rows
+    from pipeline.recording.timing import load_timing_rows
 
     result = json.loads((root/"result.json").read_text())
     scenario = json.loads((root/"scenario.json").read_text())
