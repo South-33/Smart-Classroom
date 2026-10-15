@@ -52,6 +52,7 @@ class LatestFrameScheduler:
             slot_id: max(1.0, float(nominal_fps.get(slot_id, 30.0)))
             for slot_id in slot_ids
         }
+        self.target_pair_fps = min(self.nominal_fps.values())
         self.clock = clock
         self._last_dispatch_at: float | None = None
         self._condition = threading.Condition()

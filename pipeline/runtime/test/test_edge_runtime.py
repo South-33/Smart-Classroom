@@ -1763,6 +1763,11 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["yolo_runtime"] is None
     assert status["health"]["topdown_pose_runtime"] is None
 
+    engine.scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 25.0})
+    engine._publish_status("starting")
+    status = json.loads((tmp_path / "ipc" / "status.json").read_text())
+    assert status["health"]["target_pair_fps"] == 25.0
+
 
 def test_status_publish_survives_candidate_gallery_flush_failure(
     tmp_path: Path,
