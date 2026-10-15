@@ -804,7 +804,6 @@ class ProductionEngine:
             self.face_gallery = CandidateFaceStore(
                 self.registry_path.with_name("candidate_faces.sqlite3"),
                 backend_id=self.face_embedder.backend_id,
-                enrolled_hold_threshold=self.config.face.hold_threshold,
                 min_interval_seconds=gallery_policy.min_interval_seconds,
                 max_captures=gallery_policy.max_captures,
                 max_captures_per_encounter=(

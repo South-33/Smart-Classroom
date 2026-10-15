@@ -1,8 +1,9 @@
-"""Read-only, privacy-minimized diagnostics for the candidate face gallery.
+"""Read-only diagnostics for automatically collected face profiles.
 
 No face recognition models are loaded. Recording sidecars establish capture
 coverage, not identity truth. Only manually reviewed, visit-separated vectors
-may be used to measure cross-visit recognition.
+may be used to measure cross-visit recognition. The compare command produces
+private named reference comparisons, not independently verified identities.
 
 Examples::
 
@@ -21,12 +22,24 @@ from collections import Counter, defaultdict
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
+import sqlite3
 from typing import Any
+from datetime import date, datetime, time, timedelta
 
 import numpy as np
 
-from pipeline.production.recognition.candidate_gallery import candidate_review_payload
+from pipeline.production.config import load_production_config
+from pipeline.production.attendance.store import read_attendance_events
+from pipeline.production.recognition.candidate_gallery import (
+    _capture_rows,
+    candidate_review_payload,
+    replay_review_topology,
+)
+from pipeline.production.recognition.candidate_profiles import CAPTURE_CONTRACT, build_candidate_profiles, sample_quality
+from pipeline.production.recognition.identity import EnrollmentStore
+from pipeline.production.recording.library import SITE_TIME_ZONE
 
 def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
@@ -867,6 +880,135 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
     }
 
 
+def compare_collected_profiles(
+    path: Path,
+    registry_path: Path,
+    *,
+    day: str | None = None,
+    attendance_path: Path | None = None,
+) -> dict[str, Any]:
+    """Compare the blind passive collection with existing named enrollments.
+
+    Uses retained native vectors and the production matcher. Named enrollments
+    and attendance are references for inspection, never grouping inputs or truth.
+    """
+    campus_zone = SITE_TIME_ZONE
+    selected_day = None if day is None else date.fromisoformat(day)
+    reference_bytes = registry_path.read_bytes()
+    registry = json.loads(reference_bytes)
+    stores = [EnrollmentStore.from_payload(item) for item in registry.get("stores", [registry])]
+    snapshots = {store.embedding_backend: store.snapshot() for store in stores}
+    source_hashes = {
+        sample.source_sha256 for store in stores for record in store.records
+        if record.enabled for sample in record.samples or [] if sample.source_sha256
+    }
+    reference_faces = load_production_config(Path(__file__).parents[1] / "config.json").app.face
+    with sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0) as database:
+        database.row_factory = sqlite3.Row
+        all_rows = _capture_rows(database)
+    selected_rows = [row for row in all_rows if selected_day is None or datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() == selected_day]
+    current_rows = [row for row in selected_rows if json.loads(str(row["quality_json"] or "{}")).get("capture_contract") == CAPTURE_CONTRACT]
+    # Reproduce automatic collection without allowing manual corrections or
+    # existing names to hide a raw grouping mistake in this comparison.
+    topology = replay_review_topology({str(row["encounter_id"]) for row in current_rows}, [])
+    profiles = build_candidate_profiles(current_rows, topology)
+    by_encounter: dict[str, list[Any]] = defaultdict(list)
+    for row in current_rows:
+        by_encounter[str(row["encounter_id"])].append(row)
+
+    if selected_day is not None:
+        first_day = last_day = selected_day
+    elif selected_rows:
+        days = [datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() for row in selected_rows]
+        first_day, last_day = min(days), max(days)
+    else:
+        first_day = last_day = None
+    attendance = {"available": False, "complete": False, "events": []}
+    if first_day is not None:
+        attendance = read_attendance_events(
+            path=attendance_path,
+            start_epoch=datetime.combine(first_day, time(), campus_zone).timestamp(),
+            end_epoch=datetime.combine(last_day + timedelta(days=1), time(), campus_zone).timestamp(),
+            limit=20_000,
+        )
+    results = []
+    matched_profiles: dict[str, list[str]] = defaultdict(list)
+    for profile in profiles:
+        rows = [row for member in profile["encounter_ids"] for row in by_encounter[member]]
+        captures = []
+        clear_votes: Counter[str] = Counter()
+        for row in rows:
+            snapshot = snapshots.get(str(row["backend_id"]))
+            reason = None
+            if str(row["face_sha256"]) in source_hashes:
+                reason = "already_an_enrollment_source"
+            elif snapshot is None or not len(snapshot.template_matrix):
+                reason = "no_compatible_enrollment"
+            elif snapshot.template_matrix.shape[1] != int(row["embedding_dim"]):
+                reason = "incompatible_embedding_dimension"
+            match = None
+            if reason is None:
+                vector = _unit(np.frombuffer(row["embedding"], dtype="<f4"), dimension=int(row["embedding_dim"]))
+                match = snapshot.match(vector, reference_faces.match_threshold, str(row["backend_id"]))
+            separated = bool(match is not None and match.is_known and (match.score_margin is None or match.score_margin >= reference_faces.match_margin))
+            if separated:
+                clear_votes[str(match.best_label)] += 1
+            metrics = json.loads(str(row["quality_json"] or "{}"))
+            captures.append({
+                "capture_id": str(row["capture_id"]),
+                "encounter_id": str(row["encounter_id"]),
+                "captured_at": datetime.fromtimestamp(float(row["created_at"]), campus_zone).isoformat(),
+                "camera": str(row["slot_id"]), "track_id": int(row["track_id"]),
+                "source_frame": int(row["frame_index"]),
+                **sample_quality(metrics, json.loads(str(row["face_bbox_json"] or "null")), float(metrics.get("face_confidence", 1.0))),
+                "closest_enrolled_label": None if match is None else match.best_label,
+                "similarity": None if match is None else match.best_score,
+                "competing_enrolled_label": None if match is None else match.second_label,
+                "competing_similarity": None if match is None else match.second_score,
+                "margin": None if match is None else match.score_margin,
+                "clearly_separated": separated,
+                "excluded_reason": reason,
+            })
+        verdict = "uncertain"
+        if len(clear_votes) > 1:
+            verdict = "possible_mixed_people"
+        elif len(clear_votes) == 1 and sum(clear_votes.values()) == len(rows) and len({str(row["face_sha256"]) for row in rows}) >= 2:
+            verdict = "consistent_reference_match"
+            matched_profiles[next(iter(clear_votes))].append(profile["profile_id"])
+        context = sorted({str(event["identity_label"]) for event in attendance.get("events", [])
+                          if any(event.get("camera_role") == row["camera_role"]
+                                 and event.get("track_id") == row["track_id"]
+                                 and abs(float(event.get("monotonic_ms") or 0) - float(row["timestamp_ms"])) <= 1000
+                                 and abs(float(event["occurred_at"]) - float(row["created_at"])) <= 30
+                                 for row in rows)})
+        results.append({
+            "profile_id": profile["profile_id"], "encounter_ids": profile["encounter_ids"],
+            "verdict": verdict, "clear_reference_votes": dict(clear_votes),
+            "view_set_filled": profile["coverage_complete"],
+            "attendance_context_labels": context,
+            "attendance_reference_disagreement": bool(context and clear_votes and set(context).isdisjoint(clear_votes)),
+            "captures": captures,
+        })
+    return {
+        "capture_day": day, "timezone": str(campus_zone),
+        "grouping_basis": "automatic_anonymous_profiles_without_named_or_manual_inputs",
+        "comparison_basis": "current_saved_enrollment_reference_agreement",
+        "reference_registry_sha256": hashlib.sha256(reference_bytes).hexdigest(),
+        "operating_point": {"match_threshold": reference_faces.match_threshold, "match_margin": reference_faces.match_margin},
+        "reference_profiles": sum(len(snapshot.identities) for snapshot in snapshots.values()),
+        "selected_captures": len(selected_rows), "current_contract_captures": len(current_rows),
+        "excluded_old_crops": len(selected_rows) - len(current_rows),
+        "verdict_counts": dict(Counter(item["verdict"] for item in results)),
+        "possible_duplicate_profiles": [{"reference_label": label, "profile_ids": identifiers} for label, identifiers in matched_profiles.items() if len(identifiers) > 1],
+        "attendance_context_complete": bool(attendance.get("complete")),
+        "attendance_context_basis": "journal_same_track_and_source_time_only",
+        "attendance_context_labels": sorted({str(event["identity_label"]) for event in attendance.get("events", [])}),
+        "profiles": results,
+        "identity_accuracy_established": False,
+        "caution": "Private named diagnostic. Similarity and attendance agreement are not independent identity truth or a percentage of enrollment quality. Reused enrollment source images are excluded. Samples are selected by the live PAD, tracking, consistency and quality policies; missing captures and near-identical frames limit what this retained set can establish.",
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="command", required=True)
@@ -875,6 +1017,12 @@ def main() -> None:
     candidates = subcommands.add_parser("candidates")
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
+    comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
+    comparison.add_argument("path", type=Path, help="native face collection SQLite store")
+    comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
+    comparison.add_argument("--day", help="optional campus date, YYYY-MM-DD")
+    comparison.add_argument("--attendance", type=Path, help="attendance journal; defaults to the existing owner path")
+    comparison.add_argument("--output", type=Path, help="save the private named comparison for review")
     crossday = subcommands.add_parser("crossday")
     crossday.add_argument("path", type=Path, help="recording archive root")
     crossday.add_argument(
@@ -900,6 +1048,22 @@ def main() -> None:
         result = recording_inventory(args.path)
     elif args.command == "candidates":
         result = candidate_diagnostics(args.path, args.labels)
+    elif args.command == "compare":
+        result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance)
+        if args.output is not None:
+            protected_inputs = {args.path.resolve(), args.registry.resolve()}
+            if args.attendance is not None:
+                protected_inputs.add(args.attendance.resolve())
+            if args.output.resolve() in protected_inputs:
+                raise ValueError("comparison output must not overwrite its source data")
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+                if os.name != "nt":
+                    os.fchmod(output.fileno(), 0o600)
+                output.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
+            print(json.dumps({"output": str(args.output), "current_contract_captures": result["current_contract_captures"], "verdict_counts": result["verdict_counts"]}, sort_keys=True))
+            return
     elif args.command == "review":
         result = review_candidates(args.path)
     elif args.command == "crossday":

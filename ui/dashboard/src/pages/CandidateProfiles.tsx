@@ -170,7 +170,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
 
   return <div className="page candidate-profiles-page">
     <header className="candidate-profiles-heading">
-      <div><h2>Unnamed profiles</h2><p>Faces collected during normal visits. Review a profile, then add its name to enroll.</p></div>
+      <div><h2>Unnamed profiles</h2><p>Faces collected during normal visits, including people already enrolled. Review a profile before adding a name.</p></div>
       <span>{profiles.length} profile{profiles.length === 1 ? "" : "s"}</span>
     </header>
     {error && <div className="inline-message" role="alert">{error}</div>}
@@ -192,7 +192,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
             </button>;
           })}
         </div>
-        {!profiles.length && <div className="empty-detail"><h3>No profiles yet</h3><p>Clear unknown faces will appear here as the cameras observe normal visits.</p></div>}
+        {!profiles.length && <div className="empty-detail"><h3>No profiles yet</h3><p>Clear faces will appear here as the cameras observe normal visits.</p></div>}
         {lastPage > 0 && <div className="candidate-profile-pagination">
           <button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
           <span>{currentPage + 1} / {lastPage + 1}</span>

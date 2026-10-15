@@ -292,21 +292,19 @@ def _file_signature(path: Path) -> tuple[int, int] | None:
 
 
 class CandidateFaceStore:
-    """Persist a few exact model-input faces for each clear unknown encounter."""
+    """Persist a bounded anonymous face set for every observed person."""
 
     def __init__(
         self,
         path: Path,
         *,
         backend_id: str,
-        enrolled_hold_threshold: float,
         min_interval_seconds: float = 0.35,
         max_captures: int = 1_500,
         max_captures_per_encounter: int = 5,
     ) -> None:
         self.path = Path(path)
         self.backend_id = str(backend_id)
-        self.enrolled_hold_threshold = float(enrolled_hold_threshold)
         self.min_interval_ms = max(0.0, float(min_interval_seconds) * 1_000.0)
         self.max_captures = max(1, int(max_captures))
         self.max_captures_per_encounter = max(
@@ -328,8 +326,6 @@ class CandidateFaceStore:
         self._persisted = 0
         self._captured = 0
         self._skipped_pad = 0
-        self._skipped_not_unknown = 0
-        self._skipped_near_enrolled = 0
         self._skipped_ambiguous = 0
         self._skipped_rate = 0
         self._skipped_encounter_full = 0
@@ -541,27 +537,15 @@ class CandidateFaceStore:
         quality_metrics: Mapping[str, Any] | None,
         association_ambiguous: bool,
     ) -> bool:
-        """Queue one exact native AdaFace input when it is a clear unknown."""
+        """Reuse an exact live AdaFace input, independent of named recognition."""
         if str(pad_status or "") != "live":
             with self._lock:
                 self._skipped_pad += 1
-            return False
-        if str(decision_status or "") != "unknown":
-            with self._lock:
-                self._skipped_not_unknown += 1
             return False
         if association_ambiguous:
             with self._lock:
                 self._skipped_ambiguous += 1
             return False
-        if (
-            best_score is not None
-            and float(best_score) >= self.enrolled_hold_threshold
-        ):
-            with self._lock:
-                self._skipped_near_enrolled += 1
-            return False
-
         vector = np.asarray(embedding, dtype="<f4").reshape(-1)
         if not len(vector) or not np.isfinite(vector).all():
             return False
@@ -590,6 +574,10 @@ class CandidateFaceStore:
         normalized = _unit(vector)
         metrics = dict(quality_metrics or {})
         metrics["capture_contract"] = CAPTURE_CONTRACT
+        # Diagnostics only. Neither named predictions nor their scores decide
+        # capture admission, view selection or anonymous profile membership.
+        metrics["runtime_decision_status"] = str(decision_status)
+        metrics["runtime_best_score"] = None if best_score is None else float(best_score)
         quality = sample_quality(metrics, face_bbox, float(metrics.get("face_confidence", 1.0)))
         with self._lock:
             if encounter_id in self._deleted_encounters:
@@ -873,8 +861,7 @@ class CandidateFaceStore:
                 "encounters": len(self._encounter_counts),
                 "captured": self._captured,
                 "skipped_pad": self._skipped_pad,
-                "skipped_not_unknown": self._skipped_not_unknown,
-                "skipped_near_enrolled": self._skipped_near_enrolled,
+                "capture_scope": "all_people",
                 "skipped_ambiguous": self._skipped_ambiguous,
                 "skipped_rate": self._skipped_rate,
                 "skipped_encounter_full": self._skipped_encounter_full,

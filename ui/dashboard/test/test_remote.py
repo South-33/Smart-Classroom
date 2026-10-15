@@ -435,7 +435,6 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
     store = CandidateFaceStore(
         candidate_db,
         backend_id="adaface-test-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
         max_captures=100,
         max_captures_per_encounter=3,
@@ -529,7 +528,6 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
     store = CandidateFaceStore(
         candidate_db,
         backend_id="adaface-test-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
         max_captures=100,
         max_captures_per_encounter=3,
@@ -666,7 +664,6 @@ def test_candidate_review_mutation_waits_for_promotion(tmp_path, monkeypatch) ->
     store = CandidateFaceStore(
         candidate_db,
         backend_id="adaface-test-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
         max_captures=10,
         max_captures_per_encounter=1,

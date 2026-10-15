@@ -751,7 +751,7 @@ class EnrollmentPolicy:
 
 @dataclass(frozen=True, slots=True)
 class FaceGalleryPolicy:
-    """Bounded exact-face capture for operator-confirmed candidate enrollment."""
+    """Bounded anonymous face collection for known and unknown people alike."""
 
     mode: str = "off"
     min_interval_seconds: float = 0.35

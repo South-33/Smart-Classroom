@@ -66,14 +66,13 @@ def _store(path) -> CandidateFaceStore:
     return CandidateFaceStore(
         path,
         backend_id="adaface-test-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=1.0,
         max_captures=100,
         max_captures_per_encounter=3,
     )
 
 
-def test_candidate_store_keeps_exact_model_input_and_only_clear_unknowns(tmp_path) -> None:
+def test_candidate_store_keeps_exact_model_input_for_known_and_unknown_people(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)
     assert not _record(
@@ -85,18 +84,18 @@ def test_candidate_store_keeps_exact_model_input_and_only_clear_unknowns(tmp_pat
         face_value=10,
         pad_status="spoof",
     )
-    assert not _record(
+    assert _record(
         store,
-        track_id=1,
+        track_id=2,
         frame_index=2,
         timestamp_ms=2_000,
         vector=[1, 0, 0],
         face_value=20,
         decision_status="accepted",
     )
-    assert not _record(
+    assert _record(
         store,
-        track_id=1,
+        track_id=3,
         frame_index=3,
         timestamp_ms=3_000,
         vector=[1, 0, 0],
@@ -125,8 +124,8 @@ def test_candidate_store_keeps_exact_model_input_and_only_clear_unknowns(tmp_pat
 
     payload = candidate_review_payload(path)
     assert payload["available"] is True
-    assert len(payload["encounters"]) == 1
-    capture = payload["encounters"][0]["captures"][0]
+    assert len(payload["encounters"]) == 3
+    capture = next(item for item in payload["encounters"] if item["track_id"] == 1)["captures"][0]
     stored = candidate_face_image(path, capture["capture_id"])
     assert stored is not None
     encoded, sha256 = stored
@@ -139,6 +138,7 @@ def test_candidate_store_keeps_exact_model_input_and_only_clear_unknowns(tmp_pat
         for item in encounter["captures"]
     )
     assert "private-name" not in str(payload)
+    assert store.status()["capture_scope"] == "all_people"
     assert path.stat().st_size > 0
 
 
@@ -378,7 +378,6 @@ def test_review_ranking_ignores_incompatible_embedding_backend(tmp_path) -> None
     first = CandidateFaceStore(
         path,
         backend_id="adaface-one-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
         max_captures=100,
         max_captures_per_encounter=3,
@@ -397,7 +396,6 @@ def test_review_ranking_ignores_incompatible_embedding_backend(tmp_path) -> None
     second = CandidateFaceStore(
         path,
         backend_id="adaface-two-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
         max_captures=100,
         max_captures_per_encounter=3,
@@ -426,7 +424,6 @@ def test_reviewed_evidence_is_protected_when_retention_is_full(tmp_path) -> None
     store = CandidateFaceStore(
         path,
         backend_id="adaface-test-rgb-v1",
-        enrolled_hold_threshold=0.4,
         min_interval_seconds=0.0,
         max_captures=2,
         max_captures_per_encounter=1,
