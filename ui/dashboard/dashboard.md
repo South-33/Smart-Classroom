@@ -155,32 +155,21 @@ does not establish arrival; no observation does not prove absence. Missing raw
 face crops, embeddings, sensor exposures or physical device readback cannot be
 reconstructed by rearranging existing metadata.
 
-## Measured query limits
+## Query costs
 
-Read-only Jetson checks on 2026-10-13 found the following local HTTP times.
-These exclude laptop transit/rendering, use small samples and are not guarantees.
-Services were not restarted and OS caches were not cleared.
+Current-day attendance and recording queries share the recording owner's manifest
+cache. Reuse parsed same-signature manifests; one-minute fingerprint rechecks
+bound external backfill staleness, while operator corrections invalidate caches
+immediately. The [Jetson measurement](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json)
+records the accepted improvement. Earlier 20–30-second query observations predate
+that change and are not the current operating baseline.
 
-| Query | First observed | Repeats | Scope |
-| --- | --- | --- | --- |
-| October calendar | 3,009 ms | 14 / 7 ms | Requested month |
-| October 5 attendance | 223 ms | 28 / 26 ms | 23 events |
-| October 5 catalog | 145 ms | 15 / 16 ms | 234 sessions, about 367 KB |
-| October 13 attendance | 30,374 ms | 15,967 ms | Zero events, 207-byte reply |
-| October 13 catalog | 20,326 ms | 23,568 / 21,924 ms | About 2,090 sessions, 2.81 MB |
-
-Fresh separate reader caches with warm OS cache measured month 1,835 ms then
-under 1 ms, and October 5 day 180 ms then 20–21 ms. This is application-cold,
-not cold storage. The current-day paths exceeded the client's 10-second GET
-deadline, including attendance with a tiny response. Before changing UI loading,
-profile answer preparation and avoid constructing full detailed catalogs for
-simple coverage. Raising a timeout alone does not remove that work.
-
-An owner-derived compact coverage projection could share the selected-day
-response. This is a proposal, not an implemented field. Unknown history also
-needs a projection if the UI requires it: a metadata-only scan of 234 October 5
-sessions/42,691 pairs took 4.75 seconds and found 800 unnamed track fragments,
-not 800 distinct people. Do not repeat a full scan on every UI poll.
+Attendance and unnamed profiles use the same serial query hook. Polls do not
+overlap; mutation refreshes start a fresh read and ignore older responses. Each
+connection owns its cache, and a profile's selected review snapshot remains fixed
+while new captures arrive. Unknown history needs an owner-derived projection if
+the UI requires it; do not scan all samples on each poll or treat track fragments
+as distinct people. A longer client timeout does not remove query work.
 
 ## State boundaries to preserve
 

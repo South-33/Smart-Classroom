@@ -15,9 +15,16 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
 Candidate naming uses the Convex source-session completion and sample-metadata contract. Deploy its matching backend schema/functions before a worker that sends those fields; the Jetson deploy command updates device services, not Convex. Candidate capture/quality audits belong to `pipeline.production.recognition.pilot_gallery_eval candidates`; native current-contract evidence and independent visit labels remain necessary for identity claims.
 
-The [October 15 unnamed-profile pilot check](receipts/face-profile-pilot-20261015.json) verifies the corrected full-source face alignment and the dashboard review flow. The standard loaded run completed all 176 enrollment images, sealed eight recording sessions and dropped no recording pairs; busy/overload reached 29.49/26.75 FPS per camera. Capture losses and dense recognition admission limits remain visible. The retained morning crops predate the correction, so natural current-contract captures, independent return-visit labels and authorized naming acceptance remain open.
+The [October 15 pilot receipt](receipts/face-profile-pilot-20261015.json) records
+native face alignment, the review flow, all-person collection and loaded checks.
+The loaded workload forces ambiguous PAD and retains no gallery samples; its
+completed enrollment/recording work does not establish collection-write capacity
+under saturation. The separate accepted-person smoke saves and compares two
+samples without changing enrollment. Natural current-contract captures,
+independent return-visit labels and authorized naming acceptance remain open.
+[Pipeline](../pipeline/pipeline.md#candidate-review-and-promotion) owns the private
+comparison command; no visit schedule is needed.
 
-The same receipt's all-people update covers the later collection change: known and unknown people now use one anonymous gallery, and `pilot_gallery_eval compare` checks it against saved named enrollments and source-bound attendance context. The device accepted-person smoke retained two samples and compared them without changing enrollment. The subsequent standard run completed all 176 images and eight sealed sessions with zero recording drops at 29.52/27.13 busy/overload FPS per camera. Its forced ambiguous PAD results retain no gallery samples, so that run does not establish collection-write capacity under saturation. [Pipeline](../pipeline/pipeline.md#candidate-review-and-promotion) owns the private comparison command.
 `sync <file> ...` and `plan <file> ...` include explicitly selected work files,
 including owner experiments. Normal full sync still excludes experiments and
 generated output. Keep a trial in its owner; remove it after the decision.
@@ -321,18 +328,12 @@ unresolved jobs. Its bounded `zoom` includes selected job events; use `trace
 report <trace-run> --start <seconds> --seconds <duration>` for another window.
 Native SQL reads Perfetto, not these separate application records. Stage-writer
 loss, missing events and capture boundaries prevent complete lineage claims.
-These diagnostic observers add work. Two matched job-observer on/off screens
-showed small, mixed effects rather than a repeatable throughput penalty. The
-first changed raw normal/busy/overload FPS about **+1.14% / -1.60% / -1.46%**.
-The repeat changed normal/enrollment/busy/overload/recovery about
-**-0.62% / -0.98% / -0.03% / +2.14% / -2.51%**. Both controls used the same
-scenario within each pair and had zero benchmark trace drops; the repeat added
-3,979 application stage rows (about 2.4 MB JSONL) while its Perfetto file grew
-by about 0.56 MB. The repeat also completed more enrollment work with links on
-(60 embeddings versus 48), so its FPS deltas are not an isolated observer-cost
-estimate. The effect is not a correction factor. Use `--no-job-links`
-only for matched observer-cost controls; normal launched diagnostic traces keep
-job/output lineage enabled. Use untraced comparisons for capacity and changes.
+Application observers add diagnostic work. Matched on/off screens had mixed FPS
+results and different enrollment completion, so they do not establish a constant
+overhead. Use `--no-job-links` only for matched observer-cost controls; normal
+launched traces retain job/output lineage. The [job-lineage receipt](receipts/job-lineage-tracing-20261013.json)
+keeps measured costs, source joins and request-level persistence qualification.
+Use untraced comparisons for capacity.
 
 `output_lineage` checks loopback viewer receipt and sampled preview/recording
 IPC publication against model dispatch using exact slot, source-frame index
@@ -348,30 +349,11 @@ of existing services does not install application job observers. Original
 timestamps retain integer nanoseconds; clock-anchor uncertainty and observer
 timing are separate from timestamp precision.
 
-The first [job-lineage screen](receipts/job-lineage-tracing-20261013.json)
-qualified the event/zoom path on a collected Jetson capture: all observed
-loopback receipts and sampled IPC writes had exact source-frame joins. It also
-exposed multi-second deferred PAD queue waits in busy/overload. This measured
-wait is not a proved I/O, GPU or scheduler cause. Enrollment completed 48 of
-60 requested images within the short screen, so this is not workload acceptance.
-The matched observer-control screen above measured its incremental diagnostic cost.
-A second short screen qualified enrollment ownership: all 15 observed GPU requests
-had exact owning request IDs, and local terminal rows distinguished produced from
-registry-committed embeddings. Both recorder sessions in that screen were sealed;
-none were unsealed.
-
-The [wait/I/O and stack qualification](receipts/wait-io-stack-tracing-20261013.json)
-used passive live-service traces. A 10-second native I/O capture retained 85,037
-syscall intervals with no Perfetto loss. Long `ppoll` and `futex` intervals were
-visible, including in engine threads, but remain sleep/contention evidence rather
-than a proved disk, lock or driver cause. An 8-second engine-targeted stack capture
-retained 1,039 samples. Its CPU samples reached OpenCV YUV conversion/resize and
-its switch-out samples reached futex/condition waits. The default text keeps a
-bounded callchain summary; full callsite IDs and native SQL remain available.
-The same qualification includes a 5-second memory-detail capture with 702 PSS
-samples. The engine's sampled peak in that window was about 2.24 GB RSS versus
-1.21 GB PSS, demonstrating why shared RSS is not exclusive ownership. These
-paths support targeted follow-up without adding another collector.
+[Wait/I/O and stack qualification](receipts/wait-io-stack-tracing-20261013.json)
+retains real-device loss checks and evidence for native syscall, stack and PSS
+readers. Long polling/futex intervals show waiting, not its proved cause; shared
+RSS is not exclusive memory ownership. These paths support targeted follow-up
+without another collector.
 
 Text zoom also links recorded CUDA launch flows to wrapped production calls.
 It requires the same caller PID/TID, complete API enclosure within the call,
@@ -455,14 +437,10 @@ Nonblocking reads can be inconsistent; Speedscope does not retain individual
 source timestamps and its thread labels can be pthread IDs rather than native
 TIDs. Do not join them to scheduler intervals or invent a Python call timeline.
 
-The October 13 read-only attendance-query capture retained 3,612 Python stack
-observations with zero reported read errors and zero Perfetto errors. It exposed
-day-manifest loading, JSON decoding and path handling in a 30.09-second request.
-The Python collector used 8.49% of one core over that capture. This is measured
-collector CPU, not total timing perturbation or an FPS correction. Live query
-durations varied between runs; they do not isolate observer overhead. The normal
-collector remains unchanged, and analysis runs on the laptop. See the existing
-[worker-harness receipt](receipts/whole-jetson-agent-harness-20261013.json).
+The [worker-harness receipt](receipts/whole-jetson-agent-harness-20261013.json)
+qualifies the Python reader on a real attendance query and records its observer
+cost. Query durations varied, so those captures do not isolate timing overhead.
+Normal collection remains unchanged; analysis runs on the laptop.
 
 CUDA evidence is explicit because it adds diagnostic cost:
 
@@ -549,12 +527,10 @@ delayed packets outside its streaming window. Native queries also use full
 sorting. This happens after measurement; it can use more importer memory.
 The producer keeps the original GPU bounds instead of clamping overlaps.
 
-The [October 13 graph-tracing comparison](receipts/gpu-graph-tracing-20261013.json)
-retained all 3,992 graph launch links with zero Perfetto/CUPTI loss. It reduced
-GPU intervals from 798,802 to 81,944. A final public-command comparison against
-a matched untraced control measured FPS changes of **-1.62% / -4.92% / -9.39%**
-in normal/busy/overload. These are short-screen observations, not a constant
-correction factor. Kernel detail remains more expensive.
+[Graph-tracing evidence](receipts/gpu-graph-tracing-20261013.json) retains the
+launch-link/loss qualification and matched overhead screens. Graph envelopes
+reduce event volume, but GPU tracing still changes measured throughput. Keep
+the saved tool/config versions; no overhead correction factor is valid.
 
 Use this workflow: untraced compute run for capacity; low-cost system trace for
 CPU/process/clock questions; `--gpu` for CUDA execution and waits;
@@ -568,14 +544,11 @@ Capture completeness is separate from workload completion. Phase FPS must retain
 GPU clock steps and OC counters: a protection fallback changes capacity, so it
 cannot establish collector overhead against a run at different clocks.
 
-The accepted full-detail qualification had zero Perfetto loss rows and CUPTI
-`dropped_records=0 query_errors=0`, while retaining 417,867 GPU slices, 3,493
-copy slices, 42,212 causal flows and logical allocation/free events. The
-producer uses a 32 MiB Perfetto shared-memory staging hint and the deep trace
-uses a 256 MiB central ring; these solve different loss points. Every closed
-trace rechecks Perfetto and CUPTI loss counters and recorded producer warnings.
-`complete` describes capture closure and these checks; it does not prove that
-every requested application task, GPU process or data source was covered.
+The [tracing receipt](receipts/system-tracing-20261012.json) retains full-detail
+capture qualification. The producer's 32 MiB staging buffer and deep trace's
+256 MiB central ring address separate loss points. Every closed trace rechecks
+Perfetto/CUPTI loss and producer warnings. `complete` describes capture closure
+and those checks, not every application task, GPU process or data source.
 
 Memory samples can miss physical peaks and shared pages overlap. CUDA logical
 allocation lifetimes are not RSS/PSS. GPU/API intervals can overlap and must not
@@ -784,90 +757,39 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ### Compute benchmark
 
-The current accepted full measurement is
-`benchmark/output/native-yuyv-fixed-candidate-full-20261014`: 20 seconds of
-warmup and seven 30-second phases with the minimal display session, current
-service policy and deterministic enrollment demand (21 requests / 176 images).
-Normal / busy / overload reached about 29.94 / 29.35 / 23.27 processed FPS per
-camera. All 176 scheduled enrollment images completed; 1,381 recording pairs
-were written with zero recorder drops and all eight sessions sealed. Busy /
-overload event recording reached about 14.73 / 14.80 FPS against the 15 FPS
-target. The matched deterministic control
-`native-yuyv-fixed-control-20261014` reached 30.02 / 29.38 / 23.13 FPS and
-wrote 1,380 pairs with the same enrollment and recording completeness.
+The latest full collection regression is recorded in the
+[October 15 pilot receipt](receipts/face-profile-pilot-20261015.json): all 176
+enrollment images completed, all eight recording sessions sealed, and 1,385
+pairs were written with zero recorder drops. Busy/overload throughput was about
+29.52/27.13 FPS per camera. Capture losses remain, and forced ambiguous PAD
+means this workload does not measure accepted gallery writes under saturation.
+**30 FPS is a goal, not a deployment gate.**
 
-The difference is narrow and exact: Camera B's qualified raw-YUYV detector
-preparation converts only the pixels that survive the 3:1 mapping. Busy /
-overload preparation fell from about 6.07 / 5.66 to 1.64 / 1.63 ms. Busy
-processing was flat (-0.12%); overload improved about 0.62%. Overload visible
-capture-miss plus scheduler-replacement counts fell 399 -> 386, and Camera B
-frame-age mean/p95 fell about 32.0/59.4 -> 25.0/54.8 ms. The detector canvas
-remains byte-exact and all unsupported/non-contiguous cases retain the OpenCV
-fallback. The one-pair recording difference is not presented as an improvement;
-zero drops and sealed sessions are the acceptance requirement here. The
-candidate observed one OC3 event during enrollment-only and the existing safety
-policy briefly selected 612 MHz, but busy/overload were measured at the same
-816 MHz as the control with a stable OC3 count. An earlier `full3` run retained
-the roughly 1.6 ms preparation cost and completed safely, but a new OC3 event
-triggered the runtime fallback and only 168 enrollment images were
-started/completed, so its FPS is excluded from causal performance evidence.
-That under-requested run also motivated exposing enrollment request/image
-throughput directly in the benchmark summary/comparison.
+Current choices and their matched evidence are below. Receipts own the run-by-run
+numbers and rejected trials; production config owns selected values.
 
-A second matched A/B pinned both runs to the 612 MHz balanced GPU profile and
-completed the same deterministic 21-request / 176-image workload without an
-OC3 transition. Camera B preparation again fell from about 5.04 / 5.31 to
-1.56 / 1.63 ms in busy / overload. Busy throughput moved 27.47 -> 27.71 FPS
-(+0.89%); overload was effectively flat at 21.15 -> 21.20 FPS (+0.20%).
-Camera B overload frame-age mean/p95 improved 31.3/61.3 -> 20.6/58.1 ms,
-visible busy losses fell 144 -> 127, overload losses were essentially flat
-510 -> 507, recognition evictions remained zero and both runs had zero
-recording drops. Recovery loss counters moved the other direction and are not
-used for the claim. This stable-clock repeat strengthens the conclusion that
-the helper is an exact CPU-work/freshness improvement, not a clock or OC3
-artifact and not a large whole-appliance FPS optimization.
+| Choice | Evidence and limit |
+| --- | --- |
+| Exact Camera B raw-YUYV detector preparation | [Accepted conversion](receipts/outside-native-yuyv-detector-direct-accepted-20261014.json): less CPU work and younger frames; small whole-device FPS effect |
+| Detector input and pose prelaunch | [Detector](receipts/detector-warp-accepted-20261013.json), [pose](receipts/pose-prelaunch-accepted-20261013.json): compare equal inputs, clocks and work |
+| Two overdue PAD faces per forced service | [Accepted PAD batch](receipts/pad-overdue-b2-accepted-20261014.json): shorter backlog, not an FPS gain; [async prelaunch](receipts/pad-prelaunch-rejected-20261014.json) rejected |
+| Anchored recorder source pre-request | [Accepted recording](receipts/recorder-prerequest-accepted-20261013.json): overlap pair acquisition without extra source demand |
+| Same-signature manifest reuse | [Accepted dashboard query cache](receipts/dashboard-manifest-reuse-accepted-20261014.json): preserve explicit invalidation and periodic external-change checks |
 
-[Camera B direct conversion evidence](receipts/outside-native-yuyv-detector-direct-accepted-20261014.json),
-[detector preparation evidence](receipts/detector-warp-accepted-20261013.json),
-[pose evidence](receipts/pose-prelaunch-accepted-20261013.json), and
-[recorder evidence](receipts/recorder-prerequest-accepted-20261013.json) retain
-the matched decisions. **30 FPS is a goal, not a deployment gate.**
-Compare the same inputs, clocks and measurement method before claiming a
-production gain; short or profiled runs are diagnostics.
+Camera A hardware MJPEG decode changes production detector/pose results, so keep
+software `jpegdec`. Hardware/VIC, alternate recorder feeding/priority/codecs and
+[extra MPEG-4 threads](receipts/recorder-mpeg4-threading-rejected-20261014.json)
+have no accepted gain at the retained pixel/quality contract. Keep one encoder
+thread. Reopen rejected paths only with new evidence; use untraced runs for
+capacity and preserve clock/protection differences.
 
-Camera A hardware MJPEG decode is now closed by semantic evidence: the installed
-hardware path saves substantial CPU but changes production detector/pose results,
-so software `jpegdec` remains selected. The next matching questions are remaining
-detector host/GPU input work, recognition queue age under dense load, occasional
-exposure CPU bursts, and then remote/UI/OS residual costs. Recorder
-source-pair/request work is already reduced without moving its anchored periodic
-deadline; software encoder pressure remains real, but prior hardware/VIC,
-I420/GStreamer, priority and quality-preserving codec alternatives did not earn
-their tradeoffs. An Oct 14 MPEG-4 slice-threading screen also rejected
-`-threads 2/4`: wall time fell, but total encoder CPU increased and decoded
-quality moved slightly backward at the same Q3 setting. Keep one encoder thread;
-do not trade extra CPU or pixel quality for lower pipe latency. Evidence:
-[recorder-mpeg4-threading-rejected-20261014.json](receipts/recorder-mpeg4-threading-rejected-20261014.json).
-Keep profiler FPS separate from capacity and require materially new evidence
-before reopening those branches.
-[Overdue PAD B2 evidence](receipts/pad-overdue-b2-accepted-20261014.json) keeps
-the existing MiniFAS model/crops/thresholds and changes only forced-service batch
-width when two PAD faces are already waiting. In the deterministic overload
-phase it completed 82 PAD tracks versus 52 in reference and reduced oldest queue
-mean/p95 from about 5.42/8.48 s to 4.26/6.99 s, while processed throughput moved
-23.27 -> 23.19 FPS/camera, visible losses stayed effectively flat and recording
-drops stayed zero. Keep it as a freshness improvement, not an FPS claim. A more
-complex async MiniFAS prelaunch did overlap about 2.9 ms per firing but restored
-the worse long-tail backlog; it is rejected and removed. Evidence:
-[PAD prelaunch rejection](receipts/pad-prelaunch-rejected-20261014.json).
-[Dashboard manifest-reuse evidence](receipts/dashboard-manifest-reuse-accepted-20261014.json)
-also removes a separate user-visible metadata cost: current-day refreshes now
-reuse same-signature parsed recording manifests instead of reopening thousands
-when only the live session changed. On the live Oct 14 store, catalog refresh
-fell 1.27 -> 0.48 s and attendance fallback 0.95 -> 0.36 s without changing
-returned evidence or cache invalidation semantics.
-[Review evidence](receipts/appliance-compute-review-20261013.json) retains the
-original host-wait measurements and bounded native zoom.
+Sampled `exposure_decision` rows retain camera, metering source, final control
+source and ROI counts. Post-call context is collected after timing; a final
+`scene` decision can still include costly close-face metering. See
+[exposure attribution](receipts/exposure-meter-attribution-20261014.json).
+`input_prepare_yuyv` separates native-camera derivation from BGR `input_prepare`.
+[Compute review](receipts/appliance-compute-review-20261013.json) retains the
+host-wait measurements and bounded native zoom.
 
 The compact CLI report includes the largest measured caller-CPU and wall costs
 per call, their sample scope/counts, and service CPU including children. Nested
@@ -986,37 +908,12 @@ normal comparison measured 25.35 FPS/camera with detailed tracing and
 Synthetic texture also changes encoding cost. Raw FPS includes these costs;
 never subtract CPU measurements to invent corrected live FPS.
 
-The October 14 [synthetic-enrollment generator cleanup](receipts/benchmark-enrollment-frame-reuse-accepted-20261014.json) removes a different source of harness self-interference. Guided-enrollment demand still submits the exact configured 21 requests / 176 images through production pose, AdaFace, admission and registry-save code, but the benchmark no longer allocates and fills a fresh random 384x640 image for every item while phases are running. Four seeded lane textures are allocated once and later batches use distinct C-contiguous rolling row views. The direct Jetson generator probe reduced that synthetic helper from about 2.28 s to about 54 ms thread CPU over the default schedule, using 5.625 MiB of reusable memory. The full seven-phase validation completed all 176 images, sealed all eight recording sessions, restored services and kept capacity losses visible. Treat this as a **measurement-method improvement**: runs before and after it are not matched production-throughput comparisons, and no FPS delta may be attributed to production code from this change.
+Harness work also changes observed capacity. Keep measurement-method changes
+separate from production gains:
 
-The [October 11 polling check](receipts/polling-cost-20261011.json) changed only
-the process-counter reader in matched full runs. One binary read per PID
-reduced one-second status-sampler CPU from about 77 to 51 ms overall. Normal/
-busy/overload rates were 29.70/24.33/15.36 before and 29.65/24.42/15.73 after.
-Both runs still lost source frames; event recording remained below 15 FPS.
-This proves cheaper measurement, not a repeatable production FPS gain.
-Comparison output includes sampler CPU deltas and identifies this helper as
-measurement code. The October 14
-[process-census cleanup](receipts/benchmark-proc-snapshot-accepted-20261014.json)
-keeps that same one-second all-process census and PID/start-time/PPID fields but
-reads each short `/proc/<pid>/stat` record with `os.open`/`os.read` instead of
-constructing a Python file object per PID. On about 282 live processes, the
-process snapshot fell from roughly 7.91 to 6.49 ms thread CPU and a faithful
-complete slow-sampler probe fell from 16.44 to 14.75 ms. This is observer work
-removal only; sampling cadence and evidence are unchanged and no production FPS
-gain is claimed. Shared recording/preview readers also omit an unnecessary
-existence check; a separate leaf probe saved about 3 microseconds per poll.
-Temperature polling reads only the CPU/GPU temperatures it returns; it still
-discovers all zones and reads every OC3 counter each call. The same receipt
-records 1.55 to 1.03 ms CPU per call on the device. Sensor values are not cached.
-Memory sampling also reads PyTorch allocator statistics once per sample instead
-of calling four convenience helpers that each rebuild the same mapping. An
-isolated Jetson check measured about 0.92 to 0.18 ms thread CPU per memory
-sample. The [matched runtime-sampler check](receipts/runtime-sampler-cleanup-20261012.json)
-then reduced benchmark sampler thread CPU from 2.14 to 1.38/1.40 ms per 100 ms
-sample. Busy processed rate repeated at 26.48/26.26 FPS per camera versus 25.53
-for the matched control; overload improvement was smaller and variable. The
-current/peak allocated and reserved counters remain fresh. Never subtract
-sampler cost from FPS.
+- [Enrollment texture reuse](receipts/benchmark-enrollment-frame-reuse-accepted-20261014.json) removes repeated random-image allocation while preserving the 21-request/176-image schedule. Earlier generator runs are not matched production comparisons.
+- [Process census](receipts/benchmark-proc-snapshot-accepted-20261014.json) and [polling](receipts/polling-cost-20261011.json) reduce observer CPU without changing census cadence, PID/start-time identity or sensor freshness.
+- [Runtime sampling](receipts/runtime-sampler-cleanup-20261012.json) reads one fresh allocator-stat mapping per sample. Sensor readings remain fresh; never subtract sampler CPU from FPS.
 
 GPU timing requests are saved in the measurement method, so comparison reports
 distinguish extra CUDA events from normal capacity tracing. `--gpu-timing` is a
@@ -1025,71 +922,27 @@ stream-completion wait. Detector samples also retain caller-thread CPU/off-CPU
 time, Linux run-queue delay/context switches and the detailed
 preprocess/inference/postprocess boundaries. Pose samples reuse the runner's
 existing preprocess/inference/postprocess timings. Standard capacity runs do not
-collect these CUDA events. The [host-wait follow-up](receipts/detector-host-wait-detail-20261012.json)
-found overload sampled calls mostly off-CPU, but only about 1 ms was runnable
-run-queue delay. The boundary-corrected follow-up measured about 17.9 ms
-off-CPU against 1.7 ms runnable delay on the same GPU-timed calls. The required
-CUDA completion wait accounted for about 6.0 ms off-CPU; preprocessing accounted
-for about 6.0 ms off-CPU with about 0.8 ms run-queue delay. A temporary substep
-trace found the load-dependent
-preprocess wait across both frame uploads, channel reorder and normalization,
-not one removable Python section. This localizes the delay to blocking around
-the detector input/native CUDA path and rules out CPU run-queue starvation as
-the main cause; it does not distinguish driver/library blocking from every host
-lock or GIL reacquisition. Do not label the remainder GPU idle or pure CPU work.
-The scheduler-detail marker measured about 43 microseconds versus 1.7
-microseconds for the normal marker: roughly 0.37 ms extra on a sampled detector
-call before the already-existing CUDA-event cost. Never subtract this cost from
-FPS. The [pose GPU follow-up](receipts/pose-gpu-attribution-20261012.json)
-found overload pose samples dominated by about 6.49 ms of CUDA execution and
-6.43 ms of stream-completion wait, with only about 1.72 ms caller CPU and 0.06 ms
-runnable delay. A narrower B2 pose engine did not reduce B2 GPU execution, and
-detector/pose source weights differ from the first block, so neither a second
-live pose engine nor shared-backbone reuse is justified by current evidence.
-A later [pinned-upload check](receipts/detector-pinned-upload-20261012.json)
-provided direct device evidence for a smaller design than the rejected pool:
-one detector-owned reusable pinned B2 buffer preserved the exact model input,
-reduced isolated completed input conversion from 2.12 to 1.45 ms, and repeated
-about a 2% overload FPS gain with 6-7% lower detector wall time. It adds no
-cross-thread ownership, queue or setting.
+collect these CUDA events. The [detector host-wait](receipts/detector-host-wait-detail-20261012.json) and
+[pose GPU](receipts/pose-gpu-attribution-20261012.json) receipts retain diagnostic
+attribution. Off-CPU time alone does not identify GPU idle, driver waits, locks or
+GIL reacquisition. Neither a second pose engine nor shared-backbone reuse earned
+its cost. One detector-owned pinned buffer did preserve exact input and reduced
+work; see [pinned upload](receipts/detector-pinned-upload-20261012.json).
 
 Recorder application-I/O timing is also explicit and diagnostic-only. Use
 `--recorder-io-timing` only when encoder backpressure or durability I/O is the
-question; normal capacity runs do not wrap recorder writes or `fsync`. The
-[October 12 recorder attribution](receipts/recorder-io-attribution-20261012.json)
-found 596 observed FFmpeg pipe writes with 4.65 s wall time but only 0.37 s
-thread CPU. Busy / overload pipe writes spent about 2.31 / 1.47 s off-CPU in
-their 10-second phases. `fsync` was smaller at about 0.27 / 0.23 s off-CPU.
-This localizes event-recording stalls to software-encoder pipe backpressure; it
-does not prove that parallel producer writes increase completed encoding.
-Do not compare the observer run's FPS as capacity evidence.
-The follow-up paired-feed trial kept every frame and waited for both encoders,
-but both full candidate attempts stopped on the unchanged OC3 guard (167->168,
-then 168->169) while the sequential full control completed with zero recording
-drops. That correlation is not proof that the extra feed threads caused OC3,
-but the candidate has no valid completed-work gain and remains rejected. Keep
-the sequential paired writer unless materially new evidence justifies a retry.
-The [current two-worker OpenCV screen](receipts/opencv-current-workers-20261011.json)
-preserved pixels but did not improve busy/overload FPS. The original six-worker
-setting remains. Do not repeat this tuning without new evidence.
+question; normal capacity runs do not wrap recorder writes or `fsync`. [Recorder I/O attribution](receipts/recorder-io-attribution-20261012.json)
+localizes observed stalls mainly to encoder pipe backpressure. A paired-feed
+trial had no completed-work gain and failed the unchanged OC3 guard; keep the
+sequential paired writer. The [OpenCV worker screen](receipts/opencv-current-workers-20261011.json)
+also did not earn a settings change. Do not compare diagnostic FPS as capacity.
 
-Dense pose-face geometry now has one qualified native batching seam. The
-[October 12 acceptance](receipts/native-pose-geometry-dense-acceptance-20261012.json)
-keeps B1-B3 and every unsupported/custom calibration case on the original scalar
-OpenCV path, but B4+ eligible tracks use one hash-addressed C++/OpenCV batch.
-The Jetson parity probe matched scalar boxes, confidence, scores, source and
-predicted landmarks, transforms and rejection reasons exactly on the tested
-B1-B30 cases. In the fresh matched short screen, busy/overload completed rates
-moved 27.01->28.73 / 18.61->22.09 FPS and overload `model_batch` caller CPU
-moved 18.63->11.93 ms. The seven-phase candidate completed all 176 enrollment
-requests, held OC3 at 169, restored services, and reached 27.87 / 21.62 FPS in
-busy/overload. The full older reference is context, not the causal comparison.
-The native library is warmed before camera processing; build/load failure falls
-back to scalar geometry rather than changing recognition behavior. A follow-up
-full run with the same batched recognition plumbing but native geometry disabled
-reached only 26.78 / 19.11 FPS in busy/overload and 9.33 / 16.96 ms
-`model_batch` caller CPU, so the simpler batching-only implementation does not
-capture the retained native path's dense-scene gain.
+Dense pose-face geometry uses one native C++/OpenCV batch for B4+ eligible
+tracks. B1–B3, unsupported calibration and build/load failures keep the scalar
+path. [Native geometry acceptance](receipts/native-pose-geometry-dense-acceptance-20261012.json)
+retains exact Jetson pixel/geometry parity and matched dense-scene checks;
+Python batching alone did not retain that gain. Warm the library before camera
+processing.
 
 Sampled intervals are timing evidence, not total calls or items. Reports keep
 their sample counts and leave those totals unknown; fully traced model and
@@ -1097,21 +950,11 @@ enrollment calls retain totals. Synthetic box/landmark layouts now cache fixed
 geometry and apply the same moving offsets. This removes repeated Python work
 from the harness without changing production or the selected scene demand.
 
-The [usefulness check](receipts/benchmark-usefulness-20261009.json) measured
-normal/busy/overload at 26.60/17.46/9.75 before this cache and
-26.72/17.75/10.25 FPS per camera after it, using the same counter method.
-Both full runs completed coverage and restored services. This one comparison
-shows a harness improvement; it does not establish a production speed gain
-or remove all measurement cost.
-
-The later [matched tracing check](receipts/benchmark-faithfulness-20261008.json)
-compared sampled intervals with no stage intervals across two repeats each.
-Mean normal/busy/overload rates were 27.72/19.18/11.22 with sampled tracing and
-28.09/19.86/11.25 without intervals. This did not explain the hard-scene deficit.
-Keep sampled tracing; no permanent diagnostic mode was added. These 15-second
-phases did not finish overload enrollment and are not full acceptance. Actual
-face-model completion counts varied. Polling, counters, controlled rows and
-synthetic encoding remained active; their total cost was not removed or inferred.
+[Harness usefulness](receipts/benchmark-usefulness-20261009.json) and
+[tracing faithfulness](receipts/benchmark-faithfulness-20261008.json) retain the
+matched checks. Geometry caching removes synthetic helper work; sampled tracing
+remains selected. Short screens with unfinished enrollment are not full
+acceptance, and measurement cost cannot be subtracted from FPS.
 
 Device polling defaults to 100 ms; `--sample-ms 10` or `50` is available for
 diagnosis. Resource plots retain actual timestamps and gaps. Stage calls support
