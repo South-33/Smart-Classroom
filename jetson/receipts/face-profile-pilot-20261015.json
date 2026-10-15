@@ -442,5 +442,87 @@
     "Obtain independently reviewed pseudonymous encounter/person/visit labels; measure both wrong-person joins and missed returns on held-out visits.",
     "An authorized administrator confirms the exact included faces and supplies a real name; verify canonical publication, local convergence and recognition on a later independent visit.",
     "Set any stronger automatic completion or indefinite-retention policy only after real separation and capture-usefulness evidence supports it."
-  ]
+  ],
+  "all_people_collection_update": {
+    "runtime_commit": "3c87f761",
+    "capture_scope": "all_people",
+    "max_captures": 1500,
+    "benchmark_capture_decisions": {},
+    "known_capture_and_comparison_smoke": {
+      "accepted_samples_retained": 2,
+      "consistent_reference_profiles": 1,
+      "competing_reference_checked": true,
+      "enrollment_unchanged": true,
+      "temporary_synthetic_store_removed": true
+    },
+    "benchmark": {
+      "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "services_restored": true,
+      "loaded_30fps_met": false,
+      "recording_written_pairs": 1385,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0
+    },
+    "enrollment": {
+      "enrollment_requested": 176,
+      "enrollment_completed": 176
+    },
+    "phases": {
+      "busy": {
+        "processed_fps": {
+          "A": 29.516912827940292,
+          "B": 29.516912827940292
+        },
+        "capture_misses": {
+          "A": 2,
+          "B": 3
+        },
+        "scheduler_replacements": {
+          "A": 11,
+          "B": 13
+        }
+      },
+      "overload": {
+        "processed_fps": {
+          "A": 27.132924560096672,
+          "B": 27.132924560096672
+        },
+        "capture_misses": {
+          "A": 15,
+          "B": 14
+        },
+        "scheduler_replacements": {
+          "A": 65,
+          "B": 68
+        }
+      },
+      "recovery": {
+        "processed_fps": {
+          "A": 29.735253713869184,
+          "B": 29.735253713869184
+        },
+        "capture_misses": {
+          "A": 5,
+          "B": 4
+        },
+        "scheduler_replacements": {
+          "A": 5,
+          "B": 7
+        }
+      }
+    },
+    "limits": "Synthetic loaded work and an isolated known-capture smoke verify behavior and capacity only. No natural cross-visit accuracy is established.",
+    "benchmark_run": "jetson/benchmark/output/passive-everyone-20261015",
+    "verification": {
+      "python_recognition_and_http_tests": 196,
+      "dashboard_tests": 73,
+      "dashboard_typecheck_and_build": "PASS",
+      "deployed_payload_alignment": "738/738 files matched runtime commit 3c87f761"
+    },
+    "benchmark_capture_gate_note": "The standard synthetic benchmark forces ambiguous 0.5/0.5 PAD classifications to preserve recognition workload. The anonymous store requires live PAD and retained no samples in that run. Its loaded results establish the usual appliance workload only; the isolated accepted-person smoke establishes collection and comparison behavior, not collection-write capacity under saturation.",
+    "real_data_state": "The current-contract real comparison is available but still has zero fresh natural captures; six older source-footprint crops remain excluded."
+  }
 }
