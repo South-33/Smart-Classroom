@@ -13,6 +13,7 @@ Connection settings live in ignored `.codex/jetson.env`; start from `jetson/env.
 ```
 
 Use `deploy` for a normal update. It syncs the payload, builds selected device engines, refreshes services, then checks running state and deployed bytes. Full camera and environment diagnostics are separate checks. Throughput is reported, not used as a model-promotion step. The benchmark establishes performance.
+Candidate naming uses the Convex source-session completion and sample-metadata contract. Deploy its matching backend schema/functions before a worker that sends those fields; the Jetson deploy command updates device services, not Convex. Candidate capture/quality audits belong to `pipeline.production.recognition.pilot_gallery_eval candidates`; native current-contract evidence and independent visit labels remain necessary for identity claims.
 `sync <file> ...` and `plan <file> ...` include explicitly selected work files,
 including owner experiments. Normal full sync still excludes experiments and
 generated output. Keep a trial in its owner; remove it after the decision.

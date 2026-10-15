@@ -60,6 +60,24 @@ def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
     }
 
 
+def test_source_quality_survives_cloud_identity_round_trip() -> None:
+    sample = EnrollmentSample(
+        embedding=np.array([1.0, 0.0], dtype=np.float32),
+        quality_score=.81, face_size=140, face_confidence=.92,
+        blur_score=90.0, brightness_score=115.0, bucket="candidate_left",
+        frame_index=123, timestamp_ms=4567.0, source_track_id=7,
+        source_session_id="session", source_object_key="face.png",
+        source_sha256="a" * 64, source_media_manifest_hash="b" * 64,
+    )
+    payload = _identity_payload("sample", [sample.embedding], model_manifest={}, samples=[sample])
+    restored = hosted._samples_from_source_backed_identity(payload)[0]
+    assert restored.quality_score == sample.quality_score
+    assert restored.face_size == sample.face_size
+    assert restored.bucket == sample.bucket
+    assert restored.frame_index == sample.frame_index
+    assert restored.source_sha256 == sample.source_sha256
+
+
 def _direct_browser_guidance(bucket: str) -> dict[str, object]:
     yaw_pitch = {
         "frontal": (0.0, 0.0),
@@ -528,10 +546,12 @@ def test_completed_session_renews_claim_before_cloud_and_local_commit(
 
 
 @pytest.mark.parametrize("local_save_fails", [False, True])
+@pytest.mark.parametrize("publication_reply_lost", [False, True])
 def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embeddings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     local_save_fails: bool,
+    publication_reply_lost: bool,
 ) -> None:
     backend = "adaface-test-rgb-v1"
     source_hash = "c" * 64
@@ -595,6 +615,13 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     )
 
     class Client:
+        published = None
+
+        def query(self, path, args):
+            assert path == "identitySync:listForWorker"
+            calls.append("check_existing" if self.published is None else "recover_publication")
+            return [] if self.published is None else [self.published]
+
         def mutation(self, path, args):
             if path == "enrollment:createSession":
                 calls.append("create")
@@ -613,6 +640,8 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
                 return {"renewed": True, "status": "processing"}
             if path == "identitySync:replaceForWorker":
                 calls.append("replace")
+                assert args["sessionCompletion"]["sessionId"] == "session-promote"
+                assert len(args["sessionCompletion"]["processingClaimId"]) >= 16
                 assert args["embeddingBackend"] == backend
                 assert args["label"] == "alice"
                 assert len(args["embeddings"]) == 2
@@ -623,11 +652,9 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
                     "enrollment/session-promote/000.png",
                     "enrollment/session-promote/001.png",
                 ]
-                return None
-            if path == "enrollment:updateProcessingStatus":
-                calls.append("complete")
-                assert args["status"] == "completed"
-                assert args["acceptedCount"] == 2
+                self.published = dict(args)
+                if publication_reply_lost:
+                    raise TimeoutError("publication committed but its response was lost")
                 return None
             raise AssertionError(path)
 
@@ -709,6 +736,7 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     ]
     assert deleted == [(tmp_path / "candidate.sqlite3", "enc-1")]
     expected_calls = [
+        "check_existing",
         "create",
         "plan",
         "mark_uploaded",
@@ -716,13 +744,20 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         "verify",
         "renew",
         "replace",
-        "complete",
-        "local_save",
     ]
+    if publication_reply_lost:
+        expected_calls.append("recover_publication")
+    expected_calls.append("local_save")
     if local_save_fails:
         expected_calls.append("discard")
     expected_calls.append("finalize")
     assert calls == expected_calls
+
+    monkeypatch.setattr(hosted, "sync_enrollment_identities", lambda *_args: calls.append("converge"))
+    recovered = sync.promote_candidate_profile(tmp_path / "candidate.sqlite3", "enc-1", "alice")
+    assert recovered["promoted"] is True
+    assert recovered["session_id"] == "session-promote"
+    assert calls[-2:] == ["recover_publication", "converge"]
 
 
 def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(

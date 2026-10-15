@@ -42,6 +42,18 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 EnrollmentRuntime = Any
 logger = logging.getLogger(__name__)
 
+_SAMPLE_METADATA_FIELDS = (
+    ("qualityScore", "quality_score"),
+    ("faceConfidence", "face_confidence"),
+    ("faceSize", "face_size"),
+    ("blurScore", "blur_score"),
+    ("brightnessScore", "brightness_score"),
+    ("bucket", "bucket"),
+    ("sourceFrameIndex", "frame_index"),
+    ("sourceTimestampMs", "timestamp_ms"),
+    ("sourceTrackId", "source_track_id"),
+)
+
 
 class ConvexHttpClient:
     def __init__(self, url: str) -> None:
@@ -209,6 +221,11 @@ def _identity_payload(
         sample = sample_by_embedding.get(key)
         provenance = None
         if sample is not None:
+            metadata = {
+                remote: getattr(sample, local)
+                for remote, local in _SAMPLE_METADATA_FIELDS
+                if getattr(sample, local, None) is not None
+            }
             provenance = {
                 "embeddingKey": key,
                 "role": "derived_centroid" if sample.is_template else "sample",
@@ -217,6 +234,7 @@ def _identity_payload(
                 **({"sourceSha256": sample.source_sha256} if sample.source_sha256 else {}),
                 **({"sourceMediaManifestHash": sample.source_media_manifest_hash}
                    if sample.source_media_manifest_hash else {}),
+                **({"sampleMetadata": metadata} if metadata else {}),
             }
         unique[key] = (values.tolist(), provenance)
     entries = list(unique.items())[-_MAX_SYNC_EMBEDDINGS:]
@@ -294,6 +312,11 @@ def _samples_from_source_backed_identity(payload: dict[str, Any]) -> list[Enroll
                 source_object_key=entry.get("sourceObjectKey"),
                 source_sha256=entry.get("sourceSha256"),
                 source_media_manifest_hash=entry.get("sourceMediaManifestHash"),
+                **{
+                    local: entry["sampleMetadata"][remote]
+                    for remote, local in _SAMPLE_METADATA_FIELDS
+                    if remote in (entry.get("sampleMetadata") or {})
+                },
             )
         )
     return samples
@@ -1501,27 +1524,58 @@ class HostedEnrollmentSync:
         candidate_db_path: Path,
         encounter_id: str,
         label: str,
+        *,
+        confirmed_encounter_ids: list[str] | None = None,
+        capture_ids: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Publish one agent-reviewed candidate profile as source-backed enrollment."""
+        """Publish one operator-confirmed profile as source-backed enrollment."""
         if not self.worker_token:
             raise RuntimeError("Candidate promotion requires MODEL_WORKER_TOKEN")
         normalized_label = str(label).strip()
         if not normalized_label:
             raise ValueError("label is required")
 
-        profile = candidate_profile_export(candidate_db_path, encounter_id)
+        export_options = {}
+        if confirmed_encounter_ids is not None:
+            export_options["confirmed_encounter_ids"] = confirmed_encounter_ids
+            export_options["capture_ids"] = capture_ids
+        profile = candidate_profile_export(candidate_db_path, encounter_id, **export_options)
         backend_id = str(profile["backend_id"])
         active_backend = str(self.runtime._embedder_proxy.backend_id)
         if backend_id != active_backend:
             raise ValueError(
                 "candidate profile backend does not match the active enrollment backend"
             )
+        samples = list(profile["samples"])
+        cloud_identities = self.client.query(
+            "identitySync:listForWorker",
+            {"embeddingBackend": active_backend, **worker_args(self.worker_token)},
+        )
+        existing = next((item for item in cloud_identities if item.get("label") == normalized_label), None)
+        if existing is not None:
+            expected_keys = {_embedding_key(sample["embedding"]) for sample in samples}
+            expected_sources = {str(sample["face_sha256"]) for sample in samples}
+            saved_sources = {str(item.get("sourceSha256") or "") for item in existing.get("embeddingProvenance") or []}
+            if (
+                not _is_source_backed_identity(existing)
+                or set(existing.get("embeddingKeys") or []) != expected_keys
+                or not saved_sources
+                or not saved_sources.issubset(expected_sources)
+            ):
+                raise ValueError(f"Identity '{normalized_label}' already exists")
+            # A previous request may have committed before its reply was lost.
+            # Converge through the existing identity owner, then release only
+            # the operator-confirmed candidate encounters.
+            sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+            deletion = {"confirmed_encounter_ids": confirmed_encounter_ids} if confirmed_encounter_ids is not None else {}
+            removed = delete_candidate_profile(candidate_db_path, encounter_id, **deletion)
+            source_session = next((item.get("sourceSessionId") for item in existing["embeddingProvenance"] if item.get("sourceSessionId")), None)
+            return {"promoted": True, "label": normalized_label, "session_id": source_session, "source_faces": len(samples), "candidate_captures_removed": removed}
         with self.runtime.enrollment_lock:
             live_store = self.runtime.enrollment_registry.get_store(active_backend)
             if live_store.has_label(normalized_label):
                 raise ValueError(f"Identity '{normalized_label}' already exists")
 
-        samples = list(profile["samples"])
         if len(samples) < 2:
             raise ValueError("candidate promotion requires at least two source faces")
 
@@ -1631,7 +1685,11 @@ class HostedEnrollmentSync:
                             else float(quality["quality_score"])
                         ),
                         embedding_norm=sample.get("embedding_norm"),
-                        face_size=112,
+                        face_size=int(quality.get("min_face_side_px") or 112),
+                        face_confidence=quality.get("face_confidence"),
+                        blur_score=quality.get("laplacian_var"),
+                        brightness_score=quality.get("mean_luma"),
+                        bucket="candidate_" + str(quality.get("capture_view") or "unknown"),
                         frame_index=int(sample["frame_index"]),
                         timestamp_ms=float(sample["timestamp_ms"]),
                         source_track_id=int(sample["track_id"]),
@@ -1671,25 +1729,24 @@ class HostedEnrollmentSync:
                 token=self.worker_token,
                 claim_id=claim_id,
             )
-            self.client.mutation(
-                "identitySync:replaceForWorker",
-                {
-                    "embeddingBackend": active_backend,
-                    **identity,
-                    "workerToken": self.worker_token,
-                },
-            )
+            publication = {
+                "embeddingBackend": active_backend,
+                **identity,
+                "workerToken": self.worker_token,
+                "sessionCompletion": {"sessionId": session_id, "processingClaimId": claim_id},
+            }
+            try:
+                self.client.mutation("identitySync:replaceForWorker", publication)
+            except Exception:
+                # Resolve an ambiguous network acknowledgement against the
+                # canonical source-backed record instead of publishing twice.
+                identities = self.client.query(
+                    "identitySync:listForWorker",
+                    {"embeddingBackend": active_backend, **worker_args(self.worker_token)},
+                )
+                if not any(item.get("label") == normalized_label and item.get("embeddingProvenance") == identity.get("embeddingProvenance") and item.get("embeddingKeys") == identity["embeddingKeys"] for item in identities):
+                    raise
             published = True
-            update_processing_status(
-                self.client,
-                session_id=session_id,
-                token=self.worker_token,
-                status="completed",
-                accepted_count=len(enrollment_samples),
-                saved_embedding_count=len(enrollment_samples),
-                template_embedding_count=0,
-                processing_claim_id=claim_id,
-            )
             try:
                 with self.runtime.enrollment_lock:
                     self.runtime._save_enrollment_registry_locked()
@@ -1755,7 +1812,10 @@ class HostedEnrollmentSync:
                 exc,
             )
 
-        removed = delete_candidate_profile(candidate_db_path, encounter_id)
+        delete_options = {}
+        if confirmed_encounter_ids is not None:
+            delete_options["confirmed_encounter_ids"] = confirmed_encounter_ids
+        removed = delete_candidate_profile(candidate_db_path, encounter_id, **delete_options)
         return {
             "promoted": True,
             "label": normalized_label,

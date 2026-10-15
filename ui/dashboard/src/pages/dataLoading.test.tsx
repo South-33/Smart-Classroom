@@ -15,10 +15,11 @@ import {
   apiGet,
   getFaceGalleryCaptureImage,
   recordingFramePair,
+  sendControl,
   setFaceGalleryReviewAction,
 } from "../api";
 import { AttendancePage } from "./Attendance";
-import { EnrollmentPage } from "./Enrollment";
+import { CandidateProfilesPage } from "./CandidateProfiles";
 import { RecordingsPage } from "./Recordings";
 import { RoomPage } from "./Room";
 
@@ -192,90 +193,67 @@ it("does not poll room devices while their page is hidden", async () => {
   expect(apiGet).toHaveBeenCalledTimes(1);
 });
 
-it("renders exact native candidate faces for review", async () => {
-  vi.mocked(apiGet).mockResolvedValue({
+function candidateReport() {
+  return {
     available: true,
-    mode: "capture_review",
-    automatic_linking: false,
-    similarity_role: "retrieval_only",
-    encounters: [{
-      encounter_id: "abc123def4567890",
-      capture_count: 1,
-      profile_id: "profile-a",
-      profile_size: 1,
-      candidate_encounter_ids: [],
-      captures: [{
-        capture_id: "capture-a",
-        face_width: 112,
-        face_height: 112,
-      }],
+    profiles: [{
+      profile_id: "candidate-a", display_name: "Unnamed abc123", encounter_id: "encounter-a",
+      encounter_ids: ["encounter-a", "encounter-b"], capture_count: 2,
+      selected_capture_ids: ["capture-a"], suggested_group: true,
+      current_crop_contract: true,
+      created_at: 1000, last_seen_at: 2000, ready_to_review: true, coverage_complete: false,
+      slots: [{ view: "center", label: "Forward", capture_id: "capture-a", selection_score: 0.8 }],
     }],
-  });
+    encounters: [
+      { encounter_id: "encounter-a", captures: [{ capture_id: "capture-a", selection_score: 0.8, native_face_side_px: 112 }] },
+      { encounter_id: "encounter-b", captures: [{ capture_id: "capture-b", selection_score: 0.6, native_face_side_px: 80, defects: ["Low light"] }] },
+    ],
+  };
+}
 
-  await act(async () => root.render(
-    <EnrollmentPage
-      status={null}
-      pageActive
-    />,
-  ));
-
-  expect(host.textContent).toContain("Candidate face review");
-  expect(host.textContent).toContain("Encounter abc123def4567890");
-  expect(host.textContent).toContain("exact face");
+it("shows exact profile sources and quality without treating suggestions as confirmed", async () => {
+  vi.mocked(apiGet).mockResolvedValue(candidateReport());
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  expect(host.textContent).toContain("Unnamed profiles");
+  const profile = host.querySelector<HTMLButtonElement>(".candidate-profile-card");
+  await act(async () => profile?.click());
+  expect(host.textContent).toContain("suggested group");
+  expect(host.textContent).toContain("112 native px");
+  expect(host.textContent).toContain("Low light");
   expect(getFaceGalleryCaptureImage).toHaveBeenCalledWith("capture-a");
-  await act(async () => Promise.resolve());
-  expect(host.querySelector<HTMLImageElement>("img.candidate-face")?.src)
-    .toContain("data:image/png");
+  expect(host.querySelector<HTMLImageElement>("img.candidate-face")?.src).toContain("data:image/png");
 });
 
-it("links only the two explicitly selected candidate encounters", async () => {
-  vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
-  vi.mocked(apiGet).mockResolvedValue({
-    available: true,
-    mode: "capture_review",
-    automatic_linking: false,
-    similarity_role: "retrieval_only",
-    encounters: [
-      {
-        encounter_id: "encounter-a",
-        capture_count: 1,
-        profile_id: "profile-a",
-        profile_size: 1,
-        candidate_encounter_ids: ["encounter-b"],
-        captures: [{ capture_id: "capture-a" }],
-      },
-      {
-        encounter_id: "encounter-b",
-        capture_count: 1,
-        captures: [{ capture_id: "capture-b" }],
-        profile_id: "profile123",
-        profile_size: 2,
-        cannot_link_count: 1,
-      },
-    ],
+it("names only explicitly included encounters and the displayed source faces", async () => {
+  vi.mocked(apiGet).mockResolvedValue(candidateReport());
+  vi.mocked(sendControl).mockResolvedValue({ ok: true });
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")?.click());
+  const input = host.querySelector<HTMLInputElement>("#candidate-profile-name")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Student One");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await act(async () => host.querySelector<HTMLFormElement>(".candidate-profile-name")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(sendControl).toHaveBeenCalledWith("face_gallery.promote", {
+    encounter_id: "encounter-a", label: "Student One",
+    confirmed_encounter_ids: ["encounter-a", "encounter-b"],
+    capture_ids: ["capture-a", "capture-b"],
+  });
+});
 
-  await act(async () => root.render(
-    <EnrollmentPage
-      status={null}
-      pageActive
-    />,
-  ));
+it("separates a suggested encounter through one explicit correction", async () => {
+  vi.mocked(apiGet).mockResolvedValue(candidateReport());
+  vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")?.click());
+  const separate = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Separate person");
+  await act(async () => separate?.click());
+  expect(setFaceGalleryReviewAction).toHaveBeenCalledWith("separate", "encounter-a", "encounter-b");
+});
 
-  const selectButtons = [...host.querySelectorAll<HTMLButtonElement>(".candidate-review-select")];
-  expect(selectButtons).toHaveLength(2);
-  await act(async () => selectButtons[0].click());
-  await act(async () => selectButtons[1].click());
-  const link = [...host.querySelectorAll<HTMLButtonElement>("button")]
-    .find((button) => button.textContent?.trim() === "Same person");
-  expect(link?.disabled).toBe(false);
-  await act(async () => link?.click());
-  expect(setFaceGalleryReviewAction).toHaveBeenCalledWith(
-    "link",
-    "encounter-a",
-    "encounter-b",
-  );
-  expect(host.textContent).toContain("Marked same person");
-  expect(host.textContent).toContain("2 linked encounters");
-  expect(host.textContent).toContain("1 known-different");
+it("does not poll profiles while the page is hidden", async () => {
+  await act(async () => root.render(<CandidateProfilesPage active={false} />));
+  await act(async () => vi.advanceTimersByTimeAsync(30000));
+  expect(apiGet).not.toHaveBeenCalled();
 });

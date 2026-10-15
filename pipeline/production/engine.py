@@ -60,6 +60,7 @@ from pipeline.production.cameras.camera_reader_process import CameraReaderProces
 from pipeline.production.config import AppConfig
 from pipeline.production.recognition.identity import EnrollmentRegistry
 from pipeline.production.recognition.candidate_gallery import CandidateFaceStore
+from pipeline.production.recognition.candidate_profiles import capture_view
 from pipeline.production.types import track_association_is_ambiguous
 from pipeline.production.jetson_performance import JetsonPerformanceLease, is_jetson
 from pipeline.production.config import (
@@ -1749,7 +1750,20 @@ class ProductionEngine:
                         best_score=state.last_match_score,
                         face_bbox=state.last_face_bbox,
                         track_bbox=candidate.track.bbox,
-                        quality_metrics=state.last_face_quality_metrics,
+                        quality_metrics={
+                            **candidate.detection.metrics,
+                            "face_confidence": float(candidate.detection.confidence),
+                            "capture_view": capture_view(candidate.detection.source_landmarks),
+                            "source_face_landmarks": (
+                                candidate.detection.source_landmarks.tolist()
+                                if candidate.detection.source_landmarks is not None else None
+                            ),
+                            "head_keypoints": (
+                                [list(point) for point in candidate.track.pose_keypoints[:7]]
+                                if candidate.track.pose_keypoints is not None else None
+                            ),
+                            "body_pose_direction": candidate.track.pose_direction,
+                        },
                         association_ambiguous=track_association_is_ambiguous(
                             candidate.track,
                             minimum_margin=0.0,
@@ -2427,10 +2441,27 @@ class ProductionEngine:
             if not label:
                 raise ValueError("label is required")
             self.face_gallery.flush()
+            options = {}
+            if "confirmed_encounter_ids" in params:
+                members = params.get("confirmed_encounter_ids")
+                capture_ids = params.get("capture_ids")
+                if (
+                    not isinstance(members, list)
+                    or not members
+                    or len(members) > self.production_config.face_gallery.max_captures
+                    or not all(isinstance(value, str) and value for value in members)
+                    or not isinstance(capture_ids, list)
+                    or not capture_ids
+                    or len(capture_ids) > self.production_config.face_gallery.max_captures
+                    or not all(isinstance(value, str) and value for value in capture_ids)
+                ):
+                    raise ValueError("naming requires the reviewed encounter and source-face IDs")
+                options = {"confirmed_encounter_ids": members, "capture_ids": capture_ids}
             result = self.enrollment.promote_candidate(
                 self.face_gallery.path,
                 encounter_id,
                 label,
+                **options,
             )
             self.face_gallery.flush()
             self._request_status("running")

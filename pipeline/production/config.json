@@ -228,9 +228,9 @@
   },
   "face_gallery": {
     "mode": "capture",
-    "min_interval_seconds": 1.5,
+    "min_interval_seconds": 0.35,
     "max_captures": 1500,
-    "max_captures_per_encounter": 3
+    "max_captures_per_encounter": 5
   },
   "passage": {
     "enabled": true,

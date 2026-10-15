@@ -10,8 +10,8 @@ Examples::
         pipeline/production/recording/data
     python -m pipeline.production.recognition.pilot_gallery_eval registry \
         data/runtime/enrollment_registry.json
-    python -m pipeline.production.recognition.pilot_gallery_eval visits \
-        data/private/reviewed_face_visits.jsonl
+    python -m pipeline.production.recognition.pilot_gallery_eval candidates \
+        data/runtime/candidate_faces.sqlite3
 """
 
 from __future__ import annotations
@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from pipeline.production.recognition.candidate_gallery import candidate_review_payload
 
 def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
@@ -794,11 +796,85 @@ def runtime_risk_diagnostics(
     }
 
 
+def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, Any]:
+    """Audit native capture and optional independent, visit-separated labels.
+
+    Private label JSONL rows require encounter_id, person_id, visit_id and
+    reviewed=true. Recognizer output and suggested groups are not truth labels.
+    """
+    report = candidate_review_payload(path)
+    encounters = report.get("encounters") or []
+    profiles = report.get("profiles") or []
+    captures = [capture for encounter in encounters for capture in encounter["captures"]]
+    current_members = {
+        member
+        for profile in profiles if profile["current_crop_contract"]
+        for member in profile["encounter_ids"]
+    }
+    profile_of = {
+        member: profile["profile_id"]
+        for profile in profiles for member in profile["encounter_ids"]
+    }
+    truth = {}
+    if labels is not None:
+        for line_number, line in enumerate(labels.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            required = ("encounter_id", "person_id", "visit_id")
+            if item.get("reviewed") is not True or any(not isinstance(item.get(key), str) or not item[key].strip() for key in required):
+                raise ValueError(f"label row {line_number} requires reviewed independent person/visit labels")
+            identifier = item["encounter_id"]
+            label = (item["person_id"], item["visit_id"])
+            if identifier in truth and truth[identifier] != label:
+                raise ValueError("conflicting identity truth for one encounter")
+            if identifier in current_members:
+                truth[identifier] = label
+    outcomes = Counter()
+    labelled = sorted(truth)
+    for index, first in enumerate(labelled):
+        for second in labelled[index + 1:]:
+            if truth[first][1] == truth[second][1]:
+                continue
+            same_person = truth[first][0] == truth[second][0]
+            joined = profile_of[first] == profile_of[second]
+            outcome = (
+                "correct_return_pairs" if same_person and joined else
+                "missed_return_pairs" if same_person else
+                "wrong_person_joins" if joined else "correct_separations"
+            )
+            outcomes[outcome] += 1
+    return {
+        "captures": len(captures),
+        "encounters": len(encounters),
+        "profiles": len(profiles),
+        "current_crop_encounters": len(current_members),
+        "suggested_groups": sum(profile["suggested_group"] for profile in profiles),
+        "view_sets_filled": sum(profile["coverage_complete"] for profile in profiles if profile["current_crop_contract"]),
+        "capture_views": dict(Counter(capture["view"] for capture in captures)),
+        "quality_defects": dict(Counter(defect for capture in captures for defect in capture["defects"])),
+        "selection_score": _quantiles([float(capture["selection_score"]) for capture in captures]),
+        "native_face_side_px": _quantiles([float(capture["native_face_side_px"]) for capture in captures]),
+        "labelled_encounters": len(truth),
+        "labelled_visits": len({label[1] for label in truth.values()}),
+        "independent_cross_visit_pairs": dict(outcomes),
+        "identity_accuracy_established": False,
+        "caution": (
+            "Selection scores and view coverage are capture diagnostics. Suggested groups "
+            "require operator confirmation. Pair counts describe only the independently "
+            "labelled sample; repeated pairs are correlated and do not establish a population error rate."
+        ),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="command", required=True)
     for name in ("inventory", "review", "registry"):
         subcommands.add_parser(name).add_argument("path", type=Path)
+    candidates = subcommands.add_parser("candidates")
+    candidates.add_argument("path", type=Path, help="native candidate SQLite store")
+    candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
     crossday = subcommands.add_parser("crossday")
     crossday.add_argument("path", type=Path, help="recording archive root")
     crossday.add_argument(
@@ -822,6 +898,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "inventory":
         result = recording_inventory(args.path)
+    elif args.command == "candidates":
+        result = candidate_diagnostics(args.path, args.labels)
     elif args.command == "review":
         result = review_candidates(args.path)
     elif args.command == "crossday":

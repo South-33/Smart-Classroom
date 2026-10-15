@@ -1,0 +1,253 @@
+"""Bounded sample selection and reversible anonymous profile suggestions.
+
+These are capture/review policies, not calibrated identity probabilities. A
+suggestion never changes enrollment, attendance, or the explicit review graph.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+
+
+VIEWS = (("center", "Forward"), ("left", "Left-facing"), ("right", "Right-facing"))
+PROFILE_MATCH_THRESHOLD = 0.5
+PROFILE_MATCH_MARGIN = 0.06
+SAMPLE_IMPROVEMENT = 0.05
+CAPTURE_CONTRACT = "native-alignment-footprint-v2"
+
+
+def sample_quality(
+    metrics: Mapping[str, Any],
+    face_bbox: Sequence[int] | None,
+    confidence: float = 1.0,
+) -> dict[str, Any]:
+    """Rank native capture quality; expose defects separately from the score."""
+    def value(key: str, default: float = 0.0) -> float:
+        raw = metrics.get(key, default)
+        return float(raw) if isinstance(raw, (int, float)) and np.isfinite(raw) else default
+
+    size = value("min_face_side_px")
+    if size <= 0 and face_bbox is not None:
+        size = min(face_bbox[2] - face_bbox[0], face_bbox[3] - face_bbox[1])
+    blur = max(0.0, value("laplacian_var"))
+    luma = value("mean_luma")
+    black = max(0.0, min(1.0, value("black_clip_ratio")))
+    white = max(0.0, min(1.0, value("white_clip_ratio")))
+    score = (
+        0.30 * max(0.0, min(1.0, confidence))
+        + 0.25 * blur / (blur + 45.0)
+        + 0.25 * max(0.0, min(1.0, size / 112.0))
+        + 0.20 * max(0.0, 1.0 - abs(luma - 135.0) / 135.0)
+    ) * (1.0 - max(black, white))
+    defects = []
+    if luma < 32:
+        defects.append("Low light")
+    if blur < 30:
+        defects.append("Low sharpness")
+    if size < 64:
+        defects.append("Small native face")
+    if max(black, white) > 0.1:
+        defects.append("Clipped lighting")
+    if value("edge_touch_ratio") > 0:
+        defects.append("Frame edge")
+    return {
+        "selection_score": round(float(score), 4),
+        "native_face_side_px": int(size),
+        "sharpness": round(blur, 4),
+        "mean_luma": round(luma, 4),
+        "defects": defects,
+        "view": str(metrics.get("capture_view") or "unknown"),
+    }
+
+
+def capture_view(landmarks: np.ndarray | None) -> str:
+    """Describe observed nose/eye asymmetry, without claiming a 3D head angle."""
+    if landmarks is None:
+        return "unknown"
+    points = np.asarray(landmarks, dtype=np.float32)
+    if points.ndim != 2 or points.shape[0] < 3 or points.shape[1] != 2 or not np.isfinite(points[:3]).all():
+        return "unknown"
+    eye_delta = points[1] - points[0]
+    span = float(np.linalg.norm(eye_delta))
+    if span <= 0:
+        return "unknown"
+    midpoint = (points[0] + points[1]) * 0.5
+    offset = float(np.dot(points[2] - midpoint, eye_delta) / (span * span))
+    return "left" if offset < -0.15 else "right" if offset > 0.15 else "center"
+
+
+def _quality(row: Mapping[str, Any]) -> dict[str, Any]:
+    metrics = json.loads(str(row["quality_json"] or "{}"))
+    bbox = json.loads(str(row["face_bbox_json"] or "null"))
+    return sample_quality(metrics, bbox, float(metrics.get("face_confidence", 1.0)))
+
+
+def select_capture_ids(rows: Sequence[Mapping[str, Any]], maximum: int = 5) -> list[str]:
+    """Choose useful observed views, then the best distinct remaining pixels."""
+    ranked = sorted(rows, key=lambda row: _quality(row)["selection_score"], reverse=True)
+    selected: list[Mapping[str, Any]] = []
+    for view, _label in VIEWS:
+        best = next((row for row in ranked if _quality(row)["view"] == view), None)
+        if best is not None:
+            selected.append(best)
+    used_ids = {str(row["capture_id"]) for row in selected}
+    used_pixels = {str(row["face_sha256"]) for row in selected}
+    for row in ranked:
+        if len(selected) >= maximum:
+            break
+        if str(row["capture_id"]) not in used_ids and str(row["face_sha256"]) not in used_pixels:
+            selected.append(row)
+            used_ids.add(str(row["capture_id"]))
+            used_pixels.add(str(row["face_sha256"]))
+    return [str(row["capture_id"]) for row in selected[:maximum]]
+
+
+def _vectors(rows: Sequence[Mapping[str, Any]]) -> np.ndarray | None:
+    values = []
+    for row in rows:
+        vector = np.frombuffer(row["embedding"], dtype="<f4")
+        norm = float(np.linalg.norm(vector))
+        if vector.size != int(row["embedding_dim"]) or not np.isfinite(vector).all() or norm <= 0:
+            return None
+        values.append(vector / norm)
+    if not values or len({value.size for value in values}) != 1:
+        return None
+    return np.stack(values)
+
+
+def _overlap(first: Sequence[Mapping[str, Any]], second: Sequence[Mapping[str, Any]]) -> bool:
+    windows: dict[tuple[str, str], list[float]] = {}
+    for row in first:
+        key = (str(row["run_id"]), str(row["slot_id"]))
+        windows.setdefault(key, []).append(float(row["timestamp_ms"]))
+    for key, times in windows.items():
+        other = [float(row["timestamp_ms"]) for row in second if (str(row["run_id"]), str(row["slot_id"])) == key]
+        if other and min(times) <= max(other) and min(other) <= max(times):
+            return True
+    return False
+
+
+@dataclass
+class _Group:
+    members: set[str]
+    positions: list[int]
+    seed: list[int]
+    namespace: tuple[str, int, str] | None
+    suggested: bool = False
+
+
+def build_candidate_profiles(
+    rows: Sequence[Mapping[str, Any]],
+    topology: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Suggest direct seed matches, never a transitive similarity chain.
+
+    Each group keeps the first encounter's first two samples as its reference.
+    Added encounters never expand that reference. Two source faces must agree;
+    simultaneous same-camera tracks and explicit cannot-links stay separate.
+    """
+    by_encounter: dict[str, list[int]] = {}
+    namespaces: dict[tuple[str, int, str], list[int]] = {}
+    namespace_of: dict[int, tuple[str, int, str]] = {}
+    qualities = []
+    sequence = []
+    for position, row in enumerate(rows):
+        by_encounter.setdefault(str(row["encounter_id"]), []).append(position)
+        quality = _quality(row)
+        qualities.append(quality)
+        sequence.append(float(row["capture_sequence"]) if "capture_sequence" in row.keys() else float(row["created_at"]))
+        contract = str(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") or "")
+        namespace = (str(row["backend_id"]), int(row["embedding_dim"]), contract)
+        namespaces.setdefault(namespace, []).append(position)
+        namespace_of[position] = namespace
+    comparisons = {}
+    local_position = {}
+    for namespace, positions in namespaces.items():
+        if namespace[2] != CAPTURE_CONTRACT:
+            continue
+        matrix = _vectors([rows[position] for position in positions])
+        if matrix is not None:
+            # Compute the bounded dot products once in native NumPy code.
+            comparisons[namespace] = matrix @ matrix.T
+            local_position.update({position: index for index, position in enumerate(positions)})
+    components = [set(group) for group in topology["profiles"]]
+    components.sort(key=lambda group: min(sequence[position] for member in group for position in by_encounter[member]))
+    cannot_link = {frozenset(pair) for pair in topology["cannot_link_pairs"]}
+    groups: list[_Group] = []
+    eligible_seeds: dict[tuple[str, int, str], list[_Group]] = {}
+    for component in components:
+        positions = sorted((position for member in component for position in by_encounter[member]), key=lambda position: sequence[position])
+        keys = {namespace_of[position] for position in positions}
+        namespace = next(iter(keys)) if len(keys) == 1 else None
+        matrix = comparisons.get(namespace)
+        seeds = eligible_seeds.get(namespace, [])
+        compatible: list[tuple[float, _Group]] = []
+        captures = [rows[position] for position in positions]
+        if matrix is not None and seeds and len({str(row["face_sha256"]) for row in captures}) >= 2:
+            query_positions = [local_position[position] for position in positions]
+            seed_positions = [local_position[position] for group in seeds for position in group.seed]
+            scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=(0, 2))
+            for seed_index in np.argsort(-scores, kind="stable"):
+                score = float(scores[seed_index])
+                # Lower competitors cannot change the threshold/margin result.
+                if score < PROFILE_MATCH_THRESHOLD - PROFILE_MATCH_MARGIN:
+                    break
+                group = seeds[int(seed_index)]
+                if any(frozenset((first, second)) in cannot_link for first in component for second in group.members):
+                    continue
+                if _overlap(captures, [rows[position] for position in group.positions]):
+                    continue
+                compatible.append((score, group))
+                if len(compatible) == 2:
+                    break
+        best = compatible[0] if compatible else None
+        second = compatible[1][0] if len(compatible) > 1 else -1.0
+        if best and best[0] >= PROFILE_MATCH_THRESHOLD and best[0] - second >= PROFILE_MATCH_MARGIN:
+            best[1].members.update(component)
+            best[1].positions.extend(positions)
+            best[1].suggested = True
+        else:
+            first_encounter = str(captures[0]["encounter_id"])
+            seed = by_encounter[first_encounter][:2]
+            group = _Group(set(component), positions, seed, namespace)
+            groups.append(group)
+            if matrix is not None and len(seed) == 2 and len({str(rows[position]["face_sha256"]) for position in seed}) == 2:
+                indices = [local_position[position] for position in seed]
+                if float(matrix[np.ix_(indices, indices)].min()) >= PROFILE_MATCH_THRESHOLD:
+                    eligible_seeds.setdefault(namespace, []).append(group)
+
+    profiles = []
+    for group in groups:
+        captures = [rows[position] for position in group.positions]
+        selected = []
+        slots = []
+        for view, label in VIEWS:
+            candidates = [(rows[position], qualities[position]) for position in group.positions if qualities[position]["view"] == view]
+            best = max(candidates, key=lambda item: item[1]["selection_score"]) if candidates else None
+            slots.append({"view": view, "label": label, "capture_id": str(best[0]["capture_id"]) if best else None, "selection_score": best[1]["selection_score"] if best else None})
+            if best:
+                selected.append(str(best[0]["capture_id"]))
+        if not selected:
+            best_position = max(group.positions, key=lambda position: qualities[position]["selection_score"])
+            selected = [str(rows[best_position]["capture_id"])]
+        seed_id = str(rows[group.seed[0]]["encounter_id"])
+        profiles.append({
+            "profile_id": "candidate-" + seed_id,
+            "display_name": "Unnamed " + seed_id[:6],
+            "encounter_id": seed_id,
+            "encounter_ids": sorted(group.members),
+            "capture_count": len(captures),
+            "selected_capture_ids": selected,
+            "created_at": min(float(row["created_at"]) for row in captures),
+            "last_seen_at": max(float(row["created_at"]) for row in captures),
+            "suggested_group": group.suggested,
+            "current_crop_contract": all(namespace_of[position][2] == CAPTURE_CONTRACT for position in group.positions),
+            "slots": slots,
+            "coverage_complete": all(slot["selection_score"] is not None and slot["selection_score"] >= 0.7 for slot in slots),
+            "ready_to_review": len({str(row["face_sha256"]) for row in captures}) >= 2,
+        })
+    return sorted(profiles, key=lambda item: item["last_seen_at"], reverse=True)

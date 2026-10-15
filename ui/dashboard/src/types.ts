@@ -47,6 +47,10 @@ export interface FaceGalleryCapture extends UnknownRecord {
   face_height?: number;
   pad_live_score?: number | null;
   image_path?: string;
+  selection_score?: number;
+  native_face_side_px?: number;
+  defects?: string[];
+  view?: string;
 }
 
 interface FaceGalleryEncounter extends UnknownRecord {
@@ -73,6 +77,21 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
   similarity_role?: string;
   reason?: string;
   encounters?: FaceGalleryEncounter[];
+  profiles?: Array<{
+    profile_id: string;
+    display_name: string;
+    encounter_id: string;
+    encounter_ids: string[];
+    capture_count: number;
+    selected_capture_ids: string[];
+    created_at: number;
+    last_seen_at: number;
+    suggested_group: boolean;
+    current_crop_contract: boolean;
+    coverage_complete: boolean;
+    ready_to_review: boolean;
+    slots: Array<{ view: string; label: string; capture_id: string | null; selection_score: number | null }>;
+  }>;
   review_store?: UnknownRecord | null;
   privacy?: string;
   error?: string;

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 
 import cv2
 import numpy as np
@@ -37,6 +38,7 @@ def _record(
     decision_status: str = "unknown",
     best_score: float | None = 0.1,
     ambiguous: bool = False,
+    quality_metrics: dict | None = None,
 ) -> bool:
     return store.record(
         run_id=run_id,
@@ -55,7 +57,7 @@ def _record(
         best_score=best_score,
         face_bbox=(10, 10, 90, 90),
         track_bbox=(0, 0, 120, 280),
-        quality_metrics={"laplacian_var": 80.0, "mean_luma": 110.0},
+        quality_metrics=quality_metrics or {"laplacian_var": 80.0, "mean_luma": 110.0},
         association_ambiguous=ambiguous,
     )
 
@@ -188,7 +190,7 @@ def test_candidate_store_keeps_three_spaced_faces_per_encounter(tmp_path) -> Non
     assert payload["review_store"]["captures"] == 3
     assert payload["encounters"][0]["capture_count"] == 3
     assert store.status()["skipped_rate"] == 1
-    assert store.status()["skipped_encounter_full"] == 1
+    assert store.status()["skipped_no_improvement"] == 1
 
 
 def test_failed_png_encode_keeps_pending_capture_for_retry(tmp_path, monkeypatch) -> None:
@@ -461,7 +463,7 @@ def test_reviewed_evidence_is_protected_when_retention_is_full(tmp_path) -> None
     } == set(ids)
 
 
-def test_promotion_export_requires_linked_encounters_and_round_robins_faces(tmp_path) -> None:
+def test_promotion_export_requires_review_and_preserves_bounded_source_faces(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)
     for track_id, base in ((1, 10), (2, 40)):
@@ -489,14 +491,110 @@ def test_promotion_export_requires_linked_encounters_and_round_robins_faces(tmp_
     assert exported["backend_id"] == "adaface-test-rgb-v1"
     assert set(exported["encounter_ids"]) == {first, second}
     assert len(exported["samples"]) == 4
-    assert [sample["encounter_id"] for sample in exported["samples"]] == [
-        min(first, second),
-        max(first, second),
-        min(first, second),
-        max(first, second),
-    ]
+    assert {sample["encounter_id"] for sample in exported["samples"]}.issubset({first, second})
+    assert all(sample["quality"]["quality_score"] > 0 for sample in exported["samples"])
     assert delete_candidate_profile(path, first) == 6
     with sqlite3.connect(path) as database:
         assert database.execute("SELECT COUNT(*) FROM captures").fetchone()[0] == 0
         assert database.execute("SELECT COUNT(*) FROM review_actions").fetchone()[0] == 0
         assert database.execute("SELECT COUNT(*) FROM deleted_encounters").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize("flush_before_replacement", [False, True])
+def test_better_sample_replaces_only_a_nonseed_source(tmp_path, flush_before_replacement) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for index in range(1, 4):
+        assert _record(
+            store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
+            vector=[1, 0], face_value=index * 10,
+            quality_metrics={"laplacian_var": 10, "mean_luma": 20, "capture_view": "center"},
+        )
+    if flush_before_replacement:
+        store.flush()
+    assert _record(
+        store, track_id=1, frame_index=4, timestamp_ms=4000,
+        vector=[1, 0], face_value=80,
+        quality_metrics={"laplacian_var": 120, "mean_luma": 135, "capture_view": "center"},
+    )
+    store.flush()
+    with sqlite3.connect(path) as database:
+        assert database.execute("SELECT frame_index FROM captures ORDER BY frame_index").fetchall() == [(1,), (2,), (4,)]
+    assert store.status()["replaced"] == 1
+    assert store.status()["encounters"] == 1
+    assert store.status()["persisted"] == 3
+
+
+def test_tracker_continuity_does_not_admit_a_contradictory_face(tmp_path) -> None:
+    store = _store(tmp_path / "candidates.sqlite3")
+    for index in (1, 2):
+        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000, vector=[1, 0], face_value=index * 10)
+    assert not _record(store, track_id=1, frame_index=3, timestamp_ms=3000, vector=[0, 1], face_value=30)
+    assert store.status()["skipped_inconsistent"] == 1
+
+
+def test_naming_uses_only_the_operator_confirmed_source_snapshot(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for index in (1, 2):
+        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000, vector=[1, 0], face_value=index * 10)
+    store.flush()
+    encounter = candidate_review_payload(path)["encounters"][0]
+    identifier = encounter["encounter_id"]
+    source_ids = [capture["capture_id"] for capture in encounter["captures"]]
+    profile = candidate_profile_export(path, identifier, confirmed_encounter_ids=[identifier], capture_ids=source_ids)
+    assert len(profile["samples"]) == 2
+    with pytest.raises(ValueError, match="samples changed"):
+        candidate_profile_export(path, identifier, confirmed_encounter_ids=[identifier], capture_ids=[*source_ids, "stale-source"])
+
+
+def test_separation_undoes_reviewed_links_and_blocks_future_suggestions(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track in (1, 2):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index, timestamp_ms=track * 10000 + index * 1000, vector=[1, 0], face_value=track * 30 + index)
+    store.flush()
+    identifiers = [row["encounter_id"] for row in candidate_review_payload(path)["encounters"]]
+    apply_candidate_review_action(path, "link", *identifiers)
+    apply_candidate_review_action(path, "separate", *identifiers)
+    report = candidate_review_payload(path)
+    assert report["review_store"]["profiles"] == 2
+    assert len(report["profiles"]) == 2
+    assert report["review_store"]["cannot_link_pairs"] == 1
+
+
+def test_pending_capture_cannot_recreate_an_externally_deleted_encounter(tmp_path) -> None:
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    assert _record(store, track_id=1, frame_index=1, timestamp_ms=1000, vector=[1, 0], face_value=10)
+    store.flush()
+    identifier = candidate_review_payload(path)["encounters"][0]["encounter_id"]
+    assert _record(store, track_id=1, frame_index=2, timestamp_ms=2000, vector=[1, 0], face_value=20)
+    apply_candidate_review_action(path, "delete", identifier)
+    store.flush()
+    assert candidate_review_payload(path)["review_store"]["captures"] == 0
+    assert store.status()["pending"] == 0
+
+
+def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> None:
+    from pipeline.production.recognition.pilot_gallery_eval import candidate_diagnostics
+
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track, vector in ((1, [1, 0]), (2, [1, 0]), (3, [0, 1])):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index, timestamp_ms=track * 10000 + index * 1000, vector=vector, face_value=track * 30 + index)
+    store.flush()
+    report = candidate_review_payload(path)
+    labels = tmp_path / "private-labels.jsonl"
+    labels.write_text("\n".join(json.dumps({
+        "encounter_id": encounter["encounter_id"],
+        "person_id": "private-person-one" if encounter["track_id"] in (1, 2) else "private-person-two",
+        "visit_id": str(encounter["track_id"]),
+        "reviewed": True,
+    }) for encounter in report["encounters"]), encoding="utf-8")
+    audit = candidate_diagnostics(path, labels)
+    assert audit["independent_cross_visit_pairs"] == {"correct_return_pairs": 1, "correct_separations": 2}
+    assert "private-person" not in str(audit)
+    assert audit["identity_accuracy_established"] is False

@@ -6,13 +6,14 @@ import { record, text } from "./lib/data";
 import { startSerialPoll } from "./lib/serialPoll";
 import { AttendancePage } from "./pages/Attendance";
 import { CamerasPage } from "./pages/Cameras";
+import { CandidateProfilesPage } from "./pages/CandidateProfiles";
 import { EnrollmentPage } from "./pages/Enrollment";
 import { HealthPage } from "./pages/Health";
 import { RecordingsPage } from "./pages/Recordings";
 import { RoomPage } from "./pages/Room";
 import type { RecordingOpenRequest, SmartCampusStatus } from "./types";
 
-type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment";
+type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment" | "profiles";
 type RecordingOverlayName = "boxes" | "pose" | "labels";
 type OverlayName = RecordingOverlayName | "diagnostics";
 
@@ -23,6 +24,7 @@ const nav: Array<{ page: Page; label: string }> = [
   { page: "attendance", label: "Attendance" },
   { page: "recordings", label: "Recordings" },
   { page: "enrollment", label: "Enrollment" },
+  { page: "profiles", label: "Unnamed profiles" },
 ];
 
 interface ConnectionForm {
@@ -296,8 +298,10 @@ export default function App() {
                 <EnrollmentPage
                   key={`enrollment-${connectionRevision}`}
                   status={status}
-                  pageActive={visible && page === "enrollment"}
                 />
+              </div>
+              <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
+                <CandidateProfilesPage key={`profiles-${connectionRevision}`} active={visible && page === "profiles"} status={status} />
               </div>
             </>
           )}

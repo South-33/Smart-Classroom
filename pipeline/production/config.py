@@ -751,12 +751,12 @@ class EnrollmentPolicy:
 
 @dataclass(frozen=True, slots=True)
 class FaceGalleryPolicy:
-    """Bounded exact-face capture for agent-reviewed candidate enrollment."""
+    """Bounded exact-face capture for operator-confirmed candidate enrollment."""
 
     mode: str = "off"
-    min_interval_seconds: float = 1.5
+    min_interval_seconds: float = 0.35
     max_captures: int = 1_500
-    max_captures_per_encounter: int = 3
+    max_captures_per_encounter: int = 5
 
     def __post_init__(self) -> None:
         if self.mode not in {"off", "capture"}:
@@ -966,7 +966,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         min_interval_seconds=_bounded_float(
             face_gallery,
             "min_interval_seconds",
-            1.5,
+            0.35,
             minimum=0.25,
             maximum=60.0,
         ),
@@ -980,7 +980,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         max_captures_per_encounter=_bounded_int(
             face_gallery,
             "max_captures_per_encounter",
-            3,
+            5,
             minimum=1,
             maximum=8,
         ),

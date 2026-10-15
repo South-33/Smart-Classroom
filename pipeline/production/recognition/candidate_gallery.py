@@ -1,4 +1,4 @@
-"""Bounded native face captures for agent-reviewed candidate enrollment.
+"""Bounded native face captures for operator-confirmed candidate enrollment.
 
 The live engine already owns face alignment and AdaFace inference.  This store
 keeps only a few exact aligned face images with the embeddings produced from
@@ -9,6 +9,8 @@ actions are the sole authority for same/different candidate identity state.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from copy import deepcopy
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -22,10 +24,19 @@ import cv2
 import numpy as np
 
 from pipeline.production.recognition.gallery_ids import candidate_encounter_id
+from pipeline.production.recognition.candidate_profiles import (
+    PROFILE_MATCH_THRESHOLD,
+    CAPTURE_CONTRACT,
+    SAMPLE_IMPROVEMENT,
+    build_candidate_profiles,
+    sample_quality,
+    select_capture_ids,
+)
 
 
 CANDIDATE_GALLERY_SCHEMA_VERSION = 1
 _REVIEW_ACTIONS = {"link", "split", "cannot_link", "allow_link"}
+_REVIEW_CACHE_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +69,7 @@ class _PendingCapture:
     face_bbox_json: str
     track_bbox_json: str
     quality_json: str
+    replaces_capture_id: str | None = None
 
 
 def _unit(values: np.ndarray) -> np.ndarray:
@@ -288,9 +300,9 @@ class CandidateFaceStore:
         *,
         backend_id: str,
         enrolled_hold_threshold: float,
-        min_interval_seconds: float = 1.5,
+        min_interval_seconds: float = 0.35,
         max_captures: int = 1_500,
-        max_captures_per_encounter: int = 3,
+        max_captures_per_encounter: int = 5,
     ) -> None:
         self.path = Path(path)
         self.backend_id = str(backend_id)
@@ -302,11 +314,13 @@ class CandidateFaceStore:
             int(max_captures_per_encounter),
         )
         self._lock = threading.Lock()
+        self._flush_lock = threading.Lock()
         self._pending: list[_PendingCapture] = []
         self._encounter_counts: dict[str, int] = {}
         self._last_by_encounter: dict[str, float] = {}
         self._deleted_encounters: set[str] = set()
         self._protected_encounters: set[str] = set()
+        self._samples_by_encounter: dict[str, list[dict[str, Any]]] = {}
         self._storage_signature: tuple[
             tuple[int, int] | None,
             tuple[int, int] | None,
@@ -321,6 +335,10 @@ class CandidateFaceStore:
         self._skipped_encounter_full = 0
         self._skipped_capacity = 0
         self._dropped_pending = 0
+        self._replaced = 0
+        self._skipped_inconsistent = 0
+        self._skipped_no_improvement = 0
+        self._skipped_complete = 0
         self._ensure_database()
         self._refresh_runtime_state()
 
@@ -406,11 +424,25 @@ class CandidateFaceStore:
         for attempt in range(2):
             before = signature
             with _connect(self.path) as database:
+                database.execute("BEGIN")
                 rows = database.execute(
                     "SELECT encounter_id,COUNT(*) AS capture_count,"
                     "MAX(timestamp_ms) AS last_timestamp "
                     "FROM captures GROUP BY encounter_id"
                 ).fetchall()
+                saved_samples: dict[str, list[dict[str, Any]]] = {}
+                for row in _capture_rows(database):
+                    vector = np.frombuffer(row["embedding"], dtype="<f4").copy()
+                    metrics = json.loads(str(row["quality_json"] or "{}"))
+                    saved_samples.setdefault(str(row["encounter_id"]), []).append({
+                        "capture_id": str(row["capture_id"]),
+                        "embedding": _unit(vector),
+                        "quality": sample_quality(
+                            metrics,
+                            json.loads(str(row["face_bbox_json"] or "null")),
+                            float(metrics.get("face_confidence", 1.0)),
+                        ),
+                    })
                 deleted = {
                     str(row[0])
                     for row in database.execute(
@@ -444,6 +476,18 @@ class CandidateFaceStore:
             if before == signature or attempt == 1:
                 break
         with self._lock:
+            self._pending = [item for item in self._pending if item.encounter_id not in deleted]
+            for item in self._pending:
+                samples = saved_samples.setdefault(item.encounter_id, [])
+                if item.replaces_capture_id:
+                    samples[:] = [sample for sample in samples if sample["capture_id"] != item.replaces_capture_id]
+                metrics = json.loads(item.quality_json)
+                samples.append({
+                    "capture_id": item.capture_id,
+                    "embedding": _unit(np.frombuffer(item.embedding, dtype="<f4")),
+                    "quality": sample_quality(metrics, json.loads(item.face_bbox_json), float(metrics.get("face_confidence", 1.0))),
+                })
+            self._samples_by_encounter = saved_samples
             pending_counts: dict[str, int] = {}
             pending_last: dict[str, float] = {}
             for item in self._pending:
@@ -455,12 +499,9 @@ class CandidateFaceStore:
                     item.timestamp_ms,
                 )
             self._encounter_counts = {
-                str(row["encounter_id"]): int(row["capture_count"])
-                + pending_counts.get(str(row["encounter_id"]), 0)
-                for row in rows
+                encounter_id: len(samples)
+                for encounter_id, samples in saved_samples.items()
             }
-            for encounter_id, count in pending_counts.items():
-                self._encounter_counts.setdefault(encounter_id, count)
             self._last_by_encounter = {
                 str(row["encounter_id"]): max(
                     float(row["last_timestamp"]),
@@ -546,13 +587,47 @@ class CandidateFaceStore:
             self.backend_id,
         )
         timestamp = float(timestamp_ms)
+        normalized = _unit(vector)
+        metrics = dict(quality_metrics or {})
+        metrics["capture_contract"] = CAPTURE_CONTRACT
+        quality = sample_quality(metrics, face_bbox, float(metrics.get("face_confidence", 1.0)))
         with self._lock:
             if encounter_id in self._deleted_encounters:
                 return False
             count = self._encounter_counts.get(encounter_id, 0)
-            if count >= self.max_captures_per_encounter:
-                self._skipped_encounter_full += 1
+            saved = self._samples_by_encounter.get(encounter_id, [])
+            # Track continuity is only a nomination. Each new face must also
+            # agree with the first two immutable source faces in this epoch.
+            if any(
+                sample["embedding"].shape != normalized.shape
+                or float(sample["embedding"] @ normalized) < PROFILE_MATCH_THRESHOLD
+                for sample in saved[:2]
+            ):
+                self._skipped_inconsistent += 1
                 return False
+            if all(
+                any(sample["quality"]["view"] == view and sample["quality"]["selection_score"] >= 0.7 for sample in saved)
+                for view in ("center", "left", "right")
+            ):
+                self._skipped_complete += 1
+                return False
+            replacement = None
+            replaceable = saved[2:]
+            same_view = [sample for sample in replaceable if sample["quality"]["view"] == quality["view"]]
+            if same_view or count >= self.max_captures_per_encounter:
+                if encounter_id in self._protected_encounters:
+                    self._skipped_encounter_full += 1
+                    return False
+                candidates = same_view or [sample for sample in replaceable if sample["quality"]["view"] == "unknown"]
+                if not candidates:
+                    self._skipped_encounter_full += 1
+                    return False
+                weakest = min(candidates, key=lambda sample: sample["quality"]["selection_score"])
+                fills_view = not same_view and quality["view"] != "unknown"
+                if not fills_view and quality["selection_score"] < weakest["quality"]["selection_score"] + SAMPLE_IMPROVEMENT:
+                    self._skipped_no_improvement += 1
+                    return False
+                replacement = str(weakest["capture_id"])
             previous = self._last_by_encounter.get(encounter_id)
             if (
                 previous is not None
@@ -562,6 +637,7 @@ class CandidateFaceStore:
                 return False
             if (
                 self._persisted + len(self._pending) >= self.max_captures
+                and replacement is None
                 and len(self._protected_encounters)
                 == len(self._encounter_counts)
             ):
@@ -578,6 +654,15 @@ class CandidateFaceStore:
             capture_id = hashlib.sha256(
                 source_key.encode("utf-8")
             ).hexdigest()[:32]
+            replacement_target = replacement
+            if replacement:
+                pending_original = next(
+                    (item for item in self._pending if item.capture_id == replacement),
+                    None,
+                )
+                if pending_original is not None:
+                    self._pending.remove(pending_original)
+                    replacement_target = pending_original.replaces_capture_id
             self._pending.append(
                 _PendingCapture(
                     capture_id=capture_id,
@@ -619,13 +704,19 @@ class CandidateFaceStore:
                         separators=(",", ":"),
                     ),
                     quality_json=json.dumps(
-                        dict(quality_metrics or {}),
+                        metrics,
                         separators=(",", ":"),
                         sort_keys=True,
                     ),
+                    replaces_capture_id=replacement_target,
                 )
             )
-            self._encounter_counts[encounter_id] = count + 1
+            if replacement:
+                saved[:] = [sample for sample in saved if sample["capture_id"] != replacement]
+                self._replaced += 1
+            saved.append({"capture_id": capture_id, "embedding": normalized, "quality": quality})
+            self._samples_by_encounter[encounter_id] = saved
+            self._encounter_counts[encounter_id] = count + (0 if replacement else 1)
             self._last_by_encounter[encounter_id] = timestamp
             self._captured += 1
         return True
@@ -666,6 +757,12 @@ class CandidateFaceStore:
         )
 
     def flush(self) -> int:
+        # Encoding stays off the camera thread. Serialize flushes so a later
+        # replacement cannot commit before the source it supersedes.
+        with self._flush_lock:
+            return self._flush_pending()
+
+    def _flush_pending(self) -> int:
         with self._lock:
             if not self._pending:
                 batch: list[_PendingCapture] = []
@@ -679,6 +776,15 @@ class CandidateFaceStore:
         try:
             rows = [self._encoded_row(item) for item in batch]
             with _connect(self.path) as database:
+                database.execute("BEGIN IMMEDIATE")
+                deleted = {str(row[0]) for row in database.execute("SELECT encounter_id FROM deleted_encounters")}
+                retained = [(item, row) for item, row in zip(batch, rows, strict=True) if item.encounter_id not in deleted]
+                # A replacement's original is released only in the same
+                # transaction that durably inserts its better exact source.
+                database.executemany(
+                    "DELETE FROM captures WHERE capture_id=?",
+                    [(item.replaces_capture_id,) for item, _row in retained if item.replaces_capture_id],
+                )
                 database.executemany(
                     """
                     INSERT OR IGNORE INTO captures (
@@ -690,7 +796,7 @@ class CandidateFaceStore:
                         track_bbox_json,quality_json
                     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
-                    rows,
+                    [row for _item, row in retained],
                 )
                 encounter_ids = _existing_encounter_ids(database)
                 actions = _read_actions(database)
@@ -719,16 +825,19 @@ class CandidateFaceStore:
                 ).fetchall()
                 excess = len(all_rows) - self.max_captures
                 if excess > 0:
-                    deletable = [
-                        int(row["rowid"])
-                        for row in all_rows
+                    # Remove whole encounters so a surviving profile never
+                    # silently loses or changes its immutable seed faces.
+                    removed = 0
+                    for encounter_id in dict.fromkeys(
+                        str(row["encounter_id"]) for row in all_rows
                         if str(row["encounter_id"]) not in protected
-                    ][:excess]
-                    if deletable:
-                        database.executemany(
-                            "DELETE FROM captures WHERE rowid=?",
-                            [(rowid,) for rowid in deletable],
-                        )
+                    ):
+                        removed += database.execute(
+                            "DELETE FROM captures WHERE encounter_id=?",
+                            (encounter_id,),
+                        ).rowcount
+                        if removed >= excess:
+                            break
                 remaining_excess = int(
                     database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]
                 ) - self.max_captures
@@ -771,6 +880,10 @@ class CandidateFaceStore:
                 "skipped_encounter_full": self._skipped_encounter_full,
                 "skipped_capacity": self._skipped_capacity,
                 "dropped_pending": self._dropped_pending,
+                "replaced": self._replaced,
+                "skipped_inconsistent": self._skipped_inconsistent,
+                "skipped_no_improvement": self._skipped_no_improvement,
+                "skipped_complete": self._skipped_complete,
                 "max_captures": self.max_captures,
                 "max_captures_per_encounter": (
                     self.max_captures_per_encounter
@@ -792,15 +905,25 @@ def _require_candidate_schema(database: sqlite3.Connection) -> None:
 
 def _capture_rows(database: sqlite3.Connection) -> list[sqlite3.Row]:
     return database.execute(
-        "SELECT capture_id,encounter_id,created_at,run_id,slot_id,camera_role,"
+        "SELECT rowid AS capture_sequence,capture_id,encounter_id,created_at,run_id,slot_id,camera_role,"
         "track_id,track_epoch_frame_index,frame_index,timestamp_ms,backend_id,"
         "embedding,embedding_dim,embedding_norm,face_sha256,face_width,"
         "face_height,pad_live_score,face_bbox_json,track_bbox_json,quality_json "
-        "FROM captures ORDER BY created_at,capture_id"
+        "FROM captures ORDER BY rowid"
     ).fetchall()
 
 
 def candidate_review_payload(path: Path) -> dict[str, Any]:
+    """Read one shared analysis per database revision; callers own their copy."""
+    source = Path(path).resolve()
+    signature = (_file_signature(source), _file_signature(Path(str(source) + "-wal")))
+    with _REVIEW_CACHE_LOCK:
+        report = _candidate_review_payload(source, signature)
+    return deepcopy(report)
+
+
+@lru_cache(maxsize=2)
+def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[str, Any]:
     """Return review metadata and retrieval ranking, never vectors or pixels."""
     source = Path(path)
     if not source.is_file():
@@ -816,6 +939,7 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
         timeout=2.0,
     ) as database:
         database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
         _require_candidate_schema(database)
         rows = _capture_rows(database)
         actions = _read_actions(database)
@@ -956,6 +1080,11 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
                     "face_width": int(row["face_width"]),
                     "face_height": int(row["face_height"]),
                     "pad_live_score": row["pad_live_score"],
+                    **sample_quality(
+                        json.loads(str(row["quality_json"] or "{}")),
+                        json.loads(str(row["face_bbox_json"] or "null")),
+                        float(json.loads(str(row["quality_json"] or "{}")).get("face_confidence", 1.0)),
+                    ),
                 }
                 for row in captures
             ],
@@ -974,6 +1103,7 @@ def candidate_review_payload(path: Path) -> dict[str, Any]:
             "Same/different decisions come from the exact saved face images."
         ),
         "encounters": encounter_rows,
+        "profiles": build_candidate_profiles(rows, topology),
         "review_store": {
             "captures": len(rows),
             "encounters": len(encounter_rows),
@@ -1076,7 +1206,7 @@ def apply_candidate_review_action(
         if other_encounter_id is None
         else str(other_encounter_id).strip() or None
     )
-    if normalized not in {*_REVIEW_ACTIONS, "delete"}:
+    if normalized not in {*_REVIEW_ACTIONS, "delete", "separate"}:
         raise ValueError("unsupported face-gallery review action")
     if not first:
         raise ValueError("encounter_id is required")
@@ -1090,6 +1220,21 @@ def apply_candidate_review_action(
             encounter_ids,
             _read_actions(database),
         )
+        if normalized == "separate":
+            if second is None or first == second or not {first, second}.issubset(encounter_ids):
+                raise ValueError("separation requires two available distinct encounters")
+            graph = topology["encounter_graph"]
+            if graph[first]["profile_id"] == graph[second]["profile_id"]:
+                database.execute(
+                    "INSERT INTO review_actions (created_at,action,encounter_id) VALUES (?,?,?)",
+                    (time.time(), "split", second),
+                )
+            database.execute(
+                "INSERT INTO review_actions (created_at,action,encounter_id,other_encounter_id) VALUES (?,?,?,?)",
+                (time.time(), "cannot_link", first, second),
+            )
+            database.commit()
+            return {"ok": True, "action": normalized, "encounter_id": first, "other_encounter_id": second}
         if normalized == "delete":
             if first not in encounter_ids:
                 raise ValueError("encounter is not available")
@@ -1136,7 +1281,9 @@ def candidate_profile_export(
     path: Path,
     encounter_id: str,
     *,
-    max_samples: int = 12,
+    max_samples: int = 5,
+    confirmed_encounter_ids: list[str] | None = None,
+    capture_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Return one explicitly linked profile for source-backed enrollment."""
     source = Path(path)
@@ -1163,7 +1310,13 @@ def candidate_profile_export(
         )
         if members is None:
             raise ValueError("encounter is not available")
-        if len(members) < 2:
+        if confirmed_encounter_ids is not None:
+            members = tuple(sorted(set(confirmed_encounter_ids)))
+            if target not in members or not set(members).issubset(encounter_ids):
+                raise ValueError("confirmed profile encounters are no longer available")
+            if any(set(pair).issubset(members) for pair in topology["cannot_link_pairs"]):
+                raise ValueError("different-person review evidence blocks this promotion")
+        elif len(members) < 2:
             raise ValueError(
                 "promotion requires at least two encounters explicitly reviewed as the same person"
             )
@@ -1171,36 +1324,29 @@ def candidate_profile_export(
         rows = database.execute(
             "SELECT capture_id,encounter_id,created_at,track_id,frame_index,"
             "timestamp_ms,backend_id,embedding,embedding_dim,embedding_norm,"
-            "face_png,face_sha256,quality_json "
+            "face_png,face_sha256,face_bbox_json,quality_json "
             f"FROM captures WHERE encounter_id IN ({placeholders}) "
             "ORDER BY encounter_id,timestamp_ms,capture_id",
             members,
         ).fetchall()
+        if capture_ids is not None:
+            selected_ids = set(capture_ids)
+            rows = [row for row in rows if str(row["capture_id"]) in selected_ids]
+            if not selected_ids or {str(row["capture_id"]) for row in rows} != selected_ids:
+                raise ValueError("reviewed face samples changed; refresh the profile before naming it")
     if not rows:
         raise ValueError("reviewed profile has no retained candidate faces")
+    if any(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") != CAPTURE_CONTRACT for row in rows):
+        raise ValueError("these captures predate full-source alignment; wait for new native face samples")
+    if confirmed_encounter_ids is not None and len({str(row["face_sha256"]) for row in rows}) < 2:
+        raise ValueError("naming requires at least two distinct exact source faces")
 
-    by_encounter: dict[str, list[sqlite3.Row]] = {}
-    for row in rows:
-        by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
-    selected: list[sqlite3.Row] = []
-    depth = 0
-    limit = max(1, min(int(max_samples), 64))
-    ordered_members = sorted(by_encounter)
-    while len(selected) < limit:
-        added = False
-        for member in ordered_members:
-            captures = by_encounter[member]
-            if depth < len(captures):
-                selected.append(captures[depth])
-                added = True
-                if len(selected) >= limit:
-                    break
-        if not added:
-            break
-        depth += 1
+    chosen = select_capture_ids(rows, maximum=max(1, min(int(max_samples), 64)))
+    by_capture = {str(row["capture_id"]): row for row in rows}
+    selected = [by_capture[identifier] for identifier in chosen]
 
-    backend_ids = {str(row["backend_id"]) for row in selected}
-    dimensions = {int(row["embedding_dim"]) for row in selected}
+    backend_ids = {str(row["backend_id"]) for row in rows}
+    dimensions = {int(row["embedding_dim"]) for row in rows}
     if len(backend_ids) != 1 or len(dimensions) != 1:
         raise ValueError("reviewed profile mixes incompatible embedding backends")
     samples = []
@@ -1217,6 +1363,13 @@ def candidate_profile_export(
             quality = json.loads(str(row["quality_json"] or "{}"))
         except (TypeError, ValueError, json.JSONDecodeError):
             quality = {}
+        quality_details = sample_quality(
+            quality,
+            json.loads(str(row["face_bbox_json"] or "null")),
+            float(quality.get("face_confidence", 1.0)),
+        )
+        quality["quality_score"] = quality_details["selection_score"]
+        quality["min_face_side_px"] = quality_details["native_face_side_px"]
         samples.append({
             "capture_id": str(row["capture_id"]),
             "encounter_id": str(row["encounter_id"]),
@@ -1242,7 +1395,12 @@ def candidate_profile_export(
     }
 
 
-def delete_candidate_profile(path: Path, encounter_id: str) -> int:
+def delete_candidate_profile(
+    path: Path,
+    encounter_id: str,
+    *,
+    confirmed_encounter_ids: list[str] | None = None,
+) -> int:
     """Delete/tombstone every encounter in one reviewed linked profile."""
     source = Path(path)
     target = str(encounter_id).strip()
@@ -1261,6 +1419,10 @@ def delete_candidate_profile(path: Path, encounter_id: str) -> int:
         )
         if not members:
             return 0
+        if confirmed_encounter_ids is not None:
+            members = tuple(sorted(set(confirmed_encounter_ids) & encounter_ids))
+            if target not in members:
+                raise ValueError("confirmed profile does not include its selected encounter")
         placeholders = ",".join("?" for _ in members)
         removed = int(
             database.execute(

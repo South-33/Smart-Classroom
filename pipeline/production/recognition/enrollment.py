@@ -318,12 +318,14 @@ class EdgeEnrollmentService:
         candidate_db_path: Path,
         encounter_id: str,
         label: str,
+        **options: Any,
     ) -> dict[str, Any]:
         with self.runtime.inference_admission_lock:
             return self.sync.promote_candidate_profile(
                 candidate_db_path,
                 encounter_id,
                 label,
+                **options,
             )
 
     def _flush_local_tombstones(self) -> None:

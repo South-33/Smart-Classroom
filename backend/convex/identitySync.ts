@@ -402,6 +402,10 @@ export const replaceForWorker = mutation({
     contentHash: v.string(),
     modelManifest: v.optional(embeddingModelManifest),
     embeddingProvenance: v.optional(v.array(embeddingProvenance)),
+    sessionCompletion: v.optional(v.object({
+      sessionId: v.id("enrollmentSessions"),
+      processingClaimId: v.string(),
+    })),
     workerToken: v.string(),
   },
   handler: async (ctx, args) => {
@@ -433,6 +437,30 @@ export const replaceForWorker = mutation({
       && JSON.stringify(existing.embeddingKeys) === JSON.stringify(args.embeddingKeys)
       && JSON.stringify(existing.modelManifest ?? null) === JSON.stringify(args.modelManifest ?? null)
       && JSON.stringify(existing.embeddingProvenance ?? null) === JSON.stringify(args.embeddingProvenance ?? null);
+    if (args.sessionCompletion) {
+      if (existing && !unchanged) throw new ConvexError("This name is already enrolled; choose a new name or use enrollment editing");
+      const completion = args.sessionCompletion;
+      const session = await ctx.db.get(completion.sessionId);
+      if (!session || session.studentId !== label || session.sourceMediaState !== "verified"
+        || session.sourceMediaManifestHash !== args.modelManifest?.sourceMediaManifestHash
+        || args.embeddingProvenance?.some((source) => source.sourceSessionId !== completion.sessionId)) {
+        throw new ConvexError("Named profile does not match its verified source session");
+      }
+      if (!(session.status === "completed" && unchanged)) {
+        if (session.status !== "processing" || session.processingClaimId !== completion.processingClaimId) {
+          throw new ConvexError("Enrollment processing claim does not own this session");
+        }
+        await ctx.db.patch(session._id, {
+          status: "completed",
+          acceptedCount: session.sourceMediaVerifiedCount ?? args.embeddings.length,
+          savedEmbeddingCount: args.embeddings.length,
+          templateEmbeddingCount: (args.embeddingProvenance ?? []).filter((source) => source.role === "derived_centroid").length,
+          completedAt: Date.now(),
+          updatedAt: Date.now(),
+          processingClaimId: undefined,
+        });
+      }
+    }
     if (unchanged) return existing;
 
     const now = Date.now();

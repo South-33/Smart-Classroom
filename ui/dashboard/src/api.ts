@@ -408,6 +408,7 @@ export const setRecordingPassageIdentity = (
 });
 
 export type FaceGalleryReviewAction =
+  | "separate"
   | "link"
   | "split"
   | "cannot_link"

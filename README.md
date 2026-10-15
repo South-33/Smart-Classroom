@@ -19,6 +19,7 @@ Outside camera ---/
 - Prepares face evidence with each camera batch, then runs deferred PAD and AdaFace between batches. Bounded turns prevent recognition and enrollment from starving under load.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, shared YOLO pose crops, and AdaFace.
+- Collects bounded face evidence from unknown visits for the dashboard's Unnamed profiles page. An administrator reviews the saved images and adds a name to enroll; cross-visit identity accuracy remains under pilot evaluation.
 - Controls the classroom's verified front/back light circuits and IR air conditioner from the browser dashboard, with Jetson-side open, recognized-only, or hosted-guest room power policy.
 - Keeps one production inference implementation. The terminal UI, recorder, browser dashboard, remote validation client, and replay tools reuse it instead of growing separate pipelines.
 

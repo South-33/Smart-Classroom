@@ -70,6 +70,17 @@ export const embeddingProvenance = v.object({
   sourceObjectKey: v.optional(v.string()),
   sourceSha256: v.optional(v.string()),
   sourceMediaManifestHash: v.optional(v.string()),
+  sampleMetadata: v.optional(v.object({
+    qualityScore: v.optional(v.number()),
+    faceConfidence: v.optional(v.number()),
+    faceSize: v.optional(v.number()),
+    blurScore: v.optional(v.number()),
+    brightnessScore: v.optional(v.number()),
+    bucket: v.optional(v.string()),
+    sourceFrameIndex: v.optional(v.number()),
+    sourceTimestampMs: v.optional(v.number()),
+    sourceTrackId: v.optional(v.number()),
+  })),
 });
 
 export default defineSchema({
