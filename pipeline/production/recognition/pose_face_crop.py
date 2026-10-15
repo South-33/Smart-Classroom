@@ -72,6 +72,8 @@ class PoseFaceOpportunity:
     landmarks: np.ndarray
     transform: np.ndarray
     crop: np.ndarray
+    alignment_crop: np.ndarray
+    source_landmarks: np.ndarray
     score: float
 
 
@@ -553,15 +555,30 @@ def copy_pose_face_opportunity(
     x1, y1, x2, y2 = geometry.bbox
     from pipeline.production.cameras.yuyv import is_yuyv_frame, materialize_region_bgr
 
-    crop = (
-        materialize_region_bgr(frame, geometry.bbox)
+    # The diagnostic face box encloses landmarks, not the full aligned canvas.
+    # Copy the inverse-warp footprint too, including interpolation neighbors.
+    # Otherwise deferred alignment invents black borders inside the face input.
+    inverse = cv2.invertAffineTransform(geometry.transform)
+    corners = cv2.transform(
+        np.array([[[0.0, 0.0], [111.0, 0.0], [111.0, 111.0], [0.0, 111.0]]]),
+        inverse,
+    )[0]
+    height, width = frame.shape[:2]
+    left = max(0, min(x1, math.floor(float(corners[:, 0].min())) - 2))
+    top = max(0, min(y1, math.floor(float(corners[:, 1].min())) - 2))
+    right = min(width, max(x2, math.ceil(float(corners[:, 0].max())) + 3))
+    bottom = min(height, max(y2, math.ceil(float(corners[:, 1].max())) + 3))
+    alignment_bbox = (left, top, right, bottom)
+    alignment_crop = (
+        materialize_region_bgr(frame, alignment_bbox)
         if is_yuyv_frame(frame)
-        else frame[y1:y2, x1:x2].copy()
+        else frame[top:bottom, left:right].copy()
     )
-    if crop.size == 0:
+    if alignment_crop.size == 0:
         return None
+    crop = alignment_crop[y1 - top : y2 - top, x1 - left : x2 - left]
     transform = np.asarray(geometry.transform, dtype=np.float64).copy()
-    transform[:, 2] += transform[:, 0] * x1 + transform[:, 1] * y1
+    transform[:, 2] += transform[:, 0] * left + transform[:, 1] * top
     return PoseFaceOpportunity(
         bbox=geometry.bbox,
         frame_shape=(int(frame.shape[0]), int(frame.shape[1]), 3),
@@ -572,6 +589,8 @@ def copy_pose_face_opportunity(
         landmarks=np.asarray(geometry.landmarks, dtype=np.float32).copy(),
         transform=transform,
         crop=crop,
+        alignment_crop=alignment_crop,
+        source_landmarks=np.asarray(geometry.source_landmarks, dtype=np.float32).copy(),
         score=geometry.score,
     )
 
@@ -581,10 +600,11 @@ def materialize_pose_face(
     face_config: FaceConfig,
     *,
     estimate_pose: bool = True,
+    full_diagnostics: bool = True,
 ) -> _FaceDetection:
     """Finish alignment/image metrics from a previously copied face ROI."""
     aligned = cv2.warpAffine(
-        opportunity.crop,
+        opportunity.alignment_crop,
         opportunity.transform,
         (112, 112),
         borderMode=cv2.BORDER_CONSTANT,
@@ -602,7 +622,11 @@ def materialize_pose_face(
         if estimate_pose
         else None
     )
-    metrics = measure_face_crop(opportunity.crop, opportunity.bbox, opportunity.landmarks, opportunity.frame_shape)
+    metrics = (
+        measure_face_crop(opportunity.crop, opportunity.bbox, opportunity.landmarks, opportunity.frame_shape)
+        if full_diagnostics
+        else measure_face_luma_blur(opportunity.crop)
+    )
     return _FaceDetection(
         bbox=opportunity.bbox,
         confidence=opportunity.confidence,
@@ -613,6 +637,7 @@ def materialize_pose_face(
         pose=pose,
         landmarks=opportunity.landmarks,
         metrics=metrics,
+        source_landmarks=opportunity.source_landmarks,
     )
 
 
@@ -634,44 +659,15 @@ def pose_face_detection(
     )
     if geometry is None:
         return None, rejection
-    aligned = cv2.warpAffine(
-        frame,
-        geometry.transform,
-        (112, 112),
-        borderMode=cv2.BORDER_CONSTANT,
-        borderValue=0.0,
-    )
-    x1, y1, x2, y2 = geometry.bbox
-    crop = frame[y1:y2, x1:x2]
-    if crop.size == 0:
+    opportunity = copy_pose_face_opportunity(frame, geometry)
+    if opportunity is None:
         return None, "Pose face crop unavailable"
-    face_size = min(x2 - x1, y2 - y1)
-    pose = (
-        estimate_face_pose(
-            geometry.landmarks,
-            frame.shape[:2],
-            face_size,
-            face_config.enrollment_pose,
-        )
-        if estimate_pose
-        else None
-    )
-    metrics = (
-        measure_face_crop(crop, geometry.bbox, geometry.landmarks, frame.shape)
-        if full_diagnostics
-        else measure_face_luma_blur(crop)
-    )
     return (
-        _FaceDetection(
-            bbox=geometry.bbox,
-            confidence=geometry.confidence,
-            blur_score=float(metrics["laplacian_var"]),
-            brightness_score=float(metrics["mean_luma"]),
-            crop=crop,
-            aligned=aligned,
-            pose=pose,
-            landmarks=geometry.landmarks,
-            metrics=metrics,
+        materialize_pose_face(
+            opportunity,
+            face_config,
+            estimate_pose=estimate_pose,
+            full_diagnostics=full_diagnostics,
         ),
         None,
     )

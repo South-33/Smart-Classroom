@@ -37,6 +37,7 @@ class _FaceDetection:
     pose: object           # FacePose | None
     landmarks: np.ndarray  # source-frame eyes/nose and inferred mouth points
     metrics: dict[str, float | int | None] = field(default_factory=dict)
+    source_landmarks: np.ndarray | None = None
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"

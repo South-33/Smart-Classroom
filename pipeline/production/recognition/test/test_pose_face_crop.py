@@ -16,6 +16,7 @@ from pipeline.production.recognition.pose_face_crop import (
     pose_face_geometries,
     pose_face_geometry,
     pose_face_detection,
+    materialize_pose_face,
 )
 from pipeline.production.config import FaceConfig
 from pipeline.production.types import PersonTrack
@@ -184,14 +185,20 @@ def test_split_pose_harvest_preserves_crop_transform_and_score() -> None:
     opportunity = copy_pose_face_opportunity(frame, geometry)
     assert opportunity is not None
     x1, y1, x2, y2 = geometry.bbox
-    expected_transform = geometry.transform.astype(np.float64, copy=True)
-    expected_transform[:, 2] += expected_transform[:, 0] * x1 + expected_transform[:, 1] * y1
     expected_score = geometry.confidence * float(
         np.linalg.norm(geometry.source_landmarks[0] - geometry.source_landmarks[1])
     )
 
     np.testing.assert_array_equal(opportunity.crop, frame[y1:y2, x1:x2])
-    np.testing.assert_array_equal(opportunity.transform, expected_transform)
+    expected_aligned = cv2.warpAffine(frame, geometry.transform, (112, 112))
+    actual_aligned = materialize_pose_face(opportunity, FaceConfig(), estimate_pose=False).aligned
+    # Translating OpenCV's source origin can change interpolation rounding by
+    # one level. It must not remove source pixels or create a black canvas.
+    np.testing.assert_allclose(actual_aligned, expected_aligned, atol=1)
+    direct, rejection = pose_face_detection(frame, track, FaceConfig(), estimate_pose=False)
+    assert rejection is None and direct is not None
+    np.testing.assert_array_equal(actual_aligned, direct.aligned)
+    assert np.shares_memory(opportunity.crop, opportunity.alignment_crop)
     assert opportunity.score == expected_score
 
 
@@ -210,7 +217,32 @@ def test_raw_yuyv_pose_opportunity_matches_full_bgr_pixels() -> None:
     assert actual.frame_shape == expected.frame_shape
     np.testing.assert_array_equal(actual.crop, expected.crop)
     np.testing.assert_array_equal(actual.transform, expected.transform)
+    np.testing.assert_array_equal(actual.alignment_crop, expected.alignment_crop)
     assert actual.score == expected.score
+
+
+def test_deferred_alignment_keeps_rotated_and_clipped_source_footprints() -> None:
+    frame = np.full((720, 1280, 3), 137, dtype=np.uint8)
+    for angle in (-50, 0, 50):
+        for offset in (-260, 0, 890):
+            points = np.asarray(_pose_points(), dtype=np.float32)
+            rotation = cv2.getRotationMatrix2D((320, 220), angle, 1.0)
+            points[:, :2] = cv2.transform(points[None, :, :2], rotation)[0]
+            points[:, 0] += offset
+            track = PersonTrack(7, (0, 0, 1279, 719), .9, pose_keypoints=points)
+            geometry, rejection = pose_face_geometry(track, frame.shape, FaceConfig())
+            assert rejection is None and geometry is not None
+            opportunity = copy_pose_face_opportunity(frame, geometry)
+            assert opportunity is not None
+            actual = materialize_pose_face(opportunity, FaceConfig(), estimate_pose=False)
+            reference = cv2.warpAffine(frame, geometry.transform, (112, 112))
+            difference = np.abs(actual.aligned.astype(float) - reference.astype(float))
+            assert difference.max() <= 6
+            assert difference.mean() < .2
+            direct, rejection = pose_face_detection(frame, track, FaceConfig(), estimate_pose=False)
+            assert rejection is None and direct is not None
+            np.testing.assert_array_equal(actual.aligned, direct.aligned)
+            np.testing.assert_array_equal(actual.source_landmarks, geometry.source_landmarks)
 
 
 def test_tuple_pose_face_landmarks_match_full_array_conversion_exactly() -> None:
