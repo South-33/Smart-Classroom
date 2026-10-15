@@ -67,7 +67,7 @@ def test_prepare_builds_selected_models_once(
             "{}", encoding="utf-8"
         )
 
-    monkeypatch.setattr(prepare_models, "check_production_config", read_config)
+    monkeypatch.setattr(prepare_models, "load_production_config", read_config)
     monkeypatch.setattr(
         prepare_models, "discover_oc3_counter_paths", lambda: (counter,)
     )
@@ -105,7 +105,7 @@ def test_prepare_rejects_missing_source_before_starting_any_build(
     selected = _selected(tmp_path)
     for name in ("detect.pt", "pose.pt", "pad.onnx"):
         (tmp_path / name).write_bytes(b"selected source")
-    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+    monkeypatch.setattr(prepare_models, "load_production_config", lambda _: selected)
     calls = []
     monkeypatch.setattr(
         prepare_models,
@@ -238,7 +238,7 @@ def test_prepare_refuses_build_when_balanced_profile_cannot_activate(
         def release(self):
             pytest.fail("an unacquired lease must not be released")
 
-    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+    monkeypatch.setattr(prepare_models, "load_production_config", lambda _: selected)
     monkeypatch.setattr(
         prepare_models, "discover_oc3_counter_paths", lambda: (counter,)
     )
@@ -278,7 +278,7 @@ def test_prepare_can_build_only_detector_component(
             "{}", encoding="utf-8"
         )
 
-    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+    monkeypatch.setattr(prepare_models, "load_production_config", lambda _: selected)
     monkeypatch.setattr(
         prepare_models, "discover_oc3_counter_paths", lambda: (counter,)
     )
@@ -299,7 +299,7 @@ def test_prepare_rejects_disabled_selected_component(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     selected = _selected(tmp_path, pad_enabled=False)
-    monkeypatch.setattr(prepare_models, "check_production_config", lambda _: selected)
+    monkeypatch.setattr(prepare_models, "load_production_config", lambda _: selected)
 
     with pytest.raises(ValueError, match="No selected model components"):
         prepare_models.prepare(

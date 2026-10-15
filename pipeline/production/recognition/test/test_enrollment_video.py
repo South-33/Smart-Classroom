@@ -86,7 +86,7 @@ class _ProfileEmbedder:
 
 def _config() -> AppConfig:
     return AppConfig(
-        model=ModelConfig(face_backend="adaface"),
+        model=ModelConfig(),
         face=FaceConfig(min_face_size=40),
         camera=CameraConfig(),
     )

@@ -16,7 +16,7 @@ def adaface_backend_id_for_model(model_path: str | Path | None) -> str:
 
     Checkpoint variants share an architecture and output shape, but their vectors
     are not interchangeable.  The namespace is therefore intentionally derived
-    from the selected weights instead of only from ``face_backend``.
+    from the selected weights.
     """
     name = "" if model_path is None else Path(model_path).name.lower()
     if not name or "ms1mv2" in name:
@@ -27,9 +27,3 @@ def adaface_backend_id_for_model(model_path: str | Path | None) -> str:
         "Unsupported AdaFace checkpoint name. Expected a filename containing "
         "'ms1mv2' or 'webface12m'."
     )
-
-
-def backend_id_for_name(face_backend: str, *, adaface_model_path: str | Path | None = None) -> str:
-    if face_backend == "adaface":
-        return adaface_backend_id_for_model(adaface_model_path)
-    raise ValueError(f"Unsupported production face backend: {face_backend}")

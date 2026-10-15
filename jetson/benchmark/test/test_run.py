@@ -26,7 +26,7 @@ from jetson.benchmark.report import (
     resource_rows,
     summarize,
 )
-from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
+from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
 from pipeline.production.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.production.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
@@ -712,7 +712,7 @@ def test_synthetic_enrollment_reaches_real_crop(tmp_path):
     trace = benchmark.Trace(tmp_path)
     try:
         scene = benchmark.Scene(json.loads(SCENARIO.read_text()),trace)
-        selected = check_production_config(PRODUCTION_CONFIG_PATH)
+        selected = load_production_config(PRODUCTION_CONFIG_PATH)
         detector = PoseEnrollmentDetector(SimpleNamespace(input_size=(640,384)),selected.app.face,
             PoseFaceCalibration(),person_confidence=selected.app.model.person_confidence)
         frame = scene.frame(np.zeros((384,640,3),dtype=np.uint8),0)

@@ -39,8 +39,6 @@ def attach_pose(config: AppConfig, base: BatchedPersonTracker):
     """Decorate owned person tracks using the shared production pose runner."""
     if config.model.topdown_pose_model is None:
         raise ValueError("The production pose model must be configured")
-    if config.model.topdown_pose_backend != "yolo_pose_frame":
-        raise ValueError("The production pose backend must be 'yolo_pose_frame'")
 
     from pipeline.production.pose.topdown_pose import PoseEnricher
     from pipeline.production.pose.yolo_pose_frame import YoloPoseFrameRunner
@@ -66,8 +64,6 @@ def create_face_embedder(
     *,
     shared_embedding_source=None,
 ):
-    if config.model.face_backend != "adaface":
-        raise ValueError("The production face backend must be 'adaface'")
     require_tensorrt = is_jetson()
     configured_engine = config.model.adaface_engine_path
     engine_path = available_runtime_artifact(configured_engine)

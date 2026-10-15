@@ -44,7 +44,6 @@ class LatestFrameScheduler:
         nominal_fps: dict[str, float],
         *,
         clock: Callable[[], float] = time.monotonic,
-        pair_rate_fraction: float = 1.0,
     ) -> None:
         if not slot_ids or len(set(slot_ids)) != len(slot_ids):
             raise ValueError("slot_ids must be unique and non-empty")
@@ -54,14 +53,6 @@ class LatestFrameScheduler:
             for slot_id in slot_ids
         }
         self.clock = clock
-        pair_rate_fraction = max(0.50, min(1.0, float(pair_rate_fraction)))
-        self.target_pair_fps = min(self.nominal_fps.values()) * pair_rate_fraction
-        # At the full camera rate there is no useful reason to pace dispatch:
-        # the freshness requirement already waits for one new frame from every
-        # healthy camera. Keep sub-1.0 pacing only as an explicit throttle.
-        self._minimum_dispatch_interval = (
-            0.0 if pair_rate_fraction >= 1.0 else 1.0 / self.target_pair_fps
-        )
         self._last_dispatch_at: float | None = None
         self._condition = threading.Condition()
         self._latest: dict[str, FramePacket] = {}
@@ -219,23 +210,6 @@ class LatestFrameScheduler:
                 ready = self._dispatch_ready()
                 if not ready:
                     continue
-                now = self.clock()
-                delay = (
-                    0.0
-                    if self._last_dispatch_at is None
-                    else self._last_dispatch_at + self._minimum_dispatch_interval - now
-                )
-                if delay > 0.0:
-                    # Ignore camera notifications until the pacing deadline;
-                    # newer frames still replace the pending slot.
-                    self._condition.wait_for(
-                        lambda: self._closed or stop_event.is_set(),
-                        timeout=delay,
-                    )
-                    # Camera health may have changed while pacing. Re-evaluate
-                    # the required set before consuming anything.
-                    continue
-
                 packets = [self._latest[slot_id] for slot_id in ready]
                 for packet in packets:
                     self._consumed_indices[packet.slot_id] = packet.frame_index

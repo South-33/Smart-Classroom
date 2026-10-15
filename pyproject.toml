@@ -53,17 +53,7 @@ namespaces = false
 "pipeline.production.detection" = ["models/*.pt"]
 
 [tool.pytest.ini_options]
-testpaths = [
-  "pipeline/production",
-  "pipeline/passage/test",
-  "pipeline/passage/review/test",
-  "pipeline/passage/benchmark/test",
-  "ui/dashboard/test",
-  "ui/dashboard/server/test",
-  "jetson/test",
-  "jetson/benchmark/test",
-  "classroom/test",
-]
+addopts = ["--import-mode=importlib"]
 pythonpath = ["."]
 norecursedirs = [".*", "node_modules", "output", "data", "models", "dist", "target"]
 filterwarnings = [

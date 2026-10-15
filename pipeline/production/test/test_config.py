@@ -20,7 +20,6 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
                 "model": {
                     "yolo_model": "yolo26n.engine",
                     "tracker": "configs/tracker.yaml",
-                    "topdown_pose_backend": "yolo_pose_frame",
                     "topdown_pose_model": "models/pose/another-pose.pt",
                     "yolo_task": "detect",
                     "adaface_model_path": "custom/face/adaface.pt",
@@ -119,7 +118,6 @@ def test_unknown_device_profile_is_rejected() -> None:
 @pytest.mark.parametrize(
     ("payload", "message"),
     [
-        ({"model": {"face_backend": "opencv_sface"}}, "face_backend"),
         ({"model": {"yolo_task": "segment"}}, "yolo_task"),
         ({"model": {"detector_iou": 0}}, "detector_iou"),
         ({"model": {"detector_max_side": 16}}, "detector_max_side"),

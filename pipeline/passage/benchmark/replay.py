@@ -1891,15 +1891,6 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         performance_lease.release()
 
 
-def _resolve_face_path(
-    requested_face_path: str,
-    production_config: Any,
-) -> str:
-    if requested_face_path != "production":
-        return requested_face_path
-    return str(production_config.recognition.face_path_mode)
-
-
 def _create_replay_person_tracker(
     config: Any,
     *,
@@ -1977,7 +1968,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     )
     args.requested_face_path = args.face_path
     if args.face_path == "production":
-        args.face_path = _resolve_face_path(args.face_path, production_config)
+        args.face_path = "pose"
         if args.face_path in {"pose"}:
             if (
                 args.calibration_json is None

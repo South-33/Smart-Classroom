@@ -31,10 +31,9 @@ from pipeline.production.tracking.tracker import BatchedPersonTracker, common_de
 from pipeline.production.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
 
 
-def make_config(face_backend: str) -> AppConfig:
+def make_config() -> AppConfig:
     return AppConfig(
         model=ModelConfig(
-            face_backend=face_backend,
             adaface_model_path="pipeline/production/recognition/models/adaface_ir101_ms1mv2.pt",
         ),
         face=FaceConfig(),
@@ -60,7 +59,7 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
 def test_create_face_embedder_requires_existing_tensorrt_engine_on_jetson(
     monkeypatch, tmp_path: Path
 ) -> None:
-    config = make_config("adaface")
+    config = make_config()
     config.model.adaface_engine_path = str(tmp_path / "missing.engine")
     monkeypatch.setattr(factory, "is_jetson", lambda: True)
 
@@ -74,7 +73,7 @@ def test_create_face_embedder_requires_tensorrt_runner_on_jetson(
     captured: dict[str, object] = {}
     engine = tmp_path / "adaface.engine"
     engine.write_bytes(b"engine")
-    config = make_config("adaface")
+    config = make_config()
     config.model.adaface_engine_path = str(engine)
 
     class DummyAdaFace:
@@ -105,7 +104,7 @@ def test_face_embedder_factory_shares_model_worker_without_taking_ownership(monk
         )
 
         shared = factory.create_face_embedder(
-            make_config("adaface"), shared_embedding_source=source,
+            make_config(), shared_embedding_source=source,
         )
         assert shared.model is model
         assert shared._model_lock is model_lock

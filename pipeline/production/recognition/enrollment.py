@@ -7,7 +7,7 @@ import threading
 from typing import Any
 
 from pipeline.production.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
-from pipeline.production.recognition.backend_ids import backend_id_for_name
+from pipeline.production.recognition.backend_ids import adaface_backend_id_for_model
 from pipeline.production.config import AppConfig
 from pipeline.production.recognition.hosted_enrollment import (
     HostedEnrollmentSync,
@@ -67,10 +67,7 @@ class EdgeRuntimeAdapter:
         return self._embedder_proxy
 
     def store_for_config(self, config: AppConfig):
-        backend = backend_id_for_name(
-            config.model.face_backend,
-            adaface_model_path=config.model.adaface_model_path,
-        )
+        backend = adaface_backend_id_for_model(config.model.adaface_model_path)
         with self.inference_admission_lock:
             with self.enrollment_lock:
                 live = self.enrollment_registry.get_store(backend)

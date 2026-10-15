@@ -6,6 +6,12 @@ This document owns the live pipeline and its engineering decisions. [Passage](pa
 
 `production/config.json` selects the models, camera settings, recognition rules and recording policy. Read it through `production/config.py`. Paths are relative to the config folder. Model builders, startup and benchmarks use the same selection. A compatible model change does not need a second list of approved names.
 
+Policy dataclasses own defaults, types and validation; the shared loader reads
+their fields directly. Add a setting once there and put a value in JSON only
+when the deployment needs to select it. AdaFace, shared-frame pose and MiniFAS's
+80×80 input are implementation facts, not selectable backends. Startup loads and
+validates once; the scheduler dispatches fresh frames without a second rate cap.
+
 Stage builders own TensorRT artifacts and their build manifests. `jetson/deploy/prepare_models.py` calls those builders. A stale manifest causes a rebuild. Source weights are inputs; device engines are build products.
 
 ## Production flow

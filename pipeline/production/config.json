@@ -8,12 +8,9 @@
     "detector_iou": 0.78,
     "topdown_pose_model": "pose/models/yolo26n-pose.pt",
     "topdown_pose_engine_path": "pose/models/yolo26n-pose.engine",
-    "face_backend": "adaface",
     "adaface_model_path": "recognition/models/adaface_ir101_webface12m.pt",
     "adaface_engine_path": "recognition/models/adaface_ir101_webface12m_fp16.engine",
-    "yolo_task": "detect",
     "detector_max_side": 640,
-    "topdown_pose_backend": "yolo_pose_frame",
     "topdown_pose_input": [
       640,
       384
@@ -28,24 +25,16 @@
     "min_track_face_hits": 3
   },
   "recognition": {
-    "face_path_mode": "pose",
-    "pose_calibration_path": null,
     "pose_min_keypoint_confidence": 0.45,
     "pose_min_eye_span_ratio": 0.025,
-    "pose_max_nose_offset_ratio": 0.58,
-    "pose_max_calibration_disagreement_ratio": null
+    "pose_max_nose_offset_ratio": 0.58
   },
   "anti_spoof": {
     "enabled": true,
-    "model": "minifas_v2",
     "model_path": "recognition/models/minifasnetv2.onnx",
     "runtime": "tensorrt",
     "engine_path": "recognition/models/minifasnetv2_fp16.engine",
     "crop_scale": 2.7,
-    "input_size": [
-      80,
-      80
-    ],
     "max_batch_size": 6,
     "live_threshold": 0.95,
     "spoof_threshold": 0.995
@@ -209,7 +198,6 @@
     }
   },
   "engine": {
-    "pair_rate_fraction": 1.0,
     "camera_stale_seconds": 0.25,
     "inside_detector_reject_luma": 36,
     "inside_detector_resume_luma": 44,
@@ -223,8 +211,7 @@
     "bbox_smoothing_beta": 0.45
   },
   "enrollment": {
-    "retry_seconds": 2.0,
-    "max_pending_sessions": 1
+    "retry_seconds": 2.0
   },
   "face_gallery": {
     "mode": "capture",

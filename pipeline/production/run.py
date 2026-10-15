@@ -13,7 +13,7 @@ from pipeline.production.runtime_env import configure_inference_process_environm
 configure_inference_process_environment()
 
 from pipeline.production.logging_config import configure_application_logging  # noqa: E402
-from pipeline.production.config import check_production_config, PRODUCTION_CONFIG_PATH  # noqa: E402
+from pipeline.production.config import PRODUCTION_CONFIG_PATH  # noqa: E402
 from pipeline.production.preview.ipc import default_ipc_dir  # noqa: E402
 
 
@@ -39,7 +39,6 @@ def main() -> None:
     configure_application_logging()
     try:
         config_path = args.config.expanduser().resolve()
-        check_production_config(config_path)
         # Camera readers reimport this entry point under multiprocessing spawn.
         # Keep model dependencies in the engine process, out of capture children.
         from pipeline.production.engine import ProductionEngine

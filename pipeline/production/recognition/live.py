@@ -708,7 +708,6 @@ class RecognitionPipeline:
                         frame,
                         bbox,
                         scale=self.anti_spoof_policy.crop_scale,
-                        output_size=self.anti_spoof_policy.input_size,
                     )
                     face_path_metrics["anti_spoof_prepare_ms"] += (
                         time.perf_counter() - pad_prepare_started

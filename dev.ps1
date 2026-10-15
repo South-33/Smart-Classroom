@@ -233,7 +233,7 @@ function Invoke-PythonTests {
         # PowerShell so Python source never has to survive Windows `-c` quoting.
         # Run pyflakes in bounded batches to stay below command-line length limits.
         $pythonSources = @(
-            & git ls-files --cached --others --exclude-standard -- pipeline jetson classroom ui |
+            & git ls-files --cached --others --exclude-standard |
                 Where-Object { $_ -like '*.py' -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
                 Sort-Object -Unique
         )
@@ -256,13 +256,14 @@ function Invoke-PythonTests {
     ).Count -gt 0
     if ($specificPythonTargets.Count -eq 0 -and -not $hasPositionalPytestArg) {
         $testOwners = @(
-            "pipeline/passage/test", "pipeline/passage/review/test", "pipeline/passage/benchmark/test",
-            "pipeline/production/test", "pipeline/production/tracking/benchmark/test",
-            "ui/dashboard/test", "ui/dashboard/server/test", "jetson/test", "jetson/benchmark/test", "classroom/test"
+            $pythonSources |
+                Where-Object {
+                    (Split-Path -Leaf $_) -like 'test_*.py' -or
+                    (Split-Path -Leaf $_) -like '*_test.py'
+                } |
+                Split-Path -Parent |
+                Sort-Object -Unique
         )
-        $testOwners += Get-ChildItem -LiteralPath (Join-Path $repoRoot "pipeline/production") -Directory |
-            ForEach-Object { Join-Path $_.FullName "test" } |
-            Where-Object { Test-Path -LiteralPath $_ -PathType Container }
         foreach ($domain in $testOwners) {
             Write-Host ("Tests: {0}" -f $domain)
             Invoke-NativeChecked $venvPython (@("-m", "pytest", $domain) + $PytestArgs) "$domain tests failed"

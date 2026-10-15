@@ -875,7 +875,6 @@ def test_scheduler_at_full_rate_dispatches_as_soon_as_both_frames_are_fresh() ->
         ("A", "B"),
         {"A": 30.0, "B": 30.0},
         clock=lambda: now["value"],
-        pair_rate_fraction=1.0,
     )
     for slot_id in ("A", "B"):
         scheduler.publish(_packet(slot_id, 1, now["value"]))
@@ -903,7 +902,6 @@ def test_scheduler_nominal_slack_reserves_the_next_camera_tick() -> None:
         ("A", "B"),
         {"A": 30.0, "B": 30.0},
         clock=lambda: now["value"],
-        pair_rate_fraction=1.0,
     )
     assert scheduler.has_nominal_slack(0.020)
 
@@ -2169,9 +2167,3 @@ def test_capture_sequence_missing_accounting_handles_gaps_and_restarts() -> None
         worker._record_capture_sequence_gap(previous, current)
     assert worker.capture_sequence_missing_total == 3
     assert worker.snapshot(now=0.0)["capture_sequence_missing_total"] == 3
-
-
-def test_default_scheduler_has_no_implicit_frame_rate_throttle() -> None:
-    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
-    assert scheduler.target_pair_fps == 30.0
-    assert scheduler._minimum_dispatch_interval == 0.0

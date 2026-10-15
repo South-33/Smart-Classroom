@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-from pipeline.production.config import PRODUCTION_CONFIG_PATH, check_production_config
+from pipeline.production.config import PRODUCTION_CONFIG_PATH, load_production_config
 from pipeline.production.jetson_performance import JetsonPerformanceLease
 
 
@@ -163,7 +163,7 @@ def prepare(
     components: tuple[str, ...] | None = None,
 ) -> None:
     config_path = config_path.expanduser().resolve()
-    selected = check_production_config(config_path)
+    selected = load_production_config(config_path)
     model = selected.app.model
     builds = [
         ("detector", "pipeline.production.detection.build", model.yolo_model, model.yolo_engine_path,

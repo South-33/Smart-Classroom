@@ -59,7 +59,10 @@ camera logic; it only hosts the same browser-compatible dashboard. For local UI
 development, set `SMARTCAMPUS_REMOTE_URL` to the Jetson URL and run
 `pnpm --dir ui/dashboard dev`.
 
-Use `.\dev.ps1 verify` to run Python checks, both web test/build suites, and the native shell check.
+For normal edits, run `.\dev.ps1 test <changed-owner-or-test-file> -q`, then deploy
+the affected service. Use `.\dev.ps1 verify` for broad changes; it runs Python
+checks, both web test/build suites and the native shell check. Test folders are
+discovered automatically. No test registry or release checklist needs updating.
 The Jetson serves the compiled dashboard directly, so the Jetson does not need
 Node, Rust, or a separate frontend service. Rust is only used on operator
 laptops to build the tiny native window.

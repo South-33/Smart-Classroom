@@ -600,7 +600,7 @@ def replay_installed_session(
             "detector_runtime": getattr(tracker, "detector_runtime", None),
             "detector_runtime_artifact": getattr(tracker, "detector_runtime_artifact", None),
             "tracker_type": getattr(tracker, "tracker_type", None),
-            "pose_backend": app.model.topdown_pose_backend,
+            "pose_backend": "yolo_pose_frame",
         },
         "sources": sources,
         "cameras": camera_reports,

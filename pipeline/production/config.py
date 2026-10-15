@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -18,14 +18,12 @@ def _selected_path(section: str, name: str) -> str:
 
 DEFAULT_DETECTOR_MAX_SIDE = _SELECTED_MODEL["detector_max_side"]
 DEFAULT_DETECTOR_SOURCE = _selected_path("model", "yolo_model")
-DEFAULT_YOLO_TASK = _SELECTED_MODEL["yolo_task"]
+DEFAULT_YOLO_TASK = "detect"
 DEFAULT_TRACKER_CONFIG = _selected_path("model", "tracker")
-DEFAULT_TOPDOWN_POSE_BACKEND = _SELECTED_MODEL["topdown_pose_backend"]
 DEFAULT_TOPDOWN_POSE_MODEL_SOURCE = _selected_path("model", "topdown_pose_model")
 DEFAULT_TOPDOWN_POSE_ENGINE = _selected_path("model", "topdown_pose_engine_path")
 DEFAULT_TOPDOWN_POSE_INPUT = tuple(_SELECTED_MODEL["topdown_pose_input"])
 DEFAULT_TOPDOWN_POSE_CACHE_FRAMES = _SELECTED_MODEL["topdown_pose_cache_frames"]
-DEFAULT_FACE_PATH_MODE = _SELECTED_POLICY["recognition"]["face_path_mode"]
 DEFAULT_ADAFACE_MODEL_SOURCE = _selected_path("model", "adaface_model_path")
 DEFAULT_DETECTOR_NMS = False
 DEFAULT_YOLO_EXPORT_IMGSZ = _SELECTED_MODEL["detector_max_side"]
@@ -52,12 +50,10 @@ class ModelConfig:
     person_confidence: float = 0.18
     detector_iou: float = 0.78
     detector_max_side: int = DEFAULT_DETECTOR_MAX_SIDE
-    topdown_pose_backend: str = DEFAULT_TOPDOWN_POSE_BACKEND
     topdown_pose_model: str | None = DEFAULT_TOPDOWN_POSE_MODEL_SOURCE
     topdown_pose_engine_path: str | None = DEFAULT_TOPDOWN_POSE_ENGINE
     topdown_pose_input: tuple[int, int] = DEFAULT_TOPDOWN_POSE_INPUT
     topdown_pose_cache_frames: int = DEFAULT_TOPDOWN_POSE_CACHE_FRAMES
-    face_backend: str = "adaface"
     adaface_model_path: str | None = None
     adaface_engine_path: str | None = None
 
@@ -177,23 +173,9 @@ class CameraProfile:
 
 
 @dataclass(slots=True)
-class CameraConfig:
+class CameraConfig(CameraProfile):
     camera_role: str = "standalone"
-    camera_name: str = ""
     profile_id: str = "default"
-    preferred_backend_order: tuple[str, ...] = DEFAULT_CAMERA_BACKEND_ORDER
-    preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
-    preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
-    prefer_mjpeg: bool = False
-    gstreamer_mjpeg_decode: bool = False
-    fps: float | None = 30.0
-    forced_fps: float | None = None
-    exposure: float | None = None
-    backlight_compensation: float | None = None
-    uvc_controls: dict[str, int | float | bool] = field(default_factory=dict)
-    adaptive_exposure: AdaptiveExposureConfig = field(default_factory=AdaptiveExposureConfig)
-    flip_vertical: bool = False
-    flip_horizontal: bool = False
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
     device_profiles: dict[str, str] = field(default_factory=dict)
 
@@ -212,21 +194,10 @@ class CameraConfig:
     def active_profile(self, device_name: str | None = None) -> CameraProfile:
         profile_id = self.resolved_profile_id(device_name)
         if profile_id == "default":
-            return CameraProfile(
-                preferred_backend_order=self.preferred_backend_order,
-                preferred_resolutions=self.preferred_resolutions,
-                preferred_fps=self.preferred_fps,
-                prefer_mjpeg=self.prefer_mjpeg,
-                gstreamer_mjpeg_decode=self.gstreamer_mjpeg_decode,
-                fps=self.fps,
-                forced_fps=self.forced_fps,
-                exposure=self.exposure,
-                backlight_compensation=self.backlight_compensation,
-                uvc_controls=dict(self.uvc_controls),
-                adaptive_exposure=replace(self.adaptive_exposure),
-                flip_vertical=self.flip_vertical,
-                flip_horizontal=self.flip_horizontal,
-            )
+            values = {item.name: getattr(self, item.name) for item in fields(CameraProfile)}
+            values["uvc_controls"] = dict(self.uvc_controls)
+            values["adaptive_exposure"] = replace(self.adaptive_exposure)
+            return CameraProfile(**values)
         try:
             return self.profiles[profile_id]
         except KeyError as exc:
@@ -247,35 +218,30 @@ def _mapping(value: object) -> dict[str, Any]:
     return dict(value) if isinstance(value, Mapping) else {}
 
 
-def _convert_scalar(current: Any, raw: Any, *, name: str) -> Any:
+def _convert_scalar(current: Any, raw: Any, annotation: str) -> Any:
+    if is_dataclass(current):
+        return _scalar_dataclass(current, _mapping(raw))
     if raw is None:
-        return None if current is None or name.endswith("_path") else current
-    if current is None:
-        if name in {
-            "min_shutter_exposure",
-            "target_shutter_exposure",
-            "extended_shutter_exposure",
-            "max_shutter_exposure",
-        }:
-            return int(raw)
-        return str(raw)
-    return type(current)(raw)
-
-
-def _optional_float(value: object) -> float | None:
-    return None if value is None else float(value)
+        return None
+    converter = type(current) if current is not None else {
+        "int | None": int, "float | None": float,
+    }.get(annotation, str)
+    return converter(raw)
 
 
 def _scalar_dataclass(default: Any, payload: Mapping[str, Any]) -> Any:
-    values = {
+    settings = fields(default)
+    unknown = set(payload) - {item.name for item in settings}
+    if unknown:
+        raise ValueError(f"Unknown {type(default).__name__} settings: {', '.join(sorted(unknown))}")
+    return type(default)(**{
         item.name: _convert_scalar(
             getattr(default, item.name),
             payload.get(item.name, getattr(default, item.name)),
-            name=item.name,
+            item.type,
         )
-        for item in fields(default)
-    }
-    return type(default)(**values)
+        for item in settings
+    })
 
 
 def _parse_resolutions(value: object, default: tuple[tuple[int, int], ...]):
@@ -302,122 +268,34 @@ def _parse_controls(value: object, default: dict[str, int | float | bool]):
 
 
 def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
-    default = ModelConfig()
-    yolo_task = str(payload.get("yolo_task", default.yolo_task)).strip().lower()
-    if "topdown_pose_model" in payload:
-        raw_topdown_pose_model = payload["topdown_pose_model"]
-    else:
-        raw_topdown_pose_model = default.topdown_pose_model if yolo_task == "detect" else None
-    if "topdown_pose_engine_path" in payload:
-        raw_topdown_pose_engine_path = payload["topdown_pose_engine_path"]
-    else:
-        raw_topdown_pose_engine_path = (
-            default.topdown_pose_engine_path if raw_topdown_pose_model is not None else None
-        )
-    return ModelConfig(
-        yolo_model=str(payload.get("yolo_model", default.yolo_model)),
-        yolo_engine_path=(
-            None
-            if payload.get("yolo_engine_path") is None
-            else str(payload["yolo_engine_path"])
-        ),
-        yolo_task=yolo_task,
-        tracker=str(payload.get("tracker", default.tracker)),
-        person_confidence=float(payload.get("person_confidence", default.person_confidence)),
-        detector_iou=float(payload.get("detector_iou", default.detector_iou)),
-        detector_max_side=int(payload.get("detector_max_side", default.detector_max_side)),
-        topdown_pose_backend=str(
-            payload.get("topdown_pose_backend", default.topdown_pose_backend)
-        ).strip().lower(),
-        topdown_pose_model=(
-            None if raw_topdown_pose_model is None else str(raw_topdown_pose_model)
-        ),
-        topdown_pose_engine_path=(
-            None
-            if raw_topdown_pose_engine_path is None
-            else str(raw_topdown_pose_engine_path)
-        ),
-        topdown_pose_input=tuple(
-            int(value)
-            for value in payload.get("topdown_pose_input", default.topdown_pose_input)
-        ),
-        topdown_pose_cache_frames=int(
-            payload.get("topdown_pose_cache_frames", default.topdown_pose_cache_frames)
-        ),
-        face_backend=str(payload.get("face_backend", default.face_backend)),
-        adaface_model_path=(
-            None
-            if payload.get("adaface_model_path") is None
-            else str(payload["adaface_model_path"])
-        ),
-        adaface_engine_path=(
-            None
-            if payload.get("adaface_engine_path") is None
-            else str(payload["adaface_engine_path"])
-        ),
-    )
-
-
-def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
-    default = FaceConfig()
-    pose = _scalar_dataclass(
-        default.enrollment_pose,
-        _mapping(payload.get("enrollment_pose")),
-    )
-    return FaceConfig(
-        min_face_size=int(payload.get("min_face_size", default.min_face_size)),
-        hold_threshold=float(payload.get("hold_threshold", default.hold_threshold)),
-        match_threshold=float(payload.get("match_threshold", default.match_threshold)),
-        match_margin=float(payload.get("match_margin", default.match_margin)),
-        min_track_face_hits=int(
-            payload.get("min_track_face_hits", default.min_track_face_hits)
-        ),
-        enrollment_pose=pose,
-    )
+    values = dict(payload)
+    values["yolo_task"] = str(values.get("yolo_task", DEFAULT_YOLO_TASK)).strip().lower()
+    if values["yolo_task"] != "detect":
+        values.setdefault("topdown_pose_model", None)
+        values.setdefault("topdown_pose_engine_path", None)
+    return _scalar_dataclass(ModelConfig(), values)
 
 
 def _parse_profile(value: object, default: CameraProfile) -> CameraProfile:
     payload = _mapping(value)
-    return CameraProfile(
-        role=str(payload.get("role", default.role)).strip(),
-        preferred_backend_order=tuple(
-            str(item).upper()
-            for item in payload.get(
-                "preferred_backend_order",
-                default.preferred_backend_order,
-            )
-        ),
-        preferred_resolutions=_parse_resolutions(
-            payload.get("preferred_resolutions"),
-            default.preferred_resolutions,
-        ),
-        preferred_fps=tuple(
-            float(item)
-            for item in payload.get("preferred_fps", default.preferred_fps)
-        ),
-        prefer_mjpeg=bool(payload.get("prefer_mjpeg", default.prefer_mjpeg)),
-        gstreamer_mjpeg_decode=bool(
-            payload.get("gstreamer_mjpeg_decode", default.gstreamer_mjpeg_decode)
-        ),
-        fps=_optional_float(payload.get("fps", default.fps)),
-        forced_fps=_optional_float(payload.get("forced_fps", default.forced_fps)),
-        exposure=_optional_float(payload.get("exposure", default.exposure)),
-        backlight_compensation=_optional_float(
-            payload.get("backlight_compensation", default.backlight_compensation)
-        ),
-        uvc_controls=_parse_controls(payload.get("uvc_controls"), default.uvc_controls),
-        adaptive_exposure=_scalar_dataclass(
-            default.adaptive_exposure,
-            _mapping(payload.get("adaptive_exposure")),
-        ),
-        flip_vertical=bool(payload.get("flip_vertical", default.flip_vertical)),
-        flip_horizontal=bool(payload.get("flip_horizontal", default.flip_horizontal)),
+    payload["role"] = str(payload.get("role", default.role)).strip()
+    payload["preferred_backend_order"] = tuple(
+        str(item).upper() for item in payload.get("preferred_backend_order", default.preferred_backend_order)
     )
+    payload["preferred_resolutions"] = _parse_resolutions(
+        payload.get("preferred_resolutions"), default.preferred_resolutions,
+    )
+    payload["preferred_fps"] = tuple(float(item) for item in payload.get("preferred_fps", default.preferred_fps))
+    payload["uvc_controls"] = _parse_controls(payload.get("uvc_controls"), default.uvc_controls)
+    return _scalar_dataclass(default, payload)
 
 
 def _parse_camera(payload: Mapping[str, Any]) -> CameraConfig:
     default = CameraConfig()
-    default_profile = _parse_profile(payload, CameraProfile())
+    default_profile = _parse_profile(
+        {item.name: payload[item.name] for item in fields(CameraProfile) if item.name in payload},
+        CameraProfile(),
+    )
     profiles = {
         str(profile_id): _parse_profile(profile, default_profile)
         for profile_id, profile in _mapping(payload.get("profiles")).items()
@@ -430,21 +308,8 @@ def _parse_camera(payload: Mapping[str, Any]) -> CameraConfig:
     }
     return CameraConfig(
         camera_role=str(payload.get("camera_role", default.camera_role)),
-        camera_name=str(payload.get("camera_name", default.camera_name)),
         profile_id=str(payload.get("profile_id", default.profile_id)),
-        preferred_backend_order=default_profile.preferred_backend_order,
-        preferred_resolutions=default_profile.preferred_resolutions,
-        preferred_fps=default_profile.preferred_fps,
-        prefer_mjpeg=default_profile.prefer_mjpeg,
-        gstreamer_mjpeg_decode=default_profile.gstreamer_mjpeg_decode,
-        fps=default_profile.fps,
-        forced_fps=default_profile.forced_fps,
-        exposure=default_profile.exposure,
-        backlight_compensation=default_profile.backlight_compensation,
-        uvc_controls=default_profile.uvc_controls,
-        adaptive_exposure=default_profile.adaptive_exposure,
-        flip_vertical=default_profile.flip_vertical,
-        flip_horizontal=default_profile.flip_horizontal,
+        **{item.name: getattr(default_profile, item.name) for item in fields(CameraProfile)},
         profiles=profiles,
         device_profiles=device_profiles,
     )
@@ -458,7 +323,7 @@ def load_config_payload(
     source = payload or {}
     config = AppConfig(
         model=_parse_model(_mapping(source.get("model"))),
-        face=_parse_face(_mapping(source.get("face"))),
+        face=_scalar_dataclass(FaceConfig(), _mapping(source.get("face"))),
         camera=_parse_camera(_mapping(source.get("camera"))),
     )
     _validate(config)
@@ -548,25 +413,14 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_iou must be in (0, 1]")
     if model.detector_max_side < 32:
         raise ValueError("model.detector_max_side must be >= 32")
-    # Historical readers may inspect retired backends; live startup uses the implemented runner.
-    if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_frame"}:
-        raise ValueError(
-            "model.topdown_pose_backend must be 'rtmpose' or 'yolo_pose_frame'"
-        )
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
         raise ValueError("model.topdown_pose_input must contain two values >= 32")
     if model.topdown_pose_cache_frames < 0:
         raise ValueError("model.topdown_pose_cache_frames must be >= 0")
-    if (
-        model.topdown_pose_backend == "yolo_pose_frame"
-        and model.yolo_task == "detect"
-        and model.topdown_pose_model is None
-    ):
+    if model.yolo_task == "detect" and model.topdown_pose_model is None:
         raise ValueError("model.topdown_pose_model is required for yolo_pose_frame")
     if model.topdown_pose_model is not None and model.yolo_task != "detect":
         raise ValueError("model.topdown_pose_model requires model.yolo_task='detect'")
-    if model.face_backend != "adaface":
-        raise ValueError("model.face_backend must be 'adaface'")
     face = config.face
     if face.min_face_size < 1:
         raise ValueError("face detector thresholds are invalid")
@@ -664,16 +518,22 @@ PRODUCTION_SECTIONS = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class EnginePolicy:
-    pair_rate_fraction: float = 1.0
     camera_stale_seconds: float = 0.25
     inside_detector_reject_luma: float = 36.0
     inside_detector_resume_luma: float = 44.0
     inside_detector_signal_frames: int = 3
 
+    def __post_init__(self) -> None:
+        if not 0.1 <= self.camera_stale_seconds <= 5.0:
+            raise ValueError("engine.camera_stale_seconds must be between 0.1 and 5")
+        if not 0 <= self.inside_detector_reject_luma < self.inside_detector_resume_luma <= 255:
+            raise ValueError("engine.inside_detector_resume_luma must exceed reject_luma within [0, 255]")
+        if not 1 <= self.inside_detector_signal_frames <= 30:
+            raise ValueError("engine.inside_detector_signal_frames must be between 1 and 30")
+
 
 @dataclass(frozen=True, slots=True)
 class RecognitionPolicy:
-    face_path_mode: str = DEFAULT_FACE_PATH_MODE
     pose_calibration_path: str | None = None
     pose_min_keypoint_confidence: float = 0.45
     pose_min_eye_span_ratio: float = 0.025
@@ -681,10 +541,6 @@ class RecognitionPolicy:
     pose_max_calibration_disagreement_ratio: float | None = None
 
     def __post_init__(self) -> None:
-        if self.face_path_mode != "pose":
-            raise ValueError(
-                "the live recognizer supports recognition.face_path_mode='pose'"
-            )
         if not 0.0 < self.pose_min_keypoint_confidence <= 1.0:
             raise ValueError("recognition pose keypoint confidence must be in (0, 1]")
         if self.pose_min_eye_span_ratio < 0.0:
@@ -703,19 +559,15 @@ class RecognitionPolicy:
 @dataclass(frozen=True, slots=True)
 class AntiSpoofPolicy:
     enabled: bool = False
-    model: str = "minifas_v2"
     model_path: str | None = None
     runtime: str = "tensorrt"
     engine_path: str | None = None
     crop_scale: float = 2.7
-    input_size: tuple[int, int] = (80, 80)
     max_batch_size: int = 6
     live_threshold: float = 0.95
     spoof_threshold: float = 0.995
 
     def __post_init__(self) -> None:
-        if self.model != "minifas_v2":
-            raise ValueError("anti_spoof.model must be 'minifas_v2'")
         if self.runtime not in {"cpu", "tensorrt"}:
             raise ValueError("anti_spoof.runtime must be 'cpu' or 'tensorrt'")
         if self.enabled and not self.model_path:
@@ -724,8 +576,6 @@ class AntiSpoofPolicy:
             raise ValueError("MiniFAS TensorRT anti-spoof requires anti_spoof.engine_path")
         if self.crop_scale < 1.0:
             raise ValueError("anti_spoof.crop_scale must be >= 1")
-        if self.input_size != (80, 80):
-            raise ValueError("MiniFAS anti-spoof input_size must be [80, 80]")
         if not 1 <= self.max_batch_size <= 6:
             raise ValueError("anti_spoof.max_batch_size must be between 1 and 6")
         if not 0.5 <= self.live_threshold <= 1.0:
@@ -742,11 +592,22 @@ class PreviewPolicy:
     max_height: int = 360
     bbox_smoothing_beta: float = 0.45
 
+    def __post_init__(self) -> None:
+        if not 1 <= self.fps <= 30 or not 35 <= self.jpeg_quality <= 90:
+            raise ValueError("preview fps must be in [1, 30] and jpeg_quality in [35, 90]")
+        if not 320 <= self.max_width <= 1920 or not 180 <= self.max_height <= 1080:
+            raise ValueError("preview dimensions must fit 320x180 through 1920x1080")
+        if not 0.05 <= self.bbox_smoothing_beta <= 1:
+            raise ValueError("preview.bbox_smoothing_beta must be in [0.05, 1]")
+
 
 @dataclass(frozen=True, slots=True)
 class EnrollmentPolicy:
     retry_seconds: float = 2.0
-    max_pending_sessions: int = 1
+
+    def __post_init__(self) -> None:
+        if not 0.5 <= self.retry_seconds <= 60:
+            raise ValueError("enrollment.retry_seconds must be between 0.5 and 60")
 
 
 @dataclass(frozen=True, slots=True)
@@ -769,10 +630,6 @@ class FaceGalleryPolicy:
             raise ValueError(
                 "face_gallery.max_captures_per_encounter must be between 1 and 8"
             )
-        if self.max_captures_per_encounter > self.max_captures:
-            raise ValueError(
-                "face_gallery.max_captures_per_encounter must fit max_captures"
-            )
 
     @property
     def enabled(self) -> bool:
@@ -793,6 +650,10 @@ class PassagePolicy:
 class ResourcePolicy:
     memory_warning_mib: int = 1024
     memory_critical_mib: int = 512
+
+    def __post_init__(self) -> None:
+        if not 256 <= self.memory_warning_mib <= 4096 or not 128 <= self.memory_critical_mib <= 2048:
+            raise ValueError("resource memory limits must fit warning [256, 4096] and critical [128, 2048] MiB")
 
 
 @dataclass(frozen=True, slots=True)
@@ -816,35 +677,7 @@ def _production_section(payload: Mapping[str, Any], name: str) -> dict[str, Any]
     return dict(value)
 
 
-def _bounded_float(
-    section: Mapping[str, Any],
-    name: str,
-    default: float,
-    *,
-    minimum: float,
-    maximum: float,
-) -> float:
-    value = float(section.get(name, default))
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{name} must be between {minimum} and {maximum}")
-    return value
-
-
-def _bounded_int(
-    section: Mapping[str, Any],
-    name: str,
-    default: int,
-    *,
-    minimum: int,
-    maximum: int,
-) -> int:
-    value = int(section.get(name, default))
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{name} must be between {minimum} and {maximum}")
-    return value
-
-
-def load_production_config(path: str | Path) -> ProductionConfig:
+def load_production_config(path: str | Path = PRODUCTION_CONFIG_PATH) -> ProductionConfig:
     config_path = Path(path).expanduser().resolve()
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
@@ -863,205 +696,34 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         for name in ("model", "face", "camera")
     }
     app = load_config_payload(app_payload, base_dir=config_path.parent)
+    if app.model.yolo_task != "detect":
+        raise ValueError("the live engine requires a detect model")
 
-    engine = _production_section(payload, "engine")
-    recognition = _production_section(payload, "recognition")
-    anti_spoof = _production_section(payload, "anti_spoof")
-    preview = _production_section(payload, "preview")
-    enrollment = _production_section(payload, "enrollment")
-    face_gallery = _production_section(payload, "face_gallery")
-    passage = _production_section(payload, "passage")
-    resources = _production_section(payload, "resources")
-
-    supported_passage_keys = {
-        "enabled",
-        "model_path",
-    }
-    unsupported_passage_keys = sorted(set(passage) - supported_passage_keys)
-    if unsupported_passage_keys:
-        raise ValueError(
-            "Unsupported production passage setting(s): "
-            + ", ".join(unsupported_passage_keys)
-            + "; Passage uses one scene-crossing model with enabled/model_path settings"
-        )
-
-    recognition_policy = RecognitionPolicy(
-        face_path_mode=str(
-            recognition.get("face_path_mode", DEFAULT_FACE_PATH_MODE)
-        ).strip().lower(),
-        pose_calibration_path=_optional_config_path(
-            config_path,
-            recognition.get("pose_calibration_path"),
-        ),
-        pose_min_keypoint_confidence=float(
-            recognition.get("pose_min_keypoint_confidence", 0.45)
-        ),
-        pose_min_eye_span_ratio=float(
-            recognition.get("pose_min_eye_span_ratio", 0.025)
-        ),
-        pose_max_nose_offset_ratio=(
-            None
-            if recognition.get("pose_max_nose_offset_ratio", 0.58) is None
-            else float(recognition.get("pose_max_nose_offset_ratio", 0.58))
-        ),
-        pose_max_calibration_disagreement_ratio=(
-            None
-            if recognition.get("pose_max_calibration_disagreement_ratio") is None
-            else float(recognition["pose_max_calibration_disagreement_ratio"])
-        ),
-    )
-    if recognition_policy.pose_calibration_path is not None and not Path(
-        recognition_policy.pose_calibration_path
-    ).is_file():
-        raise ValueError(
-            "recognition.pose_calibration_path does not exist: "
-            f"{recognition_policy.pose_calibration_path}"
-        )
-
-    anti_spoof_policy = AntiSpoofPolicy(
-        enabled=bool(anti_spoof.get("enabled", False)),
-        model=str(anti_spoof.get("model", "minifas_v2")).strip().lower(),
-        model_path=_optional_config_path(
-            config_path,
-            anti_spoof.get(
-                "model_path",
-                "pipeline/production/recognition/models/minifasnetv2.onnx",
-            ),
-        ),
-        runtime=str(anti_spoof.get("runtime", "tensorrt")).strip().lower(),
-        engine_path=_optional_config_path(
-            config_path,
-            anti_spoof.get("engine_path", "minifasnetv2_fp16.engine"),
-        ),
-        crop_scale=float(anti_spoof.get("crop_scale", 2.7)),
-        input_size=tuple(int(value) for value in anti_spoof.get("input_size", (80, 80))),
-        max_batch_size=_bounded_int(
-            anti_spoof,
-            "max_batch_size",
-            6,
-            minimum=1,
-            maximum=6,
-        ),
-        live_threshold=_bounded_float(
-            anti_spoof,
-            "live_threshold",
-            0.95,
-            minimum=0.5,
-            maximum=1.0,
-        ),
-        spoof_threshold=_bounded_float(
-            anti_spoof,
-            "spoof_threshold",
-            0.995,
-            minimum=0.5,
-            maximum=1.0,
-        ),
-    )
-    passage_policy = PassagePolicy(
-        enabled=bool(passage.get("enabled", False)),
-        model_path=_optional_config_path(config_path, passage.get("model_path")),
-    )
-    face_gallery_policy = FaceGalleryPolicy(
-        mode=str(face_gallery.get("mode", "off")).strip().lower(),
-        min_interval_seconds=_bounded_float(
-            face_gallery,
-            "min_interval_seconds",
-            0.35,
-            minimum=0.25,
-            maximum=60.0,
-        ),
-        max_captures=_bounded_int(
-            face_gallery,
-            "max_captures",
-            1_500,
-            minimum=100,
-            maximum=10_000,
-        ),
-        max_captures_per_encounter=_bounded_int(
-            face_gallery,
-            "max_captures_per_encounter",
-            5,
-            minimum=1,
-            maximum=8,
-        ),
-    )
-
-    inside_detector_reject_luma = _bounded_float(
-        engine, "inside_detector_reject_luma", 36.0, minimum=0.0, maximum=254.0
-    )
-    inside_detector_resume_luma = _bounded_float(
-        engine, "inside_detector_resume_luma", 44.0, minimum=1.0, maximum=255.0
-    )
-    if inside_detector_resume_luma <= inside_detector_reject_luma:
-        raise ValueError(
-            "engine.inside_detector_resume_luma must exceed "
-            "inside_detector_reject_luma"
-        )
-    return ProductionConfig(
-        app=app,
-        raw=payload,
-        recognition=recognition_policy,
-        anti_spoof=anti_spoof_policy,
-        engine=EnginePolicy(
-            pair_rate_fraction=_bounded_float(
-                engine, "pair_rate_fraction", 1.0, minimum=0.5, maximum=1.0
-            ),
-            camera_stale_seconds=_bounded_float(
-                engine, "camera_stale_seconds", 0.25, minimum=0.1, maximum=5.0
-            ),
-            inside_detector_reject_luma=inside_detector_reject_luma,
-            inside_detector_resume_luma=inside_detector_resume_luma,
-            inside_detector_signal_frames=_bounded_int(
-                engine, "inside_detector_signal_frames", 3, minimum=1, maximum=30
-            ),
-        ),
-        preview=PreviewPolicy(
-            fps=_bounded_float(preview, "fps", 15.0, minimum=1.0, maximum=30.0),
-            jpeg_quality=_bounded_int(preview, "jpeg_quality", 72, minimum=35, maximum=90),
-            max_width=_bounded_int(
-                preview, "max_width", 640, minimum=320, maximum=1920
-            ),
-            max_height=_bounded_int(
-                preview, "max_height", 360, minimum=180, maximum=1080
-            ),
-            bbox_smoothing_beta=_bounded_float(
-                preview, "bbox_smoothing_beta", 0.45, minimum=0.05, maximum=1.0
-            ),
-        ),
-        enrollment=EnrollmentPolicy(
-            retry_seconds=_bounded_float(
-                enrollment, "retry_seconds", 2.0, minimum=0.5, maximum=60.0
-            ),
-            max_pending_sessions=_bounded_int(
-                enrollment, "max_pending_sessions", 1, minimum=1, maximum=1
-            ),
-        ),
-        face_gallery=face_gallery_policy,
-        passage=passage_policy,
-        resources=ResourcePolicy(
-            memory_warning_mib=_bounded_int(
-                resources, "memory_warning_mib", 1024, minimum=256, maximum=4096
-            ),
-            memory_critical_mib=_bounded_int(
-                resources, "memory_critical_mib", 512, minimum=128, maximum=2048
-            ),
-        ),
-    )
+    policies = {}
+    for name, default in (
+        ("engine", EnginePolicy()),
+        ("recognition", RecognitionPolicy()),
+        ("anti_spoof", AntiSpoofPolicy()),
+        ("preview", PreviewPolicy()),
+        ("enrollment", EnrollmentPolicy()),
+        ("face_gallery", FaceGalleryPolicy()),
+        ("passage", PassagePolicy()),
+        ("resources", ResourcePolicy()),
+    ):
+        section = _production_section(payload, name)
+        for setting in fields(default):
+            if setting.name.endswith("_path") and setting.name in section:
+                section[setting.name] = _optional_config_path(config_path, section[setting.name])
+        policies[name] = _scalar_dataclass(default, section)
+    calibration = policies["recognition"].pose_calibration_path
+    if calibration is not None and not Path(calibration).is_file():
+        raise ValueError(f"recognition.pose_calibration_path does not exist: {calibration}")
+    return ProductionConfig(app=app, raw=payload, **policies)
 
 
 def _optional_config_path(config_path: Path, value: object) -> str | None:
     raw = "" if value is None else str(value).strip()
     return None if not raw else str((config_path.parent / raw).resolve())
-
-
-def check_production_config(path: str | Path = PRODUCTION_CONFIG_PATH) -> ProductionConfig:
-    """Read the selected policy and check interfaces used by the live engine."""
-    config = load_production_config(path)
-    if config.app.model.yolo_task != "detect":
-        raise ValueError("the live engine requires a detect model")
-    if config.app.model.topdown_pose_backend != "yolo_pose_frame":
-        raise ValueError("the live engine supports topdown_pose_backend='yolo_pose_frame'")
-    return config
 
 
 def main() -> int:
@@ -1071,7 +733,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Show the resolved production settings.")
     parser.add_argument("--config", type=Path, default=PRODUCTION_CONFIG_PATH)
     args = parser.parse_args()
-    config = check_production_config(args.config)
+    config = load_production_config(args.config)
     print(json.dumps(asdict(config), indent=2))
     return 0
 

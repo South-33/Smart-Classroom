@@ -28,7 +28,7 @@ from urllib.request import urlopen
 
 import numpy as np
 
-from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, check_production_config
+from pipeline.production.config import DEFAULT_TOPDOWN_POSE_ENGINE_BATCH, load_production_config
 from pipeline.production.preview.ipc import default_ipc_dir, read_status
 from pipeline.production.timing_trace import stage_marker
 
@@ -1323,7 +1323,7 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     settings = json.loads((root/"service-settings.json").read_text())[kind]
     os.environ.update(settings["environment"])
     os.nice(settings["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
-    selected = check_production_config(config)
+    selected = load_production_config(config)
     if kind == "recorder":
         from pipeline.production.recording.policy import AutomaticRecordingPolicy
         from pipeline.production.recording.recorder import AutomaticRecorder
@@ -1827,7 +1827,7 @@ def run(
     from pipeline.production.recording.policy import AutomaticRecordingPolicy
     if not Path("/etc/nv_tegra_release").is_file():
         raise RuntimeError("Run appliance measurements on the Jetson. Report and compare work on the laptop.")
-    selected = check_production_config(config)
+    selected = load_production_config(config)
     for profile in selected.app.camera.profiles.values():
         if profile.forced_fps != 30:
             raise ValueError("The benchmark requires 30-FPS capture on both cameras")

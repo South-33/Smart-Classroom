@@ -28,7 +28,6 @@ from pipeline.production.inference_batch import (
     pop_pending_recognition_batch,
     process_model_batch,
     sha256_file,
-    validate_model_batch_contract,
 )
 from pipeline.production.config import ProductionConfig, load_production_config
 from pipeline.production.ipc_contracts import ControlRequest, status_document
@@ -64,8 +63,6 @@ from pipeline.production.recognition.candidate_profiles import capture_view
 from pipeline.production.types import track_association_is_ambiguous
 from pipeline.production.jetson_performance import JetsonPerformanceLease, is_jetson
 from pipeline.production.config import (
-    DEFAULT_FACE_PATH_MODE,
-    DEFAULT_TOPDOWN_POSE_BACKEND,
     DEFAULT_YOLO_TASK,
     DEFAULT_TOPDOWN_POSE_ENGINE_BATCH,
 )
@@ -696,14 +693,10 @@ class ProductionEngine:
             self._shutdown()
 
     def _initialize(self) -> None:
-        if not self.config_path.is_file():
-            raise FileNotFoundError(f"SmartCampus config does not exist: {self.config_path}")
         self.production_config = load_production_config(self.config_path)
         self.raw_config = deepcopy(self.production_config.raw)
         self.config = self.production_config.app
         self.effective_config_sha256 = sha256_file(self.config_path)
-        if self.config.model.face_backend != "adaface":
-            raise ValueError("The production engine requires the AdaFace backend")
         passage_policy = self.production_config.passage
         if passage_policy.enabled:
             from pipeline.passage.scene_crossing import SceneCrossingRuntime
@@ -746,7 +739,7 @@ class ProductionEngine:
             stream_order=SLOT_IDS,
             stream_indices=range(len(SLOT_IDS)),
             frame_rates=[nominal_fps[slot_id] for slot_id in SLOT_IDS],
-            face_path_mode=recognition_policy.face_path_mode,
+            face_path_mode="pose",
             config_sha256=str(self.effective_config_sha256),
             adapter_source_sha256=sha256_file(Path(__file__)),
             shared_module_sha256=sha256_file(Path(__file__).with_name("inference_batch.py")),
@@ -761,15 +754,9 @@ class ProductionEngine:
                 "enough measured headroom"
             ),
         )
-        validate_model_batch_contract(
-            self.model_batch_contract,
-            expected_adapter="live-engine",
-            expected_stream_order=SLOT_IDS,
-        )
         self.scheduler = LatestFrameScheduler(
             SLOT_IDS,
             nominal_fps,
-            pair_rate_fraction=self.production_config.engine.pair_rate_fraction,
         )
         remove_ipc_files(ipc_dir=self.ipc_dir)
 
@@ -878,7 +865,7 @@ class ProductionEngine:
                 )
                 if (evidence := _engine_manifest_evidence(engine_path)) is not None
             },
-            "face_path": recognition_policy.face_path_mode,
+            "face_path": "pose",
             "face_policy": asdict(self.config.face),
             "pose_face_geometry": {
                 **asdict(pose_calibration),
@@ -1953,11 +1940,6 @@ class ProductionEngine:
             }
         assert self._status_metric_cache is not None
         model_config = None if self.config is None else self.config.model
-        configured_pose_backend = (
-            DEFAULT_TOPDOWN_POSE_BACKEND
-            if model_config is None
-            else model_config.topdown_pose_backend
-        )
         model_batch_input = (
             None
             if self._last_model_batch_input_metadata is None
@@ -2053,7 +2035,7 @@ class ProductionEngine:
                 else getattr(self.tracker, "tracker_runtime_artifact", None)
             ),
             "human_pose_backend": (
-                configured_pose_backend
+                "yolo_pose_frame"
                 if self.tracker is None
                 else getattr(
                     self.tracker,
@@ -2078,11 +2060,7 @@ class ProductionEngine:
             ),
             "effective_config_sha256": self.effective_config_sha256,
             "recording_evidence": self.recording_evidence,
-            "face_path_mode": (
-                DEFAULT_FACE_PATH_MODE
-                if self.production_config is None
-                else self.production_config.recognition.face_path_mode
-            ),
+            "face_path_mode": "pose",
             "adaface_runtime": (
                 None
                 if self.face_embedder is None
@@ -2093,7 +2071,7 @@ class ProductionEngine:
                 if self.production_config is None
                 else {
                     "enabled": self.production_config.anti_spoof.enabled,
-                    "model": self.production_config.anti_spoof.model,
+                    "model": "minifas_v2",
                     "live_threshold": self.production_config.anti_spoof.live_threshold,
                     "spoof_threshold": self.production_config.anti_spoof.spoof_threshold,
                     "runtime": (

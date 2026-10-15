@@ -50,15 +50,6 @@ def test_runtime_metadata_hashes_the_canonical_production_modules() -> None:
     assert metadata["shared_execution_module_sha256"] is not None
 
 
-def test_production_replay_uses_the_exact_deployed_face_path() -> None:
-    production_config = SimpleNamespace(
-        recognition=SimpleNamespace(face_path_mode="pose")
-    )
-
-    assert REPLAY._resolve_face_path("production", production_config) == "pose"
-    assert REPLAY._resolve_face_path("hybrid", production_config) == "hybrid"
-
-
 def test_pose_free_replay_uses_production_tracker_base_without_weakening_production(
     monkeypatch,
 ) -> None:
