@@ -9,6 +9,8 @@ actions are the sole authority for confirmed same/different candidate state.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import closing, contextmanager
+from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
 import hashlib
@@ -197,14 +199,16 @@ def replay_review_topology(
     }
 
 
-def _connect(path: Path) -> sqlite3.Connection:
+@contextmanager
+def _connect(path: Path) -> Iterator[sqlite3.Connection]:
     path.parent.mkdir(parents=True, exist_ok=True)
     if os.name != "nt" and not path.exists():
         path.touch(mode=0o600)
-    database = sqlite3.connect(path, timeout=2.0)
-    database.row_factory = sqlite3.Row
-    _tighten_private_permissions(path)
-    return database
+    with closing(sqlite3.connect(path, timeout=2.0)) as database:
+        database.row_factory = sqlite3.Row
+        _tighten_private_permissions(path)
+        with database:
+            yield database
 
 
 def _tighten_private_permissions(path: Path) -> None:
@@ -899,11 +903,11 @@ def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[st
             "encounters": [],
             "reason": "No native candidate faces have been captured yet.",
         }
-    with sqlite3.connect(
+    with closing(sqlite3.connect(
         f"{source.resolve().as_uri()}?mode=ro",
         uri=True,
         timeout=2.0,
-    ) as database:
+    )) as database:
         database.row_factory = sqlite3.Row
         database.execute("BEGIN")
         _require_candidate_schema(database)
@@ -1005,11 +1009,11 @@ def candidate_face_image(
     source = Path(path)
     if not source.is_file():
         return None
-    with sqlite3.connect(
+    with closing(sqlite3.connect(
         f"{source.resolve().as_uri()}?mode=ro",
         uri=True,
         timeout=2.0,
-    ) as database:
+    )) as database:
         row = database.execute(
             "SELECT face_png,face_sha256 FROM captures WHERE capture_id=?",
             (str(capture_id),),
@@ -1192,11 +1196,11 @@ def candidate_profile_export(
         raise ValueError("encounter_id is required")
     if not source.is_file():
         raise ValueError("candidate face database does not exist")
-    with sqlite3.connect(
+    with closing(sqlite3.connect(
         f"{source.resolve().as_uri()}?mode=ro",
         uri=True,
         timeout=2.0,
-    ) as database:
+    )) as database:
         database.row_factory = sqlite3.Row
         _require_candidate_schema(database)
         encounter_ids = _existing_encounter_ids(database)

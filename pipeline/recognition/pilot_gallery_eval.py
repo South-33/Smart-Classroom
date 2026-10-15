@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from contextlib import closing
 import gzip
 import hashlib
 import json
@@ -903,7 +904,7 @@ def compare_collected_profiles(
         if record.enabled for sample in record.samples or [] if sample.source_sha256
     }
     reference_faces = load_production_config().app.face
-    with sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0) as database:
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
         all_rows = _capture_rows(database)
     selected_rows = [row for row in all_rows if selected_day is None or datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() == selected_day]

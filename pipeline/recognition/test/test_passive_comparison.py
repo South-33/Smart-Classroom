@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from contextlib import closing
 from datetime import datetime
 
 import numpy as np
@@ -40,7 +41,7 @@ def _capture(tmp_path, visits: list[tuple[int, float, list[float]]]):
             )
     store.close()
     import sqlite3
-    with sqlite3.connect(path) as database:
+    with closing(sqlite3.connect(path)) as database, database:
         database.execute("UPDATE captures SET created_at=?", (epoch,))
     registry_path = tmp_path / "registry.json"
     reference = EnrollmentStore([
