@@ -78,9 +78,6 @@ type SourceVerificationResponse = SourceVerificationSummary & {
   results: SourceVerificationResult[];
 };
 
-const workerTokenArgs = {
-  workerToken: v.string(),
-};
 const MAX_ENROLLMENT_FRAMES = 64;
 const PROCESSING_FRAME_VARIANT = "jpeg-max720-v1";
 
@@ -227,7 +224,7 @@ export const recordSourceMediaVerification = internalMutation({
       error: v.optional(v.string()),
     })),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<SourceVerificationSummary> => {
     const now = Date.now();
     const frames = await ctx.db
       .query("enrollmentFrames")
@@ -434,47 +431,34 @@ function sourceMediaRetention(): "retain" | "purge_after_embedding" {
   throw new Error("ENROLLMENT_SOURCE_RETENTION must be retain or purge_after_embedding");
 }
 
-async function verifySourceMediaForWorkerImpl(
-  ctx: any,
-  args: { sessionId: any; workerToken: string },
-): Promise<SourceVerificationResponse> {
-  const expectedToken = process.env.MODEL_WORKER_TOKEN;
-  if (!expectedToken || args.workerToken !== expectedToken) {
-    throw new Error("Invalid worker token");
-  }
-  const manifest: { frames: Array<{ objectKey: string; expectedSha256?: string; expectedSizeBytes?: number }> } = await ctx.runQuery(internal.r2.frameManifestForVerification, {
-    sessionId: args.sessionId,
-  });
-  if (!manifest.frames.length) throw new Error("Enrollment session has no uploaded source frames");
-  const verification: { results: SourceVerificationResult[] } = await ctx.runAction(internal.r2Node.verifyFrameObjects, {
-    frames: manifest.frames,
-  });
-  const sortedResults: SourceVerificationResult[] = [...verification.results].sort((a, b) => a.objectKey.localeCompare(b.objectKey));
-  const manifestHash: string | undefined = sortedResults.every((result: SourceVerificationResult) => result.status === "verified")
-    ? await ctx.runAction(internal.r2Node.hashVerificationManifest, { results: sortedResults })
-    : undefined;
-  const summary: SourceVerificationSummary = await ctx.runMutation(internal.r2.recordSourceMediaVerification, {
-    sessionId: args.sessionId,
-    manifestHash,
-    results: verification.results,
-  });
-  return { ...summary, results: verification.results };
-}
-
 export const verifySourceMediaForWorker = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
-    ...workerTokenArgs,
+    workerToken: v.string(),
   },
-  handler: async (ctx, args): Promise<SourceVerificationResponse> => verifySourceMediaForWorkerImpl(ctx, args),
-});
-
-export const auditSourceMediaForWorker = action({
-  args: {
-    sessionId: v.id("enrollmentSessions"),
-    ...workerTokenArgs,
+  handler: async (ctx, args): Promise<SourceVerificationResponse> => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (!expectedToken || args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    const manifest: { frames: Array<{ objectKey: string; expectedSha256?: string; expectedSizeBytes?: number }> } = await ctx.runQuery(internal.r2.frameManifestForVerification, {
+      sessionId: args.sessionId,
+    });
+    if (!manifest.frames.length) throw new Error("Enrollment session has no uploaded source frames");
+    const verification: { results: SourceVerificationResult[] } = await ctx.runAction(internal.r2Node.verifyFrameObjects, {
+      frames: manifest.frames,
+    });
+    const sortedResults: SourceVerificationResult[] = [...verification.results].sort((a, b) => a.objectKey.localeCompare(b.objectKey));
+    const manifestHash: string | undefined = sortedResults.every((result: SourceVerificationResult) => result.status === "verified")
+      ? await ctx.runAction(internal.r2Node.hashVerificationManifest, { results: sortedResults })
+      : undefined;
+    const summary: SourceVerificationSummary = await ctx.runMutation(internal.r2.recordSourceMediaVerification, {
+      sessionId: args.sessionId,
+      manifestHash,
+      results: verification.results,
+    });
+    return { ...summary, results: verification.results };
   },
-  handler: async (ctx, args): Promise<SourceVerificationResponse> => verifySourceMediaForWorkerImpl(ctx, args),
 });
 
 export const finalizeSourceMediaForWorker = action({

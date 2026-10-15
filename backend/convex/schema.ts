@@ -258,6 +258,8 @@ export default defineSchema({
     .index("by_backend", ["embeddingBackend"])
     .index("by_backend_label", ["embeddingBackend", "label"]),
 
+  // Preserve historical migration evidence and audits. Their unused worker
+  // maintenance APIs are retired; removing API code must not remove saved data.
   identityBackendReleaseEvidence: defineTable({
     retiringBackend: v.string(),
     replacementBackend: v.string(),
