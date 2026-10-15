@@ -2,24 +2,6 @@
 
 The dashboard shows the existing Jetson UI. Its redesign is later work. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
-A read-only October 13 system/Python trace localized a slow current-day attendance
-request to `RecordingLibrary._day_snapshot` and manifest loading, with JSON decoding
-and path handling prominent. The request took 30.09 seconds; this is a measured
-code-investigation lead, not proof of the separate preview reconnect cause.
-[Tracing evidence](../../jetson/receipts/whole-jetson-agent-harness-20261013.json)
-retains the raw captures and observer cost. UI redesign should address query scope
-and repeated metadata work before adding loading messages or broader retries.
-
-On Oct 14 the recording library stopped reopening unchanged manifests whenever
-the live recorder changed the current-day revision. A read-only Jetson probe over
-2,858-2,859 selected manifests cut a warm catalog refresh from 1.27 s to 0.48 s
-and the attendance fallback from 0.95 s to 0.36 s; the candidate re-decoded zero
-unchanged catalog manifests and only one actively changing attendance manifest.
-Payloads and invalidation semantics are unchanged. This isolates and removes the
-repeated metadata work identified by the trace; it does not claim that every part
-of the earlier 30-second traced request was manifest parsing. Evidence:
-[manifest reuse](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json).
-
 Service CPU needs two readable counters from the same sampling period. A missing
 counter clears its history; recovery starts with unknown CPU rather than a spike
 from an older interval. Unknown is not zero utilization.
@@ -139,7 +121,7 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Saved frame evidence | Recording owner's `samples.jsonl` and `timing.jsonl` | Detector rows, tracker membership/association, pose, identity/candidate/quality/PAD facts and availability for saved frames; no generic raw-observation endpoint. |
 | Passage and review | Runtime/recording predictions; canonical Passage review state | Predicted crossings, operator identity corrections and visually reviewed truth remain separate. `needs_review` is unconfirmed recorded crossings, not unknown people. |
 | Enrollment | Local registry, hosted sessions/source media; current status identity list | Labels, enabled state, roles, template/sample provenance and source integrity. Desktop list exposes embedding count, not bucket progress or per-person update time. |
-| Unnamed profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | One anonymous collection includes known and unknown visitors alike. A dedicated page shows provisional profile cards, best coarse face views, native pixel size, selection scores and defects. Cross-visit groups are suggestions against fixed seed samples; vectors and identity similarity scores stay server-side. Selecting a profile freezes its source snapshot for review. An administrator includes/excludes encounters, supplies a real name, and enrolls the exact approved sources through the existing enrollment owner; existing named identities cannot be overwritten by this action. Separate, clear separation and Same person correct grouping; earlier incomplete alignment crops require fresh capture. `RemoteClient` reads the same evidence and correction contract. |
+| Unnamed profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | Known and unknown visitors share one anonymous collection. Cards show coarse views, native pixel size, selection scores, defects and source encounters; vectors and identity similarity scores stay server-side. Review freezes the selected sources. Naming and Same person/Separate corrections use the [pipeline's review contract](../../pipeline/pipeline.md#candidate-review-and-promotion); `RemoteClient` uses that same contract. |
 | Room | `/api/v1/room`, controller/automation/door owners | Relay readback, AC virtual state, policies/countdowns/action/error. IR has no physical readback; logical door state is not measured lock position. |
 | Health history and diagnostics | Bounded telemetry, service logs and explicit benchmark/trace runs | Sampled resources/exposure/camera health; telemetry excludes identities/pixels. Deep traces are explicit engineering evidence. |
 
@@ -158,11 +140,15 @@ reconstructed by rearranging existing metadata.
 ## Query costs
 
 Current-day attendance and recording queries share the recording owner's manifest
-cache. Reuse parsed same-signature manifests; one-minute fingerprint rechecks
-bound external backfill staleness, while operator corrections invalidate caches
-immediately. The [Jetson measurement](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json)
-records the accepted improvement. Earlier 20–30-second query observations predate
-that change and are not the current operating baseline.
+cache. A live current-day revision does not invalidate unchanged manifests.
+One-minute fingerprint rechecks bound external backfill staleness; operator
+corrections invalidate caches immediately. The [Jetson measurement](../../jetson/receipts/dashboard-manifest-reuse-accepted-20261014.json)
+over about 2,859 manifests reduced warm catalog refresh from 1.27 to 0.48 seconds
+and attendance fallback from 0.95 to 0.36 seconds, with unchanged payloads.
+The earlier [slow-query trace](../../jetson/receipts/whole-jetson-agent-harness-20261013.json)
+identified repeated manifest work; it does not establish the separate preview
+reconnect cause or the current query baseline. Diagnose query scope and repeated
+work before adding longer timeouts or retries.
 
 Attendance and unnamed profiles use the same serial query hook. Polls do not
 overlap; mutation refreshes start a fresh read and ignore older responses. Each

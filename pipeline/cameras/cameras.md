@@ -50,7 +50,7 @@ The driver maxima are not useful production targets. Longer exposures keep the s
 
 The ELP's large MJPEG frames were the source of earlier freezes. The current camera reader decodes before publication and writes into a five-slot bounded ring. The engine leases the newest slot. The reader never overwrites a protected slot and never waits for a slow consumer. Ring exhaustion is a fault signal.
 
-Manual dual-camera validation captures from `record.py` are durable validation inputs. Their default root is `pipeline/cameras/validation/data/dataset_recordings`; do not put new dataset recordings back under repository-root `output`.
+Manual dual-camera captures from `record.py` are durable validation inputs. Their default root is `pipeline/cameras/data/dataset_recordings`.
 
 NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep the measured software `jpegdec` path unless a new end-to-end camera test proves a better option.
 

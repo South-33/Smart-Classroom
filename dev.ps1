@@ -61,7 +61,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link ethernet       Set Ethernet to laptop 192.168.77.1/24"
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
-    Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload all SmartCampus services"
+    Write-Host "  .\dev.ps1 jetson deploy       Sync, prepare device artifacts, reload services, and check health/alignment"
     Write-Host "  .\dev.ps1 jetson alignment    Verify exact deployed source payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes off-path on Jetson"
     Write-Host "  .\dev.ps1 jetson engine-deploy <paths...>    Sync engine-owned runtime source and restart only the engine"

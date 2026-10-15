@@ -55,7 +55,7 @@ admitted to the engine, not every physical exposure. Short scenarios warm up in
 the named normal scene, or the first scene when normal is absent. Older short
 runs could warm up in busy mode and leave event recording active during normal.
 
-Model preparation reads only the selected sources in the current detection, pose and recognition owner folders. The old one-time source migration is retired after confirming that all four selected files exist on the Jetson and none remains at its old path. A missing source must stop preparation before any build starts. Device-local and alternative model inputs remain protected data; generated TensorRT engines can be rebuilt.
+Model preparation reads the sources selected by `pipeline/runtime/config.json` in their owner folders. A missing source stops preparation before any build starts. Device-local and alternative model inputs are durable data; generated TensorRT engines can be rebuilt.
 
 Failed model promotion restores only files actually moved. If restoration fails,
 the `.previous` engine or manifest is retained; recover that backup before another
@@ -92,7 +92,7 @@ For read-only investigation:
 Benchmark startup reserves estimated output space above the recorder's early cleanup trigger. Complete default runs used about 0.5 GiB; the estimate allows 1 GiB and scales with scenario duration. It is a storage estimate, not a workload-capacity claim. Use `benchmark collect` for closed runs rather than deleting real footage to make space.
 An explicit local `benchmark run --scenario <path>` stages that one scenario to a unique temporary Jetson path for the run, including owner experiments excluded from normal sync. The temporary file is removed afterward. This keeps scenario bytes intentional without broadening deployment or experiment sync.
 
-Jetson actions that mutate the appliance or allow arbitrary remote commands are serialized by the Windows front door. A concurrent deploy, selective deploy, sync, soak, device benchmark, restart check, Passage benchmark, or `exec`/`script`/`run`/`shell` command fails fast by default instead of interrupting another operation or stealing benchmark camera/service ownership. Set `SMARTCAMPUS_JETSON_EXCLUSIVE_WAIT_SECONDS` only when a caller intentionally wants a bounded queue behind the same exclusive mutex. Read-only `health`, `diagnose`, `readiness`, `alignment`, and evidence pulls remain available without taking that exclusive lease.
+The exclusive mutex covers deploys, sync, benchmarks, restart checks and arbitrary remote commands. Read-only `health`, `diagnose`, `readiness`, `alignment` and evidence pulls remain available during an exclusive operation.
 
 Run `.\dev.ps1 jetson help` for the current command list instead of copying every helper into this file.
 
@@ -225,7 +225,7 @@ cat pipeline/pose/models/yolo26n-pose.engine.json
 
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
-The recorder uses one root, `pipeline/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/runtime/config.json:recording`; the recorder and benchmark use the same reader. The old `recorder.env` selectors and audit mutation commands are retired. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; separate mount selection and storage quotas add work. The reserve leaves operating and deployment space.
+The recorder uses one root, `pipeline/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/runtime/config.json:recording`; the recorder and benchmark use the same reader. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; the reserve leaves operating and deployment space.
 
 Recorder shutdown lets the parent drain and close its encoders before forced cleanup (`KillMode=mixed`, with the existing 10-second timeout). Benchmark clients copy these installed stop settings. A zero service exit does not prove each video closed successfully; reports inspect session state and errors. See the [Jetson shutdown check](receipts/recording-shutdown-20261008.json).
 
@@ -1013,12 +1013,12 @@ five predictions outside reviewed spans remain unscored.
 
 ### Other checks
 
-Choose checks for the changed behavior. Ordinary deployment already checks hardware, live health and payload alignment; benchmarking and soak tests are for changes that need performance evidence.
+Choose checks for the changed behavior. Ordinary deployment prepares selected device artifacts and checks live health and payload alignment. Full hardware diagnostics are separate; use benchmarks or soak tests when the change needs that evidence.
 
 Common commands:
 
 ```powershell
-.\dev.ps1 test
+.\dev.ps1 test <changed-owner-or-test-file> -q
 .\dev.ps1 jetson readiness
 .\dev.ps1 jetson soak
 .\dev.ps1 jetson verify-restarts
@@ -1044,5 +1044,4 @@ Avoid restart loops. Repeatedly tearing down and rebuilding the GPU stack on an 
 `hardware/` owns device probes, clocks and camera calibration. `deploy/` owns
 sync, service installation, health, alignment and recovery checks. `benchmark/`
 owns compute and video measurements. `test/` checks these behaviors. `receipts/`
-retains reusable device evidence. The retired identity migration tool is in Git
-history; it is not an active enrollment workflow.
+retains reusable device evidence.

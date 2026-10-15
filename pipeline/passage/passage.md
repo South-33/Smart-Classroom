@@ -182,7 +182,7 @@ Keep costly, actionable lessons here; protocols, exact trial inventories and sco
 | Confidence, crop and procedural projection | Global confidence changes altered churn; joint-only confidence changes, denser rays and envelope clipping did not resolve transfer. Correct physically shared bodies/camera estimation before cosmetic distribution matching. The rendered-camera pilot owns the next test. |
 | Short-gap controls and low-rate recordings | Abstract paired controls can have identical tapes with different truth; that is not equivalence under newer physical visibility. Slowdown cannot recover absent frames. Avoid general impossibility claims; retain ambiguous/rate-limited cases as diagnostics. |
 
-The synthetic specifications in `pipeline/passage/training/reconstructions/` survive the review reset without claiming current real-session truth. Rejected event-rescue comparison code is retired; Git owns its implementation.
+The synthetic specifications in `pipeline/passage/training/reconstructions/` are development inputs, not current real-session truth. Git owns retired comparison code.
 
 Off-path Jetson benchmarks generate synthetic tapes on the development host and replay them on ARM; JuPedSim/rendering dependencies do not belong in the live engine. Worker cost includes features, inference, settlement and snapshot; report queueing, tape IO and startup separately. The resource policy permits one heavy training/benchmark job, bounds threads/workers, and accepts `SMARTCAMPUS_PASSAGE_DATASET_WORKERS=1` for a quieter run. Projection batching changes require full observation/feature/supervision parity, including clipped bodies, furniture and mixed cadence.
 

@@ -47,6 +47,9 @@ pnpm install
 .\dev.ps1 test
 ```
 
+Run `pnpm install` from the repo root. The root manifest selects pnpm; the
+workspace file and shared lockfile cover both web apps.
+
 `dev.ps1 setup` automatically installs the tested CUDA PyTorch build when an
 NVIDIA GPU is available. Use `setup cpu` only when you intentionally want a
 CPU-only local environment. `doctor` warns when CPU PyTorch is used despite an
@@ -91,3 +94,4 @@ removed with `.\dev.ps1 clean`.
 - [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.
 - [`classroom/classroom.md`](classroom/classroom.md)
   for verified Room 5 device mappings, automation semantics, and gateway recovery.
+- [`ui/dashboard/dashboard.md`](ui/dashboard/dashboard.md) for dashboard development, APIs and streaming.

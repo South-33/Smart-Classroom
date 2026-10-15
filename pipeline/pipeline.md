@@ -3,8 +3,9 @@
 This document owns the live pipeline and its engineering decisions. [Passage](passage/passage.md) owns model development and review. [Jetson](../jetson/jetson.md) owns deployment, services and device measurements. [Dashboard](../ui/dashboard/dashboard.md) owns its UI, API and transport behavior.
 
 Stages live directly under `pipeline/`. `runtime/` owns the shared engine,
-scheduler, IPC and configuration; each stage owns its tests, experiments, data
-and generated output. A stage change does not need a second folder registry.
+scheduler, IPC and configuration. Each stage owns its `test/`, temporary code
+trials in `experiment/<question>/`, durable `data/` and ignored generated
+`output/`. Test discovery follows the files; a stage change needs no folder registry.
 
 ## Selected settings
 
@@ -26,7 +27,8 @@ Inside and outside cameras
   -> one prepared camera tensor
   -> person detection
   -> tracking on CPU + same-frame pose on GPU
-  -> identify unknown tracks: face eligibility -> PAD -> AdaFace
+  -> acquire or recheck face identity: eligibility -> PAD -> AdaFace
+     -> retain eligible anonymous evidence for known and unknown people
   -> Passage, presence and attendance
   -> preview, recording and status
 ```
@@ -90,9 +92,10 @@ upstream floating-point math. Keep the accepted TrackTrack implementation; see
 - **Other attempts:** customized SFSORT reproduced a raw-ID swap during a symmetric crossing. Always-on body ReID reduced the excess-ID proxy from 9 to 7 and high-overlap duplicate frames from 105 to 85, with little coverage change. Its Jetson encoder cost was about 7/10.5/16.8/30.8 ms for 1/2/4/8 people. That evidence did not justify its continuous cost. Two spawned TrackTrack processes nearly halved isolated 30-person pair wall time (24.44 to 12.34 ms), but the complete device reached 98-99% CPU, used about 0.75 GiB more memory, slowed normal/busy/overload processing and dropped recording pairs; [the process-parallel trial](../jetson/receipts/tracktrack-parallelism-20261009.json) is rejected. An exact-order batched Kalman correction cut the isolated 30-track correction kernel from 2.42 to 0.58 ms on Jetson, but [the Python whole-tracker prototype](../jetson/receipts/tracktrack-kalman-batching-20261009.json) was slower on the 2,316-frame mixed-density replay and would duplicate upstream TrackTrack logic. A later short full-appliance diagnostic reduced busy/overload tracker CPU by about 9%/11% but improved throughput only about 0.59/0.24 FPS per camera, so it is not integrated. A smaller OpenCV-LU Kalman seam kept measured tracker outputs exact but improved isolated dense Jetson tracker CPU by only about 4%; it is also rejected. Relaxed lost-track rebind remains off.
 - **Native TrackTrack accepted:** the selected motion-only TrackTrack update core now runs in a same-process C++17 library behind one `ctypes` call per camera update. It matched all `2,316` frozen detector-row frames exactly on Windows and Jetson, including raw IDs and tracked/lost lifecycle ordering, and matched the crossing/dropout behavior cases. Six controlled Jetson 30-person trials reduced median tracker CPU from about `11.48` to `0.22 ms` (~`52x`). The unchanged full appliance completed all requested work with no recording drops and improved busy/overload processing to about `22.22 / 16.11 FPS` per camera. Tracking itself is now sub-millisecond (`~0.38 / 0.46 ms` p50 busy/overload), so do not add A/B tracker parallelism; continue capacity work at the new measured limiter. See [the acceptance receipt](../jetson/receipts/tracktrack-native-20261009.json) and [the feasibility research](../jetson/receipts/tracktrack-native-feasibility-20261009.json).
 
-Recognition checks unknown tracks until identity locks. Confirmed tracks need no
-body-overlap precheck or further face queue work. The unused pairwise calculation
-and its tests were removed; identity retention and tracker behavior are unchanged.
+Recognition acquires an unknown track's identity, then rechecks confirmed tracks
+at the source-time interval described below. Ordinary continuity retains the name
+between checks. Both acquisition and rechecks can feed anonymous face collection;
+there is no per-frame recognition loop for confirmed tracks.
 
 Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 

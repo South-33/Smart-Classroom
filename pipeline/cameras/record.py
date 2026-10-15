@@ -10,7 +10,7 @@ without blocking capture or growing memory.
 
 Usage:
     python pipeline/cameras/record.py
-    python pipeline/cameras/record.py --output pipeline/cameras/validation/data/dataset_recordings
+    python pipeline/cameras/record.py --output pipeline/cameras/data/dataset_recordings
 """
 
 from __future__ import annotations

@@ -473,7 +473,7 @@ function Show-Help {
     Write-Host "SmartCampus Jetson helper"
     Write-Host ""
     Write-Host "Everyday commands:"
-    Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
+    Write-Host "  .\dev.ps1 jetson deploy       Sync, prepare device artifacts, reload services, and check health/alignment"
     Write-Host "  .\dev.ps1 jetson alignment    Verify the exact deployed payload hashes"
     Write-Host "  .\dev.ps1 jetson passage-benchmark ...  Benchmark current Passage bytes in /tmp without deployment"
     Write-Host "  .\dev.ps1 jetson passage-review status|pull|save ...  Check coverage, pull review batches, and save labels"
@@ -599,7 +599,7 @@ switch ($Action) {
         Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" (@("-RecordDeploymentManifest") + $ForwardArgs) }
         $remoteDeploy = @"
 service=smartcampus-engine.service
-echo 'Holding the GPU-heavy engine stopped across preparation and hardware verification'
+echo 'Holding the GPU-heavy engine stopped while preparing runtime artifacts'
 systemctl --user stop "`$service" >/dev/null 2>&1 || true
 restore_engine() {
   if ! systemctl --user is-active --quiet "`$service" 2>/dev/null; then
