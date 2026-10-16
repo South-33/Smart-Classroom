@@ -385,5 +385,206 @@
       "These checks load no inference models and do not establish loaded throughput or identity accuracy."
     ],
     "reference": "https://docs.baslerweb.com/optimizing-image-quality"
+  },
+  "natural_capture_followup": {
+    "checked_at_utc": "2026-10-16T13:34:34.180323+00:00",
+    "evidence_directory": "pipeline/recognition/output/passive-review-20261016-2033",
+    "snapshot_sha256": "a93545d52216df2dbb2621e76605a6b809b9ef67fb3ff547b4370c7673b29d05",
+    "reference_registry_sha256": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c",
+    "delta": {
+      "previous_captures": 873,
+      "current_captures": 892,
+      "new_captures": 19,
+      "old_capture_ids_missing": 0,
+      "old_pixels_or_embeddings_changed": 0,
+      "new_first_saved": "2026-10-16T16:09:38.716362+07:00",
+      "new_last_saved": "2026-10-16T16:55:21.970073+07:00",
+      "new_by_camera": {
+        "B": 5,
+        "A": 14
+      },
+      "new_encounters": 12,
+      "new_eligible": 19,
+      "new_quality_defects": {},
+      "new_native_face_side_px": {
+        "min": 90,
+        "median": 209,
+        "max": 357
+      },
+      "new_profile_count": 11,
+      "new_profile_verdicts": {
+        "uncertain": 8,
+        "consistent_reference_match": 3
+      },
+      "new_capture_reference_outcomes": {
+        "below_match_threshold": 10,
+        "clear_reference_match": 9
+      },
+      "new_capture_similarity": {
+        "min": 0.13009390234947205,
+        "median": 0.237803116440773,
+        "max": 0.7897153496742249
+      },
+      "profiles_with_potential_duplicate_reference": [
+        2,
+        3,
+        3
+      ],
+      "attendance_context_profiles": 16,
+      "attendance_reference_disagreement_profiles": 0,
+      "mixed_reference_profiles": 0,
+      "new_run_ids": 1
+    },
+    "current": {
+      "captures": 892,
+      "quality_eligible_captures": 38,
+      "encounters": 558,
+      "profiles": 556,
+      "profiles_ready_to_review": 5,
+      "suggested_groups": 1,
+      "view_sets_filled": 1,
+      "quality_defects": {
+        "Low sharpness": 805,
+        "Small native face": 715,
+        "Uncertain landmarks": 178,
+        "Low light": 235,
+        "Frame edge": 59,
+        "Clipped lighting": 39,
+        "Too bright": 12,
+        "Old crop contract": 6
+      },
+      "labelled_encounters": 0,
+      "labelled_visits": 0
+    },
+    "reference_comparison": {
+      "enrolled_references": 7,
+      "eligible_reference_outcomes": {
+        "below_match_threshold": 26,
+        "clear_reference_match": 12
+      },
+      "consistent_reference_profiles": 3,
+      "new_clear_match_similarity_range": [
+        0.5534430742263794,
+        0.7897153496742249
+      ],
+      "new_clear_match_min_competitor_margin": 0.2846469283103943,
+      "new_below_threshold_similarity_range": [
+        0.13009390234947205,
+        0.237803116440773
+      ],
+      "same_registry_as_previous_review": true
+    },
+    "visual_quality": {
+      "new_sources_reviewed": 19,
+      "finding": "Sources are larger and the new saved set meets the current filters, but some softness, glasses glare, occlusion and washed-out lighting still pass. Filter admission does not establish that every sample is good enrollment evidence.",
+      "private_observations": "pipeline/recognition/output/passive-review-20261016-2033/visual-review.json"
+    },
+    "runtime": {
+      "all_five_services_active": true,
+      "health_passed": true,
+      "quiet_capture_fps_per_camera": 30,
+      "inside_night_vision": "Unavailable at configured darkness endpoint; room p40 about18/98 with gain100 and shutter17ms.",
+      "last_saved_utc": "2026-10-16T09:55:21.970073+00:00",
+      "gallery_pending": 0,
+      "gallery_skipped_capacity": 0,
+      "new_firmware_mode_recording_observed": false
+    },
+    "assessment": "Useful natural capture progress, with three consistent enrollment-reference profiles and one suggested three-encounter group. Remains a pilot: reference fragmentation and visible quality weaknesses remain, and no independent identity error rate is established.",
+    "next_evidence": "Collect ordinary return visits; independently review same/different-person encounters and marginal quality cases before changing grouping or quality thresholds. Preserve anonymous grouping independently of named references.",
+    "limits": [
+      "All 19 new retained captures passing admission is expected after a gate; it is not an acceptance-rate, visitor-recall, or accuracy measurement.",
+      "The historical quality-defect totals describe saved evidence and overlap; they are not current live rejection rates.",
+      "Ten new sources below enrollment threshold may be unenrolled people or missed matches; independent identity truth is absent.",
+      "Zero mixed-reference profiles and zero attendance-reference disagreements do not establish zero wrong-person joins.",
+      "One suggested group and multiple near-time sources do not establish broad return-visit reliability.",
+      "Quiet live frame rate is not a loaded capacity check. No identity was named, promoted or changed."
+    ]
+  },
+  "pose_anchor_review": {
+    "question": "Does progressive front-to-partial-to-side grouping reduce pose-driven fragmentation without reopening identity drift?",
+    "measurement": {
+      "detail": "pipeline/recognition/output/passive-review-20261016-2033/pose-comparison.json",
+      "source_registry_sha256": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c",
+      "backend": "adaface-scrfd-ir101-webface12m-rgb-v1",
+      "compatible_guided_enrollments": 6,
+      "raw_samples": 42,
+      "legacy_other_backend_enrollments_excluded": 1,
+      "same_person_similarity": {
+        "frontal__left_34": {
+          "min": 0.765205,
+          "p50": 0.807012,
+          "max": 0.851138
+        },
+        "frontal__left": {
+          "min": 0.594439,
+          "p50": 0.634335,
+          "max": 0.690772
+        },
+        "frontal__right_34": {
+          "min": 0.684825,
+          "p50": 0.797483,
+          "max": 0.853916
+        },
+        "frontal__right": {
+          "min": 0.53809,
+          "p50": 0.617551,
+          "max": 0.765612
+        }
+      },
+      "strongest_other_student_frontal_similarity": 0.250886,
+      "direct_frontal_queries": 24,
+      "direct_queries_passing_0_5_and_0_06_margin": 24,
+      "failed_direct_cases_rescued_by_adjacent_pose": 0,
+      "duplicate_reference_profiles_with_one_eligible_source": 5,
+      "cross_profile_live_reference_pairs_below_0_5": 4,
+      "cross_profile_live_reference_pairs": 12,
+      "limits": [
+        "Six guided enrollments are a diagnostic sample, not a threshold calibration set.",
+        "Buckets describe browser capture prompts, not measured 90-degree yaw ground truth.",
+        "These within-enrollment images come from one guided session per person; they are not held-out live return visits.",
+        "Source-linked canonical enrollment vectors are sufficient for this comparison; no Cloudflare media download, re-embedding or registry write is needed."
+      ]
+    },
+    "guided_capture_contract": {
+      "source_poses_per_student": 7,
+      "derived_templates_per_current_student": 4,
+      "front_yaw_prompt_deg": [
+        -12,
+        12
+      ],
+      "partial_turn_absolute_yaw_prompt_deg": [
+        14,
+        30
+      ],
+      "deeper_turn_absolute_yaw_prompt_deg": [
+        38,
+        58
+      ],
+      "true_90_degree_profile_tested": false,
+      "source": "ui/web/src/faceGuidance.ts; pipeline/recognition/enrollment_video.py:_build_curated_samples",
+      "matching": "Current enrollment retains source samples and center/left/right/global templates; the production snapshot matches derived templates. Named enrollment remains separate from anonymous grouping."
+    },
+    "decision": {
+      "runtime_policy_changed": false,
+      "pose_effect": "Partial turns are closer to frontal than deeper turns, but all 24 deeper/partial side-to-own-frontal queries in these six enrollments pass 0.50 similarity and 0.06 competitor margin. No failed front-to-side query was rescued by an intermediate pose in this sample.",
+      "anonymous_capture": "Keep three coarse coverage views and capture from any eligible view. Do not require seven guided poses, true profiles or a frontal-first admission gate.",
+      "grouping": "Keep two immutable source anchors and direct evidence checks. New side views must not become references that expand a profile through a similarity chain. Prefer clear, well-observed faces through the existing geometry/quality selection rather than adding angle tiers.",
+      "fragmentation": "Five profiles in the three repeated-reference sets have only one eligible capture. Some cross-profile vectors also fall below 0.50, even though they agree with one enrollment reference. Counts, pose, lighting, alignment and occlusion are not causally separated by this sample.",
+      "frame_selection": "Existing processed-frame geometry ranks by minimum eye/nose confidence and native eye span; pending frames improve before admission. PAD/AdaFace and saved evidence are bounded work, not one embedding per captured frame.",
+      "occlusion": "Eyes/nose confidence rejects missing or weak keypoints but is not a visibility guarantee. Inferred mouth landmarks are not observed mouth evidence. Do not claim hand/glare rejection from sharpness or keypoint confidence; retain visual review and collect marginal cases before adding a detector or another gate."
+    },
+    "chain_counterexample": {
+      "unit_vector_directions_deg": [
+        0,
+        50,
+        100
+      ],
+      "adjacent_cosine": 0.6427876097,
+      "endpoint_cosine": -0.1736481777,
+      "meaning": "Both adjacent pairs can exceed a 0.50 match threshold while the endpoints fail. Similarity is not transitive; adding or averaging a new view does not make its provenance correct."
+    },
+    "primary_research": "https://openaccess.thecvf.com/content/CVPR2022/papers/Kim_AdaFace_Quality_Adaptive_Margin_for_Face_Recognition_CVPR_2022_paper.pdf",
+    "research_scope": "AdaFace describes pose/occlusion/resolution variation and quality-dependent recognizability. It does not establish the error rate of this deployment or validate online template growth.",
+    "acceptance_remaining": "Independent return-visit identity labels and quality/occlusion review. Six same-session guided enrollments cannot calibrate a population operating threshold or prove perfect separation."
   }
 }

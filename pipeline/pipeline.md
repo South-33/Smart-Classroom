@@ -164,7 +164,20 @@ A face identity has one local owner. An enrollment revision clears stale match e
 
 The candidate store owns exact face pixels, native embeddings, source/run/track epochs, measured face landmarks, head/shoulder keypoints, native pixel size and image measurements. `recognition/candidate_profiles.py:sample_quality` owns capture floors for native detail, landmark confidence, sharpness, lighting and frame edges. The aligned inner region covers the canonical eyes, nose and mouth (rows 44:96, columns 32:80). The weaker left/right half owns smoothed sharpness, and both halves must meet the lighting range: surrounding texture or one clear side cannot carry a poor face. Missing half-light measurements require remeasurement from the exact saved pixels before eligibility. A high weighted rank cannot compensate for a failed floor. Admission, automatic grouping, review readiness and source-backed naming use the same eligibility decision; live recognition retains its own matching policy. `health.face_gallery.quality_rejections` counts overlapping defect reasons per camera without retaining rejected images. Selection rank and defect labels remain pilot heuristics, not recognition probabilities.
 
-Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry. Inferred alignment landmarks and body direction do not establish a 3D head angle; passive capture does not promise the seven browser-guided poses. Two distinct eligible images make a profile ready for review. Old rejected samples remain inspectable, appear under **Show excluded profiles** and cannot seed a group or be published as enrollment. The [quality and exposure receipt](../jetson/receipts/face-capture-quality-20261016.json) retains the real-crop audit, operating settings and limits.
+Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
+Inferred alignment landmarks and body direction do not establish a 3D head
+angle; passive capture does not promise the seven browser-guided poses. These
+views describe coverage, not ordered identity tiers. Capture may start from any
+eligible view; a mandatory frontal start would discard useful side-only visits.
+A true 90-degree profile with a hidden eye is outside the current two-eye
+alignment contract.
+
+Keypoint confidence and sharpness do not certify that a hand or glasses glare
+leaves the face visible; marginal crops still need review. Two distinct eligible
+images make a profile ready for review. Old rejected samples remain inspectable,
+appear under **Show excluded profiles** and cannot seed a group or be published
+as enrollment. The [quality and exposure receipt](../jetson/receipts/face-capture-quality-20261016.json)
+retains the real-crop audit, guided-pose comparison, operating settings and limits.
 
 The dashboard's **Unnamed profiles** page suggests groups across encounters without changing the explicit review graph or official identity state. Every retained query face must match both fixed seed faces, with the pilot 0.50 similarity / 0.06 competitor-margin operating point. Added encounters never become new references. Incompatible capture/model contracts, simultaneous same-camera capture windows, and explicit different-person constraints stay separate. A single favorable score or A≈B≈C chain cannot authorize a group. Keep the reference size fixed: taking the best match over a growing gallery favors larger profiles, while median or mean scores can hide a minority of wrong faces. The minimum across every query face and both seed faces keeps that evidence visible. Only eligible vectors enter the shared comparison matrix; excluded evidence stays inspectable. These rules bound the poisoning path; their real identity error rate is still unmeasured.
 
