@@ -13,11 +13,20 @@ def measure_aligned_face(face: np.ndarray) -> dict[str, float]:
     """
     if face.shape != (112, 112, 3) or face.dtype != np.uint8:
         raise ValueError("Aligned face must be a 112x112 uint8 BGR image")
-    gray = _luminance(face)[24:100, 20:92]
-    smooth = cv2.GaussianBlur(gray, (3, 3), 0.7)
+    # Cover the canonical eyes, nose and mouth, excluding the outer face box.
+    # Both sides must carry detail; a bright, textured background on one side
+    # must not compensate for a dark or blurred face on the other.
+    gray = _luminance(face)[44:96, 32:80]
+    halves = np.hsplit(gray, 2)
+    means = [float(half.mean()) for half in halves]
     return {
-        "aligned_laplacian_var": round(_laplacian_variance(smooth), 4),
+        "aligned_laplacian_var": round(min(
+            _laplacian_variance(cv2.GaussianBlur(half, (3, 3), 0.7))
+            for half in halves
+        ), 4),
         "aligned_mean_luma": round(float(gray.mean()), 4),
+        "aligned_min_half_luma": round(min(means), 4),
+        "aligned_max_half_luma": round(max(means), 4),
         "aligned_black_clip_ratio": round(float(np.mean(gray <= 8)), 4),
         "aligned_white_clip_ratio": round(float(np.mean(gray >= 247)), 4),
     }

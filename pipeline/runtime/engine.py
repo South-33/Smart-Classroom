@@ -955,6 +955,10 @@ class ProductionEngine:
                 self.enrollment_store,
                 recognition_face_embedder,
                 anti_spoof_policy=self.production_config.anti_spoof,
+                collection_interval_seconds=(
+                    self.production_config.face_gallery.min_interval_seconds
+                    if self.face_gallery is not None else None
+                ),
             )
             exposure = AdaptiveExposureController(
                 device.index,
@@ -1715,7 +1719,7 @@ class ProductionEngine:
             state = candidate.evidence
             if self.face_gallery is not None:
                 try:
-                    self.face_gallery.record(
+                    retained = self.face_gallery.record(
                         run_id=self.run_id,
                         slot_id=slot_id,
                         camera_role=_camera_role(stream.device.role),
@@ -1755,6 +1759,8 @@ class ProductionEngine:
                             minimum_margin=0.0,
                         ),
                     )
+                    if retained and candidate.track_epoch_frame_index == state.gallery_epoch_frame_index:
+                        state.gallery_captures += 1
                 except Exception:
                     logger.exception("Could not retain candidate face capture")
             if state.locked_label is not None:

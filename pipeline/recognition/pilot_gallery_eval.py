@@ -939,6 +939,7 @@ def compare_collected_profiles(
     for profile in profiles:
         rows = [row for member in profile["encounter_ids"] for row in by_encounter[member]]
         captures = []
+        eligible_rows = []
         clear_votes: Counter[str] = Counter()
         for row in rows:
             snapshot = snapshots.get(str(row["backend_id"]))
@@ -954,16 +955,27 @@ def compare_collected_profiles(
                 vector = _unit(np.frombuffer(row["embedding"], dtype="<f4"), dimension=int(row["embedding_dim"]))
                 match = snapshot.match(vector, reference_faces.match_threshold, str(row["backend_id"]))
             separated = bool(match is not None and match.is_known and (match.score_margin is None or match.score_margin >= reference_faces.match_margin))
-            if separated:
-                clear_votes[str(match.best_label)] += 1
             metrics = json.loads(str(row["quality_json"] or "{}"))
+            quality = sample_quality(metrics, json.loads(str(row["face_bbox_json"] or "null")), float(metrics.get("face_confidence", 1.0)))
+            if reason is not None:
+                outcome = reason
+            elif separated:
+                outcome = "clear_reference_match"
+            elif match is not None and match.is_known:
+                outcome = "ambiguous_reference"
+            else:
+                outcome = "below_match_threshold"
+            if quality["eligible"]:
+                eligible_rows.append(row)
+                if separated:
+                    clear_votes[str(match.best_label)] += 1
             captures.append({
                 "capture_id": str(row["capture_id"]),
                 "encounter_id": str(row["encounter_id"]),
                 "captured_at": datetime.fromtimestamp(float(row["created_at"]), campus_zone).isoformat(),
                 "camera": str(row["slot_id"]), "track_id": int(row["track_id"]),
                 "source_frame": int(row["frame_index"]),
-                **sample_quality(metrics, json.loads(str(row["face_bbox_json"] or "null")), float(metrics.get("face_confidence", 1.0))),
+                **quality,
                 "closest_enrolled_label": None if match is None else match.best_label,
                 "similarity": None if match is None else match.best_score,
                 "competing_enrolled_label": None if match is None else match.second_label,
@@ -971,13 +983,15 @@ def compare_collected_profiles(
                 "margin": None if match is None else match.score_margin,
                 "clearly_separated": separated,
                 "excluded_reason": reason,
+                "reference_outcome": outcome,
             })
-        verdict = "uncertain"
+        verdict = "uncertain" if eligible_rows else "no_eligible_captures"
         if len(clear_votes) > 1:
             verdict = "possible_mixed_people"
-        elif len(clear_votes) == 1 and sum(clear_votes.values()) == len(rows) and len({str(row["face_sha256"]) for row in rows}) >= 2:
+        elif len(clear_votes) == 1 and sum(clear_votes.values()) == len(eligible_rows) and len({str(row["face_sha256"]) for row in eligible_rows}) >= 2:
             verdict = "consistent_reference_match"
-            matched_profiles[next(iter(clear_votes))].append(profile["profile_id"])
+        for label in clear_votes:
+            matched_profiles[label].append(profile["profile_id"])
         context = sorted({str(event["identity_label"]) for event in attendance.get("events", [])
                           if any(event.get("camera_role") == row["camera_role"]
                                  and event.get("track_id") == row["track_id"]
@@ -987,11 +1001,14 @@ def compare_collected_profiles(
         results.append({
             "profile_id": profile["profile_id"], "encounter_ids": profile["encounter_ids"],
             "verdict": verdict, "clear_reference_votes": dict(clear_votes),
+            "eligible_capture_count": len(eligible_rows),
+            "ready_to_review": profile["ready_to_review"],
             "view_set_filled": profile["coverage_complete"],
             "attendance_context_labels": context,
             "attendance_reference_disagreement": bool(context and clear_votes and set(context).isdisjoint(clear_votes)),
             "captures": captures,
         })
+    eligible_captures = [capture for profile in results for capture in profile["captures"] if capture["eligible"]]
     return {
         "capture_day": day, "timezone": str(campus_zone),
         "grouping_basis": "automatic_anonymous_profiles_without_named_or_manual_inputs",
@@ -1001,6 +1018,10 @@ def compare_collected_profiles(
         "reference_profiles": sum(len(snapshot.identities) for snapshot in snapshots.values()),
         "selected_captures": len(selected_rows), "current_contract_captures": len(current_rows),
         "excluded_old_crops": len(selected_rows) - len(current_rows),
+        "quality_eligible_captures": len(eligible_captures),
+        "profiles_with_eligible_captures": sum(bool(item["eligible_capture_count"]) for item in results),
+        "profiles_ready_to_review": sum(item["ready_to_review"] for item in results),
+        "eligible_reference_outcomes": dict(Counter(capture["reference_outcome"] for capture in eligible_captures)),
         "verdict_counts": dict(Counter(item["verdict"] for item in results)),
         "possible_duplicate_profiles": [{"reference_label": label, "profile_ids": identifiers} for label, identifiers in matched_profiles.items() if len(identifiers) > 1],
         "attendance_context_complete": bool(attendance.get("complete")),
@@ -1008,7 +1029,7 @@ def compare_collected_profiles(
         "attendance_context_labels": sorted({str(event["identity_label"]) for event in attendance.get("events", [])}),
         "profiles": results,
         "identity_accuracy_established": False,
-        "caution": "Private named diagnostic. Similarity and attendance agreement are not independent identity truth or a percentage of enrollment quality. Reused enrollment source images are excluded. Samples are selected by the live PAD, tracking, consistency and quality policies; missing captures and near-identical frames limit what this retained set can establish.",
+        "caution": "Private named diagnostic. Profile verdicts use quality-eligible captures only; excluded images retain scores for inspection. Possible duplicates include partial profiles with a clear eligible reference vote. Similarity and attendance agreement are not independent identity truth or a percentage of enrollment quality. Reused enrollment source images are excluded. Samples are selected by the live PAD, tracking, consistency and quality policies; missing captures and near-identical frames limit what this retained set can establish.",
     }
 
 
@@ -1065,7 +1086,12 @@ def main() -> None:
                 if os.name != "nt":
                     os.fchmod(output.fileno(), 0o600)
                 output.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
-            print(json.dumps({"output": str(args.output), "current_contract_captures": result["current_contract_captures"], "verdict_counts": result["verdict_counts"]}, sort_keys=True))
+            summary = {key: result[key] for key in (
+                "current_contract_captures", "quality_eligible_captures",
+                "profiles_with_eligible_captures", "profiles_ready_to_review",
+                "eligible_reference_outcomes", "verdict_counts",
+            )}
+            print(json.dumps({"output": str(args.output), **summary}, sort_keys=True))
             return
     elif args.command == "review":
         result = review_candidates(args.path)

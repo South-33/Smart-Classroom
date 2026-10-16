@@ -20,6 +20,7 @@ class IdentityEvidence:
     unknown_label: str
     first_seen_frame_index: int | None = None
     gallery_epoch_frame_index: int | None = None
+    gallery_captures: int = 0
     last_present_sequence: int | None = None
     gallery_association_ambiguous: bool = False
     first_eligible_frame_index: int | None = None
@@ -283,11 +284,13 @@ class RecognitionPipeline:
         anti_spoof_policy: AntiSpoofPolicy | None = None,
         *,
         face_acquisition_enabled: bool = True,
+        collection_interval_seconds: float | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
         self.face_embedder = face_embedder
         self.face_acquisition_enabled = bool(face_acquisition_enabled)
+        self.collection_interval_seconds = collection_interval_seconds
         self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
         self.states: dict[int, IdentityEvidence] = {}
         self.hard_identities: dict[str, HardIdentityLineage] = {}
@@ -348,6 +351,7 @@ class RecognitionPipeline:
             or ambiguity_started
         ):
             state.gallery_epoch_frame_index = int(frame_index)
+            state.gallery_captures = 0
         state.last_present_sequence = self._sequence
         state.gallery_association_ambiguous = ambiguous
 
@@ -472,7 +476,10 @@ class RecognitionPipeline:
             return True
         if state.last_match_timestamp_ms is None:
             return True
-        return timestamp_ms - state.last_match_timestamp_ms >= LOCKED_IDENTITY_RECHECK_SECONDS * 1000.0
+        interval = LOCKED_IDENTITY_RECHECK_SECONDS
+        if self.collection_interval_seconds is not None and state.gallery_captures < 2:
+            interval = min(interval, self.collection_interval_seconds)
+        return timestamp_ms - state.last_match_timestamp_ms >= interval * 1000.0
 
     def _detect_face(
         self,
@@ -1272,6 +1279,7 @@ class RecognitionPipeline:
             contradicted_by = str(match.best_label)
             if state.last_match_frame_index is not None:
                 state.gallery_epoch_frame_index = int(state.last_match_frame_index)
+                state.gallery_captures = 0
             self._unlocalize_hard_identity(
                 label=locked_label, track_id=track_id, score=state.locked_score
             )

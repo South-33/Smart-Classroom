@@ -14,11 +14,28 @@ def test_aligned_quality_detects_blur_without_using_the_background():
     clear = measure_aligned_face(face)
     blurred = measure_aligned_face(cv2.GaussianBlur(face, (21, 21), 5))
     assert clear["aligned_laplacian_var"] > blurred["aligned_laplacian_var"] * 10
-    face[:24] = 255
-    face[100:] = 0
-    face[:, :20] = 255
-    face[:, 92:] = 0
+    face[:44] = 255
+    face[96:] = 0
+    face[:, :32] = 255
+    face[:, 80:] = 0
     assert measure_aligned_face(face) == clear
+
+
+def test_background_and_one_clear_side_cannot_hide_a_bad_face():
+    from pipeline.recognition.candidate_profiles import sample_quality
+
+    face = np.random.default_rng(53).integers(60, 180, (112, 112, 3), dtype=np.uint8)
+    for defect, expected in (("dark", "Low light"), ("blurred", "Low sharpness"), ("bright", "Too bright")):
+        candidate = face.copy()
+        if defect == "dark":
+            candidate[44:96, 32:56] = 20
+        elif defect == "bright":
+            candidate[44:96, 32:56] = 230
+        else:
+            candidate[44:96, 32:56] = cv2.GaussianBlur(candidate[44:96, 32:56], (21, 21), 5)
+        quality = sample_quality({**measure_aligned_face(candidate), "inter_eye_distance_px": 45}, [0, 0, 112, 112])
+        assert not quality["eligible"]
+        assert expected in quality["defects"]
 
 
 def _scalar_entropy(gray: np.ndarray) -> float:

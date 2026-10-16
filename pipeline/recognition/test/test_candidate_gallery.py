@@ -549,6 +549,10 @@ def test_unusable_pixels_cannot_become_an_immutable_seed(tmp_path, defect) -> No
     assert not _record(store, track_id=1, frame_index=1, timestamp_ms=1000,
                        vector=[1, 0], face_value=80, face=face, quality_metrics=metrics)
     assert store.status()["skipped_quality"] == 1
+    assert store.status()["quality_rejections"]
+    expected_defect = {"small": "Small native face", "blurred": "Low sharpness",
+                       "dark": "Low light", "washed_out": "Clipped lighting", "edge": "Frame edge"}[defect]
+    assert store.status()["quality_rejections"]["A"][expected_defect] == 1
     assert store.status()["pending"] == 0
     assert _record(store, track_id=1, frame_index=2, timestamp_ms=2000,
                    vector=[0, 1], face_value=80)
@@ -567,7 +571,7 @@ def test_saved_poor_quality_faces_cannot_be_promoted_or_suggest_a_group(tmp_path
     with sqlite3.connect(path) as database, database:
         for capture_id, raw in database.execute("SELECT capture_id,quality_json FROM captures WHERE track_id=1").fetchall():
             metrics = json.loads(raw)
-            metrics["aligned_mean_luma"] = 5
+            metrics["aligned_min_half_luma"] = 5
             database.execute("UPDATE captures SET quality_json=? WHERE capture_id=?", (json.dumps(metrics), capture_id))
     report = candidate_review_payload(path)
     assert len(report["profiles"]) == 2

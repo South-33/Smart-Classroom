@@ -103,6 +103,34 @@ def test_named_references_never_influence_anonymous_group_membership(tmp_path):
     assert second[0]["verdict"] == "uncertain"
 
 
+def test_rejected_images_keep_diagnostics_without_voting_on_enrollment_quality(tmp_path):
+    import sqlite3
+
+    path, registry = _capture(tmp_path, [(1, 1000, [0, 1, 2])])
+    with sqlite3.connect(path) as database:
+        capture_id, raw = database.execute("SELECT capture_id,quality_json FROM captures ORDER BY frame_index DESC LIMIT 1").fetchone()
+        metrics = json.loads(raw)
+        metrics["aligned_min_half_luma"] = 5
+        database.execute("UPDATE captures SET quality_json=?,embedding=? WHERE capture_id=?",
+                         (json.dumps(metrics), _vector(90).astype('<f4').tobytes(), capture_id))
+    report = _compare(path, registry)
+    profile = report["profiles"][0]
+    assert profile["verdict"] == "consistent_reference_match"
+    assert profile["clear_reference_votes"] == {"Alice": 2}
+    assert report["quality_eligible_captures"] == 2
+    assert report["eligible_reference_outcomes"] == {"clear_reference_match": 2}
+    rejected = next(capture for capture in profile["captures"] if not capture["eligible"])
+    assert rejected["closest_enrolled_label"] == "Bob"
+    assert rejected["clearly_separated"] is True
+    with sqlite3.connect(path) as database:
+        database.execute("UPDATE captures SET quality_json=?", (json.dumps(metrics),))
+    report = _compare(path, registry)
+    assert report["verdict_counts"] == {"no_eligible_captures": 1}
+    assert report["profiles"][0]["clear_reference_votes"] == {}
+    assert report["profiles_ready_to_review"] == 0
+    assert report["possible_duplicate_profiles"] == []
+
+
 def test_old_crops_and_incompatible_backends_are_explicit(tmp_path):
     import sqlite3
     path, registry = _capture(tmp_path, [(1, 1000, [0, 1])])

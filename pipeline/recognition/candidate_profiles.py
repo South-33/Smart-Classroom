@@ -39,7 +39,8 @@ def sample_quality(
         size = min(face_bbox[2] - face_bbox[0], face_bbox[3] - face_bbox[1])
     measured = all(
         isinstance(metrics.get(key), (int, float)) and np.isfinite(metrics[key])
-        for key in ("aligned_laplacian_var", "aligned_mean_luma", "aligned_black_clip_ratio", "aligned_white_clip_ratio")
+        for key in ("aligned_laplacian_var", "aligned_mean_luma", "aligned_min_half_luma",
+                    "aligned_max_half_luma", "aligned_black_clip_ratio", "aligned_white_clip_ratio")
     )
     blur = max(0.0, value("aligned_laplacian_var", value("laplacian_var")))
     luma = value("aligned_mean_luma", value("mean_luma"))
@@ -54,9 +55,9 @@ def sample_quality(
     defects = []
     if not measured:
         defects.append("Quality not measured")
-    if luma < 45:
+    if value("aligned_min_half_luma", luma) < 45:
         defects.append("Low light")
-    if luma > 205:
+    if value("aligned_max_half_luma", luma) > 205:
         defects.append("Too bright")
     if blur < 40:
         defects.append("Low sharpness")
@@ -187,7 +188,8 @@ def build_candidate_profiles(
         sequence.append(float(row["capture_sequence"]) if "capture_sequence" in row.keys() else float(row["created_at"]))
         contract = str(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") or "")
         namespace = (str(row["backend_id"]), int(row["embedding_dim"]), contract)
-        namespaces.setdefault(namespace, []).append(position)
+        if quality["eligible"]:
+            namespaces.setdefault(namespace, []).append(position)
         namespace_of[position] = namespace
     comparisons = {}
     local_position = {}

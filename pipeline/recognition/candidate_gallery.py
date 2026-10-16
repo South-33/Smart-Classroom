@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from contextlib import closing, contextmanager
+from collections import Counter
 from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
@@ -333,6 +334,7 @@ class CandidateFaceStore:
         self._captured = 0
         self._skipped_pad = 0
         self._skipped_quality = 0
+        self._quality_rejections: dict[str, Counter[str]] = {}
         self._skipped_ambiguous = 0
         self._skipped_rate = 0
         self._skipped_encounter_full = 0
@@ -568,6 +570,7 @@ class CandidateFaceStore:
         with self._lock:
             if not quality["eligible"]:
                 self._skipped_quality += 1
+                self._quality_rejections.setdefault(str(slot_id), Counter()).update(quality["defects"])
                 return False
             if encounter_id in self._deleted_encounters:
                 return False
@@ -851,6 +854,7 @@ class CandidateFaceStore:
                 "captured": self._captured,
                 "skipped_pad": self._skipped_pad,
                 "skipped_quality": self._skipped_quality,
+                "quality_rejections": {slot: dict(counts) for slot, counts in self._quality_rejections.items()},
                 "capture_scope": "all_people",
                 "skipped_ambiguous": self._skipped_ambiguous,
                 "skipped_rate": self._skipped_rate,

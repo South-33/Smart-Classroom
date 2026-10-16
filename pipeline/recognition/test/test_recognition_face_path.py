@@ -549,6 +549,7 @@ def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
     _lock_state(pipeline, 7, "Alice", timestamp_ms=33.0)
+    pipeline.states[7].gallery_captures = 2
     assert pipeline.states[7].gallery_epoch_frame_index == 1
     pipeline._matcher = SimpleNamespace(match=lambda *_args: MatchResult(
         best_label="Bob", best_score=.92, second_label="Alice",
@@ -566,8 +567,36 @@ def test_strong_contradictory_recheck_revokes_locked_identity() -> None:
     assert state.decision_status == "unknown"
     assert "contradicted by Bob" in state.decision_reason
     assert state.gallery_epoch_frame_index == 2
+    assert state.gallery_captures == 0
     assert prepared.candidates[0].track_epoch_frame_index == 2
     assert pipeline.hard_identities["Alice"].current_track_id is None
+
+
+def test_known_visitor_finishes_initial_collection_then_returns_to_sparse_rechecks() -> None:
+    pipeline = _anti_spoof_pipeline()
+    pipeline.collection_interval_seconds = .35
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=1000)
+    state = _lock_state(pipeline, 7, "Alice", timestamp_ms=1000)
+    state.gallery_captures = 1
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=1349)
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
+    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=1350)
+    candidate = pipeline.pop_pending_anti_spoof_candidate()
+    assert candidate is not None
+    assert candidate.pending.frame_index == 3
+    # A rejected collection sample cannot finish collection.
+    state.last_match_timestamp_ms = 1350
+    pipeline.prepare(frame, [_track()], frame_index=4, timestamp_ms=1700)
+    assert pipeline.pop_pending_anti_spoof_candidate() is not None
+    state.gallery_captures = 2
+    state.last_match_timestamp_ms = 1700
+    pipeline.prepare(frame, [_track()], frame_index=5, timestamp_ms=2050)
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
+    pipeline.prepare(frame, [_track()], frame_index=6, timestamp_ms=7700)
+    assert pipeline.pop_pending_anti_spoof_candidate() is not None
+    pipeline.prepare(frame, [replace(_track(), association_stage="high", association_reciprocal=False)], frame_index=7, timestamp_ms=8050)
+    assert state.gallery_captures == 0
 
 
 def test_face_queue_status_does_not_keep_a_stale_crop_rejection() -> None:
