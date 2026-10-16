@@ -198,9 +198,9 @@ Each profile shows its best observed views, native pixel counts, selection score
 
 Naming confirms the included encounters and exact source IDs. The enrollment owner selects at most five useful, distinct source images, verifies their uploaded bytes, and reuses their native embeddings. Identity publication and source-session completion commit in one Convex mutation; an existing different identity cannot be replaced by this naming action. The ordinary registry owner then converges the same identity locally. Source quality/provenance survives cloud convergence, and only confirmed candidate copies are released after publication. Interrupted acknowledgements resolve against that canonical identity instead of publishing another enrollment.
 
-There is no age expiry during this pilot. The 1,500-capture cap still applies: retention removes oldest unreviewed whole encounters, preserves reviewed evidence and drops admissions when protected evidence fills storage. Indefinite retention of every visitor is not established by this bounded pilot. Deletion removes current encounter evidence and obsolete relationship rows, with a bounded tombstone preventing immediate rehydration. On POSIX, SQLite and side files are owner-only; vectors and identity similarity scores stay server-side. Pre-correction crops without the full-source alignment contract remain inspectable evidence but cannot seed current groups or be promoted.
+There is no age expiry during this pilot. The 1,500-capture cap still applies: retention removes the least recently saved whole provisional profiles, including their original references and admitted encounters. This prevents surviving members from becoming new references after automatic cleanup. Grouping runs for retention only when storage exceeds the cap, on the background writer. Profiles with reviewed evidence remain protected; admissions are dropped when protected evidence fills storage. Indefinite retention of every visitor is not established by this bounded pilot. Deletion removes current encounter evidence and obsolete relationship rows, with a bounded tombstone preventing immediate rehydration. On POSIX, SQLite and side files are owner-only; vectors and identity similarity scores stay server-side. Pre-correction crops without the full-source alignment contract remain inspectable evidence but cannot seed current groups or be promoted.
 
-Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/candidate_faces.sqlite3` for capture/quality coverage. Add `--labels <private.jsonl>` only for independent rows containing `encounter_id`, pseudonymous `person_id`, `visit_id` and `reviewed: true`. The report excludes same-visit pairs and never derives truth from recognizer output. Remaining acceptance is natural current-contract capture, independently reviewed returns and different people, an authorized naming action, then normal recognition on a later held-out visit. Loaded Jetson checks must preserve camera freshness, enrollment and recording; synthetic or replay evidence cannot establish live identity accuracy.
+Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/candidate_faces.sqlite3` for capture/quality coverage. Add `--labels <private.jsonl>` only for independent rows containing `encounter_id`, pseudonymous `person_id`, `visit_id` and `reviewed: true`. The report reconstructs automatic groups without manual corrections or named references. Visit IDs belong to each person: exclude same-person/same-visit pairs, while different people remain comparisons even when their visit IDs match. Missing current-contract sources are counted rather than silently discarded; mixed reviewed groups and split reviewed people remain visible. Remaining acceptance is natural current-contract capture, independently reviewed returns and different people, an authorized naming action, then normal recognition on a later held-out visit. Loaded Jetson checks must preserve camera freshness, enrollment and recording; synthetic or replay evidence cannot establish live identity accuracy.
 
 The existing `registry data/runtime/enrollment_registry.json` command reports
 source-pose similarities and compares a frozen pair with its frozen average.
@@ -211,11 +211,28 @@ For image-level studies, rerun `r2:verifySourceMediaForWorker`: stored source
 verification is a past audit, not proof that the objects still exist. The
 receipt records the October 16 source-loss audit and partial exact-byte recovery.
 
+The production goal is a useful partial profile after roughly two or three
+ordinary passages with clearly visible faces, followed by one reviewed naming
+action and correct recognition on a later held-out visit. This is an unmeasured
+target. Measure wrong-person joins and fragmentation on independently reviewed
+visits across days and conditions; pair counts are correlated, and a filled view
+set or a small error-free sample does not establish production reliability.
+Keep current matching policy until that evidence supports a change.
+
 The [October 15 pilot receipt](../jetson/receipts/face-profile-pilot-20261015.json) keeps the source-footprint reproduction, full loaded regression and native capture audit. On Jetson, a 1,500-capture/512-dimension synthetic grouping check took about 253 ms median on one BLAS thread; review caches this work off the inference path. No real cross-visit identity-accuracy claim is established.
 
 After ordinary collection, run `python -m pipeline.recognition.pilot_gallery_eval compare data/runtime/candidate_faces.sqlite3 --registry data/runtime/enrollment_registry.json --output pipeline/recognition/output/comparison-YYYY-MM-DD.json`; optional `--day YYYY-MM-DD` restricts that comparison to one day's captures. The private report compares saved vectors through the production matcher and configured thresholds, without model inference or registry writes. Profile verdicts use eligible sources only; rejected images retain individual scores for inspection. Aggregate outcomes separate below-threshold, ambiguous, incompatible and reused-source cases. Possible duplicates include partial profiles with a clear eligible reference vote, and still require review. Source-bound attendance journal events add context only. Grouping is reconstructed without named references or manual links, so existing enrollment cannot teach the passive collection the expected answer. The report excludes old crop contracts and reused enrollment source pixels and identifies its registry by hash. Similarity agreement is useful diagnosis, not independent identity accuracy or a percentage of website-enrollment quality. No class schedule is required.
 
 ## Enrollment
+
+Published enrollment keeps the uploaded source images and processing derivatives.
+Completion requires verified source media; there is no automatic purge setting
+or cleanup callback after publication. Bucket lifecycle rules must retain the
+`enrollment/` prefix too: the October 16 investigation found and disabled a
+one-day deletion rule that conflicted with application retention. Seven exact
+originals were restored; 35 originals and their derivatives remain unavailable.
+Keep their existing embeddings and historical provenance; new captures cannot
+replace missing historical bytes under the old hashes.
 
 - **Current:** guided enrollment prepares images and finishes crop geometry on its worker. The engine services its one pending GPU request between camera batches using resident pose and AdaFace models. Requests can finish across smaller calls. Identity templates save through the existing registry.
 - **Trace ownership:** the benchmark trace child observes enrollment queue admission, partial claims and request terminals through a disabled-by-default queue observer. Normal production admission and scheduling are unchanged. Each bounded benchmark enrollment request has an ID that is carried by its pose/AdaFace GPU jobs and model-call rows. Its terminal request row is emitted after the local registry save returns, so produced work is distinct from committed embeddings. This does not establish per-image identity accuracy or cloud enrollment transport.

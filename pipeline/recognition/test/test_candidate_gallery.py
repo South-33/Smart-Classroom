@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from contextlib import closing
 import sqlite3
 import json
+import math
 
 import cv2
 import numpy as np
@@ -665,13 +667,81 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     labels.write_text("\n".join(json.dumps({
         "encounter_id": encounter["encounter_id"],
         "person_id": "private-person-one" if encounter["track_id"] in (1, 2) else "private-person-two",
-        "visit_id": str(encounter["track_id"]),
+        "visit_id": "return" if encounter["track_id"] == 2 else "first",
         "reviewed": True,
     }) for encounter in report["encounters"]), encoding="utf-8")
     audit = candidate_diagnostics(path, labels)
     assert audit["independent_cross_visit_pairs"] == {"correct_return_pairs": 1, "correct_separations": 2}
+    assert audit["labelled_visits"] == 3
+    assert audit["labelled_people"] == 2
+    assert audit["profiles_with_conflicting_reviewed_people"] == 0
+    assert audit["reviewed_people_split_across_profiles"] == 0
     assert "private-person" not in str(audit)
     assert audit["identity_accuracy_established"] is False
+
+    failures = tmp_path / "failure-labels.jsonl"
+    failures.write_text("\n".join(json.dumps({
+        "encounter_id": encounter["encounter_id"],
+        "person_id": "one" if encounter["track_id"] in (1, 3) else "two",
+        "visit_id": "return" if encounter["track_id"] == 3 else "first",
+        "reviewed": True,
+    }) for encounter in report["encounters"]), encoding="utf-8")
+    failed = candidate_diagnostics(path, failures)
+    assert failed["independent_cross_visit_pairs"] == {
+        "wrong_person_joins": 1, "missed_return_pairs": 1, "correct_separations": 1,
+    }
+    assert failed["profiles_with_conflicting_reviewed_people"] == 1
+    assert failed["reviewed_people_split_across_profiles"] == 1
+
+    # A manual merge must not improve or corrupt the automatic system's score.
+    identifiers = {row["track_id"]: row["encounter_id"] for row in report["encounters"]}
+    apply_candidate_review_action(path, "link", identifiers[1], identifiers[3],
+                                 confirmed_encounter_ids=list(identifiers.values()))
+    assert len(candidate_review_payload(path)["profiles"]) == 1
+    assert candidate_diagnostics(path, labels) == audit
+    assert candidate_diagnostics(path, failures) == failed
+
+    missing = {"encounter_id": "not-retained", "person_id": "private-missing",
+               "visit_id": "first", "reviewed": True}
+    with labels.open("a", encoding="utf-8") as stream:
+        stream.write("\n" + json.dumps(missing))
+    assert candidate_diagnostics(path, labels)["labels_without_current_sources"] == 1
+    with labels.open("a", encoding="utf-8") as stream:
+        stream.write("\n" + json.dumps({**missing, "person_id": "conflicting-label"}))
+    with pytest.raises(ValueError, match="conflicting identity truth"):
+        candidate_diagnostics(path, labels)
+
+
+def test_retention_cannot_turn_an_admitted_member_into_an_identity_bridge(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = CandidateFaceStore(path, backend_id="adaface-test-rgb-v1",
+                               min_interval_seconds=1, max_captures=6,
+                               max_captures_per_encounter=2)
+    for track, angle in ((1, 0), (2, 50), (3, 100)):
+        for index in (1, 2):
+            radians = math.radians(angle + index - 1)
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[math.cos(radians), math.sin(radians)], face_value=track * 30 + index)
+    store.flush()
+    with closing(sqlite3.connect(path)) as database:
+        database.execute("UPDATE captures SET created_at=timestamp_ms/1000")
+        database.commit()
+    before = candidate_review_payload(path)
+    assert sorted(len(profile["encounter_ids"]) for profile in before["profiles"]) == [1, 2]
+    expected = {row["encounter_id"] for row in before["encounters"] if row["track_id"] == 3}
+
+    for index in (1, 2):
+        radians = math.radians(180 + index - 1)
+        assert _record(store, track_id=4, frame_index=40 + index, timestamp_ms=40000 + index * 1000,
+                       vector=[math.cos(radians), math.sin(radians)], face_value=120 + index)
+    store.flush()
+    after = candidate_review_payload(path)
+    expected.update(row["encounter_id"] for row in after["encounters"] if row["track_id"] == 4)
+    assert {row["encounter_id"] for row in after["encounters"]} == expected
+    assert all(len(profile["encounter_ids"]) == 1 for profile in after["profiles"])
+    assert store.status()["persisted"] <= 6
+    store.close()
 
 
 def test_same_person_review_combines_every_confirmed_profile_member_atomically(tmp_path) -> None:

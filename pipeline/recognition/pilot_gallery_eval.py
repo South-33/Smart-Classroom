@@ -36,11 +36,10 @@ from pipeline.runtime.config import load_production_config
 from pipeline.attendance.store import read_attendance_events
 from pipeline.recognition.candidate_gallery import (
     _capture_rows,
-    candidate_review_payload,
     replay_review_topology,
 )
 from pipeline.recognition.candidate_profiles import (
-    CAPTURE_CONTRACT, PROFILE_MATCH_THRESHOLD, build_candidate_profiles, sample_quality,
+    CAPTURE_CONTRACT, PROFILE_MATCH_THRESHOLD, build_candidate_profiles, capture_quality, sample_quality,
 )
 from pipeline.recognition.identity import EnrollmentStore
 from pipeline.recording.library import SITE_TIME_ZONE
@@ -868,10 +867,14 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
     Private label JSONL rows require encounter_id, person_id, visit_id and
     reviewed=true. Recognizer output and suggested groups are not truth labels.
     """
-    report = candidate_review_payload(path)
-    encounters = report.get("encounters") or []
-    profiles = report.get("profiles") or []
-    captures = [capture for encounter in encounters for capture in encounter["captures"]]
+    rows = []
+    if path.is_file():
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
+            database.row_factory = sqlite3.Row
+            rows = _capture_rows(database)
+    encounters = {str(row["encounter_id"]) for row in rows}
+    profiles = build_candidate_profiles(rows, replay_review_topology(encounters, []))
+    captures = [capture_quality(row) for row in rows]
     current_members = {
         member
         for profile in profiles if profile["current_crop_contract"]
@@ -894,15 +897,16 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
             label = (item["person_id"], item["visit_id"])
             if identifier in truth and truth[identifier] != label:
                 raise ValueError("conflicting identity truth for one encounter")
-            if identifier in current_members:
-                truth[identifier] = label
+            truth[identifier] = label
+    labels_without_current_sources = len(truth.keys() - current_members)
+    truth = {identifier: label for identifier, label in truth.items() if identifier in current_members}
     outcomes = Counter()
     labelled = sorted(truth)
     for index, first in enumerate(labelled):
         for second in labelled[index + 1:]:
-            if truth[first][1] == truth[second][1]:
-                continue
             same_person = truth[first][0] == truth[second][0]
+            if same_person and truth[first][1] == truth[second][1]:
+                continue
             joined = profile_of[first] == profile_of[second]
             outcome = (
                 "correct_return_pairs" if same_person and joined else
@@ -910,11 +914,17 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
                 "wrong_person_joins" if joined else "correct_separations"
             )
             outcomes[outcome] += 1
+    profiles_per_person: dict[str, set[str]] = defaultdict(set)
+    people_per_profile: dict[str, set[str]] = defaultdict(set)
+    for encounter_id, (person_id, _visit_id) in truth.items():
+        profiles_per_person[person_id].add(profile_of[encounter_id])
+        people_per_profile[profile_of[encounter_id]].add(person_id)
     return {
         "captures": len(captures),
         "quality_eligible_captures": sum(capture["eligible"] for capture in captures),
         "encounters": len(encounters),
         "profiles": len(profiles),
+        "grouping_basis": "automatic_anonymous_profiles_without_manual_inputs",
         "profiles_ready_to_review": sum(profile["ready_to_review"] for profile in profiles if profile["current_crop_contract"]),
         "current_crop_encounters": len(current_members),
         "suggested_groups": sum(profile["suggested_group"] for profile in profiles),
@@ -924,10 +934,16 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
         "selection_score": _quantiles([float(capture["selection_score"]) for capture in captures]),
         "native_face_side_px": _quantiles([float(capture["native_face_side_px"]) for capture in captures]),
         "labelled_encounters": len(truth),
-        "labelled_visits": len({label[1] for label in truth.values()}),
+        "labelled_visits": len(set(truth.values())),
+        "labelled_people": len(profiles_per_person),
+        "labels_without_current_sources": labels_without_current_sources,
+        "profiles_with_conflicting_reviewed_people": sum(len(people) > 1 for people in people_per_profile.values()),
+        "reviewed_people_split_across_profiles": sum(len(groups) > 1 for groups in profiles_per_person.values()),
         "independent_cross_visit_pairs": dict(outcomes),
         "identity_accuracy_established": False,
         "caution": (
+            "Manual corrections are excluded. Visit IDs are scoped to each person; same-person, same-visit "
+            "pairs are excluded. Labels without retained current-contract sources cannot be evaluated. "
             "Selection scores and view coverage are capture diagnostics. Suggested groups "
             "require operator confirmation. Pair counts describe only the independently "
             "labelled sample; repeated pairs are correlated and do not establish a population error rate."

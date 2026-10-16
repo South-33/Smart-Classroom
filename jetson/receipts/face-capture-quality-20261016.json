@@ -765,5 +765,82 @@
       "remaining": "Recover 35 originals/35 derivatives from another authoritative backup if available; inspect account-level lifecycle/change history to determine why the bucket was empty. Missing media limits image-level re-evaluation; existing canonical vectors remain available.",
       "browser_check": "Existing browser session redirected to Cloudflare sign-in; no authenticated dashboard available."
     }
+  },
+  "production_readiness_followup": {
+    "checked_at_utc": "2026-10-16T18:33:18.210218+00:00",
+    "source_retention": {
+      "cause_found": "An enabled bucket lifecycle rule deleted the enrollment/ prefix after one day, conflicting with application retention. Object-level deletion logs were not enabled.",
+      "repair": "Disabled that deletion rule in the authenticated storage dashboard and verified its Disabled status. Kept the default incomplete-multipart abort rule enabled.",
+      "application": "Removed both source-purge settings, deletion actions and post-publication finalizer calls. New enrollment completion requires verified media. Historical purged states remain readable.",
+      "deployed_settings_removed": [
+        "ENROLLMENT_SOURCE_RETENTION",
+        "ENROLLMENT_ALLOW_SOURCE_PURGE"
+      ],
+      "verification_after_backend_deployment": {
+        "restored_originals_verified": 7,
+        "sessions_verified": 1,
+        "sessions_missing": 5,
+        "originals_still_missing": 35,
+        "derivatives_still_missing": 35,
+        "restored_manifest_unchanged": true
+      },
+      "remaining": "Keep valid canonical vectors and provenance. Missing historical bytes need an authoritative backup; future captures cannot recreate them under the old hashes. Verify retention across subsequent days.",
+      "supersedes": "The earlier hosted_source_media_audit could not inspect bucket lifecycle and left the cause unresolved. Its measurements remain historical evidence.",
+      "reference": "https://developers.cloudflare.com/r2/buckets/object-lifecycles/"
+    },
+    "automatic_profile_retention": {
+      "confirmed_failure": "Oldest-encounter eviction could remove the original fixed reference pair while retaining an admitted encounter. That survivor could then seed a new join to a previously separate encounter.",
+      "regression": "Original implementation reproduced the failure; the corrected implementation passes. Synthetic embedding-space directions are not physical face yaw.",
+      "decision": "At the capture cap, evict least recently saved whole provisional profiles. Preserve any profile containing reviewed evidence. Drop new rows if protected evidence fills storage. Compute grouping only during over-cap background saves; no new persistent grouping state or runtime setting.",
+      "jetson_at_1500_captures_512_dimensions": {
+        "repetitions_per_method": 3,
+        "blas_threads": 1,
+        "old_flush_median_ms": 196.71451597241685,
+        "corrected_flush_median_ms": 613.6207599774934,
+        "scope": "Exact PNG encoding, SQLite admission/cleanup and runtime-state refresh. Fixture generation and store construction excluded.",
+        "fixture": "750 unrelated synthetic unit vectors, each repeated for a coherent two-source encounter; two textured PNGs reused across synthetic people. No inference or live identity claim.",
+        "live_services_stopped": false,
+        "live_database_changed": false
+      },
+      "limits": "Whole-profile eviction prevents reference rotation caused by automatic cleanup. It does not certify initial identities or every direct admission, nor freeze all suggestions when other competing profiles disappear."
+    },
+    "evaluation_and_diagnostics": {
+      "audit": "Reconstruct automatic groups without manual links, separations or named references. Scope visit IDs per person; compare different people even if their local visit IDs match. Validate conflicting labels before filtering unavailable sources. Report unavailable labels, mixed labelled groups and split labelled people.",
+      "capture_telemetry": "Added allowlisted counters and per-camera public rejection reasons to the existing bounded health history. No face pixels, vectors, names or person IDs. Counters reset per engine run; attempts and correlated rejection reasons are not visitor counts.",
+      "current_captures": 892,
+      "new_captures_since_last_review": 0,
+      "quality_eligible_captures": 38,
+      "profiles_ready_to_review": 5,
+      "independently_labelled_encounters": 0,
+      "older_recordings": "Known-reference hints locate video on multiple days. Older model/crop contracts and automatic identity hints cannot establish current-policy cross-visit accuracy.",
+      "identity_accuracy_established": false
+    },
+    "verification": {
+      "full_local_verify": "passed before the final retention change: Python owners, backend types, dashboard/web tests and builds, type/unused checks, desktop shell",
+      "focused_final_tests_passed": 67,
+      "static_analysis": "passed",
+      "backend_dry_run_and_production_deploy": "passed",
+      "selective_device_sources_sha256": {
+        "pipeline/recognition/candidate_gallery.py": "c317d99b0f6ad58137bb7a3284558871711568353a1eb7f66cb2fc6338c8a779",
+        "pipeline/recognition/hosted_enrollment.py": "424391d42fd7cd2e1ca7f1e44c22c9a07cceda245655616248140cca01b25b95",
+        "pipeline/recognition/pilot_gallery_eval.py": "14518df5c5387261d92b195929ae223a4301552090abf17e891e4470135954af",
+        "jetson/deploy/record_engine_health.py": "efda4b29aef450f845c5e78fb32e9d7e7db6048c1609b621920368ff12a97a1c"
+      },
+      "all_five_services_active": true,
+      "recorder_preserved": true,
+      "named_registry_unchanged": true,
+      "actual_persisted_telemetry_checked": true,
+      "performance_limit": "Quiet 30-FPS camera snapshots are not loaded capture-capacity evidence. The cleanup timing is an isolated bounded synthetic storage check.",
+      "deployment_limit": "Selective source hashes verified; this does not refresh or claim alignment with the older full-deployment manifest."
+    },
+    "next_evidence": "Natural current-policy visits and independently reviewed returns/different people; time to useful profile across about two to three ordinary passages; exact-source authorized naming and recognition on a later held-out visit; multi-day source retention. No schedule or new model/configuration is required for collection.",
+    "evidence_sha256": {
+      "pipeline/recognition/output/production-readiness-20261016/lifecycle-disabled.png": "428f62e7114f59eeedfc7c870898cff1c0926d761d51e49d57d814e20bec6c4c",
+      "pipeline/recognition/output/production-readiness-20261016/retention-regression.json": "588d16655fc2abffcccd87acd54eae2ef263ba89be2dea16c78f8c9dd3c84b5e",
+      "pipeline/recognition/output/production-readiness-20261016/retention-benchmark.json": "ff6cddc7478ffb79f3652ea643519e1409b507e89437178483ccb8615645dfa3",
+      "pipeline/recognition/output/production-readiness-20261016/post-deploy-check.json": "b0a99cc6921a5f804825cd14f6091e31b3a8785db854681ae1c912e2414fd7f7",
+      "pipeline/recognition/output/production-readiness-20261016/final-check.json": "9b19490f5b3c782efcc80762a5fc871af9aebc185e7b2e4b9f4819d242250c8e",
+      "pipeline/recognition/output/production-readiness-20261016/crossday-media-availability.json": "aa4061d1b097e744d7f991a516711fae7b032927c7c0f713f0fd8d5fd32d7e0b"
+    }
   }
 }

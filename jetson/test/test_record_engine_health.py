@@ -52,6 +52,15 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "performance_oc3_fallback_mhz": 816,
             "effective_config_sha256": "config-sha",
             "anti_spoof": {"pending": 2, "approved_for_id": 1, "private": "Private Person"},
+            "face_gallery": {
+                "enabled": True, "captured": 7, "skipped_quality": 12,
+                "quality_rejections": {
+                    "A": {"Low sharpness": 9, "Too bright": 5, "Private Person": 1},
+                    "B": {"Small native face": 4},
+                    "Private Person": {"Low light": 2},
+                },
+                "private": "Private Person",
+            },
         },
         "streams": {
             "A": {
@@ -152,6 +161,13 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["streams"]["B"]["source_frame_index"] == 42
     assert record["pipeline"]["stages_ms"]["face_inference"]["current_2s"] == 10.2
     assert record["pipeline"]["face_queue"] == {"pending": 2, "approved_for_id": 1}
+    gallery = record["pipeline"]["face_gallery"]
+    assert gallery["captured"] == 7
+    assert gallery["skipped_quality"] == 12
+    assert gallery["skipped_capacity"] is None
+    assert gallery["quality_rejections"] == {
+        "A": {"Low sharpness": 9, "Too bright": 5}, "B": {"Small native face": 4},
+    }
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0

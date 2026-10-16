@@ -156,6 +156,8 @@ def build_health_record(
     passage_worker = passage_worker if isinstance(passage_worker, dict) else {}
     anti_spoof = health.get("anti_spoof")
     anti_spoof = anti_spoof if isinstance(anti_spoof, dict) else {}
+    face_gallery = health.get("face_gallery")
+    face_gallery = face_gallery if isinstance(face_gallery, dict) else {}
     streams = status.get("streams")
     streams = streams if isinstance(streams, dict) else {}
     safe_streams = {
@@ -222,6 +224,31 @@ def build_health_record(
                 "face_queue": {
                     key: anti_spoof.get(key)
                     for key in ("pending", "approved_for_id")
+                },
+                "face_gallery": {
+                    **{
+                        key: face_gallery.get(key)
+                        for key in (
+                            "enabled", "pending", "persisted", "encounters", "captured",
+                            "skipped_pad", "skipped_quality", "skipped_ambiguous", "skipped_rate",
+                            "skipped_encounter_full", "skipped_capacity", "dropped_pending",
+                            "replaced", "skipped_inconsistent", "skipped_no_improvement", "skipped_complete",
+                        )
+                    },
+                    "quality_rejections": {
+                        slot: {
+                            reason: count
+                            for reason in (
+                                "Quality not measured", "Low light", "Too bright", "Low sharpness",
+                                "Small native face", "Uncertain landmarks", "Clipped lighting",
+                                "Frame edge", "Old crop contract",
+                            )
+                            if isinstance(count := _metric_value(
+                                _metric_value(face_gallery.get("quality_rejections"), slot), reason,
+                            ), int)
+                        }
+                        for slot in ("A", "B")
+                    },
                 },
                 "passage_worker": {
                     **{

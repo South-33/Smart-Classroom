@@ -652,7 +652,7 @@ For a deeper resource snapshot:
 .\dev.ps1 jetson diagnose
 ```
 
-Telemetry history lives at `~/.local/state/smartcampus/telemetry/engine-health.jsonl`. It is health data only, not a second event or identity store.
+Telemetry history lives at `~/.local/state/smartcampus/telemetry/engine-health.jsonl`. It is health data only, not a second event or identity store. `pipeline.face_gallery` retains collection/admission counters and per-camera quality-rejection counts through the existing bounded log. Admission counters reset with the engine; compare their deltas within one run. Persisted, pending and encounter counts are current gauges. Quality reasons overlap and rejected attempts are not distinct visitors. Missing counters remain unavailable rather than zero. Images, vectors, profile IDs and names are excluded.
 
 ## Runtime and hardware boundary
 

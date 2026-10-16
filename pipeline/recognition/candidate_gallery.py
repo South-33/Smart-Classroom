@@ -824,23 +824,20 @@ class CandidateFaceStore:
                     )
                     if encounter_id is not None
                 )
-                all_rows = database.execute(
-                    "SELECT rowid,encounter_id FROM captures "
-                    "ORDER BY created_at,rowid"
-                ).fetchall()
-                excess = len(all_rows) - self.max_captures
+                excess = int(database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]) - self.max_captures
                 if excess > 0:
-                    # Remove whole encounters so a surviving profile never
-                    # silently loses or changes its immutable seed faces.
+                    # Removing only a group's root would let its admitted
+                    # members become new references on the next rebuild.
+                    profiles = build_candidate_profiles(_capture_rows(database), topology)
                     removed = 0
-                    for encounter_id in dict.fromkeys(
-                        str(row["encounter_id"]) for row in all_rows
-                        if str(row["encounter_id"]) not in protected
-                    ):
-                        removed += database.execute(
-                            "DELETE FROM captures WHERE encounter_id=?",
-                            (encounter_id,),
-                        ).rowcount
+                    for profile in sorted(profiles, key=lambda item: (item["last_seen_at"], item["profile_id"])):
+                        if protected.intersection(profile["encounter_ids"]):
+                            continue
+                        for encounter_id in profile["encounter_ids"]:
+                            removed += database.execute(
+                                "DELETE FROM captures WHERE encounter_id=?",
+                                (encounter_id,),
+                            ).rowcount
                         if removed >= excess:
                             break
                 remaining_excess = int(
