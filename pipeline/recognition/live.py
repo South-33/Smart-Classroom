@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 import time
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
@@ -20,7 +20,6 @@ class IdentityEvidence:
     unknown_label: str
     first_seen_frame_index: int | None = None
     gallery_epoch_frame_index: int | None = None
-    gallery_captures: int = 0
     last_present_sequence: int | None = None
     gallery_association_ambiguous: bool = False
     first_eligible_frame_index: int | None = None
@@ -284,13 +283,13 @@ class RecognitionPipeline:
         anti_spoof_policy: AntiSpoofPolicy | None = None,
         *,
         face_acquisition_enabled: bool = True,
-        collection_interval_seconds: float | None = None,
+        collection_interval: Callable[[int, int | None], float | None] | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
         self.face_embedder = face_embedder
         self.face_acquisition_enabled = bool(face_acquisition_enabled)
-        self.collection_interval_seconds = collection_interval_seconds
+        self.collection_interval = collection_interval
         self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
         self.states: dict[int, IdentityEvidence] = {}
         self.hard_identities: dict[str, HardIdentityLineage] = {}
@@ -351,7 +350,6 @@ class RecognitionPipeline:
             or ambiguity_started
         ):
             state.gallery_epoch_frame_index = int(frame_index)
-            state.gallery_captures = 0
         state.last_present_sequence = self._sequence
         state.gallery_association_ambiguous = ambiguous
 
@@ -471,14 +469,16 @@ class RecognitionPipeline:
             return
 
 
-    def _should_check(self, state: IdentityEvidence, timestamp_ms: float) -> bool:
+    def _should_check(self, state: IdentityEvidence, timestamp_ms: float, track_id: int) -> bool:
         if state.locked_label is None:
             return True
         if state.last_match_timestamp_ms is None:
             return True
         interval = LOCKED_IDENTITY_RECHECK_SECONDS
-        if self.collection_interval_seconds is not None and state.gallery_captures < 2:
-            interval = min(interval, self.collection_interval_seconds)
+        if self.collection_interval is not None:
+            requested = self.collection_interval(track_id, state.gallery_epoch_frame_index)
+            if requested is not None:
+                interval = min(interval, requested)
         return timestamp_ms - state.last_match_timestamp_ms >= interval * 1000.0
 
     def _detect_face(
@@ -637,7 +637,7 @@ class RecognitionPipeline:
             eligible_tracks: list[PersonTrack] = []
             for track in ordered_tracks:
                 state = self.states[track.track_id]
-                if not self._should_check(state, timestamp_ms) or track.pose_keypoints is None:
+                if not self._should_check(state, timestamp_ms, track.track_id) or track.pose_keypoints is None:
                     continue
                 self._last_harvest_track_id = track.track_id
                 eligible_tracks.append(track)
@@ -763,7 +763,7 @@ class RecognitionPipeline:
                 track.pose_keypoints is None
             ):
                 continue
-            if not self._should_check(state, timestamp_ms):
+            if not self._should_check(state, timestamp_ms, track.track_id):
                 continue
             self._last_attempted_track_id = track.track_id
 
@@ -1279,7 +1279,6 @@ class RecognitionPipeline:
             contradicted_by = str(match.best_label)
             if state.last_match_frame_index is not None:
                 state.gallery_epoch_frame_index = int(state.last_match_frame_index)
-                state.gallery_captures = 0
             self._unlocalize_hard_identity(
                 label=locked_label, track_id=track_id, score=state.locked_score
             )

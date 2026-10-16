@@ -445,6 +445,7 @@ def test_reviewed_evidence_is_protected_when_retention_is_full(tmp_path) -> None
     ]
     apply_candidate_review_action(path, "link", ids[0], ids[1])
     assert store.flush() == 0
+    assert store.initial_capture_interval(3, 103, run_id="run-1", slot_id="A") is None
 
     assert not _record(
         store,
@@ -529,6 +530,28 @@ def test_tracker_continuity_does_not_admit_a_contradictory_face(tmp_path) -> Non
         assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000, vector=[1, 0], face_value=index * 10)
     assert not _record(store, track_id=1, frame_index=3, timestamp_ms=3000, vector=[0, 1], face_value=30)
     assert store.status()["skipped_inconsistent"] == 1
+
+
+def test_store_owns_initial_collection_progress_and_deletion(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    def interval(epoch=101):
+        return store.initial_capture_interval(1, epoch, run_id="run-1", slot_id="A")
+    assert interval() == 1
+    assert not _record(store, track_id=1, frame_index=0, timestamp_ms=0,
+                       vector=[1, 0], face_value=10, pad_status="spoof")
+    assert interval() == 1
+    for index in (1, 2):
+        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index*1000,
+                       vector=[1, 0], face_value=index*20)
+    assert interval() is None
+    assert interval(epoch=102) == 1
+    store.flush()
+    encounter = candidate_review_payload(path)["encounters"][0]["encounter_id"]
+    apply_candidate_review_action(path, "delete", encounter)
+    store.flush()
+    assert interval() is None
+    store.close()
 
 
 @pytest.mark.parametrize("defect", ["small", "blurred", "dark", "washed_out", "edge"])

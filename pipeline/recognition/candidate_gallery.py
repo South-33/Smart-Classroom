@@ -502,6 +502,31 @@ class CandidateFaceStore:
             self._persisted = persisted
             self._storage_signature = signature
 
+    def initial_capture_interval(
+        self,
+        track_id: int,
+        track_epoch_frame_index: int | None,
+        *,
+        run_id: str,
+        slot_id: str,
+    ) -> float | None:
+        """Request initial samples only while this store can use them."""
+        encounter_id = candidate_encounter_id(
+            run_id, slot_id, track_id, track_epoch_frame_index, self.backend_id,
+        )
+        with self._lock:
+            if encounter_id in self._deleted_encounters:
+                return None
+            samples = self._samples_by_encounter.get(encounter_id, [])
+            if len(samples) >= self.max_captures_per_encounter or sum(sample["quality"]["eligible"] for sample in samples) >= 2:
+                return None
+            if (
+                self._persisted + len(self._pending) >= self.max_captures
+                and len(self._protected_encounters) == len(self._encounter_counts)
+            ):
+                return None
+        return self.min_interval_ms / 1000.0
+
     def record(
         self,
         *,

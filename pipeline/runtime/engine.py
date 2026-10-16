@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from functools import partial
+
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 import json
@@ -955,8 +957,8 @@ class ProductionEngine:
                 self.enrollment_store,
                 recognition_face_embedder,
                 anti_spoof_policy=self.production_config.anti_spoof,
-                collection_interval_seconds=(
-                    self.production_config.face_gallery.min_interval_seconds
+                collection_interval=(
+                    partial(self.face_gallery.initial_capture_interval, run_id=self.run_id, slot_id=slot_id)
                     if self.face_gallery is not None else None
                 ),
             )
@@ -1719,7 +1721,7 @@ class ProductionEngine:
             state = candidate.evidence
             if self.face_gallery is not None:
                 try:
-                    retained = self.face_gallery.record(
+                    self.face_gallery.record(
                         run_id=self.run_id,
                         slot_id=slot_id,
                         camera_role=_camera_role(stream.device.role),
@@ -1759,8 +1761,6 @@ class ProductionEngine:
                             minimum_margin=0.0,
                         ),
                     )
-                    if retained and candidate.track_epoch_frame_index == state.gallery_epoch_frame_index:
-                        state.gallery_captures += 1
                 except Exception:
                     logger.exception("Could not retain candidate face capture")
             if state.locked_label is not None:

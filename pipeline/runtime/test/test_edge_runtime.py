@@ -697,34 +697,6 @@ def test_continuous_live_faces_cannot_strand_overdue_enrollment(method: str, cam
     assert not engine.gpu_queue.has_overdue_pending(FACE_GPU_MAX_DEFER_SECONDS)
 
 
-@pytest.mark.parametrize(("retained", "source_epoch", "expected"), [(True, 1, 1), (False, 1, 0), (True, 0, 0)])
-def test_only_retained_current_epoch_faces_advance_collection(retained, source_epoch, expected):
-    from pipeline.recognition.live import IdentityEvidence
-
-    engine = ProductionEngine(config_path=Path("pipeline/runtime/config.json"), registry_path=Path("registry.json"))
-    state = IdentityEvidence(unknown_label="Unknown", gallery_epoch_frame_index=1)
-    candidate = SimpleNamespace(
-        evidence=state, track=PersonTrack(7, (0, 0, 300, 500), .99),
-        track_epoch_frame_index=source_epoch, frame_index=3, timestamp_ms=1000,
-        detection=SimpleNamespace(aligned=np.full((112, 112, 3), 128, np.uint8), metrics={}, confidence=.99, source_landmarks=None),
-    )
-    pending = [candidate]
-    engine.streams = {}
-    for slot in ("A", "B"):
-        engine.streams[slot] = SimpleNamespace(
-            device=SimpleNamespace(role="inside"),
-            recognition=SimpleNamespace(
-                pop_pending_candidate=(lambda: pending.pop() if pending else None) if slot == "A" else lambda: None,
-                resolve_candidate=lambda *_args: None,
-            ),
-            stage_metrics=SimpleNamespace(add=lambda *_args: None),
-        )
-    engine.face_embedder = SimpleNamespace(embed_detections_batch=lambda _items: [SimpleNamespace(embedding=np.array([1, 0]), embedding_norm=20)])
-    engine.face_gallery = SimpleNamespace(record=lambda **_kwargs: retained)
-    assert engine._service_recognition_gpu(batch_size=1)
-    assert state.gallery_captures == expected
-
-
 def test_fresh_enrollment_request_does_not_preempt_waiting_camera() -> None:
     from pipeline.runtime.gpu_queue import GpuRequest
 
