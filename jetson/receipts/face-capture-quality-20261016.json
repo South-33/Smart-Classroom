@@ -68,7 +68,34 @@
     "fresh_samples_each": 8,
     "observed_ratio": 0.8717948717948718,
     "adaptive_restored": true,
-    "limitation": "Preview-derived room p40 without person masking; sampled once in current lighting. Not native face sharpness, a repeated photometric calibration or loaded recognition validation."
+    "limitation": "Preview-derived room p40 without person masking; sampled once in current lighting. Not native face sharpness, a repeated photometric calibration or loaded recognition validation.",
+    "all_probe_settings": [
+      {
+        "shutter": 70,
+        "gain": 0,
+        "room_p40_median": 14.0,
+        "fresh_samples": 7
+      },
+      {
+        "shutter": 50,
+        "gain": 12,
+        "room_p40_median": 14.0,
+        "fresh_samples": 8
+      },
+      {
+        "shutter": 170,
+        "gain": 100,
+        "room_p40_median": 68.0,
+        "fresh_samples": 8
+      },
+      {
+        "shutter": 200,
+        "gain": 100,
+        "room_p40_median": 78.0,
+        "fresh_samples": 8
+      }
+    ],
+    "startup_point_limit": "Both 7ms/gain-0 and 5ms/gain-12 reached the preview room dark floor in this light. Their 0.85 response ratio is the retained gain-response estimate, not demonstrated by this probe."
   },
   "validation": {
     "focused_python_passed": 317,
@@ -92,5 +119,24 @@
     "pipeline/recognition/face_diagnostics.py": "8451526c8b0d6c1e34f447da0621508dee2bbb29d1791b8e63837eb6c901906f",
     "pipeline/recognition/candidate_profiles.py": "24183497b7e80afc9264c46b46636dc2b59afd9a5261dac364ac23025aa4e6e2",
     "pipeline/runtime/config.json": "55f2fc54b858b496bf21b4551d368ebaed7c8763eaffafc4c78da72767781686"
+  },
+  "jetson_measurement": {
+    "runtime_source_commit": "3af7cb2e29d04249287f6fe83dca9eeff60b14a8",
+    "opencv": "4.8.0",
+    "original_captures_enriched": 872,
+    "original_pixels_and_vectors_unchanged": true,
+    "quality_eligible_captures": 65,
+    "ready_profiles": 17,
+    "isolated_aligned_meter": {
+      "warmup_calls": 100,
+      "timed_calls": 1000,
+      "median_ms": 0.213416,
+      "p95_ms": 0.39081759999999993,
+      "scope": "one retained 112x112 crop, warmed, beside live services; not a loaded throughput comparison"
+    },
+    "good_profile_source_exportable": true,
+    "poor_profile_source_export_blocked": true,
+    "default_gallery_profiles": 42,
+    "excluded_gallery_profiles": 503
   }
 }
