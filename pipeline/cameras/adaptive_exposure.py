@@ -911,12 +911,12 @@ class AdaptiveExposureController:
         return "hold"
 
     def recording_telemetry(self) -> dict[str, bool | float | int | None]:
-        """Snapshot only the exposure fields used by recorded-frame metadata."""
+        """Retain active control values; unknown firmware readbacks stay unknown."""
         with self._lock:
             state = self._telemetry
             return {
-                "gain": state.exposure,
-                "shutter": state.shutter_exposure,
+                "gain": state.firmware_exposure if state.firmware_low_light_active else state.exposure,
+                "shutter": state.firmware_shutter_exposure if state.firmware_low_light_active else state.shutter_exposure,
                 "firmware_low_light": state.firmware_low_light_active,
                 "metered_luma": state.measured_luma,
                 "clipped_fraction": state.scene_clipped_fraction,

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import time
 
 import numpy as np
+import pytest
 
 from pipeline.cameras import adaptive_exposure as metering
 from pipeline.cameras.adaptive_exposure import AdaptiveExposureController
@@ -2737,23 +2738,34 @@ def test_inside_normal_distance_face_highlight_does_not_override_room(monkeypatc
     assert face_sample_calls == 0
     assert writes == []
 
-def test_recording_telemetry_is_exact_subset_of_full_telemetry() -> None:
+@pytest.mark.parametrize(
+    ("low_light", "firmware_gain", "firmware_shutter", "expected_controls"),
+    [
+        (False, 800, 330, (123, 45)),
+        (True, 800, 330, (800, 330)),
+        (True, None, None, (None, None)),
+        (True, 800, None, (800, None)),
+    ],
+)
+def test_recording_telemetry_uses_active_controls(
+    low_light, firmware_gain, firmware_shutter, expected_controls,
+) -> None:
     from pipeline.cameras.adaptive_exposure import ExposureTelemetry
 
-    # Exercise the same payload mapping without depending on camera hardware.
+    # A manual ceiling must not masquerade as an automatic shutter readback.
     state = ExposureTelemetry(
-        exposure=123, shutter_exposure=45, firmware_low_light_active=True,
+        exposure=123, shutter_exposure=45, firmware_low_light_active=low_light,
+        firmware_exposure=firmware_gain, firmware_shutter_exposure=firmware_shutter,
         measured_luma=67.25, scene_clipped_fraction=0.125,
     )
     from threading import Lock
     controller = object.__new__(AdaptiveExposureController)
     controller._lock = Lock()
     controller._telemetry = state
-    full = controller.telemetry()
     assert controller.recording_telemetry() == {
-        "gain": full["adaptive_exposure_exposure"],
-        "shutter": full["adaptive_exposure_shutter_exposure"],
-        "firmware_low_light": full["adaptive_exposure_firmware_low_light_active"],
-        "metered_luma": full["adaptive_exposure_measured_luma"],
-        "clipped_fraction": full["adaptive_exposure_scene_clipped_fraction"],
+        "gain": expected_controls[0],
+        "shutter": expected_controls[1],
+        "firmware_low_light": low_light,
+        "metered_luma": 67.25,
+        "clipped_fraction": 0.125,
     }

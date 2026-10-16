@@ -227,5 +227,163 @@
       "No named identity was published or changed. Natural return visits, independent review and later authorized naming/recognition acceptance remain necessary."
     ],
     "checkpoint_input_reference": "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/blob/027f6149a89100a21e599d38a5010c24968120be/config.json"
+  },
+  "motion_exposure_check": {
+    "recorded_at_utc": "2026-10-16T13:22:03.258150+00:00",
+    "source": "pipeline/recognition/output/passive-audit-20261016/candidate_faces.sqlite3",
+    "source_sha256": "b49409b05d5ce60be2cdbce024babed9802104187c50f3fd1d46c0181ba07e45",
+    "method": {
+      "selection": "PAD-admitted stored faces with native side >=80px, eye span >=32px and landmark confidence >=0.8; same encounter; 0.25..1.5s pair intervals",
+      "ordering": "Within each encounter, compare consecutive qualifying captures ordered by timestamp_ms; encounter owns camera/run/track epoch.",
+      "native_velocity": "Maximum Euclidean displacement of the three observed source_face_landmarks (eyes and nose), divided by elapsed seconds.",
+      "aligned_velocity": "native_velocity * norm([73.5318,51.5014]-[38.2946,51.6963]) / mean(first_eye_span,last_eye_span)",
+      "blur": "aligned_velocity_px_s * shutter_ms / 1000",
+      "percentiles": "numpy.percentile with default linear interpolation"
+    },
+    "by_camera": {
+      "A": {
+        "motion_pairs": 8,
+        "pair_interval_s": {
+          "p50": 0.632,
+          "p90": 0.9214,
+          "p95": 0.9448,
+          "max": 0.9682
+        },
+        "native_velocity_p95_px_s": 428.38,
+        "aligned_velocity_p95_px_s": 142.7165,
+        "shutter_ms_for_two_aligned_pixels_at_sample_p95": 14.013800846929866,
+        "predicted_blur_px_at_sample_p95": {
+          "3ms": 0.4281,
+          "5ms": 0.7136,
+          "8ms": 1.1417,
+          "17ms": 2.4262
+        }
+      },
+      "B": {
+        "motion_pairs": 30,
+        "pair_interval_s": {
+          "p50": 0.4335,
+          "p90": 0.6731,
+          "p95": 0.7331,
+          "max": 0.8
+        },
+        "native_velocity_p95_px_s": 1277.592,
+        "aligned_velocity_p95_px_s": 778.5682,
+        "shutter_ms_for_two_aligned_pixels_at_sample_p95": 2.5688178948919815,
+        "predicted_blur_px_at_sample_p95": {
+          "3ms": 2.3357,
+          "5ms": 3.8928,
+          "8ms": 6.2285,
+          "17ms": 13.2357
+        }
+      }
+    },
+    "recording_context": {
+      "method": "Select manifests overlapping source created_at +/-3 seconds; join camera engine_run_id and slot, then nearest captured_at_ns to source timestamp_ms within 250ms. Exact-source count additionally requires frame_index equality. Deduplicate by source run/slot/frame_index across overlapping sessions.",
+      "requested_sources": 68,
+      "sessions_read": 32,
+      "recorded_pairs_read": 3138,
+      "matched_sources": 58,
+      "exact_source_matches": 8,
+      "maximum_context_delta_ms": 250,
+      "by_camera": {
+        "A": {
+          "sources": 9,
+          "exact_source_matches": 4,
+          "context_delta_ms": {
+            "min": 0.0,
+            "p50": 28.533,
+            "p95": 33.3493,
+            "max": 33.3808
+          },
+          "shutter_ms": {
+            "min": 17.7,
+            "p50": 20.0,
+            "p95": 20.0,
+            "max": 20.0
+          },
+          "gain": {
+            "min": 100.0,
+            "p50": 100.0,
+            "p95": 100.0,
+            "max": 100.0
+          },
+          "metered_luma": {
+            "min": 56.09,
+            "p50": 82.32,
+            "p95": 245.436,
+            "max": 246.08
+          },
+          "firmware_low_light_sources": 0
+        },
+        "B": {
+          "sources": 49,
+          "exact_source_matches": 4,
+          "context_delta_ms": {
+            "min": 0.0,
+            "p50": 133.2683,
+            "p95": 233.3017,
+            "max": 233.5127
+          },
+          "shutter_ms": {
+            "min": 1.1,
+            "p50": 18.0,
+            "p95": 18.0,
+            "max": 18.0
+          },
+          "gain": {
+            "min": 100.0,
+            "p50": 16000.0,
+            "p95": 16000.0,
+            "max": 16000.0
+          },
+          "metered_luma": {
+            "min": 83.09,
+            "p50": 119.87,
+            "p95": 240.506,
+            "max": 241.23
+          },
+          "firmware_low_light_sources": 41
+        }
+      },
+      "interpretation": "Inside contexts were manual. 41 of 49 outside contexts were firmware low-light: their old gain/shutter fields are manual shadow values, not firmware readbacks. Do not infer actual outside exposure or blur from those values."
+    },
+    "gain_feasibility_example": {
+      "inside_local_response": "shutter_ms * (gain + 63); measured local approximation, not an exact processed-luma or photon model",
+      "from_shutter_ms": 16.2,
+      "from_gain": 100,
+      "to_shutter_ms": 5,
+      "required_gain_for_same_estimated_response": 465.12,
+      "hardware_max_gain": 100,
+      "photon_fraction_at_shorter_shutter": 0.308641975308642
+    },
+    "decision": {
+      "runtime_exposure_policy_changed": false,
+      "reason": "The small selected motion sample supports the inside 5ms preference, not a new dynamic controller or tighter hard ceiling. Long low-light shutters preserve shared-pipeline visibility; face quality admission still decides enrollment usefulness.",
+      "recording_fix": "In firmware low-light mode, existing gain/shutter recording fields now use the already sampled firmware readbacks, never manual shadow values. Missing readbacks remain unknown. No added field, flag, hardware probe, inference or exposure-control change."
+    },
+    "verification": {
+      "focused_camera_and_recording_tests_passed": 289,
+      "focused_camera_and_recording_tests_skipped": 2,
+      "selective_engine_deploy_passed": true,
+      "deployed_camera_source_sha256": "6b2dc33612a482b7f24b68746d0cefbd51ac8507b28131ddffd63ccb9925159c",
+      "recorder_pid_unchanged": true,
+      "all_five_services_active": true,
+      "health_passed": true,
+      "new_run_recorded_manual_samples_per_camera": 282,
+      "new_run_recorded_firmware_samples_at_check": 0,
+      "firmware_branch_verification": "Regression cases cover a readback beyond the manual ceiling, missing/partial readbacks, and manual mode ignoring old firmware values; no new-run natural firmware sample was present at the final recording check.",
+      "night_health_scope": "Quiet scene, about 30 fresh FPS per camera; inside vision unavailable at the configured darkness endpoint. Not a loaded capacity or usable-face claim."
+    },
+    "limits": [
+      "Saved samples are sparse and selected, not a worst-case or instantaneous motion bound.",
+      "Landmark error, rotation, acceleration and rolling-shutter effects are not independently measured.",
+      "A pixel-blur budget is an engineering target, not a recognition-accuracy guarantee.",
+      "The two-pixel budget is illustrative and has not been validated as an enrollment acceptance threshold.",
+      "Recording telemetry is the latest controller/readback context, not sensor-stamped exposure for each source frame. Older firmware-mode readbacks cannot be reconstructed from these sidecars.",
+      "Shortening exposure reduces collected photons; gain amplifies signal and noise and cannot replace missing illumination.",
+      "These checks load no inference models and do not establish loaded throughput or identity accuracy."
+    ],
+    "reference": "https://docs.baslerweb.com/optimizing-image-quality"
   }
 }

@@ -388,8 +388,8 @@ the subject is not merely masked from the histogram. This prevents a glowing
 backlit outline, flare or partial mask from steering the loop. After two clear
 seconds, slow ambient metering resumes. The controller may extend shutter from
 8 ms to 12 ms before requesting more
-gain. That small range reduces unnecessary gain noise without accepting the
-motion smear of a long exposure. Above 12 ms, gain is preferred; the 18 ms
+gain. This spends more photons before amplifying noise, but moving faces can
+already smear at these settings. Above 12 ms, gain is preferred; the 18 ms
 range remains an emergency step after gain is exhausted. Brightening uses a
 moderate `0.40` response while ordinary darkening uses `0.20`. Because only
 clear-background frames can steer Camera B, this still favors useful brightness
@@ -416,15 +416,38 @@ The B0497 can continue reporting about 30 fresh FPS at long exposure values beca
 
 ## Why the shutter limits are short
 
-At the B0497's roughly 88 degree horizontal field of view, a person moving laterally around 2 m/s at 2 to 3 m distance moves about 660 to 990 pixels per second in a 1920-pixel image.
+Estimate `blur_px = image_velocity_px_per_second × shutter_seconds`, so a
+chosen blur budget gives `shutter_seconds <= blur_budget_px / image_velocity`.
+Measure both in the same image scale. For recognition, scale native eye/nose
+motion by `35.2377 / native_inter_eye_distance` into the aligned 112-pixel input.
+This avoids assuming walking speed, distance or field of view.
 
-That is roughly:
+The October 16 saved-face check found the following **sample** p95 velocities:
 
-- 5 to 8 pixels of motion at 8 ms;
-- 12 to 18 pixels at 18 ms;
-- 21 to 31 pixels at 31.3 ms.
+| Camera | Motion pairs | Aligned pixels/s | Predicted blur at 5 ms | Shutter for 2 aligned pixels |
+| --- | ---: | ---: | ---: | ---: |
+| Inside | 8 | 143 | 0.71 px | 14.0 ms |
+| Outside | 30 | 779 | 3.89 px | 2.6 ms |
 
-Thirty FPS cadence and motion-safe exposure are different constraints. A camera can still deliver fresh 30 FPS frames while each frame contains too much face smear.
+These sparse, selected pairs average motion over 0.25..1.5 seconds. They do not
+bound instantaneous motion or establish recognition accuracy. Two aligned
+pixels is an example budget, not an accepted quality threshold. The inside
+5 ms preference is reasonable against this sample; the 17 ms fallback predicts
+2.43 aligned pixels at its p95 velocity. Longer shutter limits protect dim-scene
+visibility, not enrollment quality. Outside daylight control can settle far below
+its 8 ms preference; do not treat that preference as the applied shutter.
+
+Brightness still needs measured feedback. Locally, the ELP response is roughly
+proportional to `shutter_ms × (gain + 63)`. Replacing 16.2 ms / gain 100 with
+5 ms at the same response would need gain about 465, above the hardware maximum
+of 100. Gain cannot restore photons or signal-to-noise ratio; processed luma also
+depends on scene light and the camera's image processing. Keep the existing
+calibrated loop and reject unsuitable face pixels instead of adding a motion
+controller from this small sample. See [the measurement](../../jetson/receipts/face-capture-quality-20261016.json)
+and [the sensor guidance](https://docs.baslerweb.com/optimizing-image-quality).
+
+Thirty FPS cadence and motion-safe exposure are different constraints. A camera
+can still deliver fresh 30 FPS frames while each frame contains too much smear.
 
 ## Durable measurements
 
@@ -457,6 +480,12 @@ python jetson/hardware/camera_diagnostics.py --config pipeline/runtime/config.js
 Use recorded pose-crop measurements and the engine's exposure readbacks when
 comparing lighting at recognition distance. The retired standalone face-lighting
 sweep loaded a separate face detector and did not represent the live pose route.
+
+Recording exposure `gain` and `shutter` now use firmware readbacks while
+`firmware_low_light` is true; an unavailable readback stays unknown. Recordings
+before the October 16 telemetry fix retained manual shadow values in that mode,
+so those values cannot establish actual shutter time. Even current metadata is
+the latest controller/readback context, not sensor-stamped per-frame exposure.
 
 When changing camera defaults, compare bright and low-light examples and restore the original controls after isolated tests. Shutter and gain limits protect motion and stability. Luma and face quality are the actual objective.
 
