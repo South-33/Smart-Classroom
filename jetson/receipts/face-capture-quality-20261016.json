@@ -566,7 +566,7 @@
     },
     "decision": {
       "runtime_policy_changed": false,
-      "pose_effect": "Partial turns are closer to frontal than deeper turns, but all 24 deeper/partial side-to-own-frontal queries in these six enrollments pass 0.50 similarity and 0.06 competitor margin. No failed front-to-side query was rescued by an intermediate pose in this sample.",
+      "pose_effect": "The initial 24 direct frontal-to-side probes were insufficient to reject progressive pose references. The broader eight-method study below found coverage gains, a live joining opportunity and conditional error amplification. Keep the current fixed pair until independent return/hard-negative validation supports a replacement.",
       "anonymous_capture": "Keep three coarse coverage views and capture from any eligible view. Do not require seven guided poses, true profiles or a frontal-first admission gate.",
       "grouping": "Keep two immutable source anchors and direct evidence checks. New side views must not become references that expand a profile through a similarity chain. Prefer clear, well-observed faces through the existing geometry/quality selection rather than adding angle tiers.",
       "fragmentation": "Five profiles in the three repeated-reference sets have only one eligible capture. Some cross-profile vectors also fall below 0.50, even though they agree with one enrollment reference. Counts, pose, lighting, alignment and occlusion are not causally separated by this sample.",
@@ -585,6 +585,185 @@
     },
     "primary_research": "https://openaccess.thecvf.com/content/CVPR2022/papers/Kim_AdaFace_Quality_Adaptive_Margin_for_Face_Recognition_CVPR_2022_paper.pdf",
     "research_scope": "AdaFace describes pose/occlusion/resolution variation and quality-dependent recognizability. It does not establish the error rate of this deployment or validate online template growth.",
-    "acceptance_remaining": "Independent return-visit identity labels and quality/occlusion review. Six same-session guided enrollments cannot calibrate a population operating threshold or prove perfect separation."
+    "acceptance_remaining": "Independent return-visit identity labels, hard-negative and quality/occlusion review; resolve missing hosted source media. Six same-session guided enrollments cannot calibrate an identity threshold or prove perfect separation.",
+    "progressive_reference_study": {
+      "recorded_at_utc": "2026-10-16T15:00:28.927277+00:00",
+      "source_registry_sha256": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c",
+      "source_capture_snapshot_sha256": "a93545d52216df2dbb2621e76605a6b809b9ef67fb3ff547b4370c7673b29d05",
+      "backend": "adaface-scrfd-ir101-webface12m-rgb-v1",
+      "source_people": 6,
+      "distinct_source_vectors": 42,
+      "protocol": {
+        "positive": "Every pair of distinct source poses seeds each gallery; the other five source poses are probes in all 120 orders. The gallery includes the other enrolled people with coherent roots. All accepted samples update the predicted group, never an oracle group.",
+        "negative": "Leave one student entirely out of the seed gallery and present all seven source poses. This is source-identity holdout, not a held-out visit.",
+        "stress": "Forcibly admit one or two source images from another student into a gallery whose two original roots remain unchanged. That foreign student has no true seed gallery. Replay remaining foreign poses in protocol, reverse, yaw-sorted and nearest-pose orders. This measures conditional amplification after an imposed error, not natural error probability."
+      },
+      "coherent_seed_pose_pairs": 125,
+      "incoherent_seed_pose_pairs_excluded": 1,
+      "distinct_seed_and_held_out_pose_combinations": 625,
+      "replayed_decisions_per_method": 75000,
+      "methods": {
+        "fixed_pair": "Minimum cosine to two unchanged source roots.",
+        "fixed_centroid": "Cosine to the normalized mean of the two unchanged source roots.",
+        "growing_mean": "Cosine to the normalized mean of every admitted source, updated on each admission.",
+        "growing_pool": "Maximum cosine to any admitted source.",
+        "growing_two_witnesses": "Second-highest cosine to admitted sources.",
+        "pose_neighbors": "Maximum cosine among same/adjacent guided-pose bins; no retry.",
+        "pose_neighbors_retry": "Same adjacency with deferred probes retried after an admission.",
+        "bounded_pool": "Growing maximum with both fixed roots also at least 0.40; uncalibrated offline trial."
+      },
+      "fixed_pair_threshold_passes": 615,
+      "fixed_centroid_threshold_passes": 625,
+      "source_identity_holdout_probes_per_method": 882,
+      "source_identity_holdout_wrong_attachments_all_methods": 0,
+      "guided_front_partial_side_order_correct_probes_all_methods": 30,
+      "two_imposed_wrong_admissions_added_wrong_faces": {
+        "fixed_pair": 0,
+        "fixed_centroid": 0,
+        "growing_mean": 15137,
+        "growing_pool": 15600,
+        "growing_two_witnesses": 15560,
+        "pose_neighbors": 12390,
+        "pose_neighbors_retry": 15600,
+        "bounded_pool": 0
+      },
+      "live_replay": {
+        "production_baseline_reproduced": true,
+        "baseline_profiles": 556,
+        "baseline_multi_encounter_groups": 1,
+        "baseline_group_encounters": 3,
+        "fixed_centroid_additional_joins": 0,
+        "front_preferred_or_most_coherent_roots_additional_joins": 0,
+        "growing_methods_additional_joins": 1,
+        "new_join_identity_independently_verified": false,
+        "reference_fragmentation_improved": false,
+        "single_query_ablation": "More joins but removes the two-distinct-source evidence requirement; not adopted.",
+        "negative_proxy": {
+          "pairs": 1,
+          "maximum_similarity": 0.205401258416902,
+          "basis": "Same source frame, distinct track epochs and disjoint native face boxes; physical negative proxy, not independently labelled person truth."
+        },
+        "extra_join_source_review": "Three eligible sources visually reviewed: a small downward-facing crop, a strongly highlighted squinting crop and a clearer side crop. Coarse center is not neutral frontal pose; quality/light confound pose. No independent identity label."
+      },
+      "frontal_availability": {
+        "eligible_encounters": 29,
+        "with_any_center_view": 19,
+        "with_two_center_views": 4,
+        "first_saved_view_is_side": 11,
+        "no_center_view_retained": 10,
+        "two_sources_any_view": 7
+      },
+      "angle_finding": "Partial views are closer to frontal on average, but similarity is not monotonic in yaw: deeper left/right median cosine is 0.7125 versus frontal/left 0.6343 and frontal/right 0.6176. Browser estimates are not independent angle truth; no continuous head-turn sequence or true 90-degree profile evidence.",
+      "fixed_average_geometry": "For roots u,v and query q, score=(q.u+q.v)/sqrt(2+2*u.v). At the same threshold this accepts a broader region than min(q.u,q.v); zero failures on six people does not establish hard-negative safety. Bad original roots remain a separate failure case.",
+      "capture_opportunity_audit": {
+        "new_capture_encounters": 12,
+        "overlapping_recordings": 17,
+        "dense_geometry_pass_windows_shorter_than_350ms": 1,
+        "short_window_bracket_ms": 133.54,
+        "same_encounter_other_pass_windows_ms": [
+          1535,
+          1102
+        ],
+        "decision": "No capture-interval change: the short window is secondary in an encounter with longer opportunities. Recorded geometry is an upper bound, not saved-pixel quality or PAD/identity acceptance."
+      },
+      "decision": "Keep three coarse view slots, any-view starts, distinct-source evidence and immutable identity roots. Coverage can improve without allowing added poses to become new identity links. A frozen average is the simplest promising alternative, but has no live grouping gain here and needs independent hard negatives and returns. No angle hierarchy, deferred retry queue, new model or runtime flag added.",
+      "limits": [
+        "Only six same-session guided enrollments; replayed orders are correlated and do not establish population accuracy.",
+        "The exact forced admission bypasses normal checks on purpose; propagation counts are conditional failure tests.",
+        "The retained passive sample is selected by the current pose, PAD, quality, consistency and capture policies. Missing/rejected embeddings cannot be reconstructed from it.",
+        "The coarse center bucket is not an independently calibrated frontal head angle.",
+        "Browser source guidance provides estimated yaw/pitch for seven selected stills per person; calibrated passive yaw, continuous head-turn evidence and true 90-degree profiles are absent.",
+        "All stress sequences deliberately bypass one or two admissions; propagation counts are conditional failures, not natural error rates.",
+        "Fixed roots prevent adaptive reference drift, but cannot certify that initial roots or every direct admission identify the correct person. Zero drift in these trials does not mean zero identity error.",
+        "The retained passive vectors were selected by existing gates; dropped pose evidence and independent identities cannot be recovered from this snapshot."
+      ],
+      "research": [
+        "https://arxiv.org/abs/1607.01450",
+        "https://arxiv.org/abs/1603.03958",
+        "https://openaccess.thecvf.com/content/CVPR2022/papers/Kim_AdaFace_Quality_Adaptive_Margin_for_Face_Recognition_CVPR_2022_paper.pdf"
+      ],
+      "research_scope": "Pose/quality pooling and supervised template adaptation support investigating multiple references; these papers do not validate blind online profile growth in this deployment.",
+      "evidence_sha256": {
+        "pipeline\\recognition\\output\\pose-growth-20261016\\comparison.json": "9d4ef36c41f88500d1d8fd0590785f5cbc01e0db00ba03e5c33c42427b192323",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\live-replay.json": "610d7f4d3376ed6f6f944d807e7aa7034e48b46c00414c46211e6467829c5085",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\pose-summary.json": "77fdded502ebfe22b219e7dad7f79e0d7a7f9b544fba8d64b03b6e993a7afd12",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\hosted-pose-metadata.json": "c922b1880c089fd85caf639d405de5310081c93e6aadaebfab90b50ca30ebea2",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\recorded-opportunities.json": "a6d432d579af1c2790b9d8c83a73140c8cf9537fbc6176408e97dcaff31c75cd",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\source-verification-before.json": "8409bba80091b95418ab5643925afb539eb2997dccd2fe21a67dcf39b9487fde",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\source-restoration.json": "95424f843c724efd08420fdf7a19011a79cdb5f72929b11f29c086296cf10318",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\source-verification-after.json": "ae96d627861c232e55ba827eeb12148c763d6078f27d803225aa0c982141f6d6",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\storage-audit.json": "8df3c109354af7105d709806547a26e309d599489ebe20449f16347a270faa16",
+        "pipeline\\recognition\\output\\pose-growth-20261016\\extra-join-review.json": "c6a5bbee03e709d098d34ae612d50c0e4ad13c37bace2d7cc146f95a8f8f1434"
+      },
+      "verification": {
+        "focused_tests_passed": 5,
+        "static_analysis": "passed",
+        "all_five_live_services_active": true,
+        "engine_or_recorder_restarts_during_study": 0,
+        "runtime_matching_policy_changed": false,
+        "new_runtime_configs_or_models": 0
+      },
+      "correct_positive_replay_decisions": {
+        "fixed_pair": 73800,
+        "fixed_centroid": 75000,
+        "growing_mean": 75000,
+        "growing_pool": 75000,
+        "growing_two_witnesses": 74760,
+        "pose_neighbors": 53020,
+        "pose_neighbors_retry": 75000,
+        "bounded_pool": 75000
+      },
+      "positive_replay_wrong_person_all_methods": 0,
+      "extra_retry_score_evaluations": 33138,
+      "one_imposed_wrong_admission_sequences_per_method": 1050,
+      "one_imposed_wrong_admission_added_wrong_faces": {
+        "fixed_pair": 0,
+        "fixed_centroid": 0,
+        "growing_mean": 455,
+        "growing_pool": 6295,
+        "growing_two_witnesses": 0,
+        "pose_neighbors": 4200,
+        "pose_neighbors_retry": 6300,
+        "bounded_pool": 0
+      },
+      "browser_guidance_absolute_yaw_range_deg": {
+        "partial": [
+          20.3,
+          29.78
+        ],
+        "deeper": [
+          39.7,
+          57.113
+        ],
+        "calibrated_ground_truth": false
+      },
+      "diagnostic_source_sha256_laptop_and_jetson": "2b68c23a4bdc71ac4dfbf36742cd2f6dfa60976c156a77e95fae7fc57d55d69c"
+    },
+    "hosted_source_media_audit": {
+      "originals_checked": 42,
+      "originals_missing_before_repair": 42,
+      "processing_derivatives_checked_and_missing": 35,
+      "prior_sessions_claiming_verified": 6,
+      "audit_states_corrected_using_existing_verifier": true,
+      "exact_originals_recovered_and_restored": 7,
+      "restoration": "SHA-256 and byte size matched original source bindings before upload. Existing authenticated admin signing action; conditional If-None-Match: * writes; downloaded hashes verified afterward. No source was re-encoded and no existing object was overwritten.",
+      "restored_manifest_matches_previous": true,
+      "sessions_verified_after": 1,
+      "sessions_missing_after": 5,
+      "originals_still_missing": 35,
+      "processing_derivatives_still_missing": 35,
+      "application_retention": "retain",
+      "bucket_inventory_after_restoration": {
+        "objects": 7,
+        "bytes": 4431819,
+        "truncated": false
+      },
+      "lifecycle_read": "AccessDenied (403); current credentials cannot inspect lifecycle rules. Cause of object loss is unresolved; application retention alone does not establish bucket retention.",
+      "named_identity_or_embedding_writes": false,
+      "backup_search": "Owned Windows and Jetson data/output/config directories and Jetson enrollment temp directories; 115 Jetson media files, 22,790,192 bytes hashed. Seven exact original matches, no derivative matches. Existing originals were preserved.",
+      "image_review": "Two recovered deeper-side originals inspected without enhancement: far-eye visibility is limited and glasses/hair can obscure landmarks. This does not certify exact yaw or visibility from inferred landmarks.",
+      "remaining": "Recover 35 originals/35 derivatives from another authoritative backup if available; inspect account-level lifecycle/change history to determine why the bucket was empty. Missing media limits image-level re-evaluation; existing canonical vectors remain available.",
+      "browser_check": "Existing browser session redirected to Cloudflare sign-in; no authenticated dashboard available."
+    }
   }
 }

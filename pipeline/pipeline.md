@@ -172,6 +172,19 @@ eligible view; a mandatory frontal start would discard useful side-only visits.
 A true 90-degree profile with a hidden eye is outside the current two-eye
 alignment contract.
 
+The October 16 pose study compared eight reference strategies, all distinct
+seed-pose pairs in six guided enrollments, arrival-order changes and imposed
+wrong admissions. A fixed average recovered ten source-pose comparisons that
+the fixed pair missed, but added no live encounter joins. Growing references
+added one live encounter join; pose chains and adaptive averages could also
+spread imposed wrong admissions. Front-preferred seeds added no live joins,
+and only 4 of 29 retained eligible encounters had two center-view images.
+Keep the stable pair and three coverage views for this pilot. A fixed average
+is a simpler candidate than an angle hierarchy, but changes the acceptance
+region and needs independent return and hard-negative evidence before adoption.
+These selected encounters and same-session probes do not measure visitor recall
+or identity accuracy. See the pose study in the existing receipt below.
+
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
 images make a profile ready for review. Old rejected samples remain inspectable,
@@ -188,6 +201,15 @@ Naming confirms the included encounters and exact source IDs. The enrollment own
 There is no age expiry during this pilot. The 1,500-capture cap still applies: retention removes oldest unreviewed whole encounters, preserves reviewed evidence and drops admissions when protected evidence fills storage. Indefinite retention of every visitor is not established by this bounded pilot. Deletion removes current encounter evidence and obsolete relationship rows, with a bounded tombstone preventing immediate rehydration. On POSIX, SQLite and side files are owner-only; vectors and identity similarity scores stay server-side. Pre-correction crops without the full-source alignment contract remain inspectable evidence but cannot seed current groups or be promoted.
 
 Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/candidate_faces.sqlite3` for capture/quality coverage. Add `--labels <private.jsonl>` only for independent rows containing `encounter_id`, pseudonymous `person_id`, `visit_id` and `reviewed: true`. The report excludes same-visit pairs and never derives truth from recognizer output. Remaining acceptance is natural current-contract capture, independently reviewed returns and different people, an authorized naming action, then normal recognition on a later held-out visit. Loaded Jetson checks must preserve camera freshness, enrollment and recording; synthetic or replay evidence cannot establish live identity accuracy.
+
+The existing `registry data/runtime/enrollment_registry.json` command reports
+source-pose similarities and compares a frozen pair with its frozen average.
+It excludes derived templates and the two seed images from probes and keeps
+model namespaces separate. Its threshold counts omit the competitor margin;
+use them to diagnose coverage, not to calibrate live identity thresholds.
+For image-level studies, rerun `r2:verifySourceMediaForWorker`: stored source
+verification is a past audit, not proof that the objects still exist. The
+receipt records the October 16 source-loss audit and partial exact-byte recovery.
 
 The [October 15 pilot receipt](../jetson/receipts/face-profile-pilot-20261015.json) keeps the source-footprint reproduction, full loaded regression and native capture audit. On Jetson, a 1,500-capture/512-dimension synthetic grouping check took about 253 ms median on one BLAS thread; review caches this work off the inference path. No real cross-visit identity-accuracy claim is established.
 

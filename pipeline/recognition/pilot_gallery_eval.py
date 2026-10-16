@@ -28,6 +28,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 from datetime import date, datetime, time, timedelta
+from itertools import combinations
 
 import numpy as np
 
@@ -38,7 +39,9 @@ from pipeline.recognition.candidate_gallery import (
     candidate_review_payload,
     replay_review_topology,
 )
-from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT, build_candidate_profiles, sample_quality
+from pipeline.recognition.candidate_profiles import (
+    CAPTURE_CONTRACT, PROFILE_MATCH_THRESHOLD, build_candidate_profiles, sample_quality,
+)
 from pipeline.recognition.identity import EnrollmentStore
 from pipeline.recording.library import SITE_TIME_ZONE
 
@@ -65,6 +68,49 @@ def _quantiles(values: list[float]) -> dict[str, float | int | None]:
     }
 
 
+def _seed_pose_diagnostics(raw: list[np.ndarray], poses: list[list[str]]) -> dict[str, Any]:
+    """Compare fixed references with distinct source probes in one namespace."""
+    pose_pairs: dict[str, list[float]] = defaultdict(list)
+    counts: Counter[str] = Counter()
+    for person, vectors in enumerate(raw):
+        for first, second in combinations(range(len(vectors)), 2):
+            roots = vectors[[first, second]]
+            pair_score = float(roots[0] @ roots[1])
+            pose_pair = "__".join(sorted((poses[person][first], poses[person][second])))
+            pose_pairs[pose_pair].append(pair_score)
+            counts["source_seed_pairs"] += 1
+            if pair_score < PROFILE_MATCH_THRESHOLD:
+                counts["incoherent_seed_pairs"] += 1
+                continue
+            counts["coherent_seed_pairs"] += 1
+            centroid = _unit(roots.mean(axis=0))
+            for index, query in enumerate(vectors):
+                if index in (first, second):
+                    continue
+                counts["distinct_held_out_pose_queries"] += 1
+                counts["fixed_pair_passes"] += float((roots @ query).min()) >= PROFILE_MATCH_THRESHOLD
+                counts["fixed_centroid_passes"] += float(centroid @ query) >= PROFILE_MATCH_THRESHOLD
+            for other_person, other in enumerate(raw):
+                if other_person == person:
+                    continue
+                counts["other_person_probes"] += len(other)
+                if len(other):
+                    counts["fixed_pair_other_person_passes"] += int(np.count_nonzero((other @ roots.T).min(axis=1) >= PROFILE_MATCH_THRESHOLD))
+                    counts["fixed_centroid_other_person_passes"] += int(np.count_nonzero(other @ centroid >= PROFILE_MATCH_THRESHOLD))
+    return {
+        "similarity_threshold": PROFILE_MATCH_THRESHOLD,
+        "counts": dict(counts),
+        "same_person_pose_similarity": {key: _quantiles(values) for key, values in sorted(pose_pairs.items())},
+        "evidence_kind": "same_session_source_pose_holdout",
+        "caution": (
+            "Seed images and derived templates are excluded from probes. Pose buckets are labels, not measured angles. "
+            "Pass counts apply the similarity threshold only; they do not apply a competitor margin or establish "
+            "cross-visit accuracy. A fixed centroid broadens the acceptance region at the same threshold. "
+            "This diagnostic does not change live references or enrollment."
+        ),
+    }
+
+
 def registry_diagnostics(path: Path) -> dict[str, Any]:
     """Report only aggregate statistics; never print names or embeddings."""
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -73,6 +119,7 @@ def registry_diagnostics(path: Path) -> dict[str, Any]:
     for store in stores:
         people = [p for p in store.get("identities", []) if p.get("enabled", True)]
         raw: list[np.ndarray] = []
+        poses: list[list[str]] = []
         for person in people:
             samples = person.get("samples") or []
             vectors = person.get("embeddings") or []
@@ -80,6 +127,10 @@ def registry_diagnostics(path: Path) -> dict[str, Any]:
                 raise ValueError("Enrollment samples and embedding vectors disagree")
             chosen = [v for v, s in zip(vectors, samples) if not s.get("is_template")] if samples else vectors
             raw.append(np.stack([_unit(vector) for vector in chosen]) if chosen else np.empty((0, 0)))
+            poses.append([
+                str(sample.get("bucket") or sample.get("pose_bucket") or "unlabelled")
+                for sample in samples if not sample.get("is_template")
+            ] if samples else ["unlabelled"] * len(chosen))
 
         within: list[float] = []
         between: list[float] = []
@@ -108,6 +159,7 @@ def registry_diagnostics(path: Path) -> dict[str, Any]:
             "samples_closer_to_own_profile": own_wins,
             "samples_with_competing_profiles": evaluated,
             "evidence_kind": "guided_enrollment_in_sample_only",
+            "pose_reference_comparison": _seed_pose_diagnostics(raw, poses),
         })
     return {"stores": reports, "cross_visit_accuracy": "not_measured"}
 

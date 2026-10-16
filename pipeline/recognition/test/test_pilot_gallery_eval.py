@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import gzip
+import math
 from pathlib import Path
 
 from pipeline.recognition.pilot_gallery_eval import (
@@ -11,7 +12,45 @@ from pipeline.recognition.pilot_gallery_eval import (
     reviewed_identity_candidates,
     known_visit_candidates,
     runtime_risk_diagnostics,
+    registry_diagnostics,
 )
+
+
+def test_registry_pose_report_uses_distinct_sources_and_keeps_backends_separate(tmp_path: Path) -> None:
+    def vector(angle):
+        radians = math.radians(angle)
+        return [math.cos(radians), math.sin(radians)]
+
+    person = {
+        "label": "private-student", "enabled": True,
+        "embeddings": [vector(angle) for angle in (0, 50, 80, 25)],
+        "samples": [
+            {"bucket": "frontal", "is_template": False},
+            {"bucket": "left_34", "is_template": False},
+            {"bucket": "left", "is_template": False},
+            {"bucket": "template_global", "is_template": True},
+        ],
+    }
+    path = tmp_path / "registry.json"
+    path.write_text(json.dumps({"stores": [
+        {"embedding_backend": "one", "identities": [person]},
+        {"embedding_backend": "other", "identities": [{
+            "label": "another-private-student", "embeddings": [[1, 0, 0]],
+        }]},
+    ]}))
+    before = path.read_bytes()
+    result = registry_diagnostics(path)
+    pose = result["stores"][0]["pose_reference_comparison"]
+    assert pose["counts"]["source_seed_pairs"] == 3
+    assert pose["counts"]["coherent_seed_pairs"] == 2
+    assert pose["counts"]["incoherent_seed_pairs"] == 1
+    assert pose["counts"]["distinct_held_out_pose_queries"] == 2
+    assert pose["counts"]["fixed_pair_passes"] == 0
+    assert pose["counts"]["fixed_centroid_passes"] == 1
+    assert pose["counts"].get("other_person_probes", 0) == 0
+    assert all("template" not in key for key in pose["same_person_pose_similarity"])
+    assert "private-student" not in json.dumps(result)
+    assert path.read_bytes() == before
 
 
 def test_review_candidates_selects_only_one_moment_per_camera_track(tmp_path: Path) -> None:
