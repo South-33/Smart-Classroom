@@ -138,5 +138,94 @@
     "poor_profile_source_export_blocked": true,
     "default_gallery_profiles": 42,
     "excluded_gallery_profiles": 503
+  },
+  "follow_up_review": {
+    "recorded_at_utc": "2026-10-16T08:56:22.015783+00:00",
+    "runtime_source_commit": "333ab6a8",
+    "causes_confirmed": [
+      "A confirmed identity could suppress face checks for six seconds before the 0.35-second interval allowed two passive captures.",
+      "The larger face-quality region could count background texture/light or one good side as face evidence.",
+      "Reference profile verdicts included quality-ineligible historical images.",
+      "Grouping calculated dot products for rejected images that could not enter an automatic group."
+    ],
+    "decisions": {
+      "initial_known_collection": "The store requests the existing capture interval until two useful samples are admitted; recognition reads that result instead of keeping a second progress counter. Normal six-second rechecks resume when complete, deleted, encounter-full or unable to use protected storage. New epochs request their own sources.",
+      "quality_region": "Supersedes the earlier quality_policy.face_region above: rows 44:96, columns 32:80 of the same exact 112x112 BGR input; use weaker-half smoothed sharpness and require both half means within existing light limits.",
+      "quality_contract": "Both half-luma fields are required; refresh measurements from retained pixels before eligibility.",
+      "reporting": "Only eligible captures vote on profile reference verdicts; retained rejected pixels keep their diagnostic similarity scores. Partial clear matches can flag possible duplicates for review.",
+      "compute": "Compare eligible vectors only, while keeping excluded evidence available for inspection.",
+      "live_evidence": "Count overlapping quality rejection reasons per camera in existing gallery health.",
+      "unchanged": "Identity matching thresholds, fixed seeds, camera exposure policy, explicit naming and model selection."
+    },
+    "source_snapshot": "pipeline/recognition/output/passive-audit-20261016/candidate_faces.sqlite3",
+    "capture_cohort": 873,
+    "original_pixels_and_embeddings_sha256": "fef89ef82a1005bd9306e89ae6e6704845b8707f4814565eed8ba476514ad13e",
+    "original_pixels_and_embeddings_unchanged": true,
+    "before": {
+      "eligible_captures": 66,
+      "usable_profiles": 42,
+      "review_ready_profiles": 17,
+      "clear_reference_images": 3
+    },
+    "after": {
+      "eligible_captures": 19,
+      "usable_profiles": 17,
+      "review_ready_profiles": 1,
+      "filled_view_sets": 0,
+      "reference_outcomes": {
+        "clear_reference_match": 3,
+        "below_match_threshold": 16
+      },
+      "all_three_previously_clear_reference_images_retained": true,
+      "local_and_jetson_eligible_capture_ids_equal": true,
+      "read_only_source_export_passed": true
+    },
+    "device_measurement": {
+      "captures": 873,
+      "quality_eligible_captures": 19,
+      "profiles_equal_with_same_quality_policy": true,
+      "grouping_timings": {
+        "all_vectors": {
+          "median_ms": 127.4399095,
+          "p95_ms": 136.4938305
+        },
+        "eligible_vectors": {
+          "median_ms": 90.041623,
+          "p95_ms": 102.02427564999999
+        }
+      },
+      "grouping_baseline": "be77df26 grouping with current capture_quality; same rows/settings",
+      "grouping_warmups": 3,
+      "grouping_timed_calls": 20,
+      "blas_threads": 1,
+      "inner_meter": {
+        "median_ms": 0.2989135,
+        "p95_ms": 0.3237726,
+        "warmups": 100,
+        "timed_calls": 500
+      },
+      "opencv": "4.8.0",
+      "source_sha256": {
+        "pipeline/recognition/candidate_profiles.py": "9a95c9d8b36f2845a08fad249744c31fb234b7b5741d15d4423095b50e95d413",
+        "pipeline/recognition/face_diagnostics.py": "30a9488eb0ea170acc8c044be22b3af0cbb527506767a5b58c2434d376cf41aa"
+      },
+      "scope": "Isolated read-only grouping and one retained 112x112 crop beside live services. No loaded FPS or identity accuracy claim."
+    },
+    "verification": {
+      "python_passed": 366,
+      "python_skipped": 1,
+      "deployment_payload_verified_files": 611,
+      "final_selective_engine_files": 3,
+      "all_five_services_active": true,
+      "zero_restarts_at_health_check": true
+    },
+    "limits": [
+      "Quality remains a pilot heuristic. Stricter two-sided metering reduces retained yield; no independent quality or return-visit identity labels establish its operating accuracy.",
+      "The possible split consists of two profiles with one usable image each. Retained evidence does not justify relaxing the two-source grouping rule.",
+      "New known-visitor capture cadence needs natural current-version visits; missed earlier frames cannot be recovered from this saved gallery.",
+      "Initial known collection can add bounded-rate PAD/AdaFace work. Existing queues and measured-slack scheduling remain in use; this isolated check is not loaded known-visitor capacity proof.",
+      "No named identity was published or changed. Natural return visits, independent review and later authorized naming/recognition acceptance remain necessary."
+    ],
+    "checkpoint_input_reference": "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/blob/027f6149a89100a21e599d38a5010c24968120be/config.json"
   }
 }
