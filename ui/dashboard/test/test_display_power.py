@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 
 import pytest
 
@@ -102,3 +103,58 @@ def test_x11_command_has_session_environment_and_bounded_timeout(monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(RuntimeError, match="unavailable"):
         DisplayPower._xset("q")
+
+
+def test_sleep_refresh_is_bounded_and_recovers_when_display_wakes(tmp_path, monkeypatch):
+    now = [100.0]
+    state = {"on": False}
+    calls = []
+    power = DisplayPower(tmp_path / "display.json")
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+
+    def snapshot():
+        calls.append(now[0])
+        return state
+
+    monkeypatch.setattr(power, "snapshot", snapshot)
+    asleep = power.refresh_interval_ms(33)
+    assert asleep > 33
+    for _ in range(30):
+        assert power.refresh_interval_ms(33) == asleep
+    assert len(calls) == 1  # A paint tick must not launch another X11 probe.
+    assert power.refresh_interval_ms(1000) == 1000  # Preserve a slower selection.
+    state["on"] = True
+    now[0] += 1.1
+    assert power.refresh_interval_ms(33) == 33
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("failure", [None, RuntimeError("X11 unavailable")])
+def test_unknown_power_never_slows_a_possibly_visible_screen(tmp_path, monkeypatch, failure):
+    power = DisplayPower(tmp_path / "display.json")
+
+    def snapshot():
+        if failure:
+            raise failure
+        return {"on": None}
+
+    monkeypatch.setattr(power, "snapshot", snapshot)
+    assert power.refresh_interval_ms(33) == 33
+
+
+def test_a_slow_failed_probe_does_not_start_another_probe_on_the_next_tick(tmp_path, monkeypatch):
+    now = [100.0]
+    calls = []
+    power = DisplayPower(tmp_path / "display.json")
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+
+    def unavailable():
+        calls.append(now[0])
+        now[0] += 3.0
+        raise RuntimeError("X11 timed out")
+
+    monkeypatch.setattr(power, "snapshot", unavailable)
+    assert power.refresh_interval_ms(33) == 33
+    now[0] += .1
+    assert power.refresh_interval_ms(33) == 33
+    assert len(calls) == 1

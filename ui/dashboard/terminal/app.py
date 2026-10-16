@@ -77,6 +77,7 @@ def run_terminal(
     }
     latest_sequences = {"A": -1, "B": -1}
     app = QApplication.instance() or QApplication(sys.argv)
+    power = DisplayPower() if fullscreen and app.platformName() == "xcb" else None
     window = _TerminalWindow()
     window.setWindowTitle(WINDOW_NAME)
     window.setStyleSheet("background: black;")
@@ -119,11 +120,11 @@ def run_terminal(
             view = TerminalView(width=width, height=height)
             layout.addWidget(view)
             app.processEvents()
-    if fullscreen and app.platformName() == "xcb":
+    if power is not None:
         # Restore after mapping/activating the window, which can wake X11.
         app.processEvents()
         try:
-            DisplayPower().restore()
+            power.restore()
         except (OSError, ValueError, RuntimeError):
             logger.exception("Could not restore saved screen power")
     active_renderer = "gl" if isinstance(view, OpenGLTerminalView) else "raster"
@@ -154,6 +155,10 @@ def run_terminal(
         nonlocal last_status_check, status, engine_pid, engine_running
 
         now = time.monotonic()
+        if power is not None:
+            interval_ms = power.refresh_interval_ms(refresh_interval_ms)
+            if timer.interval() != interval_ms:
+                timer.setInterval(interval_ms)
         if last_status_check is None or now - last_status_check >= STATUS_POLL_SECONDS:
             status = read_status(
                 ipc_dir=ipc_dir,

@@ -1,0 +1,279 @@
+{
+  "date": "2026-10-16",
+  "purpose": "Avoid full-rate terminal raster repainting while the physical screen sleeps, preserving the existing live LCD stream and normal redraw cadence after wake.",
+  "baseline_git_revision": "7b458cc9",
+  "candidate_source_sha256": {
+    "ui/dashboard/server/server.py": "33da369e93f8be72cda451a9af97c99b2938f3a54e508d5f284d4c86a710d927",
+    "ui/dashboard/terminal/app.py": "9b07c6f176b6227d0efe4e8d02df7e2952e070dba31aeb98a41fe318a1267052",
+    "ui/dashboard/terminal/power.py": "ca3eb97786a4ce5ef526760f53e9162ae0e26e7984d86315ec56cf20340d1a3e"
+  },
+  "selection": {
+    "renderer": "raster",
+    "awake_refresh_fps": 30,
+    "asleep_refresh_fps": 4,
+    "terminal_power_sample_max_hz": 1,
+    "unknown_power": "retain the configured normal refresh rate",
+    "lcd_stream": {
+      "fps": 4,
+      "max_width": 540,
+      "jpeg_quality": 75
+    }
+  },
+  "method": {
+    "probe": "jetson/benchmark/process_cpu_probe.py",
+    "cpu": "Interval cgroup CPU including service children, plus interval Xorg process CPU. 100 percent is one busy core.",
+    "workload": "Uncontrolled live pilot. Existing cameras, inference, recorder and dashboard remain active. The LCD dialog was closed during CPU samples.",
+    "sample_order": "baseline off; candidate off; candidate on; candidate off again; final candidate after the slow-error probe backoff adjustment.",
+    "final_candidate_difference": "The last adjustment measures the one-second query gap from probe completion. The earlier candidate and final candidate use the same healthy-state redraw policy."
+  },
+  "phases": [
+    {
+      "phase": "before-off",
+      "seconds": 12.012,
+      "service_cpu_percent_one_core": {
+        "engine": 108.22,
+        "remote": 24.63,
+        "terminal": 16.93,
+        "recorder": 5.69,
+        "telemetry": 0.04
+      },
+      "xorg_cpu_percent_one_core": 11.24,
+      "terminal_plus_xorg_cpu_percent_one_core": 28.17,
+      "source_report": "ui/dashboard/output/display-power-20261016/before-off.json"
+    },
+    {
+      "phase": "after-off",
+      "seconds": 12.011,
+      "service_cpu_percent_one_core": {
+        "engine": 105.82,
+        "remote": 24.18,
+        "recorder": 5.91,
+        "terminal": 3.48,
+        "telemetry": 0.02
+      },
+      "xorg_cpu_percent_one_core": 1.75,
+      "terminal_plus_xorg_cpu_percent_one_core": 5.23,
+      "source_report": "ui/dashboard/output/display-power-20261016/after-off.json"
+    },
+    {
+      "phase": "after-on",
+      "seconds": 12.012,
+      "service_cpu_percent_one_core": {
+        "engine": 109.32,
+        "remote": 24.18,
+        "terminal": 17.46,
+        "recorder": 14.41,
+        "telemetry": 0.05
+      },
+      "xorg_cpu_percent_one_core": 13.57,
+      "terminal_plus_xorg_cpu_percent_one_core": 31.03,
+      "source_report": "ui/dashboard/output/display-power-20261016/after-on.json",
+      "display": {
+        "requested_on": true,
+        "on": true
+      },
+      "live_work": {
+        "before": {
+          "published_ns": 302724716629596,
+          "pid": 961409,
+          "cameras": {
+            "A": {
+              "processed": {
+                "current_2s": 29.5,
+                "current_30s": 29.8,
+                "lifetime": 29.953,
+                "lifetime_count": 1948778
+              },
+              "missing": 66,
+              "reconnects": 0
+            },
+            "B": {
+              "processed": {
+                "current_2s": 29.5,
+                "current_30s": 29.8,
+                "lifetime": 29.953,
+                "lifetime_count": 1948778
+              },
+              "missing": 57,
+              "reconnects": 0
+            }
+          }
+        },
+        "after": {
+          "published_ns": 302737097647653,
+          "pid": 961409,
+          "cameras": {
+            "A": {
+              "processed": {
+                "current_2s": 30.0,
+                "current_30s": 29.767,
+                "lifetime": 29.953,
+                "lifetime_count": 1949147
+              },
+              "missing": 68,
+              "reconnects": 0
+            },
+            "B": {
+              "processed": {
+                "current_2s": 30.0,
+                "current_30s": 29.767,
+                "lifetime": 29.953,
+                "lifetime_count": 1949147
+              },
+              "missing": 58,
+              "reconnects": 0
+            }
+          }
+        },
+        "observed_fps": {
+          "A": 29.8,
+          "B": 29.8
+        }
+      }
+    },
+    {
+      "phase": "after-off-repeat",
+      "seconds": 12.012,
+      "service_cpu_percent_one_core": {
+        "engine": 99.43,
+        "remote": 23.66,
+        "recorder": 5.71,
+        "terminal": 3.73,
+        "telemetry": 0.02
+      },
+      "xorg_cpu_percent_one_core": 1.75,
+      "terminal_plus_xorg_cpu_percent_one_core": 5.48,
+      "source_report": "ui/dashboard/output/display-power-20261016/after-off-repeat.json",
+      "display": {
+        "requested_on": false,
+        "on": false
+      },
+      "live_work": {
+        "before": {
+          "published_ns": 302738654973387,
+          "pid": 961409,
+          "cameras": {
+            "A": {
+              "processed": {
+                "current_2s": 30.0,
+                "current_30s": 29.767,
+                "lifetime": 29.953,
+                "lifetime_count": 1949193
+              },
+              "missing": 68,
+              "reconnects": 0
+            },
+            "B": {
+              "processed": {
+                "current_2s": 30.0,
+                "current_30s": 29.767,
+                "lifetime": 29.953,
+                "lifetime_count": 1949193
+              },
+              "missing": 58,
+              "reconnects": 0
+            }
+          }
+        },
+        "after": {
+          "published_ns": 302751119290348,
+          "pid": 961409,
+          "cameras": {
+            "A": {
+              "processed": {
+                "current_2s": 30.0,
+                "current_30s": 29.8,
+                "lifetime": 29.953,
+                "lifetime_count": 1949567
+              },
+              "missing": 68,
+              "reconnects": 0
+            },
+            "B": {
+              "processed": {
+                "current_2s": 30.0,
+                "current_30s": 29.8,
+                "lifetime": 29.953,
+                "lifetime_count": 1949567
+              },
+              "missing": 58,
+              "reconnects": 0
+            }
+          }
+        },
+        "observed_fps": {
+          "A": 30.01,
+          "B": 30.01
+        }
+      }
+    },
+    {
+      "phase": "final-off",
+      "seconds": 12.012,
+      "service_cpu_percent_one_core": {
+        "engine": 106.64,
+        "remote": 23.2,
+        "recorder": 5.72,
+        "terminal": 3.49,
+        "telemetry": 0.02
+      },
+      "xorg_cpu_percent_one_core": 1.33,
+      "terminal_plus_xorg_cpu_percent_one_core": 4.82,
+      "source_report": "ui/dashboard/output/display-power-20261016/final-off.json"
+    }
+  ],
+  "live_verification": {
+    "asleep_lcd_stream": {
+      "seconds": 8.062,
+      "frames_received": 32,
+      "changed_images": 31,
+      "decoded_shape": [
+        960,
+        540,
+        3
+      ],
+      "transport": {
+        "active": true,
+        "target_fps": 4.0,
+        "max_width": 540,
+        "jpeg_quality": 75,
+        "error": null
+      },
+      "output_rate": {
+        "current_2s": 4.0,
+        "current_30s": 1.067,
+        "lifetime": 0.127,
+        "lifetime_count": 32
+      }
+    },
+    "power_read_roundtrip_ms": {
+      "samples": 12,
+      "mean": 27.413,
+      "max": 33.642,
+      "scope": "laptop HTTP round trip over existing remote access"
+    },
+    "final_power": {
+      "requested_on": false,
+      "on": false
+    }
+  },
+  "service_isolation": {
+    "engine_pid_unchanged": true,
+    "recorder_pid_unchanged": true,
+    "engine_restarts": 0,
+    "recorder_restarts": 0
+  },
+  "validation": {
+    "deployed_source_hashes_verified": true,
+    "final_health_passed": true,
+    "python_checks_passed": 38,
+    "test_command": "dev.ps1 test ui/dashboard/test pipeline/preview/test/test_remote_preview.py -q"
+  },
+  "limits": [
+    "Short live resource checks, not matched saturation or loaded-capacity benchmarks.",
+    "Camera rates are completed-counter deltas across published status snapshots; they are not an accuracy claim.",
+    "Scene, recognition and recorder workload can vary between phases; no inference FPS improvement is claimed.",
+    "The stream check proves delivered changing images while asleep, not one unique camera exposure per LCD frame.",
+    "Raster remains a mitigation. The earlier OpenGL corruption cause and long-term stability remain unproved."
+  ]
+}

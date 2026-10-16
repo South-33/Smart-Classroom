@@ -163,6 +163,12 @@ a clear image. Raster is now the default; GL remains an explicit diagnostic
 override. The exact GL/driver cause and long-term stability remain open. The
 earlier short performance qualification does not establish display reliability.
 
+The [October 16 sleep-refresh check](receipts/display-sleep-refresh-20261016.json)
+removes full-rate raster repainting while the screen is off. Terminal redraws
+then match the existing LCD stream's 4 FPS; wake restores the configured rate.
+Live interval probes show lower display CPU, continued remote viewing and no
+engine/recorder restart. These short live checks do not establish loaded capacity.
+
 The October 12 [verified closeout](receipts/whole-appliance-optimization-20261012.json) records the later detector/recognition/sampler/recording-IPC work and qualified native YUYV ingest for Camera B. The final unchanged loaded repeat reached about 29.83 normal / 27.16 busy / 18.49 overload FPS per camera, restored services, and kept overload misses/replacements visible. Deployment alignment matched all 604 runtime files at commit `0b300b06dc20`; the following health probe passed with all five services active and zero restarts. Treat this as the close of the current optimization pass, not as a 30-FPS loaded guarantee or a reason to hide the remaining capacity limit.
 
 The **current October 14 closeout** supersedes those older throughput references for the selected runtime. The [final whole-appliance audit](receipts/whole-appliance-final-audit-20261014.json) completed the standard 20-second warmup plus seven 30-second phases, all 21 enrollment requests / 176 images, eight sealed recording sessions, and zero recording drops while keeping real overload misses and scheduler replacements visible. The subsequent [Camera B YUYV startup qualification](receipts/camera-b-yuyv-startup-reopen-accepted-20261014.json) kept native YUYV active in every sampled phase, wrote 1,385 recording pairs with queue high-water 1/8, and reached about 29.56 busy / 26.86 overload FPS per camera. The bounded reopen is startup-only; it does not skip frames, change pixels, loosen thresholds, or add steady-state work. Benchmark reporting now also separates warmup client retries from measured-phase failures and refuses to certify a requested native-YUYV workload if the camera silently fell back to BGR. Loaded 30 FPS remains a goal, not a correctness requirement.

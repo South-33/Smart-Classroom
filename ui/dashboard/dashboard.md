@@ -61,6 +61,12 @@ and the terminal restores it after its window opens, including after reboot.
 Automatic blanking, dimming and idle suspension remain disabled. Screen viewing
 never wakes the panel; cameras and recording continue while it sleeps.
 
+While X11 reports the screen asleep, terminal redraws match the shared 4 FPS
+LCD-stream cadence. Visible or unknown power state keeps the configured terminal
+rate. One power read per second restores the normal rate after wake; the LCD
+controls poll only while their panel is visible. The [sleep-refresh check](../../jetson/receipts/display-sleep-refresh-20261016.json)
+keeps live CPU, wake and remote-view evidence; it is not a loaded-capacity test.
+
 The terminal uses the raster renderer for stability. On October 16, an operator
 reported visible corruption also captured in the LCD stream: both OpenGL camera
 panes were affected while raster attendance text stayed clear. Restarting with

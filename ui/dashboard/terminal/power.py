@@ -2,19 +2,47 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 import threading
+import time
 from typing import Any
+
+
+LCD_FPS = 4.0
+logger = logging.getLogger(__name__)
 
 
 class DisplayPower:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or Path("~/.config/smartcampus/display.json").expanduser()
         self._lock = threading.Lock()
+        self._refresh_checked_at: float | None = None
+        self._refresh_on: bool | None = None
+        self._refresh_error: str | None = None
+
+    def refresh_interval_ms(self, normal_interval_ms: int) -> int:
+        """Match remote LCD cadence while asleep; retain full speed if unknown."""
+        now = time.monotonic()
+        if self._refresh_checked_at is None or now - self._refresh_checked_at >= 1.0:
+            try:
+                self._refresh_on = self.snapshot()["on"]
+                self._refresh_error = None
+            except (OSError, ValueError, RuntimeError) as exc:
+                error = str(exc)
+                if error != self._refresh_error:
+                    logger.warning("Cannot read screen power; keeping normal refresh: %s", error)
+                self._refresh_error = error
+                self._refresh_on = None
+            self._refresh_checked_at = time.monotonic()
+        return (
+            max(normal_interval_ms, round(1000.0 / LCD_FPS))
+            if self._refresh_on is False else normal_interval_ms
+        )
 
     def _requested_on(self) -> bool:
         try:

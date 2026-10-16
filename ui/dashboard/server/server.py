@@ -49,7 +49,7 @@ from pipeline.recognition.candidate_gallery import (
 )
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
-from ui.dashboard.terminal.power import DisplayPower
+from ui.dashboard.terminal.power import DisplayPower, LCD_FPS
 from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
 from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
@@ -64,7 +64,6 @@ DEFAULT_JPEG_QUALITY = PreviewPolicy().jpeg_quality
 DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
-LCD_FPS = 4.0
 LCD_MAX_WIDTH = 540
 LCD_JPEG_QUALITY = 75
 logger = logging.getLogger(__name__)
