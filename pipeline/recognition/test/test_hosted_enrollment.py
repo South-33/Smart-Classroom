@@ -485,9 +485,6 @@ def test_completed_session_renews_claim_before_cloud_and_local_commit(
                 }
             if path == "r2:createFrameDownloadUrls":
                 return {"downloads": [{"objectKey": frame["objectKey"], "url": "https://example/0"}]}
-            if path == "r2:finalizeSourceMediaForWorker":
-                calls.append("finalize")
-                return None
             raise AssertionError(path)
 
     def fake_download(_url: str, target: Path):
@@ -542,7 +539,7 @@ def test_completed_session_renews_claim_before_cloud_and_local_commit(
     payload = process_uploaded_session(Client(), runtime, "session-1", "token")
 
     assert payload["status"] == "completed"
-    assert calls == ["claim", "renew", "replace", "complete", "local_save", "finalize"]
+    assert calls == ["claim", "renew", "replace", "complete", "local_save"]
 
 
 @pytest.mark.parametrize("local_save_fails", [False, True])
@@ -687,9 +684,6 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
                     "missingCount": 0,
                     "corruptCount": 0,
                 }
-            if path == "r2:finalizeSourceMediaForWorker":
-                calls.append("finalize")
-                return {"retained": True, "deleted": 0}
             raise AssertionError(path)
 
     live_store = EnrollmentStore([], embedding_backend=backend)
@@ -750,7 +744,6 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     expected_calls.append("local_save")
     if local_save_fails:
         expected_calls.append("discard")
-    expected_calls.append("finalize")
     assert calls == expected_calls
 
     monkeypatch.setattr(hosted, "sync_enrollment_identities", lambda *_args: calls.append("converge"))

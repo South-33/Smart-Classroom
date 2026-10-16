@@ -1,7 +1,7 @@
 "use node";
 
 import { createHash } from "node:crypto";
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
@@ -80,18 +80,6 @@ export const createFrameDownloadUrls = internalAction({
       };
     }));
     return { downloads };
-  },
-});
-
-export const deleteFrameObjects = internalAction({
-  args: { objectKeys: v.array(v.string()) },
-  handler: async (_ctx, args) => {
-    const bucket = requireEnv("R2_BUCKET");
-    const client = r2Client();
-    await Promise.all(args.objectKeys.map((objectKey) => client.send(new DeleteObjectCommand({
-      Bucket: bucket,
-      Key: objectKey,
-    }))));
   },
 });
 

@@ -1146,14 +1146,6 @@ def process_uploaded_session(
             if not local_store_committed:
                 _discard_staged_enrollment_store(runtime)
 
-    if result.status == "completed" and token:
-        try:
-            client.action(
-                "r2:finalizeSourceMediaForWorker",
-                {"sessionId": session_id, "workerToken": token},
-            )
-        except Exception as exc:
-            logger.warning("Enrollment %s completed, but source-media finalization failed: %s", session_id, exc)
     logger.info(
         "Enrollment %s processed in %.3fs phases=%s",
         session_id,
@@ -1796,21 +1788,6 @@ class HostedEnrollmentSync:
         finally:
             if not local_store_committed:
                 _discard_staged_enrollment_store(self.runtime)
-
-        try:
-            self.client.action(
-                "r2:finalizeSourceMediaForWorker",
-                {
-                    "sessionId": session_id,
-                    "workerToken": self.worker_token,
-                },
-            )
-        except Exception as exc:
-            logger.warning(
-                "Candidate promotion %s completed, but source-media finalization failed: %s",
-                session_id,
-                exc,
-            )
 
         delete_options = {}
         if confirmed_encounter_ids is not None:

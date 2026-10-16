@@ -162,22 +162,6 @@ export const reserveFrames = internalMutation({
   },
 });
 
-export const uploadedFrameKeys = internalQuery({
-  args: { sessionId: v.id("enrollmentSessions") },
-  handler: async (ctx, args) => {
-    const frames = await ctx.db
-      .query("enrollmentFrames")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
-    return frames.flatMap((frame) => {
-      if (!frame.uploaded) return [];
-      return frame.processingObjectKey && frame.processingUploadedAt
-        ? [frame.objectKey, frame.processingObjectKey]
-        : [frame.objectKey];
-    });
-  },
-});
-
 export const frameManifestForVerification = internalQuery({
   args: { sessionId: v.id("enrollmentSessions") },
   handler: async (ctx, args) => {
@@ -196,18 +180,6 @@ export const frameManifestForVerification = internalQuery({
           expectedSha256: frame.sha256,
           expectedSizeBytes: frame.sizeBytes,
         })),
-    };
-  },
-});
-
-export const sourceMediaStatus = internalQuery({
-  args: { sessionId: v.id("enrollmentSessions") },
-  handler: async (ctx, args) => {
-    const session = await ctx.db.get(args.sessionId);
-    if (!session) throw new Error("Enrollment session not found");
-    return {
-      sourceMediaState: session.sourceMediaState,
-      sourceMediaManifestHash: session.sourceMediaManifestHash,
     };
   },
 });
@@ -288,16 +260,6 @@ export const recordSourceMediaVerification = internalMutation({
       corruptCount,
       sourceMediaManifestHash: state === "verified" ? args.manifestHash : undefined,
     };
-  },
-});
-
-export const markSourceMediaPurged = internalMutation({
-  args: { sessionId: v.id("enrollmentSessions") },
-  handler: async (ctx, args) => {
-    await ctx.db.patch(args.sessionId, {
-      sourceMediaState: "purged",
-      sourceMediaUpdatedAt: Date.now(),
-    });
   },
 });
 
@@ -425,12 +387,6 @@ export const createFrameDownloadUrls = action({
   },
 });
 
-function sourceMediaRetention(): "retain" | "purge_after_embedding" {
-  const policy = process.env.ENROLLMENT_SOURCE_RETENTION ?? "retain";
-  if (policy === "retain" || policy === "purge_after_embedding") return policy;
-  throw new Error("ENROLLMENT_SOURCE_RETENTION must be retain or purge_after_embedding");
-}
-
 export const verifySourceMediaForWorker = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
@@ -458,49 +414,5 @@ export const verifySourceMediaForWorker = action({
       results: verification.results,
     });
     return { ...summary, results: verification.results };
-  },
-});
-
-export const finalizeSourceMediaForWorker = action({
-  args: {
-    sessionId: v.id("enrollmentSessions"),
-    workerToken: v.string(),
-  },
-  handler: async (ctx, args): Promise<{ retained: boolean; deleted: number }> => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (!expectedToken || args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
-    const status = await ctx.runQuery(internal.r2.sourceMediaStatus, { sessionId: args.sessionId });
-    if (sourceMediaRetention() === "retain") {
-      if (status.sourceMediaState !== "verified") {
-        throw new Error(
-          `Cannot retain enrollment media before verification (state=${status.sourceMediaState ?? "unknown"})`,
-        );
-      }
-      // Retention means retention of the complete enrollment capture set:
-      // verified source JPEGs plus their processing derivatives.  Keeping both
-      // lets us audit exactly what the worker saw and rerun enrollment without
-      // requiring a new phone capture. Nothing is deleted unless the explicit
-      // purge policy below is enabled.
-      return { retained: true, deleted: 0 };
-    }
-    if (process.env.ENROLLMENT_ALLOW_SOURCE_PURGE !== "true") {
-      throw new Error("Source-media purge is disabled; set ENROLLMENT_ALLOW_SOURCE_PURGE=true for an explicit purge policy");
-    }
-    if (status.sourceMediaState !== "verified") {
-      throw new Error(
-        `Cannot purge unverified enrollment media (state=${status.sourceMediaState ?? "unknown"})`,
-      );
-    }
-    const objectKeys: string[] = await ctx.runQuery(
-      internal.r2.uploadedFrameKeys,
-      { sessionId: args.sessionId },
-    );
-    if (objectKeys.length) {
-      await ctx.runAction(internal.r2Node.deleteFrameObjects, { objectKeys });
-    }
-    await ctx.runMutation(internal.r2.markSourceMediaPurged, { sessionId: args.sessionId });
-    return { retained: false, deleted: objectKeys.length };
   },
 });

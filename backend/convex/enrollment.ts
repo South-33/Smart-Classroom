@@ -451,7 +451,7 @@ export const updateProcessingStatus = mutation({
     }
     if (args.status === "completed") {
       const sourceState = session.sourceMediaState;
-      if (sourceState !== "verified" && sourceState !== "purged") {
+      if (sourceState !== "verified") {
         throw new Error(
           `Cannot complete enrollment before source media verification (state=${sourceState ?? "unknown"})`,
         );
