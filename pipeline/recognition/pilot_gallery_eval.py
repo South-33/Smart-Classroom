@@ -860,8 +860,10 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
             outcomes[outcome] += 1
     return {
         "captures": len(captures),
+        "quality_eligible_captures": sum(capture["eligible"] for capture in captures),
         "encounters": len(encounters),
         "profiles": len(profiles),
+        "profiles_ready_to_review": sum(profile["ready_to_review"] for profile in profiles if profile["current_crop_contract"]),
         "current_crop_encounters": len(current_members),
         "suggested_groups": sum(profile["suggested_group"] for profile in profiles),
         "view_sets_filled": sum(profile["coverage_complete"] for profile in profiles if profile["current_crop_contract"]),

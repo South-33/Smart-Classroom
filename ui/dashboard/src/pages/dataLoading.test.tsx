@@ -198,15 +198,18 @@ function candidateReport() {
     available: true,
     profiles: [{
       profile_id: "candidate-a", display_name: "Unnamed abc123", encounter_id: "encounter-a",
-      encounter_ids: ["encounter-a", "encounter-b"], capture_count: 2,
+      encounter_ids: ["encounter-a", "encounter-b"], capture_count: 3, usable_capture_count: 2,
       selected_capture_ids: ["capture-a"], suggested_group: true,
       current_crop_contract: true,
       created_at: 1000, last_seen_at: 2000, ready_to_review: true, coverage_complete: false,
       slots: [{ view: "center", label: "Forward", capture_id: "capture-a", selection_score: 0.8 }],
     }],
     encounters: [
-      { encounter_id: "encounter-a", captures: [{ capture_id: "capture-a", selection_score: 0.8, native_face_side_px: 112 }] },
-      { encounter_id: "encounter-b", captures: [{ capture_id: "capture-b", selection_score: 0.6, native_face_side_px: 80, defects: ["Low light"] }] },
+      { encounter_id: "encounter-a", captures: [{ capture_id: "capture-a", eligible: true, selection_score: 0.8, native_face_side_px: 112 }] },
+      { encounter_id: "encounter-b", captures: [
+        { capture_id: "capture-b", eligible: true, selection_score: 0.75, native_face_side_px: 80, defects: [] },
+        { capture_id: "capture-poor", eligible: false, selection_score: 0.99, native_face_side_px: 45, defects: ["Small native face"] },
+      ] },
     ],
   };
 }
@@ -219,7 +222,8 @@ it("shows exact profile sources and quality without treating suggestions as conf
   await act(async () => profile?.click());
   expect(host.textContent).toContain("suggested group");
   expect(host.textContent).toContain("112 native px");
-  expect(host.textContent).toContain("Low light");
+  expect(host.textContent).toContain("Selection rank");
+  expect(host.textContent).toContain("Excluded from enrollment");
   expect(getFaceGalleryCaptureImage).toHaveBeenCalledWith("capture-a");
   expect(host.querySelector<HTMLImageElement>("img.candidate-face")?.src).toContain("data:image/png");
 });
@@ -258,8 +262,8 @@ it("combines every confirmed member and shows the other profile's sources", asyn
   report.profiles!.push({ ...first, profile_id: "other-profile", encounter_id: "encounter-c",
     display_name: "Unnamed other", encounter_ids: ["encounter-c", "encounter-d"], selected_capture_ids: ["capture-c"] });
   report.encounters!.push(
-    { encounter_id: "encounter-c", captures: [{ capture_id: "capture-c", selection_score: 0.8, native_face_side_px: 112 }] },
-    { encounter_id: "encounter-d", captures: [{ capture_id: "capture-d", selection_score: 0.8, native_face_side_px: 112 }] },
+    { encounter_id: "encounter-c", captures: [{ capture_id: "capture-c", eligible: true, selection_score: 0.8, native_face_side_px: 112 }] },
+    { encounter_id: "encounter-d", captures: [{ capture_id: "capture-d", eligible: true, selection_score: 0.8, native_face_side_px: 112 }] },
   );
   vi.mocked(apiGet).mockResolvedValue(report);
   vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
@@ -279,4 +283,28 @@ it("does not poll profiles while the page is hidden", async () => {
   await act(async () => root.render(<CandidateProfilesPage active={false} />));
   await act(async () => vi.advanceTimersByTimeAsync(30000));
   expect(apiGet).not.toHaveBeenCalled();
+});
+
+it("keeps rejected evidence inspectable without offering it for enrollment", async () => {
+  const report = candidateReport();
+  report.profiles[0].usable_capture_count = 0;
+  report.profiles[0].ready_to_review = false;
+  for (const encounter of report.encounters) for (const capture of encounter.captures) capture.eligible = false;
+  vi.mocked(apiGet).mockResolvedValue(report);
+  vi.mocked(sendControl).mockClear();
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  expect(host.querySelector(".candidate-profile-card")).toBeNull();
+  const show = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Show excluded profiles"))!;
+  await act(async () => show.click());
+  await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")!.click());
+  expect(host.textContent).toContain("Needs clearer faces");
+  expect(host.textContent).toContain("Excluded from enrollment");
+  const input = host.querySelector<HTMLInputElement>("#candidate-profile-name")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Student One");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.querySelector<HTMLButtonElement>(".candidate-profile-name button")!.disabled).toBe(true);
+  await act(async () => host.querySelector<HTMLFormElement>(".candidate-profile-name")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(sendControl).not.toHaveBeenCalled();
 });

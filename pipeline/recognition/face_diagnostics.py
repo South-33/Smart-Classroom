@@ -5,6 +5,24 @@ import cv2
 import numpy as np
 
 
+def measure_aligned_face(face: np.ndarray) -> dict[str, float]:
+    """Measure retained AdaFace pixels at one scale, away from hair/background.
+
+    A small smoothing pass reduces sensor/JPEG noise before sharpness metering.
+    These are capture diagnostics, not an identity confidence or blur diagnosis.
+    """
+    if face.shape != (112, 112, 3) or face.dtype != np.uint8:
+        raise ValueError("Aligned face must be a 112x112 uint8 BGR image")
+    gray = _luminance(face)[24:100, 20:92]
+    smooth = cv2.GaussianBlur(gray, (3, 3), 0.7)
+    return {
+        "aligned_laplacian_var": round(_laplacian_variance(smooth), 4),
+        "aligned_mean_luma": round(float(gray.mean()), 4),
+        "aligned_black_clip_ratio": round(float(np.mean(gray <= 8)), 4),
+        "aligned_white_clip_ratio": round(float(np.mean(gray >= 247)), 4),
+    }
+
+
 def measure_face_luma_blur(face_crop: np.ndarray) -> dict[str, float]:
     """Measure only the two pixel diagnostics consumed by enrollment.
 

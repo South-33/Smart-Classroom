@@ -3,9 +3,22 @@ import cv2
 from math import log2
 
 from pipeline.recognition.face_diagnostics import (
+    measure_aligned_face,
     measure_face_crop,
     measure_face_luma_blur,
 )
+
+
+def test_aligned_quality_detects_blur_without_using_the_background():
+    face = np.random.default_rng(52).integers(60, 180, (112, 112, 3), dtype=np.uint8)
+    clear = measure_aligned_face(face)
+    blurred = measure_aligned_face(cv2.GaussianBlur(face, (21, 21), 5))
+    assert clear["aligned_laplacian_var"] > blurred["aligned_laplacian_var"] * 10
+    face[:24] = 255
+    face[100:] = 0
+    face[:, :20] = 255
+    face[:, 92:] = 0
+    assert measure_aligned_face(face) == clear
 
 
 def _scalar_entropy(gray: np.ndarray) -> float:

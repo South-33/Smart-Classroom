@@ -41,7 +41,7 @@ Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 m
 
 | Camera | Driver shutter range | Production target | Production ceiling |
 | --- | ---: | ---: | ---: |
-| ELP | `1..5000` | `70` or 7 ms | `200` or 20 ms |
+| ELP | `1..5000` | `50` or 5 ms | `170` or 17 ms |
 | B0497 | `5..10000` | `80` or 8 ms | `180` or 18 ms |
 
 The driver maxima are not useful production targets. Longer exposures keep the stream bright but smear a moving face.
@@ -281,14 +281,14 @@ Current policy:
 
 | Setting | Value |
 | --- | ---: |
-| Startup shutter / gain | `70 / 0` from production config controls |
+| Startup shutter / gain | `50 / 12` from production config controls |
 | Gain range | `0..100` |
 | Saturation | `128`, the control's maximum, kept pinned |
-| Startup shutter reference | `70` or 7 ms |
-| Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
+| Preferred shutter | `50` or 5 ms; increase gain before longer shutter |
+| Emergency shutter ceiling | `170` or 17 ms, only after gain is exhausted |
 | Close-face threshold | face height at least `10%` of frame |
-| Close-face p90 highlight ceiling | `235` |
-| Useful-room p40 target | `115` after person masking and saturated-sample rejection |
+| Close-face p90 highlight ceiling | `220` |
+| Useful-room p40 target | `98` after person masking and saturated-sample rejection |
 | Meter interval | `0.2 s` |
 | Deadband | `10` luma |
 | Post-write settle | `0.45 s` |
@@ -296,9 +296,15 @@ Current policy:
 
 The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so normal room corrections use a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp. The one exception is a newly available close face after a completed brighten: it may reverse that brighten immediately if its p90 highlight is already unsafe. An unsettled face frame may not stack another brighten.
 
-The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
+The resting reference is `50 / 12`. The measured linear response gives
+`5 × (12 + 63) / (7 × 63) ≈ 0.85` of the old `70 / 0` light response, with
+29% less motion exposure. This is an operating-point estimate; gain amplifies
+noise and cannot restore lost photons. Brightening uses shutter up to 5 ms,
+then gain, and only then longer shutter up to 17 ms. Darkening removes that
+longer shutter first, then gain, then normal shutter. The existing controller
+implements this order; no additional exposure mode or motion estimator is needed.
 
-A close face owns only one upper safety bound: p90 highlight `235`. If that
+A close face owns only one upper safety bound: p90 highlight `220`. If that
 ceiling is exceeded, the controller makes one bounded darkening move (at most
 25%) and waits for fresh post-write evidence before touching another actuator.
 If the face is safely below the ceiling, ordinary room control continues; near
@@ -307,20 +313,20 @@ face-midtone target, because making one face perfect at the cost of a dark room
 hurts YOLO, pose and tracking for everyone else. A face never asks for more
 exposure on its own.
 
-On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. A later retained-recording audit decoded `767` real inside frames (`333` empty-room and `212` usable person frames). Its contact sheets confirmed that p40 below about `40` is visibly poor for the occupied room, `50..80` is usable but dim, and roughly `90..120` is the useful bright-room range. The room target therefore stays `115` with a `10`-luma deadband.
+The retained 767-frame room audit found p40 below about `40` visibly poor,
+`50..80` usable but dim, and roughly `90..120` useful and bright. The October 16
+operator request lowers the room target from `115` to `98` (about 15%) and the
+close-face ceiling from `235` to `220`. An eight-sample live preview probe at
+maximum gain measured room p40 `68` at 17 ms versus `78` at 20 ms. This supports
+the smaller emergency ceiling in that light; it is not a moving-face or loaded
+recognition accuracy check. Very dark rooms can still exhaust gain and shutter.
+See [the quality/exposure receipt](../../jetson/receipts/face-capture-quality-20261016.json).
 
-A targeted close-face audit found `459` exact production-valid large-face
-candidates and decoded `120` representative recordings with zero decode
-failures. The final comparison used the exact live face meter: a 15% inset ROI,
-Gaussian center weighting and weighted p90. With that metric, a ceiling of `190`
-would brake `28/120` representative close faces, while `235` brakes only `8/120`.
-Repeated meaningful center-face clipping appeared only as weighted p90 approached
-the high `240`s (`246.91`, `249.21`, `250.71` for >2% weighted clipping).
-Contact-sheet review also showed `190..230` faces as bright but generally usable
-and repeated obvious washout near the mid/high `240`s. The `235` ceiling keeps a
-small pre-saturation safety margin without sacrificing room brightness for
-ordinary bright faces. The room remains the only source of positive exposure
-requests; `235` is only the close-face anti-washout brake.
+The earlier 120-image close-face audit used the exact live meter: a 15% inset
+ROI, Gaussian center weighting and weighted p90. Repeated center-face clipping
+appeared near the high `240`s; a `190` ceiling darkened many usable faces. The
+current `220` ceiling adds margin after the October 16 bright-face review. The
+room remains the only source of positive exposure requests; the face is an upper bound.
 See [inside-archive-exposure-calibration-20261009.json](../../jetson/receipts/inside-archive-exposure-calibration-20261009.json)
 for the retained real-frame distributions, exact live-meter comparison and the
 final verification receipt.

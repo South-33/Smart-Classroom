@@ -26,6 +26,7 @@ import cv2
 import numpy as np
 
 from pipeline.recognition.gallery_ids import candidate_encounter_id
+from pipeline.recognition.face_diagnostics import measure_aligned_face
 from pipeline.recognition.candidate_profiles import (
     PROFILE_MATCH_THRESHOLD,
     CAPTURE_CONTRACT,
@@ -331,6 +332,7 @@ class CandidateFaceStore:
         self._persisted = 0
         self._captured = 0
         self._skipped_pad = 0
+        self._skipped_quality = 0
         self._skipped_ambiguous = 0
         self._skipped_rate = 0
         self._skipped_encounter_full = 0
@@ -556,6 +558,7 @@ class CandidateFaceStore:
         timestamp = float(timestamp_ms)
         normalized = _unit(vector)
         metrics = dict(quality_metrics or {})
+        metrics.update(measure_aligned_face(face))
         metrics["capture_contract"] = CAPTURE_CONTRACT
         # Diagnostics only. Neither named predictions nor their scores decide
         # capture admission, view selection or anonymous profile membership.
@@ -563,6 +566,9 @@ class CandidateFaceStore:
         metrics["runtime_best_score"] = None if best_score is None else float(best_score)
         quality = sample_quality(metrics, face_bbox, float(metrics.get("face_confidence", 1.0)))
         with self._lock:
+            if not quality["eligible"]:
+                self._skipped_quality += 1
+                return False
             if encounter_id in self._deleted_encounters:
                 return False
             count = self._encounter_counts.get(encounter_id, 0)
@@ -577,7 +583,7 @@ class CandidateFaceStore:
                 self._skipped_inconsistent += 1
                 return False
             if all(
-                any(sample["quality"]["view"] == view and sample["quality"]["selection_score"] >= 0.7 for sample in saved)
+                any(sample["quality"]["eligible"] and sample["quality"]["view"] == view and sample["quality"]["selection_score"] >= 0.7 for sample in saved)
                 for view in ("center", "left", "right")
             ):
                 self._skipped_complete += 1
@@ -844,6 +850,7 @@ class CandidateFaceStore:
                 "encounters": len(self._encounter_counts),
                 "captured": self._captured,
                 "skipped_pad": self._skipped_pad,
+                "skipped_quality": self._skipped_quality,
                 "capture_scope": "all_people",
                 "skipped_ambiguous": self._skipped_ambiguous,
                 "skipped_rate": self._skipped_rate,
@@ -1242,12 +1249,13 @@ def candidate_profile_export(
         raise ValueError("reviewed profile has no retained candidate faces")
     if any(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") != CAPTURE_CONTRACT for row in rows):
         raise ValueError("these captures predate full-source alignment; wait for new native face samples")
-    if confirmed_encounter_ids is not None and len({str(row["face_sha256"]) for row in rows}) < 2:
-        raise ValueError("naming requires at least two distinct exact source faces")
-
+    if any(not capture_quality(row)["eligible"] for row in rows):
+        raise ValueError("these faces fail capture quality checks; wait for clearer samples before naming")
     chosen = select_capture_ids(rows, maximum=max(1, min(int(max_samples), 64)))
     by_capture = {str(row["capture_id"]): row for row in rows}
     selected = [by_capture[identifier] for identifier in chosen]
+    if len({str(row["face_sha256"]) for row in selected}) < 2:
+        raise ValueError("naming requires at least two distinct usable source faces")
 
     backend_ids = {str(row["backend_id"]) for row in rows}
     dimensions = {int(row["embedding_dim"]) for row in rows}

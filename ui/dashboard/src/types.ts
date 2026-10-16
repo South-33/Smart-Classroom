@@ -38,6 +38,7 @@ export interface SmartCampusStatus extends UnknownRecord {
 }
 
 export interface FaceGalleryCapture extends UnknownRecord {
+  eligible?: boolean;
   capture_id?: string;
   created_at?: number;
   frame_index?: number;
@@ -82,6 +83,7 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
     encounter_id: string;
     encounter_ids: string[];
     capture_count: number;
+    usable_capture_count: number;
     selected_capture_ids: string[];
     created_at: number;
     last_seen_at: number;

@@ -11,6 +11,7 @@ from pipeline.recognition.candidate_profiles import (
     build_candidate_profiles,
     capture_view,
     sample_quality,
+    select_capture_ids,
     CAPTURE_CONTRACT,
 )
 from pipeline.recognition.candidate_gallery import replay_review_topology
@@ -32,7 +33,9 @@ def _rows(encounter: str, angles: list[float], *, visit: int, slot: str = "A") -
             "embedding_dim": 2,
             "embedding": np.array([math.cos(radians), math.sin(radians)], dtype="<f4").tobytes(),
             "face_sha256": hashlib.sha256(capture_id.encode()).hexdigest(),
-            "quality_json": json.dumps({"laplacian_var": 80, "mean_luma": 110, "capture_view": "center", "capture_contract": CAPTURE_CONTRACT}),
+            "quality_json": json.dumps({"aligned_laplacian_var": 80, "aligned_mean_luma": 110,
+                "aligned_black_clip_ratio": 0, "aligned_white_clip_ratio": 0,
+                "inter_eye_distance_px": 45, "capture_view": "center", "capture_contract": CAPTURE_CONTRACT}),
             "face_bbox_json": "[0,0,112,112]",
         })
     return rows
@@ -94,11 +97,23 @@ def test_earlier_incomplete_crop_contract_cannot_seed_new_profiles() -> None:
 
 
 def test_quality_ranks_native_detail_and_reports_darkness_separately() -> None:
-    good = sample_quality({"laplacian_var": 100, "mean_luma": 135}, [0, 0, 112, 112])
+    good = sample_quality({"aligned_laplacian_var": 100, "aligned_mean_luma": 135,
+        "aligned_black_clip_ratio": 0, "aligned_white_clip_ratio": 0, "inter_eye_distance_px": 45}, [0, 0, 112, 112])
     poor = sample_quality({"laplacian_var": 20, "mean_luma": 10, "black_clip_ratio": 0.4}, [0, 0, 40, 40])
     assert good["selection_score"] > poor["selection_score"]
     assert "Low light" in poor["defects"]
     assert "Small native face" in poor["defects"]
+    assert good["eligible"] is True
+    assert poor["eligible"] is False
+
+
+def test_view_selection_keeps_distinct_pixels_before_filling_remaining_slots() -> None:
+    rows = _rows("a", [0, 1, 2], visit=1)
+    metrics = json.loads(rows[1]["quality_json"])
+    metrics["capture_view"] = "left"
+    rows[1]["quality_json"] = json.dumps(metrics)
+    rows[1]["face_sha256"] = rows[0]["face_sha256"]
+    assert select_capture_ids(rows, maximum=2) == [rows[0]["capture_id"], rows[2]["capture_id"]]
 
 
 @pytest.mark.parametrize(("offset", "expected"), [(-20, "left"), (0, "center"), (20, "right")])

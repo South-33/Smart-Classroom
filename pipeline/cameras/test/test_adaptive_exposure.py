@@ -369,7 +369,7 @@ def test_outside_production_profile_freezes_exposure_while_person_is_present() -
     assert writes == []
 
 
-def test_inside_production_profile_uses_archive_calibrated_limits() -> None:
+def test_inside_production_profile_spends_gain_before_long_shutter() -> None:
     from pathlib import Path
 
     from pipeline.runtime.config import load_production_config
@@ -378,9 +378,24 @@ def test_inside_production_profile_uses_archive_calibrated_limits() -> None:
         Path("pipeline/runtime/config.json")
     ).app.camera.profiles["inside"]
 
-    assert profile.adaptive_exposure.scene_target_luma == 115
-    assert profile.adaptive_exposure.close_face_height_ratio == 0.10
-    assert profile.adaptive_exposure.close_face_highlight_target_luma == 235
+    profile.adaptive_exposure.post_write_settle_seconds = 0
+    profile.adaptive_exposure.update_interval_seconds = 0
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    dark = np.full((120, 160, 3), 20, dtype=np.uint8)
+    preferred_shutter = profile.uvc_controls["exposure_time_absolute"]
+    initial_gain = profile.uvc_controls["gain"]
+    controller.observe(dark, [], now=1.0)
+    _wait_for_write(writes)
+    assert writes[0][1] == "gain"
+    assert writes[0][2] > initial_gain
+
+    controller.set_current_control("gain", profile.adaptive_exposure.max_exposure)
+    controller.observe(dark, [], now=2.0)
+    _wait_for_write(writes, 2)
+    controller.close()
+    assert writes[1][1] == "exposure_time_absolute"
+    assert preferred_shutter < writes[1][2] <= profile.adaptive_exposure.max_shutter_exposure
 
 
 def test_inside_production_profile_brakes_only_near_real_washout() -> None:
@@ -391,8 +406,7 @@ def test_inside_production_profile_brakes_only_near_real_washout() -> None:
     profile = load_production_config(
         Path("pipeline/runtime/config.json")
     ).app.camera.profiles["inside"]
-    profile.uvc_controls["exposure_time_absolute"] = 70
-    profile.uvc_controls["gain"] = 0
+    policy = profile.adaptive_exposure
     snapshot = SimpleNamespace(
         bbox=(80, 10, 220, 195),
         face_bbox=(100, 20, 200, 100),
@@ -407,8 +421,8 @@ def test_inside_production_profile_brakes_only_near_real_washout() -> None:
         profile,
         setter=lambda *args: safe_writes.append(args),
     )
-    safe_frame = np.full((200, 300, 3), 115, dtype=np.uint8)
-    safe_frame[20:100, 100:200] = 230
+    safe_frame = np.full((200, 300, 3), int(policy.scene_target_luma), dtype=np.uint8)
+    safe_frame[20:100, 100:200] = int(policy.close_face_highlight_target_luma - policy.deadband_luma - 5)
     safe = safe_controller.observe(safe_frame, [snapshot], now=1.0)
     safe_controller.close()
 
@@ -421,16 +435,18 @@ def test_inside_production_profile_brakes_only_near_real_washout() -> None:
         profile,
         setter=lambda *args: hot_writes.append(args),
     )
-    hot_frame = np.full((200, 300, 3), 115, dtype=np.uint8)
-    hot_frame[20:100, 100:200] = 245
+    hot_frame = np.full((200, 300, 3), int(policy.scene_target_luma), dtype=np.uint8)
+    hot_frame[20:100, 100:200] = int(policy.close_face_highlight_target_luma + 15)
     hot = hot_controller.observe(hot_frame, [snapshot], now=1.0)
     _wait_for_write(hot_writes)
     hot_controller.close()
 
     assert hot["adaptive_exposure_source"] == "face"
-    assert hot["adaptive_exposure_target_luma"] == 235.0
+    assert hot["adaptive_exposure_target_luma"] == policy.close_face_highlight_target_luma
     assert hot["adaptive_exposure_decision"] == "darken_face"
-    assert hot_writes == [(0, "exposure_time_absolute", 67)]
+    assert len(hot_writes) == 1
+    assert hot_writes[0][1] == "gain"
+    assert hot_writes[0][2] < profile.uvc_controls["gain"]
 
 
 def test_outside_production_profile_waits_after_person_leaves_before_metering() -> None:

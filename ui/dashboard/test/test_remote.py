@@ -485,9 +485,7 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         max_captures=100,
         max_captures_per_encounter=3,
     )
-    expected_face = np.zeros((112, 112, 3), dtype=np.uint8)
-    expected_face[:, :, 0] = 37
-    expected_face[30:82, 30:82, 1] = 121
+    expected_face = np.random.default_rng(37).integers(60, 180, (112, 112, 3), dtype=np.uint8)
     for index, vector in enumerate((
         [1.0, 0.0, 0.0],
         [0.95, 0.31, 0.0],
@@ -510,7 +508,7 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
             best_score=0.20,
             face_bbox=(10, 20, 110, 140),
             track_bbox=(0, 0, 140, 300),
-            quality_metrics={"laplacian_var": 80.0 + index},
+            quality_metrics={"inter_eye_distance_px": 45},
             association_ambiguous=False,
         )
     store.flush()
@@ -582,7 +580,7 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
         (100, [1.0, 0.0, 0.0], 30),
         (200, [0.99, 0.02, 0.0], 60),
     ):
-        face = np.full((112, 112, 3), value, dtype=np.uint8)
+        face = np.random.default_rng(value).integers(60, 180, (112, 112, 3), dtype=np.uint8)
         assert store.record(
             run_id="review-run",
             slot_id="A",
@@ -600,7 +598,7 @@ def test_remote_face_gallery_review_actions_link_split_and_delete_pixels(tmp_pat
             best_score=0.20,
             face_bbox=(10, 20, 110, 140),
             track_bbox=(0, 0, 140, 300),
-            quality_metrics={"laplacian_var": 80.0},
+            quality_metrics={"inter_eye_distance_px": 45},
             association_ambiguous=False,
         )
     store.flush()
@@ -724,14 +722,14 @@ def test_candidate_review_mutation_waits_for_promotion(tmp_path, monkeypatch) ->
         timestamp_ms=1_000.0,
         embedding=np.asarray([1.0, 0.0], dtype=np.float32),
         embedding_norm=20.0,
-        aligned_face=np.full((112, 112, 3), 60, dtype=np.uint8),
+        aligned_face=np.random.default_rng(60).integers(60, 180, (112, 112, 3), dtype=np.uint8),
         pad_status="live",
         pad_live_score=0.99,
         decision_status="unknown",
         best_score=0.20,
         face_bbox=(10, 20, 110, 140),
         track_bbox=(0, 0, 140, 300),
-        quality_metrics={"laplacian_var": 80.0},
+        quality_metrics={"inter_eye_distance_px": 45},
         association_ambiguous=False,
     )
     store.flush()

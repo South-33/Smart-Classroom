@@ -18,11 +18,9 @@ from pipeline.recognition.candidate_gallery import (
 
 
 def _face(value: int) -> np.ndarray:
-    image = np.zeros((112, 112, 3), dtype=np.uint8)
-    image[:, :, 0] = value
-    image[20:92, 20:92, 1] = min(255, value + 20)
-    image[40:72, 40:72, 2] = min(255, value + 40)
-    return image
+    texture = np.random.default_rng(value).integers(-45, 46, (112, 112))
+    gray = np.clip(40 + value % 150 + texture, 0, 255).astype(np.uint8)
+    return np.repeat(gray[..., None], 3, axis=2)
 
 
 def _record(
@@ -39,6 +37,7 @@ def _record(
     best_score: float | None = 0.1,
     ambiguous: bool = False,
     quality_metrics: dict | None = None,
+    face: np.ndarray | None = None,
 ) -> bool:
     return store.record(
         run_id=run_id,
@@ -50,14 +49,14 @@ def _record(
         timestamp_ms=timestamp_ms,
         embedding=np.asarray(vector, dtype=np.float32),
         embedding_norm=20.0,
-        aligned_face=_face(face_value),
+        aligned_face=_face(face_value) if face is None else face,
         pad_status=pad_status,
         pad_live_score=0.99,
         decision_status=decision_status,
         best_score=best_score,
         face_bbox=(10, 10, 90, 90),
         track_bbox=(0, 0, 120, 280),
-        quality_metrics=quality_metrics or {"laplacian_var": 80.0, "mean_luma": 110.0},
+        quality_metrics={"inter_eye_distance_px": 40, **(quality_metrics or {})},
         association_ambiguous=ambiguous,
     )
 
@@ -530,6 +529,55 @@ def test_tracker_continuity_does_not_admit_a_contradictory_face(tmp_path) -> Non
         assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000, vector=[1, 0], face_value=index * 10)
     assert not _record(store, track_id=1, frame_index=3, timestamp_ms=3000, vector=[0, 1], face_value=30)
     assert store.status()["skipped_inconsistent"] == 1
+
+
+@pytest.mark.parametrize("defect", ["small", "blurred", "dark", "washed_out", "edge"])
+def test_unusable_pixels_cannot_become_an_immutable_seed(tmp_path, defect) -> None:
+    store = _store(tmp_path / "faces.sqlite3")
+    face = _face(80)
+    metrics = {"laplacian_var": 1000, "mean_luma": 135}
+    if defect == "small":
+        metrics["min_face_side_px"] = 45
+    elif defect == "blurred":
+        face = cv2.GaussianBlur(face, (21, 21), 5)
+    elif defect == "dark":
+        face = (face * 0.1).astype(np.uint8)
+    elif defect == "washed_out":
+        face[:] = 255
+    else:
+        metrics["edge_touch_ratio"] = 0.01
+    assert not _record(store, track_id=1, frame_index=1, timestamp_ms=1000,
+                       vector=[1, 0], face_value=80, face=face, quality_metrics=metrics)
+    assert store.status()["skipped_quality"] == 1
+    assert store.status()["pending"] == 0
+    assert _record(store, track_id=1, frame_index=2, timestamp_ms=2000,
+                   vector=[0, 1], face_value=80)
+    store.close()
+
+
+def test_saved_poor_quality_faces_cannot_be_promoted_or_suggest_a_group(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    for index in (1, 2):
+        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
+                       vector=[1, 0], face_value=index * 20)
+        assert _record(store, track_id=2, frame_index=10 + index, timestamp_ms=10000 + index * 1000,
+                       vector=[1, 0], face_value=60 + index * 20)
+    store.close()
+    with sqlite3.connect(path) as database, database:
+        for capture_id, raw in database.execute("SELECT capture_id,quality_json FROM captures WHERE track_id=1").fetchall():
+            metrics = json.loads(raw)
+            metrics["aligned_mean_luma"] = 5
+            database.execute("UPDATE captures SET quality_json=? WHERE capture_id=?", (json.dumps(metrics), capture_id))
+    report = candidate_review_payload(path)
+    assert len(report["profiles"]) == 2
+    profile = next(profile for profile in report["profiles"] if profile["usable_capture_count"] == 0)
+    assert profile["ready_to_review"] is False
+    assert profile["coverage_complete"] is False
+    assert profile["usable_capture_count"] == 0
+    assert report["review_store"]["captures"] == 4
+    with pytest.raises(ValueError, match="fail capture quality"):
+        candidate_profile_export(path, profile["encounter_id"], confirmed_encounter_ids=profile["encounter_ids"])
 
 
 def test_naming_uses_only_the_operator_confirmed_source_snapshot(tmp_path) -> None:

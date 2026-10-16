@@ -44,8 +44,11 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const [name, setName] = useState("");
   const [working, setWorking] = useState(false);
   const [page, setPage] = useState(0);
+  const [showExcluded, setShowExcluded] = useState(false);
 
-  const profiles = report?.profiles ?? [];
+  const allProfiles = report?.profiles ?? [];
+  const excludedProfiles = allProfiles.filter((profile) => !profile.current_crop_contract || !profile.usable_capture_count).length;
+  const profiles = allProfiles.filter((profile) => showExcluded || (profile.current_crop_contract && profile.usable_capture_count > 0));
   const encounters = report?.encounters ?? [];
   const captures = useMemo(() => new Map([...encounters, ...(snapshot?.encounters ?? [])].flatMap((encounter) =>
     (encounter.captures ?? []).map((capture) => [text(capture.capture_id), capture] as const),
@@ -53,9 +56,9 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const selected = snapshot?.profiles?.find((profile) => profile.profile_id === selectedId);
   const members = snapshot?.encounters ?? [];
   const included = members.filter((encounter) => !excluded.includes(text(encounter.encounter_id)));
-  const sourceIds = included.flatMap((encounter) => (encounter.captures ?? []).map((capture) => text(capture.capture_id)));
+  const sourceIds = included.flatMap((encounter) => (encounter.captures ?? []).filter((capture) => capture.eligible === true).map((capture) => text(capture.capture_id)));
   const distinctSources = new Set(included.flatMap((encounter) =>
-    (encounter.captures ?? []).map((capture) => text(capture.face_sha256, text(capture.capture_id))),
+    (encounter.captures ?? []).filter((capture) => capture.eligible === true).map((capture) => text(capture.face_sha256, text(capture.capture_id))),
   )).size;
   const lastPage = Math.max(0, Math.ceil(profiles.length / 24) - 1);
   const currentPage = Math.min(page, lastPage);
@@ -161,6 +164,9 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
     </header>
     {error && <div className="inline-message" role="alert">{error}</div>}
     {message && <div className="inline-message" role="status">{message}</div>}
+    {excludedProfiles > 0 && <button className="secondary-button" onClick={() => setShowExcluded((value) => !value)}>
+      {showExcluded ? "Hide excluded profiles" : `Show excluded profiles (${excludedProfiles})`}
+    </button>}
     {lastSeparation && <button className="secondary-button" disabled={working} onClick={() => void correctGroup("allow_link")}>Clear last separation</button>}
     {capacity > 0 && number(report?.review_store?.captures) >= capacity &&
       <div className="inline-message" role="status">Capture storage is full. Name or delete reviewed profiles to make room.</div>}
@@ -173,12 +179,12 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
               aria-pressed={selectedId === profile.profile_id} onClick={() => select(profile.profile_id)}>
               {cover && <FaceImage capture={cover} />}
               <strong>{profile.display_name}</strong>
-              <span>{!profile.current_crop_contract ? "Needs new capture" : profile.coverage_complete ? "View set filled" : profile.ready_to_review ? "Ready for review" : "Collecting"}</span>
+              <span>{!profile.current_crop_contract ? "Needs new capture" : !profile.usable_capture_count ? "Needs clearer faces" : profile.coverage_complete ? "View set filled" : profile.ready_to_review ? "Ready for review" : "Collecting"}</span>
               <span>{profile.encounter_ids.length} capture set{profile.encounter_ids.length === 1 ? "" : "s"}</span>
             </button>;
           })}
         </div>
-        {!profiles.length && <div className="empty-detail"><h3>No profiles yet</h3><p>Clear faces will appear here as the cameras observe normal visits.</p></div>}
+        {!profiles.length && <div className="empty-detail"><h3>Waiting for clear faces</h3><p>Usable faces will appear here as the cameras observe normal visits.</p></div>}
         {lastPage > 0 && <div className="candidate-profile-pagination">
           <button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
           <span>{currentPage + 1} / {lastPage + 1}</span>
@@ -194,18 +200,18 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
             {selected.slots.map((slot) => {
               const capture = slot.capture_id ? captures.get(slot.capture_id) : null;
               return <div key={slot.view} className="candidate-profile-slot">
-                {capture ? <FaceImage capture={capture} /> : <div className="candidate-face unavailable">Not captured</div>}
+                {capture ? <FaceImage capture={capture} /> : <div className="candidate-face unavailable">No usable capture</div>}
                 <strong>{slot.label}</strong>
-                <span>{slot.selection_score == null ? "Missing" : `Image quality ${Math.round(slot.selection_score * 100)}/100`}</span>
+                <span>{slot.selection_score == null ? "Waiting for a clearer view" : `Selection rank ${Math.round(slot.selection_score * 100)}/100`}</span>
               </div>;
             })}
           </div>
-          <p className="candidate-profile-note">Views are approximate. Higher image-quality scores favor clearer samples; they do not confirm who a person is.</p>
+          <p className="candidate-profile-note">Views are approximate. Only faces that pass capture quality checks can be enrolled. Rank orders those samples; it does not confirm identity.</p>
           <form className="candidate-profile-name" onSubmit={(event) => void nameProfile(event)}>
             <label htmlFor="candidate-profile-name">Name for the included faces</label>
             <div><input id="candidate-profile-name" value={name} onChange={(event) => setName(event.target.value)} disabled={working} autoComplete="off" />
               <button className="primary-button" type="submit" disabled={working || !selected.current_crop_contract || !name.trim() || distinctSources < 2}>Name and enroll</button></div>
-            {distinctSources < 2 && <span>Waiting for a second distinct source face.</span>}
+            {distinctSources < 2 && <span>Waiting for two distinct faces that pass quality checks.</span>}
           </form>
           <div className="candidate-profile-encounters" aria-label="Profile source encounters">
             {members.map((encounter) => {
@@ -219,7 +225,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
                 </header>
                 <div className="candidate-source-faces">{(encounter.captures ?? []).map((capture) => <figure key={capture.capture_id}>
                   <FaceImage capture={capture} />
-                  <figcaption>{number(capture.native_face_side_px)} native px · score {Math.round(number(capture.selection_score) * 100)}
+                  <figcaption>{number(capture.native_face_side_px)} native px · {capture.eligible ? `rank ${Math.round(number(capture.selection_score) * 100)}` : "Excluded from enrollment"}
                     <span>{(capture.defects ?? []).join(" · ")}</span></figcaption>
                 </figure>)}</div>
               </section>;

@@ -1,0 +1,96 @@
+{
+  "recorded_at_utc": "2026-10-16T07:50:37.725398+00:00",
+  "question": "Reject unsuitable automatic enrollment sources while reducing inside motion exposure without another inference model.",
+  "decision": {
+    "inside_start_shutter_ms": 5,
+    "inside_start_gain": 12,
+    "inside_target_luma": 98,
+    "inside_max_shutter_ms": 17,
+    "inside_face_highlight_ceiling": 220,
+    "outside_policy_unchanged": true,
+    "light_response_estimate": "5*(12+63)/(7*63)=0.85034 of old 7ms/gain-0 operating point; gain+63 is the retained ELP calibration",
+    "motion_exposure_reduction_at_start": 0.2857142857142857,
+    "emergency_exposure_reduction": 0.15000000000000002
+  },
+  "quality_policy": {
+    "native_min_face_side_px": 80,
+    "native_min_eye_distance_px": 32,
+    "min_landmark_confidence": 0.8,
+    "standardized_smoothed_laplacian_variance_min": 40,
+    "face_region_mean_luma_range": [
+      45,
+      205
+    ],
+    "maximum_black_or_white_clip_fraction": 0.1,
+    "reject_frame_edges": true,
+    "face_region": "aligned 112x112 BGR input; rows 24:100, columns 20:92; 3x3 Gaussian sigma 0.7 before Laplacian variance",
+    "application": [
+      "new capture admission",
+      "automatic grouping seeds and queries",
+      "view coverage and review readiness",
+      "server-side promotion"
+    ],
+    "old_evidence": "preserved; only eligible sources can be published"
+  },
+  "source_snapshot": {
+    "path": "pipeline/recognition/output/quality-20261016/candidate_faces.sqlite3",
+    "sha256": "b505f04dc9d80fdb1d980dff49ed5e0c969235087fa00028786cf60e5050f906",
+    "captures": 437,
+    "encounters": 265
+  },
+  "source_crop_audit": {
+    "quality_eligible_captures": 64,
+    "profiles_with_two_eligible_sources": 17,
+    "by_camera": {
+      "A": {
+        "captures": 228,
+        "eligible": 20
+      },
+      "B": {
+        "captures": 209,
+        "eligible": 44
+      }
+    },
+    "defects": {
+      "Low light": 156,
+      "Low sharpness": 266,
+      "Clipped lighting": 61,
+      "Old crop contract": 6,
+      "Uncertain landmarks": 148,
+      "Small native face": 281,
+      "Frame edge": 32
+    }
+  },
+  "live_preview_probe": {
+    "gain": 100,
+    "shutter_17ms_room_p40": 68,
+    "shutter_20ms_room_p40": 78,
+    "fresh_samples_each": 8,
+    "observed_ratio": 0.8717948717948718,
+    "adaptive_restored": true,
+    "limitation": "Preview-derived room p40 without person masking; sampled once in current lighting. Not native face sharpness, a repeated photometric calibration or loaded recognition validation."
+  },
+  "validation": {
+    "focused_python_passed": 317,
+    "focused_python_skipped": 2,
+    "dashboard_tests_passed": 78,
+    "dashboard_build_types_and_knip": "passed",
+    "focused_after_selection_change_passed": 62
+  },
+  "references": [
+    "https://docs.baslerweb.com/optimizing-image-quality",
+    "https://pages.nist.gov/frvt/html/frvt_quality.html",
+    "https://openaccess.thecvf.com/content/CVPR2022/html/Kim_AdaFace_Quality_Adaptive_Margin_for_Face_Recognition_CVPR_2022_paper.html"
+  ],
+  "limits": [
+    "Pilot image-quality floors selected using retained crop inspection; no independent quality labels or post-change moving-person acceptance rate.",
+    "Weighted rank and embedding similarity are not identity accuracy. Classical sharpness can still be affected by texture, glasses and noise.",
+    "Shorter shutter can reduce signal in a dark room after gain is exhausted; useful-light moving visits remain necessary to verify the balance.",
+    "No additional detector, PAD, embedding model or quality network; isolated metering overhead is not a whole-appliance capacity claim."
+  ],
+  "measured_source_sha256": {
+    "pipeline/recognition/face_diagnostics.py": "8451526c8b0d6c1e34f447da0621508dee2bbb29d1791b8e63837eb6c901906f",
+    "pipeline/recognition/candidate_profiles.py": "24183497b7e80afc9264c46b46636dc2b59afd9a5261dac364ac23025aa4e6e2",
+    "pipeline/runtime/config.json": "55f2fc54b858b496bf21b4551d368ebaed7c8763eaffafc4c78da72767781686"
+  }
+}

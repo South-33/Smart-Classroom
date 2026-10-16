@@ -25,7 +25,11 @@ def sample_quality(
     face_bbox: Sequence[int] | None,
     confidence: float = 1.0,
 ) -> dict[str, Any]:
-    """Rank native capture quality; expose defects separately from the score."""
+    """Apply capture floors before ranking the remaining useful samples.
+
+    The pilot floors use native geometry and standardized face-region pixels.
+    A weighted rank cannot compensate for a failed floor.
+    """
     def value(key: str, default: float = 0.0) -> float:
         raw = metrics.get(key, default)
         return float(raw) if isinstance(raw, (int, float)) and np.isfinite(raw) else default
@@ -33,10 +37,14 @@ def sample_quality(
     size = value("min_face_side_px")
     if size <= 0 and face_bbox is not None:
         size = min(face_bbox[2] - face_bbox[0], face_bbox[3] - face_bbox[1])
-    blur = max(0.0, value("laplacian_var"))
-    luma = value("mean_luma")
-    black = max(0.0, min(1.0, value("black_clip_ratio")))
-    white = max(0.0, min(1.0, value("white_clip_ratio")))
+    measured = all(
+        isinstance(metrics.get(key), (int, float)) and np.isfinite(metrics[key])
+        for key in ("aligned_laplacian_var", "aligned_mean_luma", "aligned_black_clip_ratio", "aligned_white_clip_ratio")
+    )
+    blur = max(0.0, value("aligned_laplacian_var", value("laplacian_var")))
+    luma = value("aligned_mean_luma", value("mean_luma"))
+    black = max(0.0, min(1.0, value("aligned_black_clip_ratio", value("black_clip_ratio"))))
+    white = max(0.0, min(1.0, value("aligned_white_clip_ratio", value("white_clip_ratio"))))
     score = (
         0.30 * max(0.0, min(1.0, confidence))
         + 0.25 * blur / (blur + 45.0)
@@ -44,17 +52,24 @@ def sample_quality(
         + 0.20 * max(0.0, 1.0 - abs(luma - 135.0) / 135.0)
     ) * (1.0 - max(black, white))
     defects = []
-    if luma < 32:
+    if not measured:
+        defects.append("Quality not measured")
+    if luma < 45:
         defects.append("Low light")
-    if blur < 30:
+    if luma > 205:
+        defects.append("Too bright")
+    if blur < 40:
         defects.append("Low sharpness")
-    if size < 64:
+    if size < 80 or value("inter_eye_distance_px") < 32:
         defects.append("Small native face")
+    if not np.isfinite(confidence) or confidence < 0.8:
+        defects.append("Uncertain landmarks")
     if max(black, white) > 0.1:
         defects.append("Clipped lighting")
     if value("edge_touch_ratio") > 0:
         defects.append("Frame edge")
     return {
+        "eligible": not defects,
         "selection_score": round(float(score), 4),
         "native_face_side_px": int(size),
         "sharpness": round(blur, 4),
@@ -83,20 +98,29 @@ def capture_view(landmarks: np.ndarray | None) -> str:
 def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
     metrics = json.loads(str(row["quality_json"] or "{}"))
     bbox = json.loads(str(row["face_bbox_json"] or "null"))
-    return sample_quality(metrics, bbox, float(metrics.get("face_confidence", 1.0)))
+    quality = sample_quality(metrics, bbox, float(metrics.get("face_confidence", 1.0)))
+    if metrics.get("capture_contract") != CAPTURE_CONTRACT:
+        quality["defects"].append("Old crop contract")
+        quality["eligible"] = False
+    return quality
 
 
 def select_capture_ids(rows: Sequence[Mapping[str, Any]], maximum: int = 5) -> list[str]:
     """Choose useful observed views, then the best distinct remaining pixels."""
     qualities = {str(row["capture_id"]): capture_quality(row) for row in rows}
-    ranked = sorted(rows, key=lambda row: qualities[str(row["capture_id"])]["selection_score"], reverse=True)
+    ranked = sorted(
+        (row for row in rows if qualities[str(row["capture_id"])]["eligible"]),
+        key=lambda row: qualities[str(row["capture_id"])]["selection_score"], reverse=True,
+    )
     selected: list[Mapping[str, Any]] = []
+    used_ids: set[str] = set()
+    used_pixels: set[str] = set()
     for view, _label in VIEWS:
-        best = next((row for row in ranked if qualities[str(row["capture_id"])]["view"] == view), None)
+        best = next((row for row in ranked if qualities[str(row["capture_id"])]["view"] == view and str(row["face_sha256"]) not in used_pixels), None)
         if best is not None:
             selected.append(best)
-    used_ids = {str(row["capture_id"]) for row in selected}
-    used_pixels = {str(row["face_sha256"]) for row in selected}
+            used_ids.add(str(best["capture_id"]))
+            used_pixels.add(str(best["face_sha256"]))
     for row in ranked:
         if len(selected) >= maximum:
             break
@@ -188,7 +212,8 @@ def build_candidate_profiles(
         seeds = eligible_seeds.get(namespace, [])
         compatible: list[tuple[float, _Group]] = []
         captures = [rows[position] for position in positions]
-        if matrix is not None and seeds and len({str(row["face_sha256"]) for row in captures}) >= 2:
+        usable = all(qualities[position]["eligible"] for position in positions)
+        if usable and matrix is not None and seeds and len({str(row["face_sha256"]) for row in captures}) >= 2:
             query_positions = [local_position[position] for position in positions]
             seed_positions = [local_position[position] for group in seeds for position in group.seed]
             scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=(0, 2))
@@ -216,7 +241,7 @@ def build_candidate_profiles(
             seed = by_encounter[first_encounter][:2]
             group = _Group(set(component), positions, seed, namespace)
             groups.append(group)
-            if matrix is not None and len(seed) == 2 and len({str(rows[position]["face_sha256"]) for position in seed}) == 2:
+            if usable and matrix is not None and len(seed) == 2 and len({str(rows[position]["face_sha256"]) for position in seed}) == 2:
                 indices = [local_position[position] for position in seed]
                 if float(matrix[np.ix_(indices, indices)].min()) >= PROFILE_MATCH_THRESHOLD:
                     eligible_seeds.setdefault(namespace, []).append(group)
@@ -224,16 +249,17 @@ def build_candidate_profiles(
     profiles = []
     for group in groups:
         captures = [rows[position] for position in group.positions]
+        usable_positions = [position for position in group.positions if qualities[position]["eligible"]]
         selected = []
         slots = []
         for view, label in VIEWS:
-            candidates = [(rows[position], qualities[position]) for position in group.positions if qualities[position]["view"] == view]
+            candidates = [(rows[position], qualities[position]) for position in group.positions if qualities[position]["eligible"] and qualities[position]["view"] == view]
             best = max(candidates, key=lambda item: item[1]["selection_score"]) if candidates else None
             slots.append({"view": view, "label": label, "capture_id": str(best[0]["capture_id"]) if best else None, "selection_score": best[1]["selection_score"] if best else None})
             if best:
                 selected.append(str(best[0]["capture_id"]))
         if not selected:
-            best_position = max(group.positions, key=lambda position: qualities[position]["selection_score"])
+            best_position = max(usable_positions or group.positions, key=lambda position: qualities[position]["selection_score"])
             selected = [str(rows[best_position]["capture_id"])]
         seed_id = str(rows[group.seed[0]]["encounter_id"])
         profiles.append({
@@ -242,6 +268,7 @@ def build_candidate_profiles(
             "encounter_id": seed_id,
             "encounter_ids": sorted(group.members),
             "capture_count": len(captures),
+            "usable_capture_count": len(usable_positions),
             "selected_capture_ids": selected,
             "created_at": min(float(row["created_at"]) for row in captures),
             "last_seen_at": max(float(row["created_at"]) for row in captures),
@@ -249,6 +276,6 @@ def build_candidate_profiles(
             "current_crop_contract": all(namespace_of[position][2] == CAPTURE_CONTRACT for position in group.positions),
             "slots": slots,
             "coverage_complete": all(slot["selection_score"] is not None and slot["selection_score"] >= 0.7 for slot in slots),
-            "ready_to_review": len({str(row["face_sha256"]) for row in captures}) >= 2,
+            "ready_to_review": len({str(rows[position]["face_sha256"]) for position in usable_positions}) >= 2,
         })
     return sorted(profiles, key=lambda item: item["last_seen_at"], reverse=True)

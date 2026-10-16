@@ -156,6 +156,11 @@ does not establish arrival; no observation does not prove absence. Missing raw
 face crops, embeddings, sensor exposures or physical device readback cannot be
 reconstructed by rearranging existing metadata.
 
+Unnamed profiles show usable capture sets by default. **Show excluded profiles**
+keeps earlier poor evidence available for inspection. Naming sends only eligible
+source images and requires two distinct sources; the pipeline owner enforces the
+same rule on the server. Selection rank orders samples after quality checks.
+
 ## Query costs
 
 Current-day attendance and recording queries share the recording owner's manifest
