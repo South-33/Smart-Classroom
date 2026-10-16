@@ -49,6 +49,7 @@ from pipeline.recognition.candidate_gallery import (
 )
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
+from ui.dashboard.terminal.power import DisplayPower
 from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
 from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
@@ -461,6 +462,7 @@ class RemoteServer:
             attendance_path=self.attendance_path,
         )
         self.resources = HostResourceSampler()
+        self.display_power = DisplayPower()
         self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)
         self._shutdown_requested = threading.Event()
         self._uvicorn: uvicorn.Server | None = None
@@ -476,6 +478,7 @@ class RemoteServer:
             Route("/api/v1/ping", self._ping, methods=["GET"]),
             Route("/api/v1/status", self._status, methods=["GET"]),
             Route("/api/v1/room", self._room, methods=["GET"]),
+            Route("/api/v1/display", self._display, methods=["GET", "POST"]),
             Route("/api/v1/attendance/calendar", self._attendance_calendar, methods=["GET"]),
             Route("/api/v1/attendance", self._attendance, methods=["GET"]),
             Route("/api/v1/recordings", self._recordings, methods=["GET"]),
@@ -579,6 +582,23 @@ class RemoteServer:
         if recorder is not None:
             status["recorder"] = recorder
         return self._json(status)
+
+    async def _display(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            if request.method == "POST":
+                payload = await self._payload(request)
+                if type(payload.get("on")) is not bool:
+                    raise ValueError("on must be a boolean")
+                result = await run_in_threadpool(self.display_power.set_power, payload["on"])
+            else:
+                result = await run_in_threadpool(self.display_power.snapshot)
+            return self._json(result)
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        except (OSError, RuntimeError) as exc:
+            return self._json({"error": str(exc)}, status_code=503)
 
     async def _room(self, request: Request) -> Response:
         if error := self._auth_error(request):

@@ -17,6 +17,7 @@ from pipeline.attendance.store import AttendanceStore
 from pipeline.recognition.candidate_gallery import CandidateFaceStore
 from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.server import RemoteServer
+from ui.dashboard.terminal.power import DisplayPower
 from pipeline.preview.ipc import PreviewStreamWriter, write_status
 
 
@@ -187,6 +188,51 @@ def test_remote_bridge_token_is_enforced(tmp_path) -> None:
         if server_thread.ident is not None:
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+
+
+def test_display_control_is_authenticated_and_independent_of_engine(tmp_path, monkeypatch) -> None:
+    calls = []
+    state = {"on": True, "failed": False}
+
+    def xset(*args):
+        calls.append(args)
+        if state["failed"]:
+            raise RuntimeError("Display disconnected")
+        if "force" in args:
+            state["on"] = args[-1] == "on"
+        return f"DPMS is Enabled\n Monitor is {'On' if state['on'] else 'Off'}\n"
+
+    monkeypatch.setattr(DisplayPower, "_xset", staticmethod(xset))
+    server = RemoteServer(host="127.0.0.1", port=0, ipc_dir=tmp_path, token="test", room_controller=None)
+    server.display_power = DisplayPower(tmp_path / "display.json")
+    thread = _server_thread(server)
+
+    def request(method, payload=None, token="test"):
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3)
+        try:
+            connection.request(method, "/api/v1/display", body=json.dumps(payload) if payload is not None else None,
+                               headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+            response = connection.getresponse()
+            return response.status, json.loads(response.read())
+        finally:
+            connection.close()
+
+    try:
+        thread.start()
+        assert request("GET", token="wrong")[0] == 401
+        assert request("POST", {"on": False}, token="wrong")[0] == 401
+        assert request("POST", {"on": "false"})[0] == 400
+        assert calls == []
+        assert request("POST", {"on": False}) == (200, {"requested_on": False, "on": False})
+        calls.clear()
+        assert request("GET") == (200, {"requested_on": False, "on": False})
+        assert calls == [("q",)]
+        state["failed"] = True
+        assert request("POST", {"on": True}) == (503, {"error": "Display disconnected"})
+        assert json.loads(server.display_power.path.read_text()) == {"on": False}
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
 
 
 def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:

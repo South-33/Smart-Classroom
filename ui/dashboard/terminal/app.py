@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-import subprocess
 from pathlib import Path
 import sys
 import time
@@ -21,6 +20,7 @@ if str(SRC_DIR) not in sys.path:
 
 from ui.dashboard.terminal.layout import TERMINAL_HEIGHT, TERMINAL_WIDTH  # noqa: E402
 from ui.dashboard.terminal.view import OpenGLTerminalView, TerminalView  # noqa: E402
+from ui.dashboard.terminal.power import DisplayPower  # noqa: E402
 from pipeline.runtime.logging_config import configure_application_logging  # noqa: E402
 from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
@@ -77,13 +77,6 @@ def run_terminal(
     }
     latest_sequences = {"A": -1, "B": -1}
     app = QApplication.instance() or QApplication(sys.argv)
-    if fullscreen and app.platformName() == "xcb":
-        # This display is an appliance. Disable X11 blanking once per session;
-        # preview clients only read its output and cannot keep it awake.
-        try:
-            subprocess.run(["xset", "s", "off", "-dpms"], check=True, timeout=3)
-        except (OSError, subprocess.SubprocessError):
-            logger.exception("Could not disable X11 display blanking")
     window = _TerminalWindow()
     window.setWindowTitle(WINDOW_NAME)
     window.setStyleSheet("background: black;")
@@ -126,6 +119,13 @@ def run_terminal(
             view = TerminalView(width=width, height=height)
             layout.addWidget(view)
             app.processEvents()
+    if fullscreen and app.platformName() == "xcb":
+        # Restore after mapping/activating the window, which can wake X11.
+        app.processEvents()
+        try:
+            DisplayPower().restore()
+        except (OSError, ValueError, RuntimeError):
+            logger.exception("Could not restore saved screen power")
     active_renderer = "gl" if isinstance(view, OpenGLTerminalView) else "raster"
     logger.info(
         "Terminal attached to %s at %dx%d (requested %dx%d), renderer=%s; "
@@ -223,8 +223,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--renderer",
         choices=("raster", "gl"),
-        default=os.environ.get("SMARTCAMPUS_TERMINAL_RENDERER", "gl"),
-        help="Camera presentation backend. GL keeps the raster renderer as a startup fallback.",
+        default=os.environ.get("SMARTCAMPUS_TERMINAL_RENDERER", "raster"),
+        help="Camera presentation backend. Raster is selected for display stability; GL is an explicit diagnostic override.",
     )
     return parser.parse_args()
 

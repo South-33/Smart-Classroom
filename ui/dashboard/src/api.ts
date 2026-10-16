@@ -382,6 +382,17 @@ export async function sendControl<T = JsonObject>(action: string, params: JsonOb
 export const serviceAction = (action: "start" | "stop" | "restart") =>
   apiPost<JsonObject>("/api/v1/service", { action });
 
+export interface DisplayPowerState {
+  requested_on: boolean;
+  on: boolean | null;
+}
+
+export async function setDisplayPower(on: boolean): Promise<DisplayPowerState> {
+  const state = await apiPost<DisplayPowerState>("/api/v1/display", { on });
+  pendingGets.delete("/api/v1/display");
+  return state;
+}
+
 export const roomControl = (payload: unknown) =>
   apiPost<JsonObject>("/api/v1/room/control", payload);
 

@@ -2489,7 +2489,8 @@ day-first roster ----------------------------------- */
   border: 1px solid #333330;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
   flex-direction: column;
-  width: min(420px, calc((92dvh - 40px) * 9 / 16));
+  width: 420px;
+  height: min(900px, 92dvh);
   max-height: 92dvh;
   max-width: 90vw;
   overflow: hidden;
@@ -2506,16 +2507,36 @@ day-first roster ----------------------------------- */
   color: #dcdcd6;
   font-size: 12px;
   font-weight: 650;
+  flex-shrink: 0;
 }
+.lcd-modal .text-button { color: #c8c8c1; }
+.lcd-modal .text-button:hover:not(:disabled) { color: #fff; background: #383833; }
 .lcd-modal-body {
   background: #000;
   overflow: hidden;
+  flex: 1;
+  min-height: 0;
 }
+.lcd-modal-body .camera-preview { height: 100%; }
+.lcd-controls {
+  padding: 10px 14px;
+  color: #dcdcd6;
+  border-bottom: 1px solid #2e2e2c;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.lcd-power-row, .lcd-power-buttons { display: flex; align-items: center; gap: 8px; }
+.lcd-power-row { justify-content: space-between; flex-wrap: wrap; }
+.lcd-controls p { margin: 6px 0 0; color: #aaa; font-size: 11px; line-height: 1.4; }
+.lcd-controls [role="alert"] { color: #ffb4a9; }
+.lcd-power-buttons [aria-pressed="true"] { background: #383833; color: #fff; }
+.lcd-power-buttons button:disabled { opacity: .5; cursor: wait; }
 .lcd-modal .camera-image-wrap {
   width: 100%;
   height: 100%;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: auto;
 }
+.lcd-modal .camera-image-wrap img { position: absolute; inset: 0; }
 .topbar-button.active {
   background: var(--ink);
   color: #fff;

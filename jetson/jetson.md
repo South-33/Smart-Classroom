@@ -155,7 +155,13 @@ The final October 13 [system residual-process audit](receipts/system-residual-pr
 
 The October 13 [minimal display-session qualification](receipts/minimal-display-session-accepted-20261013.json) removes GNOME Shell and the desktop compositor while keeping GDM, Xorg and the existing xcb terminal. The matched full 1728 MHz run used identical benchmark/source inputs, completed all intended work, kept OC3 unchanged at 170 and recorded zero writer drops. Busy processing improved from 27.60 to 28.99 FPS/camera and overload from 21.28 to 21.83; busy scheduler replacements fell 82 to 29, overload capture misses fell 363 to 318, and memory use dropped about 0.5 GiB. This is a desktop-work reduction, not a claim that saturated operation is lossless. The custom session adds no window manager or compositor: GDM/Xorg starts, the existing `smartcampus-terminal.service` remains the sole UI owner, and the session stays alive behind it. Direct EGLFS/DRM remains rejected on the installed Qt/NVIDIA stack.
 
-The October 14 [terminal OpenGL qualification](receipts/terminal-opengl-accepted-20261014.json) keeps that same minimal Xorg/xcb session but moves only the two camera-pane scaling/composition steps into one `QOpenGLWidget`. Direct framebuffer comparison is byte-exact against the raster camera panes. An interleaved live repeat reduced combined terminal+Xorg CPU from about 32.1% to 17.6% of one core; the saved seven-phase A/B shows the same direction across normal, busy, overload and recovery with zero recorder drops. GL is the terminal default, with the previous raster view retained as an explicit override and automatic startup fallback if the OpenGL surface is invalid.
+The October 14 [terminal OpenGL qualification](receipts/terminal-opengl-accepted-20261014.json)
+measured exact initial framebuffer pixels and lower terminal/Xorg CPU. On October
+16, visible corruption was also captured remotely in both GL camera panes while
+raster attendance text stayed clear. A terminal-only restart with raster restored
+a clear image. Raster is now the default; GL remains an explicit diagnostic
+override. The exact GL/driver cause and long-term stability remain open. The
+earlier short performance qualification does not establish display reliability.
 
 The October 12 [verified closeout](receipts/whole-appliance-optimization-20261012.json) records the later detector/recognition/sampler/recording-IPC work and qualified native YUYV ingest for Camera B. The final unchanged loaded repeat reached about 29.83 normal / 27.16 busy / 18.49 overload FPS per camera, restored services, and kept overload misses/replacements visible. Deployment alignment matched all 604 runtime files at commit `0b300b06dc20`; the following health probe passed with all five services active and zero restarts. Treat this as the close of the current optimization pass, not as a 30-FPS loaded guarantee or a reason to hide the remaining capacity limit.
 
@@ -163,7 +169,10 @@ The **current October 14 closeout** supersedes those older throughput references
 
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session
-and idle behavior; the fullscreen terminal disables X11 blanking on startup.
+and idle behavior; the fullscreen terminal restores the saved display-power
+choice on startup. Dashboard → LCD has Screen on/off controls. The saved choice
+lives in `~/.config/smartcampus/display.json`; `/api/v1/display` also supports GET
+and POST `{ "on": true|false }` through the existing dashboard access boundary.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
 If the custom session itself must be recovered over SSH, set both AccountsService
 `Session` and `XSession` back to `ubuntu`, then restart `gdm3`. Both properties are

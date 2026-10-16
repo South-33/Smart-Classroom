@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, getLaunchConfig, sendControl, serviceAction, setConnection } from "./api";
 import { CameraPreview } from "./components/CameraPreview";
+import { DisplayControls } from "./components/DisplayControls";
 import { Switch } from "./components/Controls";
 import { record, text } from "./lib/data";
 import { startSerialPoll } from "./lib/serialPoll";
@@ -326,6 +327,7 @@ export default function App() {
             <span>LCD</span>
             <button type="button" className="text-button" onClick={() => setLcdOpen(false)}>Close</button>
           </header>
+          <DisplayControls key={connectionRevision} active={lcdOpen && visible && connectionReady} />
           <div className="lcd-modal-body">
             <CameraPreview
               slot="TERMINAL"

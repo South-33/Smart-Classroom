@@ -54,9 +54,22 @@ A stream reconnects after five seconds without a complete frame. A stalled GET e
 
 Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.
 
-The terminal disables X11 blanking at startup. The appliance session also disables dimming and idle suspension. Screen viewing does not keep the display awake.
+The LCD panel controls physical screen power through `/api/v1/display` (GET,
+POST `{ "on": true|false }`). It shows X11's reported power state, not measured
+backlight power. The Jetson saves the choice in `~/.config/smartcampus/display.json`
+and the terminal restores it after its window opens, including after reboot.
+Automatic blanking, dimming and idle suspension remain disabled. Screen viewing
+never wakes the panel; cameras and recording continue while it sleeps.
 
-The physical terminal now presents the two live camera panes through one Qt OpenGL surface while keeping the attendance canvas and waiting/offline labels on the existing raster widgets. On the production 1080x1920 Xorg/xcb display, direct framebuffer comparison matched the prior raster camera pixels exactly. A seven-phase A/B and an interleaved live repeat reduced combined terminal+Xorg CPU from about 32.1% to 17.6% of one core in the repeat (about 45%) without changing preview cadence, image content, recording policy, or model work. GL is the default; `--renderer raster` / `SMARTCAMPUS_TERMINAL_RENDERER=raster` remain explicit overrides, and startup automatically falls back to the raster view if the OpenGL surface is unavailable. Evidence: [terminal OpenGL acceptance](../../jetson/receipts/terminal-opengl-accepted-20261014.json).
+The terminal uses the raster renderer for stability. On October 16, an operator
+reported visible corruption also captured in the LCD stream: both OpenGL camera
+panes were affected while raster attendance text stayed clear. Restarting with
+raster restored a clear image; the exact GL/driver cause and long-term recovery
+remain unproved. `--renderer gl` / `SMARTCAMPUS_TERMINAL_RENDERER=gl` remain explicit
+diagnostic overrides, with startup fallback for an invalid GL surface. The earlier
+[OpenGL qualification](../../jetson/receipts/terminal-opengl-accepted-20261014.json)
+measured lower CPU and exact initial framebuffer pixels, but did not establish
+long-term display stability. Camera inputs, recording and model work are unchanged.
 
 ## Live overlays
 
