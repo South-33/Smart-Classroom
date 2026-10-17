@@ -1667,13 +1667,13 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
     assert detector["off_cpu_ms"]["mean"] == 8.0
     from jetson.benchmark.__main__ import show_summary
     show_summary(summary)
-    compact = json.loads(capsys.readouterr().out)
-    costs = compact["phases"]["normal"]["call_costs_ms"]
-    assert costs["detector"]["wall"] == 10.0
-    assert costs["detector"]["caller_cpu"] == 2.0
-    assert costs["face_crop"]["calls"] is None
-    assert costs["face_crop"]["sampled"] is True
-    assert compact["phases"]["normal"]["service_cpu_percent_one_core"] == {}
+    compact = capsys.readouterr().out
+    assert "detector=2.000/10.000 ms [1/1 full]" in compact
+    assert "face_crop=0.000/0.000 ms [?/1 sampled]" in compact
+    assert "service CPU: ?" in compact
+    assert f"{root}/summary.json" in compact
+    assert "Nested stages overlap; do not add them" in compact
+    assert "| published_rolling_rate |" in compact
     process = summary["phases"]["normal"]["process_cpu_percent_one_core"][0]
     assert process["cpu_percent_one_core"]["mean"] == 65.0
     assert process["cpu_percent_one_core"]["samples"] == 1

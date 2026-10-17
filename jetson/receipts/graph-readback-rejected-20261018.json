@@ -1,0 +1,2199 @@
+{
+  "date": "2026-10-18",
+  "decision": "Reject graph-owned host readback. Retain the existing completed GPU output followed by reusable blocking CPU copy.",
+  "purpose": "Find faithful work removal in the dominant loaded inference path, with unchanged models, pixel preparation, scheduling, recording and viewers.",
+  "candidate": {
+    "method": "Each existing detector/pose graph owns pinned CPU outputs. Capture D2H copies after TensorRT execution; finish waits once for inference and readback. CPU consumers borrow completed host tensors instead of submitting another copy.",
+    "ownership": "Retain GPU output tensors referenced by captured DMA nodes. Existing one-pending-forward and per-shape bounded ownership remain mandatory.",
+    "complexity": "Adds pinned host lifetime and CPU-result aliasing to each graph; changes where readback appears in GPU-event and model-output-copy intervals.",
+    "changes": [
+      {
+        "path": "pipeline/runtime/tensorrt_graph.py",
+        "reference_sha256": "23cafd8a69a1c729345b11ea46a7a7a5f6483bacd1d9fa83c999ff10c99191c8",
+        "candidate_sha256": "ca2634bbdadf1c8450952ef59fd5a3098097657c77825c493eef0fca7f408313"
+      }
+    ],
+    "retained_in_production": false
+  },
+  "isolated_probe": {
+    "scope": "Selected installed detector B1/B2 and pose B1/B2/B3/B4 at 384x640. Original and candidate run interleaved in one process; pilot services remained active. No workload or clock policy change.",
+    "parity": "Eight seeded random inputs per shape; all raw output tensors compared exactly with rtol=atol=0. 48 cases total. Seed 20261018. These are raw model outputs, not the controlled compute benchmark rows.",
+    "timing": "80 alternating reference/candidate calls per shape. Reference timing includes graph completion plus the reusable CPU copy; candidate includes graph completion plus exposing the host NumPy view. Caller-thread CPU and wall; only means/medians/counts retained, not individual timings.",
+    "probe_source_sha256": "608e4b6a967e595d8514790f32ddc1366f1951f2ab15e50971b99903d1903715",
+    "results": {
+      "variant_source_sha256": "3eee1077df8bc1a787408c76650c533e57657d8001a52a2fed86d741f80e48fb",
+      "oc3_first": 13,
+      "oc3_last": 13,
+      "rows": [
+        {
+          "model": "detector",
+          "batch": 1,
+          "exact_cases": 8,
+          "samples": 80,
+          "means": {
+            "reference": {
+              "cpu_ms": 0.6718504,
+              "wall_ms": 5.2925169125
+            },
+            "graph_readback": {
+              "cpu_ms": 0.54437,
+              "wall_ms": 4.955322525
+            }
+          },
+          "medians": {
+            "reference": {
+              "cpu_ms": 0.654032,
+              "wall_ms": 4.796527
+            },
+            "graph_readback": {
+              "cpu_ms": 0.543984,
+              "wall_ms": 4.499748
+            }
+          }
+        },
+        {
+          "model": "detector",
+          "batch": 2,
+          "exact_cases": 8,
+          "samples": 80,
+          "means": {
+            "reference": {
+              "cpu_ms": 0.6510436,
+              "wall_ms": 7.3567315125
+            },
+            "graph_readback": {
+              "cpu_ms": 0.5083248,
+              "wall_ms": 7.098294075
+            }
+          },
+          "medians": {
+            "reference": {
+              "cpu_ms": 0.646784,
+              "wall_ms": 6.726006
+            },
+            "graph_readback": {
+              "cpu_ms": 0.49032,
+              "wall_ms": 6.24226
+            }
+          }
+        },
+        {
+          "model": "pose",
+          "batch": 1,
+          "exact_cases": 8,
+          "samples": 80,
+          "means": {
+            "reference": {
+              "cpu_ms": 0.7082856,
+              "wall_ms": 5.2561243
+            },
+            "graph_readback": {
+              "cpu_ms": 0.5688376,
+              "wall_ms": 5.18327445
+            }
+          },
+          "medians": {
+            "reference": {
+              "cpu_ms": 0.693392,
+              "wall_ms": 4.841233
+            },
+            "graph_readback": {
+              "cpu_ms": 0.57264,
+              "wall_ms": 4.7101085000000005
+            }
+          }
+        },
+        {
+          "model": "pose",
+          "batch": 2,
+          "exact_cases": 8,
+          "samples": 80,
+          "means": {
+            "reference": {
+              "cpu_ms": 0.7946232,
+              "wall_ms": 8.122585825
+            },
+            "graph_readback": {
+              "cpu_ms": 0.5832896,
+              "wall_ms": 7.661046675
+            }
+          },
+          "medians": {
+            "reference": {
+              "cpu_ms": 0.772016,
+              "wall_ms": 7.640822999999999
+            },
+            "graph_readback": {
+              "cpu_ms": 0.571088,
+              "wall_ms": 7.022752
+            }
+          }
+        },
+        {
+          "model": "pose",
+          "batch": 3,
+          "exact_cases": 8,
+          "samples": 80,
+          "means": {
+            "reference": {
+              "cpu_ms": 0.806754,
+              "wall_ms": 10.132484925
+            },
+            "graph_readback": {
+              "cpu_ms": 0.6131836,
+              "wall_ms": 9.9854296
+            }
+          },
+          "medians": {
+            "reference": {
+              "cpu_ms": 0.8048960000000001,
+              "wall_ms": 8.819522
+            },
+            "graph_readback": {
+              "cpu_ms": 0.62208,
+              "wall_ms": 8.890197
+            }
+          }
+        },
+        {
+          "model": "pose",
+          "batch": 4,
+          "exact_cases": 8,
+          "samples": 80,
+          "means": {
+            "reference": {
+              "cpu_ms": 0.9009972,
+              "wall_ms": 12.8886287875
+            },
+            "graph_readback": {
+              "cpu_ms": 0.6877196,
+              "wall_ms": 12.7496976625
+            }
+          },
+          "medians": {
+            "reference": {
+              "cpu_ms": 0.893616,
+              "wall_ms": 11.363631
+            },
+            "graph_readback": {
+              "cpu_ms": 0.681056,
+              "wall_ms": 11.2830525
+            }
+          }
+        }
+      ]
+    }
+  },
+  "normal_clock_stop": {
+    "run": "jetson/benchmark/output/graph-readback-control-20261018",
+    "cpu_max_khz": 1728000,
+    "gpu_mhz": 816,
+    "graph": "unchanged reference",
+    "error": "RuntimeError: Monitor: RuntimeError: OC3 hardware overcurrent increased during benchmark: 13 -> 14",
+    "oc3_first_last": [
+      13,
+      14
+    ],
+    "phase": "first enrollment_only burst, after warmup, quiet and normal; not model startup",
+    "workload_complete": false,
+    "services_restored": true,
+    "interpretation": "Hardware protection correctly stopped this run. Excluded from throughput comparison. The cause of the transient overcurrent is unresolved; idle power afterward does not exclude a transient. No guard/fallback relaxation."
+  },
+  "matched_method": {
+    "order": [
+      "reference",
+      "candidate",
+      "reference reversal"
+    ],
+    "benchmark_cpu_max_khz": 1574400,
+    "gpu_mhz": 816,
+    "production_clock_policy": "Unchanged 1728000 kHz maximum; lower CPU limit applies only to these diagnostic runs. These results do not establish normal-clock capacity.",
+    "scenario_sha256": "d61cfbb2752dd931c1458152b200997684b55ef9790f8ae4ec80b5af9e33b352",
+    "scenario_timing": {
+      "warmup_seconds": 20,
+      "phase_seconds": 30,
+      "phase_names": [
+        "quiet",
+        "normal",
+        "enrollment_only",
+        "enrollment",
+        "busy",
+        "overload",
+        "recovery"
+      ]
+    },
+    "display": {
+      "mode": "auto",
+      "idle_seconds": 5.0
+    },
+    "equality": "All three runs have equal source except the candidate graph module; equal model/artifact hashes, scenario, software, resolved settings, recording policy, service settings, synthetic substitutions and measurement method.",
+    "models": {
+      "file_count": 5,
+      "complete": true,
+      "missing_required": [],
+      "digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+      "files": [
+        {
+          "name": "detector",
+          "path": "pipeline/detection/models/yolo26n.engine",
+          "required": true,
+          "bytes": 9705737,
+          "sha256": "bbcf3b322e7d2102e26a422253b762ea5b2b9ec6e11d61429f7ecf65e039acd5",
+          "status": "ok"
+        },
+        {
+          "name": "face_id",
+          "path": "pipeline/recognition/models/adaface_ir101_webface12m_fp16.engine",
+          "required": true,
+          "bytes": 131675804,
+          "sha256": "b8d3d63822dca92381288bda987be5a24a1ddd958942d2cab60ea3e29c86e611",
+          "status": "ok"
+        },
+        {
+          "name": "pad",
+          "path": "pipeline/recognition/models/minifasnetv2_fp16.engine",
+          "required": true,
+          "bytes": 2309948,
+          "sha256": "1d5ac2e5d5bf6daa46e36d7855ace465fbde1a02feba0b212466861d1714e2c2",
+          "status": "ok"
+        },
+        {
+          "name": "passage",
+          "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+          "required": true,
+          "bytes": 1708469,
+          "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+          "status": "ok"
+        },
+        {
+          "name": "pose",
+          "path": "pipeline/pose/models/yolo26n-pose.engine",
+          "required": true,
+          "bytes": 10474867,
+          "sha256": "19d0d0cd1ca1d153c5c1b61e6ef44d55a48b05c054dbdf6e25912bc15fd36c79",
+          "status": "ok"
+        }
+      ]
+    },
+    "software": {
+      "python": "3.10.12",
+      "l4t": "# R36 (release), REVISION: 5.2, GCID: 46426093, BOARD: generic, EABI: aarch64, DATE: Thu Jul 16 18:56:22 UTC 2026\n# KERNEL_VARIANT: oot\nTARGET_USERSPACE_LIB_DIR=nvidia\nTARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia",
+      "ultralytics": "8.4.173",
+      "numpy": "1.26.4",
+      "torch": "2.8.0",
+      "tensorrt": "10.3.0",
+      "onnxruntime": null,
+      "starlette": "1.7.0",
+      "uvicorn": "0.54.0"
+    },
+    "limits": {
+      "semantic_replacements": [
+        "raw detector rows before production filtering",
+        "raw pose rows before production decoding",
+        "PAD classification",
+        "attendance identities",
+        "camera exposure command readback"
+      ],
+      "omitted": [
+        "external cloud download/claim/watch transport",
+        "physical classroom actuator commands",
+        "external Wi-Fi/Tailscale delivery",
+        "camera exposure command I/O",
+        "engine systemd cgroup resource controls; benchmark controller and engine share one process"
+      ],
+      "added_costs": [
+        "seeded native-frame generation",
+        "controlled model-output construction",
+        "sampled stage tracing",
+        "resource sampling",
+        "loopback viewer clients",
+        "LCD power status queries"
+      ]
+    }
+  },
+  "full_runs": [
+    {
+      "run": "jetson/benchmark/output/graph-readback-control-1574-20261018",
+      "source_digest_sha256": "c271d409d5ecabed4a876d5f0f7da5ac3701ae285ef867c4e23f9157dc5117cd",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "loaded_30fps_met": false,
+      "compute_target_met": false,
+      "services_restored": true,
+      "recording_written_pairs": 1392,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0,
+      "recording_failures": [],
+      "recording_queue_pressure": {
+        "unknown_sessions": 0,
+        "max_fill_ratio": 0.125,
+        "full_events": 0,
+        "capacity": 8
+      },
+      "client_failures_outside_measured_phases": {
+        "total": 309,
+        "by_client": {
+          "preview": 279,
+          "status": 10,
+          "attendance": 10,
+          "display": 10
+        },
+        "by_error": {
+          "URLError": 309
+        },
+        "by_phase_label": {
+          "warmup": 309
+        },
+        "scope": "Client failures outside scored phase windows (normally startup/warmup or teardown). They are kept separate from per-phase client_failures and do not imply measured-phase instability."
+      },
+      "enrollment_completed_images": 176,
+      "processed_fps_per_camera": {
+        "quiet": {
+          "A": 29.94716868270789,
+          "B": 29.94716868270789
+        },
+        "normal": {
+          "A": 29.92716518386431,
+          "B": 29.92716518386431
+        },
+        "enrollment_only": {
+          "A": 29.950060568366617,
+          "B": 29.950060568366617
+        },
+        "enrollment": {
+          "A": 29.822881226048032,
+          "B": 29.822881226048032
+        },
+        "busy": {
+          "A": 29.117694185429798,
+          "B": 29.117694185429798
+        },
+        "overload": {
+          "A": 24.677794269198944,
+          "B": 24.677794269198944
+        },
+        "recovery": {
+          "A": 29.69910674370918,
+          "B": 29.69910674370918
+        }
+      },
+      "enrollment_completed_images_by_phase": {
+        "quiet": 0,
+        "normal": 0,
+        "enrollment_only": 104,
+        "enrollment": 24,
+        "busy": 24,
+        "overload": 24,
+        "recovery": 0
+      },
+      "pad_id_items_by_phase": {
+        "quiet": {
+          "pad_items": 4,
+          "face_id_items": 5
+        },
+        "normal": {
+          "pad_items": 522,
+          "face_id_items": 398
+        },
+        "enrollment_only": {
+          "pad_items": 4,
+          "face_id_items": 110
+        },
+        "enrollment": {
+          "pad_items": 641,
+          "face_id_items": 80
+        },
+        "busy": {
+          "pad_items": 189,
+          "face_id_items": 80
+        },
+        "overload": {
+          "pad_items": 112,
+          "face_id_items": 79
+        },
+        "recovery": {
+          "pad_items": 481,
+          "face_id_items": 57
+        }
+      },
+      "capacity_losses_by_phase": {
+        "quiet": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "normal": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 2
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "enrollment_only": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 2,
+            "B": 3
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "enrollment": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 1
+          },
+          "scheduler_replaced_frames": {
+            "A": 4,
+            "B": 5
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "busy": {
+          "capture_missing_sequences": {
+            "A": 6,
+            "B": 4
+          },
+          "scheduler_replaced_frames": {
+            "A": 19,
+            "B": 21
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "overload": {
+          "capture_missing_sequences": {
+            "A": 40,
+            "B": 40
+          },
+          "scheduler_replaced_frames": {
+            "A": 114,
+            "B": 115
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "recovery": {
+          "capture_missing_sequences": {
+            "A": 2,
+            "B": 3
+          },
+          "scheduler_replaced_frames": {
+            "A": 4,
+            "B": 5
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        }
+      },
+      "measured_client_failures": {
+        "quiet": 0,
+        "normal": 0,
+        "enrollment_only": 0,
+        "enrollment": 0,
+        "busy": 0,
+        "overload": 0,
+        "recovery": 0
+      },
+      "display_power_by_phase": {
+        "quiet": {
+          "samples": 29,
+          "on_samples": 5,
+          "off_samples": 24,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 29
+          }
+        },
+        "normal": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "enrollment_only": {
+          "samples": 29,
+          "on_samples": 5,
+          "off_samples": 24,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 29
+          }
+        },
+        "enrollment": {
+          "samples": 28,
+          "on_samples": 27,
+          "off_samples": 1,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "busy": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "overload": {
+          "samples": 27,
+          "on_samples": 27,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 27
+          }
+        },
+        "recovery": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        }
+      },
+      "oc3_first_last": [
+        14,
+        14
+      ],
+      "gpu_clock_hz": 816000000,
+      "fps_basis": "completed_counter_delta for both cameras in every phase",
+      "loaded_costs": {
+        "busy": {
+          "detector": {
+            "caller_cpu_ms_mean": 2.593808582633053,
+            "wall_ms_mean": 10.261801778711485,
+            "calls": 714,
+            "interval_samples": 714,
+            "intervals_sampled": false
+          },
+          "pose": {
+            "caller_cpu_ms_mean": 1.232826207821229,
+            "wall_ms_mean": 7.023117463687152,
+            "calls": 895,
+            "interval_samples": 895,
+            "intervals_sampled": false
+          },
+          "model_batch": {
+            "caller_cpu_ms_mean": 8.637312,
+            "wall_ms_mean": 22.527553149425287,
+            "calls": 870,
+            "interval_samples": 870,
+            "intervals_sampled": false
+          },
+          "pad": {
+            "caller_cpu_ms_mean": 2.9275574084507046,
+            "wall_ms_mean": 7.930651845070423,
+            "calls": 71,
+            "interval_samples": 71,
+            "intervals_sampled": false
+          },
+          "input_prepare_yuyv": {
+            "caller_cpu_ms_mean": 1.2396191428571428,
+            "wall_ms_mean": 1.9009854107142858,
+            "calls": null,
+            "interval_samples": 112,
+            "intervals_sampled": true
+          },
+          "face_id": {
+            "caller_cpu_ms_mean": 0.5398108,
+            "wall_ms_mean": 12.588555787499999,
+            "calls": 80,
+            "interval_samples": 80,
+            "intervals_sampled": false
+          },
+          "input_prepare": {
+            "caller_cpu_ms_mean": 1.5090611428571425,
+            "wall_ms_mean": 2.119304232142857,
+            "calls": null,
+            "interval_samples": 112,
+            "intervals_sampled": true
+          },
+          "tracking_and_pose": {
+            "caller_cpu_ms_mean": 6.153111486238532,
+            "wall_ms_mean": 20.438560504587162,
+            "calls": null,
+            "interval_samples": 109,
+            "intervals_sampled": true
+          },
+          "model_output_copy": {
+            "caller_cpu_ms_mean": 0.2667609369369369,
+            "wall_ms_mean": 0.3495198288288288,
+            "calls": null,
+            "interval_samples": 222,
+            "intervals_sampled": true
+          }
+        },
+        "overload": {
+          "model_batch": {
+            "caller_cpu_ms_mean": 11.488394854054054,
+            "wall_ms_mean": 22.280695705405407,
+            "calls": 740,
+            "interval_samples": 740,
+            "intervals_sampled": false
+          },
+          "detector": {
+            "caller_cpu_ms_mean": 2.529325866666667,
+            "wall_ms_mean": 11.955587988888889,
+            "calls": 180,
+            "interval_samples": 180,
+            "intervals_sampled": false
+          },
+          "pose": {
+            "caller_cpu_ms_mean": 1.2916157064220184,
+            "wall_ms_mean": 7.228059140235911,
+            "calls": 763,
+            "interval_samples": 763,
+            "intervals_sampled": false
+          },
+          "model_output_copy": {
+            "caller_cpu_ms_mean": 0.27580499009900994,
+            "wall_ms_mean": 0.6571996039603961,
+            "calls": null,
+            "interval_samples": 202,
+            "intervals_sampled": true
+          },
+          "input_prepare_yuyv": {
+            "caller_cpu_ms_mean": 1.2375336074766354,
+            "wall_ms_mean": 1.8431872056074767,
+            "calls": null,
+            "interval_samples": 107,
+            "intervals_sampled": true
+          },
+          "tracking_and_pose": {
+            "caller_cpu_ms_mean": 6.925526608695653,
+            "wall_ms_mean": 16.937076989130436,
+            "calls": null,
+            "interval_samples": 92,
+            "intervals_sampled": true
+          },
+          "input_prepare": {
+            "caller_cpu_ms_mean": 1.5606686792452829,
+            "wall_ms_mean": 2.275837066037736,
+            "calls": null,
+            "interval_samples": 106,
+            "intervals_sampled": true
+          },
+          "pad": {
+            "caller_cpu_ms_mean": 2.636733714285714,
+            "wall_ms_mean": 10.307373660714287,
+            "calls": 56,
+            "interval_samples": 56,
+            "intervals_sampled": false
+          },
+          "face_id": {
+            "caller_cpu_ms_mean": 0.5701431898734176,
+            "wall_ms_mean": 13.938330316455696,
+            "calls": 79,
+            "interval_samples": 79,
+            "intervals_sampled": false
+          }
+        }
+      },
+      "loaded_resources": {
+        "busy": {
+          "cpu_percent": {
+            "mean": 58.115012998670764,
+            "p95": 68.08262711864407
+          },
+          "gpu_percent": {
+            "mean": 42.78745762711864,
+            "p95": 75.13
+          },
+          "memory_used_mib": {
+            "mean": 3769.5254104872884,
+            "p95": 3786.9546875
+          },
+          "board_power_w": {
+            "mean": 12.319361355932202,
+            "p95": 12.5763
+          }
+        },
+        "overload": {
+          "cpu_percent": {
+            "mean": 62.60346166124758,
+            "p95": 71.74107142857143
+          },
+          "gpu_percent": {
+            "mean": 40.53519163763066,
+            "p95": 67.3
+          },
+          "memory_used_mib": {
+            "mean": 3790.026404616725,
+            "p95": 3797.69453125
+          },
+          "board_power_w": {
+            "mean": 12.231635888501742,
+            "p95": 12.4186
+          }
+        }
+      },
+      "loaded_frame_age_ms": {
+        "busy": {
+          "A": {
+            "mean": 18.405569491525423,
+            "p95": 41.133
+          },
+          "B": {
+            "mean": 15.443654237288138,
+            "p95": 35.309
+          }
+        },
+        "overload": {
+          "A": {
+            "mean": 16.675174216027873,
+            "p95": 29.402
+          },
+          "B": {
+            "mean": 17.14295818815331,
+            "p95": 34.386
+          }
+        }
+      },
+      "loaded_service_cpu_percent_one_core": {
+        "busy": {
+          "recorder": 75.66925925925926,
+          "remote": 53.276296296296294,
+          "terminal": 17.6662962962963,
+          "telemetry": 0.035925925925925924
+        },
+        "overload": {
+          "recorder": 90.45037037037036,
+          "remote": 50.454444444444455,
+          "terminal": 16.5762962962963,
+          "telemetry": 0.05222222222222222
+        }
+      },
+      "loaded_process_cpu_top_10": {
+        "busy": [
+          {
+            "role": "engine",
+            "process": "python",
+            "cpu_percent_one_core_mean": 94.25074074074072
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 52.50407407407407
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 33.052800000000005
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 31.125999999999998
+          },
+          {
+            "role": "camera_A",
+            "process": "python",
+            "cpu_percent_one_core_mean": 29.221481481481483
+          },
+          {
+            "role": null,
+            "process": "Xorg",
+            "cpu_percent_one_core_mean": 18.384074074074075
+          },
+          {
+            "role": "passage",
+            "process": "python",
+            "cpu_percent_one_core_mean": 17.715925925925927
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 16.85481481481482
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 13.587407407407408
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 5.1
+          }
+        ],
+        "overload": [
+          {
+            "role": "engine",
+            "process": "python",
+            "cpu_percent_one_core_mean": 109.95777777777776
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 49.69925925925926
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 34.97333333333333
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 32.57555555555555
+          },
+          {
+            "role": "camera_A",
+            "process": "python",
+            "cpu_percent_one_core_mean": 29.220000000000006
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 22.86666666666667
+          },
+          {
+            "role": "passage",
+            "process": "python",
+            "cpu_percent_one_core_mean": 22.83703703703704
+          },
+          {
+            "role": null,
+            "process": "Xorg",
+            "cpu_percent_one_core_mean": 16.10666666666667
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 15.825925925925924
+          },
+          {
+            "role": "camera_B",
+            "process": "python",
+            "cpu_percent_one_core_mean": 4.482592592592592
+          }
+        ]
+      }
+    },
+    {
+      "run": "jetson/benchmark/output/graph-readback-candidate-1574-20261018",
+      "source_digest_sha256": "2c86b3ca6b5f8f84a071f49eaf7312fc50e04d63c0b509aadbffa28f36d410e1",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "loaded_30fps_met": false,
+      "compute_target_met": false,
+      "services_restored": true,
+      "recording_written_pairs": 1387,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0,
+      "recording_failures": [],
+      "recording_queue_pressure": {
+        "unknown_sessions": 0,
+        "max_fill_ratio": 0.125,
+        "full_events": 0,
+        "capacity": 8
+      },
+      "client_failures_outside_measured_phases": {
+        "total": 311,
+        "by_client": {
+          "preview": 281,
+          "status": 10,
+          "attendance": 10,
+          "display": 10
+        },
+        "by_error": {
+          "URLError": 311
+        },
+        "by_phase_label": {
+          "warmup": 311
+        },
+        "scope": "Client failures outside scored phase windows (normally startup/warmup or teardown). They are kept separate from per-phase client_failures and do not imply measured-phase instability."
+      },
+      "enrollment_completed_images": 176,
+      "processed_fps_per_camera": {
+        "quiet": {
+          "A": 29.956183849350733,
+          "B": 29.956183849350733
+        },
+        "normal": {
+          "A": 29.982428677465922,
+          "B": 29.982428677465922
+        },
+        "enrollment_only": {
+          "A": 29.960971869135903,
+          "B": 29.960971869135903
+        },
+        "enrollment": {
+          "A": 29.933210659095582,
+          "B": 29.933210659095582
+        },
+        "busy": {
+          "A": 29.073716991804822,
+          "B": 29.073716991804822
+        },
+        "overload": {
+          "A": 24.49990099537954,
+          "B": 24.49990099537954
+        },
+        "recovery": {
+          "A": 29.947016343465766,
+          "B": 29.947016343465766
+        }
+      },
+      "enrollment_completed_images_by_phase": {
+        "quiet": 0,
+        "normal": 0,
+        "enrollment_only": 104,
+        "enrollment": 24,
+        "busy": 24,
+        "overload": 24,
+        "recovery": 0
+      },
+      "pad_id_items_by_phase": {
+        "quiet": {
+          "pad_items": 4,
+          "face_id_items": 7
+        },
+        "normal": {
+          "pad_items": 550,
+          "face_id_items": 428
+        },
+        "enrollment_only": {
+          "pad_items": 4,
+          "face_id_items": 111
+        },
+        "enrollment": {
+          "pad_items": 1357,
+          "face_id_items": 86
+        },
+        "busy": {
+          "pad_items": 229,
+          "face_id_items": 85
+        },
+        "overload": {
+          "pad_items": 112,
+          "face_id_items": 80
+        },
+        "recovery": {
+          "pad_items": 565,
+          "face_id_items": 59
+        }
+      },
+      "capacity_losses_by_phase": {
+        "quiet": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "normal": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 2
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "enrollment_only": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 1,
+            "B": 3
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "enrollment": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 2,
+            "B": 3
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "busy": {
+          "capture_missing_sequences": {
+            "A": 9,
+            "B": 9
+          },
+          "scheduler_replaced_frames": {
+            "A": 15,
+            "B": 16
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "overload": {
+          "capture_missing_sequences": {
+            "A": 48,
+            "B": 52
+          },
+          "scheduler_replaced_frames": {
+            "A": 112,
+            "B": 110
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "recovery": {
+          "capture_missing_sequences": {
+            "A": 2,
+            "B": 1
+          },
+          "scheduler_replaced_frames": {
+            "A": 2,
+            "B": 4
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        }
+      },
+      "measured_client_failures": {
+        "quiet": 0,
+        "normal": 0,
+        "enrollment_only": 0,
+        "enrollment": 0,
+        "busy": 0,
+        "overload": 0,
+        "recovery": 0
+      },
+      "display_power_by_phase": {
+        "quiet": {
+          "samples": 29,
+          "on_samples": 5,
+          "off_samples": 24,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 29
+          }
+        },
+        "normal": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "enrollment_only": {
+          "samples": 29,
+          "on_samples": 5,
+          "off_samples": 24,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 29
+          }
+        },
+        "enrollment": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "busy": {
+          "samples": 27,
+          "on_samples": 27,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 27
+          }
+        },
+        "overload": {
+          "samples": 27,
+          "on_samples": 27,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 27
+          }
+        },
+        "recovery": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        }
+      },
+      "oc3_first_last": [
+        14,
+        14
+      ],
+      "gpu_clock_hz": 816000000,
+      "fps_basis": "completed_counter_delta for both cameras in every phase",
+      "loaded_costs": {
+        "busy": {
+          "model_output_copy": {
+            "caller_cpu_ms_mean": 0.06751598206278027,
+            "wall_ms_mean": 0.08261873094170404,
+            "calls": null,
+            "interval_samples": 223,
+            "intervals_sampled": true
+          },
+          "detector": {
+            "caller_cpu_ms_mean": 2.307764497902098,
+            "wall_ms_mean": 10.301493264335663,
+            "calls": 715,
+            "interval_samples": 715,
+            "intervals_sampled": false
+          },
+          "pose": {
+            "caller_cpu_ms_mean": 0.9981186711259755,
+            "wall_ms_mean": 6.691929437012264,
+            "calls": 897,
+            "interval_samples": 897,
+            "intervals_sampled": false
+          },
+          "model_batch": {
+            "caller_cpu_ms_mean": 8.622269287514317,
+            "wall_ms_mean": 22.56370870790378,
+            "calls": 873,
+            "interval_samples": 873,
+            "intervals_sampled": false
+          },
+          "pad": {
+            "caller_cpu_ms_mean": 3.1628678918918918,
+            "wall_ms_mean": 7.95235231081081,
+            "calls": 74,
+            "interval_samples": 74,
+            "intervals_sampled": false
+          },
+          "input_prepare": {
+            "caller_cpu_ms_mean": 1.4947551711711717,
+            "wall_ms_mean": 1.9315648828828826,
+            "calls": null,
+            "interval_samples": 111,
+            "intervals_sampled": true
+          },
+          "input_prepare_yuyv": {
+            "caller_cpu_ms_mean": 1.241572036036036,
+            "wall_ms_mean": 1.8980158288288291,
+            "calls": null,
+            "interval_samples": 111,
+            "intervals_sampled": true
+          },
+          "tracking_and_pose": {
+            "caller_cpu_ms_mean": 5.986561174311927,
+            "wall_ms_mean": 18.5911245412844,
+            "calls": null,
+            "interval_samples": 109,
+            "intervals_sampled": true
+          },
+          "face_id": {
+            "caller_cpu_ms_mean": 0.5487594146341463,
+            "wall_ms_mean": 13.016033317073168,
+            "calls": 82,
+            "interval_samples": 82,
+            "intervals_sampled": false
+          }
+        },
+        "overload": {
+          "detector": {
+            "caller_cpu_ms_mean": 2.4481173903743314,
+            "wall_ms_mean": 13.31246709090909,
+            "calls": 187,
+            "interval_samples": 187,
+            "intervals_sampled": false
+          },
+          "input_prepare": {
+            "caller_cpu_ms_mean": 1.5397287476635513,
+            "wall_ms_mean": 2.362900261682243,
+            "calls": null,
+            "interval_samples": 107,
+            "intervals_sampled": true
+          },
+          "pose": {
+            "caller_cpu_ms_mean": 1.0958762526315788,
+            "wall_ms_mean": 6.858276034210527,
+            "calls": 760,
+            "interval_samples": 760,
+            "intervals_sampled": false
+          },
+          "model_batch": {
+            "caller_cpu_ms_mean": 11.621039000000001,
+            "wall_ms_mean": 23.18200809782609,
+            "calls": 736,
+            "interval_samples": 736,
+            "intervals_sampled": false
+          },
+          "model_output_copy": {
+            "caller_cpu_ms_mean": 0.0733159603960396,
+            "wall_ms_mean": 0.08779491584158415,
+            "calls": null,
+            "interval_samples": 202,
+            "intervals_sampled": true
+          },
+          "face_id": {
+            "caller_cpu_ms_mean": 0.5728291999999999,
+            "wall_ms_mean": 15.053331025,
+            "calls": 80,
+            "interval_samples": 80,
+            "intervals_sampled": false
+          },
+          "input_prepare_yuyv": {
+            "caller_cpu_ms_mean": 1.2412190188679246,
+            "wall_ms_mean": 1.707150933962264,
+            "calls": null,
+            "interval_samples": 106,
+            "intervals_sampled": true
+          },
+          "pad": {
+            "caller_cpu_ms_mean": 2.619378857142857,
+            "wall_ms_mean": 10.86012814285714,
+            "calls": 56,
+            "interval_samples": 56,
+            "intervals_sampled": false
+          },
+          "tracking_and_pose": {
+            "caller_cpu_ms_mean": 7.052019826086957,
+            "wall_ms_mean": 17.75287389130435,
+            "calls": null,
+            "interval_samples": 92,
+            "intervals_sampled": true
+          }
+        }
+      },
+      "loaded_resources": {
+        "busy": {
+          "cpu_percent": {
+            "mean": 58.82367484224038,
+            "p95": 68.40277777777779
+          },
+          "gpu_percent": {
+            "mean": 43.084406779661016,
+            "p95": 78.03
+          },
+          "memory_used_mib": {
+            "mean": 3699.6042108050847,
+            "p95": 3711.937109375
+          },
+          "board_power_w": {
+            "mean": 12.395041694915253,
+            "p95": 12.6157
+          }
+        },
+        "overload": {
+          "cpu_percent": {
+            "mean": 62.98238541632365,
+            "p95": 73.69816779170685
+          },
+          "gpu_percent": {
+            "mean": 40.08710801393728,
+            "p95": 70.87
+          },
+          "memory_used_mib": {
+            "mean": 3714.7659108231705,
+            "p95": 3727.30546875
+          },
+          "board_power_w": {
+            "mean": 12.279139721254355,
+            "p95": 12.4974
+          }
+        }
+      },
+      "loaded_frame_age_ms": {
+        "busy": {
+          "A": {
+            "mean": 15.524613559322033,
+            "p95": 32.614
+          },
+          "B": {
+            "mean": 12.117789830508475,
+            "p95": 30.084
+          }
+        },
+        "overload": {
+          "A": {
+            "mean": 23.4422787456446,
+            "p95": 48.503
+          },
+          "B": {
+            "mean": 19.92188850174216,
+            "p95": 36.872
+          }
+        }
+      },
+      "loaded_service_cpu_percent_one_core": {
+        "busy": {
+          "recorder": 76.32115384615385,
+          "remote": 57.38807692307691,
+          "terminal": 17.31153846153846,
+          "telemetry": 0.036538461538461534
+        },
+        "overload": {
+          "recorder": 88.74407407407408,
+          "remote": 54.38444444444445,
+          "terminal": 16.223333333333333,
+          "telemetry": 0.05111111111111111
+        }
+      },
+      "loaded_process_cpu_top_10": {
+        "busy": [
+          {
+            "role": "engine",
+            "process": "python",
+            "cpu_percent_one_core_mean": 95.22615384615385
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 56.61961538461538
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 32.7564
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 30.535999999999998
+          },
+          {
+            "role": "camera_A",
+            "process": "python",
+            "cpu_percent_one_core_mean": 29.183461538461536
+          },
+          {
+            "role": null,
+            "process": "Xorg",
+            "cpu_percent_one_core_mean": 19.193846153846156
+          },
+          {
+            "role": "passage",
+            "process": "python",
+            "cpu_percent_one_core_mean": 17.985384615384614
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 16.528846153846157
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 13.418461538461536
+          },
+          {
+            "role": "camera_B",
+            "process": "python",
+            "cpu_percent_one_core_mean": 4.600384615384615
+          }
+        ],
+        "overload": [
+          {
+            "role": "engine",
+            "process": "python",
+            "cpu_percent_one_core_mean": 108.90703703703703
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 53.64740740740741
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 34.54
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 31.64777777777778
+          },
+          {
+            "role": "camera_A",
+            "process": "python",
+            "cpu_percent_one_core_mean": 29.18333333333333
+          },
+          {
+            "role": "passage",
+            "process": "python",
+            "cpu_percent_one_core_mean": 23.15185185185185
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 22.604814814814816
+          },
+          {
+            "role": null,
+            "process": "Xorg",
+            "cpu_percent_one_core_mean": 16.856666666666666
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 15.40148148148148
+          },
+          {
+            "role": "camera_B",
+            "process": "python",
+            "cpu_percent_one_core_mean": 4.4837037037037035
+          }
+        ]
+      }
+    },
+    {
+      "run": "jetson/benchmark/output/graph-readback-control2-1574-20261018",
+      "source_digest_sha256": "c271d409d5ecabed4a876d5f0f7da5ac3701ae285ef867c4e23f9157dc5117cd",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "loaded_30fps_met": false,
+      "compute_target_met": false,
+      "services_restored": true,
+      "recording_written_pairs": 1382,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "recording_unsealed_sessions": 0,
+      "recording_failures": [],
+      "recording_queue_pressure": {
+        "unknown_sessions": 0,
+        "max_fill_ratio": 0.125,
+        "full_events": 0,
+        "capacity": 8
+      },
+      "client_failures_outside_measured_phases": {
+        "total": 308,
+        "by_client": {
+          "preview": 278,
+          "status": 10,
+          "attendance": 10,
+          "display": 10
+        },
+        "by_error": {
+          "URLError": 308
+        },
+        "by_phase_label": {
+          "warmup": 308
+        },
+        "scope": "Client failures outside scored phase windows (normally startup/warmup or teardown). They are kept separate from per-phase client_failures and do not imply measured-phase instability."
+      },
+      "enrollment_completed_images": 176,
+      "processed_fps_per_camera": {
+        "quiet": {
+          "A": 29.949212415586825,
+          "B": 29.949212415586825
+        },
+        "normal": {
+          "A": 29.87488678342649,
+          "B": 29.87488678342649
+        },
+        "enrollment_only": {
+          "A": 29.998675861260956,
+          "B": 29.998675861260956
+        },
+        "enrollment": {
+          "A": 29.837886882323495,
+          "B": 29.837886882323495
+        },
+        "busy": {
+          "A": 28.827887430754522,
+          "B": 28.827887430754522
+        },
+        "overload": {
+          "A": 24.66664671527453,
+          "B": 24.66664671527453
+        },
+        "recovery": {
+          "A": 29.807785699998725,
+          "B": 29.807785699998725
+        }
+      },
+      "enrollment_completed_images_by_phase": {
+        "quiet": 0,
+        "normal": 0,
+        "enrollment_only": 104,
+        "enrollment": 24,
+        "busy": 24,
+        "overload": 24,
+        "recovery": 0
+      },
+      "pad_id_items_by_phase": {
+        "quiet": {
+          "pad_items": 4,
+          "face_id_items": 5
+        },
+        "normal": {
+          "pad_items": 390,
+          "face_id_items": 343
+        },
+        "enrollment_only": {
+          "pad_items": 4,
+          "face_id_items": 108
+        },
+        "enrollment": {
+          "pad_items": 552,
+          "face_id_items": 90
+        },
+        "busy": {
+          "pad_items": 180,
+          "face_id_items": 78
+        },
+        "overload": {
+          "pad_items": 110,
+          "face_id_items": 80
+        },
+        "recovery": {
+          "pad_items": 364,
+          "face_id_items": 56
+        }
+      },
+      "capacity_losses_by_phase": {
+        "quiet": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "normal": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 1,
+            "B": 3
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "enrollment_only": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "enrollment": {
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 2,
+            "B": 4
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "busy": {
+          "capture_missing_sequences": {
+            "A": 7,
+            "B": 6
+          },
+          "scheduler_replaced_frames": {
+            "A": 26,
+            "B": 27
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "overload": {
+          "capture_missing_sequences": {
+            "A": 42,
+            "B": 46
+          },
+          "scheduler_replaced_frames": {
+            "A": 109,
+            "B": 106
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        },
+        "recovery": {
+          "capture_missing_sequences": {
+            "A": 2,
+            "B": 1
+          },
+          "scheduler_replaced_frames": {
+            "A": 5,
+            "B": 8
+          },
+          "capture_ring_full_frames": {
+            "A": 0,
+            "B": 0
+          }
+        }
+      },
+      "measured_client_failures": {
+        "quiet": 0,
+        "normal": 0,
+        "enrollment_only": 0,
+        "enrollment": 0,
+        "busy": 0,
+        "overload": 0,
+        "recovery": 0
+      },
+      "display_power_by_phase": {
+        "quiet": {
+          "samples": 29,
+          "on_samples": 5,
+          "off_samples": 24,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 29
+          }
+        },
+        "normal": {
+          "samples": 28,
+          "on_samples": 27,
+          "off_samples": 1,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "enrollment_only": {
+          "samples": 29,
+          "on_samples": 5,
+          "off_samples": 24,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 29
+          }
+        },
+        "enrollment": {
+          "samples": 28,
+          "on_samples": 27,
+          "off_samples": 1,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "busy": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        },
+        "overload": {
+          "samples": 27,
+          "on_samples": 27,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 27
+          }
+        },
+        "recovery": {
+          "samples": 28,
+          "on_samples": 28,
+          "off_samples": 0,
+          "unknown_samples": 0,
+          "modes": {
+            "auto": 28
+          }
+        }
+      },
+      "oc3_first_last": [
+        14,
+        14
+      ],
+      "gpu_clock_hz": 816000000,
+      "fps_basis": "completed_counter_delta for both cameras in every phase",
+      "loaded_costs": {
+        "busy": {
+          "pose": {
+            "caller_cpu_ms_mean": 1.2158646651685392,
+            "wall_ms_mean": 7.154634317977528,
+            "calls": 890,
+            "interval_samples": 890,
+            "intervals_sampled": false
+          },
+          "model_batch": {
+            "caller_cpu_ms_mean": 8.505142466512703,
+            "wall_ms_mean": 22.46827755311778,
+            "calls": 866,
+            "interval_samples": 866,
+            "intervals_sampled": false
+          },
+          "model_output_copy": {
+            "caller_cpu_ms_mean": 0.2708441255605381,
+            "wall_ms_mean": 0.37760912556053805,
+            "calls": null,
+            "interval_samples": 223,
+            "intervals_sampled": true
+          },
+          "detector": {
+            "caller_cpu_ms_mean": 2.4015702635228853,
+            "wall_ms_mean": 10.00206838002774,
+            "calls": 721,
+            "interval_samples": 721,
+            "intervals_sampled": false
+          },
+          "input_prepare_yuyv": {
+            "caller_cpu_ms_mean": 1.2327074285714283,
+            "wall_ms_mean": 1.9369618214285715,
+            "calls": null,
+            "interval_samples": 112,
+            "intervals_sampled": true
+          },
+          "tracking_and_pose": {
+            "caller_cpu_ms_mean": 6.193414165137614,
+            "wall_ms_mean": 19.68502234862385,
+            "calls": null,
+            "interval_samples": 109,
+            "intervals_sampled": true
+          },
+          "input_prepare": {
+            "caller_cpu_ms_mean": 1.5185359999999999,
+            "wall_ms_mean": 2.0545471160714284,
+            "calls": null,
+            "interval_samples": 112,
+            "intervals_sampled": true
+          },
+          "pad": {
+            "caller_cpu_ms_mean": 2.9034860895522394,
+            "wall_ms_mean": 7.893369835820895,
+            "calls": 67,
+            "interval_samples": 67,
+            "intervals_sampled": false
+          },
+          "face_id": {
+            "caller_cpu_ms_mean": 0.5533981538461539,
+            "wall_ms_mean": 13.1649043974359,
+            "calls": 78,
+            "interval_samples": 78,
+            "intervals_sampled": false
+          }
+        },
+        "overload": {
+          "detector": {
+            "caller_cpu_ms_mean": 2.482558545454545,
+            "wall_ms_mean": 11.428741555555556,
+            "calls": 198,
+            "interval_samples": 198,
+            "intervals_sampled": false
+          },
+          "pose": {
+            "caller_cpu_ms_mean": 1.29037725,
+            "wall_ms_mean": 7.035521006510417,
+            "calls": 768,
+            "interval_samples": 768,
+            "intervals_sampled": false
+          },
+          "model_batch": {
+            "caller_cpu_ms_mean": 11.503462752688172,
+            "wall_ms_mean": 22.44833254166667,
+            "calls": 744,
+            "interval_samples": 744,
+            "intervals_sampled": false
+          },
+          "face_id": {
+            "caller_cpu_ms_mean": 0.5656404,
+            "wall_ms_mean": 15.068119024999998,
+            "calls": 80,
+            "interval_samples": 80,
+            "intervals_sampled": false
+          },
+          "model_output_copy": {
+            "caller_cpu_ms_mean": 0.28493164356435646,
+            "wall_ms_mean": 0.6494783663366336,
+            "calls": null,
+            "interval_samples": 202,
+            "intervals_sampled": true
+          },
+          "input_prepare_yuyv": {
+            "caller_cpu_ms_mean": 1.2379331588785045,
+            "wall_ms_mean": 2.021775738317757,
+            "calls": null,
+            "interval_samples": 107,
+            "intervals_sampled": true
+          },
+          "input_prepare": {
+            "caller_cpu_ms_mean": 1.5178350654205606,
+            "wall_ms_mean": 2.4511337102803736,
+            "calls": null,
+            "interval_samples": 107,
+            "intervals_sampled": true
+          },
+          "tracking_and_pose": {
+            "caller_cpu_ms_mean": 7.153941677419356,
+            "wall_ms_mean": 17.719194440860218,
+            "calls": null,
+            "interval_samples": 93,
+            "intervals_sampled": true
+          },
+          "pad": {
+            "caller_cpu_ms_mean": 2.6085946181818187,
+            "wall_ms_mean": 10.545647236363635,
+            "calls": 55,
+            "interval_samples": 55,
+            "intervals_sampled": false
+          }
+        }
+      },
+      "loaded_resources": {
+        "busy": {
+          "cpu_percent": {
+            "mean": 57.64756228572748,
+            "p95": 67.76380535811919
+          },
+          "gpu_percent": {
+            "mean": 39.774402730375435,
+            "p95": 74.1
+          },
+          "memory_used_mib": {
+            "mean": 3619.341416915529,
+            "p95": 3630.19296875
+          },
+          "board_power_w": {
+            "mean": 12.29807918088737,
+            "p95": 12.4974
+          }
+        },
+        "overload": {
+          "cpu_percent": {
+            "mean": 62.11541422972375,
+            "p95": 71.07709130672498
+          },
+          "gpu_percent": {
+            "mean": 39.88109965635738,
+            "p95": 70.75
+          },
+          "memory_used_mib": {
+            "mean": 3632.9649645618556,
+            "p95": 3640.041015625
+          },
+          "board_power_w": {
+            "mean": 12.211309621993127,
+            "p95": 12.4186
+          }
+        }
+      },
+      "loaded_frame_age_ms": {
+        "busy": {
+          "A": {
+            "mean": 18.532484641638224,
+            "p95": 36.814
+          },
+          "B": {
+            "mean": 11.482819112627986,
+            "p95": 28.403
+          }
+        },
+        "overload": {
+          "A": {
+            "mean": 24.603745704467357,
+            "p95": 45.389
+          },
+          "B": {
+            "mean": 20.891268041237115,
+            "p95": 53.115
+          }
+        }
+      },
+      "loaded_service_cpu_percent_one_core": {
+        "busy": {
+          "recorder": 76.94777777777777,
+          "remote": 52.437777777777775,
+          "terminal": 16.84296296296296,
+          "telemetry": 0.030370370370370374
+        },
+        "overload": {
+          "recorder": 88.76615384615383,
+          "remote": 49.78307692307692,
+          "terminal": 15.909230769230769,
+          "telemetry": 0.053461538461538456
+        }
+      },
+      "loaded_process_cpu_top_10": {
+        "busy": [
+          {
+            "role": "engine",
+            "process": "python",
+            "cpu_percent_one_core_mean": 94.50222222222222
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 51.657037037037036
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 32.89192307692308
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 31.702692307692306
+          },
+          {
+            "role": "camera_A",
+            "process": "python",
+            "cpu_percent_one_core_mean": 29.22592592592592
+          },
+          {
+            "role": null,
+            "process": "Xorg",
+            "cpu_percent_one_core_mean": 17.88592592592593
+          },
+          {
+            "role": "passage",
+            "process": "python",
+            "cpu_percent_one_core_mean": 17.577037037037037
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 16.05333333333333
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 13.185555555555553
+          },
+          {
+            "role": "camera_B",
+            "process": "python",
+            "cpu_percent_one_core_mean": 4.518148148148148
+          }
+        ],
+        "overload": [
+          {
+            "role": "engine",
+            "process": "python",
+            "cpu_percent_one_core_mean": 110.33500000000001
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 49.06807692307692
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 33.77846153846154
+          },
+          {
+            "role": null,
+            "process": "ffmpeg-linux-aa",
+            "cpu_percent_one_core_mean": 32.463846153846156
+          },
+          {
+            "role": "camera_A",
+            "process": "python",
+            "cpu_percent_one_core_mean": 29.10615384615384
+          },
+          {
+            "role": "passage",
+            "process": "python",
+            "cpu_percent_one_core_mean": 23.263846153846153
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 22.480384615384615
+          },
+          {
+            "role": null,
+            "process": "Xorg",
+            "cpu_percent_one_core_mean": 16.00846153846154
+          },
+          {
+            "role": null,
+            "process": "python",
+            "cpu_percent_one_core_mean": 15.114999999999998
+          },
+          {
+            "role": "camera_B",
+            "process": "python",
+            "cpu_percent_one_core_mean": 4.498461538461538
+          }
+        ]
+      }
+    }
+  ],
+  "interpretation": [
+    "The isolated probe removed about 0.14-0.21 ms caller CPU per graph at the measured shapes. Loaded output-copy CPU means fell from roughly 0.27-0.28 to 0.07 ms/call in busy/overload.",
+    "Busy FPS was 29.118 / 29.074 / 28.828 for reference/candidate/reversal; overload was 24.678 / 24.500 / 24.667. Candidate overload was about 0.7% lower than both controls, with 322 visible misses/replacements versus 309 and 303.",
+    "All three runs completed 176 enrollment images, sealed eight sessions and recorded zero dropped pairs. Adaptive PAD/ID completions varied and are retained. Client failures during scored phases were zero; startup/warmup failures remain separately visible.",
+    "This screen does not prove a universal causal slowdown. It does not establish a whole-appliance benefit large enough to earn pinned graph readback and changed output lifetime/timing contracts. Retain the simpler existing path.",
+    "All runs retain capacity losses and miss the loaded 30 FPS goal. No synthetic corrected FPS, quality reduction, cadence cut or hidden loss exclusion is used."
+  ],
+  "quiet_live_os_census": {
+    "source": "jetson/benchmark/output/graph-readback-live-census-20261018.json",
+    "seconds": 15.015,
+    "services": [
+      {
+        "service": "engine",
+        "unit": "smartcampus-engine.service",
+        "cpu_percent_one_core": 72.18,
+        "memory_mib": 1385.2
+      },
+      {
+        "service": "recorder",
+        "unit": "smartcampus-recorder.service",
+        "cpu_percent_one_core": 3.62,
+        "memory_mib": 79.3
+      },
+      {
+        "service": "terminal",
+        "unit": "smartcampus-terminal.service",
+        "cpu_percent_one_core": 3.2,
+        "memory_mib": 83.1
+      },
+      {
+        "service": "remote",
+        "unit": "smartcampus-remote.service",
+        "cpu_percent_one_core": 0.6,
+        "memory_mib": 62.9
+      },
+      {
+        "service": "telemetry",
+        "unit": "smartcampus-telemetry.service",
+        "cpu_percent_one_core": 0.02,
+        "memory_mib": 10.5
+      }
+    ],
+    "unowned_top": [
+      {
+        "process": "[kworker/u13:4+uvcvideo]",
+        "cpu_percent_one_core": 1.53
+      },
+      {
+        "process": "[kworker/u13:1-uvcvideo]",
+        "cpu_percent_one_core": 1.53
+      },
+      {
+        "process": "[kworker/u13:2-uvcvideo]",
+        "cpu_percent_one_core": 1.33
+      },
+      {
+        "process": "[kworker/u13:3-uvcvideo]",
+        "cpu_percent_one_core": 1.2
+      },
+      {
+        "process": "Xorg",
+        "cpu_percent_one_core": 1.13
+      },
+      {
+        "process": "[kworker/u13:0-uvcvideo]",
+        "cpu_percent_one_core": 0.67
+      },
+      {
+        "process": "systemd-udevd",
+        "cpu_percent_one_core": 0.2
+      },
+      {
+        "process": "bash",
+        "cpu_percent_one_core": 0.13
+      },
+      {
+        "process": "[nvgpu_channel_p]",
+        "cpu_percent_one_core": 0.13
+      },
+      {
+        "process": "[ksoftirqd/0]",
+        "cpu_percent_one_core": 0.07
+      }
+    ],
+    "limit": "Quiet production with inside inference unavailable and LCD asleep; no LCD viewer demand. Not a loaded-capacity result. Xorg can appear both as a known process and in the outside-service ranking; do not add those entries."
+  },
+  "harness_improvements": "jetson/receipts/benchmark-cli-20261018.json",
+  "screen_capture_trial": "jetson/receipts/lcd-xshm-rejected-20261018.json",
+  "verification": "Candidate broad dev.ps1 verify passed, including runtime, models, recording, UI/backend types, web builds and native shell. Candidate completion/host-view tests and 48 exact hardware cases passed. Candidate runtime/test changes are removed after rejection."
+}

@@ -32,67 +32,89 @@ def _output_root(requested: Path | None, default_name: str) -> Path:
 
 
 def show_summary(summary: dict) -> None:
-    # Full source manifests and stage measurements stay in the saved files.
-    output = {
-        key:summary.get(key) for key in (
-            "run", "purpose", "coverage_complete", "workload_complete", "capacity_limits",
-            "loaded_30fps_met", "compute_target_met", "missing_work",
-            "services_restored", "sampling_gap_ms",
-            "scenario_timing",
+    """Print the decision view; full machine-readable evidence stays in the run."""
+    def number(value) -> str:
+        return "?" if value is None else f"{value:.3f}" if isinstance(value, float) else str(value)
+
+    root = summary["run"]
+    print(f"Run: {root}")
+    print(f"Evidence: {root}/summary.json ; {root}/report.html")
+    print("Checks: " + "; ".join(
+        f"{key}={number(summary.get(key))}" for key in (
+            "workload_complete", "coverage_complete", "loaded_30fps_met",
+            "compute_target_met", "services_restored",
         )
-    }
-    capacity_limits = set(summary.get("capacity_limits") or ())
-    output["missing_work"] = [item for item in summary.get("missing_work", []) if item not in capacity_limits]
-    output["cost_basis"] = (
-        "Largest measured caller CPU/wall means per call, not additive device costs. "
-        "Nested stages overlap; sampled intervals are not total calls. Service CPU "
-        "includes child processes, with 100% equal to one core. Client requests "
-        "include end-to-end waiting and are separate from camera work. Missing costs are unknown."
-    )
-    output["phases"] = {
-        name: {
-            "demand":phase["requested"],
-            "processed_fps":{slot:values["fps"] for slot,values in phase["throughput"].items()},
-            "fps_basis":{slot:values["basis"] for slot,values in phase["throughput"].items()},
-            "recording_fps":phase["recording_written_fps"],
-            "preview_delivery":{
-                key: {"frames": delivery["frames"], "fps": delivery["fps"],
-                      "max_gap_ms": delivery["gap_ms"]["max"],
-                      "source_age_p95_ms": delivery["source_age_ms"]["p95"]}
-                for key, delivery in phase.get("preview", {}).items()
-            },
-            "client_failures":phase.get("client_failures"),
-            "display_power":phase.get("display_power"),
-            "enrollment_work":phase.get("enrollment_work"),
-            "face_work":{key:phase["face_work"][key] for key in ("pad_items", "face_id_items")},
-            "frame_links": {key: value for key, value in phase.get("frame_links", {}).items()
-                            if key != "limits"},
-        }
-        for name, phase in summary.get("phases", {}).items()
-    }
+    ))
+    print("Work: enrollment images="
+          f"{number(summary.get('counts', {}).get('enrollment_completed'))}/"
+          f"{number((summary.get('expected_enrollment_work') or {}).get('images'))}; "
+          f"recorded pairs={number(summary.get('recording_written_pairs'))}; "
+          f"drops={number(summary.get('recording_dropped_pairs'))}; "
+          f"sealed/unsealed sessions={number(summary.get('recording_complete_sessions'))}/"
+          f"{number(summary.get('recording_unsealed_sessions'))}")
+    gap = summary.get("sampling_gap_ms") or {}
+    print(f"Resource sampling gap ms: p95={number(gap.get('p95'))}; max={number(gap.get('max'))}")
+    settings = summary.get("service_settings") or {}
+    environment = (settings.get("engine") or {}).get("environment") or {}
+    display = settings.get("display_power") or {}
+    print(f"Device: CPU max kHz={environment.get('SMARTCAMPUS_JETSON_CPU_MAX_KHZ', '?')}; "
+          f"GPU profile={environment.get('SMARTCAMPUS_JETSON_GPU_PROFILE', '?')}; "
+          f"display={display.get('mode', '?')}, idle seconds={number(display.get('idle_seconds'))}")
+    timing = summary.get("scenario_timing") or {}
+    print(f"Scenario seconds: warmup={number(timing.get('warmup_seconds'))}; phase={number(timing.get('phase_seconds'))}")
+    print("? = unknown. FPS basis is shown per camera. Enrollment is completed/expected images; PAD/ID are items.")
+    print("Synthetic demand measures compute, not accuracy. Substitutions, omissions, frame links and viewer gaps/age stay in summary.json.")
+    print("Phase | people/faces per camera | camera/LCD viewers | FPS A/B | FPS basis (A/B if different) | record FPS | enrollment | PAD/ID | viewer FPS | client failures | LCD on/off/unknown samples")
+    for name, phase in summary.get("phases", {}).items():
+        demand = phase["requested"]
+        fps = "/".join(number(phase["throughput"].get(slot, {}).get("fps")) for slot in ("A", "B"))
+        bases = [phase["throughput"].get(slot, {}).get("basis") or "?" for slot in ("A", "B")]
+        basis = bases[0] if bases[0] == bases[1] else "/".join(bases)
+        enrollment = phase.get("enrollment_work") or {}
+        face = phase.get("face_work") or {}
+        viewers = ",".join(f"{key}:{number(value.get('fps'))}" for key, value in phase.get("preview", {}).items()) or "?"
+        failures = phase.get("client_failures")
+        failure_count = None if failures is None else sum(failures.values())
+        power = phase.get("display_power") or {}
+        power_counts = (
+            "/".join(number(power.get(key)) for key in ("on_samples", "off_samples", "unknown_samples"))
+            if power.get("samples") else "?"
+        )
+        print(f"{name} | {number(demand.get('people'))}/{number(demand.get('faces'))} | "
+              f"{number(demand.get('viewers'))}/{number(demand.get('lcd_viewers', 0))} | {fps} | {basis} | "
+              f"{number(phase.get('recording_written_fps'))} | "
+              f"{number(enrollment.get('completed_embeddings'))}/{number(enrollment.get('expected_images', enrollment.get('requested_images')))} | "
+              f"{number(face.get('pad_items'))}/{number(face.get('face_id_items'))} | {viewers} | "
+              f"{number(failure_count)} | {power_counts}")
+    print("Costs: caller CPU/wall ms per call, then calls/interval samples (sampled or full). Nested stages overlap; do not add them.")
+    print("Service CPU includes children; 100% = one core. Missing services are unknown.")
     for name, phase in summary.get("phases", {}).items():
         measured = [(stage, values) for stage, values in phase.get("stages", {}).items()
-                    if values["thread_cpu_ms"]["mean"] is not None and values["wall_ms"]["mean"] is not None]
-        requests = {stage: values for stage, values in measured if stage == "enrollment_request"}
-        measured = [(stage, values) for stage, values in measured if stage not in requests]
-        # Expose both CPU-heavy calls and calls that mostly wait. Keep their
-        # recorded scope/counts instead of converting them into a fake CPU budget.
+                    if stage != "enrollment_request" and values["thread_cpu_ms"]["mean"] is not None
+                    and values["wall_ms"]["mean"] is not None]
         selected = dict(sorted(measured, key=lambda item: item[1]["thread_cpu_ms"]["mean"], reverse=True)[:3]
                         + sorted(measured, key=lambda item: item[1]["wall_ms"]["mean"], reverse=True)[:3])
-        for category, costs in (("call_costs_ms", selected), ("client_request_costs_ms", requests)):
-            output["phases"][name][category] = {
-                stage: {"wall": round(values["wall_ms"]["mean"], 3),
-                        "caller_cpu": round(values["thread_cpu_ms"]["mean"], 3),
-                        "calls": values["calls"], "interval_samples": values["interval_samples"],
-                        "sampled": values["intervals_sampled"]}
-                for stage, values in costs.items()
-            }
-        output["phases"][name]["service_cpu_percent_one_core"] = {
-            service["service"]: round(service["cpu_percent_one_core"]["mean"], 2)
-            for service in phase.get("service_cgroup_resources", [])[:4]
-            if service["cpu_percent_one_core"]["mean"] is not None
-        }
-    print(json.dumps(output, indent=2))
+        costs = "; ".join(
+            f"{stage}={number(values['thread_cpu_ms']['mean'])}/{number(values['wall_ms']['mean'])} "
+            f"ms [{number(values['calls'])}/{number(values['interval_samples'])} "
+            f"{'sampled' if values['intervals_sampled'] else 'full'}]"
+            for stage, values in selected.items()
+        ) or "?"
+        services = ", ".join(
+            f"{row['service']}={number(row['cpu_percent_one_core']['mean'])}%"
+            for row in phase.get("service_cgroup_resources", [])
+            if row["cpu_percent_one_core"]["mean"] is not None
+        ) or "?"
+        print(f"{name}: {costs} | service CPU: {services}")
+    capacity_limits = set(summary.get("capacity_limits") or ())
+    for label, items in (
+        ("Capacity limits", summary.get("capacity_limits") or ()),
+        ("Missing work", [item for item in summary.get("missing_work", []) if item not in capacity_limits]),
+        ("Recording failures", summary.get("recording_failures") or ()),
+    ):
+        print(f"{label}: " + ("; ".join(str(item) for item in items) or "none recorded"))
+    outside = summary.get("client_failures_outside_measured_phases") or {}
+    print(f"Client failures outside measured phases: {number(outside.get('total'))}; details in summary.json")
 
 
 def main() -> int:

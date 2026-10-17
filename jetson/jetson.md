@@ -807,6 +807,13 @@ have no accepted gain at the retained pixel/quality contract. Keep one encoder
 thread. Reopen rejected paths only with new evidence; use untraced runs for
 capacity and preserve clock/protection differences.
 
+Keep the existing reusable model-output copy. The [graph readback trial](receipts/graph-readback-rejected-20261018.json)
+matched raw outputs and reduced copy-call CPU, but added pinned-buffer lifetime
+rules without a whole-device benefit. At the matched diagnostic CPU limit,
+overload reached 24.50 FPS versus 24.68/24.67 in the two controls; all completed
+176 enrollment images with zero recorder drops. The lower diagnostic clock does
+not establish capacity at the normal production clock.
+
 Sampled `exposure_decision` rows retain camera, metering source, final control
 source and ROI counts. Post-call context is collected after timing; a final
 `scene` decision can still include costly close-face metering. See
@@ -815,10 +822,15 @@ source and ROI counts. Post-call context is collected after timing; a final
 [Compute review](receipts/appliance-compute-review-20261013.json) retains the
 host-wait measurements and bounded native zoom.
 
-The compact CLI report includes the largest measured caller-CPU and wall costs
-per call, their sample scope/counts, and service CPU including children. Nested
-stages overlap; these costs are not an additive device budget. Workload omissions
-and visible saturation losses are separate. Full source measurements stay saved.
+The CLI prints one work row and one cost row per phase, with completed enrollment,
+recording, viewer delivery, client failures, LCD power samples and selected clock
+settings. Costs retain caller CPU/wall time, call/sample counts and service CPU
+including children. Nested stages overlap; these costs are not an additive device
+budget. Missing work and saturation losses remain separate. Read `summary.json`
+for machine-readable results and full source measurements, or `report.html` for
+viewer gaps, ages and detailed costs; CLI text is a decision view.
+The [CLI qualification](receipts/benchmark-cli-20261018.json) retains the output
+size comparison and protected-stop reporting cases.
 Sampled `exposure_decision` trace rows retain the camera `slot_id` plus the
 metering source, final control source, ROI count and close-face count. Post-call
 context is collected only for sampled rows and after the timed interval, so a
