@@ -897,6 +897,11 @@ recovery and report failures still fail the command. Neither proves correct
 names. Inspect unknown-track admission, queue age,
 completed PAD/ID work and recording/client failures, not just crop counts.
 
+If a protected run stops after saving `result.json`, the command builds and
+prints its partial report after service recovery, then returns the original
+failure. A report error cannot hide that failure. Preflight failures without
+saved results do not produce a report.
+
 The saved report shows stage wall/caller CPU/off-CPU costs and process CPU by
 phase. Extra detector timing also exposes CUDA and host waits when requested.
 These tables reuse saved measurements; rebuilding a report adds no device

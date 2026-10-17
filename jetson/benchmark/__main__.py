@@ -306,14 +306,24 @@ def main() -> int:
             performance_overrides["SMARTCAMPUS_JETSON_GPU_PROFILE"] = args.gpu_profile
         if args.cpu_max_khz is not None:
             performance_overrides["SMARTCAMPUS_JETSON_CPU_MAX_KHZ"] = str(args.cpu_max_khz)
-        run(
-            args.config.resolve(),
-            root.resolve(),
-            definition,
-            performance_overrides=performance_overrides,
-            allow_oc3_fallback=args.allow_oc3_fallback,
-            recorder_io_timing=args.recorder_io_timing,
-        )
+        try:
+            run(
+                args.config.resolve(),
+                root.resolve(),
+                definition,
+                performance_overrides=performance_overrides,
+                allow_oc3_fallback=args.allow_oc3_fallback,
+                recorder_io_timing=args.recorder_io_timing,
+            )
+        except Exception:
+            # The runner closes its evidence and restores services before
+            # raising. Keep that failure visible and make its evidence readable.
+            if (root / "result.json").is_file():
+                try:
+                    show_summary(report_run(root))
+                except Exception as report_error:
+                    print(f"Could not report stopped benchmark {root}: {report_error}", file=sys.stderr)
+            raise
         summary = report_run(root)
         show_summary(summary)
         # Coverage and capacity are benchmark results, not process failures.

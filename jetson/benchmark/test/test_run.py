@@ -34,6 +34,37 @@ from pipeline.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFace
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
 
 
+@pytest.mark.parametrize("saved_result,report_fails", [(True, False), (True, True), (False, False)])
+def test_stopped_compute_run_reports_saved_evidence_without_masking_failure(tmp_path, monkeypatch, saved_result, report_fails):
+    from jetson.benchmark import __main__ as cli
+    from jetson.benchmark import report
+
+    root = tmp_path / "stopped-run"
+    observed = []
+    monkeypatch.setattr(sys, "argv", ["benchmark", "run", "--scenario", str(SCENARIO), "--output", str(root)])
+    monkeypatch.setattr(os, "setsid", lambda: None, raising=False)
+    monkeypatch.setattr(os, "getpgrp", os.getpid, raising=False)
+    def stop(*_args, **_kwargs):
+        root.mkdir()
+        if saved_result:
+            (root / "result.json").write_text('{}')
+        raise RuntimeError("hardware protection stopped the run")
+    def build_report(path):
+        observed.append(path)
+        if report_fails:
+            raise OSError("report storage unavailable")
+        return {"workload_complete": False}
+    monkeypatch.setattr(benchmark, "run", stop)
+    monkeypatch.setattr(report, "report_run", build_report)
+    printed = []
+    monkeypatch.setattr(cli, "show_summary", printed.append)
+
+    with pytest.raises(RuntimeError, match="hardware protection stopped the run"):
+        cli.main()
+    assert observed == ([root] if saved_result else [])
+    assert printed == ([{"workload_complete": False}] if saved_result and not report_fails else [])
+
+
 def test_stage_interval_stats_by_slot_splits_existing_trace_rows() -> None:
     events = [
         {
