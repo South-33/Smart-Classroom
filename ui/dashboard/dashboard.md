@@ -76,6 +76,12 @@ rate. One power read per second restores the normal rate after wake; the LCD
 controls poll only while their panel is visible. The [sleep-refresh check](../../jetson/receipts/display-sleep-refresh-20261016.json)
 keeps live CPU, wake and remote-view evidence; it is not a loaded-capacity test.
 
+The [activity qualification](../../jetson/receipts/lcd-activity-harness-20261018.json)
+keeps the full LCD-viewer workload and five-second sleep/wake evidence. A separate
+ten-second quiet probe measured terminal CPU at 17.07% of one core awake and 3.12%
+asleep; Xorg fell from 9.89% to 1.20%. These are idle costs, not loaded FPS gains.
+Selecting Auto again leaves an already sleeping screen asleep.
+
 The terminal uses the raster renderer for stability. On October 16, an operator
 reported visible corruption also captured in the LCD stream: both OpenGL camera
 panes were affected while raster attendance text stayed clear. Restarting with

@@ -231,7 +231,7 @@ def test_display_control_is_authenticated_and_independent_of_engine(tmp_path, mo
         assert request("POST", {"mode": "auto", "on": True})[0] == 400
         assert request("POST", {"mode": "invalid"})[0] == 400
         assert request("POST", {"mode": "auto"}) == (200, {
-            "mode": "auto", "requested_on": None, "on": True, "idle_seconds": 5.0,
+            "mode": "auto", "requested_on": None, "on": False, "idle_seconds": 5.0,
         })
         state["failed"] = True
         assert request("POST", {"on": True}) == (503, {"error": "Display disconnected"})

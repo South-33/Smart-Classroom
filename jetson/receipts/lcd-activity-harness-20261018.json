@@ -1,0 +1,1009 @@
+{
+  "date": "2026-10-18",
+  "decision": "Keep activity-driven LCD power and extend the existing compute harness to measure LCD viewers and reported power state.",
+  "selected_behavior": {
+    "default_mode": "auto",
+    "pilot_selected_mode": "auto",
+    "idle_seconds": 5,
+    "activity": "Any admitted outside-camera person detection; source time is latched before status publication.",
+    "manual_modes": [
+      "on",
+      "off"
+    ],
+    "unknown_outside_inference": "Keep the screen awake.",
+    "automatic_transitions_write_settings": false
+  },
+  "runs": {
+    "faithful-system-baseline2-20261017": {
+      "summary": "jetson/benchmark/output/faithful-system-baseline2-20261017/summary.json",
+      "summary_sha256": "119038f1aeda3bba0ffa28a422e9d51283998b157c97f88d2de2a13f7a7e2047",
+      "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+      "source_digest_sha256": "28a49df582ec9a7faca13a5d0b2867c1ea55c8dc21fe8d9345cdcfcc38546ce3",
+      "artifact_digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+      "added_measurement_costs": [
+        "seeded native-frame generation",
+        "controlled model-output construction",
+        "sampled stage tracing",
+        "resource sampling",
+        "loopback viewer clients"
+      ],
+      "workload_complete": true,
+      "coverage_complete": false,
+      "loaded_30fps_met": false,
+      "enrollment_completed_images": 176,
+      "enrollment_expected": {
+        "requests": 21,
+        "images": 176,
+        "by_phase": {
+          "enrollment_only": {
+            "requests": 13,
+            "images": 104
+          },
+          "enrollment": {
+            "requests": 3,
+            "images": 24
+          },
+          "busy": {
+            "requests": 3,
+            "images": 24
+          },
+          "overload": {
+            "requests": 2,
+            "images": 24
+          }
+        }
+      },
+      "recording_written_pairs": 1393,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "capacity_limits": [
+        "quiet: camera B replaced 2 scheduler frames",
+        "normal: camera B replaced 1 scheduler frames",
+        "enrollment_only: camera A replaced 1 scheduler frames",
+        "enrollment_only: camera B replaced 3 scheduler frames",
+        "enrollment: camera B replaced 1 scheduler frames",
+        "busy: camera A missed 2 child frames",
+        "busy: camera A replaced 6 scheduler frames",
+        "busy: camera B missed 4 child frames",
+        "busy: camera B replaced 5 scheduler frames",
+        "overload: camera A missed 20 child frames",
+        "overload: camera A replaced 46 scheduler frames",
+        "overload: camera B missed 16 child frames",
+        "overload: camera B replaced 52 scheduler frames",
+        "recovery: camera A missed 1 child frames",
+        "recovery: camera A replaced 4 scheduler frames",
+        "recovery: camera B missed 1 child frames",
+        "recovery: camera B replaced 6 scheduler frames"
+      ],
+      "phases": {
+        "quiet": {
+          "camera_fps": {
+            "A": 29.949,
+            "B": 29.949
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 27.693,
+            "recorder": 12.107,
+            "terminal": 2.959,
+            "telemetry": 0.018
+          },
+          "cpu_percent_all_cores": 24.081,
+          "gpu_percent": 20.863,
+          "memory_used_mib": 3578.91,
+          "board_power_w": 9.477,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "normal": {
+          "camera_fps": {
+            "A": 30.007,
+            "B": 30.007
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 28.053,
+            "recorder": 12.31,
+            "terminal": 3.049,
+            "telemetry": 0.023
+          },
+          "cpu_percent_all_cores": 31.068,
+          "gpu_percent": 47.994,
+          "memory_used_mib": 3574.78,
+          "board_power_w": 12.3,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "enrollment_only": {
+          "camera_fps": {
+            "A": 29.891,
+            "B": 29.891
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 27.713,
+            "recorder": 11.86,
+            "terminal": 2.976,
+            "telemetry": 0.019
+          },
+          "cpu_percent_all_cores": 24.414,
+          "gpu_percent": 21.676,
+          "memory_used_mib": 3590.338,
+          "board_power_w": 9.728,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "enrollment": {
+          "camera_fps": {
+            "A": 29.997,
+            "B": 29.997
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 28.487,
+            "recorder": 12.269,
+            "terminal": 3.104,
+            "telemetry": 0.024
+          },
+          "cpu_percent_all_cores": 31.603,
+          "gpu_percent": 45.607,
+          "memory_used_mib": 3601.204,
+          "board_power_w": 12.146,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "busy": {
+          "camera_fps": {
+            "A": 29.681,
+            "B": 29.681
+          },
+          "recording_written_fps": 14.833,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 62.883,
+            "remote": 36.26,
+            "terminal": 3.328,
+            "telemetry": 0.031
+          },
+          "cpu_percent_all_cores": 45.513,
+          "gpu_percent": 36.128,
+          "memory_used_mib": 3634.077,
+          "board_power_w": 12.182,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "overload": {
+          "camera_fps": {
+            "A": 27.682,
+            "B": 27.682
+          },
+          "recording_written_fps": 14.967,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 80.392,
+            "remote": 36.667,
+            "terminal": 3.528,
+            "telemetry": 0.047
+          },
+          "cpu_percent_all_cores": 52.123,
+          "gpu_percent": 36.01,
+          "memory_used_mib": 3661.468,
+          "board_power_w": 12.081,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "recovery": {
+          "camera_fps": {
+            "A": 29.749,
+            "B": 29.749
+          },
+          "recording_written_fps": 7.267,
+          "lcd_delivered_fps": {},
+          "lcd_max_gap_ms": null,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 34.232,
+            "remote": 29.629,
+            "terminal": 3.134,
+            "telemetry": 0.025
+          },
+          "cpu_percent_all_cores": 33.904,
+          "gpu_percent": 46.412,
+          "memory_used_mib": 3685.413,
+          "board_power_w": 11.664,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        }
+      }
+    },
+    "faithful-lcd-workload-20261017": {
+      "summary": "jetson/benchmark/output/faithful-lcd-workload-20261017/summary.json",
+      "summary_sha256": "b0f064dddca4879e58cd0d91369ab211b5627339e8f6ad40c326ca725f876567",
+      "scenario_sha256": "d61cfbb2752dd931c1458152b200997684b55ef9790f8ae4ec80b5af9e33b352",
+      "source_digest_sha256": "6179c3dc2939e9a8658639a22bfbab1080be043316ab679f0ab729ad71c637b0",
+      "artifact_digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+      "added_measurement_costs": [
+        "seeded native-frame generation",
+        "controlled model-output construction",
+        "sampled stage tracing",
+        "resource sampling",
+        "loopback viewer clients"
+      ],
+      "workload_complete": true,
+      "coverage_complete": false,
+      "loaded_30fps_met": false,
+      "enrollment_completed_images": 176,
+      "enrollment_expected": {
+        "requests": 21,
+        "images": 176,
+        "by_phase": {
+          "enrollment_only": {
+            "requests": 13,
+            "images": 104
+          },
+          "enrollment": {
+            "requests": 3,
+            "images": 24
+          },
+          "busy": {
+            "requests": 3,
+            "images": 24
+          },
+          "overload": {
+            "requests": 2,
+            "images": 24
+          }
+        }
+      },
+      "recording_written_pairs": 1386,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "capacity_limits": [
+        "quiet: camera B replaced 1 scheduler frames",
+        "normal: camera A replaced 1 scheduler frames",
+        "normal: camera B replaced 3 scheduler frames",
+        "enrollment_only: camera B replaced 1 scheduler frames",
+        "enrollment: camera A replaced 5 scheduler frames",
+        "enrollment: camera B replaced 7 scheduler frames",
+        "busy: camera A missed 3 child frames",
+        "busy: camera A replaced 6 scheduler frames",
+        "busy: camera B missed 1 child frames",
+        "busy: camera B replaced 9 scheduler frames",
+        "overload: camera A missed 17 child frames",
+        "overload: camera A replaced 66 scheduler frames",
+        "overload: camera B missed 18 child frames",
+        "overload: camera B replaced 64 scheduler frames",
+        "recovery: camera A missed 1 child frames",
+        "recovery: camera A replaced 4 scheduler frames",
+        "recovery: camera B missed 1 child frames",
+        "recovery: camera B replaced 6 scheduler frames"
+      ],
+      "phases": {
+        "quiet": {
+          "camera_fps": {
+            "A": 29.963,
+            "B": 29.963
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 277.454999,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 38.015,
+            "recorder": 11.866,
+            "terminal": 2.915,
+            "telemetry": 0.018
+          },
+          "cpu_percent_all_cores": 26.775,
+          "gpu_percent": 19.328,
+          "memory_used_mib": 3614.076,
+          "board_power_w": 9.652,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "normal": {
+          "camera_fps": {
+            "A": 29.933,
+            "B": 29.933
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 288.258465,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 38.909,
+            "recorder": 12.11,
+            "terminal": 3.091,
+            "telemetry": 0.022
+          },
+          "cpu_percent_all_cores": 33.421,
+          "gpu_percent": 50.074,
+          "memory_used_mib": 3631.222,
+          "board_power_w": 12.231,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "enrollment_only": {
+          "camera_fps": {
+            "A": 29.974,
+            "B": 29.974
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 273.640651,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 38.326,
+            "recorder": 12.092,
+            "terminal": 2.934,
+            "telemetry": 0.019
+          },
+          "cpu_percent_all_cores": 27.314,
+          "gpu_percent": 22.356,
+          "memory_used_mib": 3664.473,
+          "board_power_w": 10.0,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "enrollment": {
+          "camera_fps": {
+            "A": 29.784,
+            "B": 29.784
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 3.967
+          },
+          "lcd_max_gap_ms": 286.858477,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 39.011,
+            "recorder": 12.352,
+            "terminal": 3.146,
+            "telemetry": 0.022
+          },
+          "cpu_percent_all_cores": 33.77,
+          "gpu_percent": 41.653,
+          "memory_used_mib": 3663.749,
+          "board_power_w": 11.526,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "busy": {
+          "camera_fps": {
+            "A": 29.606,
+            "B": 29.606
+          },
+          "recording_written_fps": 14.833,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0,
+            "TERMINAL_1": 4.0,
+            "TERMINAL_2": 4.0
+          },
+          "lcd_max_gap_ms": 292.464186,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 62.313,
+            "remote": 47.135,
+            "terminal": 3.421,
+            "telemetry": 0.031
+          },
+          "cpu_percent_all_cores": 47.523,
+          "gpu_percent": 35.637,
+          "memory_used_mib": 3706.433,
+          "board_power_w": 12.106,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "overload": {
+          "camera_fps": {
+            "A": 27.041,
+            "B": 27.041
+          },
+          "recording_written_fps": 14.833,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0,
+            "TERMINAL_1": 4.0,
+            "TERMINAL_2": 4.0
+          },
+          "lcd_max_gap_ms": 277.989354,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 79.637,
+            "remote": 47.077,
+            "terminal": 3.623,
+            "telemetry": 0.05
+          },
+          "cpu_percent_all_cores": 54.487,
+          "gpu_percent": 33.576,
+          "memory_used_mib": 3747.82,
+          "board_power_w": 12.249,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "recovery": {
+          "camera_fps": {
+            "A": 29.865,
+            "B": 29.865
+          },
+          "recording_written_fps": 7.2,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 265.016848,
+          "display_power": null,
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 39.878,
+            "recorder": 32.504,
+            "terminal": 3.125,
+            "telemetry": 0.024
+          },
+          "cpu_percent_all_cores": 36.708,
+          "gpu_percent": 39.551,
+          "memory_used_mib": 3763.942,
+          "board_power_w": 11.761,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        }
+      }
+    },
+    "faithful-lcd-auto-20261018": {
+      "summary": "jetson/benchmark/output/faithful-lcd-auto-20261018/summary.json",
+      "summary_sha256": "9d852c2a669664b0a5109221e2a91c6087622b1971d6be2b5f4855d99d2cf3fe",
+      "scenario_sha256": "d61cfbb2752dd931c1458152b200997684b55ef9790f8ae4ec80b5af9e33b352",
+      "source_digest_sha256": "4a5b86e515fb70c3e28d3e482433364c2cfc133fc981e787a087752c118a4d6d",
+      "artifact_digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+      "added_measurement_costs": [
+        "seeded native-frame generation",
+        "controlled model-output construction",
+        "sampled stage tracing",
+        "resource sampling",
+        "loopback viewer clients",
+        "LCD power status queries"
+      ],
+      "workload_complete": true,
+      "coverage_complete": false,
+      "loaded_30fps_met": false,
+      "enrollment_completed_images": 176,
+      "enrollment_expected": {
+        "requests": 21,
+        "images": 176,
+        "by_phase": {
+          "enrollment_only": {
+            "requests": 13,
+            "images": 104
+          },
+          "enrollment": {
+            "requests": 3,
+            "images": 24
+          },
+          "busy": {
+            "requests": 3,
+            "images": 24
+          },
+          "overload": {
+            "requests": 2,
+            "images": 24
+          }
+        }
+      },
+      "recording_written_pairs": 1379,
+      "recording_dropped_pairs": 0,
+      "recording_complete_sessions": 8,
+      "capacity_limits": [
+        "quiet: camera B replaced 2 scheduler frames",
+        "normal: camera B replaced 2 scheduler frames",
+        "enrollment_only: camera B replaced 1 scheduler frames",
+        "enrollment: camera A replaced 8 scheduler frames",
+        "enrollment: camera B replaced 10 scheduler frames",
+        "busy: camera A missed 4 child frames",
+        "busy: camera A replaced 13 scheduler frames",
+        "busy: camera B missed 3 child frames",
+        "busy: camera B replaced 17 scheduler frames",
+        "overload: camera A missed 19 child frames",
+        "overload: camera A replaced 95 scheduler frames",
+        "overload: camera B missed 25 child frames",
+        "overload: camera B replaced 91 scheduler frames",
+        "recovery: camera A missed 2 child frames",
+        "recovery: camera A replaced 4 scheduler frames",
+        "recovery: camera B missed 2 child frames",
+        "recovery: camera B replaced 6 scheduler frames"
+      ],
+      "phases": {
+        "quiet": {
+          "camera_fps": {
+            "A": 29.967,
+            "B": 29.967
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 271.07659,
+          "display_power": {
+            "samples": 29,
+            "on_samples": 6,
+            "off_samples": 23,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 29
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 40.17,
+            "recorder": 12.15,
+            "terminal": 5.774,
+            "telemetry": 0.017
+          },
+          "cpu_percent_all_cores": 28.027,
+          "gpu_percent": 20.611,
+          "memory_used_mib": 3637.881,
+          "board_power_w": 9.785,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "normal": {
+          "camera_fps": {
+            "A": 29.946,
+            "B": 29.946
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 274.282658,
+          "display_power": {
+            "samples": 29,
+            "on_samples": 28,
+            "off_samples": 1,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 29
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 41.75,
+            "terminal": 16.136,
+            "recorder": 12.648,
+            "telemetry": 0.02
+          },
+          "cpu_percent_all_cores": 38.896,
+          "gpu_percent": 45.786,
+          "memory_used_mib": 3639.818,
+          "board_power_w": 12.586,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "enrollment_only": {
+          "camera_fps": {
+            "A": 30.046,
+            "B": 30.046
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0
+          },
+          "lcd_max_gap_ms": 272.645478,
+          "display_power": {
+            "samples": 28,
+            "on_samples": 5,
+            "off_samples": 23,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 28
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 40.368,
+            "recorder": 12.02,
+            "terminal": 5.737,
+            "telemetry": 0.017
+          },
+          "cpu_percent_all_cores": 28.672,
+          "gpu_percent": 18.666,
+          "memory_used_mib": 3678.021,
+          "board_power_w": 10.113,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "enrollment": {
+          "camera_fps": {
+            "A": 29.688,
+            "B": 29.688
+          },
+          "recording_written_fps": 2.0,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 3.967
+          },
+          "lcd_max_gap_ms": 320.689154,
+          "display_power": {
+            "samples": 29,
+            "on_samples": 28,
+            "off_samples": 1,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 29
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 41.549,
+            "terminal": 16.041,
+            "recorder": 12.48,
+            "telemetry": 0.022
+          },
+          "cpu_percent_all_cores": 39.216,
+          "gpu_percent": 44.845,
+          "memory_used_mib": 3683.869,
+          "board_power_w": 12.257,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "busy": {
+          "camera_fps": {
+            "A": 29.301,
+            "B": 29.301
+          },
+          "recording_written_fps": 14.6,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0,
+            "TERMINAL_1": 4.0,
+            "TERMINAL_2": 4.0
+          },
+          "lcd_max_gap_ms": 285.010922,
+          "display_power": {
+            "samples": 27,
+            "on_samples": 27,
+            "off_samples": 0,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 27
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 68.665,
+            "remote": 49.917,
+            "terminal": 16.591,
+            "telemetry": 0.033
+          },
+          "cpu_percent_all_cores": 54.357,
+          "gpu_percent": 38.703,
+          "memory_used_mib": 3714.256,
+          "board_power_w": 12.887,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "overload": {
+          "camera_fps": {
+            "A": 26.034,
+            "B": 26.034
+          },
+          "recording_written_fps": 14.867,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 4.0,
+            "TERMINAL_1": 4.0,
+            "TERMINAL_2": 4.0
+          },
+          "lcd_max_gap_ms": 311.135109,
+          "display_power": {
+            "samples": 28,
+            "on_samples": 28,
+            "off_samples": 0,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 28
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "recorder": 84.342,
+            "remote": 48.663,
+            "terminal": 16.062,
+            "telemetry": 0.048
+          },
+          "cpu_percent_all_cores": 60.136,
+          "gpu_percent": 42.008,
+          "memory_used_mib": 3730.919,
+          "board_power_w": 13.013,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        },
+        "recovery": {
+          "camera_fps": {
+            "A": 29.811,
+            "B": 29.811
+          },
+          "recording_written_fps": 7.133,
+          "lcd_delivered_fps": {
+            "TERMINAL_0": 3.967
+          },
+          "lcd_max_gap_ms": 285.809384,
+          "display_power": {
+            "samples": 28,
+            "on_samples": 28,
+            "off_samples": 0,
+            "unknown_samples": 0,
+            "modes": {
+              "auto": 28
+            }
+          },
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "service_cpu_percent_one_core": {
+            "remote": 42.541,
+            "recorder": 33.385,
+            "terminal": 16.7,
+            "telemetry": 0.022
+          },
+          "cpu_percent_all_cores": 42.207,
+          "gpu_percent": 44.83,
+          "memory_used_mib": 3725.089,
+          "board_power_w": 12.485,
+          "oc3_counter": {
+            "first": 13,
+            "last": 13
+          }
+        }
+      }
+    }
+  },
+  "quiet_live_cpu_probe": {
+    "source": "jetson/benchmark/output/lcd-idle-cpu-20261018.json",
+    "source_sha256": "51c75fc089baa35ea2872b2f1bd39a8d6b665fa2c744f736c9796bb85a0008aa",
+    "samples": [
+      {
+        "selected_mode": "on",
+        "reported_power": {
+          "mode": "on",
+          "requested_on": true,
+          "on": true,
+          "idle_seconds": 5.0
+        },
+        "sample_seconds": 10.007,
+        "service_cpu_percent_one_core": {
+          "engine": 74.12,
+          "terminal": 17.07,
+          "recorder": 3.78,
+          "remote": 0.62,
+          "telemetry": 0.04
+        },
+        "xorg_cpu_percent_one_core": 9.89,
+        "published_camera_fps": {
+          "A": 30.0,
+          "B": 30.0
+        }
+      },
+      {
+        "selected_mode": "auto",
+        "reported_power": {
+          "mode": "auto",
+          "requested_on": null,
+          "on": false,
+          "idle_seconds": 5.0
+        },
+        "sample_seconds": 10.003,
+        "service_cpu_percent_one_core": {
+          "engine": 72.31,
+          "recorder": 4.12,
+          "terminal": 3.12,
+          "remote": 0.62,
+          "telemetry": 0.02
+        },
+        "xorg_cpu_percent_one_core": 1.2,
+        "published_camera_fps": {
+          "A": 30.0,
+          "B": 30.0
+        }
+      }
+    ]
+  },
+  "idempotent_auto_selection": {
+    "source": "jetson/benchmark/output/lcd-auto-selection-20261018.json",
+    "source_sha256": "5f599f7d650c777d1af5257957b7468398644d6390f40cd183fdb16a1c1533f2",
+    "before": {
+      "mode": "auto",
+      "requested_on": null,
+      "on": false,
+      "idle_seconds": 5.0
+    },
+    "selected": {
+      "mode": "auto",
+      "requested_on": null,
+      "on": false,
+      "idle_seconds": 5.0
+    },
+    "after": {
+      "mode": "auto",
+      "requested_on": null,
+      "on": false,
+      "idle_seconds": 5.0
+    },
+    "engine_recorder_pids_unchanged": true,
+    "power_source_sha256": "143e86aa18c5c092a8896f745ea760c35fbbadb83c07b8a7abc9ea4051bae463"
+  },
+  "verification": {
+    "local_full_verify": "passed (Python, backend/frontend types, both web test/build suites, native shell)",
+    "final_power_leaf_tests": "37 passed",
+    "deployment": "611/611 runtime source files aligned after full deployment; final power leaf selectively synced and remote/terminal restarted with engine/recorder PIDs unchanged",
+    "final_focused_tests": "135 passed (benchmark and display power/API tests)"
+  },
+  "limits": [
+    "Synthetic compute workload; not a detection/identity accuracy test or saturated accepted-gallery-write qualification.",
+    "All full runs kept capture misses and scheduler replacements visible. Loaded 30 FPS remains unmet.",
+    "The default baseline has no LCD viewers. The first LCD run retained manual screen off; Auto wakes the full-rate raster terminal. Extra display API probes are declared cost. These runs do not establish an FPS improvement.",
+    "Quiet live CPU intervals are ten-second observations, not loaded capacity or repeatable energy savings. Published live FPS alone does not establish active inside-camera inference.",
+    "Power states are X11 reports, not measured backlight power. LCD delivery age starts at screen capture, not camera capture.",
+    "The final idempotent Auto-selection and preflight display-policy metadata leaves follow the full Auto workload. Focused tests and on-device smoke validate those leaves; no new capacity claim is attached to them.",
+    "The preliminary raster-scaling trial was removed; no raster, codec, rate, quality, resolution, threshold or queue-depth change was retained."
+  ]
+}

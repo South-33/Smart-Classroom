@@ -260,3 +260,15 @@ def test_auto_respects_saved_manual_overrides_and_can_resume(tmp_path, monkeypat
     now[0] += 5
     power.follow_activity(activity_status(now[0]))
     assert changes == [False, True, False]
+
+
+def test_selecting_auto_does_not_wake_an_idle_screen(tmp_path, monkeypatch):
+    changes = []
+    power = DisplayPower(tmp_path / "display.json")
+    monkeypatch.setattr(power, "_xset", lambda *args: changes.append(args) or 'DPMS is Enabled\n Monitor is Off\n')
+    monkeypatch.setattr(time, "monotonic", lambda: 100.0)
+    power._refresh_on = False
+    for _ in range(2):
+        assert power.set_mode("auto") == display_state("auto", False)
+        power.follow_activity(activity_status(100.0))
+    assert all(args == ("q",) for args in changes)

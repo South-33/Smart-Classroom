@@ -68,7 +68,7 @@ class DisplayPower:
             else:
                 now = time.monotonic()
                 if self._awake_until is None:
-                    self._awake_until = now + LCD_IDLE_SECONDS
+                    self._awake_until = now if self._refresh_on is False else now + LCD_IDLE_SECONDS
                 outside = next((stream for stream in (status or {}).get("streams", {}).values()
                                 if "outside" in str(stream.get("camera", {}).get("role", "")).casefold()), None)
                 captured_at = (outside or {}).get("captured_at_ns")
@@ -146,7 +146,8 @@ class DisplayPower:
             raise ValueError("mode must be auto, on or off")
         with self._lock:
             self._snapshot()  # Do not save an unsupported display command as success.
-            self._apply(mode != "off")
+            if mode != "auto":
+                self._apply(mode == "on")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary: str | None = None
             try:

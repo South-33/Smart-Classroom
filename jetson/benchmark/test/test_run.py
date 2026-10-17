@@ -1020,6 +1020,9 @@ def test_client_worker_command_reuses_saved_systemd_policy(tmp_path):
 
 
 def test_benchmark_remote_keeps_display_access_without_service_credentials(monkeypatch):
+    from ui.dashboard.terminal.power import DisplayPower
+
+    monkeypatch.setattr(DisplayPower, "snapshot", lambda _self: {"mode": "on", "idle_seconds": 9})
     monkeypatch.setattr(benchmark.subprocess, "check_output", lambda *_args, **_kwargs: b"0")
     monkeypatch.setattr(benchmark, "_service_resource_properties", lambda _unit: {})
     monkeypatch.setattr(benchmark, "_installed_service_environment", lambda *_args: [
@@ -1036,6 +1039,7 @@ def test_benchmark_remote_keeps_display_access_without_service_credentials(monke
     assert settings["engine"]["environment"] == settings["recorder"]["environment"] == {
         "SMARTCAMPUS_JETSON_GPU_PROFILE": "balanced",
     }
+    assert settings["display_power"] == {"mode": "on", "idle_seconds": 9}
 
 
 def test_privileged_diagnostic_targets_installed_user_manager(tmp_path, monkeypatch):

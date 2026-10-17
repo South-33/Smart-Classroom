@@ -778,12 +778,15 @@ Do not add a new live model owner to solve an enrollment problem.
 
 ### Compute benchmark
 
-The latest full collection regression is recorded in the
-[October 15 pilot receipt](receipts/face-profile-pilot-20261015.json): all 176
-enrollment images completed, all eight recording sessions sealed, and 1,385
-pairs were written with zero recorder drops. Busy/overload throughput was about
-29.52/27.13 FPS per camera. Capture losses remain, and forced ambiguous PAD
-means this workload does not measure accepted gallery writes under saturation.
+The [October 18 LCD qualification](receipts/lcd-activity-harness-20261018.json)
+keeps a standard screen-off baseline and two full LCD-viewer runs. Auto wakes
+the full-rate raster terminal for people and sleeps after five clear source
+seconds. Its seven-phase LCD workload completed all 176 enrollment images,
+sealed eight sessions and wrote 1,379 pairs with zero recorder drops or measured
+client failures. Busy/overload processing was 29.30/26.03 FPS per camera; this is
+a different display load from the screen-off standard baseline's 29.68/27.68.
+It establishes behavior and completed work, not an FPS gain. Capture losses
+remain, and forced ambiguous PAD does not measure accepted gallery writes under saturation.
 **30 FPS is a goal, not a deployment gate.**
 
 Current choices and their matched evidence are below. Receipts own the run-by-run
@@ -872,6 +875,8 @@ capture, not camera capture; LCD sequence numbers are not model-frame evidence.
 LCD scenarios also poll the existing display API once per second and retain
 mode and reported on/off/unknown sample counts; these queries are declared
 measurement cost. Zero samples means screen power is unmeasured, not off.
+Every new run records the selected display mode/idle delay before timing, so
+even standard scenarios expose changed display policy without extra timed polls.
 The standard scenario still excludes on-demand LCD streaming. Compare matching
 scenarios, and use service/process CPU to include native capture/encoding work.
 `loaded_30fps_met` measures capacity; `compute_target_met` requires strict

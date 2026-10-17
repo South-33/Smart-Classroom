@@ -228,6 +228,8 @@ def _installed_service_environment(name: str, unit: str) -> list[str]:
 
 def service_settings() -> dict:
     """Read allowed compute settings, never service credentials."""
+    from ui.dashboard.terminal.power import DisplayPower
+
     settings = {}
     for name, unit in zip(("engine", "recorder", "remote"), UNITS[:3], strict=True):
         pid = int(subprocess.check_output(
@@ -268,6 +270,11 @@ def service_settings() -> dict:
             "systemd_properties": _service_resource_properties(unit),
             "source": source,
         }
+    try:
+        display = DisplayPower().snapshot()
+        settings["display_power"] = {key: display[key] for key in ("mode", "idle_seconds")}
+    except (OSError, ValueError, RuntimeError):
+        settings["display_power"] = {"mode": "unavailable", "idle_seconds": None}
     return settings
 
 
