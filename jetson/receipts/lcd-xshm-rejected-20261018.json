@@ -1,0 +1,427 @@
+{
+  "date": "2026-10-18",
+  "decision": "Keep the existing Pillow physical-screen capture path; do not add MSS.",
+  "question": "Does XShm capture remove enough total appliance work to justify another dependency and display recovery behavior?",
+  "contract": {
+    "demand": "The existing shared screen worker serves all viewers at 4 FPS only while requested.",
+    "pixels": "Physical X11 screen; existing maximum width 540, Pillow bilinear resize, JPEG quality 75.",
+    "production_changes": "None. MSS was installed only under /tmp/smartcampus-mss-trial, outside the application environment."
+  },
+  "method": {
+    "candidate": "MSS 10.2.0 with backend=xshmgetimage; Image.frombytes(RGB, shot.size, shot.raw, raw, BGRX) in the live probe. Backend selection was requested; initial performance_status alone did not verify SHM use.",
+    "timing": "Six interleaved rounds of 25 frames for each path. Client process CPU plus X server user/system ticks; server ticks include unrelated server work. Includes resize/JPEG where stated. No clock or display-power change.",
+    "virtual_parity": "A separate 600x1024 Xvfb display with seeded RGB noise and color bars. Both paths matched source pixels and resulting JPEG bytes exactly. Only portrait geometry was measured.",
+    "live_parity": "Pillow-before/MSS/Pillow-after brackets: compare only when both Pillow images are identical. Eleven stable brackets matched pixels and resulting JPEG bytes. This is not a moving-display or reconnect qualification.",
+    "trial_source_sha256": "fff72f0a1baca64e4f7c65719adc9884f52b4c41f25dc6bc2f11cc3b707e43e2",
+    "sources": [
+      "https://python-mss.readthedocs.io/latest/usage.html",
+      "https://python-mss.readthedocs.io/latest/release-history/v10.2.0.html"
+    ]
+  },
+  "virtual_results": [
+    {
+      "size": [
+        600,
+        1024
+      ],
+      "pattern": "random",
+      "pixels_exact": true,
+      "jpeg_exact": true,
+      "means": {
+        "pillow": {
+          "cpu_ms": 15.009952853333333,
+          "wall_ms": 16.539301933333334,
+          "server_cpu_ms": 1.6666666666666667,
+          "combined_cpu_ms": 16.67661952
+        },
+        "mss": {
+          "cpu_ms": 16.802615893333332,
+          "wall_ms": 17.343788286666665,
+          "server_cpu_ms": 0.5333333333333333,
+          "combined_cpu_ms": 17.335949226666667
+        }
+      },
+      "samples": {
+        "pillow": [
+          {
+            "cpu_ms": 15.08546432,
+            "wall_ms": 16.31315904,
+            "server_cpu_ms": 2.0,
+            "combined_cpu_ms": 17.08546432
+          },
+          {
+            "cpu_ms": 15.03385984,
+            "wall_ms": 16.39941116,
+            "server_cpu_ms": 1.6,
+            "combined_cpu_ms": 16.63385984
+          },
+          {
+            "cpu_ms": 15.03552512,
+            "wall_ms": 17.31370504,
+            "server_cpu_ms": 1.6,
+            "combined_cpu_ms": 16.63552512
+          },
+          {
+            "cpu_ms": 15.04609152,
+            "wall_ms": 16.77134668,
+            "server_cpu_ms": 1.6,
+            "combined_cpu_ms": 16.64609152
+          },
+          {
+            "cpu_ms": 14.9127168,
+            "wall_ms": 16.45100988,
+            "server_cpu_ms": 2.0,
+            "combined_cpu_ms": 16.9127168
+          },
+          {
+            "cpu_ms": 14.94605952,
+            "wall_ms": 15.9871798,
+            "server_cpu_ms": 1.2,
+            "combined_cpu_ms": 16.14605952
+          }
+        ],
+        "mss": [
+          {
+            "cpu_ms": 16.80868864,
+            "wall_ms": 17.3439052,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 17.20868864
+          },
+          {
+            "cpu_ms": 16.82340096,
+            "wall_ms": 17.36907092,
+            "server_cpu_ms": 0.8,
+            "combined_cpu_ms": 17.62340096
+          },
+          {
+            "cpu_ms": 16.72035712,
+            "wall_ms": 17.23378532,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 17.120357119999998
+          },
+          {
+            "cpu_ms": 16.77628416,
+            "wall_ms": 17.31646484,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 17.176284159999998
+          },
+          {
+            "cpu_ms": 16.8303424,
+            "wall_ms": 17.39896644,
+            "server_cpu_ms": 0.8,
+            "combined_cpu_ms": 17.6303424
+          },
+          {
+            "cpu_ms": 16.85662208,
+            "wall_ms": 17.400537,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 17.25662208
+          }
+        ]
+      },
+      "jpeg_bytes": 235211
+    },
+    {
+      "size": [
+        600,
+        1024
+      ],
+      "pattern": "colors",
+      "pixels_exact": true,
+      "jpeg_exact": true,
+      "means": {
+        "pillow": {
+          "cpu_ms": 12.991528746666667,
+          "wall_ms": 14.607724406666668,
+          "server_cpu_ms": 1.9333333333333333,
+          "combined_cpu_ms": 14.92486208
+        },
+        "mss": {
+          "cpu_ms": 14.52965632,
+          "wall_ms": 15.095494753333334,
+          "server_cpu_ms": 0.4666666666666667,
+          "combined_cpu_ms": 14.996322986666668
+        }
+      },
+      "samples": {
+        "pillow": [
+          {
+            "cpu_ms": 12.95154688,
+            "wall_ms": 15.9633876,
+            "server_cpu_ms": 2.0,
+            "combined_cpu_ms": 14.95154688
+          },
+          {
+            "cpu_ms": 13.12038528,
+            "wall_ms": 14.84147648,
+            "server_cpu_ms": 2.4,
+            "combined_cpu_ms": 15.520385280000001
+          },
+          {
+            "cpu_ms": 12.95875584,
+            "wall_ms": 14.1910182,
+            "server_cpu_ms": 1.6,
+            "combined_cpu_ms": 14.55875584
+          },
+          {
+            "cpu_ms": 12.9769472,
+            "wall_ms": 14.09679524,
+            "server_cpu_ms": 1.6,
+            "combined_cpu_ms": 14.5769472
+          },
+          {
+            "cpu_ms": 12.92523776,
+            "wall_ms": 14.54378244,
+            "server_cpu_ms": 2.4,
+            "combined_cpu_ms": 15.32523776
+          },
+          {
+            "cpu_ms": 13.01629952,
+            "wall_ms": 14.00988648,
+            "server_cpu_ms": 1.6,
+            "combined_cpu_ms": 14.61629952
+          }
+        ],
+        "mss": [
+          {
+            "cpu_ms": 14.91193216,
+            "wall_ms": 15.70945704,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 15.31193216
+          },
+          {
+            "cpu_ms": 14.88941312,
+            "wall_ms": 15.43719876,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 15.28941312
+          },
+          {
+            "cpu_ms": 14.07812608,
+            "wall_ms": 14.58871336,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 14.478126080000001
+          },
+          {
+            "cpu_ms": 14.06983808,
+            "wall_ms": 14.56005952,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 14.46983808
+          },
+          {
+            "cpu_ms": 14.76099712,
+            "wall_ms": 15.29023656,
+            "server_cpu_ms": 0.4,
+            "combined_cpu_ms": 15.160997120000001
+          },
+          {
+            "cpu_ms": 14.46763136,
+            "wall_ms": 14.98730328,
+            "server_cpu_ms": 0.8,
+            "combined_cpu_ms": 15.267631360000001
+          }
+        ]
+      },
+      "jpeg_bytes": 16661
+    }
+  ],
+  "live_results": [
+    {
+      "scope": "capture only",
+      "exact_live_brackets": 11,
+      "means": {
+        "pillow": {
+          "cpu_ms": 7.69884224,
+          "wall_ms": 12.158701193333334,
+          "server_cpu_ms": 6.8,
+          "combined_cpu_ms": 14.49884224
+        },
+        "mss": {
+          "cpu_ms": 3.329419306666667,
+          "wall_ms": 6.4930390933333335,
+          "server_cpu_ms": 2.933333333333333,
+          "combined_cpu_ms": 6.2627526399999995
+        }
+      },
+      "samples": {
+        "pillow": [
+          {
+            "cpu_ms": 7.67809664,
+            "wall_ms": 12.05380864,
+            "server_cpu_ms": 7.6,
+            "combined_cpu_ms": 15.27809664
+          },
+          {
+            "cpu_ms": 7.57326464,
+            "wall_ms": 12.28868568,
+            "server_cpu_ms": 6.4,
+            "combined_cpu_ms": 13.97326464
+          },
+          {
+            "cpu_ms": 7.56074112,
+            "wall_ms": 12.07671764,
+            "server_cpu_ms": 6.8,
+            "combined_cpu_ms": 14.36074112
+          },
+          {
+            "cpu_ms": 7.76782848,
+            "wall_ms": 11.69846508,
+            "server_cpu_ms": 6.4,
+            "combined_cpu_ms": 14.16782848
+          },
+          {
+            "cpu_ms": 7.77207296,
+            "wall_ms": 12.3871942,
+            "server_cpu_ms": 6.8,
+            "combined_cpu_ms": 14.57207296
+          },
+          {
+            "cpu_ms": 7.8410496,
+            "wall_ms": 12.44733592,
+            "server_cpu_ms": 6.8,
+            "combined_cpu_ms": 14.641049599999999
+          }
+        ],
+        "mss": [
+          {
+            "cpu_ms": 3.44379008,
+            "wall_ms": 9.00601476,
+            "server_cpu_ms": 5.2,
+            "combined_cpu_ms": 8.64379008
+          },
+          {
+            "cpu_ms": 3.28744192,
+            "wall_ms": 5.9856228,
+            "server_cpu_ms": 2.4,
+            "combined_cpu_ms": 5.6874419199999995
+          },
+          {
+            "cpu_ms": 3.40436992,
+            "wall_ms": 6.4033558,
+            "server_cpu_ms": 2.8,
+            "combined_cpu_ms": 6.2043699199999995
+          },
+          {
+            "cpu_ms": 3.27368192,
+            "wall_ms": 6.0306958,
+            "server_cpu_ms": 2.0,
+            "combined_cpu_ms": 5.27368192
+          },
+          {
+            "cpu_ms": 3.31369856,
+            "wall_ms": 5.8119998,
+            "server_cpu_ms": 2.4,
+            "combined_cpu_ms": 5.71369856
+          },
+          {
+            "cpu_ms": 3.25353344,
+            "wall_ms": 5.7205456,
+            "server_cpu_ms": 2.8,
+            "combined_cpu_ms": 6.05353344
+          }
+        ]
+      }
+    },
+    {
+      "scope": "capture+resize+JPEG",
+      "exact_live_brackets": 11,
+      "means": {
+        "pillow": {
+          "cpu_ms": 28.524164693333333,
+          "wall_ms": 33.63058629333334,
+          "server_cpu_ms": 10.533333333333333,
+          "combined_cpu_ms": 39.05749802666667
+        },
+        "mss": {
+          "cpu_ms": 26.05363328,
+          "wall_ms": 30.505146686666667,
+          "server_cpu_ms": 5.666666666666667,
+          "combined_cpu_ms": 31.720299946666668
+        }
+      },
+      "samples": {
+        "pillow": [
+          {
+            "cpu_ms": 28.39855744,
+            "wall_ms": 32.43408584,
+            "server_cpu_ms": 8.0,
+            "combined_cpu_ms": 36.398557440000005
+          },
+          {
+            "cpu_ms": 28.45471488,
+            "wall_ms": 33.51936964,
+            "server_cpu_ms": 10.8,
+            "combined_cpu_ms": 39.25471488
+          },
+          {
+            "cpu_ms": 28.4350208,
+            "wall_ms": 33.36888864,
+            "server_cpu_ms": 10.8,
+            "combined_cpu_ms": 39.2350208
+          },
+          {
+            "cpu_ms": 28.45740672,
+            "wall_ms": 33.228031,
+            "server_cpu_ms": 10.8,
+            "combined_cpu_ms": 39.257406720000006
+          },
+          {
+            "cpu_ms": 28.5753536,
+            "wall_ms": 33.41970776,
+            "server_cpu_ms": 11.2,
+            "combined_cpu_ms": 39.7753536
+          },
+          {
+            "cpu_ms": 28.82393472,
+            "wall_ms": 35.81343488,
+            "server_cpu_ms": 11.6,
+            "combined_cpu_ms": 40.42393472
+          }
+        ],
+        "mss": [
+          {
+            "cpu_ms": 26.10413056,
+            "wall_ms": 29.48594104,
+            "server_cpu_ms": 2.4,
+            "combined_cpu_ms": 28.50413056
+          },
+          {
+            "cpu_ms": 25.85996416,
+            "wall_ms": 34.35723448,
+            "server_cpu_ms": 7.2,
+            "combined_cpu_ms": 33.05996416
+          },
+          {
+            "cpu_ms": 25.91884032,
+            "wall_ms": 29.61022592,
+            "server_cpu_ms": 6.0,
+            "combined_cpu_ms": 31.91884032
+          },
+          {
+            "cpu_ms": 26.11889792,
+            "wall_ms": 30.44170328,
+            "server_cpu_ms": 6.8,
+            "combined_cpu_ms": 32.91889792
+          },
+          {
+            "cpu_ms": 26.17222656,
+            "wall_ms": 29.35035464,
+            "server_cpu_ms": 5.6,
+            "combined_cpu_ms": 31.77222656
+          },
+          {
+            "cpu_ms": 26.14774016,
+            "wall_ms": 29.78542076,
+            "server_cpu_ms": 6.0,
+            "combined_cpu_ms": 32.14774016
+          }
+        ]
+      }
+    }
+  ],
+  "interpretation": {
+    "virtual": "No full capture/resize/JPEG CPU improvement on Xvfb. Do not use virtual server performance as a proxy for the real Xorg server.",
+    "live": "Combined full-path CPU mean fell from 39.0575 to 31.7203 ms/frame, about 7.34 ms or 2.93 percentage points of one core at 4 FPS while screen streaming is requested.",
+    "reason_not_promoted": "The small demand-only saving does not yet earn an additional dependency, cached-monitor geometry handling and reconnect/fallback qualification. No full-appliance throughput gain was measured.",
+    "next_evidence_if_reopened": "A simpler shared-memory path in an existing dependency, or evidence that physical-screen capture is a larger appliance bottleneck. Preserve native geometry, recovery, pixel and JPEG parity."
+  }
+}

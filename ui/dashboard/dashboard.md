@@ -54,6 +54,12 @@ A stream reconnects after five seconds without a complete frame. A stalled GET e
 
 Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.
 
+Keep Pillow capture. The [MSS/XShm trial](../../jetson/receipts/lcd-xshm-rejected-20261018.json)
+matched tested pixels/JPEG bytes and saved about 7.34 ms of combined client/Xorg
+CPU per streamed frame, about 2.93% of one core at 4 FPS. This demand-only saving
+does not yet earn a dependency plus geometry/reconnect handling; it has no
+full-appliance throughput qualification.
+
 The LCD panel controls physical screen power through `/api/v1/display` (GET,
 POST `{ "mode": "auto"|"on"|"off" }`; older `{ "on": true|false }` requests
 remain manual overrides). Auto wakes for any admitted outside-camera person box
