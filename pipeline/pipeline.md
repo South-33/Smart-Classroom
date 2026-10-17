@@ -330,6 +330,10 @@ Memory, temperature, engine failure and camera-ring pressure can suspend recordi
 
 The dashboard reads engine IPC and resolved attendance/recording APIs. Preview is JPEG-encoded once per camera; multiple viewers reuse those bytes. Screen capture runs only on demand. See [Dashboard](../ui/dashboard/dashboard.md) for transport, overlays, reconnect behavior and the desktop wrapper.
 
+Each stream publishes its latest processed capture time and a latched last-person
+detection time. The terminal uses outside detections for display sleep/wake;
+brief boxes survive slower status polls without another detector or camera read.
+
 Measure delivered preview rate and gaps while the pipeline runs. Loopback clients measure local encoding and socket work, not external network delivery.
 
 ## Timing semantics

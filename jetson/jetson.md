@@ -176,7 +176,9 @@ The **current October 14 closeout** supersedes those older throughput references
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session
 and idle behavior; the fullscreen terminal restores the saved display-power
-choice on startup. Dashboard → LCD has Screen on/off controls. The saved choice
+mode on startup. Dashboard → LCD has Auto and manual Screen on/off controls.
+Auto uses admitted outside person detections and a five-second hold; unavailable
+outside inference keeps the terminal visible. The saved choice
 lives in `~/.config/smartcampus/display.json`; `/api/v1/display` also supports GET
 and POST `{ "on": true|false }` through the existing dashboard access boundary.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
@@ -861,6 +863,17 @@ loss accounting completed. `coverage_complete` is stricter: it is false when
 the run also observed camera-ring loss, capture-sequence misses or scheduler
 replacement. Those losses remain capacity results, not hidden exclusions, and
 matched saturation runs can still be compared when `workload_complete` is true.
+An optional per-phase `lcd_viewers` count adds physical X11 screen streams through
+the same viewer client; omitted means zero and preserves the standard workload.
+Use a scenario with this field when measuring LCD changes. It neither wakes the
+panel nor substitutes a reconstructed UI. Reports retain camera/LCD viewer counts,
+individual delivered FPS, phase-edge gaps and source age. LCD age starts at screen
+capture, not camera capture; LCD sequence numbers are not model-frame evidence.
+LCD scenarios also poll the existing display API once per second and retain
+mode and reported on/off/unknown sample counts; these queries are declared
+measurement cost. Zero samples means screen power is unmeasured, not off.
+The standard scenario still excludes on-demand LCD streaming. Compare matching
+scenarios, and use service/process CPU to include native capture/encoding work.
 `loaded_30fps_met` measures capacity; `compute_target_met` requires strict
 coverage and the loaded rate target.
 Recorder workload coverage uses the recorder's session-start monotonic timestamp.

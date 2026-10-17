@@ -14,6 +14,7 @@ from typing import Any
 
 
 LCD_FPS = 4.0
+LCD_IDLE_SECONDS = 5.0
 logger = logging.getLogger(__name__)
 
 
@@ -24,6 +25,7 @@ class DisplayPower:
         self._refresh_checked_at: float | None = None
         self._refresh_on: bool | None = None
         self._refresh_error: str | None = None
+        self._awake_until: float | None = None
 
     def refresh_interval_ms(self, normal_interval_ms: int) -> int:
         """Match remote LCD cadence while asleep; retain full speed if unknown."""
@@ -44,14 +46,48 @@ class DisplayPower:
             if self._refresh_on is False else normal_interval_ms
         )
 
-    def _requested_on(self) -> bool:
+    def _requested_mode(self) -> str:
         try:
             payload = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return True
-        if not isinstance(payload, dict) or type(payload.get("on")) is not bool:
-            raise ValueError("Saved screen power setting is invalid")
-        return payload["on"]
+            return "auto"
+        if isinstance(payload, dict):
+            if payload.get("mode") in ("auto", "on", "off"):
+                return payload["mode"]
+            if "mode" not in payload and type(payload.get("on")) is bool:
+                return "on" if payload["on"] else "off"
+        raise ValueError("Saved screen power setting is invalid")
+
+    def follow_activity(self, status: dict[str, Any] | None) -> None:
+        """Use source-time person activity; a stale/failed camera stays visible."""
+        with self._lock:
+            mode = self._requested_mode()
+            if mode != "auto":
+                self._awake_until = None
+                on = mode == "on"
+            else:
+                now = time.monotonic()
+                if self._awake_until is None:
+                    self._awake_until = now + LCD_IDLE_SECONDS
+                outside = next((stream for stream in (status or {}).get("streams", {}).values()
+                                if "outside" in str(stream.get("camera", {}).get("role", "")).casefold()), None)
+                captured_at = (outside or {}).get("captured_at_ns")
+                last_person = (outside or {}).get("last_person_detected_at_ns")
+                usable = (
+                    (status or {}).get("state") == "running"
+                    and (outside or {}).get("detector_signal", {}).get("usable") is True
+                    and type(captured_at) is int and 0 <= now - captured_at / 1e9 <= 2.0
+                    and type(last_person) is int and 0 <= last_person <= captured_at
+                )
+                if not usable:
+                    self._awake_until = now + LCD_IDLE_SECONDS
+                elif last_person:
+                    self._awake_until = max(self._awake_until, last_person / 1e9 + LCD_IDLE_SECONDS)
+                on = now < self._awake_until
+            if self._refresh_on is not on:
+                self._apply(on)
+                self._refresh_on = on
+                self._refresh_checked_at = time.monotonic()
 
     @staticmethod
     def _xset(*args: str) -> str:
@@ -75,9 +111,12 @@ class DisplayPower:
         if not re.search(r"DPMS is (Enabled|Disabled)", output):
             raise RuntimeError("This display does not report power-management support")
         match = re.search(r"Monitor is (On|Off|Standby|Suspend)\b", output)
+        mode = self._requested_mode()
         return {
-            "requested_on": self._requested_on(),
+            "mode": mode,
+            "requested_on": None if mode == "auto" else mode == "on",
             "on": match.group(1) == "On" if match else None,
+            "idle_seconds": LCD_IDLE_SECONDS,
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -85,21 +124,29 @@ class DisplayPower:
             return self._snapshot()
 
     def _apply(self, on: bool) -> None:
-        # Keep automatic idle timers disabled. Only an explicit power choice
-        # changes this appliance's screen; preview reads never wake it.
+        # The terminal owns activity timing. X11 idle timers and screenshot
+        # requests must not compete with that policy.
         self._xset("s", "off", "+dpms", "dpms", "0", "0", "0",
                    "dpms", "force", "on" if on else "off")
 
     def restore(self) -> None:
         with self._lock:
-            self._apply(self._requested_on())
+            on = self._requested_mode() != "off"
+            self._apply(on)
+            self._refresh_on = on
+            self._refresh_checked_at = time.monotonic()
 
     def set_power(self, on: bool) -> dict[str, Any]:
         if type(on) is not bool:
             raise ValueError("on must be a boolean")
+        return self.set_mode("on" if on else "off")
+
+    def set_mode(self, mode: str) -> dict[str, Any]:
+        if mode not in ("auto", "on", "off"):
+            raise ValueError("mode must be auto, on or off")
         with self._lock:
             self._snapshot()  # Do not save an unsupported display command as success.
-            self._apply(on)
+            self._apply(mode != "off")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary: str | None = None
             try:
@@ -107,7 +154,7 @@ class DisplayPower:
                     mode="w", encoding="utf-8", dir=self.path.parent, delete=False,
                 ) as file:
                     temporary = file.name
-                    json.dump({"on": on}, file)
+                    json.dump({"mode": mode}, file)
                     file.write("\n")
                 os.replace(temporary, self.path)
             finally:

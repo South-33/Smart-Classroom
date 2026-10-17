@@ -383,12 +383,14 @@ export const serviceAction = (action: "start" | "stop" | "restart") =>
   apiPost<JsonObject>("/api/v1/service", { action });
 
 export interface DisplayPowerState {
-  requested_on: boolean;
+  mode: "auto" | "on" | "off";
+  requested_on: boolean | null;
   on: boolean | null;
+  idle_seconds: number;
 }
 
-export async function setDisplayPower(on: boolean): Promise<DisplayPowerState> {
-  const state = await apiPost<DisplayPowerState>("/api/v1/display", { on });
+export async function setDisplayPower(mode: DisplayPowerState["mode"]): Promise<DisplayPowerState> {
+  const state = await apiPost<DisplayPowerState>("/api/v1/display", { mode });
   pendingGets.delete("/api/v1/display");
   return state;
 }

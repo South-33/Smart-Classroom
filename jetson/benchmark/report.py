@@ -483,6 +483,9 @@ def summarize(root: Path) -> tuple[dict,list,list]:
 
     result = json.loads((root/"result.json").read_text())
     scenario = json.loads((root/"scenario.json").read_text())
+    client_names = ("preview", "status", "attendance") + (
+        ("display",) if any(phase.get("lcd_viewers", 0) for phase in scenario["phases"]) else ()
+    )
     resources, status_samples = resource_rows(root)
     by_phase = defaultdict(list)
     stages = defaultdict(lambda: defaultdict(list))
@@ -507,7 +510,8 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     recording_unsealed_sessions = 0
     preview_frame_keys = {
         f"{result.get('run_id')}:{event['slot']}:{event['frame_index']}"
-        for event in events if event['stage'] == 'preview_delivery' and event.get('frame_index') is not None
+        for event in events if event['stage'] == 'preview_delivery'
+        and event.get('slot') in ('A', 'B') and event.get('frame_index') is not None
     }
     dropped_pairs = 0
     recording_failures = []
@@ -602,7 +606,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         fully_traced = set(measurement_method.get("fully_traced_stages") or ())
         sampled_trace = measurement_method.get("stage_trace") == "sampled"
         for stage, stage_events in stages[name].items():
-            if stage in ("preview_delivery", "client_failure", "remote_transport_sample"):
+            if stage in ("preview_delivery", "client_failure", "remote_transport_sample", "display_power_sample"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
             sampled = any(event.get("intervals_sampled", sampled_trace and stage not in fully_traced
                                     and stage != "enrollment_request") for event in stage_events)
@@ -745,8 +749,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                         )
         client_failures = ({client:sum(event.get("client") == client for event in stages[name]["client_failure"]
                            if phase_start <= event["end"]["wall_ns"] < phase_end)
-                           for client in ("preview", "status", "attendance")}
+                           for client in client_names}
                            if result.get("client_failure_trace") else None)
+        display_samples = [event["display_power"] for event in stages[name]["display_power_sample"]
+                           if phase_start <= event["end"]["wall_ns"] < phase_end]
         checks = {"detector":bool(timing.get("detector",{}).get("items"))}
         inference_usable = {}
         capture_paths = {}
@@ -795,8 +801,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if phase_start <= event["end"]["wall_ns"] < phase_end:
                 deliveries[event["slot"],event["viewer"]].append(event)
         preview = {}
-        for slot in ("A","B"):
-            for viewer in range(definition.get("viewers",0)):
+        for slot, count in (("A", definition.get("viewers", 0)),
+                            ("B", definition.get("viewers", 0)),
+                            ("TERMINAL", definition.get("lcd_viewers", 0))):
+            for viewer in range(count):
                 frames = sorted(deliveries[slot,viewer],key=lambda event:event["end"]["wall_ns"])
                 times = [phase_start]+[event["end"]["wall_ns"] for event in frames]+[phase_end]
                 amount = sum(event["bytes"] for event in frames)
@@ -1057,6 +1065,13 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                 "limits": "Engine-facing frame IDs, not every physical exposure. Unique output IDs can arrive in later phases. recorded_* means a recorder timing row plus non-empty paired media. completed_recorded_* additionally requires a complete manifest and recording.complete sentinel written after the writer drained and media handles closed. This proves completed-session membership, not a per-frame fsync timestamp. Recording deliberately selects a lower cadence; absence is not automatically loss.",
             },
             "preview":preview,
+            "display_power": {
+                "samples": len(display_samples),
+                "on_samples": sum(sample.get("on") is True for sample in display_samples),
+                "off_samples": sum(sample.get("on") is False for sample in display_samples),
+                "unknown_samples": sum(type(sample.get("on")) is not bool for sample in display_samples),
+                "modes": dict(Counter(sample.get("mode", "unknown") for sample in display_samples)),
+            },
             "client_failures":client_failures,
             "sampler_cpu_ms":stats((row.get("sampler_cost_previous") or {}).get("thread_cpu_ms") for row in phase),
             "sampler_wall_ms":stats((row.get("sampler_cost_previous") or {}).get("wall_ms") for row in phase),
@@ -1132,6 +1147,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     required = ["passage_submit","http_status","http_attendance"]
     if any(p["faces"] for p in scenario["phases"]):required.append("attendance_events")
     if any(p.get("viewers",0) for p in scenario["phases"]):required.extend(("preview_frames_A","preview_frames_B"))
+    if any(p.get("lcd_viewers",0) for p in scenario["phases"]):required.append("preview_frames_TERMINAL")
     for stage in required:
         if not counts.get(stage):
             missing.append(f"{stage}: no executed work")
@@ -1180,7 +1196,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "total": len(outside),
             "by_client": {
                 client: sum(event.get("client") == client for event in outside)
-                for client in ("preview", "status", "attendance")
+                for client in client_names
             },
             "by_error": dict(sorted(Counter(str(event.get("error") or "unknown") for event in outside).items())),
             "by_phase_label": dict(sorted(Counter(str(event.get("phase") or "unknown") for event in outside).items())),
@@ -1284,7 +1300,7 @@ def report_run(root: Path) -> dict:
         demand = phase["requested"]
         phase_rows.append(
             f'<tr><td>{html.escape(name)}</td><td>{demand["people"]} / {demand["faces"]}</td>'
-            f'<td>{demand["enrollment_images"]}</td><td>{demand["viewers"]}</td>'
+            f'<td>{demand["enrollment_images"]}</td><td>{demand["viewers"]} / {demand.get("lcd_viewers", 0)}</td>'
             f'<td title="{html.escape(basis)}">{fps}</td><td>{disabled}</td>'
             f'<td>{"Complete" if all(phase["coverage"].values()) else "Incomplete"}</td></tr>'
         )
@@ -1316,6 +1332,13 @@ def report_run(root: Path) -> dict:
                 f'<tr><td>{html.escape(service["service"])}</td>'
                 f'<td>{html.escape(service["unit"] or "unknown")}</td>'
                 f'<td>{mean(cpu)}</td><td>{mean(memory)}</td><td>{cpu["samples"]}</td></tr>'
+            )
+        preview_rows = []
+        for key, delivery in phase["preview"].items():
+            preview_rows.append(
+                f'<tr><td>{html.escape(key)}</td><td>{delivery["frames"]}</td>'
+                f'<td>{delivery["fps"]}</td><td>{delivery["gap_ms"]["max"]}</td>'
+                f'<td>{delivery["source_age_ms"]["p95"]}</td></tr>'
             )
         wait_tables = []
         for stage, title in (("detector", "Detector"), ("pose", "Pose")):
@@ -1354,6 +1377,9 @@ def report_run(root: Path) -> dict:
             '<th>Mean % of one core</th><th>Mean memory MiB</th><th>Samples</th>'
             '</tr></thead><tbody>' + ''.join(service_rows) + '</tbody></table>'
             + ('<p>No service cgroup samples.</p>' if not service_rows else '')
+            + '<h3>Viewer delivery</h3><table><thead><tr><th>Stream / viewer</th>'
+            '<th>Frames</th><th>FPS</th><th>Max gap ms</th><th>Source age p95 ms</th>'
+            '</tr></thead><tbody>' + ''.join(preview_rows) + '</tbody></table>'
             + '<h3>Frame outputs</h3><p>'
             + ' / '.join(f'{html.escape(label)}: {phase["frame_links"][key] if phase["frame_links"][key] is not None else "unknown"}'
                          for label, key in (("Dispatched", "dispatched_frame_keys"),
@@ -1376,7 +1402,7 @@ table{border-collapse:collapse}th,td{text-align:left;padding:8px 14px;border-bot
 <h1>Compute benchmark</h1>
 <p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the video benchmark for real results.</p>
 <p>Saved scenario: SCENARIO_TIMING. Missing durations are shown as None; they are not inferred from current defaults.</p>
-<table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Enrollment images per request</th><th>Viewers</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
+<table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Enrollment images per request</th><th>Camera / LCD viewers</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
 <p>FPS uses completed-frame counter changes between saved status snapshots inside each phase. The summary records frame counts, observed seconds and excluded edges. Older runs without valid counters fall back to published two-second rates; hover over FPS for its basis. Rolling rates remain in the summary as diagnostics. Zero disabled samples means none were observed in the one-second status samples, not proof that every frame ran inference. Complete phase work does not establish the whole-run target.</p>
 <p>The synthetic registry starts empty. Eligible faces generally remain unknown and keep requesting recognition work; live confirmed names stop that work. Enrollment and extra viewers add demand too. A normal phase is not a claim about an ordinary room.</p>
 <h2>Costs by phase</h2>

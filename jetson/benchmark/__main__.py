@@ -55,6 +55,14 @@ def show_summary(summary: dict) -> None:
             "processed_fps":{slot:values["fps"] for slot,values in phase["throughput"].items()},
             "fps_basis":{slot:values["basis"] for slot,values in phase["throughput"].items()},
             "recording_fps":phase["recording_written_fps"],
+            "preview_delivery":{
+                key: {"frames": delivery["frames"], "fps": delivery["fps"],
+                      "max_gap_ms": delivery["gap_ms"]["max"],
+                      "source_age_p95_ms": delivery["source_age_ms"]["p95"]}
+                for key, delivery in phase.get("preview", {}).items()
+            },
+            "client_failures":phase.get("client_failures"),
+            "display_power":phase.get("display_power"),
             "enrollment_work":phase.get("enrollment_work"),
             "face_work":{key:phase["face_work"][key] for key in ("pad_items", "face_id_items")},
             "frame_links": {key: value for key, value in phase.get("frame_links", {}).items()
@@ -271,6 +279,8 @@ def main() -> int:
             parser.error("Phase names must be unique and nonempty")
         for phase in definition["phases"]:
             if (any(not isinstance(phase[key],int) or phase[key] < 0 for key in ("people","faces","enrollment_images","enrollment_requests","viewers"))
+                    or type(phase.get("lcd_viewers", 0)) is not int
+                    or phase.get("lcd_viewers", 0) < 0
                     or phase["faces"] > phase["people"]):
                 parser.error("Scenario counts must be nonnegative integers; faces cannot exceed people")
             if bool(phase["enrollment_images"]) != bool(phase["enrollment_requests"]):

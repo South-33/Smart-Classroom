@@ -9,11 +9,11 @@ export function DisplayControls({ active }: { active: boolean }) {
     active: active && !working, intervalMs: 2000,
   });
 
-  async function changePower(on: boolean) {
+  async function changePower(mode: DisplayPowerState["mode"]) {
     setWorking(true);
     setError(null);
     try {
-      await setDisplayPower(on);
+      await setDisplayPower(mode);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -23,16 +23,18 @@ export function DisplayControls({ active }: { active: boolean }) {
   }
 
   const reportedOn = query.error ? null : query.data?.on;
+  const mode = query.error ? null : query.data?.mode;
   return (
     <section className="lcd-controls" aria-label="Physical screen power">
       <div className="lcd-power-row">
         <span role="status">Screen: {working ? "Changing…" : reportedOn === true ? "On" : reportedOn === false ? "Off" : "Unknown"}</span>
         <div className="lcd-power-buttons">
-          <button type="button" className="text-button" disabled={!active || working} aria-pressed={reportedOn === true} onClick={() => void changePower(true)}>Screen on</button>
-          <button type="button" className="text-button" disabled={!active || working} aria-pressed={reportedOn === false} onClick={() => void changePower(false)}>Screen off</button>
+          <button type="button" className="text-button" disabled={!active || working} aria-pressed={mode === "auto"} onClick={() => void changePower("auto")}>Auto</button>
+          <button type="button" className="text-button" disabled={!active || working} aria-pressed={mode === "on"} onClick={() => void changePower("on")}>Screen on</button>
+          <button type="button" className="text-button" disabled={!active || working} aria-pressed={mode === "off"} onClick={() => void changePower("off")}>Screen off</button>
         </div>
       </div>
-      <p>Only the physical screen sleeps. Cameras and recording keep running.</p>
+      <p>Auto wakes for outside people{query.data ? ` and sleeps after ${query.data.idle_seconds} seconds without activity` : ""}. Cameras and recording keep running.</p>
       {(error || query.error) && <p role="alert">{error || query.error}</p>}
     </section>
   );

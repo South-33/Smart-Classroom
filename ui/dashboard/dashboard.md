@@ -55,11 +55,20 @@ A stream reconnects after five seconds without a complete frame. A stalled GET e
 Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.
 
 The LCD panel controls physical screen power through `/api/v1/display` (GET,
-POST `{ "on": true|false }`). It shows X11's reported power state, not measured
-backlight power. The Jetson saves the choice in `~/.config/smartcampus/display.json`
-and the terminal restores it after its window opens, including after reboot.
-Automatic blanking, dimming and idle suspension remain disabled. Screen viewing
-never wakes the panel; cameras and recording continue while it sleeps.
+POST `{ "mode": "auto"|"on"|"off" }`; older `{ "on": true|false }` requests
+remain manual overrides). Auto wakes for any admitted outside-camera person box
+and sleeps five source seconds after the last detection. Brief detections are
+latched by the engine; no face, gaze, identity or tracker confirmation is needed.
+The terminal reads those timestamps with its existing status poll. Missing or
+stale outside inference keeps the display awake, including a five-second grace
+after startup/recovery. Inside detections do not extend the timer.
+
+The panel shows X11's reported state, not measured backlight power. The saved
+mode lives in `~/.config/smartcampus/display.json`; legacy saved booleans retain
+their manual meaning, and new installations default to Auto. Manual Screen on/off
+persists until Auto is selected again. Automatic transitions do not write files.
+X11's separate idle timers remain disabled. Remote screen viewing does not wake
+the panel; cameras, inference and recording continue at their selected settings.
 
 While X11 reports the screen asleep, terminal redraws match the shared 4 FPS
 LCD-stream cadence. Visible or unknown power state keeps the configured terminal

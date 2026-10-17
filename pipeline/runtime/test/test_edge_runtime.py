@@ -23,7 +23,7 @@ from pipeline.runtime.engine import (
     _engine_manifest_evidence,
     _refresh_exposure_metering_faces,
     _sync_exposure_if_capture_changed,
-    _update_bottom_contact,
+    _update_person_activity,
 )
 from pipeline.runtime.runtime_metrics import RollingMetric
 from pipeline.runtime.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
@@ -76,7 +76,7 @@ def test_engine_manifest_evidence_uses_builder_sidecar(tmp_path: Path) -> None:
 
 
 def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> None:
-    stream = SimpleNamespace(last_bottom_contact_at_ns=0)
+    stream = SimpleNamespace(last_bottom_contact_at_ns=0, last_person_detected_at_ns=0)
     packet = SimpleNamespace(frame=np.zeros((1080, 1920, 3), dtype=np.uint8), captured_at=8.125)
     # 1080p content occupies y=12..372 in the prepared 384x640 canvas.
     # A short left-edge detection qualifies without acquiring a tracker ID.
@@ -84,17 +84,20 @@ def test_bottom_contact_remembers_capture_time_and_undoes_detector_padding() -> 
         detection_rows=np.array([[0, 340, 40, 358, .2, 0]], dtype=np.float32),
         detection_frame_shape=(384, 640),
     )
-    _update_bottom_contact(stream, packet, detections)
+    _update_person_activity(stream, packet, detections)
     assert stream.last_bottom_contact_at_ns == 8_125_000_000
+    assert stream.last_person_detected_at_ns == 8_125_000_000
 
-    packet.captured_at = 8.2
+    packet.captured_at = 8.25
     detections.detection_rows[0, 3] = 350
-    _update_bottom_contact(stream, packet, detections)
+    _update_person_activity(stream, packet, detections)
     assert stream.last_bottom_contact_at_ns == 8_125_000_000
+    assert stream.last_person_detected_at_ns == 8_250_000_000
 
     # The slow status consumer still sees the remembered brief contact.
-    _update_bottom_contact(stream, packet, SimpleNamespace(detection_rows=None))
+    _update_person_activity(stream, packet, SimpleNamespace(detection_rows=None))
     assert stream.last_bottom_contact_at_ns == 8_125_000_000
+    assert stream.last_person_detected_at_ns == 8_250_000_000
 
 
 @pytest.mark.parametrize(

@@ -1019,6 +1019,25 @@ def test_client_worker_command_reuses_saved_systemd_policy(tmp_path):
     ]
 
 
+def test_benchmark_remote_keeps_display_access_without_service_credentials(monkeypatch):
+    monkeypatch.setattr(benchmark.subprocess, "check_output", lambda *_args, **_kwargs: b"0")
+    monkeypatch.setattr(benchmark, "_service_resource_properties", lambda _unit: {})
+    monkeypatch.setattr(benchmark, "_installed_service_environment", lambda *_args: [
+        "DISPLAY=:7", "XAUTHORITY=/tmp/test-display-auth",
+        "SMARTCAMPUS_JETSON_GPU_PROFILE=balanced", "MODEL_WORKER_TOKEN=private",
+    ])
+
+    settings = benchmark.service_settings()
+
+    assert settings["remote"]["environment"] == {
+        "DISPLAY": ":7", "XAUTHORITY": "/tmp/test-display-auth",
+        "SMARTCAMPUS_JETSON_GPU_PROFILE": "balanced",
+    }
+    assert settings["engine"]["environment"] == settings["recorder"]["environment"] == {
+        "SMARTCAMPUS_JETSON_GPU_PROFILE": "balanced",
+    }
+
+
 def test_privileged_diagnostic_targets_installed_user_manager(tmp_path, monkeypatch):
     monkeypatch.setenv(benchmark.SERVICE_USER_ENV, "jetsonnum")
     monkeypatch.setattr(benchmark.os, "geteuid", lambda: 0, raising=False)
@@ -2117,7 +2136,8 @@ def test_recording_workload_uses_elapsed_transition_time_when_phase_start_known(
     assert not too_slow["covered"]
 
 
-def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_path):
+@pytest.mark.parametrize("lcd_viewers", [0, 2])
+def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_path, lcd_viewers):
     root = empty_run(tmp_path/"run","same")
     result = json.loads((root/"result.json").read_text())
     result.update(viewer_delivery_trace=True,client_failure_trace=True,measurement_start_wall_ns=1_000_000_000)
@@ -2125,9 +2145,11 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
     scenario = json.loads((root/"scenario.json").read_text())
     scenario["phase_seconds"] = 2
     scenario["phases"][0]["viewers"] = 2
+    if lcd_viewers:
+        scenario["phases"][0]["lcd_viewers"] = lcd_viewers
     (root/"scenario.json").write_text(json.dumps(scenario))
     events = []
-    for slot in ("A","B"):
+    for slot in (("A", "B", "TERMINAL") if lcd_viewers else ("A", "B")):
         for viewer in range(2):
             for at in (1_100_000_000,1_600_000_000,2_100_000_000):
                 marker = {"wall_ns":at,"thread_cpu_ns":0}
@@ -2137,14 +2159,20 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
         marker = {"wall_ns":at,"thread_cpu_ns":0}
         events.append({"stage":"client_failure","phase":phase_name,"client":"status",
                        "error":"URLError","start":marker,"end":marker,"count":1})
+    if lcd_viewers:
+        for at, on in ((900_000_000, True), (1_100_000_000, True), (2_100_000_000, False)):
+            marker = {"wall_ns": at, "thread_cpu_ns": 0}
+            events.append({"stage": "display_power_sample", "phase": "normal",
+                           "start": marker, "end": marker, "count": 1,
+                           "display_power": {"mode": "auto", "on": on}})
     (root/"stages.jsonl").write_text("\n".join(map(json.dumps,events)))
     summary,_,_ = summarize(root)
     phase = summary["phases"]["normal"]
     assert all(phase["coverage"][f"preview_{slot}_{viewer}"] for slot in ("A","B") for viewer in range(2))
-    assert phase["client_failures"] == {"preview":0,"status":1,"attendance":0}
+    assert phase["client_failures"] == {"preview":0,"status":1,"attendance":0, **({"display": 0} if lcd_viewers else {})}
     assert summary["client_failures_outside_measured_phases"] == {
         "total": 2,
-        "by_client": {"preview": 0, "status": 2, "attendance": 0},
+        "by_client": {"preview": 0, "status": 2, "attendance": 0, **({"display": 0} if lcd_viewers else {})},
         "by_error": {"URLError": 2},
         "by_phase_label": {"normal": 1, "warmup": 1},
         "scope": (
@@ -2156,6 +2184,18 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
     assert phase["preview"]["A_0"]["bytes"] == 300
     assert phase["preview"]["A_0"]["gap_ms"]["max"] == 900  # Includes the phase end.
     assert phase["preview"]["A_0"]["source_age_ms"]["mean"] == 25
+    if lcd_viewers:
+        assert phase["display_power"] == {
+            "samples": 2, "on_samples": 1, "off_samples": 1,
+            "unknown_samples": 0, "modes": {"auto": 2},
+        }
+        assert phase["coverage"]["preview_TERMINAL_1"]
+        assert phase["preview"]["TERMINAL_1"]["fps"] == 1.5
+        events = [event for event in events if (event.get("slot"), event.get("viewer")) != ("TERMINAL", 1)]
+        (root/"stages.jsonl").write_text("\n".join(map(json.dumps, events)))
+        summary, _, _ = summarize(root)
+        assert not summary["phases"]["normal"]["coverage"]["preview_TERMINAL_1"]
+        assert "normal: preview_TERMINAL_1 did not complete" in summary["missing_work"]
     events = [event for event in events if (event.get("slot"),event.get("viewer")) != ("B",1)]
     (root/"stages.jsonl").write_text("\n".join(map(json.dumps,events)))
     summary,_,_ = summarize(root)
@@ -2216,7 +2256,7 @@ def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
     from types import SimpleNamespace
 
     from jetson.benchmark.run import Scene
-    from pipeline.runtime.engine import _update_bottom_contact
+    from pipeline.runtime.engine import _update_person_activity
     from pipeline.tracking.tracker import (
         BatchedTrackResult,
         split_prepared_end2end_rows,
@@ -2263,7 +2303,7 @@ def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
         captured_at=12.5,
     )
 
-    _update_bottom_contact(stream, packet, result)
+    _update_person_activity(stream, packet, result)
 
     assert stream.last_bottom_contact_at_ns == 12_500_000_000
 

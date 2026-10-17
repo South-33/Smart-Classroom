@@ -190,6 +190,11 @@ def run_terminal(
                 else:
                     view.set_camera_message("WAITING FOR CAMERA FRAMES")
             view.set_status(status)
+            if power is not None:
+                try:
+                    power.follow_activity(status)
+                except (OSError, ValueError, RuntimeError):
+                    logger.exception("Could not update activity-based screen power")
 
         if engine_running:
             for slot_id, reader in readers.items():

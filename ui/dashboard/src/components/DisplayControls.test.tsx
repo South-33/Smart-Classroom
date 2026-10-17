@@ -11,7 +11,7 @@ let root: Root;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.useFakeTimers();
-  vi.mocked(apiGet).mockReset().mockResolvedValue({ requested_on: false, on: false });
+  vi.mocked(apiGet).mockReset().mockResolvedValue({ mode: "off", requested_on: false, on: false, idle_seconds: 5 });
   vi.mocked(setDisplayPower).mockReset();
   host = document.createElement("div");
   root = createRoot(host);
@@ -34,19 +34,30 @@ it("reads power without waking the screen and stops reading when hidden", async 
 it("waits for a power change, then reads the reported state", async () => {
   let finish!: () => void;
   vi.mocked(setDisplayPower).mockImplementation(() => new Promise((resolve) => {
-    finish = () => resolve({ requested_on: true, on: true });
+    finish = () => resolve({ mode: "on", requested_on: true, on: true, idle_seconds: 5 });
   }));
   await act(async () => root.render(<DisplayControls active />));
   const buttons = host.querySelectorAll("button");
-  await act(async () => buttons[0].click());
-  expect(setDisplayPower).toHaveBeenCalledWith(true);
+  await act(async () => buttons[1].click());
+  expect(setDisplayPower).toHaveBeenCalledWith("on");
   expect(buttons[0].disabled).toBe(true);
   expect(buttons[1].disabled).toBe(true);
   expect(host.textContent).toContain("Changing");
-  vi.mocked(apiGet).mockResolvedValue({ requested_on: true, on: true });
+  vi.mocked(apiGet).mockResolvedValue({ mode: "on", requested_on: true, on: true, idle_seconds: 5 });
   await act(async () => finish());
   expect(host.textContent).toContain("Screen: On");
   expect(buttons[0].disabled).toBe(false);
+});
+
+it("keeps Auto selected while the physical screen sleeps", async () => {
+  vi.mocked(apiGet).mockResolvedValue({ mode: "auto", requested_on: null, on: false, idle_seconds: 5 });
+  await act(async () => root.render(<DisplayControls active />));
+  const buttons = host.querySelectorAll("button");
+  expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+  expect(buttons[2].getAttribute("aria-pressed")).toBe("false");
+  expect(host.textContent).toContain("5 seconds");
+  await act(async () => buttons[0].click());
+  expect(setDisplayPower).toHaveBeenCalledWith("auto");
 });
 
 it("shows a failed change without claiming that the screen changed", async () => {

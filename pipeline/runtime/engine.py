@@ -128,6 +128,7 @@ class StreamRuntime:
     latest_frame_index: int = -1
     latest_captured_at: float = 0.0
     last_bottom_contact_at_ns: int = 0
+    last_person_detected_at_ns: int = 0
     latest_frame_size: tuple[int, int] | None = None
     latest_auxiliary_detections: tuple[AuxiliaryDetection, ...] = ()
     exposure_capture_state: tuple[int, int] | None = None
@@ -151,17 +152,18 @@ class StreamRuntime:
     )
 
 
-def _update_bottom_contact(stream: StreamRuntime, packet: FramePacket, tracked_result: Any) -> None:
-    """Remember brief source contacts between the slower status publications."""
+def _update_person_activity(stream: StreamRuntime, packet: FramePacket, tracked_result: Any) -> None:
+    """Remember detections and bottom contacts between status publications."""
     rows = getattr(tracked_result, "detection_rows", None)
     if rows is None or not len(rows):
         return
+    stream.last_person_detected_at_ns = int(packet.captured_at * 1_000_000_000)
     bbox = rows[int(rows[:, 3].argmax()), :4]
     detector_shape = tracked_result.detection_frame_shape
     if detector_shape is not None:
         bbox = detector_to_original_xyxy(bbox, detector_shape, packet.frame.shape[:2])
     if touches_bottom(bbox, packet.frame.shape[0]):
-        stream.last_bottom_contact_at_ns = int(packet.captured_at * 1_000_000_000)
+        stream.last_bottom_contact_at_ns = stream.last_person_detected_at_ns
 
 
 def _refresh_exposure_metering_faces(
@@ -1402,7 +1404,7 @@ class ProductionEngine:
                 stream.latest_frame_index = packet.frame_index
                 stream.latest_captured_at = packet.captured_at
                 stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
-                _update_bottom_contact(stream, packet, tracked_result)
+                _update_person_activity(stream, packet, tracked_result)
                 stream.processed_rate.mark()
                 assert self.preview is not None
                 preview_frame = packet.frame
@@ -1987,6 +1989,8 @@ class ProductionEngine:
                     for auxiliary in stream.latest_auxiliary_detections
                 ],
                 "frame_index": stream.latest_frame_index,
+                "captured_at_ns": int(stream.latest_captured_at * 1_000_000_000),
+                "last_person_detected_at_ns": stream.last_person_detected_at_ns,
                 "last_bottom_contact_at_ns": stream.last_bottom_contact_at_ns,
                 "frame_size": stream.latest_frame_size,
                 # Exposure metering stays on the current camera frame, but

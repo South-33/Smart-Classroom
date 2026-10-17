@@ -258,7 +258,9 @@ def service_settings() -> dict:
         for item in entries:
             key, _, value = item.partition("=")
             if key.startswith("SMARTCAMPUS_JETSON_") or key in {
-                "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"}:
+                "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"} or (
+                    name == "remote" and key in {"DISPLAY", "XAUTHORITY"}
+                ):
                 values[key] = value
         settings[name] = {
             "environment": values,
@@ -1606,7 +1608,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     from pipeline.recording.status import read_recorder_status
     from jetson.deploy.soak import _process_cpu_snapshot, _process_cpu_delta
     from jetson.benchmark.process_cpu_probe import cgroup_sample, unit_control_group
-    viewers: list[tuple[threading.Event, threading.Thread]] = []
+    viewers: dict[tuple[str, int], tuple[threading.Event, threading.Thread]] = {}
     previous_cpu = None
     previous_processes = _process_cpu_snapshot()
     previous_at = time.monotonic()
@@ -1644,14 +1646,16 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             if scene.started is None and now-started_at > 180:
                 raise TimeoutError("Production initialization and fresh frames from both cameras did not arrive within 180 seconds")
             phase = scene.phase()
-            wanted = phase["viewers"] * 2
-            while len(viewers) > wanted:
-                event, thread = viewers.pop(); event.set(); thread.join(timeout=3)
-            while len(viewers) < wanted:
+            wanted = {(slot, index) for slot, count in (
+                ("A", phase["viewers"]), ("B", phase["viewers"]),
+                ("TERMINAL", phase.get("lcd_viewers", 0)),
+            ) for index in range(count)}
+            for key in viewers.keys() - wanted:
+                event, thread = viewers.pop(key); event.set(); thread.join(timeout=3)
+            for slot, index in sorted(wanted - viewers.keys()):
                 event = threading.Event()
-                slot = "A" if len(viewers)%2 == 0 else "B"
-                thread = threading.Thread(target=viewer,args=(f"http://127.0.0.1:{port}/api/v1/stream/{slot}",slot,len(viewers)//2,scene,event,trace),daemon=True)
-                viewers.append((event,thread)); thread.start()
+                thread = threading.Thread(target=viewer,args=(f"http://127.0.0.1:{port}/api/v1/stream/{slot}",slot,index,scene,event,trace),daemon=True)
+                viewers[slot, index] = (event,thread); thread.start()
             values = [int(v) for v in cpu_path.read_text().splitlines()[0].split()[1:9]]
             idle, total = sum(values[3:5]), sum(values)
             cpu = None
@@ -1768,12 +1772,15 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
         stop.set()
         engine.request_stop()
     finally:
-        for event,thread in viewers:
+        for event,thread in viewers.values():
             event.set();thread.join(timeout=3)
 
 
 def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threading.Event,
                    errors: list[str]) -> None:
+    routes = ("status", "attendance") + (
+        ("display",) if any(phase.get("lcd_viewers", 0) for phase in scene.definition["phases"]) else ()
+    )
     try:
         while not stop.is_set():
             now = time.monotonic()
@@ -1783,11 +1790,16 @@ def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threadin
                     accepted = engine.attendance.record_presence(label=f"benchmark-{index}", camera_role="inside",
                         track_id=index, timestamp_ms=now*1000, confidence=.9)
                     trace.add("attendance_events", int(accepted))
-            for route in ("status", "attendance"):
+            for route in routes:
                 try:
                     with urlopen(f"http://127.0.0.1:{port}/api/v1/{route}",timeout=1) as response:
                         payload_bytes = response.read()
                     trace.add(f"http_{route}")
+                    if route == "display":
+                        marker = stage_marker()
+                        trace.put({"stage": "display_power_sample", "phase": scene.phase()["name"],
+                                   "start": marker, "end": marker, "count": 1,
+                                   "display_power": json.loads(payload_bytes)})
                     if route == "status":
                         payload = json.loads(payload_bytes)
                         remote_transport = payload.get("remote_transport")
@@ -1868,7 +1880,14 @@ def run(
     if not policy.enabled:
         raise RuntimeError("Recording is disabled. A full-device benchmark needs the selected recorder enabled.")
     if free_bytes <= required_free:
-        raise RuntimeError("The saved workload needs more recording space above the cleanup trigger. Collect disposable benchmark runs or let normal archive maintenance refill working room; keep real evidence.")
+        raise RuntimeError(
+            f"Benchmark recording space: {free_bytes / 1024**3:.2f} GiB free; "
+            f"need more than {required_free / 1024**3:.2f} GiB "
+            f"({(required_free - free_bytes) / 1024**3:.2f} GiB short). "
+            "Use 'dev.ps1 jetson benchmark collect <saved-run>' to verify a laptop "
+            "copy before releasing synthetic device evidence, or let normal archive "
+            f"maintenance refill working room. Details: {root / 'recording-preflight.json'}"
+        )
     os.environ.update(settings["engine"]["environment"])
     os.nice(settings["engine"]["nice"]-os.getpriority(os.PRIO_PROCESS, 0))
     from pipeline.runtime.engine import ProductionEngine, CaptureWorker
@@ -1976,10 +1995,11 @@ def run(
         },
         "semantic_replacements":["raw detector rows before production filtering","raw pose rows before production decoding","PAD classification","attendance identities", "camera exposure command readback"],
         "omitted":["external cloud download/claim/watch transport", "physical classroom actuator commands",
-                   "external Wi-Fi/Tailscale delivery", "on-demand physical screen streaming", "camera exposure command I/O",
+                   "external Wi-Fi/Tailscale delivery", "camera exposure command I/O",
                    "engine systemd cgroup resource controls; benchmark controller and engine share one process"],
         "added_costs":["seeded native-frame generation", "controlled model-output construction",
                        "sampled stage tracing", "resource sampling", "loopback viewer clients"]
+                       + (["LCD power status queries"] if any(phase.get("lcd_viewers", 0) for phase in definition["phases"]) else [])
                        + (["recorder encoder-pipe/fsync observer timing"] if recorder_io_timing else []),
         "measurement_method": trace.measurement_method(),
         "recorder_io_timing_requested": bool(recorder_io_timing),
@@ -1993,6 +2013,8 @@ def run(
         "allow_oc3_fallback": bool(allow_oc3_fallback),
         "run_id":engine.run_id,"viewer_delivery_trace":True,"client_failure_trace":True,"service_settings":settings,"error":None, "errors":errors,"start_wall_ns":clock_start,
         "scenario_sha256":hashlib.sha256(json.dumps(definition,sort_keys=True).encode()).hexdigest()}
+    if not any(phase.get("lcd_viewers", 0) for phase in definition["phases"]):
+        result["omitted"].insert(3, "on-demand physical screen streaming")
     # Hash actual source bytes and selected artifacts once, before timing.
     repo = Path(__file__).resolve().parents[2]
     extra_files = [config]
