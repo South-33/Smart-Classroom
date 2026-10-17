@@ -39,6 +39,8 @@ def show_summary(summary: dict) -> None:
     root = summary["run"]
     print(f"Run: {root}")
     print(f"Evidence: {root}/summary.json ; {root}/report.html")
+    if summary.get("error"):
+        print(f"Error: {summary['error']}")
     print("Checks: " + "; ".join(
         f"{key}={number(summary.get(key))}" for key in (
             "workload_complete", "coverage_complete", "loaded_30fps_met",
@@ -112,7 +114,12 @@ def show_summary(summary: dict) -> None:
         ("Missing work", [item for item in summary.get("missing_work", []) if item not in capacity_limits]),
         ("Recording failures", summary.get("recording_failures") or ()),
     ):
-        print(f"{label}: " + ("; ".join(str(item) for item in items) or "none recorded"))
+        if not items:
+            print(f"{label}: none recorded")
+            continue
+        shown = items[:6]
+        more = f"; ... {len(items) - len(shown)} more in summary.json" if len(items) > len(shown) else ""
+        print(f"{label}: {len(items)} recorded; " + "; ".join(str(item) for item in shown) + more)
     outside = summary.get("client_failures_outside_measured_phases") or {}
     print(f"Client failures outside measured phases: {number(outside.get('total'))}; details in summary.json")
 

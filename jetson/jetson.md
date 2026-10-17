@@ -829,6 +829,8 @@ including children. Nested stages overlap; these costs are not an additive devic
 budget. Missing work and saturation losses remain separate. Read `summary.json`
 for machine-readable results and full source measurements, or `report.html` for
 viewer gaps, ages and detailed costs; CLI text is a decision view.
+Stopped reports show the saved primary error before coverage results. Warning
+previews show their full counts and point to the complete lists in `summary.json`.
 The [CLI qualification](receipts/benchmark-cli-20261018.json) retains the output
 size comparison and protected-stop reporting cases.
 Sampled `exposure_decision` trace rows retain the camera `slot_id` plus the

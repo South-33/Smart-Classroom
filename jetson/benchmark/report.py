@@ -1213,6 +1213,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "workload_complete":not missing,
         "missing_work":strict_missing,
         "capacity_limits":capacity_limits,
+        "error":result.get("error"),
         "services_restored":restored,
         "loaded_30fps_met":loaded_fps_met,
         "compute_target_met":not strict_missing and loaded_fps_met,

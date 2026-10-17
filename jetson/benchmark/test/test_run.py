@@ -1681,6 +1681,7 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
     assert "encoder&lt;1&gt;" in report
     assert "Mean off-CPU ms/call" in report
     assert "Detector wait diagnostic" in report
+
     assert "1 phases; 15 seconds per phase; 20 seconds warmup" in report
     # Earlier runs stored slow status in resource rows. Rebuilding their
     # report must retain measured CPU instead of turning it into missing data.
@@ -1694,6 +1695,30 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
     legacy = report_run(root)["phases"]["normal"]
     assert legacy["process_cpu_percent_one_core"][0] == process
     assert legacy["recording_prepare_current_2s_ms"]["mean"] == 4.0
+
+
+def test_stopped_report_leads_with_cause_and_keeps_full_warning_evidence(tmp_path, capsys):
+    from jetson.benchmark.__main__ import show_summary
+
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    error = "RuntimeError: hardware protection stopped the run"
+    result["error"] = error
+    (root / "result.json").write_text(json.dumps(result))
+    scenario = json.loads((root / "scenario.json").read_text())
+    scenario["phases"][0].update(people=4, viewers=1)
+    (root / "scenario.json").write_text(json.dumps(scenario))
+
+    summary = report_run(root)
+    show_summary(summary)
+    output = capsys.readouterr().out
+    assert summary["error"] == error
+    assert output.index(f"Error: {error}") < output.index("Checks:")
+    assert f"Missing work: {len(summary['missing_work'])} recorded" in output
+    assert "more in summary.json" in output
+    saved = json.loads((root / "summary.json").read_text())
+    assert saved["missing_work"] == summary["missing_work"]
+    assert error in saved["missing_work"]
 
 
 def test_named_benchmark_output_stays_with_owner(tmp_path):

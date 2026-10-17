@@ -5,7 +5,8 @@
     "Protected compute failures with saved result.json build their partial report after recovery and preserve the original exception/exit failure. Report errors cannot mask it. Preflight failures without results do not report.",
     "The compute CLI now prints a work row and a cost row per phase with run qualifications, evidence paths, selected CPU/GPU/display settings, requested scene counts, delivered FPS, enrollment images, recording results, client errors and LCD power samples.",
     "Cost rows retain caller CPU/wall, call counts, interval counts and sampled/full scope. Unknown values remain explicit. Capacity limits, missing work and recording failures are not hidden.",
-    "Full summary.json and report.html remain unchanged and contain viewer gap/age, frame links, all stages, raw source/model hashes and measurement limits. Scripts should read summary.json; the CLI is concise text."
+    "Full summary.json and report.html retain their detailed evidence, including viewer gap/age, frame links, all stages, raw source/model hashes and measurement limits. summary.json also retains the saved primary error separately. Scripts should read summary.json; the CLI is concise text.",
+    "Stopped reports show the primary error before qualification flags. Warning previews retain full counts and explicitly point to complete saved lists instead of printing every repeated downstream absence."
   ],
   "representative_saved_run": "jetson/benchmark/output/graph-readback-candidate-1574-20261018",
   "output_size": {
@@ -15,10 +16,10 @@
     },
     "current": {
       "lines": 30,
-      "characters": 5312
+      "characters": 4822
     }
   },
-  "character_reduction_percent": 79.54641715759885,
+  "character_reduction_percent": 81.43313696045588,
   "observed_protected_stop": {
     "run": "jetson/benchmark/output/graph-readback-control-20261018",
     "error": "OC3 hardware overcurrent increased 13 -> 14 during the first enrollment_only burst, after warmup/quiet/normal.",
@@ -26,9 +27,9 @@
     "note": "This stop exposed the missing automatic report. Its retained partial result was then successfully reported offline. Do not trigger overcurrent to test reporting."
   },
   "verification": {
-    "benchmark_owner": "101 passed",
+    "benchmark_owner": "102 passed",
     "failure_cases": "Tests cover a saved stop, a stop without result.json, and secondary report failure while preserving the original exception.",
-    "reporting_cases": "The saved-run test keeps sampled crop counts unknown, complete detector counts distinct, CPU/wall units and overlapping-stage limits explicit; older missing enrollment targets remain unknown. FPS basis remains explicit for rolling-rate fallback and completed-counter measurements.",
+    "reporting_cases": "The saved-run test keeps sampled crop counts unknown, complete detector counts distinct, CPU/wall units and overlapping-stage limits explicit; older missing enrollment targets remain unknown. FPS basis remains explicit for rolling-rate fallback and completed-counter measurements. A stopped-run regression checks that the primary cause appears first and full warning evidence remains saved.",
     "device_sampling": "No change. Text rendering occurs after measurement and does not add timed probes."
   }
 }
