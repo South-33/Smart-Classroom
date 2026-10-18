@@ -12,6 +12,47 @@ from jetson.benchmark.system_trace import _cupti_health, _perfetto_health, inspe
 from jetson.benchmark.trace_report import _power_transitions
 
 
+def test_shared_scheduler_totals_clip_windows_and_preserve_unknown_coverage():
+    from jetson.benchmark.trace_report import _scheduler_summaries
+
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            create table process(upid integer,pid integer,name text,cmdline text);
+            create table thread(utid integer,tid integer,name text,upid integer,is_idle integer);
+            create table sched(ts integer,dur integer,cpu integer,utid integer);
+            insert into process values (1,123,'first','first'),(2,123,'reused','reused'),(4,444,'zero','zero');
+            insert into thread values (0,0,'idle',null,1),(1,11,'worker',1,0),
+                (2,22,'other',2,0),(3,33,'unresolved',999,0),(4,44,'zero',4,0);
+            insert into sched values (0,20,0,0),(20,60,0,1),(80,20,0,0),
+                (10,30,1,2),(40,30,1,3),(70,50,1,99),(30,-1,2,1),(50,0,3,4);
+        """)
+        summaries = _scheduler_summaries(db, [(0, 100), (20, 70), (100, 200), (0, 100)])
+
+    whole = summaries[0, 100]
+    assert whole["cpu_cores"] == [
+        {"cpu": 0, "running_percent": 60.0, "observed_percent": 100.0},
+        {"cpu": 1, "running_percent": 60.0, "observed_percent": 60.0},
+        {"cpu": 2, "running_percent": None, "observed_percent": 0},
+        {"cpu": 3, "running_percent": 0.0, "observed_percent": 0.0},
+    ]
+    assert [(row["utid"], row["cpu_percent_one_core"]) for row in whole["top_cpu_threads"]] == [
+        (1, 60.0), (2, 30.0), (3, 30.0), (4, 0.0),
+    ]
+    unresolved = whole["top_cpu_threads"][2]
+    assert unresolved["upid"] is None and unresolved["pid"] is None
+    assert [(row["upid"], row["pid"]) for row in whole["top_cpu_processes"]] == [
+        (1, 123), (None, None), (2, 123), (4, 444),
+    ]
+    clipped = summaries[20, 70]
+    assert [(row["utid"], row["cpu_percent_one_core"]) for row in clipped["top_cpu_threads"]] == [
+        (1, 100.0), (3, 60.0), (2, 40.0), (4, 0.0),
+    ]
+    assert clipped["cpu_cores"][1]["observed_percent"] == 100.0
+    assert summaries[100, 200]["top_cpu_threads"] == []
+    assert all(row["running_percent"] is None for row in summaries[100, 200]["cpu_cores"])
+
+
 def test_passive_cpu_focus_excludes_command_buffers_and_preserves_missing_evidence():
     from jetson.benchmark.trace_report import _cpu_focus
     cpu = {0: {2: 100}, 2: {1: 20}, 3: {1: 30}, 4: {1: 40}, 8: {2: 100}}

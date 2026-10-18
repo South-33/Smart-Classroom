@@ -1,0 +1,36 @@
+{
+  "date": "2026-10-18",
+  "decision": "Aggregate exact clipped scheduler totals once per report, then reuse them for phase/core/thread/process views. Keep the native database read-only.",
+  "reason": "Profiling located repeated native SQLite scans as the main remaining report cost. The same scheduler facts were recomputed for each view and window.",
+  "input_run": "jetson/benchmark/output/faithful-open-costs-20261018",
+  "input_scheduler_intervals": 4154141,
+  "input_sqlite_sha256": "fc42f34fe830ea5d406533740d5ec1af5422dd040d0399075e1e7e04d1d1cf3c",
+  "method": "Candidate/control/candidate on the same closed trace and warm laptop caches; final candidate uses integrated production reader code. No collector changes, sampling changes, raw database mutations or report omissions.",
+  "wall_seconds": {
+    "control": 67.69755679999798,
+    "candidates": [
+      49.78397220000625,
+      50.42337309999857
+    ],
+    "candidate_mean": 50.10367265000241,
+    "saved_mean": 17.593884149995574,
+    "reduction_percent": 25.98894994390122
+  },
+  "byte_exact_reports": {
+    "brief.json": "77dd0dae17eb867e2811cac47f51288b59244cd4f7e22d64b4ddaf69850e71c3",
+    "diagnosis.json": "f04f432e7ea2f38ed76ea2e4b0a4b0725f10aff8920dc6ff473e9b9182523534",
+    "detail.json": "eedf37583d9c7216a64dbbb264e29f5576e5d15e50dcffcad92fa36a8eac789b",
+    "timeline.jsonl": "15750422d903e3195af620f9559f6ebdd6c095f0f17fc238912ba0b49619ba05"
+  },
+  "all_four_reports_byte_exact_on_both_candidates": true,
+  "preserved": "Integer clipped times, SQLite rounding, closed intervals, idle coverage, unknown coverage, native process/thread epochs, missing process ownership, top-row limits and tie ordering. No reduced evidence or corrected device FPS.",
+  "raw_checks": [
+    "jetson/benchmark/output/report-costs-followup-20261018/control.json",
+    "jetson/benchmark/output/report-costs-followup-20261018/control-unprofiled.json",
+    "jetson/benchmark/output/report-costs-followup-20261018/scheduler-candidate.json",
+    "jetson/benchmark/output/report-costs-followup-20261018/scheduler-integrated.json"
+  ],
+  "profile": "The instrumented control spent about 61 of 76 seconds inside SQLite execute calls. Instrumented timing is diagnosis only and is excluded from the speed comparison.",
+  "limits": "One saved 171-second trace and warm caches establish this offline-reader saving only; they do not establish a device throughput gain or every capture size.",
+  "validation": "111 benchmark tests passed, including 11 system-trace tests and a boundary fixture with missing CPU coverage, missing process/thread ownership, zero/unfinished intervals and PID reuse."
+}

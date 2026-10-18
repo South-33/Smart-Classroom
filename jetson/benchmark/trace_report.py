@@ -40,18 +40,69 @@ def _union(rows, begin, end):
     return merged
 
 
-def _core_load(db, begin, end):
-    """Exact clipped scheduler time, including the amount of observed coverage."""
-    measured = {row["cpu"]: dict(row) for row in db.execute("""
-        select s.cpu,
-            round(100.0*sum(case when t.is_idle=0 then min(s.ts+s.dur,?)-max(s.ts,?) else 0 end)/(?-?),3) as running_percent,
-            round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),3) as observed_percent
-        from sched s join thread t using(utid)
-        where s.dur>=0 and s.ts<? and s.ts+s.dur>?
-        group by s.cpu order by s.cpu
-    """, (end,begin,end,begin,end,begin,end,begin,end,begin))}
-    return [measured.get(row[0], {"cpu": row[0], "running_percent": None, "observed_percent": 0})
-            for row in db.execute("select distinct cpu from sched order by cpu")]
+def _scheduler_summaries(db, windows):
+    """Share exact clipped scheduler totals across core/thread/process views."""
+    windows = list(dict.fromkeys(windows))
+    threads = {row["utid"]: dict(row) for row in db.execute("select utid,tid,name,upid from thread")}
+    processes = {row["upid"]: dict(row) for row in db.execute("select upid,pid,name,cmdline from process")}
+    cpus = [row[0] for row in db.execute("select distinct cpu from sched order by cpu")]
+    summaries = [{"cpu_cores": {}, "top_cpu_threads": [], "top_cpu_processes": []} for _ in windows]
+    values = ",".join("(?,?,?)" for _ in windows)
+    params = [value for index, (begin, end) in enumerate(windows) for value in (index, begin, end)]
+    # Keep sched outermost. Each interval is read once, then clipped against
+    # the small window list. SQLite retains its existing integer sums/rounding.
+    query = f"""
+        with windows(window_id,begin,end) as (values {values}),
+        durations as materialized (
+            select w.window_id,w.end-w.begin as span,s.cpu,t.utid,t.upid,t.is_idle,
+                   sum(min(s.ts+s.dur,w.end)-max(s.ts,w.begin)) as ns
+            from sched s cross join thread t cross join windows w
+            where t.utid=s.utid and s.dur>=0 and s.ts<w.end and s.ts+s.dur>w.begin
+            group by w.window_id,s.cpu,t.utid
+        )
+        select window_id,'core' as kind,cpu as item_id,
+               round(100.0*sum(case when is_idle=0 then ns else 0 end)/span,3) as running,
+               round(100.0*sum(ns)/span,3) as observed
+        from durations group by window_id,cpu
+        union all
+        select window_id,'thread',utid,round(100.0*sum(ns)/span,2),null
+        from durations where is_idle=0 group by window_id,utid
+        union all
+        select window_id,'process',p.upid,round(100.0*sum(ns)/span,2),null
+        from durations left join process p using(upid)
+        where is_idle=0 group by window_id,p.upid
+    """
+    for row in db.execute(query, params):
+        summary, item = summaries[row["window_id"]], row["item_id"]
+        if row["kind"] == "core":
+            summary["cpu_cores"][item] = {
+                "cpu": item, "running_percent": row["running"], "observed_percent": row["observed"],
+            }
+        elif row["kind"] == "thread":
+            thread = threads[item]
+            process = processes.get(thread["upid"], {})
+            summary["top_cpu_threads"].append({
+                "utid": item, "tid": thread["tid"], "name": thread["name"],
+                "upid": process.get("upid"), "pid": process.get("pid"),
+                "cpu_percent_one_core": row["running"],
+            })
+        else:
+            process = processes.get(item, {})
+            summary["top_cpu_processes"].append({
+                "upid": item, "pid": process.get("pid"), "name": process.get("name"),
+                "cmdline": process.get("cmdline"), "cpu_percent_one_core": row["running"],
+            })
+    for summary in summaries:
+        summary["cpu_cores"] = [summary["cpu_cores"].get(cpu, {
+            "cpu": cpu, "running_percent": None, "observed_percent": 0,
+        }) for cpu in cpus]
+        summary["top_cpu_threads"].sort(key=lambda row: (-row["cpu_percent_one_core"], row["utid"]))
+        summary["top_cpu_threads"] = summary["top_cpu_threads"][:5]
+        summary["top_cpu_processes"].sort(key=lambda row: (
+            -row["cpu_percent_one_core"], -1 if row["upid"] is None else row["upid"],
+        ))
+        summary["top_cpu_processes"] = summary["top_cpu_processes"][:8]
+    return dict(zip(windows, summaries, strict=True))
 
 
 def _label(process):
@@ -65,15 +116,6 @@ def _label(process):
         count = 3 if parts[index:index+2] == ["jetson.benchmark", "_worker"] else 2 if parts[index] == "jetson.benchmark" else 1
         return " ".join(parts[index:index+count])
     return Path(process.get("name") or "unattributed").name
-
-
-def _thread_load(db, begin, end):
-    """Use the same clipped scheduler accounting for passive and phased reports."""
-    return [dict(row) for row in db.execute("""select t.utid,t.tid,t.name,p.upid,p.pid,
-        round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),2) as cpu_percent_one_core
-        from sched s join thread t using(utid) left join process p using(upid)
-        where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>?
-        group by t.utid order by cpu_percent_one_core desc,t.utid limit 5""", (end,begin,end,begin,end,begin))]
 
 
 def _cpu_focus(cpu, processes, origin, end, width, markers, target_pid=None):
@@ -440,21 +482,20 @@ def report_trace(root: Path, work: Path | None = None,
         stop = min(end, begin+round(seconds*1e9))
         if begin >= stop:
             raise ValueError("Detail window is outside the trace")
-        whole_core_load = _core_load(db, origin, end)
-        whole_threads = _thread_load(db, origin, end)
+        scheduler = _scheduler_summaries(db, [(origin, end), *[
+            (max(origin,a), min(end,b)) for _,a,b in phases if min(end,b)>max(origin,a)
+        ]])
+        whole_core_load = scheduler[origin, end]["cpu_cores"]
+        whole_threads = scheduler[origin, end]["top_cpu_threads"]
         phase_costs = {}
         for name, a, b in phases:
             a, b = max(origin,a), min(end,b)
             if b <= a:
                 continue
-            phase_cpu = [dict(row) for row in db.execute("""select p.upid,p.pid,p.name,p.cmdline,
-                round(100.0*sum(min(s.ts+s.dur,?)-max(s.ts,?))/(? - ?),2) as cpu_percent_one_core
-                from sched s join thread t using(utid) left join process p using(upid)
-                where t.is_idle=0 and s.dur>=0 and s.ts<? and s.ts+s.dur>?
-                group by p.upid order by cpu_percent_one_core desc limit 8""", (b,a,b,a,b,a))]
+            phase_cpu = scheduler[a, b]["top_cpu_processes"]
             phase_costs[name] = {"window_seconds": [(a-origin)/1e9,(b-origin)/1e9], "top_cpu_processes": phase_cpu}
-            phase_costs[name]["cpu_cores"] = _core_load(db, a, b)
-            phase_costs[name]["top_cpu_threads"] = _thread_load(db, a, b)
+            phase_costs[name]["cpu_cores"] = scheduler[a, b]["cpu_cores"]
+            phase_costs[name]["top_cpu_threads"] = scheduler[a, b]["top_cpu_threads"]
             saved = work_summary.get("phases", {}).get(name, {})
             if saved:
                 phase_costs[name].update(processed_fps={slot: value["fps"] for slot,value in saved["throughput"].items()},
