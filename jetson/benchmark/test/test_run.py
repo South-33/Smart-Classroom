@@ -1341,6 +1341,30 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     assert not compare_runs(first,second)["comparable"]
 
 
+def test_gc_phase_cost_excludes_startup_and_shutdown_but_retains_raw_pauses(tmp_path):
+    root = empty_run(tmp_path / "run", "same")
+    result = json.loads((root / "result.json").read_text())
+    result["measurement_start_wall_ns"] = 1_000_000_000
+    result["measurement_method"] = {"stage_trace": "sampled"}
+    (root / "result.json").write_text(json.dumps(result))
+    scenario = json.loads((root / "scenario.json").read_text())
+    scenario["phase_seconds"] = 1
+    (root / "scenario.json").write_text(json.dumps(scenario))
+    events = [{
+        "stage": "python_gc", "phase": "normal", "count": 1,
+        "start": {"wall_ns": at, "thread_cpu_ns": 0},
+        "end": {"wall_ns": at + elapsed, "thread_cpu_ns": elapsed},
+    } for at, elapsed in ((900_000_000, 50_000_000),
+                          (1_010_000_000, 1_000_000),
+                          (2_000_000_000, 100_000_000))]
+    (root / "stages.jsonl").write_text("\n".join(json.dumps(event) for event in events))
+    summary, _, raw = summarize(root)
+    measured = summary["phases"]["normal"]["stages"]["python_gc"]
+    assert measured["calls"] == 1 and not measured["intervals_sampled"]
+    assert measured["wall_ms"]["max"] == 1
+    assert len(raw) == 3
+
+
 def test_summary_rejects_less_than_scheduled_enrollment_demand(tmp_path):
     root = empty_run(tmp_path / "run", "same")
     result = json.loads((root / "result.json").read_text())

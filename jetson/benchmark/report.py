@@ -612,6 +612,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         fully_traced = set(measurement_method.get("fully_traced_stages") or ())
         sampled_trace = measurement_method.get("stage_trace") == "sampled"
         for stage, stage_events in stages[name].items():
+            if stage == "python_gc":
+                # Scene demand stays at the last phase during cleanup. Keep
+                # complete GC evidence, but assign phase cost by its start
+                # clock so shutdown collections do not become live latency.
+                stage_events = [event for event in stage_events
+                                if phase_start <= event["start"]["wall_ns"] < phase_end]
+                if not stage_events:
+                    continue
             if stage in ("preview_delivery", "client_failure", "remote_transport_sample", "display_power_sample"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
             sampled = any(event.get("intervals_sampled", sampled_trace and stage not in fully_traced

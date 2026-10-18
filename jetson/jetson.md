@@ -979,6 +979,8 @@ never subtract CPU measurements to invent corrected live FPS.
 Compute runs retain every complete Python generation-2 collection as a
 `python_gc` stage, with original thread identity, phase and CPU/wall clocks.
 The CLI keeps its pause count and maximum separate from ordinary per-call costs.
+Only collections starting inside a measured phase enter its timing statistics;
+startup and shutdown collections remain in raw evidence.
 Callbacks retain rare events without acquiring observer locks; shutdown writes
 them into the existing stage evidence. Smaller-generation collections are not
 observed. See the [GC attribution check](receipts/benchmark-gc-attribution-20261018.json)
