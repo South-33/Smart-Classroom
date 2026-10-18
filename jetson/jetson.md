@@ -696,14 +696,25 @@ profiles use the same bounded step-down/recovery policy. Do not raise or disable
 the hardware OC limits. Inspect actual clocks and the OC3 counter during a run.
 
 OC1 is under-voltage, OC2 is average overcurrent and OC3 is instantaneous
-overcurrent. These are hardware protection signals; a count increase alone
-does not prove damage. NVIDIA's hardware throttle normally recovers shortly.
+overcurrent. An occasional OC3 event under stress is an expected protection
+response, not proof of damage or a reason to abandon an optimization. NVIDIA
+[confirms that throttling protects the board](https://forums.developer.nvidia.com/t/about-system-throttled-due-to-over-current/292659/15).
+Its hardware throttle normally recovers shortly.
 Our software lease adds a separate clock reduction and a 30-second initial
 cooldown, increasing to 300 seconds after repeated events. Keep these two
 responses separate when measuring their cost. The current profile already
 steps down and recovers automatically. A faster retry or higher clock needs
 matched work/latency and event-rate evidence; average power below the limit
 does not prove that there was no brief spike.
+
+Use the existing `benchmark run --allow-oc3-fallback` for stress and recovery
+studies: retain the events, clock transitions, completed work and latency. The
+normal fail-fast check protects a fixed-profile A/B comparison; it is not a
+hardware-damage verdict. A mixed-clock run still describes real appliance
+behavior, but cannot isolate a code speedup at unchanged clocks. Judge repeated
+events by their measured throughput, queue age and recovery cost. Benchmark
+stress may exceed ordinary occupancy; lower real-use event rates remain a
+hypothesis until live telemetry confirms them. Keep electrical protection on.
 
 New system captures record latched OC counters and selected/observed GPU clocks
 at 10 Hz without increasing slow I2C power polling. `power_transitions` in the

@@ -1249,6 +1249,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         "client_failure_trace":bool(result.get("client_failure_trace")),
         "client_failures_outside_measured_phases":client_failures_outside_measured_phases,
         "recorder_io_timing_requested":bool(result.get("recorder_io_timing_requested")),
+        "allow_oc3_fallback":result.get("allow_oc3_fallback"),
         "service_settings":result.get("service_settings"),
         "software":result.get("software"),"provenance":result.get("provenance"),
         "sampling_gap_ms":stats((b["wall_ns"]-a["wall_ns"])/1e6 for a,b in zip(resources,resources[1:])),

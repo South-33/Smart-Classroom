@@ -1609,7 +1609,10 @@ def check_oc3_increase(
     if current > baseline:
         if allow_increase:
             return current
-        raise RuntimeError(f"OC3 hardware overcurrent increased during benchmark: {baseline} -> {current}")
+        raise RuntimeError(
+            f"OC3 hardware overcurrent increased during benchmark: {baseline} -> {current}; "
+            "fixed-profile comparison stopped. Use --allow-oc3-fallback for a stress/recovery study."
+        )
     return baseline
 
 
@@ -1682,7 +1685,11 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
       oc3_baseline = jetson_thermal_snapshot().get("oc3_count")
       check_oc3_increase(oc3_baseline, oc3_baseline)
       oc3_paths = tuple(sorted(Path("/sys/class/hwmon").glob("hwmon*/oc3_event_cnt")))
-      check_oc3_increase(oc3_baseline, read_oc3_counters(oc3_paths))
+      oc3_baseline = check_oc3_increase(
+          oc3_baseline,
+          read_oc3_counters(oc3_paths),
+          allow_increase=allow_oc3_fallback,
+      )
       with (root/"resources.jsonl").open("w",encoding="utf-8") as handle, \
            (root/"status.jsonl").open("w",encoding="utf-8") as status_handle:
         while not stop.is_set():

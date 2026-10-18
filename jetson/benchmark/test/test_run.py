@@ -2384,6 +2384,33 @@ def test_oc3_monitor_fails_closed_before_workload(tmp_path, monkeypatch):
     assert len(errors) == 1 and "counter unavailable" in errors[0]
 
 
+@pytest.mark.parametrize("allow_increase", [False, True])
+def test_oc3_monitor_applies_stress_policy_during_initial_read(tmp_path, monkeypatch, allow_increase):
+    from jetson.deploy import soak
+    from pipeline.runtime import system_resources
+
+    monkeypatch.setattr(soak, "_process_cpu_snapshot", lambda: {})
+    monkeypatch.setattr(system_resources, "jetson_thermal_snapshot", lambda: {"oc3_count": 60})
+    stop = threading.Event()
+    def read_counters(_paths):
+        stop.set()  # Finish immediately after the startup counter check.
+        return 61
+    monkeypatch.setattr(benchmark, "read_oc3_counters", read_counters)
+    stopped, errors = [], []
+    engine = SimpleNamespace(request_stop=lambda: stopped.append(True))
+
+    benchmark.monitor(
+        engine, SimpleNamespace(), SimpleNamespace(), tmp_path, 0,
+        stop, [], errors, allow_oc3_fallback=allow_increase,
+    )
+
+    if allow_increase:
+        assert not errors and not stopped
+    else:
+        assert stopped == [True]
+        assert len(errors) == 1 and "60 -> 61" in errors[0]
+
+
 def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
     import numpy as np
     from types import SimpleNamespace

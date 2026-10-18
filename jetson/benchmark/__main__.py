@@ -62,6 +62,8 @@ def show_summary(summary: dict) -> None:
     print(f"Device: CPU max kHz={environment.get('SMARTCAMPUS_JETSON_CPU_MAX_KHZ', '?')}; "
           f"GPU profile={environment.get('SMARTCAMPUS_JETSON_GPU_PROFILE', '?')}; "
           f"display={display.get('mode', '?')}, idle seconds={number(display.get('idle_seconds'))}")
+    if summary.get("allow_oc3_fallback"):
+        print("OC3 policy: stress/recovery study; clock fallback is allowed and recorded.")
     timing = summary.get("scenario_timing") or {}
     print(f"Scenario seconds: warmup={number(timing.get('warmup_seconds'))}; phase={number(timing.get('phase_seconds'))}")
     print("? = unknown. FPS basis is shown per camera. Enrollment is completed/expected images; PAD/ID are items.")
@@ -165,7 +167,7 @@ def main() -> int:
     run.add_argument(
         "--allow-oc3-fallback",
         action="store_true",
-        help="Clock-sweep mode: record OC3 increases and allow the runtime clock fallback/recovery policy to continue; normal benchmarks still fail fast",
+        help="Stress/recovery study: record OC3 increases and continue with runtime clock fallback/recovery; fixed-profile comparisons still fail fast by default",
     )
     run.add_argument(
         "--gpu-timing",
