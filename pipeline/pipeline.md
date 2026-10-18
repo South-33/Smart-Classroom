@@ -371,6 +371,11 @@ Keep the original GC lifecycle. Broad startup-heap freezing reduced pauses below
 12 ms but lost about 3% overload throughput in matched tests; see the
 [heap-freeze rejection](../jetson/receipts/startup-heap-freeze-rejected-20261018.json).
 
+Keep CUDA's default host-wait scheduling. Forcing primary-context blocking waits
+verified the requested mode but left loaded caller/process CPU and throughput
+within the observed controls. The [blocking-wait screen](../jetson/receipts/cuda-blocking-wait-rejected-20261018.json)
+did not earn another context-policy path.
+
 The [October 12 appliance repeat](../jetson/receipts/whole-appliance-optimization-20261012.json) reached about 29.83 / 27.16 / 18.49 FPS per camera in normal / busy / overload in a four-phase 15-second screen. It omits the default enrollment-only, enrollment and recovery phases. Native TrackTrack has removed the earlier Python tracker CPU bottleneck. Remaining limits include detector/pose native waits, Camera A decode and event recording; the [host-wait diagnostic](../jetson/receipts/detector-host-wait-detail-20261012.json) separates caller CPU, blocking and runnable delay without proving which driver or lock causes all remaining waits. Use current matched evidence to choose work. Do not trade away source geometry, identity behavior, enrollment, recording or client delivery for a faster synthetic rate.
 
 The complete October 8 device reference also separates the remaining plumbing:

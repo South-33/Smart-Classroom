@@ -1,0 +1,243 @@
+{
+  "date": "2026-10-18",
+  "decision": "Keep default CUDA host scheduling. Explicit blocking waits did not show meaningful caller/process CPU or appliance benefit sufficient to add primary-context policy code.",
+  "method": "In the isolated benchmark process, call cuInit(0), read device-0 primary-context flags and require it inactive; preserve all bits except replace scheduling bits with CU_CTX_SCHED_BLOCKING_SYNC (4). Run the unchanged full scenario at CPU 1728 MHz / GPU 816 MHz. Verify flags remain 4 after production model initialization.",
+  "configured_policy": {
+    "scope": "Benchmark-process CUDA primary-context scheduling only; no hardware limit, kernel, model or input change.",
+    "before": {
+      "flags": 0,
+      "active": 0
+    },
+    "configured": {
+      "flags": 4,
+      "active": 0
+    },
+    "initialized": {
+      "flags": 4,
+      "active": 1
+    }
+  },
+  "retired_trial_sha256": "7e30202dfd94faa99873c78168f8aeb4a62568a96d0da09cb2672dfd98742eba",
+  "runs": {
+    "borrowed-pointers-final-control-816-20261018": {
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1392,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.338204939682083,
+          "engine_cpu_percent_one_core": {
+            "samples": 27,
+            "mean": 86.8262962962963,
+            "p50": 86.35,
+            "p95": 90.336,
+            "max": 91.08
+          },
+          "module_power_w": {
+            "samples": 299,
+            "mean": 12.878651505016723,
+            "p50": 12.9101,
+            "p95": 13.0675,
+            "max": 13.1069
+          },
+          "model_batch_caller_cpu_ms": {
+            "samples": 881,
+            "mean": 7.602442024971623,
+            "p50": 7.487936,
+            "p95": 9.212096,
+            "max": 16.383712
+          },
+          "oldest_recognition_queue_p95_ms": 6448.241649999995,
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ]
+        },
+        "overload": {
+          "fps_per_camera": 26.72240496680588,
+          "engine_cpu_percent_one_core": {
+            "samples": 26,
+            "mean": 105.61346153846154,
+            "p50": 106.05,
+            "p95": 109.2975,
+            "max": 110.59
+          },
+          "module_power_w": {
+            "samples": 290,
+            "mean": 12.961820344827586,
+            "p50": 13.0282,
+            "p95": 13.1856,
+            "max": 13.2643
+          },
+          "model_batch_caller_cpu_ms": {
+            "samples": 803,
+            "mean": 10.669920358655046,
+            "p50": 10.555296,
+            "p95": 12.6077888,
+            "max": 23.437696
+          },
+          "oldest_recognition_queue_p95_ms": 7173.8719,
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ]
+        },
+        "recovery": {
+          "fps_per_camera": 29.949711764836962,
+          "engine_cpu_percent_one_core": {
+            "samples": 27,
+            "mean": 67.67592592592594,
+            "p50": 66.77,
+            "p95": 75.53599999999999,
+            "max": 96.21
+          },
+          "module_power_w": {
+            "samples": 296,
+            "mean": 12.418041216216217,
+            "p50": 12.3003,
+            "p95": 12.7526,
+            "max": 13.0675
+          },
+          "model_batch_caller_cpu_ms": {
+            "samples": 901,
+            "mean": 5.578973052164263,
+            "p50": 5.573152,
+            "p95": 6.739104,
+            "max": 10.096512
+          },
+          "oldest_recognition_queue_p95_ms": 6342.3158499999945,
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ]
+        }
+      }
+    },
+    "cuda-blocking-wait-fixed-816-20261018": {
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1386,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.481148798702435,
+          "engine_cpu_percent_one_core": {
+            "samples": 27,
+            "mean": 86.97333333333334,
+            "p50": 87.66,
+            "p95": 92.10900000000001,
+            "max": 92.99
+          },
+          "module_power_w": {
+            "samples": 297,
+            "mean": 12.92706531986532,
+            "p50": 12.9494,
+            "p95": 13.1069,
+            "max": 13.1856
+          },
+          "model_batch_caller_cpu_ms": {
+            "samples": 885,
+            "mean": 7.608239837288136,
+            "p50": 7.487936,
+            "p95": 9.3991424,
+            "max": 16.00048
+          },
+          "oldest_recognition_queue_p95_ms": 5404.769399999998,
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ]
+        },
+        "overload": {
+          "fps_per_camera": 26.830521144903997,
+          "engine_cpu_percent_one_core": {
+            "samples": 27,
+            "mean": 105.93444444444445,
+            "p50": 106.21,
+            "p95": 109.587,
+            "max": 109.81
+          },
+          "module_power_w": {
+            "samples": 284,
+            "mean": 12.99483028169014,
+            "p50": 13.04785,
+            "p95": 13.2643,
+            "max": 13.3037
+          },
+          "model_batch_caller_cpu_ms": {
+            "samples": 806,
+            "mean": 10.528191682382133,
+            "p50": 10.322464,
+            "p95": 12.770104,
+            "max": 23.91616
+          },
+          "oldest_recognition_queue_p95_ms": 6926.1840999999995,
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ]
+        },
+        "recovery": {
+          "fps_per_camera": 29.922600002723456,
+          "engine_cpu_percent_one_core": {
+            "samples": 27,
+            "mean": 66.31333333333332,
+            "p50": 66.2,
+            "p95": 73.694,
+            "max": 76.94
+          },
+          "module_power_w": {
+            "samples": 296,
+            "mean": 12.430602702702704,
+            "p50": 12.32,
+            "p95": 12.9888,
+            "max": 13.3037
+          },
+          "model_batch_caller_cpu_ms": {
+            "samples": 900,
+            "mean": 5.496454257777779,
+            "p50": 5.447856,
+            "p95": 6.7228736,
+            "max": 11.930944
+          },
+          "oldest_recognition_queue_p95_ms": 4199.700999999997,
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ]
+        }
+      }
+    }
+  },
+  "comparison_limits": "The single blocking screen reached 26.83 FPS versus the immediately preceding 26.72 control and earlier 26.81-26.82 default-policy controls. Busy engine CPU was effectively unchanged (86.83 vs 86.97% of one core), and overload engine CPU did not fall (105.61 vs 105.93%). This is not evidence that blocking waits never help another workload or CUDA release. Tegra Auto may already select blocking waits; effective Auto behavior was not directly proved.",
+  "provenance_limit": "The old compute source inventory omitted this owner-experiment launcher. Its SHA and verified context state are retained here. The harness now records active file launchers for future trials; historical run manifests are not rewritten.",
+  "startup_diagnostic": "The first wrapper lacked its spawn entry guard and failed before workload with EOFError. Services restored; corrected wrapper imports were checked passive before the full run. The failed startup is not performance evidence.",
+  "references": [
+    "https://docs.nvidia.com/cuda/archive/12.6.0/cuda-driver-api/group__CUDA__PRIMARY__CTX.html",
+    "https://docs.nvidia.com/cuda/cuda-runtime-api/cuda_runtime_api/group__CUDART__DEVICE.html",
+    "https://forums.developer.nvidia.com/t/high-cpu-usage-doing-cuda-cudasetdeviceflags-cudadevicescheduleblockingsync-ineffective/333225"
+  ]
+}
