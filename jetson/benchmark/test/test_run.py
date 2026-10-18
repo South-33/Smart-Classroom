@@ -31,6 +31,61 @@ from pipeline.pose.yolo_pose_frame import decode_end2end_pose_rows
 from pipeline.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFaceCalibration
 
 
+def test_source_provenance_tracks_active_launcher_without_inactive_trials(tmp_path, monkeypatch):
+    from pipeline.runtime.runtime_provenance import build_source_manifest
+
+    sources = [
+        "pipeline/runtime/engine.py", "jetson/benchmark/run.py", "jetson/deploy/soak.py",
+        "ui/dashboard/server/server.py", "ui/dashboard/terminal/app.py",
+        "pipeline/runtime/experiment/active/run.py", "pipeline/runtime/config.json",
+    ]
+    inactive = [
+        "jetson/benchmark/experiment/old/run.py", "jetson/benchmark/output/generated.py",
+        "pipeline/runtime/experiment/other/run.py",
+    ]
+    for relative in sources + inactive:
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("before")
+    launcher = tmp_path / "pipeline/runtime/experiment/active/run.py"
+    config = tmp_path / "pipeline/runtime/config.json"
+    monkeypatch.setattr(sys, "argv", [str(launcher), "run"])
+
+    def manifest():
+        return build_source_manifest(
+            source_root=tmp_path / "pipeline", repo_root=tmp_path,
+            extra_files=benchmark.benchmark_source_files(tmp_path, config),
+        )
+
+    first = manifest()
+    assert first["complete"]
+    assert {row["path"] for row in first["files"]} == set(sources)
+    for relative in inactive:
+        (tmp_path / relative).write_text("changed inactive source")
+    assert manifest()["digest_sha256"] == first["digest_sha256"]
+    launcher.write_text("changed active launcher")
+    assert manifest()["digest_sha256"] != first["digest_sha256"]
+    launcher.unlink()
+    assert not manifest()["complete"]
+    assert "pipeline/runtime/experiment/active/run.py" in manifest()["missing"]
+
+
+def test_source_provenance_keeps_unreadable_extra_owner_explicit(tmp_path, monkeypatch):
+    from pipeline.runtime.runtime_provenance import build_source_manifest
+
+    package = tmp_path / "pipeline"
+    package.mkdir()
+    source = package / "engine.py"
+    source.write_text("before")
+    monkeypatch.setattr(sys, "argv", ["-c"])
+    manifest = build_source_manifest(
+        source_root=package, repo_root=tmp_path,
+        extra_files=benchmark.benchmark_source_files(tmp_path, source),
+    )
+    assert not manifest["complete"]
+    assert "ui/dashboard/terminal" in manifest["missing"]
+
+
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
 
 

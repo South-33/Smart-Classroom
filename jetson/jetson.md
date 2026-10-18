@@ -604,6 +604,9 @@ the existing collector only when a concrete diagnosis needs one of the remaining
 limits rather than inferring around it.
 Keep raw traces, clock origin, missing fields and observer cost beside
 the compact results; time overlap alone does not establish cause.
+Source manifests include the actual file launcher, including an active owner
+trial. Inactive experiments and generated trees are pruned before traversal;
+changing unrelated trial code must not look like a runtime source change.
 
 The worker harness is qualified against these finish conditions. They remain the
 review checklist for future changes; a graph or a single trace is never enough:

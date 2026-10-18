@@ -1916,6 +1916,22 @@ def client_queries(engine, scene: Scene, trace: Trace, port: int, stop: threadin
         engine.request_stop()
 
 
+def benchmark_source_files(repo: Path, config: Path) -> list[Path]:
+    """Include the actual launcher; prune inactive trials and generated trees."""
+    from pipeline.runtime.runtime_provenance import EXCLUDED_SOURCE_DIRS
+
+    files = [config]
+    if sys.argv[0] not in {"", "-", "-c"}:
+        files.append(Path(sys.argv[0]))
+    for owner in (repo/"jetson/benchmark", repo/"jetson/deploy", repo/"ui/dashboard/server", repo/"ui/dashboard/terminal"):
+        for directory, directories, names in os.walk(
+            owner, onerror=lambda error: files.append(Path(error.filename)),
+        ):
+            directories[:] = [name for name in directories if name not in EXCLUDED_SOURCE_DIRS]
+            files.extend(Path(directory)/name for name in names if name.endswith(".py"))
+    return files
+
+
 def run(
     config: Path,
     root: Path,
@@ -2111,10 +2127,6 @@ def run(
         result["omitted"].insert(3, "on-demand physical screen streaming")
     # Hash actual source bytes and selected artifacts once, before timing.
     repo = Path(__file__).resolve().parents[2]
-    extra_files = [config]
-    for owner in (repo/"jetson/benchmark",repo/"jetson/deploy",repo/"ui/dashboard/server",repo/"ui/dashboard/terminal"):
-        extra_files.extend(path for path in owner.rglob("*.py")
-                           if not set(path.relative_to(owner).parts) & {"test","tests","output","__pycache__"})
     result["provenance"] = build_runtime_provenance(source_root=repo/"pipeline", repo_root=repo,
         artifacts=[ArtifactSpec(name,path) for name,path in (
             ("detector",selected.app.model.yolo_engine_path),
@@ -2122,7 +2134,7 @@ def run(
             ("face_id",selected.app.model.adaface_engine_path),
             ("pad",selected.anti_spoof.engine_path),
             ("passage",selected.passage.model_path))],
-        extra_source_files=extra_files)
+        extra_source_files=benchmark_source_files(repo, config))
     result["software"] = {"python":sys.version.split()[0],"l4t":Path("/etc/nv_tegra_release").read_text().strip()}
     for package in ("ultralytics","numpy","torch","tensorrt","onnxruntime","starlette","uvicorn"):
         try: result["software"][package] = importlib.metadata.version(package)
