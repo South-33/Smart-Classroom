@@ -65,6 +65,8 @@ def test_full_gc_trace_preserves_collecting_thread_and_avoids_observer_locks(tmp
     event = events[0]
     assert (event["stage"], event["phase"], event["collected"]) == ("python_gc", "busy", 7)
     assert event["tid"] == thread_id[0] and event["thread_name"] == "gc-origin"
+    assert any(site["function"] == "collect" and Path(site["file"]).name == Path(__file__).name
+               for site in event["trigger_stack"])
     assert event["end"]["wall_ns"] >= event["start"]["wall_ns"]
     assert event["work_id"] == f"{os.getpid()}:{thread_id[0]}:{event['start']['wall_ns']}"
     assert trace.snapshot()["python_gc"] == 1

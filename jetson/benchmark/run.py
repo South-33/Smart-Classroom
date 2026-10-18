@@ -587,9 +587,21 @@ class Trace:
             if info["generation"] != 2:
                 return
             if action == "start":
-                started = stage_marker(), scene.phase()["name"]
+                first = stage_marker()
+                trigger_stack = []
+                frame = sys._getframe().f_back
+                while frame is not None and len(trigger_stack) < 8:
+                    trigger_stack.append({
+                        "file": frame.f_code.co_filename,
+                        "line": frame.f_lineno,
+                        "function": frame.f_code.co_name,
+                    })
+                    frame = frame.f_back
+                # Keep code locations only: retaining frames would itself
+                # retain runtime objects and change collection behavior.
+                started = first, scene.phase()["name"], trigger_stack
             elif action == "stop" and started is not None:
-                first, phase = started
+                first, phase, trigger_stack = started
                 started = None
                 last = stage_marker()
                 pid, tid = os.getpid(), threading.get_native_id()
@@ -605,6 +617,7 @@ class Trace:
                     "thread_name": threading.current_thread().name,
                     "generation": 2, "collected": info["collected"],
                     "uncollectable": info["uncollectable"],
+                    "trigger_stack": trigger_stack,
                 })
 
         self._gc_callback = observe
