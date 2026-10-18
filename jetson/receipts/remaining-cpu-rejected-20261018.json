@@ -164,5 +164,173 @@
     },
     "raw_result": "pipeline/pose/output/eligible-pairs-20261018.json",
     "limits": "800 seeded exact output cases and 240 alternating timing samples per density/count. This was a leaf trial, not a full-appliance comparison."
+  },
+  "graph_owned_upload": {
+    "decision": "Keep upload outside the graph. Capturing pinned-host H2D adds buffer-lifetime coupling for only about 0.025-0.037 ms caller CPU saved beyond captured conversion.",
+    "method": "Prototype recaptures the same detector graph with pinned-host H2D before the same channel/layout conversion, normalization and TensorRT execution. Compare original, conversion-only and upload-plus-conversion in alternating order.",
+    "results": {
+      "scope": "Actual tracker staging and candidate graph, frozen reference graph; physical and random inputs; no clock policy change; live services running",
+      "oc3_first": 14,
+      "oc3_last": 14,
+      "rows": [
+        {
+          "batch": 1,
+          "exact_cases": 24,
+          "physical_cases": 16,
+          "samples_per_variant": 120,
+          "means": {
+            "reference": {
+              "cpu_ms": 1.0149248,
+              "wall_ms": 6.344613941666666
+            },
+            "captured_conversion": {
+              "cpu_ms": 0.7845821333333334,
+              "wall_ms": 6.213873058333333
+            },
+            "captured_upload": {
+              "cpu_ms": 0.7477112,
+              "wall_ms": 6.4358259
+            }
+          }
+        },
+        {
+          "batch": 2,
+          "exact_cases": 16,
+          "physical_cases": 8,
+          "samples_per_variant": 120,
+          "means": {
+            "reference": {
+              "cpu_ms": 1.2069544,
+              "wall_ms": 9.6018211
+            },
+            "captured_conversion": {
+              "cpu_ms": 0.9664461333333333,
+              "wall_ms": 9.928293816666667
+            },
+            "captured_upload": {
+              "cpu_ms": 0.941772,
+              "wall_ms": 9.702039141666667
+            }
+          }
+        }
+      ]
+    },
+    "raw_result": "pipeline/runtime/output/input-upload-trial-20261018.json",
+    "limits": "40 exact normalized-input and raw-output cases per candidate across B1/B2, including retained physical camera frames. Isolated prototype only; no whole-appliance claim."
+  },
+  "raster_image_first_scaling": {
+    "decision": "Reject and restore the original QPixmap-first raster path. Lower isolated preparation CPU did not survive the full appliance: terminal busy CPU rose from about 17% to 40% of one core.",
+    "method": "Scale the BGR QImage at the existing fast/aspect-preserving settings before QPixmap construction, rather than scale the existing native pixmap.",
+    "isolated_results": {
+      "scope": "Isolated raster pixmap preparation in a real xcb application; live services running; no visible window or clock policy change",
+      "rows": [
+        {
+          "source_shape": [
+            360,
+            640,
+            3
+          ],
+          "target": [
+            600,
+            338
+          ],
+          "exact_cases": 12,
+          "samples_per_variant": 240,
+          "mean_cpu_ms": {
+            "reference": 0.34874266666666665,
+            "image_first": 0.1913324
+          }
+        },
+        {
+          "source_shape": [
+            360,
+            640,
+            3
+          ],
+          "target": [
+            600,
+            300
+          ],
+          "exact_cases": 12,
+          "samples_per_variant": 240,
+          "mean_cpu_ms": {
+            "reference": 0.31913026666666666,
+            "image_first": 0.1900156
+          }
+        },
+        {
+          "source_shape": [
+            200,
+            300,
+            3
+          ],
+          "target": [
+            600,
+            400
+          ],
+          "exact_cases": 12,
+          "samples_per_variant": 240,
+          "mean_cpu_ms": {
+            "reference": 0.40178186666666665,
+            "image_first": 0.20753653333333333
+          }
+        }
+      ]
+    },
+    "parity": "All 36 tested RGB images exact; output dimensions preserved. A focused ownership test also passed.",
+    "invalid_probe_assumption": "The first probe used requested 600x1024 terminal geometry. Runtime logs confirm that fullscreen actually uses 1080x1920. Those small preparation timings cannot establish native render cost, and do not include the complete Qt/Xorg repaint path.",
+    "full_workload": [
+      {
+        "run": "input-capture-candidate-1574-20261018",
+        "workload_complete": true,
+        "enrollment_images": 176,
+        "recorded_pairs": 1382,
+        "recording_drops": 0,
+        "sealed_sessions": 8,
+        "terminal_cpu_one_core": {
+          "quiet": 5.872222222222223,
+          "normal": 16.183333333333334,
+          "busy": 17.048148148148147,
+          "overload": 16.04
+        }
+      },
+      {
+        "run": "input-lcd-candidate2-1574-20261018",
+        "workload_complete": true,
+        "enrollment_images": 176,
+        "recorded_pairs": 1378,
+        "recording_drops": 0,
+        "sealed_sessions": 8,
+        "terminal_cpu_one_core": {
+          "quiet": 13.21777777777778,
+          "normal": 39.75962962962963,
+          "busy": 40.397777777777776,
+          "overload": 36.326666666666675
+        }
+      }
+    ],
+    "trial_view_sha256": "3b2d20691261f88a9e3f1a3c0652f6f4a04dd34c2ea1ea05e03ba870f1344054",
+    "restored_view_sha256": "9bb21d6dc87160e946735311f18da81f3073cd4a5c6e998849660e0d72997d15",
+    "root_cause": "Exact Qt/driver cause of the CPU regression was not established. The known-good renderer is retained.",
+    "harness_response": "Remote LCD transport now reports the last successful native capture size before thumbnail scaling; benchmark phase summaries retain observed native sizes without another sampler.",
+    "restoration_check": {
+      "run": "faithful-work-reduction-1728-20261018",
+      "note": "Original raster code restored; CPU max is 1728000 rather than the earlier 1574400, so this is recovery evidence rather than a clock-matched speed comparison.",
+      "terminal_cpu_one_core": {
+        "quiet": 5.468148148148147,
+        "busy": 15.983333333333334,
+        "overload": 15.622692307692308
+      },
+      "observed_lcd_sizes": [
+        [
+          1080,
+          1920
+        ]
+      ],
+      "oc3": {
+        "first": 14,
+        "last": 14
+      }
+    }
   }
 }

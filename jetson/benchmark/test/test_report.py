@@ -218,3 +218,6 @@ def test_remote_transport_summary_estimates_encoder_thread_cpu() -> None:
     assert summary["slots"]["A"]["encode_thread_cpu_ms_per_frame"]["mean"] == 1.5
     assert summary["slots"]["A"]["estimated_work_cpu_percent_one_core"]["mean"] == 5.4
     assert summary["camera_work_cpu_percent_one_core"]["mean"] == pytest.approx(11.1)
+    assert summary["lcd_source_sizes"] == []
+    event["remote_transport"]["terminal"] = {"source_size": [1080, 1920]}
+    assert report.remote_transport_summary([event, event])["lcd_source_sizes"] == [(1080, 1920)]

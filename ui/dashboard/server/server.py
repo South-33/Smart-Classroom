@@ -109,6 +109,7 @@ class RemotePreviewEncoder:
         self._terminal_sequence = 0
         self._terminal_demand_until = 0.0
         self._terminal_error: str | None = None
+        self._terminal_source_size: tuple[int, int] | None = None
         self._display = os.environ.get("DISPLAY", ":0")
         self._metrics = MetricSet(
             tuple(
@@ -214,6 +215,7 @@ class RemotePreviewEncoder:
                 "max_width": LCD_MAX_WIDTH,
                 "jpeg_quality": LCD_JPEG_QUALITY,
                 "error": self._terminal_error,
+                "source_size": self._terminal_source_size,
             },
             "metrics": self._metrics.snapshot(now=now),
             "output_fps": {
@@ -318,6 +320,7 @@ class RemotePreviewEncoder:
                 # Capture the actual X11 display, including its native dimensions.
                 # Explicit xdisplay avoids Pillow spawning screenshot fallbacks.
                 frame = ImageGrab.grab(xdisplay=self._display)
+                source_size = frame.size
                 frame.thumbnail(
                     (LCD_MAX_WIDTH, round(LCD_MAX_WIDTH * frame.height / frame.width)),
                     Image.Resampling.BILINEAR,
@@ -353,6 +356,7 @@ class RemotePreviewEncoder:
             with self._condition:
                 self._terminal_sequence += 1
                 self._terminal_error = None
+                self._terminal_source_size = source_size
                 self._latest["TERMINAL"] = EncodedPreview(
                     slot_id="TERMINAL",
                     generation_key=f"{self._instance_id}{0:016x}",

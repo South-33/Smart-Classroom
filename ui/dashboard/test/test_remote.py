@@ -42,6 +42,28 @@ def _server_thread(server: RemoteServer) -> threading.Thread:
     )
 
 
+def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_path):
+    from PIL import Image
+    from ui.dashboard.server import server as owner
+    encoder = owner.RemotePreviewEncoder(ipc_dir=tmp_path)
+    assert encoder.metrics_snapshot()["terminal"]["source_size"] is None
+    encoder._terminal_demand_until = float("inf")
+
+    def grab(**_kwargs):
+        encoder._stop.set()  # Finish after publishing this one complete capture.
+        return Image.new("RGB", (1080, 1920), "green")
+
+    monkeypatch.setattr(owner.ImageGrab, "grab", grab)
+    try:
+        encoder._terminal_run()
+        assert encoder.metrics_snapshot()["terminal"]["source_size"] == (1080, 1920)
+        from io import BytesIO
+        with Image.open(BytesIO(encoder._latest["TERMINAL"].jpeg)) as image:
+            assert image.size == (540, 960)
+    finally:
+        encoder.close()
+
+
 def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
     writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
     control = (

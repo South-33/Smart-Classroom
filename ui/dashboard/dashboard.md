@@ -54,6 +54,15 @@ A stream reconnects after five seconds without a complete frame. A stalled GET e
 
 Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.
 
+Transport metrics expose the last successful LCD capture's native `source_size`,
+before thumbnail scaling. Fullscreen uses the actual screen geometry; launch
+width/height are requests and must not stand in for the measured render size.
+
+Keep raster camera scaling in QPixmap. Scaling QImage first reduced isolated
+preparation CPU, but the full appliance's terminal CPU rose from about 17% to
+40% of one core. The small probe used requested geometry rather than the actual
+1080x1920 fullscreen surface. See the [rejected raster trial](../../jetson/receipts/remaining-cpu-rejected-20261018.json).
+
 Keep Pillow capture. The [MSS/XShm trial](../../jetson/receipts/lcd-xshm-rejected-20261018.json)
 matched tested pixels/JPEG bytes and saved about 7.34 ms of combined client/Xorg
 CPU per streamed frame, about 2.93% of one core at 4 FPS. This demand-only saving

@@ -262,6 +262,7 @@ def remote_transport_summary(events: list[dict]) -> dict[str, object]:
 
     slots: dict[str, dict[str, dict]] = {}
     combined_camera_cpu = []
+    lcd_source_sizes: set[tuple[int, int]] = set()
     for slot in ("A", "B", "TERMINAL"):
         encode_cpu = []
         work_cpu = []
@@ -296,6 +297,10 @@ def remote_transport_summary(events: list[dict]) -> dict[str, object]:
 
     for event in events:
         remote = event.get("remote_transport") or {}
+        source_size = (remote.get("terminal") or {}).get("source_size")
+        if (isinstance(source_size, (list, tuple)) and len(source_size) == 2
+                and all(type(value) is int and value > 0 for value in source_size)):
+            lcd_source_sizes.add(tuple(source_size))
         metrics = remote.get("metrics") or {}
         rates = remote.get("output_fps") or {}
         total = 0.0
@@ -315,6 +320,7 @@ def remote_transport_summary(events: list[dict]) -> dict[str, object]:
     return {
         "samples": len(events),
         "slots": slots,
+        "lcd_source_sizes": sorted(lcd_source_sizes),
         "camera_work_cpu_percent_one_core": stats(combined_camera_cpu),
         "limits": (
             "Benchmark-only thread CPU timing covers preview IPC read, JPEG encode and "
