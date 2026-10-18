@@ -117,6 +117,11 @@ only accepted values described the fixed path and added config work.
 
 Brief landmark caching follows the selected config. The engine admits enrollment images using measured pose cost and a recent CPU reserve. Empty scenes still update that reserve; an old busy-scene estimate must not block future work indefinitely.
 
+Scoring only IoU-eligible pose associations kept 800 randomized outputs exact,
+but extra indexing slowed small scenes and fully overlapping boxes. Sparse B30
+saved only about 0.038 ms per camera. Keep the existing matrix path; see the
+[rejected CPU trials](../jetson/receipts/remaining-cpu-rejected-20261018.json).
+
 One NumPy conversion produces immutable Python landmark tuples. The [conversion check](../jetson/receipts/benchmark-keypoint-tuples-20261008.json) preserved 804 exact and source-ownership cases, reducing isolated Jetson process CPU from 15.30 to 4.23 microseconds. The complete workload passed with unchanged settings and no established throughput gain.
 
 ## Face crops

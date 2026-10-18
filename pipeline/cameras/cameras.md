@@ -71,6 +71,12 @@ when production perception semantics move. Evidence:
 
 The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
+An isolated libjpeg-turbo 3.2.0 JPEG8-ABI build preserved all 16 retained physical
+frames exactly but saved only about 0.28 ms CPU per decoded frame. Preview JPEG
+encoding at the existing quality saved about 0.13 ms with exact compressed bytes.
+Keep the installed library: those savings do not earn another dependency build
+and deployment path. See [the software JPEG trial](../../jetson/receipts/remaining-cpu-rejected-20261018.json).
+
 The retained Oct 11 ingest simplification lets `jpegdec` negotiate the required BGR output directly instead of inserting a separate `videoconvert` stage. Twelve compressed frames captured from the physical ELP decoded byte-for-byte identically through the old and direct-BGR paths. In a matched short whole-appliance A/B where `linux_camera_capture.py` was the only provenance difference, Camera A process CPU fell from about 11.61 to 10.92 ms/frame in busy and 11.69 to 10.91 ms/frame in overload; busy processed throughput rose from about 25.00 to 26.05 FPS/camera with zero recording-pair drops. A longer confirmation kept the same direction but with smaller gains. Keep direct BGR because it removes work and code-path complexity; do not claim it resolves the remaining enrollment coverage, capture misses or scheduler replacements. Evidence: [camera-direct-bgr-20261011.json](../../jetson/receipts/camera-direct-bgr-20261011.json).
 
 ### Native capture storage

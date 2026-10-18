@@ -1,0 +1,168 @@
+{
+  "date": "2026-10-18",
+  "purpose": "Follow measured whole-device CPU leads without changing models, pixels, frame cadence, recording or stream quality.",
+  "retained_production_changes": false,
+  "jpeg": {
+    "decision": "Reject a private libjpeg replacement: the small CPU saving does not justify another system ABI build, deployment path and maintenance owner.",
+    "system": "Ubuntu libjpeg-turbo8 2.1.2-0ubuntu1; GStreamer jpegdec and OpenCV JPEG encoding.",
+    "candidate": "Official libjpeg-turbo 3.2.0, JPEG8 ABI; GCC 12 Release; shared jpeg only; separate native-CPU/LTO build.",
+    "source_url": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.0",
+    "source_tar_sha256": "6f30092cef9fb839779646608f4ee14ae3cbac989c47fa05e841b0841f09878e",
+    "build_flags": [
+      "-DCMAKE_C_COMPILER=/usr/bin/gcc-12",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DWITH_JPEG8=ON",
+      "-DENABLE_STATIC=OFF",
+      "-DWITH_TURBOJPEG=OFF"
+    ],
+    "native_extra_flags": [
+      "-DCMAKE_C_FLAGS=-mcpu=native",
+      "-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON"
+    ],
+    "isolation": "Built under /tmp; LD_LIBRARY_PATH set only in diagnostic child processes. No main environment or system-library changes.",
+    "scope": "Offline retained physical packets; all process threads; live services remain running; no clock policy change",
+    "decode": {
+      "physical_frames_exact": 16,
+      "rounds": 3,
+      "reads_per_round": 160,
+      "means": {
+        "system": {
+          "cpu_ms_per_frame": 8.9623864,
+          "wall_ms_per_frame": 8.172001247916667
+        },
+        "jpeg32": {
+          "cpu_ms_per_frame": 8.7362144,
+          "wall_ms_per_frame": 7.945647316666667
+        },
+        "jpeg32_native": {
+          "cpu_ms_per_frame": 8.686010133333333,
+          "wall_ms_per_frame": 7.898010827083334
+        }
+      },
+      "oc3_first": 14,
+      "oc3_last": 14
+    },
+    "encode": {
+      "frames_compressed_byte_exact": 20,
+      "inputs": "16 retained physical frames resized to 640x360 plus four seeded noise frames; quality 72; original resize and quality unchanged across variants. The trial reuses the pixel_sha256 field name for compressed-byte hashes.",
+      "rounds": 3,
+      "encodes_per_round": 200,
+      "means": {
+        "system": {
+          "cpu_ms_per_frame": 1.8072358400000001,
+          "wall_ms_per_frame": 1.8180631966666667
+        },
+        "jpeg32": {
+          "cpu_ms_per_frame": 1.6763777066666667,
+          "wall_ms_per_frame": 1.6810438616666667
+        },
+        "jpeg32_native": {
+          "cpu_ms_per_frame": 1.6774601066666668,
+          "wall_ms_per_frame": 1.68384957
+        }
+      },
+      "oc3_first": 14,
+      "oc3_last": 14
+    },
+    "durable_source": "pipeline/cameras/data/jpeg-decode-sources-20261018/manifest.json",
+    "source_manifest_sha256": "e5f4c271912bebe5631902b7f01d4ab8ccdd40a94212077bee62066a8f02e8ab",
+    "raw_results": [
+      "pipeline/cameras/output/jpeg-software-20261018.json",
+      "pipeline/cameras/output/jpeg-software-encode-20261018.json"
+    ],
+    "limits": "Isolated CPU evidence with live services still running. No full-appliance throughput claim."
+  },
+  "pose_association": {
+    "decision": "Reject scoring only IoU-eligible pairs. Extra indexing slows common small scenes and fully overlapping boxes; sparse B30 saves only about 0.038 ms/camera.",
+    "method": "Keep the same full IoU matrix and eligibility mask; compute normalized-center distance and confidence score only at eligible indices, then retain the exact reverse tuple ordering and greedy matching.",
+    "results": {
+      "scope": "Isolated exact-output comparison; live services running; no clock policy change",
+      "candidate_sha256": "92e0c2367702e8f816899bc916395a0278f69901792b6dd9280ebac0e26738e5",
+      "exact_cases": 800,
+      "rows": [
+        {
+          "count": 1,
+          "dense": false,
+          "mean_cpu_ms": {
+            "reference": 0.175726,
+            "eligible_pairs": 0.1912576
+          }
+        },
+        {
+          "count": 1,
+          "dense": true,
+          "mean_cpu_ms": {
+            "reference": 0.17183533333333334,
+            "eligible_pairs": 0.18652093333333333
+          }
+        },
+        {
+          "count": 4,
+          "dense": false,
+          "mean_cpu_ms": {
+            "reference": 0.24006213333333334,
+            "eligible_pairs": 0.25015586666666667
+          }
+        },
+        {
+          "count": 4,
+          "dense": true,
+          "mean_cpu_ms": {
+            "reference": 0.254542,
+            "eligible_pairs": 0.26476493333333334
+          }
+        },
+        {
+          "count": 12,
+          "dense": false,
+          "mean_cpu_ms": {
+            "reference": 0.3281928,
+            "eligible_pairs": 0.32922640000000003
+          }
+        },
+        {
+          "count": 12,
+          "dense": true,
+          "mean_cpu_ms": {
+            "reference": 0.4955584,
+            "eligible_pairs": 0.5020506666666666
+          }
+        },
+        {
+          "count": 30,
+          "dense": false,
+          "mean_cpu_ms": {
+            "reference": 0.5619372,
+            "eligible_pairs": 0.5241834666666667
+          }
+        },
+        {
+          "count": 30,
+          "dense": true,
+          "mean_cpu_ms": {
+            "reference": 1.7163705333333334,
+            "eligible_pairs": 1.7318861333333333
+          }
+        },
+        {
+          "count": 50,
+          "dense": false,
+          "mean_cpu_ms": {
+            "reference": 0.9220510666666667,
+            "eligible_pairs": 0.8024082666666666
+          }
+        },
+        {
+          "count": 50,
+          "dense": true,
+          "mean_cpu_ms": {
+            "reference": 4.272353333333333,
+            "eligible_pairs": 4.308688533333333
+          }
+        }
+      ]
+    },
+    "raw_result": "pipeline/pose/output/eligible-pairs-20261018.json",
+    "limits": "800 seeded exact output cases and 240 alternating timing samples per density/count. This was a leaf trial, not a full-appliance comparison."
+  }
+}
