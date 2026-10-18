@@ -1138,10 +1138,6 @@ class SceneCrossingFeatureStream:
             height,
         )
 
-    @staticmethod
-    def _signed_rate(value: float, scale: float) -> float:
-        return max(-2.0, min(2.0, float(value) / float(scale)))
-
     def _motion_features(
         self,
         *,
@@ -1157,20 +1153,20 @@ class SceneCrossingFeatureStream:
         now_ms = float(timestamp_ms)
         dt_ms = 0.0 if previous is None else max(0.0, now_ms - previous.timestamp_ms)
         usable = previous is not None and 1e-6 < dt_ms <= MOTION_MAX_GAP_MS
+        # Every history horizon uses the same current box dimensions.
+        safe_width, safe_height = max(width, 1e-6), max(height, 1e-6)
 
         def rates(reference: _TrackMotionState, elapsed_ms: float) -> tuple[float, ...]:
             dt_s = elapsed_ms / 1_000.0
             return (
-                self._signed_rate((cx - reference.cx) / dt_s, 0.5),
-                self._signed_rate((cy - reference.cy) / dt_s, 0.5),
-                self._signed_rate(
-                    math.log(max(width, 1e-6) / max(reference.width, 1e-6)) / dt_s,
-                    2.0,
-                ),
-                self._signed_rate(
-                    math.log(max(height, 1e-6) / max(reference.height, 1e-6)) / dt_s,
-                    2.0,
-                ),
+                max(-2.0, min(2.0, (cx - reference.cx) / dt_s / 0.5)),
+                max(-2.0, min(2.0, (cy - reference.cy) / dt_s / 0.5)),
+                max(-2.0, min(2.0,
+                    math.log(safe_width / max(reference.width, 1e-6)) / dt_s / 2.0,
+                )),
+                max(-2.0, min(2.0,
+                    math.log(safe_height / max(reference.height, 1e-6)) / dt_s / 2.0,
+                )),
             )
 
         if usable and previous is not None:

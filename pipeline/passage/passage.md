@@ -108,6 +108,8 @@ Exact-payload off-path Jetson P065 replay beside live services measured crowded 
 
 Saved label seconds are video time; emissions use capture time. Apply the evaluator's frame-to-capture interpolation before comparing delay. P065's matched-event p95 delay is bounded between 0.68 and 2.74 seconds by reviewed intervals; six events are certainly over one second. These bounds exclude live queues and do not meet the one-second production target by assertion.
 
+The [motion work-reuse check](../../jetson/receipts/passage-motion-work-reuse-20261018.json) preserved all 1,324 emitted feature frames and retained motion histories across 1,378 recorded synthetic observation pairs. Reusing current-box clamps and removing redundant scalar helper calls reduced whole-replay Jetson CPU by 3.1% (0.15 ms per pair). This is an isolated CPU saving, not a live FPS or accuracy result.
+
 ### Reconstructing useful synthetic worlds
 
 One independent physical world owns motion, collision and crossing truth; two camera observations feed production tracking/pose matching and the same runtime features. Boxes and pose must describe the same body/view. Real evidence informs generic physical/error mechanisms, never a replay of someone's recorded boxes or trajectory renamed as synthetic training.

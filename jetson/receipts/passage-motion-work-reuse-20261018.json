@@ -1,0 +1,38 @@
+{
+  "date": "2026-10-18",
+  "decision": "Accept: reuse current box dimension clamps across motion horizons and remove redundant scalar conversions/helper dispatch. Same arithmetic order, history selection, observations and sampling policy.",
+  "base_commit": "fdac849d3a2c71d0925dbfcdc4ae396a1777c359",
+  "scope": "Off-path Jetson replay of saved synthetic benchmark observations beside live services; one Torch CPU thread. No live FPS or accuracy attribution.",
+  "input_run": "jetson/benchmark/output/input-capture-control2-1574-20261018/recordings",
+  "batches": 1378,
+  "exact_feature_frames": 1324,
+  "populations_by_camera_observation": {
+    "4": 320,
+    "0": 240,
+    "12": 878,
+    "30": 888,
+    "2": 430
+  },
+  "parity": "All emitted frame fields (people, masks, camera metadata, lifecycle events, source clock and counts), returned lifecycle edges and every retained motion-history state equal the original for every observation. Inputs alone change no model weights or settlement.",
+  "integrated_method_ast_equals_qualified_trial": true,
+  "method_ast_sha256": "0dc5f5fbbf19be1c6d7cf07473f550acc0919c2fe729ece5d06217b470220e4b",
+  "cpu_ms_full_replay": {
+    "control": [
+      6842.096959999999,
+      6742.983935999998,
+      6655.689599999995
+    ],
+    "candidate": [
+      6534.821407999999,
+      6541.3226559999985,
+      6448.04208
+    ],
+    "control_median": 6742.983935999998,
+    "candidate_median": 6534.821407999999,
+    "reduction_percent": 3.087098085591509,
+    "saved_ms_per_observation_batch": 0.15106134107401953
+  },
+  "raw": "pipeline/passage/output/runtime-motion-jetson-20261018.json",
+  "raw_sha256": "21ecc102771bdad227b85cc8b7e32edc783d0c15a1fe7f5a51988dbb37559aed",
+  "validation": "75 scene-crossing tests passed on laptop. Full device integration is measured separately."
+}
