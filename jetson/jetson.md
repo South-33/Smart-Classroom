@@ -715,6 +715,10 @@ behavior, but cannot isolate a code speedup at unchanged clocks. Judge repeated
 events by their measured throughput, queue age and recovery cost. Benchmark
 stress may exceed ordinary occupancy; lower real-use event rates remain a
 hypothesis until live telemetry confirms them. Keep electrical protection on.
+The [OC3 check](receipts/oc3-behavior-20261018.json) found no counter increase or
+software fallback in one 4.15-hour ordinary engine lifetime, versus one event in
+a benchmark control. Occupancy was not audited; this is an observation, not a
+guarantee that ordinary use cannot trigger it.
 Compute runs save the OC3 count already read by each fast sample, with its read
 completion clock; slow status also saves the software fallback selection. This
 adds no device polling and keeps hardware-event evidence separate from our

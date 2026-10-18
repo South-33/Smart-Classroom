@@ -1,0 +1,58 @@
+{
+  "date": "2026-10-18",
+  "decision": "Treat occasional OC3 events under stress as protected power transients, not automatic hardware-damage or optimization-failure verdicts. Keep electrical protection enabled.",
+  "meaning": {
+    "OC1": "Under-voltage",
+    "OC2": "Average overcurrent",
+    "OC3": "Instantaneous overcurrent"
+  },
+  "operational_cost": "Hardware throttling is normally brief. Our separate software policy selects 612 MHz after OC3 at the production 816 MHz selection, initially waits 30 seconds, and extends repeated-event cooldown up to 300 seconds. Neither counter samples nor average power determine the electrical spike duration.",
+  "device_read_only_check": {
+    "oc1_count": 0,
+    "oc2_count": 0,
+    "oc3_count": 15,
+    "all_three_throttle_enables": 1,
+    "hardware_limits_changed": false
+  },
+  "ordinary_live_observation": {
+    "scope": "One ordinary production engine lifetime; occupancy not audited, not a stress-capacity or lifetime-reliability claim",
+    "samples": 1493,
+    "first_utc": "2026-10-18T04:56:36.131+00:00",
+    "last_utc": "2026-10-18T09:05:18.842+00:00",
+    "uptime_first_seconds": 16.124,
+    "uptime_last_seconds": 14938.456,
+    "oc3_first": 14,
+    "oc3_last": 14,
+    "oc3_missing_samples": 0,
+    "oc3_counter_steps": [
+      14
+    ],
+    "software_fallback_samples": {
+      "None": 1493
+    },
+    "selected_rows_sha256": "2159ce801e88e9ea1fb2b8c5ec15e77ae85b207106385284aa69fad310a15cb9",
+    "saved_samples_sha256": "1c23ba97cf5e9b1da8d35710c85c638eb49696c99d10aad10b683c1c137f0f75",
+    "saved_samples_path": "pipeline/runtime/output/oc3-live-samples-20261018.jsonl"
+  },
+  "stress_observation": {
+    "run": "jetson/benchmark/output/gc-afternoon-control-1728-20261018",
+    "oc3_first": 14,
+    "oc3_last": 15,
+    "workload_complete": false,
+    "services_restored": true,
+    "meaning": "The fixed-profile comparison stopped; this is not evidence of board damage. The event occurred near the end of normal workload, not proof that only the densest phase can trigger it."
+  },
+  "benchmark_policy": "Existing --allow-oc3-fallback retains full stress/recovery work with hardware and runtime protection active. Normal fixed-profile comparisons still stop on transitions. Both kinds of evidence are useful; mixed clocks limit unchanged-clock attribution.",
+  "harness_changes": [
+    "Apply the existing stress policy during the initial counter read as well as the loop.",
+    "Retain already-read fast OC3 counters and read-end clocks without extra polling; prefer those counts over stale status.",
+    "Save the existing software fallback selection and retain the chosen OC3 policy in summaries."
+  ],
+  "limits": "One 4.15-hour ordinary engine lifetime with zero observed increases supports lower event frequency in that observation only. Occupancy was not audited; this is not a reliability guarantee or a real-versus-synthetic population estimate.",
+  "sources": [
+    "https://docs.nvidia.com/jetson/archives/r36.5/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonOrinNanoSeriesJetsonOrinNxSeriesAndJetsonAgxOrinSeries.html#overcurrent-event-status",
+    "https://forums.developer.nvidia.com/t/about-system-throttled-due-to-over-current/292659/15",
+    "https://forums.developer.nvidia.com/t/oc3-raised-at-current-lower-than-critical/321989/6"
+  ],
+  "validation": "108 benchmark tests passed, including startup policy, fresh-count precedence and fallback-state joins."
+}
