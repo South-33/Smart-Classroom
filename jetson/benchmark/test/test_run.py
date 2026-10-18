@@ -1962,6 +1962,7 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
                    "cpu_clock_khz":1200000 if fps == 27 else 1600000, "cpu_max_khz":1600000},
         "thermal": {"oc3_count":1 if fps == 27 else 2,
                     "cpu_temp_c":45 if fps == 27 else 47, "gpu_temp_c":44},
+        "performance": {"performance_oc3_fallback_mhz":612 if fps == 27 else None},
         "recorder": {"effective_fps": 2},
     }) for at, fps, recording_prepare in (
         (1_050_000_000, 27, 1.2),
@@ -1975,6 +1976,8 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
             for row in resources] == [None, 27, 27, 28]
     assert [row["gpu_percent"] for row in resources] == [0, 20, 40, 60]
     assert all("status_sampler_cost_previous" not in row for row in resources)
+    assert [row.get("performance", {}).get("performance_oc3_fallback_mhz")
+            for row in resources] == [None, 612, 612, None]
     summary, _, _ = summarize(root)
     assert summary["sampling_schema_version"] == 2
     assert summary["status_sample_count"] == 2
@@ -1993,6 +1996,14 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
     assert comparison["candidate_minus_reference"]["normal"]["cpu_clock_khz"] == 0
     assert comparison["candidate_minus_reference"]["normal"]["cpu_temp_c"] == 0
     assert comparison["clock_note"] is None
+
+    # Prefer the counter already read by the fast loop over stale slow status.
+    fast = [json.loads(line) for line in (root/"resources.jsonl").read_text().splitlines()]
+    for row, count in zip(fast, (3, 3, 4, 4)):
+        row["oc3_count"] = count
+    (root/"resources.jsonl").write_text("\n".join(map(json.dumps, fast)))
+    summary, _, _ = summarize(root)
+    assert summary["phases"]["normal"]["oc3_counter"] == {"first":3, "last":4}
 
 
 def test_sampler_method_change_is_not_reported_as_a_pipeline_fps_win(tmp_path):

@@ -358,7 +358,7 @@ def resource_rows(root: Path) -> tuple[list[dict], list[dict]]:
     fields = (
         "clocks", "thermal", "power", "process_cpu", "slow_resources_at_ns",
         "status_published_at_ns", "status_run_id", "streams", "global_stages",
-        "passage", "recorder", "counters",
+        "passage", "recorder", "counters", "performance",
     )
     for row in resources:
         while index < len(status) and status[index]["wall_ns"] <= row["wall_ns"]:
@@ -595,8 +595,10 @@ def summarize(root: Path) -> tuple[dict,list,list]:
         clock_samples = [row for row in (status_samples or resources) if row["phase"] == name]
         gpu_steps = sorted({row.get("clocks", {}).get("gpu_clock_hz") for row in clock_samples
                             if row.get("clocks", {}).get("gpu_clock_hz") is not None})
-        oc3 = [row["thermal"]["oc3_count"] for row in clock_samples
-               if row.get("thermal", {}).get("oc3_count") is not None]
+        oc3 = [row["oc3_count"] for row in phase if row.get("oc3_count") is not None]
+        if not oc3:
+            oc3 = [row["thermal"]["oc3_count"] for row in clock_samples
+                   if row.get("thermal", {}).get("oc3_count") is not None]
         duration = scenario.get("phase_seconds",0)
         started = result.get("measurement_start_wall_ns")
         if started is not None and duration > 0:

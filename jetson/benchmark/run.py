@@ -1693,13 +1693,15 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
       with (root/"resources.jsonl").open("w",encoding="utf-8") as handle, \
            (root/"status.jsonl").open("w",encoding="utf-8") as status_handle:
         while not stop.is_set():
-            oc3_baseline = check_oc3_increase(
-                oc3_baseline,
-                read_oc3_counters(oc3_paths),
-                allow_increase=allow_oc3_fallback,
-            )
             sampler_wall_started = time.perf_counter_ns()
             sampler_cpu_started = time.thread_time_ns()
+            oc3_current = read_oc3_counters(oc3_paths)
+            oc3_read_end = time.perf_counter_ns()
+            oc3_baseline = check_oc3_increase(
+                oc3_baseline,
+                oc3_current,
+                allow_increase=allow_oc3_fallback,
+            )
             now = time.monotonic()
             failed = [child.returncode for child in children if child.poll() is not None]
             if failed:
@@ -1730,6 +1732,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             memory = system_memory_snapshot()
             row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],"cpu_percent":cpu,
                    "gpu_percent":gpu,"memory":memory,
+                   "oc3_count":oc3_current,"oc3_read_end_wall_ns":oc3_read_end,
                    "sampler_cost_previous":previous_sampler_cost}
             handle.write(json.dumps(row,separators=(",",":"))+"\n")
             previous_sampler_cost = {
@@ -1814,6 +1817,9 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                         for slot,stream in status.get("streams",{}).items()
                     },
                     "global_stages":status.get("health",{}).get("global_stages",{}),
+                    "performance":{key:status.get("health",{}).get(key) for key in (
+                        "performance_profile_active", "performance_gpu_profile", "performance_oc3_fallback_mhz",
+                    )},
                     "passage":status.get("passage",{}),"recorder":recorder,
                     "counters":trace.snapshot(),"status_sampler_cost_previous":previous_status_cost}
                 status_handle.write(json.dumps(status_row,separators=(",",":"))+"\n")

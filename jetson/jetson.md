@@ -715,6 +715,10 @@ behavior, but cannot isolate a code speedup at unchanged clocks. Judge repeated
 events by their measured throughput, queue age and recovery cost. Benchmark
 stress may exceed ordinary occupancy; lower real-use event rates remain a
 hypothesis until live telemetry confirms them. Keep electrical protection on.
+Compute runs save the OC3 count already read by each fast sample, with its read
+completion clock; slow status also saves the software fallback selection. This
+adds no device polling and keeps hardware-event evidence separate from our
+software response. Sample brackets do not measure the electrical spike duration.
 
 New system captures record latched OC counters and selected/observed GPU clocks
 at 10 Hz without increasing slow I2C power polling. `power_transitions` in the
