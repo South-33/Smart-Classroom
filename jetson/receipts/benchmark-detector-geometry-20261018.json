@@ -1,0 +1,55 @@
+{
+  "date": "2026-10-18",
+  "decision": "Build moving pose keypoints only for pose rows; detector rows retain exactly the same moving boxes.",
+  "method": "Keep the same cached geometry, elapsed-time box motion, pose math and model-row policy. Detector-only calls omit copying, moving and casting a 17x3 point array that they discard.",
+  "results": {
+    "scope": "Isolated synthetic geometry; existing detector boxes and pose keypoints exact; live services running; no clock policy change",
+    "exact_cases": 800,
+    "samples_per_variant": 400,
+    "rows": [
+      {
+        "people": 0,
+        "mean_cpu_ms": {
+          "reference": 0.02146496,
+          "detector_only": 0.01609344,
+          "pose": 0.0215724
+        }
+      },
+      {
+        "people": 1,
+        "mean_cpu_ms": {
+          "reference": 0.02708656,
+          "detector_only": 0.01976896,
+          "pose": 0.02725824
+        }
+      },
+      {
+        "people": 4,
+        "mean_cpu_ms": {
+          "reference": 0.03015472,
+          "detector_only": 0.02197208,
+          "pose": 0.03061328
+        }
+      },
+      {
+        "people": 12,
+        "mean_cpu_ms": {
+          "reference": 0.03480752,
+          "detector_only": 0.02593024,
+          "pose": 0.035317760000000004
+        }
+      },
+      {
+        "people": 30,
+        "mean_cpu_ms": {
+          "reference": 0.04589816,
+          "detector_only": 0.03553256,
+          "pose": 0.04597576
+        }
+      }
+    ]
+  },
+  "limits": "This removes benchmark-generated CPU work, not production inference. It is not a pipeline FPS win. New full runs record changed harness bytes; compare source manifests before attributing throughput changes.",
+  "raw_result": "jetson/benchmark/output/detector-geometry-20261018.json",
+  "production_model_or_policy_changes": false
+}

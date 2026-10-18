@@ -1017,6 +1017,10 @@ their sample counts and leave those totals unknown; fully traced model and
 enrollment calls retain totals. Synthetic box/landmark layouts now cache fixed
 geometry and apply the same moving offsets. This removes repeated Python work
 from the harness without changing production or the selected scene demand.
+Detector-only rows omit the landmark arrays they discard; pose rows keep the
+same points. The [exact geometry check](receipts/benchmark-detector-geometry-20261018.json)
+keeps 800 comparisons and the small isolated CPU saving. Harness work removal
+must not be reported as a production-code FPS gain.
 
 [Harness usefulness](receipts/benchmark-usefulness-20261009.json) and
 [tracing faithfulness](receipts/benchmark-faithfulness-20261008.json) retain the

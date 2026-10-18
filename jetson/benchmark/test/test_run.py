@@ -2380,6 +2380,26 @@ def test_busy_scene_geometry_triggers_production_bottom_contact() -> None:
     assert stream.last_bottom_contact_at_ns == 12_500_000_000
 
 
+def test_detector_scene_does_not_build_pose_keypoints(monkeypatch):
+    import numpy as np
+    definition = {"seed": 12, "warmup_seconds": 1, "phase_seconds": 1,
+                  "phases": [{"name": "normal", "people": 12, "faces": 6}]}
+    scene = benchmark.Scene(definition, SimpleNamespace())
+    monkeypatch.setattr(benchmark.time, "monotonic", lambda: 10.0)
+    boxes, expected_points = scene.geometry((384, 640), 12, 6)
+    detector_boxes, points = scene.geometry((384, 640), 12, 6, keypoints=False)
+    np.testing.assert_array_equal(boxes, detector_boxes)
+    assert points is None
+    scene.model_inputs.frames = [np.zeros((384, 640, 3), dtype=np.uint8)]
+    for width in (6, 57):
+        rows = np.empty((50, width), dtype=np.float32)
+        scene.model_rows((None, [rows]))
+        np.testing.assert_array_equal(rows[:12, :4], boxes)
+        assert not rows[12:].any()
+        if width == 57:
+            np.testing.assert_array_equal(rows[:12, 6:].reshape(12, 17, 3), expected_points)
+
+
 def test_capture_loss_counter_delta_uses_phase_endpoints() -> None:
     from jetson.benchmark.report import counter_delta
 

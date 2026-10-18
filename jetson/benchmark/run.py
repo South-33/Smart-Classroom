@@ -655,7 +655,7 @@ class Scene:
             self.trace.put({"stage": "scene_input", "phase": self.phase()["name"], "start": started, "end": stage_marker(), "count": 1})
         return frame
 
-    def geometry(self, shape: tuple[int, int], count: int, faces: int):
+    def geometry(self, shape: tuple[int, int], count: int, faces: int, *, keypoints: bool = True):
         height, width = shape
         key = (height, width, count, faces)
         if key not in self.geometry_layouts:
@@ -675,10 +675,14 @@ class Scene:
         now = time.monotonic()
         elapsed = now - (self.started or now)
         x = base_x + np.fromiter((math.sin(elapsed * .8 + i) * 3 for i in range(count)), float, count)
-        boxes, points = base_boxes.copy(), base_points.copy()
+        boxes = base_boxes.copy()
         boxes[:, 0], boxes[:, 2] = x, np.minimum(width - 1, x + 58)
-        points[:, :, 0] += x[:, None]
-        return boxes.astype(np.float32), points.astype(np.float32)
+        points = None
+        if keypoints:
+            points = base_points.copy()
+            points[:, :, 0] += x[:, None]
+            points = points.astype(np.float32)
+        return boxes.astype(np.float32), points
 
     def model_rows(self, output, *_args):
         """Seed copied model rows before production filters and decodes them."""
@@ -708,7 +712,7 @@ class Scene:
             faces = 1 if enrollment else phase["faces"]
             if count > len(rows):
                 raise ValueError(f"Scene needs {count} people; model output holds {len(rows)}")
-            boxes, points = self.geometry(frame.shape[:2], count, faces)
+            boxes, points = self.geometry(frame.shape[:2], count, faces, keypoints=pose)
             rows.fill(0)
             rows[:count, :4] = boxes
             rows[:count, 4] = .99 if pose else .95
