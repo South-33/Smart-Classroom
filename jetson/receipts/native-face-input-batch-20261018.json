@@ -1,0 +1,211 @@
+{
+  "date": "2026-10-18",
+  "decision": "Build one float32 landmark input array per native face-geometry batch, instead of one small array per track followed by another batch array.",
+  "changes": [
+    {
+      "path": "pipeline/recognition/pose_face_crop.py",
+      "reference_sha256": "4f1e2308a848ff2654427a244daedd8b88ff460dabe455cade2b95b4b76eaea9",
+      "candidate_sha256": "5dc86824012b3def6b8aeefbc2840a4775df047f02091ebc05928940222086bd"
+    }
+  ],
+  "isolated_probe": {
+    "scope": "Isolated batch conversion with existing exact native geometry; live services running; no clock policy change",
+    "candidate_sha256": "32736d7bae842e487bd9410a44325d86e3b1f8f43318d9432857fe2ed8afd7f4",
+    "exact_batches": 180,
+    "exact_tracks": 3920,
+    "samples_per_variant": 320,
+    "rows": [
+      {
+        "tracks": 4,
+        "mean_cpu_ms": {
+          "reference": 0.1946035,
+          "batch_input": 0.1839577
+        }
+      },
+      {
+        "tracks": 12,
+        "mean_cpu_ms": {
+          "reference": 0.400895,
+          "batch_input": 0.3733268
+        }
+      },
+      {
+        "tracks": 20,
+        "mean_cpu_ms": {
+          "reference": 0.5736752,
+          "batch_input": 0.5316393
+        }
+      },
+      {
+        "tracks": 30,
+        "mean_cpu_ms": {
+          "reference": 0.8107146,
+          "batch_input": 0.7448803
+        }
+      }
+    ]
+  },
+  "source_check": "The integrated function source SHA-256 exactly matches the qualified trial candidate: 32736d7bae842e487bd9410a44325d86e3b1f8f43318d9432857fe2ed8afd7f4.",
+  "parity": "180 seeded batches / 3920 tracks: every box, confidence, score, landmark array, transform and rejection matches exactly. Unsupported/ragged point widths fall back to the existing scalar geometry; mixed-width fallback has a behavior check.",
+  "interpretation": "B30 caller CPU fell from 0.8107 to 0.7449 ms (~8.1%) with fewer arrays and slightly less code. This is leaf work removal, not an isolated whole-appliance FPS claim.",
+  "qualification": {
+    "run": "jetson/benchmark/output/faithful-work-reduction-1728-20261018",
+    "scope": "full-device synthetic scene",
+    "clock_policy": "CPU max 1728000 kHz; GPU boosted 816 MHz; production defaults; hardware guard active; no OC3 fallback allowance",
+    "workload_complete": true,
+    "coverage_complete": false,
+    "loaded_30fps_met": false,
+    "services_restored": true,
+    "enrollment_completed": 176,
+    "enrollment_expected": 176,
+    "recorded_pairs": 1389,
+    "recording_drops": 0,
+    "sealed_sessions": 8,
+    "source_digest_sha256": "1c98ad2ae3da39c85078fb416bd3ed7df5d4c5c73681635a300e57abf2042c29",
+    "artifacts_digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+    "phases": {
+      "quiet": {
+        "fps_per_camera": 29.974832457295552,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "normal": {
+        "fps_per_camera": 29.924169621713506,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "enrollment_only": {
+        "fps_per_camera": 29.96681527033738,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "enrollment": {
+        "fps_per_camera": 29.81806448250204,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "busy": {
+        "fps_per_camera": 29.314305902564836,
+        "record_fps": 14.8,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "overload": {
+        "fps_per_camera": 26.232068343152577,
+        "record_fps": 14.9,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "recovery": {
+        "fps_per_camera": 29.76832394591649,
+        "record_fps": 7.266666666666667,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      }
+    },
+    "limits": "Synthetic compute demand, not perception accuracy. Capture misses and scheduler replacements remain saturation results; 30 FPS under load is not achieved. This final check includes detector conversion capture, face-input batching and lower harness geometry cost, and is not a matched FPS attribution test."
+  },
+  "checks": "Full dev.ps1 verify passed, including 190 recognition tests."
+}

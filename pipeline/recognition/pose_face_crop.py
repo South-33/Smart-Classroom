@@ -455,30 +455,28 @@ def _native_pose_face_geometries(
         or calibration.max_calibration_disagreement_ratio is not None
     ):
         return None
-    point_rows: list[np.ndarray] = []
+    point_rows: list[tuple] = []
     box_rows: list[tuple[int, int, int, int]] = []
     for track in tracks:
         keypoints = track.pose_keypoints
         if not isinstance(keypoints, (tuple, list)) or len(keypoints) <= POSE_RIGHT_EYE:
             return None
-        try:
-            selected = np.asarray(
-                (keypoints[POSE_LEFT_EYE], keypoints[POSE_RIGHT_EYE], keypoints[POSE_NOSE]),
-                dtype=np.float32,
-            )
-        except (TypeError, ValueError):
-            return None
-        if selected.ndim != 2 or selected.shape[0] != 3 or selected.shape[1] < 3:
-            return None
         if not all(isinstance(value, (int, np.integer)) for value in track.bbox):
             return None
-        point_rows.append(selected[:, :3])
+        point_rows.append((keypoints[POSE_LEFT_EYE], keypoints[POSE_RIGHT_EYE], keypoints[POSE_NOSE]))
         box_rows.append(tuple(int(value) for value in track.bbox))
+
+    try:
+        selected = np.asarray(point_rows, dtype=np.float32)
+    except (TypeError, ValueError):
+        return None
+    if selected.ndim != 3 or selected.shape[1] != 3 or selected.shape[2] < 3:
+        return None
 
     from pipeline.recognition.native_pose_geometry import solve_pose_geometry
 
     solved = solve_pose_geometry(
-        np.asarray(point_rows, dtype=np.float32),
+        selected[:, :, :3],
         np.asarray(box_rows, dtype=np.int32),
         frame_width=int(frame_shape[1]),
         frame_height=int(frame_shape[0]),

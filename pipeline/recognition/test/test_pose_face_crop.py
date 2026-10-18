@@ -335,6 +335,21 @@ def test_native_pose_geometry_batch_rejects_custom_target() -> None:
     ) is None
 
 
+def test_mixed_keypoint_widths_keep_scalar_geometry_fallback(monkeypatch) -> None:
+    from pipeline.recognition import native_pose_geometry
+    points = _pose_points()
+    wide = tuple(tuple(point) + (123.0,) for point in points)
+    tracks = [PersonTrack(i, (190, 150, 450, 650), .9, pose_keypoints=wide if i == 0 else points) for i in range(4)]
+    expected = [pose_face_geometry(track, (720, 1280, 3), FaceConfig()) for track in tracks]
+    monkeypatch.setattr(native_pose_geometry, "solve_pose_geometry", lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("ragged input must use scalar geometry")))
+    actual = pose_face_geometries(tracks, (720, 1280, 3), FaceConfig())
+    for (left, reason), (right, expected_reason) in zip(actual, expected, strict=True):
+        assert reason == expected_reason
+        assert left is not None and right is not None
+        assert left.bbox == right.bbox and left.score == right.score
+        np.testing.assert_array_equal(left.transform, right.transform)
+
+
 def test_missing_face_confidence_exits_before_array_and_geometry(monkeypatch) -> None:
     import pipeline.recognition.pose_face_crop as face
 
