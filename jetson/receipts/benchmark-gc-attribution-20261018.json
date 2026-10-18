@@ -1,0 +1,57 @@
+{
+  "date": "2026-10-18",
+  "decision": "Accept low-cost generation-2 GC attribution in the existing compute trace. Record original thread clocks and keep callbacks outside queue/count locks; append events on close and remove the callback even after workload failure.",
+  "diagnostic_lead": {
+    "run": "jetson/benchmark/output/faithful-open-costs-20261018",
+    "camera_call_ms": 173.614156,
+    "recorded_cuda_gap_ms": 125.698855,
+    "other_engine_thread_running_ms_during_gap": 120.749,
+    "limits": "The original CUDA trace did not contain GC callbacks; it located a host stall but cannot itself label that gap as GC."
+  },
+  "confirmation_run": "jetson/benchmark/output/gc-observed-control-1728-20261018",
+  "scope": "Full untraced device compute workload, 20-second warmup and seven 30-second phases. No collection-policy or production change.",
+  "measured_full_collections": [
+    {
+      "phase": "busy",
+      "wall_ms": 116.73404,
+      "thread_cpu_ms": 115.937696,
+      "thread_name": "MainThread",
+      "collected": 796,
+      "uncollectable": 0,
+      "overlapping_camera_call_ms": [
+        137.144557
+      ]
+    },
+    {
+      "phase": "overload",
+      "wall_ms": 122.431274,
+      "thread_cpu_ms": 121.714176,
+      "thread_name": "MainThread",
+      "collected": 402,
+      "uncollectable": 0,
+      "overlapping_camera_call_ms": [
+        138.414606
+      ]
+    },
+    {
+      "phase": "recovery",
+      "wall_ms": 115.47783,
+      "thread_cpu_ms": 114.663616,
+      "thread_name": "MainThread",
+      "collected": 659,
+      "uncollectable": 0,
+      "overlapping_camera_call_ms": [
+        128.332631
+      ]
+    }
+  ],
+  "workload_complete": true,
+  "enrollment_images_completed": 176,
+  "recorded_pairs": 1389,
+  "recorder_drops": 0,
+  "sealed_sessions": 8,
+  "services_restored": true,
+  "stages_sha256": "e03ea49ea66403242660d462b6b7fb8f1aaabc2d606108063da402948680217e",
+  "limits": "Only complete generation-2 collections in the benchmark engine process. Child processes and younger generations are unobserved, not zero. No FPS gain is attributed to this observer. The first device version omitted the explicit unsampled event flag; the reader recognizes these complete GC rows directly.",
+  "validation": "105 benchmark tests passed before the final reader/display refinements; focused reader and lock/lifecycle tests passed. Callback test verifies original worker identity, mutex reentrancy avoidance and removal on close."
+}

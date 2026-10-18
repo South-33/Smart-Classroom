@@ -615,7 +615,7 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             if stage in ("preview_delivery", "client_failure", "remote_transport_sample", "display_power_sample"):
                 continue  # Delivery points measure rate and gaps, not CPU cost.
             sampled = any(event.get("intervals_sampled", sampled_trace and stage not in fully_traced
-                                    and stage != "enrollment_request") for event in stage_events)
+                                    and stage not in {"enrollment_request", "python_gc"}) for event in stage_events)
             timing[stage] = {"calls":None if sampled else len(stage_events),
                 "items":None if sampled else sum(event["count"] for event in stage_events),
                 "interval_samples":len(stage_events), "sampled_items":sum(event["count"] for event in stage_events),

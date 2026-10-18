@@ -5,6 +5,7 @@ from collections import Counter
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 import functools
+import gc
 import hashlib
 import http.client
 import importlib.metadata
@@ -532,6 +533,8 @@ class Trace:
         self.counts: Counter = Counter()
         self.sample_calls: Counter = Counter()
         self.count_lock = threading.Lock()
+        self._gc_callback = None
+        self._gc_events: list[dict] = []
         self.thread = threading.Thread(target=self._write, name="benchmark-trace", daemon=True)
         self.thread.start()
 
@@ -572,7 +575,40 @@ class Trace:
             # saved runs stay readable. New runs state the complete scope too.
             "detector_gpu_events_requested": gpu_timing_requested,
             "gpu_timing_stages": ["detector", "pose"] if gpu_timing_requested else [],
+            "python_gc": "generation_2_collections" if self._gc_callback is not None else "not_observed",
         }
+
+    def observe_gc(self, scene: Any) -> None:
+        """Retain full Python collection pauses without locks in GC callbacks."""
+        started = None
+
+        def observe(action, info):
+            nonlocal started
+            if info["generation"] != 2:
+                return
+            if action == "start":
+                started = stage_marker(), scene.phase()["name"]
+            elif action == "stop" and started is not None:
+                first, phase = started
+                started = None
+                last = stage_marker()
+                pid, tid = os.getpid(), threading.get_native_id()
+                # GC can interrupt a thread while it holds our queue/count
+                # mutex. Retain these rare events locally; close writes them
+                # after the regular writer exits, with their original clocks.
+                self._gc_events.append({
+                    "stage": "python_gc", "phase": phase,
+                    "start": first, "end": last, "count": 1,
+                    "intervals_sampled": False,
+                    "pid": pid, "tid": tid,
+                    "work_id": f"{pid}:{tid}:{first['wall_ns']}",
+                    "thread_name": threading.current_thread().name,
+                    "generation": 2, "collected": info["collected"],
+                    "uncollectable": info["uncollectable"],
+                })
+
+        self._gc_callback = observe
+        gc.callbacks.append(observe)
 
     def snapshot(self) -> dict:
         with self.count_lock:
@@ -588,8 +624,15 @@ class Trace:
                 handle.write(json.dumps(event, separators=(",", ":")) + "\n")
 
     def close(self) -> None:
+        if self._gc_callback is not None:
+            gc.callbacks.remove(self._gc_callback)
+            self._gc_callback = None
         self.stop.set()
         self.thread.join()
+        with (self.root / "stages.jsonl").open("a", encoding="utf-8") as handle:
+            for event in self._gc_events:
+                handle.write(json.dumps(event, separators=(",", ":")) + "\n")
+        self.add("python_gc", len(self._gc_events))
 
 
 class Scene:
@@ -2012,7 +2055,6 @@ def run(
                        "sampled stage tracing", "resource sampling", "loopback viewer clients"]
                        + (["LCD power status queries"] if any(phase.get("lcd_viewers", 0) for phase in definition["phases"]) else [])
                        + (["recorder encoder-pipe/fsync observer timing"] if recorder_io_timing else []),
-        "measurement_method": trace.measurement_method(),
         "recorder_io_timing_requested": bool(recorder_io_timing),
         "clock_alignment": {
             "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
@@ -2045,6 +2087,8 @@ def run(
         try: result["software"][package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError: result["software"][package] = None
     try:
+        trace.observe_gc(scene)
+        result["measurement_method"] = trace.measurement_method()
         with device_lock(root), PilotServices(root/"services.json") as services:
             try:
                 for target, args in (

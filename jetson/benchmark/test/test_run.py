@@ -34,6 +34,42 @@ from pipeline.recognition.pose_face_crop import PoseEnrollmentDetector, PoseFace
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
 
 
+def test_full_gc_trace_preserves_collecting_thread_and_avoids_observer_locks(tmp_path):
+    import gc
+
+    before = list(gc.callbacks)
+    trace = benchmark.Trace(tmp_path)
+    trace.observe_gc(SimpleNamespace(phase=lambda: {"name": "busy"}))
+    callback = trace._gc_callback
+    thread_id = []
+
+    def collect():
+        thread_id.append(threading.get_native_id())
+        # A GC callback can interrupt either of these non-reentrant locks.
+        with trace.count_lock, trace.events.mutex:
+            callback("start", {"generation": 0})
+            callback("stop", {"generation": 0})
+            callback("start", {"generation": 2})
+            callback("stop", {"generation": 2, "collected": 7, "uncollectable": 0})
+
+    worker = threading.Thread(target=collect, name="gc-origin", daemon=True)
+    try:
+        worker.start()
+        worker.join(timeout=2)
+        assert not worker.is_alive()
+    finally:
+        trace.close()
+    assert gc.callbacks == before
+    events = [json.loads(line) for line in (tmp_path / "stages.jsonl").read_text().splitlines()]
+    assert len(events) == 1
+    event = events[0]
+    assert (event["stage"], event["phase"], event["collected"]) == ("python_gc", "busy", 7)
+    assert event["tid"] == thread_id[0] and event["thread_name"] == "gc-origin"
+    assert event["end"]["wall_ns"] >= event["start"]["wall_ns"]
+    assert event["work_id"] == f"{os.getpid()}:{thread_id[0]}:{event['start']['wall_ns']}"
+    assert trace.snapshot()["python_gc"] == 1
+
+
 @pytest.mark.parametrize("saved_result,report_fails", [(True, False), (True, True), (False, False)])
 def test_stopped_compute_run_reports_saved_evidence_without_masking_failure(tmp_path, monkeypatch, saved_result, report_fails):
     from jetson.benchmark import __main__ as cli
@@ -954,6 +990,7 @@ def test_capacity_trace_samples_plumbing_but_keeps_model_calls_complete(tmp_path
             "counts": "complete even when stage intervals are sampled",
             "detector_gpu_events_requested": False,
             "gpu_timing_stages": [],
+            "python_gc": "not_observed",
         }
         monkeypatch.setenv("SMARTCAMPUS_BENCHMARK_GPU_TIMING", "1")
         method = trace.measurement_method()

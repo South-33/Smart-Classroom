@@ -92,7 +92,7 @@ def show_summary(summary: dict) -> None:
     print("Service CPU includes children; 100% = one core. Missing services are unknown.")
     for name, phase in summary.get("phases", {}).items():
         measured = [(stage, values) for stage, values in phase.get("stages", {}).items()
-                    if stage != "enrollment_request" and values["thread_cpu_ms"]["mean"] is not None
+                    if stage not in {"enrollment_request", "python_gc"} and values["thread_cpu_ms"]["mean"] is not None
                     and values["wall_ms"]["mean"] is not None]
         selected = dict(sorted(measured, key=lambda item: item[1]["thread_cpu_ms"]["mean"], reverse=True)[:3]
                         + sorted(measured, key=lambda item: item[1]["wall_ms"]["mean"], reverse=True)[:3])
@@ -107,7 +107,12 @@ def show_summary(summary: dict) -> None:
             for row in phase.get("service_cgroup_resources", [])
             if row["cpu_percent_one_core"]["mean"] is not None
         ) or "?"
-        print(f"{name}: {costs} | service CPU: {services}")
+        full_gc = phase.get("stages", {}).get("python_gc")
+        gc_note = (
+            f" | full GC: {full_gc['interval_samples']} pauses, max {number(full_gc['wall_ms']['max'])} ms"
+            if full_gc else ""
+        )
+        print(f"{name}: {costs} | service CPU: {services}{gc_note}")
     capacity_limits = set(summary.get("capacity_limits") or ())
     for label, items in (
         ("Capacity limits", summary.get("capacity_limits") or ()),
