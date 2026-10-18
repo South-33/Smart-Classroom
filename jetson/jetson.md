@@ -1010,6 +1010,12 @@ before treating a long caller sleep or missing CUDA span as a GPU problem.
 Harness work also changes observed capacity. Keep measurement-method changes
 separate from production gains:
 
+Viewers and API polling start after the benchmark remote process is launched.
+This removes impossible prelaunch requests while retaining all measured demand
+and failures. The [startup check](receipts/benchmark-client-startup-20261018.json)
+completed the full workload; outside-phase failures fell to 21 from over 300 in
+recent controls. This is startup-work removal, not an isolated FPS claim.
+
 - [Enrollment texture reuse](receipts/benchmark-enrollment-frame-reuse-accepted-20261014.json) removes repeated random-image allocation while preserving the 21-request/176-image schedule. Earlier generator runs are not matched production comparisons.
 - [Process census](receipts/benchmark-proc-snapshot-accepted-20261014.json) and [polling](receipts/polling-cost-20261011.json) reduce observer CPU without changing census cadence, PID/start-time identity or sensor freshness.
 - [Runtime sampling](receipts/runtime-sampler-cleanup-20261012.json) reads one fresh allocator-stat mapping per sample. Sensor readings remain fresh; never subtract sampler CPU from FPS.

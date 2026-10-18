@@ -1709,10 +1709,11 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             if scene.started is None and now-started_at > 180:
                 raise TimeoutError("Production initialization and fresh frames from both cameras did not arrive within 180 seconds")
             phase = scene.phase()
+            remote_launched = client_units is None or any("-remote-" in unit for unit in client_units)
             wanted = {(slot, index) for slot, count in (
                 ("A", phase["viewers"]), ("B", phase["viewers"]),
                 ("TERMINAL", phase.get("lcd_viewers", 0)),
-            ) for index in range(count)}
+            ) for index in range(count) if remote_launched}
             for key in viewers.keys() - wanted:
                 event, thread = viewers.pop(key); event.set(); thread.join(timeout=3)
             for slot, index in sorted(wanted - viewers.keys()):
@@ -2021,6 +2022,10 @@ def run(
                     )
                 client_units.append(unit)
                 children.append(child)
+            # Poll only after the HTTP service has been launched. The monitor
+            # likewise waits for its unit before starting stream viewers.
+            watcher = threading.Thread(target=client_queries,args=(self,scene,trace,port,stop,errors),daemon=True)
+            watchers.append(watcher); watcher.start()
 
         def _shutdown(self):
             # End benchmark consumers before production tears down their IPC.
@@ -2106,8 +2111,7 @@ def run(
             try:
                 for target, args in (
                     (monitor,(engine,scene,trace,root,port,stop,children,errors,allow_oc3_fallback,client_units)),
-                    (enroll,(engine,scene,trace,stop,errors)),
-                    (client_queries,(engine,scene,trace,port,stop,errors))):
+                    (enroll,(engine,scene,trace,stop,errors))):
                     watcher = threading.Thread(target=target,args=args,daemon=True)
                     watchers.append(watcher); watcher.start()
                 signal.signal(signal.SIGTERM,engine.request_stop)

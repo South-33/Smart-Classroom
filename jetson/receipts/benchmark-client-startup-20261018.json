@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-18",
+  "decision": "Start benchmark viewers and API demand after their remote service process is launched. Keep the complete measured demand and existing failure reporting.",
+  "reason": "Requests against a service that has not been launched cannot succeed and created hundreds of unmeasured connection failures. Reuse the existing client-unit lifecycle; do not add another readiness poll or mode.",
+  "run": "jetson/benchmark/output/faithful-harness-startup-1728-20261018",
+  "observed_outside_phase_failures": {
+    "total": 21,
+    "by_client": {
+      "preview": 18,
+      "status": 1,
+      "attendance": 1,
+      "display": 1
+    },
+    "by_error": {
+      "URLError": 21
+    },
+    "by_phase_label": {
+      "warmup": 21
+    },
+    "scope": "Client failures outside scored phase windows (normally startup/warmup or teardown). They are kept separate from per-phase client_failures and do not imply measured-phase instability."
+  },
+  "recent_control_outside_phase_failures": [
+    312,
+    321,
+    324
+  ],
+  "workload_complete": true,
+  "enrollment_completed": 176,
+  "recorded_pairs": 1385,
+  "recorder_drops": 0,
+  "sealed_sessions": 8,
+  "services_restored": true,
+  "measured_client_failures": {
+    "quiet": 0,
+    "normal": 0,
+    "enrollment_only": 0,
+    "enrollment": 0,
+    "busy": 0,
+    "overload": 0,
+    "recovery": 0
+  },
+  "scope": "Unchanged full 20-second warmup and seven 30-second workload phases. API cadence and viewer counts within measured phases are unchanged.",
+  "limits": "Observed failure counts are not an isolated FPS comparison; recent controls used different CPU ceilings/source trials. The change removes impossible prelaunch requests, not real measured-phase failures. GC pauses remained about 120 ms, so this does not solve full-heap scan cost.",
+  "validation": "108 benchmark tests passed; all 64 source-evidence files collected and SHA-256 verified."
+}
