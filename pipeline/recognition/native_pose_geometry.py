@@ -1,3 +1,7 @@
+"""Synchronous geometry bindings; local arrays own each borrowed call buffer.
+
+Cast integer addresses to avoid the cyclic pointer ownership of data_as.
+"""
 from __future__ import annotations
 
 import ctypes
@@ -189,21 +193,21 @@ def solve_pose_geometry(
     uint8_p = ctypes.POINTER(ctypes.c_uint8)
     result = int(
         dll.npg_geometry(
-            points.ctypes.data_as(float_p),
-            boxes.ctypes.data_as(int32_p),
+            ctypes.cast(points.ctypes.data, float_p),
+            ctypes.cast(boxes.ctypes.data, int32_p),
             count,
             int(frame_width),
             int(frame_height),
             float(min_confidence),
             float(min_eye_ratio),
             -1.0 if max_nose_ratio is None else float(max_nose_ratio),
-            ordered.ctypes.data_as(float_p),
-            transforms.ctypes.data_as(double_p),
-            predicted.ctypes.data_as(float_p),
-            face_boxes.ctypes.data_as(int32_p),
-            confidence.ctypes.data_as(double_p),
-            score.ctypes.data_as(double_p),
-            status.ctypes.data_as(uint8_p),
+            ctypes.cast(ordered.ctypes.data, float_p),
+            ctypes.cast(transforms.ctypes.data, double_p),
+            ctypes.cast(predicted.ctypes.data, float_p),
+            ctypes.cast(face_boxes.ctypes.data, int32_p),
+            ctypes.cast(confidence.ctypes.data, double_p),
+            ctypes.cast(score.ctypes.data, double_p),
+            ctypes.cast(status.ctypes.data, uint8_p),
         )
     )
     if result != 0:

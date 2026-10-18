@@ -1,3 +1,7 @@
+"""Synchronous YUYV bindings; local arrays own each borrowed call buffer.
+
+Cast integer addresses to avoid the cyclic pointer ownership of data_as.
+"""
 from __future__ import annotations
 
 import ctypes
@@ -169,9 +173,9 @@ def prepare_detector_frame_native(
     uint8_p = ctypes.POINTER(ctypes.c_uint8)
     status = int(
         dll.nyuv_prepare_detector_1080p_640(
-            frame.ctypes.data_as(uint8_p),
+            ctypes.cast(frame.ctypes.data, uint8_p),
             int(frame.strides[0]),
-            output.ctypes.data_as(uint8_p),
+            ctypes.cast(output.ctypes.data, uint8_p),
             int(output.strides[0]),
         )
     )
@@ -212,9 +216,9 @@ def prepare_recording_frame_native(
     uint8_p = ctypes.POINTER(ctypes.c_uint8)
     status = int(
         dll.nyuv_prepare_recording_1080p_960x540(
-            frame.ctypes.data_as(uint8_p),
+            ctypes.cast(frame.ctypes.data, uint8_p),
             int(frame.strides[0]),
-            dst.ctypes.data_as(uint8_p),
+            ctypes.cast(dst.ctypes.data, uint8_p),
             int(dst.strides[0]),
         )
     )

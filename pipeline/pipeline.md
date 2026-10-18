@@ -358,10 +358,17 @@ Dashboard and benchmark elapsed times include waiting. They are not pure CUDA ke
 Use CUDA events or NVIDIA profilers for a kernel-only question. Do not add device-wide synchronization just to make a dashboard number look cleaner. Resource probes, JSON construction and percentiles stay outside the inference loop; slow memory, power, clock and temperature probes are cached.
 
 Full Python GC can pause the engine for about 116–138 ms; the compute harness
-records these collections separately. Broad startup-heap freezing reduced those
-pauses below 12 ms, but the matched afternoon A/B/A and earlier-freeze follow-up
-lost about 3% overload throughput. Keep the original GC lifecycle; investigate
-narrower allocation work with the observer instead. See the
+records these collections separately, with their trigger stack. Synchronous
+camera, tracker and geometry bindings now borrow typed addresses from arrays
+held alive through each call, avoiding cyclic NumPy/ctypes owners. The short
+allocation diagnostic fell from 78,625 unreachable objects to 165, with zero
+remaining pointer cycles. Two full repeats completed all work with zero recorder
+drops and about 26.82 FPS/camera in overload, versus the preceding 26.19 control;
+this supports work removal, not a sustained 30 FPS or accuracy claim. Full
+collections still took about 120 ms. See [buffer ownership evidence](../jetson/receipts/native-buffer-cycle-removal-20261018.json).
+
+Keep the original GC lifecycle. Broad startup-heap freezing reduced pauses below
+12 ms but lost about 3% overload throughput in matched tests; see the
 [heap-freeze rejection](../jetson/receipts/startup-heap-freeze-rejected-20261018.json).
 
 The [October 12 appliance repeat](../jetson/receipts/whole-appliance-optimization-20261012.json) reached about 29.83 / 27.16 / 18.49 FPS per camera in normal / busy / overload in a four-phase 15-second screen. It omits the default enrollment-only, enrollment and recovery phases. Native TrackTrack has removed the earlier Python tracker CPU bottleneck. Remaining limits include detector/pose native waits, Camera A decode and event recording; the [host-wait diagnostic](../jetson/receipts/detector-host-wait-detail-20261012.json) separates caller CPU, blocking and runnable delay without proving which driver or lock causes all remaining waits. Use current matched evidence to choose work. Do not trade away source geometry, identity behavior, enrollment, recording or client delivery for a faster synthetic rate.

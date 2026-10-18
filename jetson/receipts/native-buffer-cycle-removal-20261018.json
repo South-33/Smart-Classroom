@@ -1,0 +1,2133 @@
+{
+  "date": "2026-10-18",
+  "decision": "Borrow typed addresses from arrays already held alive through synchronous native calls. Remove cyclic ctypes owners without changing native algorithms, buffers, outputs or GC policy.",
+  "reason": "On the device, NumPy data_as creates c_void_p/dict cycles on each conversion. The 45-second allocation diagnostic retained 39,230 such pointer objects; the changed wrappers retained zero.",
+  "source_baseline_commit": "425aacbc",
+  "sources": [
+    {
+      "path": "pipeline/cameras/native_yuyv.py",
+      "before_sha256": "3b0564990211af38fc5ad95ed9d46c6172e68bbc9cc9bc57b0478c9651b675f0",
+      "candidate_sha256": "e4485e486076b4765ea7dd67553a6a283e0b079e710884c5b5df62aea34ae8a1",
+      "replaced_pointer_conversions": 4
+    },
+    {
+      "path": "pipeline/tracking/native_tracktrack.py",
+      "before_sha256": "6ad1aa39dddd6ba38122d91eaebe1bddc1ed43e5172505095d3fd18b14a6a861",
+      "candidate_sha256": "ee59fed84a5dc6185856ddf4df40fb59643d29ee665aef36100a315e44575180",
+      "replaced_pointer_conversions": 8
+    },
+    {
+      "path": "pipeline/recognition/native_pose_geometry.py",
+      "before_sha256": "66e8deb40aa30ac8ea1f9a6e0c417a1ee10ef9789a01bc5f36dbf20a2ef2a273",
+      "candidate_sha256": "c9b75cd3dc8e2330aff3f436af0c3f251cfcda9323d2aeeafb4db9cb370e125f",
+      "replaced_pointer_conversions": 9
+    }
+  ],
+  "lifetime_contract": "All three C APIs finish reading/writing before return and retain no pointer. Local arrays or wrapper attributes remain strong owners throughout each native call, including ctypes GIL release. Never apply raw-address borrowing to temporary arrays or asynchronous calls.",
+  "parity_and_allocations": {
+    "pipeline/runtime/output/gc-objects-20261018.json": {
+      "sha256": "2337fad18a133e1b9e6f52ba2c8d062dbf6fd58dd27536057354a426f3d471ba",
+      "result": {
+        "scope": "Diagnostic only; SAVEALL retains unreachable cycles and changes memory/GC behavior. No capacity or timing qualification.",
+        "startup": {
+          "objects": 99,
+          "types": [
+            [
+              "builtins.cell",
+              66
+            ],
+            [
+              "builtins.tuple",
+              12
+            ],
+            [
+              "builtins.function",
+              12
+            ],
+            [
+              "json.encoder.JSONEncoder",
+              3
+            ],
+            [
+              "builtins.method",
+              3
+            ],
+            [
+              "builtins.dict",
+              3
+            ]
+          ],
+          "code_locations": [
+            [
+              "/usr/lib/python3.10/json/encoder.py:223:floatstr",
+              3
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:277:_iterencode_list",
+              3
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:333:_iterencode_dict",
+              3
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:413:_iterencode",
+              3
+            ]
+          ]
+        },
+        "live": {
+          "objects": 78625,
+          "types": [
+            [
+              "builtins.dict",
+              39235
+            ],
+            [
+              "ctypes.c_void_p",
+              39230
+            ],
+            [
+              "builtins.cell",
+              110
+            ],
+            [
+              "builtins.tuple",
+              20
+            ],
+            [
+              "builtins.function",
+              20
+            ],
+            [
+              "json.encoder.JSONEncoder",
+              5
+            ],
+            [
+              "builtins.method",
+              5
+            ]
+          ],
+          "code_locations": [
+            [
+              "/usr/lib/python3.10/json/encoder.py:223:floatstr",
+              5
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:277:_iterencode_list",
+              5
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:333:_iterencode_dict",
+              5
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:413:_iterencode",
+              5
+            ]
+          ]
+        },
+        "startup_collected": 99,
+        "final_collect_returned": 54
+      }
+    },
+    "pipeline/runtime/output/gc-objects-borrowed-20261018.json": {
+      "sha256": "ea66d9089497b9fe67527f6cab33fe76412bcbfdea8f9e9e845662c684510073",
+      "result": {
+        "scope": "Diagnostic only; SAVEALL retains unreachable cycles and changes memory/GC behavior. No capacity or timing qualification.",
+        "startup": {
+          "objects": 99,
+          "types": [
+            [
+              "builtins.cell",
+              66
+            ],
+            [
+              "builtins.tuple",
+              12
+            ],
+            [
+              "builtins.function",
+              12
+            ],
+            [
+              "json.encoder.JSONEncoder",
+              3
+            ],
+            [
+              "builtins.method",
+              3
+            ],
+            [
+              "builtins.dict",
+              3
+            ]
+          ],
+          "code_locations": [
+            [
+              "/usr/lib/python3.10/json/encoder.py:223:floatstr",
+              3
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:277:_iterencode_list",
+              3
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:333:_iterencode_dict",
+              3
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:413:_iterencode",
+              3
+            ]
+          ]
+        },
+        "live": {
+          "objects": 165,
+          "types": [
+            [
+              "builtins.cell",
+              110
+            ],
+            [
+              "builtins.function",
+              20
+            ],
+            [
+              "builtins.tuple",
+              20
+            ],
+            [
+              "builtins.dict",
+              5
+            ],
+            [
+              "builtins.method",
+              5
+            ],
+            [
+              "json.encoder.JSONEncoder",
+              5
+            ]
+          ],
+          "code_locations": [
+            [
+              "/usr/lib/python3.10/json/encoder.py:277:_iterencode_list",
+              5
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:333:_iterencode_dict",
+              5
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:413:_iterencode",
+              5
+            ],
+            [
+              "/usr/lib/python3.10/json/encoder.py:223:floatstr",
+              5
+            ]
+          ]
+        },
+        "startup_collected": 99,
+        "final_collect_returned": 0
+      }
+    },
+    "pipeline/runtime/output/borrowed-native-pointer-parity-20261018.json": {
+      "sha256": "a267be401e30bcaef9e5779ebfb6c5908b902c09b35b5f817eb1ddd31ff10bfd",
+      "result": {
+        "seed": 20261018,
+        "byte_exact_checks": {
+          "camera_frames": 6,
+          "geometry_batches": 40,
+          "geometry_faces": 370,
+          "tracker_frames": 400
+        },
+        "same_typed_address_microcheck": {
+          "original": {
+            "unreachable_objects": 20000,
+            "wall_ms": 43.196337
+          },
+          "candidate": {
+            "unreachable_objects": 0,
+            "wall_ms": 37.936824
+          }
+        },
+        "scope": "Exact old/new native-call outputs and lifecycle, not a live FPS claim; the microcheck temporarily disables GC only in this isolated probe process."
+      }
+    }
+  },
+  "full_runs": {
+    "faithful-harness-startup-1728-20261018": {
+      "workload_complete": true,
+      "coverage_complete": false,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1385,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "quiet": {
+          "fps": {
+            "A": 29.99971370706978,
+            "B": 29.99971370706978
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 8,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "recent_retirements_observed": 8,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 18.95236789297659,
+              "p50": 16.542,
+              "p95": 33.245,
+              "max": 35.254
+            },
+            "B": {
+              "samples": 299,
+              "mean": 12.490073578595318,
+              "p50": 13.766,
+              "p95": 20.353,
+              "max": 21.621
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "normal": {
+          "fps": {
+            "A": 29.820676561738257,
+            "B": 29.820676561738257
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 8,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 361.13085185185184,
+              "p50": 146.277,
+              "p95": 1281.6980499999977,
+              "max": 1566.474
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 4,
+              "mean": 1322.662,
+              "p50": 1343.945,
+              "p95": 1563.4812,
+              "max": 1566.474
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 2,
+            "B": 4
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 19.311137123745823,
+              "p50": 21.035,
+              "p95": 32.842,
+              "max": 34.086
+            },
+            "B": {
+              "samples": 299,
+              "mean": 10.62575585284281,
+              "p50": 7.604,
+              "p95": 32.836,
+              "max": 32.876
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "enrollment_only": {
+          "fps": {
+            "A": 29.997297274273183,
+            "B": 29.997297274273183
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 16,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 2,
+              "mean": 70.0085,
+              "p50": 70.0085,
+              "p95": 70.02695,
+              "max": 70.029
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 4,
+              "mean": 49.9825,
+              "p50": 55.553,
+              "p95": 70.02284999999999,
+              "max": 70.029
+            },
+            "recent_retirements_observed": 8,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 300,
+              "mean": 20.25784666666667,
+              "p50": 18.332,
+              "p95": 36.357,
+              "max": 37.917
+            },
+            "B": {
+              "samples": 300,
+              "mean": 12.800176666666667,
+              "p50": 12.387,
+              "p95": 23.185,
+              "max": 33.687
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "enrollment": {
+          "fps": {
+            "A": 29.849547835591537,
+            "B": 29.849547835591537
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 32,
+            "eligible_tracks": 16,
+            "admitted_tracks": 16,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 16,
+            "identity_completed_tracks": 15,
+            "confirmed_tracks": 6,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 965.1657592592591,
+              "p50": 1063.17,
+              "p95": 1602.38575,
+              "max": 1928.423
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 16,
+              "mean": 1180.59475,
+              "p50": 1206.8075,
+              "p95": 1809.15275,
+              "max": 1928.423
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 3,
+            "B": 5
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 14.969501672240801,
+              "p50": 14.414,
+              "p95": 29.291,
+              "max": 32.363
+            },
+            "B": {
+              "samples": 299,
+              "mean": 14.419391304347824,
+              "p50": 7.627,
+              "p95": 30.952,
+              "max": 32.701
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 28,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "busy": {
+          "fps": {
+            "A": 29.163090607526733,
+            "B": 29.163090607526733
+          },
+          "full_gc_count": 1,
+          "full_gc_max_ms": 119.957292,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 100,
+            "eligible_tracks": 50,
+            "admitted_tracks": 50,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 46,
+            "identity_completed_tracks": 40,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 3322.213629629629,
+              "p50": 3080.0775,
+              "p95": 5892.562499999999,
+              "max": 6037.042
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 50,
+              "mean": 3123.16104,
+              "p50": 3475.7895,
+              "p95": 5919.772499999999,
+              "max": 6037.042
+            },
+            "recent_retirements_observed": 4,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 1,
+            "B": 5
+          },
+          "scheduler_replaced_frames": {
+            "A": 20,
+            "B": 19
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 297,
+              "mean": 20.912400673400676,
+              "p50": 19.437,
+              "p95": 33.8,
+              "max": 34.306
+            },
+            "B": {
+              "samples": 297,
+              "mean": 12.946013468013467,
+              "p50": 9.588,
+              "p95": 30.48,
+              "max": 35.666
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "overload": {
+          "fps": {
+            "A": 26.185386280278486,
+            "B": 26.185386280278486
+          },
+          "full_gc_count": 2,
+          "full_gc_max_ms": 122.876591,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 180,
+            "eligible_tracks": 120,
+            "admitted_tracks": 100,
+            "eligible_without_admission": 20,
+            "pad_completed_tracks": 84,
+            "identity_completed_tracks": 47,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 108,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 52,
+              "mean": 4527.952211538462,
+              "p50": 4389.3945,
+              "p95": 7078.46595,
+              "max": 7623.58
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 22,
+              "mean": 3045.6132727272725,
+              "p50": 3020.33,
+              "p95": 5695.8054,
+              "max": 5726.509
+            },
+            "max_track_work_age_ms": {
+              "samples": 115,
+              "mean": 3370.638191304348,
+              "p50": 3603.636,
+              "p95": 6899.855299999999,
+              "max": 7623.58
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 14,
+            "B": 20
+          },
+          "scheduler_replaced_frames": {
+            "A": 88,
+            "B": 85
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 290,
+              "mean": 19.41081034482759,
+              "p50": 20.51,
+              "p95": 34.577,
+              "max": 50.205
+            },
+            "B": {
+              "samples": 290,
+              "mean": 17.852382758620685,
+              "p50": 18.138,
+              "p95": 35.666,
+              "max": 60.279
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 26,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "recovery": {
+          "fps": {
+            "A": 30.002305328750644,
+            "B": 30.002305328750644
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 60,
+            "eligible_tracks": 40,
+            "admitted_tracks": 24,
+            "eligible_without_admission": 16,
+            "pad_completed_tracks": 24,
+            "identity_completed_tracks": 24,
+            "confirmed_tracks": 2,
+            "tracks_with_admission_rejection": 32,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 1485.889666666667,
+              "p50": 535.8254999999999,
+              "p95": 4813.233499999997,
+              "max": 5683.148
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 4,
+              "mean": 2583.4055,
+              "p50": 2583.4055,
+              "p95": 3121.0607,
+              "max": 3123.194
+            },
+            "max_track_work_age_ms": {
+              "samples": 36,
+              "mean": 2823.2021111111117,
+              "p50": 3108.972,
+              "p95": 4750.54275,
+              "max": 5683.148
+            },
+            "recent_retirements_observed": 56,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 4,
+            "B": 5
+          },
+          "scheduler_replaced_frames": {
+            "A": 4,
+            "B": 5
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 298,
+              "mean": 12.081322147651008,
+              "p50": 8.719,
+              "p95": 31.037,
+              "max": 35.795
+            },
+            "B": {
+              "samples": 298,
+              "mean": 14.539711409395972,
+              "p50": 13.729,
+              "p95": 32.197,
+              "max": 32.499
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        }
+      }
+    },
+    "borrowed-native-pointers-1728-20261018": {
+      "workload_complete": true,
+      "coverage_complete": false,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1395,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "quiet": {
+          "fps": {
+            "A": 29.995094159934983,
+            "B": 29.995094159934983
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 8,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "recent_retirements_observed": 8,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 19.92139799331104,
+              "p50": 16.399,
+              "p95": 33.113,
+              "max": 36.053
+            },
+            "B": {
+              "samples": 299,
+              "mean": 13.21975585284281,
+              "p50": 12.076,
+              "p95": 23.083,
+              "max": 23.703
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "normal": {
+          "fps": {
+            "A": 29.96555390524482,
+            "B": 29.96555390524482
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 8,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 205.60244444444444,
+              "p50": 95.891,
+              "p95": 770.1203499999995,
+              "max": 871.499
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 4,
+              "mean": 707.69275,
+              "p50": 713.292,
+              "p95": 866.68385,
+              "max": 871.499
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 2
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 14.377638795986622,
+              "p50": 10.493,
+              "p95": 29.819,
+              "max": 34.332
+            },
+            "B": {
+              "samples": 299,
+              "mean": 13.271163879598662,
+              "p50": 10.859,
+              "p95": 29.512,
+              "max": 31.922
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "enrollment_only": {
+          "fps": {
+            "A": 29.94646840202135,
+            "B": 29.94646840202135
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 16,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "recent_retirements_observed": 8,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 300,
+              "mean": 20.370556666666666,
+              "p50": 18.946,
+              "p95": 35.549,
+              "max": 37.08
+            },
+            "B": {
+              "samples": 300,
+              "mean": 13.634996666666666,
+              "p50": 12.389,
+              "p95": 30.878,
+              "max": 33.506
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "enrollment": {
+          "fps": {
+            "A": 29.891069361497856,
+            "B": 29.891069361497856
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 32,
+            "eligible_tracks": 16,
+            "admitted_tracks": 16,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 16,
+            "identity_completed_tracks": 16,
+            "confirmed_tracks": 6,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 607.9694999999999,
+              "p50": 562.182,
+              "p95": 1320.0114999999996,
+              "max": 1691.304
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 16,
+              "mean": 946.545875,
+              "p50": 1066.467,
+              "p95": 1622.2327500000001,
+              "max": 1691.304
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 2,
+            "B": 4
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 298,
+              "mean": 15.089308724832213,
+              "p50": 14.76,
+              "p95": 29.537,
+              "max": 31.478
+            },
+            "B": {
+              "samples": 298,
+              "mean": 12.080862416107381,
+              "p50": 4.458,
+              "p95": 31.786,
+              "max": 34.747
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 28,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "busy": {
+          "fps": {
+            "A": 29.636197652090537,
+            "B": 29.636197652090537
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 100,
+            "eligible_tracks": 50,
+            "admitted_tracks": 50,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 42,
+            "identity_completed_tracks": 40,
+            "confirmed_tracks": 3,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 2773.000425925926,
+              "p50": 2842.4955,
+              "p95": 4756.551549999999,
+              "max": 5551.413
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 50,
+              "mean": 2809.967,
+              "p50": 2970.5035,
+              "p95": 4763.21415,
+              "max": 5551.413
+            },
+            "recent_retirements_observed": 4,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 4,
+            "B": 2
+          },
+          "scheduler_replaced_frames": {
+            "A": 7,
+            "B": 10
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 297,
+              "mean": 19.825744107744107,
+              "p50": 19.828,
+              "p95": 34.951,
+              "max": 41.984
+            },
+            "B": {
+              "samples": 297,
+              "mean": 13.664464646464646,
+              "p50": 11.719,
+              "p95": 30.763,
+              "max": 34.042
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "overload": {
+          "fps": {
+            "A": 26.822528611299152,
+            "B": 26.822528611299152
+          },
+          "full_gc_count": 1,
+          "full_gc_max_ms": 118.763685,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 180,
+            "eligible_tracks": 120,
+            "admitted_tracks": 98,
+            "eligible_without_admission": 22,
+            "pad_completed_tracks": 82,
+            "identity_completed_tracks": 47,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 106,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 52,
+              "mean": 3988.850173076923,
+              "p50": 3945.145,
+              "p95": 6894.7226,
+              "max": 7414.532
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 26,
+              "mean": 2952.4139999999993,
+              "p50": 2741.8725,
+              "p95": 5896.7967499999995,
+              "max": 5964.053
+            },
+            "max_track_work_age_ms": {
+              "samples": 118,
+              "mean": 3068.91209322034,
+              "p50": 3215.2345,
+              "p95": 6361.7971,
+              "max": 7414.532
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 17,
+            "B": 19
+          },
+          "scheduler_replaced_frames": {
+            "A": 73,
+            "B": 73
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 289,
+              "mean": 20.71566089965398,
+              "p50": 23.557,
+              "p95": 37.526,
+              "max": 42.307
+            },
+            "B": {
+              "samples": 289,
+              "mean": 15.861072664359863,
+              "p50": 17.634,
+              "p95": 31.413,
+              "max": 31.846
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 26,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "recovery": {
+          "fps": {
+            "A": 29.90998171703449,
+            "B": 29.90998171703449
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 60,
+            "eligible_tracks": 40,
+            "admitted_tracks": 24,
+            "eligible_without_admission": 16,
+            "pad_completed_tracks": 24,
+            "identity_completed_tracks": 24,
+            "confirmed_tracks": 2,
+            "tracks_with_admission_rejection": 32,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 52,
+              "mean": 555.5727307692307,
+              "p50": 224.186,
+              "p95": 3151.466199999998,
+              "max": 3459.114
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 4,
+              "mean": 3003.6682499999997,
+              "p50": 3003.668,
+              "p95": 3512.39595,
+              "max": 3514.551
+            },
+            "max_track_work_age_ms": {
+              "samples": 36,
+              "mean": 2781.292694444444,
+              "p50": 3435.4939999999997,
+              "p95": 3514.551,
+              "max": 3514.551
+            },
+            "recent_retirements_observed": 56,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 1,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 6,
+            "B": 8
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 296,
+              "mean": 14.132216216216218,
+              "p50": 9.678,
+              "p95": 34.461,
+              "max": 36.743
+            },
+            "B": {
+              "samples": 296,
+              "mean": 12.002925675675677,
+              "p50": 4.116,
+              "p95": 30.834,
+              "max": 34.088
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        }
+      }
+    },
+    "borrowed-native-pointers-repeat-1728-20261018": {
+      "workload_complete": true,
+      "coverage_complete": false,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1395,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "quiet": {
+          "fps": {
+            "A": 29.996607158844316,
+            "B": 29.996607158844316
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 8,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "recent_retirements_observed": 8,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 1
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 18.084408026755852,
+              "p50": 15.73,
+              "p95": 33.13,
+              "max": 33.384
+            },
+            "B": {
+              "samples": 299,
+              "mean": 12.841521739130435,
+              "p50": 12.506,
+              "p95": 21.324,
+              "max": 22.045
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "normal": {
+          "fps": {
+            "A": 29.928619185420885,
+            "B": 29.928619185420885
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 8,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 134.0627407407407,
+              "p50": 87.3675,
+              "p95": 446.3560499999992,
+              "max": 1058.788
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 4,
+              "mean": 635.37575,
+              "p50": 542.4839999999999,
+              "p95": 982.2204999999998,
+              "max": 1058.788
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 0,
+            "B": 2
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 17.821983277591972,
+              "p50": 19.002,
+              "p95": 30.913,
+              "max": 36.512
+            },
+            "B": {
+              "samples": 299,
+              "mean": 9.963361204013378,
+              "p50": 6.555,
+              "p95": 32.734,
+              "max": 34.075
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "enrollment_only": {
+          "fps": {
+            "A": 29.91945780005033,
+            "B": 29.91945780005033
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 16,
+            "eligible_tracks": 4,
+            "admitted_tracks": 4,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 4,
+            "identity_completed_tracks": 4,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "recent_retirements_observed": 8,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 1,
+            "B": 2
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 300,
+              "mean": 16.42818666666667,
+              "p50": 13.272,
+              "p95": 29.764,
+              "max": 32.458
+            },
+            "B": {
+              "samples": 300,
+              "mean": 13.18275,
+              "p50": 12.39,
+              "p95": 31.043,
+              "max": 34.511
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "enrollment": {
+          "fps": {
+            "A": 29.86044106328637,
+            "B": 29.86044106328637
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 32,
+            "eligible_tracks": 16,
+            "admitted_tracks": 16,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 16,
+            "identity_completed_tracks": 14,
+            "confirmed_tracks": 6,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 1010.9177777777778,
+              "p50": 990.54,
+              "p95": 1797.52205,
+              "max": 1896.988
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 16,
+              "mean": 1226.57575,
+              "p50": 1297.1125,
+              "p95": 1857.808,
+              "max": 1896.988
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 3,
+            "B": 5
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 299,
+              "mean": 14.39851839464883,
+              "p50": 11.932,
+              "p95": 30.171,
+              "max": 35.741
+            },
+            "B": {
+              "samples": 299,
+              "mean": 15.243856187290971,
+              "p50": 14.553,
+              "p95": 32.591,
+              "max": 33.369
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 28,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "busy": {
+          "fps": {
+            "A": 29.761310997597548,
+            "B": 29.761310997597548
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 100,
+            "eligible_tracks": 50,
+            "admitted_tracks": 50,
+            "eligible_without_admission": 0,
+            "pad_completed_tracks": 40,
+            "identity_completed_tracks": 39,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 0,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 3113.9412592592594,
+              "p50": 2943.8475,
+              "p95": 5672.32125,
+              "max": 6442.883
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 0,
+              "mean": null,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "max_track_work_age_ms": {
+              "samples": 50,
+              "mean": 3021.9133,
+              "p50": 3167.462,
+              "p95": 5672.3461,
+              "max": 6442.883
+            },
+            "recent_retirements_observed": 4,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 1,
+            "B": 1
+          },
+          "scheduler_replaced_frames": {
+            "A": 5,
+            "B": 6
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 297,
+              "mean": 17.597791245791246,
+              "p50": 12.705,
+              "p95": 39.683,
+              "max": 41.179
+            },
+            "B": {
+              "samples": 297,
+              "mean": 14.803565656565656,
+              "p50": 10.286,
+              "p95": 30.885,
+              "max": 31.204
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "overload": {
+          "fps": {
+            "A": 26.814764214504404,
+            "B": 26.814764214504404
+          },
+          "full_gc_count": 1,
+          "full_gc_max_ms": 123.365876,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 180,
+            "eligible_tracks": 120,
+            "admitted_tracks": 100,
+            "eligible_without_admission": 20,
+            "pad_completed_tracks": 86,
+            "identity_completed_tracks": 47,
+            "confirmed_tracks": 0,
+            "tracks_with_admission_rejection": 108,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 52,
+              "mean": 3832.8717692307696,
+              "p50": 3930.7975,
+              "p95": 6399.8243,
+              "max": 6933.048
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 28,
+              "mean": 2847.4127857142857,
+              "p50": 2733.127,
+              "p95": 5933.539599999999,
+              "max": 5971.596
+            },
+            "max_track_work_age_ms": {
+              "samples": 120,
+              "mean": 3166.016383333334,
+              "p50": 3519.494,
+              "p95": 5992.995149999998,
+              "max": 6933.048
+            },
+            "recent_retirements_observed": 0,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 21,
+            "B": 25
+          },
+          "scheduler_replaced_frames": {
+            "A": 70,
+            "B": 67
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 286,
+              "mean": 21.844083916083914,
+              "p50": 19.923,
+              "p95": 40.975,
+              "max": 47.821
+            },
+            "B": {
+              "samples": 286,
+              "mean": 15.384465034965036,
+              "p50": 16.367,
+              "p95": 32.026,
+              "max": 32.188
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 26,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        },
+        "recovery": {
+          "fps": {
+            "A": 29.92208904731902,
+            "B": 29.92208904731902
+          },
+          "full_gc_count": 0,
+          "full_gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "client_failures": {
+            "preview": 0,
+            "status": 0,
+            "attendance": 0,
+            "display": 0
+          },
+          "recognition_progress": {
+            "tracks_observed": 60,
+            "eligible_tracks": 40,
+            "admitted_tracks": 24,
+            "eligible_without_admission": 16,
+            "pad_completed_tracks": 24,
+            "identity_completed_tracks": 24,
+            "confirmed_tracks": 2,
+            "tracks_with_admission_rejection": 32,
+            "tracks_evicted_from_queue": 0,
+            "oldest_queue_age_ms": {
+              "samples": 54,
+              "mean": 1686.5664999999997,
+              "p50": 479.326,
+              "p95": 5256.024149999999,
+              "max": 6429.52
+            },
+            "oldest_unadmitted_age_ms": {
+              "samples": 4,
+              "mean": 2886.672,
+              "p50": 2886.672,
+              "p95": 3425.90515,
+              "max": 3428.125
+            },
+            "max_track_work_age_ms": {
+              "samples": 36,
+              "mean": 2824.2582777777775,
+              "p50": 3413.326,
+              "p95": 4301.41975,
+              "max": 5195.009
+            },
+            "recent_retirements_observed": 56,
+            "retirements_with_pending_work": 0,
+            "limits": "This measures queue lifecycle and service, not identity accuracy. Milestone frame indexes are track-lifetime values for tracks observed during this phase. Confirmed tracks correctly stop requesting new face embeddings."
+          },
+          "capture_missing_sequences": {
+            "A": 0,
+            "B": 0
+          },
+          "scheduler_replaced_frames": {
+            "A": 3,
+            "B": 5
+          },
+          "frame_age_ms": {
+            "A": {
+              "samples": 296,
+              "mean": 16.479885135135135,
+              "p50": 18.145,
+              "p95": 35.571,
+              "max": 37.002
+            },
+            "B": {
+              "samples": 296,
+              "mean": 11.780810810810811,
+              "p50": 5.446,
+              "p95": 33.688,
+              "max": 34.024
+            }
+          },
+          "cpu_clock_khz": {
+            "samples": 27,
+            "mean": 1728000.0,
+            "p50": 1728000.0,
+            "p95": 1728000.0,
+            "max": 1728000.0
+          }
+        }
+      }
+    }
+  },
+  "scope": "Unchanged full physical-camera synthetic compute scenario: 20-second warmup, seven 30-second phases, CPU 1728 MHz, GPU 816 MHz, normal GC. Both candidate runs completed all scheduled enrollment, recording and measured client work; existing capture/scheduler losses remain reported.",
+  "limits": [
+    "Two candidate runs support the smaller CPU/GC burden, but dynamic recognition counts and device drift limit attribution of the entire FPS change. No accuracy or sustained 30 FPS claim.",
+    "One full collection remained in overload in each candidate (about 119/123 ms). Removing cycles reduces collection frequency, not the retained-heap scan time. The repeat trigger stack entered from harness status JSON decoding; that is the trigger site, not allocation origin.",
+    "The SAVEALL allocation diagnostics change memory/GC behavior and use short phases. Neither completed the enrollment schedule, and the changed diagnostic saw OC3 15 to 16 with protected software fallback. Use object counts only; do not treat diagnostic FPS as capacity evidence."
+  ],
+  "validation": "Three new lifetime/cycle regression tests pass; all three original wrappers fail their cycle check as a positive control. Device exact comparisons cover 6 camera frames, 40 geometry batches / 370 faces and 400 tracker frames. All Python owner tests/static checks passed; frontend/backend/native checks passed.",
+  "references": [
+    "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.ctypes.html",
+    "https://docs.python.org/3.10/library/ctypes.html#ctypes.cast"
+  ]
+}

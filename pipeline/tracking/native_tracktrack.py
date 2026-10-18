@@ -1,3 +1,7 @@
+"""Synchronous tracker bindings; locals/self own each borrowed call buffer.
+
+Cast integer addresses to avoid the cyclic pointer ownership of data_as.
+"""
 from __future__ import annotations
 
 import ctypes
@@ -209,16 +213,16 @@ class NativeDetectorRowFilter:
         auxiliary_count = ctypes.c_int()
         status = int(
             self._dll.tt_filter_detector_rows(
-                values.ctypes.data_as(float_p) if len(values) else ctypes.cast(0, float_p),
+                ctypes.cast(values.ctypes.data, float_p) if len(values) else ctypes.cast(0, float_p),
                 len(values),
                 ctypes.c_float(float(confidence)),
                 ctypes.c_float(float(person_confidence)),
                 ctypes.c_float(-1.0 if person_iou is None else float(person_iou)),
                 self.person_capacity,
                 self.auxiliary_capacity,
-                self._people.ctypes.data_as(float_p),
+                ctypes.cast(self._people.ctypes.data, float_p),
                 self.person_capacity,
-                self._auxiliary.ctypes.data_as(float_p),
+                ctypes.cast(self._auxiliary.ctypes.data, float_p),
                 self.auxiliary_capacity,
                 ctypes.byref(people_count),
                 ctypes.byref(auxiliary_count),
@@ -309,8 +313,8 @@ class NativeTrackTrack:
         uint8_p = ctypes.POINTER(ctypes.c_uint8)
         tracked_count = self._dll.tt_copy_tracked_state(
             self._handle,
-            self._id_buffer.ctypes.data_as(int64_p),
-            self._activation_buffer.ctypes.data_as(uint8_p),
+            ctypes.cast(self._id_buffer.ctypes.data, int64_p),
+            ctypes.cast(self._activation_buffer.ctypes.data, uint8_p),
             len(self._id_buffer),
         )
         if tracked_count < 0:
@@ -327,7 +331,7 @@ class NativeTrackTrack:
         )
         lost_count = self._dll.tt_copy_lost_ids(
             self._handle,
-            self._id_buffer.ctypes.data_as(int64_p),
+            ctypes.cast(self._id_buffer.ctypes.data, int64_p),
             len(self._id_buffer),
         )
         if lost_count < 0:
@@ -352,7 +356,7 @@ class NativeTrackTrack:
             )
         float_p = ctypes.POINTER(ctypes.c_float)
         input_pointer = (
-            values.ctypes.data_as(float_p)
+            ctypes.cast(values.ctypes.data, float_p)
             if len(values)
             else ctypes.cast(0, float_p)
         )
@@ -360,7 +364,7 @@ class NativeTrackTrack:
             self._handle,
             input_pointer,
             len(values),
-            self._output.ctypes.data_as(float_p),
+            ctypes.cast(self._output.ctypes.data, float_p),
             len(self._output),
         )
         if count < 0:
