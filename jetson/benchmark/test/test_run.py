@@ -1897,8 +1897,10 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
         },
         "streams": {"A": {"processed": {"current_2s": fps}}},
         "global_stages": {"recording_prepare_ms": {"current_2s": recording_prepare}},
-        "clocks": {"gpu_clock_hz":612000000 if fps == 27 else 918000000},
-        "thermal": {"oc3_count":1 if fps == 27 else 2},
+        "clocks": {"gpu_clock_hz":612000000 if fps == 27 else 918000000,
+                   "cpu_clock_khz":1200000 if fps == 27 else 1600000, "cpu_max_khz":1600000},
+        "thermal": {"oc3_count":1 if fps == 27 else 2,
+                    "cpu_temp_c":45 if fps == 27 else 47, "gpu_temp_c":44},
         "recorder": {"effective_fps": 2},
     }) for at, fps, recording_prepare in (
         (1_050_000_000, 27, 1.2),
@@ -1919,7 +1921,17 @@ def test_fast_resource_samples_join_slow_status_without_faking_device_data(tmp_p
     assert summary["status_sampler_cpu_ms"]["mean"] == pytest.approx(3.0)
     assert summary["phases"]["normal"]["recording_prepare_current_2s_ms"]["mean"] == pytest.approx(1.8)
     assert summary["phases"]["normal"]["gpu_clock_steps_hz"] == [612000000, 918000000]
+    assert summary["phases"]["normal"]["cpu_clock_khz"]["mean"] == 1400000
+    assert summary["phases"]["normal"]["cpu_clock_khz"]["samples"] == 2
+    assert summary["phases"]["normal"]["cpu_max_steps_khz"] == [1600000]
+    assert summary["phases"]["normal"]["emc_clock_steps_hz"] == []
+    assert summary["phases"]["normal"]["cpu_temp_c"]["mean"] == 46
+    assert summary["phases"]["normal"]["gpu_temp_c"]["samples"] == 2
     assert summary["phases"]["normal"]["oc3_counter"] == {"first":1, "last":2}
+    comparison = compare_runs(root, root)
+    assert comparison["candidate_minus_reference"]["normal"]["cpu_clock_khz"] == 0
+    assert comparison["candidate_minus_reference"]["normal"]["cpu_temp_c"] == 0
+    assert comparison["clock_note"] is None
 
 
 def test_sampler_method_change_is_not_reported_as_a_pipeline_fps_win(tmp_path):

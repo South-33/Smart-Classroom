@@ -129,6 +129,11 @@ execution as separate overlapping lanes, and use end-to-end processed FPS to val
 the appliance. Stage measurements exist to locate removable or overlap-friendly work,
 not to manufacture a corrected FPS number by subtraction.
 
+Saved phase summaries expose observed CPU clocks, CPU ceiling steps, GPU/EMC
+clock steps and CPU/GPU temperatures from the existing slow samples. Use these
+with power and OC3 when a control drifts. Missing clock reads stay unknown;
+sampling cannot rule out changes between observations.
+
 Use current full-device measurements to choose the next cost to reduce. Inspect
 recording, preview, capture, inference and desktop work; do not repeat rejected
 trials without new evidence. Preserve camera pixels, recording evidence,

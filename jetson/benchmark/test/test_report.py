@@ -188,6 +188,14 @@ def test_compare_reports_service_cgroup_resource_deltas(monkeypatch) -> None:
     assert remote_delta["slots"]["A"]["encode_thread_cpu_ms_per_frame"] == 0.0
     assert remote_delta["slots"]["A"]["work_thread_cpu_ms_per_frame"] == pytest.approx(-0.1)
 
+    reference["phases"]["busy"]["cpu_max_steps_khz"] = [1574400]
+    candidate["phases"]["busy"]["cpu_max_steps_khz"] = [1728000]
+    comparison = report.compare_runs(Path("reference"), Path("candidate"))
+    assert comparison["changed_inputs"]["observed_cpu_ceilings"]["busy"] == {
+        "reference": [1574400], "candidate": [1728000],
+    }
+    assert comparison["clock_note"] is not None
+
 
 def test_remote_transport_summary_estimates_encoder_thread_cpu() -> None:
     event = {

@@ -1099,7 +1099,14 @@ def summarize(root: Path) -> tuple[dict,list,list]:
             "passage_worker_lag_ms":stats(row.get("worker",{}).get("lag_ms",{}).get("current_2s") for row in passage),
             "cpu_percent":stats(row["cpu_percent"] for row in phase),
             "gpu_percent":stats(row["gpu_percent"] for row in phase),
+            "cpu_clock_khz":stats(row.get("clocks", {}).get("cpu_clock_khz") for row in clock_samples),
+            "cpu_max_steps_khz":sorted({row["clocks"]["cpu_max_khz"] for row in clock_samples
+                                       if row.get("clocks", {}).get("cpu_max_khz") is not None}),
             "gpu_clock_steps_hz":gpu_steps,
+            "emc_clock_steps_hz":sorted({row["clocks"]["emc_clock_hz"] for row in clock_samples
+                                         if row.get("clocks", {}).get("emc_clock_hz") is not None}),
+            "cpu_temp_c":stats(row.get("thermal", {}).get("cpu_temp_c") for row in clock_samples),
+            "gpu_temp_c":stats(row.get("thermal", {}).get("gpu_temp_c") for row in clock_samples),
             "oc3_counter": {"first":oc3[0], "last":oc3[-1]} if oc3 else None,
             "board_power_w":stats(row.get("power",{}).get("board_power_w") for row in phase),
             "memory_used_mib":stats(row["memory"]["memory_used_bytes"]/1024**2 for row in phase),
@@ -1530,12 +1537,15 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             changes.setdefault("fps_basis", {})[name] = {"reference":first_basis,"candidate":second_basis}
             if "Throughput methods differ" not in reasons:
                 reasons.append("Throughput methods differ")
-        before = left["phases"][name]["gpu_clock_steps_hz"]
-        after = right["phases"][name]["gpu_clock_steps_hz"]
-        if before != after:
-            changes.setdefault("observed_gpu_clocks", {})[name] = {"reference":before, "candidate":after}
+        for field, label in (("gpu_clock_steps_hz", "observed_gpu_clocks"),
+                             ("cpu_max_steps_khz", "observed_cpu_ceilings"),
+                             ("emc_clock_steps_hz", "observed_emc_clocks")):
+            before, after = left["phases"][name].get(field, []), right["phases"][name].get(field, [])
+            if before != after:
+                changes.setdefault(label, {})[name] = {"reference":before, "candidate":after}
         differences[name] = {}
         for field in ("cpu_percent","gpu_percent","memory_used_mib","board_power_w",
+                      "cpu_clock_khz","cpu_temp_c","gpu_temp_c",
                       "sampler_cpu_ms","status_sampler_cpu_ms"):
             a,b = left["phases"][name].get(field,{}).get("mean"),right["phases"][name].get(field,{}).get("mean")
             differences[name][field] = None if a is None or b is None else b-a
@@ -1619,6 +1629,6 @@ def compare_runs(reference: Path, candidate: Path) -> dict:
             "measurement_note":"Benchmark source changed; throughput changes can include measurement overhead"
                 if any(item["path"].startswith("jetson/benchmark/") or item["path"] == "jetson/deploy/soak.py"
                        for item in changes.get("source", {}).get("files", [])) else None,
-            "clock_note":"Observed GPU clocks differ; do not assign the FPS difference solely to code changes"
-                if "observed_gpu_clocks" in changes else None,
+            "clock_note":"Observed clock steps differ; do not assign the FPS difference solely to code changes"
+                if any(field in changes for field in ("observed_gpu_clocks", "observed_cpu_ceilings", "observed_emc_clocks")) else None,
             "changed_inputs":changes,"candidate_minus_reference":differences}
