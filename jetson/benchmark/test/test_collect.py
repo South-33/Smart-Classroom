@@ -64,6 +64,7 @@ def test_collection_checks_all_bytes_before_releasing_any_evidence(closed):
     (closed / "result.json").unlink()
     (closed / "summary.json").write_text('{"purpose":"video","scope":"recorded production inference"}')
     receipt = collect.snapshot("check")
+    assert receipt["total_bytes"] == sum((closed / name).stat().st_size for name in receipt["files"])
     with pytest.raises(ValueError, match="receipt"):
         collect.release("check", "wrong-copy")
     (closed / "resources.jsonl").write_text("changed")

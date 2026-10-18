@@ -18,6 +18,8 @@ function Invoke-Collector([string]$Action, [string]$Digest = "") {
     Invoke-CurrentRemotePython -Script "jetson/benchmark/collect.py" -Arguments $collectorArgs -CaptureOutput
 }
 $snapshot = Invoke-Collector "snapshot" | ConvertFrom-Json
+$sizeNote = if ($null -ne $snapshot.total_bytes) { "; {0:N2} GiB" -f ($snapshot.total_bytes / 1GB) } else { "" }
+Write-Host "Collection: $(@($snapshot.files.PSObject.Properties).Count) protected files$sizeNote. Existing staging is resumable; device evidence stays until hash verification."
 foreach ($target in @($ownerRoot, $destination, $staging)) {
     if ((Test-Path -LiteralPath $target) -and ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Collection cannot use a linked output directory: $target"
@@ -70,7 +72,8 @@ if ($needsTransfer) {
         # The first copy stays a single recursive transfer. If the connection
         # drops, scp leaves the completed files in staging and the next collect
         # resumes from the immutable device snapshot instead of deleting them.
-        & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"
+        Write-Host "Copying saved evidence to laptop staging. This can take several minutes."
+        & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"
         if ($LASTEXITCODE -ne 0) { throw "Collection transfer failed; verified staging is retained. Run the same command to resume. Device evidence is retained." }
     }
     else {
@@ -90,7 +93,7 @@ if ($needsTransfer) {
             $temporary = "$targetFile.collecting-$PID"
             Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
             $remoteFile = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote/$($entry.Name)"
-            & scp -q -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o StrictHostKeyChecking=accept-new $remoteFile $temporary
+            & scp -q -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new $remoteFile $temporary
             if ($LASTEXITCODE -ne 0) {
                 Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
                 throw "Collection resume failed for $($entry.Name); verified staging is retained. Device evidence is retained."

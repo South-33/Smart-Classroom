@@ -90,6 +90,8 @@ For read-only investigation:
 `health` is the normal first check. `diagnose` is the larger resource snapshot. `alignment` verifies deployed bytes. `check` is more disruptive because it temporarily restarts the engine for exclusive camera diagnostics.
 
 Benchmark startup reserves estimated output space above the recorder's early cleanup trigger. Complete default runs used about 0.5 GiB; the estimate allows 1 GiB and scales with scenario duration. It is a storage estimate, not a workload-capacity claim. Use `benchmark collect` for closed runs rather than deleting real footage to make space.
+Collection reports the protected source-file count and saved byte estimate before
+copying. A failed connection leaves resumable staging and retains device evidence.
 An explicit local `benchmark run --scenario <path>` stages that one scenario to a unique temporary Jetson path for the run, including owner experiments excluded from normal sync. The temporary file is removed afterward. This keeps scenario bytes intentional without broadening deployment or experiment sync.
 
 The exclusive mutex covers deploys, sync, benchmarks, restart checks and arbitrary remote commands. Read-only `health`, `diagnose`, `readiness`, `alignment` and evidence pulls remain available during an exclusive operation.

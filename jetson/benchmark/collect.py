@@ -85,6 +85,7 @@ def snapshot(name: str) -> dict:
                 save(path, saved)
         return saved
     files = {}
+    total_bytes = 0
     for item in sorted(root.rglob("*")):
         if item.is_symlink():
             raise ValueError("Benchmark collection cannot follow links")
@@ -92,8 +93,10 @@ def snapshot(name: str) -> dict:
         if (item.is_file() and item != path.with_suffix(".json.tmp")
                 and relative not in derived):
             files[relative] = file_sha(item)
+            total_bytes += item.stat().st_size
     payload = {"files": files, "sha256": hashlib.sha256(
-        json.dumps(files, sort_keys=True).encode()).hexdigest(), "released": False}
+        json.dumps(files, sort_keys=True).encode()).hexdigest(), "released": False,
+        "total_bytes": total_bytes}
     save(path, payload)
     return payload
 
