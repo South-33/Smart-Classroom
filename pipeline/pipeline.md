@@ -352,6 +352,13 @@ Dashboard and benchmark elapsed times include waiting. They are not pure CUDA ke
 
 Use CUDA events or NVIDIA profilers for a kernel-only question. Do not add device-wide synchronization just to make a dashboard number look cleaner. Resource probes, JSON construction and percentiles stay outside the inference loop; slow memory, power, clock and temperature probes are cached.
 
+Full Python GC can pause the engine for about 116–138 ms; the compute harness
+records these collections separately. Broad startup-heap freezing reduced those
+pauses below 12 ms, but the matched afternoon A/B/A and earlier-freeze follow-up
+lost about 3% overload throughput. Keep the original GC lifecycle; investigate
+narrower allocation work with the observer instead. See the
+[heap-freeze rejection](../jetson/receipts/startup-heap-freeze-rejected-20261018.json).
+
 The [October 12 appliance repeat](../jetson/receipts/whole-appliance-optimization-20261012.json) reached about 29.83 / 27.16 / 18.49 FPS per camera in normal / busy / overload in a four-phase 15-second screen. It omits the default enrollment-only, enrollment and recovery phases. Native TrackTrack has removed the earlier Python tracker CPU bottleneck. Remaining limits include detector/pose native waits, Camera A decode and event recording; the [host-wait diagnostic](../jetson/receipts/detector-host-wait-detail-20261012.json) separates caller CPU, blocking and runnable delay without proving which driver or lock causes all remaining waits. Use current matched evidence to choose work. Do not trade away source geometry, identity behavior, enrollment, recording or client delivery for a faster synthetic rate.
 
 The complete October 8 device reference also separates the remaining plumbing:

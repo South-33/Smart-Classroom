@@ -1,0 +1,314 @@
+{
+  "date": "2026-10-18",
+  "decision": "Reject broad startup-heap freezing for this pipeline. Restore the original GC lifecycle; retain the benchmark observer.",
+  "reason": "Shorter full collections did not earn their repeatable end-to-end throughput cost in the afternoon A/B/A and earlier-freeze follow-up.",
+  "scope": "Full unchanged physical-camera synthetic compute workload: 20-second warmup and seven 30-second phases. No GC disabling or threshold changes, no model/pixel/cadence/quality changes.",
+  "afternoon_policy": {
+    "cpu_max_khz": 1574400,
+    "gpu_hz": 816000000,
+    "oc3_counter": 15,
+    "all_four_runs_workload_complete": true,
+    "all_four_runs_enrollment_completed": 176,
+    "all_four_runs_recorder_drops": 0,
+    "after_initialize_overload_change_percent": -3.329817435509541,
+    "before_capture_overload_change_vs_A2_percent": -2.8453878044679137
+  },
+  "runs": {
+    "gc-observed-control-1728-20261018": {
+      "method": "Original GC; original Passage motion implementation",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1389,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 29.45085255505659,
+          "gc_max_ms": 116.73404,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        },
+        "overload": {
+          "fps_A": 26.397801519252837,
+          "gc_max_ms": 122.431274,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        },
+        "recovery": {
+          "fps_A": 29.68401124792596,
+          "gc_max_ms": 115.47783,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        }
+      }
+    },
+    "gc-frozen-candidate2-1728-20261018": {
+      "method": "Wrapper collects/freezes after initialization, then unfreezes before shutdown; original Passage motion implementation",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1390,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 29.467000896887004,
+          "gc_max_ms": 3.775335,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        },
+        "overload": {
+          "fps_A": 26.632687119841712,
+          "gc_max_ms": 9.048783,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        },
+        "recovery": {
+          "fps_A": 29.99039438803612,
+          "gc_max_ms": null,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        }
+      }
+    },
+    "gc-integrated-1728-20261018": {
+      "method": "Integrated after-initialize freeze; accepted Passage motion work reuse",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1390,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 28.740732452832535,
+          "gc_max_ms": 4.138642,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        },
+        "overload": {
+          "fps_A": 25.524078920250652,
+          "gc_max_ms": 9.517401,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        },
+        "recovery": {
+          "fps_A": 29.810607825062522,
+          "gc_max_ms": null,
+          "oc3": {
+            "first": 14,
+            "last": 14
+          }
+        }
+      }
+    },
+    "gc-afternoon-control-1728-20261018": {
+      "method": "Original lifecycle with current Passage; stopped after OC3 14 -> 15",
+      "workload_complete": false,
+      "coverage_complete": false,
+      "error": "RuntimeError: Monitor: RuntimeError: OC3 hardware overcurrent increased during benchmark: 14 -> 15",
+      "enrollment_completed": null,
+      "recorded_pairs": 153,
+      "recorder_drops": 0,
+      "sealed_sessions": 3,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": null,
+          "gc_max_ms": null,
+          "oc3": null
+        },
+        "overload": {
+          "fps_A": null,
+          "gc_max_ms": null,
+          "oc3": null
+        },
+        "recovery": {
+          "fps_A": null,
+          "gc_max_ms": null,
+          "oc3": null
+        }
+      }
+    },
+    "gc-afternoon-control-1574-20261018": {
+      "method": "A1: original GC lifecycle, current Passage",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1387,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 29.185012974707135,
+          "gc_max_ms": 129.676037,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "overload": {
+          "fps_A": 24.9000989794114,
+          "gc_max_ms": 138.12491,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "recovery": {
+          "fps_A": 29.795986843339218,
+          "gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        }
+      }
+    },
+    "gc-afternoon-candidate-1574-20261018": {
+      "method": "B1: collect/freeze after initialization, unfreeze before shutdown",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1386,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 28.83699206405847,
+          "gc_max_ms": 7.104328,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "overload": {
+          "fps_A": 24.083283934958228,
+          "gc_max_ms": 8.267444,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "recovery": {
+          "fps_A": 29.63971575819017,
+          "gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        }
+      }
+    },
+    "gc-afternoon-control2-1574-20261018": {
+      "method": "A2: original GC lifecycle, current Passage",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1383,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 28.92731229795285,
+          "gc_max_ms": 130.808966,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "overload": {
+          "fps_A": 24.925572796664593,
+          "gc_max_ms": 127.350567,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "recovery": {
+          "fps_A": 29.97077313891386,
+          "gc_max_ms": null,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        }
+      }
+    },
+    "gc-before-capture-1574-20261018": {
+      "method": "B2: collect/freeze before PreviewPublisher.start and camera startup; unfreeze before shutdown",
+      "workload_complete": true,
+      "coverage_complete": false,
+      "error": null,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1383,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "loaded": {
+        "busy": {
+          "fps_A": 28.669806618814665,
+          "gc_max_ms": 5.798436,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "overload": {
+          "fps_A": 24.216343588114526,
+          "gc_max_ms": 11.552262,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        },
+        "recovery": {
+          "fps_A": 29.770658607593774,
+          "gc_max_ms": 3.392581,
+          "oc3": {
+            "first": 15,
+            "last": 15
+          }
+        }
+      }
+    }
+  },
+  "limits": [
+    "Morning results were more favorable; do not omit that conflicting evidence. The later matched controls justify withholding these placements, not a universal claim that gc.freeze is slow.",
+    "Collection pauses are directly measured; the cause of the average throughput loss is unresolved. No camera, recognition, recording or accuracy benefit is claimed.",
+    "Quiet four-hour live telemetry showed no engine errors and modest later RSS growth, but is not a loaded leak qualification.",
+    "The OC3-interrupted 1728 MHz run is retained as event evidence, not a completed fixed-clock capacity comparison."
+  ],
+  "raw_comparison": "pipeline/runtime/output/gc-qualification-20261018.json",
+  "raw_comparison_sha256": "b4d7528d8e076e91825a7fe4a952e2785202014bf4774ec48c9773008c3b6dd6",
+  "resident_heap_api_reference": "https://docs.python.org/3.10/library/gc.html#gc.freeze"
+}
