@@ -1,0 +1,343 @@
+{
+  "date": "2026-10-18",
+  "decision": "Keep the existing 816 MHz GPU / 1728 MHz CPU default for this pass. Retain the existing turbo option; no new mode or clock-policy code.",
+  "method": "Six unchanged full synthetic scenarios with the accepted native-buffer fix and default GC. Compare completed work, measured clocks, power, queue age and protection response; do not discard stress runs for OC3 alone.",
+  "source": "pipeline/runtime/output/clock-balance-followup-20261018.json",
+  "findings": [
+    "At CPU 1728 MHz, three 816 MHz controls delivered 26.72-26.82 overload FPS/camera; two turbo runs delivered 27.06-27.26. This small dense-load lead is real evidence for turbo, not a universal win.",
+    "Busy FPS and recognition queue tails overlap. All runs completed 176 enrollment images, eight sealed recording sessions, zero recorder drops and service restoration. Existing capture losses and scheduler replacements remain visible in phase evidence.",
+    "At CPU 1497.6 MHz, the 918 MHz GPU run delivered 25.20 overload FPS/camera. Reducing CPU capacity did not improve this workload balance.",
+    "Turbo CPU-1728 runs increased OC3 by five and four over their full lifetimes (16 to 21 and 21 to 25, including warmup). Hardware protection and the existing software step-down/recovery remained active; later phases recovered to 918 MHz.",
+    "For the first CPU-1728 turbo run, slow status observed approximately 30-second and 61-second software fallback spans. These sampled selections do not measure electrical-spike duration. An OC3 count alone does not establish damage or disqualify completed-work evidence."
+  ],
+  "limits": "Synthetic scenes establish compute capacity, not real-world accuracy. The final 816 control followed about four hours of ordinary operation, so time drift and changing recognition cohorts limit causal attribution. Mixed-clock runs describe appliance behavior, not an unchanged-clock code comparison. No loaded 30-FPS or lossless-capacity claim.",
+  "oc3_context": "jetson/receipts/oc3-behavior-20261018.json",
+  "runs": {
+    "borrowed-native-pointers-1728-20261018": {
+      "requested_gpu_profile": "boosted",
+      "requested_cpu_max_khz": "1728000",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1395,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.636197652090537,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "module_power_mean_w": 12.987319191919191,
+          "oldest_recognition_queue_p95_ms": 4756.551549999999,
+          "identity_completed_tracks": 40,
+          "capture_losses": {
+            "A": 4,
+            "B": 2
+          },
+          "scheduler_replacements": {
+            "A": 7,
+            "B": 10
+          }
+        },
+        "overload": {
+          "fps_per_camera": 26.822528611299152,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "module_power_mean_w": 13.033975778546711,
+          "oldest_recognition_queue_p95_ms": 6894.7226,
+          "identity_completed_tracks": 47,
+          "capture_losses": {
+            "A": 17,
+            "B": 19
+          },
+          "scheduler_replacements": {
+            "A": 73,
+            "B": 73
+          }
+        }
+      }
+    },
+    "borrowed-native-pointers-repeat-1728-20261018": {
+      "requested_gpu_profile": "boosted",
+      "requested_cpu_max_khz": "1728000",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1395,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.761310997597548,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "module_power_mean_w": 12.880638720538721,
+          "oldest_recognition_queue_p95_ms": 5672.32125,
+          "identity_completed_tracks": 39,
+          "capture_losses": {
+            "A": 1,
+            "B": 1
+          },
+          "scheduler_replacements": {
+            "A": 5,
+            "B": 6
+          }
+        },
+        "overload": {
+          "fps_per_camera": 26.814764214504404,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "module_power_mean_w": 12.945267132867132,
+          "oldest_recognition_queue_p95_ms": 6399.8243,
+          "identity_completed_tracks": 47,
+          "capture_losses": {
+            "A": 21,
+            "B": 25
+          },
+          "scheduler_replacements": {
+            "A": 70,
+            "B": 67
+          }
+        }
+      }
+    },
+    "borrowed-pointers-turbo-cpu1497-20261018": {
+      "requested_gpu_profile": "turbo",
+      "requested_cpu_max_khz": "1497600",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1384,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.4192735153753,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3": {
+            "first": 16,
+            "last": 16
+          },
+          "module_power_mean_w": 12.658929152542376,
+          "oldest_recognition_queue_p95_ms": 4596.16055,
+          "identity_completed_tracks": 40,
+          "capture_losses": {
+            "A": 7,
+            "B": 4
+          },
+          "scheduler_replacements": {
+            "A": 8,
+            "B": 12
+          }
+        },
+        "overload": {
+          "fps_per_camera": 25.20289280114122,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3": {
+            "first": 16,
+            "last": 16
+          },
+          "module_power_mean_w": 12.54084680851064,
+          "oldest_recognition_queue_p95_ms": 6819.49715,
+          "identity_completed_tracks": 50,
+          "capture_losses": {
+            "A": 32,
+            "B": 43
+          },
+          "scheduler_replacements": {
+            "A": 106,
+            "B": 96
+          }
+        }
+      }
+    },
+    "borrowed-pointers-turbo-cpu1728-20261018": {
+      "requested_gpu_profile": "turbo",
+      "requested_cpu_max_khz": "1728000",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1385,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.602039519576316,
+          "gpu_clock_steps_hz": [
+            816000000,
+            918000000
+          ],
+          "oc3": {
+            "first": 21,
+            "last": 21
+          },
+          "module_power_mean_w": 13.032953198653198,
+          "oldest_recognition_queue_p95_ms": 6073.2065999999995,
+          "identity_completed_tracks": 37,
+          "capture_losses": {
+            "A": 0,
+            "B": 1
+          },
+          "scheduler_replacements": {
+            "A": 11,
+            "B": 11
+          }
+        },
+        "overload": {
+          "fps_per_camera": 27.260943662809723,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3": {
+            "first": 21,
+            "last": 21
+          },
+          "module_power_mean_w": 13.113206993006992,
+          "oldest_recognition_queue_p95_ms": 6760.2408,
+          "identity_completed_tracks": 48,
+          "capture_losses": {
+            "A": 17,
+            "B": 18
+          },
+          "scheduler_replacements": {
+            "A": 59,
+            "B": 60
+          }
+        }
+      }
+    },
+    "borrowed-pointers-turbo-repeat-1728-20261018": {
+      "requested_gpu_profile": "turbo",
+      "requested_cpu_max_khz": "1728000",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1389,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.64972421009265,
+          "gpu_clock_steps_hz": [
+            816000000,
+            918000000
+          ],
+          "oc3": {
+            "first": 24,
+            "last": 24
+          },
+          "module_power_mean_w": 13.017434006734005,
+          "oldest_recognition_queue_p95_ms": 4864.9430999999995,
+          "identity_completed_tracks": 40,
+          "capture_losses": {
+            "A": 1,
+            "B": 1
+          },
+          "scheduler_replacements": {
+            "A": 9,
+            "B": 10
+          }
+        },
+        "overload": {
+          "fps_per_camera": 27.058909582935346,
+          "gpu_clock_steps_hz": [
+            918000000
+          ],
+          "oc3": {
+            "first": 24,
+            "last": 24
+          },
+          "module_power_mean_w": 13.090206944444441,
+          "oldest_recognition_queue_p95_ms": 6846.16695,
+          "identity_completed_tracks": 50,
+          "capture_losses": {
+            "A": 16,
+            "B": 14
+          },
+          "scheduler_replacements": {
+            "A": 63,
+            "B": 66
+          }
+        }
+      }
+    },
+    "borrowed-pointers-final-control-816-20261018": {
+      "requested_gpu_profile": "boosted",
+      "requested_cpu_max_khz": "1728000",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recorded_pairs": 1392,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_per_camera": 29.338204939682083,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "module_power_mean_w": 12.878651505016723,
+          "oldest_recognition_queue_p95_ms": 6448.241649999995,
+          "identity_completed_tracks": 41,
+          "capture_losses": {
+            "A": 1,
+            "B": 1
+          },
+          "scheduler_replacements": {
+            "A": 16,
+            "B": 18
+          }
+        },
+        "overload": {
+          "fps_per_camera": 26.72240496680588,
+          "gpu_clock_steps_hz": [
+            816000000
+          ],
+          "oc3": {
+            "first": 25,
+            "last": 25
+          },
+          "module_power_mean_w": 12.961820344827586,
+          "oldest_recognition_queue_p95_ms": 7173.8719,
+          "identity_completed_tracks": 48,
+          "capture_losses": {
+            "A": 21,
+            "B": 20
+          },
+          "scheduler_replacements": {
+            "A": 73,
+            "B": 75
+          }
+        }
+      }
+    }
+  }
+}

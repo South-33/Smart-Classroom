@@ -700,6 +700,14 @@ temperature margin; repeated events extend the cooldown. Higher turbo/adaptive
 profiles use the same bounded step-down/recovery policy. Do not raise or disable
 the hardware OC limits. Inspect actual clocks and the OC3 counter during a run.
 
+The [October 18 clock follow-up](receipts/clock-balance-followup-20261018.json)
+keeps this default after the native-buffer fix. At CPU 1728 MHz, turbo delivered
+27.06-27.26 overload FPS/camera versus 26.72-26.82 in three 816 MHz controls.
+Busy rates and recognition queue tails overlapped; turbo also exercised the
+existing protection and software recovery. Keep that small dense-load gain as
+a measured option, without treating OC3 alone as failure or claiming a general
+improvement. The 918/1497.6 run was slower at 25.20 overload FPS/camera.
+
 OC1 is under-voltage, OC2 is average overcurrent and OC3 is instantaneous
 overcurrent. An occasional OC3 event under stress is an expected protection
 response, not proof of damage or a reason to abandon an optimization. NVIDIA
@@ -1018,6 +1026,11 @@ Callbacks retain rare events without acquiring observer locks; shutdown writes
 them into the existing stage evidence. Smaller-generation collections are not
 observed. See the [GC attribution check](receipts/benchmark-gc-attribution-20261018.json)
 before treating a long caller sleep or missing CUDA span as a GPU problem.
+
+Offline reports compute clipped scheduler totals once for their phase, core,
+thread and process views. On the saved 171-second trace, two rebuilds took about
+50 seconds versus a 68-second control, with all four reports byte-identical and
+the native database unchanged. See [scheduler reuse](receipts/benchmark-scheduler-reuse-20261018.json).
 
 Harness work also changes observed capacity. Keep measurement-method changes
 separate from production gains:
