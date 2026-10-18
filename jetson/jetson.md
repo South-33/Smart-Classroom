@@ -725,6 +725,8 @@ Compute runs save the OC3 count already read by each fast sample, with its read
 completion clock; slow status also saves the software fallback selection. This
 adds no device polling and keeps hardware-event evidence separate from our
 software response. Sample brackets do not measure the electrical spike duration.
+The CLI shows observed GPU clock steps and OC3 endpoints for each phase beside
+its costs, so requested clocks cannot silently stand in for recovered clocks.
 
 New system captures record latched OC counters and selected/observed GPU clocks
 at 10 Hz without increasing slow I2C power polling. `power_transitions` in the

@@ -124,7 +124,11 @@ def show_summary(summary: dict) -> None:
                 if trigger.get("file") else "?"
             )
             gc_note += f"; longest trigger={location}, collected={number(longest.get('collected'))}"
-        print(f"{name}: {costs} | service CPU: {services}{gc_note}")
+        gpu_steps = phase.get("gpu_clock_steps_hz") or ()
+        gpu_mhz = "/".join(number(value / 1e6) for value in gpu_steps) or "?"
+        oc3 = phase.get("oc3_counter") or {}
+        conditions = f" | observed GPU MHz={gpu_mhz}; OC3={number(oc3.get('first'))}->{number(oc3.get('last'))}"
+        print(f"{name}: {costs} | service CPU: {services}{gc_note}{conditions}")
     capacity_limits = set(summary.get("capacity_limits") or ())
     for label, items in (
         ("Capacity limits", summary.get("capacity_limits") or ()),

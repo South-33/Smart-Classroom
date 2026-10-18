@@ -1376,9 +1376,15 @@ def test_gc_phase_cost_excludes_startup_and_shutdown_but_retains_raw_pauses(tmp_
     collection, = summary["phases"]["normal"]["stages"]["python_gc"]["collections"]
     assert collection["collected"] == 0 and collection["thread_name"] == "monitor"
     assert collection["trigger_stack"] == events[1]["trigger_stack"]
+    summary["phases"]["normal"].update(
+        gpu_clock_steps_hz=[612_000_000, 816_000_000],
+        oc3_counter={"first": 16, "last": 17},
+    )
     from jetson.benchmark.__main__ import show_summary
     show_summary(summary)
-    assert "longest trigger=decoder.py:353 raw_decode, collected=0" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "longest trigger=decoder.py:353 raw_decode, collected=0" in printed
+    assert "observed GPU MHz=612.000/816.000; OC3=16->17" in printed
 
 
 def test_summary_rejects_less_than_scheduled_enrollment_demand(tmp_path):
