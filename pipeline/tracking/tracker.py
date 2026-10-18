@@ -231,7 +231,8 @@ class BatchedPersonTracker:
         from pipeline.runtime.tensorrt_graph import YoloCudaGraphs
 
         self._cuda_graphs = YoloCudaGraphs.for_backend(
-            getattr(getattr(self.model, "predictor", None), "model", None)
+            getattr(getattr(self.model, "predictor", None), "model", None),
+            capture_bgr=True,
         )
     def set_forensic_trace(self, enabled: bool) -> None:
         self.forensic_trace_enabled = bool(enabled)
@@ -391,14 +392,22 @@ class BatchedPersonTracker:
         device: object,
         fp16: bool,
     ) -> torch.Tensor:
-        """Copy prepared camera frames into reusable CUDA model-input buffers."""
+        """Stage camera pixels; graph-owned conversion runs with detector inference."""
 
         batch_size = len(model_frames)
         height, width = tuple(int(value) for value in model_frames[0].shape[:2])
         input_dtype = torch.float16 if fp16 else torch.float32
         key = (batch_size, height, width, str(device), input_dtype)
         if getattr(self, "_prepared_input_key", None) != key:
-            self._prepared_cuda_uint8 = torch.empty(
+            graph_input = graph_bgr = None
+            graphs = getattr(self, "_cuda_graphs", None)
+            if graphs is not None:
+                shape = (batch_size, 3, height, width)
+                graph_input = graphs.input_buffer(shape, dtype=input_dtype)
+                bgr_buffer = getattr(graphs, "bgr_input_buffer", None)
+                if graph_input is not None and bgr_buffer is not None:
+                    graph_bgr = bgr_buffer(shape, dtype=input_dtype)
+            self._prepared_cuda_uint8 = graph_bgr if graph_bgr is not None else torch.empty(
                 (batch_size, height, width, 3), dtype=torch.uint8, device=device,
             )
             device_type = torch.device(device).type if device is not None else "cpu"
@@ -416,19 +425,12 @@ class BatchedPersonTracker:
                 if self._prepared_host_uint8 is not None
                 else None
             )
-            self._prepared_cuda_rgb = torch.empty(
+            self._prepared_cuda_rgb = None if graph_bgr is not None else torch.empty(
                 (batch_size, 3, height, width), dtype=torch.uint8, device=device,
             )
-            self._prepared_rgb_index = torch.tensor(
+            self._prepared_rgb_index = None if graph_bgr is not None else torch.tensor(
                 [2, 1, 0], dtype=torch.long, device=device,
             )
-            graph_input = None
-            graphs = getattr(self, "_cuda_graphs", None)
-            if graphs is not None:
-                graph_input = graphs.input_buffer(
-                    (batch_size, 3, height, width),
-                    dtype=input_dtype,
-                )
             self._prepared_cuda_input = (
                 graph_input
                 if graph_input is not None
@@ -459,6 +461,10 @@ class BatchedPersonTracker:
         else:
             for index, frame in enumerate(model_frames):
                 cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
+        if cuda_rgb is None:
+            # The detector graph converts this raw buffer before inference.
+            # Its normalized output remains the same tensor borrowed by pose.
+            return cuda_input
         torch.index_select(
             cuda_uint8.permute(0, 3, 1, 2),
             1,

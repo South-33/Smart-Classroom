@@ -38,6 +38,17 @@ def test_pose_can_capture_b4_without_expanding_the_detector_default():
     assert [shape[0] for shape in _camera_shapes(engine, max_batch_size=4)] == [1, 2, 3, 4]
 
 
+def test_captured_conversion_rejects_foreign_normalized_storage_before_cuda_access():
+    graphs = object.__new__(YoloCudaGraphs)
+    normalized = torch.zeros(1, 3, 4, 4)
+    raw = torch.zeros(1, 4, 4, 3, dtype=torch.uint8)
+    graphs._batches = {tuple(normalized.shape): SimpleNamespace(model_input=normalized, bgr_input=raw)}
+    assert graphs.bgr_input_buffer(tuple(normalized.shape), dtype=normalized.dtype) is raw
+    assert graphs.bgr_input_buffer((2, 3, 4, 4), dtype=normalized.dtype) is None
+    assert graphs.bgr_input_buffer(tuple(normalized.shape), dtype=torch.float16) is None
+    assert graphs.launch(normalized.clone()) is None
+
+
 def test_reusable_output_copy_is_complete_and_preserves_buffer() -> None:
     values = torch.arange(36, dtype=torch.float32).reshape(2, 3, 6)
     storage, rows = copy_to_reusable_cpu(values, None)

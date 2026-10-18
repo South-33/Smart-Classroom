@@ -1,0 +1,294 @@
+{
+  "date": "2026-10-18",
+  "decision": "Capture the same detector BGR-to-RGB layout conversion and normalization inside its existing CUDA graph. Keep pinned upload and host readback unchanged.",
+  "ownership": "Each supported detector shape owns raw BGR, conversion scratch and normalized model storage. Pose borrows only the completed normalized input. Other shapes/dtypes keep the existing conversion path; graphs with raw conversion reject foreign normalized storage.",
+  "changes": [
+    {
+      "path": "pipeline/runtime/tensorrt_graph.py",
+      "reference_sha256": "23cafd8a69a1c729345b11ea46a7a7a5f6483bacd1d9fa83c999ff10c99191c8",
+      "candidate_sha256": "031ef123a4276514c8b4ab46881c9e64910d66d0158e270ffcd0336417128766"
+    },
+    {
+      "path": "pipeline/tracking/tracker.py",
+      "reference_sha256": "bdec8be1256ca56976765eac8948a7619e27d6984b4b4bc6690b4d5c17410d08",
+      "candidate_sha256": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf"
+    }
+  ],
+  "production_integration_probe": {
+    "scope": "Actual tracker staging and candidate graph, frozen reference graph; physical and random inputs; no clock policy change; live services running",
+    "oc3_first": 14,
+    "oc3_last": 14,
+    "rows": [
+      {
+        "batch": 1,
+        "exact_cases": 24,
+        "physical_cases": 16,
+        "samples_per_variant": 120,
+        "means": {
+          "reference": {
+            "cpu_ms": 0.9318768,
+            "wall_ms": 6.277903733333333
+          },
+          "candidate": {
+            "cpu_ms": 0.71952,
+            "wall_ms": 6.126278575
+          }
+        }
+      },
+      {
+        "batch": 2,
+        "exact_cases": 16,
+        "physical_cases": 8,
+        "samples_per_variant": 120,
+        "means": {
+          "reference": {
+            "cpu_ms": 1.2196064,
+            "wall_ms": 9.802178491666666
+          },
+          "candidate": {
+            "cpu_ms": 0.9732584,
+            "wall_ms": 10.020800283333333
+          }
+        }
+      }
+    ]
+  },
+  "parity": "40 exact normalized-input and raw detector-output comparisons across B1/B2: 24 physical-frame batches plus 16 seeded random batches. Uses actual tracker staging and the candidate graph against frozen original graph code. Raw camera sources and SHA-256 manifest are retained under pipeline/cameras/data/jpeg-decode-sources-20261018.",
+  "raw_probe": "pipeline/runtime/output/input-capture-integration-20261018.json",
+  "matched_clock_policy": "CPU max 1574400 kHz; GPU 816 MHz; unchanged seven-phase LCD scenario and workload, with original terminal renderer.",
+  "matched_runs": [
+    {
+      "run": "input-capture-control-1574-20261018",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recording_drops": 0,
+      "sealed_sessions": 8,
+      "phases": {
+        "quiet": {
+          "fps_per_camera": 29.940637054006913,
+          "model_batch_caller_cpu_ms": 3.1586732115812914,
+          "visible_losses": 2
+        },
+        "busy": {
+          "fps_per_camera": 26.22881706496387,
+          "model_batch_caller_cpu_ms": 9.078515483544304,
+          "visible_losses": 209
+        },
+        "overload": {
+          "fps_per_camera": 19.801322202156385,
+          "model_batch_caller_cpu_ms": 13.154424335008375,
+          "visible_losses": 585
+        }
+      }
+    },
+    {
+      "run": "input-capture-candidate-1574-20261018",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recording_drops": 0,
+      "sealed_sessions": 8,
+      "phases": {
+        "quiet": {
+          "fps_per_camera": 29.954989845871047,
+          "model_batch_caller_cpu_ms": 2.2996771879866515,
+          "visible_losses": 1
+        },
+        "busy": {
+          "fps_per_camera": 29.04598438852044,
+          "model_batch_caller_cpu_ms": 8.191251486238531,
+          "visible_losses": 50
+        },
+        "overload": {
+          "fps_per_camera": 24.453491265836167,
+          "model_batch_caller_cpu_ms": 11.501350163934427,
+          "visible_losses": 321
+        }
+      }
+    },
+    {
+      "run": "input-capture-control2-1574-20261018",
+      "workload_complete": true,
+      "enrollment_completed": 176,
+      "recording_drops": 0,
+      "sealed_sessions": 8,
+      "phases": {
+        "quiet": {
+          "fps_per_camera": 29.961605444234905,
+          "model_batch_caller_cpu_ms": 2.5721746651835375,
+          "visible_losses": 2
+        },
+        "busy": {
+          "fps_per_camera": 28.626409601740228,
+          "model_batch_caller_cpu_ms": 8.631423590221187,
+          "visible_losses": 76
+        },
+        "overload": {
+          "fps_per_camera": 24.197591997162,
+          "model_batch_caller_cpu_ms": 11.486145012379641,
+          "visible_losses": 336
+        }
+      }
+    }
+  ],
+  "interpretation": "The first control drifted low. The second control reached 24.20 overload FPS versus candidate 24.45, so the apparent initial 23% gain is not retained as a code improvement claim. Keep the repeated ~0.21-0.25 ms caller CPU saving and exact inputs/results; no large or sustained throughput gain is established.",
+  "qualification": {
+    "run": "jetson/benchmark/output/faithful-work-reduction-1728-20261018",
+    "scope": "full-device synthetic scene",
+    "clock_policy": "CPU max 1728000 kHz; GPU boosted 816 MHz; production defaults; hardware guard active; no OC3 fallback allowance",
+    "workload_complete": true,
+    "coverage_complete": false,
+    "loaded_30fps_met": false,
+    "services_restored": true,
+    "enrollment_completed": 176,
+    "enrollment_expected": 176,
+    "recorded_pairs": 1389,
+    "recording_drops": 0,
+    "sealed_sessions": 8,
+    "source_digest_sha256": "1c98ad2ae3da39c85078fb416bd3ed7df5d4c5c73681635a300e57abf2042c29",
+    "artifacts_digest_sha256": "83c46c293c202bc0d0907a7ec6ae6252d9cd864221463f647427d8308ca024b0",
+    "phases": {
+      "quiet": {
+        "fps_per_camera": 29.974832457295552,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "normal": {
+        "fps_per_camera": 29.924169621713506,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "enrollment_only": {
+        "fps_per_camera": 29.96681527033738,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "enrollment": {
+        "fps_per_camera": 29.81806448250204,
+        "record_fps": 2.0,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "busy": {
+        "fps_per_camera": 29.314305902564836,
+        "record_fps": 14.8,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "overload": {
+        "fps_per_camera": 26.232068343152577,
+        "record_fps": 14.9,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      },
+      "recovery": {
+        "fps_per_camera": 29.76832394591649,
+        "record_fps": 7.266666666666667,
+        "oc3": {
+          "first": 14,
+          "last": 14
+        },
+        "client_failures": {
+          "preview": 0,
+          "status": 0,
+          "attendance": 0,
+          "display": 0
+        },
+        "lcd_native_sizes": [
+          [
+            1080,
+            1920
+          ]
+        ]
+      }
+    },
+    "limits": "Synthetic compute demand, not perception accuracy. Capture misses and scheduler replacements remain saturation results; 30 FPS under load is not achieved. This final check includes detector conversion capture, face-input batching and lower harness geometry cost, and is not a matched FPS attribution test."
+  },
+  "checks": "Full dev.ps1 verify passed, including graph buffer ownership/fallback tests and exact CPU pixel conversion fallback. The later rejected QImage-first renderer is restored."
+}

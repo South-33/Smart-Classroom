@@ -50,6 +50,8 @@ class _CapturedBatch:
     graph: Any
     model_input: torch.Tensor
     outputs: list[torch.Tensor]
+    bgr_input: torch.Tensor | None = None
+    conversion_buffers: tuple[torch.Tensor, ...] = ()
 
 
 @dataclass
@@ -77,6 +79,7 @@ class YoloCudaGraphs:
         *,
         shared_inputs: dict[tuple[int, ...], torch.Tensor] | None = None,
         max_batch_size: int = 2,
+        capture_bgr: bool = False,
     ) -> YoloCudaGraphs | None:
         if not is_jetson() or not bool(getattr(auto_backend, "end2end", False)):
             return None
@@ -86,7 +89,7 @@ class YoloCudaGraphs:
             return None
         if not _camera_shapes(engine, max_batch_size):
             return None
-        return cls(engine, shared_inputs=shared_inputs, max_batch_size=max_batch_size)
+        return cls(engine, shared_inputs=shared_inputs, max_batch_size=max_batch_size, capture_bgr=capture_bgr)
 
     def __init__(
         self,
@@ -94,6 +97,7 @@ class YoloCudaGraphs:
         *,
         shared_inputs: dict[tuple[int, ...], torch.Tensor] | None = None,
         max_batch_size: int = 2,
+        capture_bgr: bool = False,
     ) -> None:
         import tensorrt as trt
 
@@ -131,20 +135,34 @@ class YoloCudaGraphs:
             for name, tensor in buffers.items():
                 if not context.set_tensor_address(name, tensor.data_ptr()):
                     raise RuntimeError(f"TensorRT rejected graph buffer {name}")
+            bgr_input = rgb = channels = None
+            if capture_bgr:
+                bgr_input = torch.zeros((shape[0], shape[2], shape[3], 3), dtype=torch.uint8, device="cuda")
+                rgb = torch.empty(shape, dtype=torch.uint8, device="cuda")
+                channels = torch.tensor([2, 1, 0], dtype=torch.long, device="cuda")
+
+            def prepare_input():
+                if bgr_input is not None:
+                    torch.index_select(bgr_input.permute(0, 3, 1, 2), 1, channels, out=rgb)
+                    torch.mul(rgb, 1.0 / 255.0, out=buffers["images"])
+
             torch.cuda.synchronize()
             with torch.cuda.stream(self._stream):
                 # Flush dynamic-shape work before capture, as TensorRT requires.
                 for _ in range(3):
+                    prepare_input()
                     if not context.execute_async_v3(self._stream.cuda_stream):
                         raise RuntimeError("TensorRT graph warmup failed")
             self._stream.synchronize()
             graph = torch.cuda.CUDAGraph()
             with torch.cuda.graph(graph, stream=self._stream):
+                prepare_input()
                 if not context.execute_async_v3(self._stream.cuda_stream):
                     raise RuntimeError("TensorRT graph capture failed")
             self._batches[shape] = _CapturedBatch(
                 context, graph, buffers["images"],
                 [buffers[name] for name in sorted(names) if name != "images"],
+                bgr_input, () if bgr_input is None else (rgb, channels),
             )
         if not self._batches:
             raise ValueError("YOLO engine supports neither B1 nor B2")
@@ -161,6 +179,8 @@ class YoloCudaGraphs:
         captured = self._batches.get(tuple(model_input.shape))
         if captured is None or model_input.dtype != captured.model_input.dtype:
             return None
+        if captured.bgr_input is not None and model_input.data_ptr() != captured.model_input.data_ptr():
+            return None  # A captured conversion owns its normalized destination.
         if self._pending_forward is not None:
             raise RuntimeError("YOLO CUDA graph already has an unfinished forward")
         measure = bool(getattr(self, "measure_gpu_execution", False))
@@ -260,6 +280,13 @@ class YoloCudaGraphs:
             shape: captured.model_input
             for shape, captured in self._batches.items()
         }
+
+    def bgr_input_buffer(self, shape: tuple[int, ...], *, dtype: torch.dtype) -> torch.Tensor | None:
+        """Return the raw input when this graph owns detector conversion."""
+        captured = self._batches.get(tuple(shape))
+        if captured is None or captured.model_input.dtype != dtype:
+            return None
+        return captured.bgr_input
 
     def close(self) -> None:
         self._stream.synchronize()

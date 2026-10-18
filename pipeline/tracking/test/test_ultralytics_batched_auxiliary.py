@@ -1,8 +1,37 @@
 from __future__ import annotations
 
 import numpy as np
+import torch
+from types import SimpleNamespace
 
 from pipeline.tracking.tracker import BatchedPersonTracker, split_prepared_end2end_rows
+
+
+def test_prepared_detector_stages_raw_bytes_for_graph_owned_conversion() -> None:
+    tracker = object.__new__(BatchedPersonTracker)
+    normalized = torch.full((2, 3, 4, 5), 9.0)
+    raw = torch.empty((2, 4, 5, 3), dtype=torch.uint8)
+    tracker._cuda_graphs = SimpleNamespace(
+        input_buffer=lambda shape, dtype: normalized,
+        bgr_input_buffer=lambda shape, dtype: raw,
+    )
+    for value in (17, 83):
+        frames = [np.full((4, 5, 3), value + index, dtype=np.uint8) for index in range(2)]
+        result = tracker._prepared_end2end_input(frames, device="cpu", fp16=False)
+        assert result is normalized
+        assert (result == 9).all()  # Conversion belongs to graph replay, after upload.
+        np.testing.assert_array_equal(raw.numpy(), np.stack(frames))
+        assert tracker._prepared_cuda_rgb is None
+        assert tracker._prepared_rgb_index is None
+
+
+def test_prepared_detector_converts_pixels_when_raw_graph_input_is_unavailable() -> None:
+    tracker = object.__new__(BatchedPersonTracker)
+    tracker._cuda_graphs = None
+    frame = np.arange(60, dtype=np.uint8).reshape(4, 5, 3)
+    result = tracker._prepared_end2end_input([frame], device="cpu", fp16=False)
+    expected = torch.from_numpy(frame[:, :, ::-1].copy()).permute(2, 0, 1).unsqueeze(0).float() * (1.0 / 255.0)
+    torch.testing.assert_close(result, expected, rtol=0, atol=0)
 
 
 def test_prepared_detector_keeps_display_evidence_out_of_person_tracker() -> None:
