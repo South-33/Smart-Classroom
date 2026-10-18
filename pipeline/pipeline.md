@@ -77,6 +77,11 @@ benchmark must establish whether this saves processing time under load.
 - **Cross-batch overlap:** after the current model batch finishes, the engine may launch the existing detector CUDA graph for one already-dispatchable next camera pair while current-batch CPU publication/exposure work completes. The scheduler still chooses the newest pair at real dispatch; prefetched results are reused only when both slot/frame keys match exactly, otherwise the one pending result is finished, counted as waste and discarded. No second detector, extra frame queue, threshold, model input, or scheduler selection rule is introduced. The exact final loaded repeat reached about 27.43 FPS/camera in overload versus 25.89 for the matched control, with capture misses falling 92 -> 43, scheduler replacements 137 -> 102, zero recorder drops, and about 91% useful overload prefetches. Recognition fairness remains a separate monitored constraint rather than an FPS correction. See [detector prefetch evidence](../jetson/receipts/detector-cross-batch-prefetch-accepted-20261014.json).
 - **Other attempts:** omitting `nms: false` selected raw output after the dependency update. Both detection and pose builders now pass it explicitly. Loading options cannot change an already-exported head.
 
+An [earlier detector launch](../jetson/receipts/earlier-detector-prefetch-rejected-20261018.json)
+after pose joined improved busy throughput in one screen but left overload
+throughput and recognition queue age unimproved. Keep the existing launch point;
+the extra shared-batch callback did not earn its complexity.
+
 Compact output does not guarantee correct detection. Overlap filtering can remove duplicate rows, but a nested box alone does not prove whether two boxes describe one person or overlapping people. Use exact source-frame outputs to investigate misses or duplicate tracks.
 
 ## Tracking

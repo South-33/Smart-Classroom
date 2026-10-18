@@ -1,0 +1,283 @@
+{
+  "date": "2026-10-18",
+  "decision": "Do not integrate the earlier detector launch. Keep the existing post-model prefetch point.",
+  "trial": "Launch the unchanged existing one-pending detector graph after track_frames returns (pose has joined), before current-batch CPU recognition preparation. Retain the existing late launch fallback, exact slot/frame key reuse and waste discard. No extra graph, context, queue or changed scheduling selection.",
+  "method": "One full candidate against two nearby full controls at CPU 1574.4 MHz/GPU 816 MHz. All have original GC lifecycle and accepted Passage motion work reuse. Candidate permits recorded OC3 fallback, but observed counters stayed flat and clocks stayed unchanged.",
+  "reason": "Busy throughput improved in this screen, but overload throughput and recognition queue age did not. This does not justify an additional callback through the shared model-batch seam.",
+  "runs": {
+    "gc-afternoon-control-1574-20261018": {
+      "workload_complete": true,
+      "coverage_complete": false,
+      "enrollment_images": 176,
+      "recorded_pairs": 1387,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_A": 29.185012974707135,
+          "queue_age_p95_ms": 4362.5350499999995,
+          "eligible": 50,
+          "admitted": 50,
+          "pad_completed_tracks": 44,
+          "identity_completed_tracks": 40,
+          "capture_missing": {
+            "A": 9,
+            "B": 8
+          },
+          "scheduler_replaced": {
+            "A": 12,
+            "B": 13
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        },
+        "overload": {
+          "fps_A": 24.9000989794114,
+          "queue_age_p95_ms": 6954.2035,
+          "eligible": 120,
+          "admitted": 100,
+          "pad_completed_tracks": 84,
+          "identity_completed_tracks": 49,
+          "capture_missing": {
+            "A": 40,
+            "B": 45
+          },
+          "scheduler_replaced": {
+            "A": 106,
+            "B": 103
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        },
+        "recovery": {
+          "fps_A": 29.795986843339218,
+          "queue_age_p95_ms": 2118.1476000000002,
+          "eligible": 40,
+          "admitted": 24,
+          "pad_completed_tracks": 24,
+          "identity_completed_tracks": 23,
+          "capture_missing": {
+            "A": 2,
+            "B": 1
+          },
+          "scheduler_replaced": {
+            "A": 8,
+            "B": 10
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        }
+      }
+    },
+    "gc-afternoon-control2-1574-20261018": {
+      "workload_complete": true,
+      "coverage_complete": false,
+      "enrollment_images": 176,
+      "recorded_pairs": 1383,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_A": 28.92731229795285,
+          "queue_age_p95_ms": 5722.388199999999,
+          "eligible": 52,
+          "admitted": 52,
+          "pad_completed_tracks": 42,
+          "identity_completed_tracks": 39,
+          "capture_missing": {
+            "A": 9,
+            "B": 11
+          },
+          "scheduler_replaced": {
+            "A": 19,
+            "B": 20
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        },
+        "overload": {
+          "fps_A": 24.925572796664593,
+          "queue_age_p95_ms": 6553.994199999999,
+          "eligible": 120,
+          "admitted": 102,
+          "pad_completed_tracks": 86,
+          "identity_completed_tracks": 50,
+          "capture_missing": {
+            "A": 42,
+            "B": 42
+          },
+          "scheduler_replaced": {
+            "A": 105,
+            "B": 106
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        },
+        "recovery": {
+          "fps_A": 29.97077313891386,
+          "queue_age_p95_ms": 6605.3674,
+          "eligible": 40,
+          "admitted": 24,
+          "pad_completed_tracks": 24,
+          "identity_completed_tracks": 24,
+          "capture_missing": {
+            "A": 1,
+            "B": 3
+          },
+          "scheduler_replaced": {
+            "A": 2,
+            "B": 2
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        }
+      }
+    },
+    "early-detector-1574-20261018": {
+      "workload_complete": true,
+      "coverage_complete": false,
+      "enrollment_images": 176,
+      "recorded_pairs": 1378,
+      "recorder_drops": 0,
+      "sealed_sessions": 8,
+      "services_restored": true,
+      "phases": {
+        "busy": {
+          "fps_A": 29.45403336643949,
+          "queue_age_p95_ms": 5986.9942,
+          "eligible": 52,
+          "admitted": 52,
+          "pad_completed_tracks": 40,
+          "identity_completed_tracks": 39,
+          "capture_missing": {
+            "A": 9,
+            "B": 6
+          },
+          "scheduler_replaced": {
+            "A": 5,
+            "B": 9
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        },
+        "overload": {
+          "fps_A": 24.81808679297653,
+          "queue_age_p95_ms": 6764.4455499999995,
+          "eligible": 120,
+          "admitted": 102,
+          "pad_completed_tracks": 86,
+          "identity_completed_tracks": 49,
+          "capture_missing": {
+            "A": 53,
+            "B": 37
+          },
+          "scheduler_replaced": {
+            "A": 98,
+            "B": 116
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        },
+        "recovery": {
+          "fps_A": 29.93215897889036,
+          "queue_age_p95_ms": 6820.644399999999,
+          "eligible": 40,
+          "admitted": 24,
+          "pad_completed_tracks": 24,
+          "identity_completed_tracks": 23,
+          "capture_missing": {
+            "A": 1,
+            "B": 1
+          },
+          "scheduler_replaced": {
+            "A": 2,
+            "B": 3
+          },
+          "oc3": {
+            "first": 15,
+            "last": 15
+          },
+          "cpu_max_khz": [
+            1574400
+          ],
+          "gpu_hz": [
+            816000000
+          ]
+        }
+      }
+    }
+  },
+  "limits": [
+    "One candidate screen is not a repeatable busy-gain claim.",
+    "Launching inside model_batch moves launch CPU into that nested interval; its larger model-stage CPU is not evidence of added aggregate CPU work.",
+    "Sampled prefetch counters are diagnostic windows, not exact phase totals.",
+    "Synthetic completed-work counters do not establish recognition or Passage accuracy."
+  ],
+  "trial_source_sha256": "d21e78f4e50fbf83ac407274e7d3ca3318a4d5c782c6b0c8618c523a11aa9457"
+}
