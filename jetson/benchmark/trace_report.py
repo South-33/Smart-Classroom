@@ -560,7 +560,14 @@ def report_trace(root: Path, work: Path | None = None,
         python_functions["collector_cost_scope"] = "Observed collector-process CPU over whole capture, not target pause time or an FPS correction factor"
     # Normal daemon sleeps dominate a whole-device syscall-duration ranking.
     # Follow the selected worker; the raw system view stays available in inspect.
-    focused = inspect(root, pid=focus_pid, limit=8, work=work) if focus_pid is not None else findings
+    # Only syscall/stack detail below needs a second worker-scoped read. A
+    # normal capture has neither: reuse its findings instead of rescanning all
+    # scheduling, memory, CUDA and workload rows for fields that are absent.
+    focused = (
+        inspect(root, pid=focus_pid, limit=8, work=work)
+        if focus_pid is not None and {"io", "stacks"}.intersection(metadata.get("detail", {}))
+        else findings
+    )
     stack_callchains = [{"pid": row.get("pid"), "source": row.get("source"), "samples": row.get("samples"),
                          "partial_unwinds": row.get("partial_unwinds"),
                          "frames": [{"name": frame.get("name"), "mapping": frame.get("mapping")}

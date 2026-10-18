@@ -113,7 +113,7 @@ def test_power_transitions_preserve_missing_samples_and_counter_reset():
     assert transitions[2]["observed_between_seconds"][1] is None  # Older rows lack a read-end bound.
 
 
-def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
+def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path, monkeypatch):
     (tmp_path / "result.json").write_text(json.dumps({
         "trace_bounds_ns": [1_000_000_000, 1_050_000_000],
         "gpu_mode": "deep",
@@ -286,6 +286,26 @@ def test_trace_window_clips_intervals_and_keeps_perfetto_gpu_evidence(tmp_path):
     assert (tmp_path / "brief.json").exists()
     report_trace(tmp_path, work, start=.005, seconds=.025, html=True)
     assert (tmp_path / "report.html").exists()
+    # Selecting a worker alone must not repeat the full native census. I/O
+    # detail still needs its own worker ranking, distinct from system calls.
+    import jetson.benchmark.trace_report as reader
+    original_inspect = reader.inspect
+    calls = []
+    def observed_inspect(*args, **kwargs):
+        calls.append(kwargs.get("pid"))
+        return original_inspect(*args, **kwargs)
+    monkeypatch.setattr(reader, "inspect", observed_inspect)
+    capture = json.loads((tmp_path / "result.json").read_text())
+    capture["detail"] = {"python": {"pid": 77}}
+    (tmp_path / "result.json").write_text(json.dumps(capture))
+    report_trace(tmp_path, work, start=.005, seconds=.025)
+    assert calls == [None]
+    calls.clear()
+    capture["detail"]["io"] = {}
+    (tmp_path / "result.json").write_text(json.dumps(capture))
+    scoped = report_trace(tmp_path, work, start=.005, seconds=.025)
+    assert calls == [None, 77]
+    assert scoped["wait_followup"]["syscalls"][0]["pid"] == 77
     # An OC event at a phase edge can be absent from both within-phase deltas.
     diagnosis["phases"]["normal"].update(oc3_counter={"first": 0, "last": 0}, gpu_clock_steps_hz=[816000000])
     diagnosis["phases"]["busy"] = {**diagnosis["phases"]["normal"],

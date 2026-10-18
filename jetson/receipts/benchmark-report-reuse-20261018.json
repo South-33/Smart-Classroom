@@ -1,0 +1,24 @@
+{
+  "date": "2026-10-18",
+  "decision": "Accept: reuse existing system findings when no I/O or native-stack detail needs a separate worker-scoped ranking.",
+  "purpose": "Remove an unused second whole-device analysis from the offline report; no collector, raw evidence, report content or production behavior changes.",
+  "input_run": "jetson/benchmark/output/faithful-open-costs-20261018",
+  "source": "Closed 171-second whole-device CUDA trace; 4,154,141 scheduling intervals; 57 collected files verified by SHA-256; no Perfetto/CUPTI loss.",
+  "method": "One instrumented control report followed by one candidate on the same saved evidence and warm laptop caches; SQL start markers locate redundant reads. This is a single offline timing screen, not a device/FPS result.",
+  "wall_seconds": {
+    "control": 98.739,
+    "candidate": 69.47131850000005,
+    "saved": 29.267681499999952,
+    "reduction_percent": 29.641460314566636
+  },
+  "byte_exact_outputs": {
+    "brief.json": true,
+    "diagnosis.json": true,
+    "detail.json": true,
+    "timeline.jsonl": true
+  },
+  "preserved": "Captures with I/O or native-stack detail still run the selected-worker analysis. Default reports keep the same selected PID and follow-up instructions.",
+  "validation": "10 system-trace reader tests passed, including default reuse and worker-scoped syscall preservation.",
+  "raw_check": "jetson/benchmark/output/report-reuse-check-20261018.json",
+  "raw_check_sha256": "82613c3f0ef42c3ba0fa074507cf8dc30794cfc501d7aee580d6c0ddcb9fb8bc"
+}
