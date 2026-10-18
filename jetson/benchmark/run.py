@@ -1755,7 +1755,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             memory = system_memory_snapshot()
             row = {"wall_ns":time.perf_counter_ns(),"phase":phase["name"],"cpu_percent":cpu,
                    "gpu_percent":gpu,"memory":memory,
-                   "oc3_count":oc3_current,"oc3_read_end_wall_ns":oc3_read_end,
+                   "oc3_count":oc3_current,"oc3_read_start_wall_ns":sampler_wall_started,
+                   "oc3_read_end_wall_ns":oc3_read_end,
                    "sampler_cost_previous":previous_sampler_cost}
             handle.write(json.dumps(row,separators=(",",":"))+"\n")
             previous_sampler_cost = {

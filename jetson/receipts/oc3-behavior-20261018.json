@@ -54,5 +54,22 @@
     "https://forums.developer.nvidia.com/t/about-system-throttled-due-to-over-current/292659/15",
     "https://forums.developer.nvidia.com/t/oc3-raised-at-current-lower-than-critical/321989/6"
   ],
-  "validation": "108 benchmark tests passed, including startup policy, fresh-count precedence and fallback-state joins."
+  "validation": "108 benchmark tests passed, including startup policy, fresh-count precedence and fallback-state joins.",
+  "ordinary_live_followup": {
+    "scope": "Most recent retained ordinary production engine lifetime longer than one hour; occupancy not audited, not a capacity or reliability guarantee.",
+    "samples": 1454,
+    "first_utc": "2026-10-18T10:49:50.361+00:00",
+    "last_utc": "2026-10-18T14:52:03.131+00:00",
+    "uptime_first_seconds": 9.288,
+    "uptime_last_seconds": 14540.547,
+    "oc3_counter_steps": [
+      25
+    ],
+    "oc3_missing_samples": 0,
+    "software_fallback_samples": {
+      "None": 1454
+    },
+    "saved_samples_path": "pipeline/runtime/output/oc3-live-followup-samples-20261018.jsonl",
+    "saved_samples_sha256": "d503484b498fc2b8dd74ae1cb09356375332d380da06962277ef1d2cfef0e5ba"
+  }
 }
