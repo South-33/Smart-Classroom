@@ -49,6 +49,29 @@ def test_python_profile_keeps_framework_samples_without_faking_cpu_or_thread_ide
     assert summary["read_errors"] == 2 and summary["leaf_functions_truncated"]
 
 
+def test_python_thread_reader_excludes_venv_callers_and_does_not_invent_time_windows(tmp_path):
+    from jetson.benchmark.python_profile import summarize
+    (tmp_path / "result.json").write_text(json.dumps({"python_profile": {"source_root": "/repo"}}))
+    (tmp_path / "python.speedscope.json").write_text(json.dumps({
+        "shared": {"frames": [
+            {"name": "infer", "file": "/repo/pipeline/runtime/engine.py", "line": 10},
+            {"name": "wait", "file": "/repo/.venv/lib/python3.10/site-packages/torch/cuda/streams.py", "line": 20},
+        ]},
+        "profiles": [{"name": 'pthread 1 "MainThread"', "samples": [[0, 1], [0]]},
+                     {"name": 'pthread 2 "viewer"', "samples": [[1], [1], [1]]}],
+    }))
+    summary = inspect(tmp_path, python_thread="MainThread")
+    assert summary["samples"] == 2 and summary["profiles"] == 1
+    assert summary["selected_profile_names"] == ['pthread 1 "MainThread"']
+    assert summary["project_callers"] == [["infer", "pipeline/runtime/engine.py", 10, 2]]
+    assert summary["leaf_functions"][0][0] == "wait"  # Framework evidence remains visible.
+    assert len(summary["available_profiles"]) == 2
+    assert summarize(tmp_path, thread="absent")["samples"] == 0
+    for options in ({"seconds": 1}, {"start": 1}, {"pid": 123}, {"events": True}, {"work": tmp_path}):
+        with pytest.raises(ValueError, match="no source timestamps"):
+            inspect(tmp_path, python_thread="MainThread", **options)
+
+
 def test_native_query_sorts_delayed_packets_without_losing_them(monkeypatch, tmp_path):
     launcher = tmp_path / "trace_processor"
     launcher.write_text("#!/usr/bin/env python3\n")

@@ -1,0 +1,114 @@
+{
+  "date": "2026-10-18",
+  "purpose": "Locate remaining CPU work in the unchanged loaded full-appliance benchmark. Diagnostic only; external sampling adds observer cost.",
+  "scope": "60 seconds starting in busy; includes observer cost; not capacity evidence",
+  "workload": "jetson/benchmark/output/remaining-cpu-workload-20261018",
+  "profile_root": "jetson/benchmark/output/remaining-cpu-profile-20261018",
+  "collector": {
+    "rate_hz": 49,
+    "nonblocking": true,
+    "version": "py-spy 0.4.2",
+    "errors": [],
+    "exit": 0,
+    "samples": 41750,
+    "read_errors": 0
+  },
+  "workload_exit": 0,
+  "raw_profile_sha256": "9e73e43a158c9eb8c0cdb92921cf93e382b7d1dbc97120ff5629a5d116c76a28",
+  "profiles": 24,
+  "main_thread_samples": 2126,
+  "main_thread_leaf_functions": [
+    [
+      "synchronize",
+      ".venv/lib/python3.10/site-packages/torch/cuda/streams.py",
+      379
+    ],
+    [
+      "_prepared_end2end_input",
+      "pipeline/tracking/tracker.py",
+      159
+    ],
+    [
+      "match_pose_to_tracks",
+      "pipeline/pose/yolo_pose_frame.py",
+      133
+    ],
+    [
+      "_native_pose_face_geometries",
+      "pipeline/recognition/pose_face_crop.py",
+      88
+    ],
+    [
+      "update",
+      "pipeline/tracking/native_tracktrack.py",
+      85
+    ],
+    [
+      "geometry",
+      "jetson/benchmark/run.py",
+      84
+    ],
+    [
+      "solve_pose_geometry",
+      "pipeline/recognition/native_pose_geometry.py",
+      66
+    ],
+    [
+      "track_frames",
+      "pipeline/tracking/tracker.py",
+      63
+    ],
+    [
+      "__init__",
+      "<string>",
+      58
+    ],
+    [
+      "_prepared_end2end_output_rows",
+      "pipeline/tracking/tracker.py",
+      53
+    ],
+    [
+      "_update_person_activity",
+      "pipeline/runtime/engine.py",
+      46
+    ],
+    [
+      "record",
+      ".venv/lib/python3.10/site-packages/torch/cuda/streams.py",
+      46
+    ],
+    [
+      "copy_to_reusable_cpu",
+      "pipeline/runtime/tensorrt_graph.py",
+      45
+    ],
+    [
+      "predict_batch",
+      "pipeline/recognition/anti_spoof_tensorrt.py",
+      44
+    ],
+    [
+      "filter",
+      "pipeline/tracking/native_tracktrack.py",
+      43
+    ],
+    [
+      "_run_inference",
+      "pipeline/runtime/engine.py",
+      32
+    ],
+    [
+      "replace",
+      "/usr/lib/python3.10/dataclasses.py",
+      32
+    ],
+    [
+      "_snapshot",
+      "pipeline/recognition/live.py",
+      26
+    ]
+  ],
+  "interpretation": "Waiting stacks are not CPU percentages. Detector input conversion is a visible caller-side cost; test capturing the same operations in the existing graph. Native pose association and geometry remain other measurable CPU leads. Do not add overlapping call counts as elapsed time.",
+  "harness_change": "Existing trace inspect can select Python profile names by substring and excludes the project virtual environment from project callers while retaining framework leaves. No timestamp or native thread identity is invented."
+}

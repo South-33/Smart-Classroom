@@ -453,6 +453,11 @@ The laptop report shows bounded project callers, their leaf functions and all
 leaf functions separately, with truncation and read-error counts. Classification
 uses the captured source root; framework and out-of-project observations remain
 visible. `python.speedscope.json` and `python-collector.log` retain the wider view.
+Use `benchmark trace inspect <run> --python-thread MainThread` to select profile
+names containing that text. Results list available and selected profiles, so
+waiting viewers do not obscure the inference thread. Frameworks under `.venv`
+stay visible as leaves but are excluded from project callers. This read also
+works on saved Python-only profiles; it does not accept time, PID or job windows.
 These are stack observations, not CPU percentages or exact call durations.
 Nonblocking reads can be inconsistent; Speedscope does not retain individual
 source timestamps and its thread labels can be pthread IDs rather than native

@@ -850,11 +850,17 @@ def _cuda_call_links(events, work):
 
 
 def inspect(root: Path, start: float = 0, seconds: float | None = None,
-            pid: int | None = None, limit: int = 12, work: Path | None = None, *, events: bool = False) -> dict:
+            pid: int | None = None, limit: int = 12, work: Path | None = None, *, events: bool = False,
+            python_thread: str | None = None) -> dict:
     if not math.isfinite(start) or start < 0 or (seconds is not None and (not math.isfinite(seconds) or seconds <= 0)):
         raise ValueError("Window start must be nonnegative; seconds must be positive and finite")
     if limit < 1:
         raise ValueError("Limit must be positive")
+    if python_thread is not None:
+        if start != 0 or seconds is not None or pid is not None or work is not None or events:
+            raise ValueError("Python stack samples have no source timestamps or native TIDs; inspect them without window/PID/work/event options")
+        from .python_profile import summarize
+        return {"purpose": "python_profile", **summarize(root.resolve(), limit, thread=python_thread)}
     if events and seconds is None:
         raise ValueError("Text events need --seconds to bound the selected window")
     root = root.resolve()

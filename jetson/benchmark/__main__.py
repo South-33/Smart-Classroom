@@ -219,6 +219,7 @@ def main() -> int:
     inspect.add_argument("--start", type=float, default=0, help="Seconds from trace origin")
     inspect.add_argument("--seconds", type=float)
     inspect.add_argument("--pid", type=int)
+    inspect.add_argument("--python-thread", help="Read saved Python samples whose profile names contain this text; separate from timestamp/PID windows")
     inspect.add_argument("--work", type=Path, help="Compute run with saved call IDs and clock anchors; join caller states")
     inspect.add_argument("--limit", type=int, default=12, help="Maximum rows per ranked table")
     inspect.add_argument("--events", action="store_true", help="Ordered text events with original timing and recorded links; --seconds is required")
@@ -239,7 +240,7 @@ def main() -> int:
     if args.action == "trace":
         from .system_trace import capture, inspect as inspect_trace, query as query_trace
         if args.trace_action == "inspect":
-            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit, args.work, events=args.events), indent=None if args.events else 2))
+            print(json.dumps(inspect_trace(args.run, args.start, args.seconds, args.pid, args.limit, args.work, events=args.events, python_thread=args.python_thread), indent=None if args.events else 2))
         elif args.trace_action == "query":
             print(json.dumps(query_trace(args.database, args.sql, args.limit), indent=2))
         elif args.trace_action == "report":

@@ -8,20 +8,27 @@ import subprocess
 import time
 
 
-def summarize(root: Path, limit: int = 8) -> dict:
+def summarize(root: Path, limit: int = 8, *, thread: str | None = None) -> dict:
     path = root / "python.speedscope.json"
     data = json.loads(path.read_text())
     metadata_path = root / "result.json"
     metadata = json.loads(metadata_path.read_text()) if metadata_path.exists() else {}
     source_root = (metadata.get("python_profile", {}).get("source_root") or "").replace("\\", "/").rstrip("/")
     frames = data["shared"]["frames"]
+    source_files = [frame.get("file", "").replace("\\", "/") for frame in frames]
+    project_frames = {
+        index for index, file in enumerate(source_files)
+        if source_root and file.startswith(source_root + "/")
+        and not file.startswith(source_root + "/.venv/")
+        and "/site-packages/" not in file
+    }
+    selected = [profile for profile in data["profiles"] if thread is None or thread in profile.get("name", "")]
     callers, leaves, all_leaves = Counter(), Counter(), Counter()
     samples = project_samples = 0
-    for profile in data["profiles"]:
+    for profile in selected:
         for stack in profile["samples"]:
             samples += 1
-            project = [index for index in stack if source_root and
-                       frames[index].get("file", "").replace("\\", "/").startswith(source_root + "/")]
+            project = [index for index in stack if index in project_frames]
             if stack:
                 all_leaves[stack[-1]] += 1
             if project:
@@ -34,16 +41,18 @@ def summarize(root: Path, limit: int = 8) -> dict:
         result = []
         for index, count in counts.most_common(limit):
             frame = frames[index]
-            file = frame.get("file") or ""
-            parts = file.replace("\\", "/").split("/")
-            normalized = file.replace("\\", "/")
+            normalized = source_files[index]
+            parts = normalized.split("/")
             display = normalized[len(source_root)+1:] if source_root and normalized.startswith(source_root + "/") else "/".join(parts[-3:])
             result.append([frame["name"], display, frame.get("line"), count])
         return result
 
     log = root / "python-collector.log"
     counts = re.search(r"Samples: (\d+) Errors: (\d+)", log.read_text(errors="replace")) if log.exists() else None
-    return {"samples": samples, "profiles": len(data["profiles"]), "project_samples": project_samples,
+    return {"samples": samples, "profiles": len(selected), "project_samples": project_samples,
+            "thread_filter": thread,
+            "selected_profile_names": [profile.get("name") for profile in selected],
+            "available_profiles": [{"name": profile.get("name"), "samples": len(profile["samples"])} for profile in data["profiles"]],
             "collector_reported_samples": int(counts[1]) if counts else None,
             "read_errors": int(counts[2]) if counts else None,
             "columns": ["function", "file", "line", "stack_observations"],
