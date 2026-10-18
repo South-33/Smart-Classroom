@@ -1343,7 +1343,7 @@ def test_empty_evidence_cannot_claim_coverage_or_comparison(tmp_path):
     assert not compare_runs(first,second)["comparable"]
 
 
-def test_gc_phase_cost_excludes_startup_and_shutdown_but_retains_raw_pauses(tmp_path):
+def test_gc_phase_cost_excludes_startup_and_shutdown_but_retains_raw_pauses(tmp_path, capsys):
     root = empty_run(tmp_path / "run", "same")
     result = json.loads((root / "result.json").read_text())
     result["measurement_start_wall_ns"] = 1_000_000_000
@@ -1365,6 +1365,20 @@ def test_gc_phase_cost_excludes_startup_and_shutdown_but_retains_raw_pauses(tmp_
     assert measured["calls"] == 1 and not measured["intervals_sampled"]
     assert measured["wall_ms"]["max"] == 1
     assert len(raw) == 3
+    assert measured["collections"][0]["trigger_stack"] is None  # Older evidence.
+
+    events[1].update(
+        generation=2, collected=0, uncollectable=0, thread_name="monitor",
+        trigger_stack=[{"file": "/stdlib/json/decoder.py", "line": 353, "function": "raw_decode"}],
+    )
+    (root / "stages.jsonl").write_text("\n".join(json.dumps(event) for event in events))
+    summary, _, _ = summarize(root)
+    collection, = summary["phases"]["normal"]["stages"]["python_gc"]["collections"]
+    assert collection["collected"] == 0 and collection["thread_name"] == "monitor"
+    assert collection["trigger_stack"] == events[1]["trigger_stack"]
+    from jetson.benchmark.__main__ import show_summary
+    show_summary(summary)
+    assert "longest trigger=decoder.py:353 raw_decode, collected=0" in capsys.readouterr().out
 
 
 def test_summary_rejects_less_than_scheduled_enrollment_demand(tmp_path):

@@ -639,6 +639,18 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                      -(event["end"]["thread_cpu_ns"]-event["start"]["thread_cpu_ns"]))/1e6
                     for event in stage_events
                 )}
+            if stage == "python_gc":
+                timing[stage]["collections"] = [
+                    {
+                        "start_wall_ns": event["start"]["wall_ns"],
+                        "wall_ms": (event["end"]["wall_ns"] - event["start"]["wall_ns"]) / 1e6,
+                        **{key: event.get(key) for key in (
+                            "work_id", "thread_name", "generation", "collected",
+                            "uncollectable", "trigger_stack",
+                        )},
+                    }
+                    for event in stage_events
+                ]
             by_slot = stage_interval_stats_by_slot(stage_events)
             if by_slot:
                 timing[stage]["by_slot"] = by_slot

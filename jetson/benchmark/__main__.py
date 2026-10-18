@@ -114,6 +114,16 @@ def show_summary(summary: dict) -> None:
             f" | full GC: {full_gc['interval_samples']} pauses, max {number(full_gc['wall_ms']['max'])} ms"
             if full_gc else ""
         )
+        collections = (full_gc or {}).get("collections") or ()
+        if collections:
+            longest = max(collections, key=lambda row: row["wall_ms"])
+            stack = longest.get("trigger_stack") or ()
+            trigger = stack[0] if stack else {}
+            location = (
+                f"{Path(trigger['file']).name}:{trigger.get('line', '?')} {trigger.get('function', '?')}"
+                if trigger.get("file") else "?"
+            )
+            gc_note += f"; longest trigger={location}, collected={number(longest.get('collected'))}"
         print(f"{name}: {costs} | service CPU: {services}{gc_note}")
     capacity_limits = set(summary.get("capacity_limits") or ())
     for label, items in (

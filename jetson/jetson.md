@@ -1005,6 +1005,8 @@ startup and shutdown collections remain in raw evidence.
 Each event also retains a short trigger stack of code locations, without source
 text, locals or frame objects. It shows where collection started, not where all
 reclaimed objects were allocated.
+Reports retain those rare collection details under the GC stage; the CLI shows
+the longest pause's trigger and reclaimed count. Older evidence stays unknown.
 Callbacks retain rare events without acquiring observer locks; shutdown writes
 them into the existing stage evidence. Smaller-generation collections are not
 observed. See the [GC attribution check](receipts/benchmark-gc-attribution-20261018.json)
