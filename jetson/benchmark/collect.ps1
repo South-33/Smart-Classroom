@@ -17,6 +17,37 @@ function Invoke-Collector([string]$Action, [string]$Digest = "") {
     if ($Digest) { $collectorArgs += $Digest }
     Invoke-CurrentRemotePython -Script "jetson/benchmark/collect.py" -Arguments $collectorArgs -CaptureOutput
 }
+function Invoke-CollectionTransfer([string[]]$Paths) {
+    $transfer = [System.Diagnostics.Process]::new()
+    $transfer.StartInfo.FileName = "scp"
+    $transfer.StartInfo.UseShellExecute = $false
+    $transfer.StartInfo.CreateNoWindow = $true
+    $transfer.StartInfo.Arguments = (@(
+        "-q", "-r", "-i", $JetsonDefaults.KeyPath,
+        "-o", "ConnectTimeout=7", "-o", "ServerAliveInterval=15",
+        "-o", "ServerAliveCountMax=3", "-o", "StrictHostKeyChecking=accept-new"
+    ) + $Paths | ForEach-Object { ConvertTo-WindowsProcessArgument $_ }) -join " "
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
+    $nextNotice = 15
+    $started = $false
+    try {
+        $started = $transfer.Start()
+        if (-not $started) { throw "Could not start collection transfer" }
+        while (-not $transfer.WaitForExit(1000)) {
+            if ($elapsed.Elapsed.TotalSeconds -ge $nextNotice) {
+                $bytes = (Get-ChildItem -LiteralPath $staging -File -Recurse | Measure-Object Length -Sum).Sum
+                $payloadNote = if ($null -ne $snapshot.total_bytes) { "{0:N1} MiB" -f ($snapshot.total_bytes / 1MB) } else { "unknown" }
+                Write-Host ("Transfer staging (unverified): {0:N1} MiB after {1:N0}s; protected payload {2}. Hash verification follows." -f ($bytes / 1MB), $elapsed.Elapsed.TotalSeconds, $payloadNote)
+                $nextNotice = $elapsed.Elapsed.TotalSeconds + 15
+            }
+        }
+        return $transfer.ExitCode
+    }
+    finally {
+        if ($started -and -not $transfer.HasExited) { $transfer.Kill($true) }
+        $transfer.Dispose()
+    }
+}
 $snapshot = Invoke-Collector "snapshot" | ConvertFrom-Json
 $sizeNote = if ($null -ne $snapshot.total_bytes) { "; {0:N2} GiB" -f ($snapshot.total_bytes / 1GB) } else { "" }
 Write-Host "Collection: $(@($snapshot.files.PSObject.Properties).Count) protected files$sizeNote. Existing staging is resumable; device evidence stays until hash verification."
@@ -73,8 +104,8 @@ if ($needsTransfer) {
         # drops, scp leaves the completed files in staging and the next collect
         # resumes from the immutable device snapshot instead of deleting them.
         Write-Host "Copying saved evidence to laptop staging. This can take several minutes."
-        & scp -q -r -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote" "$staging/"
-        if ($LASTEXITCODE -ne 0) { throw "Collection transfer failed; verified staging is retained. Run the same command to resume. Device evidence is retained." }
+        $transferExit = Invoke-CollectionTransfer @("$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote", "$staging/")
+        if ($transferExit -ne 0) { throw "Collection transfer failed; verified staging is retained. Run the same command to resume. Device evidence is retained." }
     }
     else {
         $resumedFiles = 0
@@ -93,8 +124,8 @@ if ($needsTransfer) {
             $temporary = "$targetFile.collecting-$PID"
             Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
             $remoteFile = "$($JetsonDefaults.User)@$($JetsonDefaults.HostName):$remote/$($entry.Name)"
-            & scp -q -i $JetsonDefaults.KeyPath -o ConnectTimeout=7 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new $remoteFile $temporary
-            if ($LASTEXITCODE -ne 0) {
+            $transferExit = Invoke-CollectionTransfer @($remoteFile, $temporary)
+            if ($transferExit -ne 0) {
                 Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
                 throw "Collection resume failed for $($entry.Name); verified staging is retained. Device evidence is retained."
             }
@@ -111,6 +142,7 @@ if ($needsTransfer) {
 else {
     if (-not $copied) { $copied = $destination }
 }
+Write-Host "Verifying $(@($snapshot.files.PSObject.Properties).Count) protected files before releasing device evidence."
 foreach ($entry in $snapshot.files.PSObject.Properties) {
     # After release, these two reports can be rebuilt from the verified source
     # evidence. The initial copy still verifies every file before deletion.
@@ -151,6 +183,7 @@ $resultPath = Join-Path $destination "result.json"
 if (Test-Path -LiteralPath $resultPath -PathType Leaf) {
     $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     if ($result.scope -eq "full-device synthetic scene") {
+        Write-Host "Rebuilding the compute report from verified laptop evidence."
         $python = Join-Path $repoRoot ".venv\Scripts\python.exe"
         if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
             throw "Project Python is required to rebuild collected benchmark reports: $python"
