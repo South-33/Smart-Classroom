@@ -1691,6 +1691,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
     previous_status_cost = None
     service_groups: dict[str, tuple[str, str]] = {}
     previous_service_samples: dict[str, tuple[int, float]] = {}
+    reported_phase: str | None = None
     started_at = previous_at
     cpu_path = Path("/proc/stat")
     gpu_path = Path("/sys/devices/platform/17000000.gpu/load")
@@ -1722,6 +1723,14 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
             if scene.started is None and now-started_at > 180:
                 raise TimeoutError("Production initialization and fresh frames from both cameras did not arrive within 180 seconds")
             phase = scene.phase()
+            if scene.started is not None and reported_phase != phase["name"]:
+                print(
+                    f"Phase started: {phase['name']}; people/faces per camera="
+                    f"{phase['people']}/{phase['faces']}; camera/LCD viewers="
+                    f"{phase['viewers']}/{phase.get('lcd_viewers', 0)}",
+                    flush=True,
+                )
+                reported_phase = phase["name"]
             remote_launched = client_units is None or any("-remote-" in unit for unit in client_units)
             wanted = {(slot, index) for slot, count in (
                 ("A", phase["viewers"]), ("B", phase["viewers"]),

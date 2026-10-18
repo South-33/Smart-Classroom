@@ -1014,6 +1014,8 @@ Harness work also changes observed capacity. Keep measurement-method changes
 separate from production gains:
 
 Viewers and API polling start after the benchmark remote process is launched.
+The runner announces each measured phase and its requested scene/viewer demand
+using the existing phase state, with no extra device sampling.
 This removes impossible prelaunch requests while retaining all measured demand
 and failures. The [startup check](receipts/benchmark-client-startup-20261018.json)
 completed the full workload; outside-phase failures fell to 21 from over 300 in
