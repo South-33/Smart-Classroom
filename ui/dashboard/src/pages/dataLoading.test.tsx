@@ -285,6 +285,20 @@ it("does not poll profiles while the page is hidden", async () => {
   expect(apiGet).not.toHaveBeenCalled();
 });
 
+it("reuses the profile report when the server revision is unchanged", async () => {
+  const report = candidateReport();
+  report.revision = "profiles-r1";
+  vi.mocked(apiGet)
+    .mockResolvedValueOnce(report)
+    .mockResolvedValue({ available: true, revision: "profiles-r1", unchanged: true });
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  expect(host.textContent).toContain("Unnamed profiles");
+  await act(async () => vi.advanceTimersByTimeAsync(10000));
+  expect(apiGet).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(apiGet).mock.calls[1]![0]).toContain("revision=profiles-r1");
+  expect(host.querySelector(".candidate-profile-card")).not.toBeNull();
+});
+
 it("keeps rejected evidence inspectable without offering it for enrollment", async () => {
   const report = candidateReport();
   report.profiles[0].usable_capture_count = 0;

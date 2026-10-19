@@ -72,6 +72,8 @@ interface FaceGalleryEncounter extends UnknownRecord {
 
 export interface FaceGalleryReviewPayload extends UnknownRecord {
   available?: boolean;
+  revision?: string;
+  unchanged?: boolean;
   mode?: string;
   automatic_linking?: boolean;
   grouping_role?: string;

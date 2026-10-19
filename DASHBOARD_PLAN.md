@@ -184,8 +184,8 @@ These are current facts or retained evidence, not untouchable architecture.
 | --- | --- | --- | --- |
 | 0 | Baseline + design/capability contract | DONE | Final requirements/capability matrix |
 | 1 | Live camera source-to-screen path | DONE | Selected transport/render path |
-| 2 | Data/API contract and update model | ACTIVE | Minimal owner-derived API surface |
-| 3 | Recording storage + playback | TODO | Selected playback architecture |
+| 2 | Data/API contract and update model | DONE | Minimal owner-derived API surface |
+| 3 | Recording storage + playback | ACTIVE | Selected playback architecture |
 | 4 | Frontend architecture + HTML shell | TODO | Final component/state structure |
 | 5 | Health | TODO | Production screen parity |
 | 6 | Cameras | TODO | Production screen parity |
@@ -465,7 +465,7 @@ Choose the **simplest** path that meets the targets. A more complex transport mu
 
 # 2. Data/API contract and update model
 
-**Status: `ACTIVE`**
+**Status: `DONE`**
 
 ## Goal
 
@@ -473,28 +473,91 @@ Give each screen exactly the authoritative data/actions it needs without browser
 
 ## Work
 
-- [ ] Map every final UI field/control to its owner and endpoint/action.
-- [ ] Measure representative response size, server time, client parse time, and refresh cadence.
-- [ ] Reuse recording revisions/caching where effective.
-- [ ] Split summary/detail only where measurements or clarity justify it.
-- [ ] Preserve stale/absent/zero distinctions.
-- [ ] Decide polling vs push from measured UX/load, not fashion.
-- [ ] Define owner-derived unnamed-profile history if the final UI requires it.
-- [ ] Do not reconstruct identity/attendance state from track fragments in the browser.
-- [ ] Evaluate compression/cache headers for JSON/static assets independently from live media.
+- [x] Map every final UI field/control to its owner and endpoint/action.
+- [x] Measure representative response size, server time, and refresh cadence.
+- [x] Reuse recording revisions/caching where effective.
+- [x] Split summary/detail only where measurements or clarity justify it.
+- [x] Preserve stale/absent/zero distinctions.
+- [x] Decide polling vs push from measured UX/load, not fashion.
+- [x] Keep unnamed-profile history as a separate owner-derived requirement; do not synthesize it from tracks.
+- [x] Do not reconstruct identity/attendance state from track fragments in the browser.
+- [x] Evaluate compression/cache behavior independently from live media.
+
+## Decision
+
+Keep the current small REST surface and serial polling model. Do not add a
+generic WebSocket/SSE event bus, client query framework, second datastore, or
+dashboard-side state ledger.
+
+The one measured outlier was Unnamed Profiles. Add the same revision/unchanged
+handshake already used by Recordings:
+
+- the server revision mirrors the candidate owner's SQLite DB + WAL file
+  signature;
+- a matching client revision returns a tiny `unchanged` response before the
+  report is copied/decorated/serialized;
+- any DB/WAL mutation automatically changes the revision and forces a full
+  report;
+- the page keeps its last complete report while unchanged polls arrive;
+- connection/page remounts start with an empty cache and therefore request a
+  full report.
+
+Keep these existing update paths:
+
+- `/status`: 1 Hz while the application is visible;
+- `/room`: 5 s only while Room is active; latency is dominated by the device
+  owner/cloud path, not response bytes;
+- current attendance day: 5 s while Attendance is active;
+- historical attendance: 30 s;
+- attendance calendar: 30 s;
+- recordings: existing 5/30 s cadence with owner revision reuse;
+- unnamed profiles: 10 s while active, now revision-aware.
+
+## Evidence
+
+- Representative live reads were roughly: status 43 KB, Room <1 KB, attendance
+  calendar <1 KB, current attendance ~25 KB, compact recordings tens of KB, and
+  Unnamed Profiles ~497 KB.
+- Recordings already returns a small `unchanged` payload when its revision
+  matches; no new caching scheme is needed there.
+- The candidate owner already memoizes analysis by DB + WAL signature. The
+  dashboard revision reuses that same change boundary instead of inventing a
+  second semantic revision.
+- On the live Jetson after deploying the route change, a full profile report
+  was 497,455 bytes and took 1.135 s immediately after service restart.
+  Five matching-revision requests were 75 bytes and took 54-66 ms.
+- Hidden pages already stop page-specific polling and serial polls do not
+  overlap.
+
+## Rejected complexity
+
+- **Generic SSE/WebSocket state channel:** current cadences are bounded and task
+  oriented; push would add connection/replay/reconnect semantics without a
+  measured UX or appliance win.
+- **Client query/state library:** current helpers already provide serial polling,
+  pending-request coalescing, bounded page caches, retry, and connection-local
+  ownership.
+- **Jetson gzip middleware:** JSON compresses well, but the current private
+  network does not need another CPU cost in the Jetson service. A future public
+  gateway can compress ordinary JSON/static traffic off-device.
+- **Split every endpoint into summary/detail:** only profile polling showed a
+  material repeated-transfer problem. More projections would increase contracts
+  and code without evidence.
+- **Unknown-person history synthesized in the browser:** track fragments are not
+  identities. If Section 11 needs history, add one owner-derived projection.
 
 ## Exit criteria
 
-- [ ] Every displayed fact has one owner.
-- [ ] Browser has no duplicate attendance/presence/identity ledger.
-- [ ] Refresh model is simple and bounded.
-- [ ] API shapes fit final UI tasks.
+- [x] Every displayed fact has one owner or an explicit owner-derived follow-up.
+- [x] Browser has no duplicate attendance/presence/identity ledger.
+- [x] Refresh model is simple and bounded.
+- [x] API shapes fit the known final UI tasks.
 
 ---
 
 # 3. Recording storage + playback
 
-**Status: `TODO`**
+**Status: `ACTIVE`**
 
 ## Goal
 

@@ -574,6 +574,27 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         assert capture["face_height"] == 112
         assert capture["image_path"].endswith(f"/{capture['capture_id']}/image")
         assert '"embedding":' not in encoded.casefold()
+        assert payload["revision"]
+
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        try:
+            connection.request(
+                "GET",
+                "/api/v1/face-gallery/review"
+                f"?revision={payload['revision']}",
+            )
+            response = connection.getresponse()
+            unchanged = json.loads(response.read())
+            assert response.status == 200
+            assert unchanged == {
+                "available": True,
+                "revision": payload["revision"],
+                "unchanged": True,
+            }
+        finally:
+            connection.close()
 
         image_bytes = client.get_face_gallery_capture_image(capture["capture_id"])
         decoded = cv2.imdecode(

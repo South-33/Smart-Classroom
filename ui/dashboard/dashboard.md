@@ -235,6 +235,13 @@ while new captures arrive. Unknown history needs an owner-derived projection if
 the UI requires it; do not scan all samples on each poll or treat track fragments
 as distinct people. A longer client timeout does not remove query work.
 
+Unnamed-profile polling also carries the last candidate DB/WAL revision. A
+matching revision returns only `available`, `revision` and `unchanged`
+before the server copies or serializes the full review report. On the October 19
+live Jetson, the full report was about 497 KB; five unchanged responses were 75
+bytes and returned in about 54-66 ms. Keep this narrow owner-revision path rather
+than adding a dashboard-wide push/cache system.
+
 ## State boundaries to preserve
 
 - No metric observations means count zero and null duration; a measured zero has a positive sample count. Missing/stale is different. Some bookkeeping metrics sample zero per cycle; those counts are not model calls.

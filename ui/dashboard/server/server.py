@@ -70,6 +70,19 @@ logger = logging.getLogger(__name__)
 DEFAULT_FACE_CANDIDATE_DB = Path("data/runtime/candidate_faces.sqlite3")
 
 
+def _path_revision(path: Path) -> str:
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return "-"
+    return f"{int(stat.st_mtime_ns):x}-{int(stat.st_size):x}"
+
+
+def _candidate_review_revision(path: Path) -> str:
+    source = Path(path).resolve()
+    return f"{_path_revision(source)}:{_path_revision(Path(str(source) + '-wal'))}"
+
+
 @dataclass(frozen=True, slots=True)
 class EncodedPreview:
     slot_id: str
@@ -700,10 +713,30 @@ class RemoteServer:
         if error := self._auth_error(request):
             return error
         try:
+            requested_revision = str(request.query_params.get("revision") or "").strip()
+            revision = _candidate_review_revision(self.face_candidate_db_path)
+            if requested_revision and requested_revision == revision:
+                return self._json({
+                    "available": self.face_candidate_db_path.is_file(),
+                    "revision": revision,
+                    "unchanged": True,
+                })
             report = await run_in_threadpool(
                 candidate_review_payload,
                 self.face_candidate_db_path,
             )
+            # A capture can land while the cached report is being copied.
+            # Retry once so the revision normally describes the returned
+            # analysis instead of forcing one extra poll to see that capture.
+            after_revision = _candidate_review_revision(self.face_candidate_db_path)
+            if after_revision != revision:
+                report = await run_in_threadpool(
+                    candidate_review_payload,
+                    self.face_candidate_db_path,
+                )
+                revision = _candidate_review_revision(self.face_candidate_db_path)
+            else:
+                revision = after_revision
             encounters = []
             for raw in report.get("encounters") or []:
                 if not isinstance(raw, dict):
@@ -723,6 +756,7 @@ class RemoteServer:
                 encounter["captures"] = captures
                 encounters.append(encounter)
             payload = dict(report)
+            payload["revision"] = revision
             payload["encounters"] = encounters
             return self._json(payload)
         except (OSError, ValueError, sqlite3.Error) as exc:

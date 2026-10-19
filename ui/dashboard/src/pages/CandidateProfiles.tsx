@@ -1,14 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, getFaceGalleryCaptureImage, sendControl, setFaceGalleryReviewAction } from "../api";
 import { number, record, text } from "../lib/data";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type { FaceGalleryCapture, FaceGalleryReviewPayload, SmartCampusStatus } from "../types";
-
-async function fetchProfiles() {
-  const report = await apiGet<FaceGalleryReviewPayload>("/api/v1/face-gallery/review");
-  if (report.error) throw new Error(report.error);
-  return report;
-}
 
 function FaceImage({ capture }: { capture: FaceGalleryCapture }) {
   const [source, setSource] = useState("");
@@ -32,6 +26,21 @@ function seenAt(value: number | undefined): string {
 }
 
 export function CandidateProfilesPage({ active, status }: { active: boolean; status?: SmartCampusStatus | null }) {
+  const reportCache = useRef<FaceGalleryReviewPayload | null>(null);
+  const fetchProfiles = useCallback(async () => {
+    const cached = reportCache.current;
+    const query = cached?.revision
+      ? `?revision=${encodeURIComponent(cached.revision)}`
+      : "";
+    const report = await apiGet<FaceGalleryReviewPayload>(`/api/v1/face-gallery/review${query}`);
+    if (report.error) throw new Error(report.error);
+    if (report.unchanged && cached) {
+      if (report.revision) cached.revision = report.revision;
+      return cached;
+    }
+    reportCache.current = report;
+    return report;
+  }, []);
   const { data: report, error, retry: refresh } = useRemoteQuery("profiles", fetchProfiles, {
     active, intervalMs: 10000, cacheSize: 1,
   });
