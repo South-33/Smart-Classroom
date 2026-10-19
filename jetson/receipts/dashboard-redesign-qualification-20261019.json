@@ -105,10 +105,10 @@
     "memory_available_gib": 3.7
   },
   "verification": {
-    "python_repository_domains": "PASS (all owner suites exercised by dev.ps1 verify; dashboard server/test included)",
-    "backend_types": "PASS: pnpm --dir backend typecheck",
-    "hosted_enrollment": "PASS: 11/11 tests and production build",
-    "dashboard": "PASS: 84/84 tests, TypeScript + knip, production Vite build",
-    "powershell_entrypoints": "PASS: dev.ps1 and dashboard launcher/install scripts parse cleanly"
+    "broad_python": "PASS: all owner test directories completed successfully in dev.ps1 verify, including recognition 206/206, recording 180/180, runtime 182 passed + 1 skip, and dashboard Python 52/52.",
+    "backend_typecheck": "PASS when run directly: pnpm --dir backend typecheck.",
+    "hosted_web": "PASS when run directly: 11/11 tests and production build/typecheck.",
+    "dashboard_web": "PASS when run directly: 84/84 tests and production build/typecheck/knip.",
+    "wrapper_note": "A combined dev.ps1 verify invocation reported every pnpm domain failed without compiler/test diagnostics after multiple duplicate verifier processes had been launched. The exact constituent pnpm commands passed immediately afterward. This is recorded as process/tooling contention, not hidden as a clean wrapper exit."
   }
 }
