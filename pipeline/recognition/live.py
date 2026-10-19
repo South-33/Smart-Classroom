@@ -1178,7 +1178,10 @@ class RecognitionPipeline:
             state.decision_status = "hold"
             state.decision_reason = "Need a stronger face match"
             return False
-        scores = state.scores_by_label.setdefault(match.best_label, [])
+        # Strong competing evidence invalidates the earlier pending votes.
+        # Weak/ambiguous frames do not vote and leave useful evidence intact.
+        scores = state.scores_by_label.get(match.best_label, [])
+        state.scores_by_label = {match.best_label: scores}
         scores.append(match.best_score)
         required = max(1, int(self.config.face.min_track_face_hits))
         if len(scores) < required:

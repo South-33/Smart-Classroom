@@ -54,9 +54,33 @@ def test_one_lucky_embedding_does_not_join_profiles() -> None:
 def test_added_visits_cannot_extend_the_fixed_identity_reference() -> None:
     rows = _rows("a", [0, 1], visit=1)
     rows += _rows("b", [49, 50], visit=2)
+    assert sorted(sorted(profile["encounter_ids"]) for profile in _profiles(rows)) == [["a", "b"]]
     rows += _rows("c", [99, 100], visit=3)
     profiles = _profiles(rows)
-    assert sorted(sorted(profile["encounter_ids"]) for profile in profiles) == [["a", "b"], ["c"]]
+    assert sorted(sorted(profile["encounter_ids"]) for profile in profiles) == [["a"], ["b"], ["c"]]
+
+
+def test_physical_conflict_cannot_hide_an_ambiguous_identity_competitor() -> None:
+    roots = _rows("a", [0, 1], visit=1) + _rows("b", [100, 101], visit=2)
+    query = _rows("query", [50, 51], visit=3)
+    assert sorted(sorted(profile["encounter_ids"]) for profile in _profiles(roots + query)) == [["a"], ["b"], ["query"]]
+    # Deliberately model an incorrect prior admission. The query coappears with
+    # that member, so it cannot be the member's person. That conflict must not
+    # hide root a and make equally similar root b look like a confident match.
+    wrong_member = _rows("wrong", [0, 1], visit=3)
+    rows = roots + wrong_member + query
+    for index, row in enumerate(rows):
+        row["capture_sequence"] = index
+    profiles = _profiles(rows)
+    assert sorted(sorted(profile["encounter_ids"]) for profile in profiles) == [["a", "wrong"], ["b"], ["query"]]
+
+
+def test_later_competitor_reopens_an_earlier_provisional_join() -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("query", [45, 46], visit=2)
+    assert len(_profiles(rows)) == 1
+    rows += _rows("b", [90, 91], visit=3)
+    profiles = _profiles(rows)
+    assert sorted(sorted(profile["encounter_ids"]) for profile in profiles) == [["a"], ["b"], ["query"]]
 
 
 def test_ambiguous_competitors_remain_separate() -> None:
@@ -74,6 +98,11 @@ def test_mixed_seed_cannot_authorize_future_members() -> None:
 def test_simultaneous_same_camera_tracks_stay_separate() -> None:
     rows = _rows("a", [0, 1], visit=1) + _rows("b", [0, 1], visit=1)
     assert len(_profiles(rows)) == 2
+
+
+def test_separate_visits_do_not_form_a_continuous_presence_window() -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("b", [0, 1], visit=2) + _rows("c", [0, 1], visit=3)
+    assert [sorted(profile["encounter_ids"]) for profile in _profiles(rows)] == [["a", "b", "c"]]
 
 
 def test_one_source_face_cannot_authorize_a_cross_visit_group() -> None:

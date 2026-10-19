@@ -499,6 +499,28 @@ def test_identity_lock_clears_prelock_pad_crop() -> None:
     assert pipeline.approved_face_count() == 0
 
 
+def test_strong_competing_match_restarts_pending_identity_confirmation() -> None:
+    config = AppConfig()
+    config.face.min_track_face_hits = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), _SourceEmbedder(_detection(bbox=(20, 20, 120, 120))))
+    pipeline.prepare(np.zeros((720, 1280, 3), dtype=np.uint8), [_track()], frame_index=1, timestamp_ms=33)
+    state = pipeline.states[7]
+
+    def strong(label: str) -> None:
+        pipeline._apply_match(7, state, MatchResult(
+            best_label=label, best_score=.9, second_label=None, second_score=None,
+            score_margin=None, accepted_label=label, is_known=True, status="accepted",
+        ))
+
+    for label in ("Alice", "Alice", "Bob", "Alice"):
+        strong(label)
+    assert state.locked_label is None
+    strong("Alice")
+    assert state.locked_label is None
+    strong("Alice")
+    assert state.locked_label == "Alice"
+
+
 def test_locked_identity_rechecks_after_source_time_interval() -> None:
     pipeline = _anti_spoof_pipeline()
     pipeline.config.face.min_track_face_hits = 1

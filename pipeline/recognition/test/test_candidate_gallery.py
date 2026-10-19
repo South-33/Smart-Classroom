@@ -717,7 +717,7 @@ def test_retention_cannot_turn_an_admitted_member_into_an_identity_bridge(tmp_pa
     store = CandidateFaceStore(path, backend_id="adaface-test-rgb-v1",
                                min_interval_seconds=1, max_captures=6,
                                max_captures_per_encounter=2)
-    for track, angle in ((1, 0), (2, 50), (3, 100)):
+    for track, angle in ((1, 0), (2, 30), (3, 80)):
         for index in (1, 2):
             radians = math.radians(angle + index - 1)
             assert _record(store, track_id=track, frame_index=track * 10 + index,

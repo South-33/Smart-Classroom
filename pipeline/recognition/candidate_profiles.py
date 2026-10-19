@@ -7,7 +7,7 @@ suggestion never changes enrollment, attendance, or the explicit review graph.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
 import numpy as np
@@ -145,15 +145,15 @@ def _vectors(rows: Sequence[Mapping[str, Any]]) -> np.ndarray | None:
     return np.stack(values)
 
 
-def _overlap(first: Sequence[Mapping[str, Any]], second: Sequence[Mapping[str, Any]]) -> bool:
-    windows: dict[tuple[str, str], list[float]] = {}
-    for row in first:
-        key = (str(row["run_id"]), str(row["slot_id"]))
-        windows.setdefault(key, []).append(float(row["timestamp_ms"]))
-    for key, times in windows.items():
-        other = [float(row["timestamp_ms"]) for row in second if (str(row["run_id"]), str(row["slot_id"])) == key]
-        if other and min(times) <= max(other) and min(other) <= max(times):
-            return True
+def _overlap(first: set[str], second: set[str], windows: Mapping[str, tuple[str, str, float, float]]) -> bool:
+    # Separate visits leave gaps. Compare their actual capture intervals,
+    # never a continuous first-to-last envelope across the whole group.
+    for member in first:
+        run, slot, start, end = windows[member]
+        for other_member in second:
+            other_run, other_slot, other_start, other_end = windows[other_member]
+            if (run, slot) == (other_run, other_slot) and start <= other_end and other_start <= end:
+                return True
     return False
 
 
@@ -164,6 +164,7 @@ class _Group:
     seed: list[int]
     namespace: tuple[str, int, str] | None
     suggested: bool = False
+    admissions: list[tuple[set[str], list[int]]] = field(default_factory=list)
 
 
 def build_candidate_profiles(
@@ -181,8 +182,15 @@ def build_candidate_profiles(
     namespace_of: dict[int, tuple[str, int, str]] = {}
     qualities = []
     sequence = []
+    windows: dict[str, tuple[str, str, float, float]] = {}
     for position, row in enumerate(rows):
-        by_encounter.setdefault(str(row["encounter_id"]), []).append(position)
+        member = str(row["encounter_id"])
+        by_encounter.setdefault(member, []).append(position)
+        timestamp = float(row["timestamp_ms"])
+        bounds = windows.get(member)
+        windows[member] = (str(row["run_id"]), str(row["slot_id"]),
+                           min(bounds[2], timestamp) if bounds else timestamp,
+                           max(bounds[3], timestamp) if bounds else timestamp)
         quality = capture_quality(row)
         qualities.append(quality)
         sequence.append(float(row["capture_sequence"]) if "capture_sequence" in row.keys() else float(row["created_at"]))
@@ -206,38 +214,43 @@ def build_candidate_profiles(
     cannot_link = {frozenset(pair) for pair in topology["cannot_link_pairs"]}
     groups: list[_Group] = []
     eligible_seeds: dict[tuple[str, int, str], list[_Group]] = {}
+
+    def matching_group(component: set[str], positions: list[int], namespace: tuple[str, int, str] | None) -> _Group | None:
+        matrix = comparisons.get(namespace)
+        seeds = eligible_seeds.get(namespace, [])
+        captures = [rows[position] for position in positions]
+        if matrix is None or not seeds or not all(qualities[position]["eligible"] for position in positions) or len({str(row["face_sha256"]) for row in captures}) < 2:
+            return None
+        query_positions = [local_position[position] for position in positions]
+        seed_positions = [local_position[position] for group in seeds for position in group.seed]
+        scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=(0, 2))
+        ranked = np.argsort(-scores, kind="stable")
+        best = int(ranked[0])
+        second = float(scores[ranked[1]]) if len(ranked) > 1 else -1.0
+        if float(scores[best]) < PROFILE_MATCH_THRESHOLD or float(scores[best]) - second < PROFILE_MATCH_MARGIN:
+            return None
+        group = seeds[best]
+        others = group.members - component
+        # Physical exclusions can veto a join, never hide a close competitor
+        # and promote a less certain alternative after an incorrect admission.
+        if any(frozenset((first, second)) in cannot_link for first in component for second in others):
+            return None
+        if _overlap(component, others, windows):
+            return None
+        return group
+
     for component in components:
         positions = sorted((position for member in component for position in by_encounter[member]), key=lambda position: sequence[position])
         keys = {namespace_of[position] for position in positions}
         namespace = next(iter(keys)) if len(keys) == 1 else None
         matrix = comparisons.get(namespace)
-        seeds = eligible_seeds.get(namespace, [])
-        compatible: list[tuple[float, _Group]] = []
         captures = [rows[position] for position in positions]
         usable = all(qualities[position]["eligible"] for position in positions)
-        if usable and matrix is not None and seeds and len({str(row["face_sha256"]) for row in captures}) >= 2:
-            query_positions = [local_position[position] for position in positions]
-            seed_positions = [local_position[position] for group in seeds for position in group.seed]
-            scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=(0, 2))
-            for seed_index in np.argsort(-scores, kind="stable"):
-                score = float(scores[seed_index])
-                # Lower competitors cannot change the threshold/margin result.
-                if score < PROFILE_MATCH_THRESHOLD - PROFILE_MATCH_MARGIN:
-                    break
-                group = seeds[int(seed_index)]
-                if any(frozenset((first, second)) in cannot_link for first in component for second in group.members):
-                    continue
-                if _overlap(captures, [rows[position] for position in group.positions]):
-                    continue
-                compatible.append((score, group))
-                if len(compatible) == 2:
-                    break
-        best = compatible[0] if compatible else None
-        second = compatible[1][0] if len(compatible) > 1 else -1.0
-        if best and best[0] >= PROFILE_MATCH_THRESHOLD and best[0] - second >= PROFILE_MATCH_MARGIN:
-            best[1].members.update(component)
-            best[1].positions.extend(positions)
-            best[1].suggested = True
+        best = matching_group(component, positions, namespace)
+        if best is not None:
+            best.members.update(component)
+            best.positions.extend(positions)
+            best.admissions.append((component, positions))
         else:
             first_encounter = str(captures[0]["encounter_id"])
             seed = by_encounter[first_encounter][:2]
@@ -247,6 +260,21 @@ def build_candidate_profiles(
                 indices = [local_position[position] for position in seed]
                 if float(matrix[np.ix_(indices, indices)].min()) >= PROFILE_MATCH_THRESHOLD:
                     eligible_seeds.setdefault(namespace, []).append(group)
+
+    # A later independent root can make an earlier provisional join ambiguous.
+    # Check every admission against the final original roots before publishing.
+    # Decide all removals before mutation; detached encounters do not seed more
+    # decisions or move to another identity during this pass.
+    rejected = [(group, component, positions) for group in groups for component, positions in group.admissions
+                if matching_group(component, positions, group.namespace) is not group]
+    for group, component, positions in rejected:
+        group.members.difference_update(component)
+        removed = set(positions)
+        group.positions[:] = [position for position in group.positions if position not in removed]
+        seed = by_encounter[str(rows[positions[0]]["encounter_id"])][:2]
+        groups.append(_Group(set(component), positions, seed, group.namespace))
+    for group in groups:
+        group.suggested = any(component.issubset(group.members) for component, _positions in group.admissions)
 
     profiles = []
     for group in groups:

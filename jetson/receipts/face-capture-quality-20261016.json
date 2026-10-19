@@ -842,5 +842,145 @@
       "pipeline/recognition/output/production-readiness-20261016/final-check.json": "9b19490f5b3c782efcc80762a5fc871af9aebc185e7b2e4b9f4819d242250c8e",
       "pipeline/recognition/output/production-readiness-20261016/crossday-media-availability.json": "aa4061d1b097e744d7f991a516711fae7b032927c7c0f713f0fd8d5fd32d7e0b"
     }
+  },
+  "system_reliability_review_20261019": {
+    "checked_at_utc": "2026-10-19T08:13:38.583370+00:00",
+    "goal": "Automatically maintain reliable, separate person profiles across normal visits and days; build a useful partial set within a few clear passages, improve evidence without reference drift, and support later recognition efficiently. Routine operation must not depend on manual face sorting or repairs.",
+    "production_reliability_established": false,
+    "original_evidence": {
+      "captures": 1286,
+      "new_since_prior_review": 394,
+      "quality_eligible_captures": 432,
+      "encounters": 782,
+      "automatic_multi_encounter_groups": 22,
+      "cross_day_groups": 7,
+      "independently_labelled_encounters": 0,
+      "original_pixels_sha256_verified": 1286,
+      "saved_quality_remeasured_with_no_eligibility_changes": true,
+      "named_reference_agreement_captures": 17,
+      "profiles_with_multiple_clear_named_reference_votes": 0
+    },
+    "grouping_and_matching_fixes": {
+      "physical_veto": "Rank all original roots before physical/cannot-link exclusions; a conflict can veto the winner but cannot hide a competing score and promote another identity. Reproduced an incorrect admission causing this second misassignment in the original implementation.",
+      "late_competitor": "Recheck automatic admissions against every original root established in the rebuild. Withdraw an uncertain admission without assigning it elsewhere or using it as a new reference during that pass.",
+      "presence_intervals": "Use cached per-encounter capture intervals; separate visits are not continuous presence between the first and last observation.",
+      "named_confirmation": "A strong separated competing label invalidates pending votes. Weak or ambiguous frames do not vote; locked identity rechecks retain their existing contradiction behavior.",
+      "original_implementation_failures_reproduced_and_fixed": {
+        "physical_conflict_domino": {
+          "baseline_reproduced": true,
+          "corrected_passes": true
+        },
+        "late_competitor": {
+          "baseline_reproduced": true,
+          "corrected_passes": true
+        },
+        "pending_confirmation_contradiction": {
+          "baseline_reproduced": true,
+          "corrected_passes": true
+        }
+      },
+      "original_snapshot_replay": {
+        "before": {
+          "groups": 739,
+          "multi_encounter_groups": 22,
+          "cross_day_groups": 7,
+          "ready_to_review": 68
+        },
+        "after": {
+          "groups": 749,
+          "multi_encounter_groups": 16,
+          "cross_day_groups": 7,
+          "ready_to_review": 78
+        },
+        "withdrawn_encounter_pair_joins": 17,
+        "additional_encounter_pair_joins": 0,
+        "manual_inputs_used": false
+      },
+      "operating_point_changed": false,
+      "new_models_or_runtime_settings": 0,
+      "limits": "Withdrawals show uncertainty, not independently proven wrong identities. Fixed references and conservative vetoes reduce propagation paths but cannot certify the initial roots or every direct match."
+    },
+    "usefulness_gap": {
+      "eligible_encounters_with_one_source": 142,
+      "eligible_encounters_total": 253,
+      "same_reference_proxy_pairs_remaining_split": 14,
+      "proxy_split_causes": {
+        "one_source_encounter": 11,
+        "historical_rejected_sources": 2,
+        "direct_root_threshold": 1
+      },
+      "caution": "Reference agreement is diagnostic, not independent identity truth. Current two-source evidence cannot confidently connect many short encounters. Single-source joins or lower thresholds are not validated by these observations."
+    },
+    "runtime_audit": {
+      "sessions": 602,
+      "recorder_track_rows": 655722,
+      "per_session_distinct_face_match_results": 59671,
+      "accepted_match_results": 55,
+      "simultaneous_low_overlap_tracks_both_accepted_as_one_identity": 0,
+      "limits": "Repeated/overlapping recordings and correlated frames are not independent visits. Candidate-label changes are not accepted identity swaps. Zero collision warnings is not a false-match-rate estimate."
+    },
+    "jetson_grouping_cost": {
+      "one_blas_thread": true,
+      "trials_per_case": 3,
+      "original_snapshot_before_median_ms": 162.81288000755012,
+      "original_snapshot_after_median_ms": 168.6415569856763,
+      "full_cap_unrelated_after_median_ms": 440.36121596582234,
+      "full_cap_one_repeated_identity_after_median_ms": 800.9724139701575,
+      "scope": "Read-only grouping CPU cost. Synthetic rows benchmark unrelated roots and repeated visits to one identity at the 1500-capture cap. No loaded capacity or identity-accuracy claim."
+    },
+    "maintenance": {
+      "removed_images_from_working_store": 842,
+      "removed_no_usable_source_images": 833,
+      "removed_images_in_visually_rejected_groups": 9,
+      "whole_provisional_groups_removed": 535,
+      "all_original_evidence_preserved_in_snapshots": true,
+      "surviving_source_rows_byte_identical": true,
+      "cleanup_not_used_to_score_grouping": true,
+      "no_further_deletions_after_user_clarified_focus": true,
+      "remaining_rejected_rows": 21,
+      "remaining_rejected_rows_reason": "Kept with otherwise useful original encounters rather than removing or replacing their immutable references; these rows remain ineligible."
+    },
+    "source_retention": {
+      "restored_originals_still_hash_verified_after_three_days": 7,
+      "missing": 0,
+      "older_unrecovered_originals": 35,
+      "older_unrecovered_derivatives": 35
+    },
+    "verification": {
+      "full_project_verify": "passed before the final pending-confirmation correction",
+      "final_recognition_tests_passed": 194,
+      "static_analysis": "passed",
+      "deployed_grouping_sha256": "06adba7496b0257e0c378036c16304717ad0e4d170878565815f76a25e4354a3",
+      "deployed_matching_sha256": "1430f19793f6d8d2e9372d7dde124eb6af3c542d5c7fd842a78f2fb65f1c7dfd",
+      "authenticated_api_groups_match_owner": true,
+      "all_five_services_active": true,
+      "recorder_preserved": true,
+      "named_registry_unchanged": true,
+      "deployment": "Exact selective source hashes verified; older full-deployment manifest not refreshed."
+    },
+    "production_finish_line": "Measure automatic group purity, return-visit grouping and duplicate burden on independently identified people across days and conditions. Demonstrate useful profiles after roughly two to three clear ordinary passages, reviewed naming without repairing groups, correct later held-out recognition, source retention and acceptable loaded appliance behavior. More unlabelled crops alone cannot establish this.",
+    "research_scope": "NIST identification evaluation and uncertainty-aware clustering motivate measuring false joins and missed returns under deployment conditions; neither validates this deployment or supplies its operating thresholds.",
+    "primary_sources": [
+      "https://www.nist.gov/publications/face-recognition-vendor-test-frvt-part-2-identification",
+      "https://openaccess.thecvf.com/content/ICCV2021W/RLQ/papers/Debnath_UAC_An_Uncertainty-Aware_Face_Clustering_Algorithm_ICCVW_2021_paper.pdf"
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/manifest.json": "dc1f754ba518dcfb2120a91ef80c080e69ccbd6fa21b8b079a58438471ddca2d",
+      "pipeline/recognition/output/passive-review-20261019/capture-audit.json": "0d480b337763dff83461d655908885c8a3f9030240c4e196514df760a891672d",
+      "pipeline/recognition/output/passive-review-20261019/remeasurement.json": "7b7a5f5822ce575d064d7b5f77e8327ddea5a16303936e8c3426323db5283376",
+      "pipeline/recognition/output/passive-review-20261019/comparison.json": "17419f33310a7eeabff3536333dc4625c13f59e358356e9011aada16caa45919",
+      "pipeline/recognition/output/passive-review-20261019/visual-quality-observations.json": "214ac0f5fe912c242f176519ef3be593b7a25dfa5e52a4e471eee137180278ae",
+      "pipeline/recognition/output/passive-review-20261019/cleanup-plan.json": "14c5a2e487abbe71455daa5623b34ba20e8611130df559dfe9ba16b7498b0675",
+      "pipeline/recognition/output/passive-review-20261019/cleanup-result.json": "b8b6d09a38bf23dd4d3790f6b31d5562d303faba9a4c2ea9327d2d308a1b848a",
+      "pipeline/recognition/output/passive-review-20261019/post-cleanup-verification.json": "c94ad07dd2d4b66776533d137d9da0567a3e7b97031203f60e2d238f69d30428",
+      "pipeline/recognition/output/passive-review-20261019/grouping-study.json": "a924343dfd413bc3e5b4e37a890db7d0378c9b37030e64d8d67a80c235f71939",
+      "pipeline/recognition/output/passive-review-20261019/grouping-audit.json": "f0b108218a1bfcca334a0e531e3f6a903b84f64c283b7aa189f7e266f5b8fe6e",
+      "pipeline/recognition/output/passive-review-20261019/fragmentation-diagnostics.json": "b0138112897957292fbe1fcff74ad9f88efa8013be88e38efd74e2f84b7ae434",
+      "pipeline/recognition/output/passive-review-20261019/grouping-fix-replay.json": "25776c591c76b55359acd35a96628dbabe073f6ba225fa00723fe4a5035e0ca4",
+      "pipeline/recognition/output/passive-review-20261019/grouping-device-cost.json": "d75f64e1d2c2336b5d2e1b62d0b3a1827dcac6cf6322e77b3b7a98bb54d5bb23",
+      "pipeline/recognition/output/passive-review-20261019/runtime-matching-audit.json": "db115a1f984498fcf13547836ff83df82d0e184db77fa736c5b93789b53519de",
+      "pipeline/recognition/output/passive-review-20261019/source-retention-check.json": "56872a05a32fa57bac6ac75333ce70cbf6cfd048b6ed2e4a6e84c3e585086136",
+      "pipeline/recognition/output/passive-review-20261019/deployed-check.json": "49ed8418096eef2711cc55f2eb0f264ba5c61147965b640767df11f3f51f78dc"
+    }
   }
 }
