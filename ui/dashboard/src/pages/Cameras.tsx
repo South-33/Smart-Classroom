@@ -22,7 +22,7 @@ function cameraError(error: unknown, live = false) {
     };
   }
   if (lower.includes("401") || lower.includes("unauthorized") || lower.includes("forbidden")) {
-    return { title: "Camera settings blocked", detail: "The Jetson rejected this desktop connection. Check the remote token. Retrying automatically." };
+    return { title: "Camera settings blocked", detail: "The Jetson rejected this dashboard connection. Check the remote token. Retrying automatically." };
   }
   if (lower.includes("timed out") || lower.includes("connection") || lower.includes("request")) {
     return { title: "Jetson unavailable", detail: "Camera settings could not be reached. Live status will recover automatically when the connection returns." };

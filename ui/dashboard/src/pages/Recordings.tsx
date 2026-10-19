@@ -97,7 +97,7 @@ function recordingError(error: unknown): string {
     return "The connected Jetson does not expose this recording API yet. Restart the remote service after deployment and this page will recover automatically.";
   }
   if (lower.includes("unauthorized") || lower.includes("forbidden")) {
-    return "The Jetson rejected this desktop connection. Check the remote access token.";
+    return "The Jetson rejected this dashboard connection. Check the remote access token.";
   }
   if (
     lower.includes("timed out")
