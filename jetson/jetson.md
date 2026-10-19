@@ -24,8 +24,13 @@ native face alignment, the review flow, all-person collection and loaded checks.
 The loaded workload forces ambiguous PAD and retains no gallery samples; its
 completed enrollment/recording work does not establish collection-write capacity
 under saturation. The separate accepted-person smoke saves and compares two
-samples without changing enrollment. Natural current-contract captures,
-independent return-visit labels and authorized naming acceptance remain open.
+samples without changing enrollment. The October 19 accepted-write stress
+separately filled an isolated gallery and exercised writes/retention alongside
+the standard GPU workload; see the [writer measurements](receipts/face-capture-quality-20261016.json).
+It restored normal capture near 30 FPS, but the 40-write/s overload still missed
+the recording target. Controlled injections do not qualify natural collection
+or identity accuracy. Independent return-visit labels and authorized naming
+acceptance remain open.
 [Pipeline](../pipeline/pipeline.md#candidate-review-and-promotion) owns the private
 comparison command; no visit schedule is needed.
 

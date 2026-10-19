@@ -1056,5 +1056,200 @@
       "pipeline/recognition/output/passive-review-20261019/review-form-check.json": "8dbac7776d3d7bb56d87952ef885d6ab93da75312ecc4a9023dc968d511a61ec"
     },
     "evaluation_source_sha256": "6cbe263fb0c3324d1c68aca6317cc292fce21d68baa544f55d4f5b3707db63ca"
+  },
+  "accepted_write_load_20261019": {
+    "checked_at_utc": "2026-10-19T09:19:47.269598+00:00",
+    "scope": "Controlled accepted-write pressure added to the existing full-device synthetic benchmark. Exact saved face pixels with synthetic coherent random 512-dimensional embeddings, no named truth or live identity score claim.",
+    "recipe": {
+      "seed": 20261019,
+      "prefill_rows": 1500,
+      "two_distinct_source_images": "First two numerically eligible distinct PNG hashes in preserved snapshot row order.",
+      "prefill_groups": 750,
+      "incoming_cadence": "Every two seconds, two source images 0.4 seconds apart for 2 * phase.faces new isolated track epochs.",
+      "requested_rates_per_second": {
+        "normal": 4,
+        "enrollment": 4,
+        "busy": 12,
+        "overload": 40,
+        "recovery": 2
+      },
+      "flush_owner": "Unchanged production background status writer; no extra flush worker.",
+      "standard_benchmark_semantics": "PAD remains forced ambiguous; independent controlled collector submissions bypass PAD/identity semantics while the normal GPU workload runs.",
+      "configuration": "Unchanged seven standard 30-second phases and 20-second warmup; both cameras, enrollment and appliance clients active.",
+      "trial_driver_sha256": "a5bb3f172c0a10002b7daf7912fadded4e179791497a714d0a545e629e4a7d33",
+      "coherent_vectors": "NumPy default_rng(20261019), float32 standard-normal 512-vectors normalized to unit length; both sources in each isolated epoch share its vector."
+    },
+    "correction": "Leave ten-percent headroom after whole-profile retention; reuse prepared sample results only for unchanged exact embedding/quality/bbox inputs; derive reviewed protection directly from action participants without replaying singleton graphs.",
+    "production_source_lines_net": -10,
+    "recognition_tests_passed": 198,
+    "cases": {
+      "baseline": {
+        "candidate_gallery_sha256": "c317d99b0f6ad58137bb7a3284558871711568353a1eb7f66cb2fc6338c8a779",
+        "requested": 0,
+        "accepted": 0,
+        "pending_at_end": 0,
+        "dropped_pending": 0,
+        "retained_rows": 1500,
+        "flush_ms": null,
+        "record_ms": null,
+        "enrollment_completed": 176,
+        "recording_pairs": 1385,
+        "recording_drops": 0,
+        "workload_complete": true,
+        "coverage_complete": false,
+        "loaded_30fps_met": false,
+        "services_restored": true,
+        "camera_fps_A_B": {
+          "normal": [
+            29.90448821984731,
+            29.90448821984731
+          ],
+          "busy": [
+            29.676107405041083,
+            29.676107405041083
+          ],
+          "overload": [
+            27.02891439668777,
+            27.02891439668777
+          ],
+          "recovery": [
+            29.954775219440346,
+            29.954775219440346
+          ]
+        },
+        "recording_fps": {
+          "normal": 2.0,
+          "busy": 14.833333333333334,
+          "overload": 14.866666666666667,
+          "recovery": 7.133333333333334
+        }
+      },
+      "before": {
+        "candidate_gallery_sha256": "c317d99b0f6ad58137bb7a3284558871711568353a1eb7f66cb2fc6338c8a779",
+        "requested": 1860,
+        "accepted": 1860,
+        "pending_at_end": 0,
+        "dropped_pending": 0,
+        "retained_rows": 1500,
+        "flush_ms": {
+          "p50": 1387.335633044131,
+          "p95": 3018.052478018217,
+          "max": 3197.267933981493
+        },
+        "record_ms": {
+          "p50": 3.7094770232215524,
+          "p95": 20.227908692322668,
+          "max": 171.41196900047362
+        },
+        "enrollment_completed": 176,
+        "recording_pairs": 1052,
+        "recording_drops": 0,
+        "workload_complete": false,
+        "coverage_complete": false,
+        "loaded_30fps_met": false,
+        "services_restored": true,
+        "camera_fps_A_B": {
+          "normal": [
+            20.80607766750153,
+            20.80607766750153
+          ],
+          "busy": [
+            21.012355009605923,
+            21.012355009605923
+          ],
+          "overload": [
+            18.28967447772073,
+            18.326180814003607
+          ],
+          "recovery": [
+            21.619489745417564,
+            21.619489745417564
+          ]
+        },
+        "recording_fps": {
+          "normal": 2.0,
+          "busy": 11.133333333333333,
+          "overload": 8.766666666666667,
+          "recovery": 5.833333333333333
+        }
+      },
+      "final": {
+        "candidate_gallery_sha256": "7ead9307243001866dde496e62700f6ea7936f8b3046d4dfeab6c1771c75f859",
+        "requested": 1860,
+        "accepted": 1860,
+        "pending_at_end": 0,
+        "dropped_pending": 0,
+        "retained_rows": 1410,
+        "flush_ms": {
+          "p50": 141.46433403948322,
+          "p95": 2077.7188459062004,
+          "max": 2521.0371129214764
+        },
+        "record_ms": {
+          "p50": 1.8693635356612504,
+          "p95": 15.177093254169447,
+          "max": 141.20941096916795
+        },
+        "enrollment_completed": 176,
+        "recording_pairs": 1285,
+        "recording_drops": 0,
+        "workload_complete": false,
+        "coverage_complete": false,
+        "loaded_30fps_met": false,
+        "services_restored": true,
+        "camera_fps_A_B": {
+          "normal": [
+            29.84985898006979,
+            29.84985898006979
+          ],
+          "busy": [
+            28.33445636208534,
+            28.33445636208534
+          ],
+          "overload": [
+            20.239205305047008,
+            20.239205305047008
+          ],
+          "recovery": [
+            29.950333556905,
+            29.950333556905
+          ]
+        },
+        "recording_fps": {
+          "normal": 2.0,
+          "busy": 14.366666666666667,
+          "overload": 11.933333333333334,
+          "recovery": 7.2
+        }
+      }
+    },
+    "final_checks": {
+      "deployed_candidate_gallery_sha256": "7ead9307243001866dde496e62700f6ea7936f8b3046d4dfeab6c1771c75f859",
+      "source_snapshot_byte_identical": true,
+      "all_five_services_active": true,
+      "temporary_galleries_and_trial_code_removed": true
+    },
+    "limits": [
+      "Single sequential runs per variant, not a statistical repeatability study.",
+      "Original baseline and first write variant omit the trial launcher from provenance due its argv name; all production-source hashes are recorded, and final provenance includes the launcher.",
+      "The stress writer is independent of actual GPU face completions; its high-rate injection can exceed what live recognition produced.",
+      "The 40-write-per-second overload still misses the recording target; full workload/30-FPS qualification is false.",
+      "Natural accepted-capture scheduling and identity reliability still require representative field evidence and independent labels.",
+      "Quiet live inside camera reached its gain/shutter endpoint with low luma; no all-lighting qualification is claimed."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/writer-load-study.json": "e1704c8acf256f94407ae3e6e0f8111183d3fceeaa07f5793777dd1381245c04",
+      "pipeline/recognition/output/passive-review-20261019/writer-baseline-summary.json": "6deee86e95d675f27aa8bee3e54caac7086b6d4806b7280213769b48d451113a",
+      "pipeline/recognition/output/passive-review-20261019/writer-baseline-evidence.json": "ef2f0009e89d6bdbfd734356717697856b483eaae16f803001ccf0a424c09159",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-before-summary.json": "8a0075d10eba8b2307a6ee2f7bb50f7bf37d69c9b1b4841a20ce0a554a863f04",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-before-evidence.json": "005f9a35a4a69952fc5bb030f33860ee16c8d10b554295929e595517c986e405",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-headroom-summary.json": "25c0f50f6b0624abde71ff6a5bf710ca5f28de4c236c531fcafcae8f0a03b1cb",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-headroom-evidence.json": "a4fd3721983a673e419ee93ca4d41fa12985f900651671f8311d9645f39d9335",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-cache-summary.json": "532af8752e25bfd639f86249e0348d91d05cd5e1e11d4699206e6df12dd49888",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-cache-evidence.json": "b3be1c10c6b8a5233bac3037576fd40174fe8bae9baf3074e67198440c94c4a8",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-final-summary.json": "bc94993e19b81da45d75d1681402e79f460ee657635de7bc91489609e1a37296",
+      "pipeline/recognition/output/passive-review-20261019/writer-load-final-evidence.json": "611111ee22b8c1e01003149837cbadd61c457228eec46ae1259090fee9feb1ec",
+      "pipeline/recognition/output/passive-review-20261019/writer-final-check.json": "32732c34cbf26cd74d8546df79f9a114f09730ae4af0128753db74e00e84ffa5"
+    }
   }
 }

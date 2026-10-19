@@ -425,6 +425,9 @@ class CandidateFaceStore:
         _tighten_private_permissions(self.path)
 
     def _refresh_runtime_state(self) -> None:
+        with self._lock:
+            prepared = {sample["capture_id"]: sample
+                        for samples in self._samples_by_encounter.values() for sample in samples}
         signature = self._database_signature()
         for attempt in range(2):
             before = signature
@@ -434,17 +437,19 @@ class CandidateFaceStore:
                 saved_samples: dict[str, list[dict[str, Any]]] = {}
                 last_by_encounter: dict[str, float] = {}
                 for row in rows:
-                    vector = np.frombuffer(row["embedding"], dtype="<f4").copy()
                     encounter_id = str(row["encounter_id"])
                     last_by_encounter[encounter_id] = max(
                         last_by_encounter.get(encounter_id, float("-inf")),
                         float(row["timestamp_ms"]),
                     )
-                    saved_samples.setdefault(encounter_id, []).append({
-                        "capture_id": str(row["capture_id"]),
-                        "embedding": _unit(vector),
-                        "quality": capture_quality(row),
-                    })
+                    capture_id = str(row["capture_id"])
+                    source = (row["embedding"], row["quality_json"], row["face_bbox_json"])
+                    sample = prepared.get(capture_id)
+                    if sample is None or sample.get("source") != source:
+                        sample = {"capture_id": capture_id, "source": source,
+                                  "embedding": _unit(np.frombuffer(row["embedding"], dtype="<f4")),
+                                  "quality": capture_quality(row)}
+                    saved_samples.setdefault(encounter_id, []).append(sample)
                 deleted = {
                     str(row[0])
                     for row in database.execute(
@@ -452,17 +457,9 @@ class CandidateFaceStore:
                     ).fetchall()
                 }
                 actions = _read_actions(database)
-                topology = replay_review_topology(
-                    saved_samples,
-                    actions,
-                )
+                # Every member of an explicitly reviewed component occurs in
+                # a review action; replaying singleton groups adds no evidence.
                 protected = {
-                    encounter_id
-                    for members in topology["profiles"]
-                    if len(members) > 1
-                    for encounter_id in members
-                }
-                protected.update(
                     encounter_id
                     for action in actions
                     for encounter_id in (
@@ -470,7 +467,7 @@ class CandidateFaceStore:
                         action.other_encounter_id,
                     )
                     if encounter_id is not None
-                )
+                }
                 persisted = len(rows)
             signature = self._database_signature()
             if before == signature or attempt == 1:
@@ -803,19 +800,8 @@ class CandidateFaceStore:
                     """,
                     [row for _item, row in retained],
                 )
-                encounter_ids = _existing_encounter_ids(database)
                 actions = _read_actions(database)
-                topology = replay_review_topology(
-                    encounter_ids,
-                    actions,
-                )
                 protected = {
-                    encounter_id
-                    for members in topology["profiles"]
-                    if len(members) > 1
-                    for encounter_id in members
-                }
-                protected.update(
                     encounter_id
                     for action in actions
                     for encounter_id in (
@@ -823,11 +809,15 @@ class CandidateFaceStore:
                         action.other_encounter_id,
                     )
                     if encounter_id is not None
-                )
+                }
                 excess = int(database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]) - self.max_captures
                 if excess > 0:
                     # Removing only a group's root would let its admitted
                     # members become new references on the next rebuild.
+                    # Leave 10% headroom so every small incoming batch does
+                    # not repeat the full grouping work at the storage cap.
+                    target = excess + max(1, self.max_captures // 10)
+                    topology = replay_review_topology(_existing_encounter_ids(database), actions)
                     profiles = build_candidate_profiles(_capture_rows(database), topology)
                     removed = 0
                     for profile in sorted(profiles, key=lambda item: (item["last_seen_at"], item["profile_id"])):
@@ -838,7 +828,7 @@ class CandidateFaceStore:
                                 "DELETE FROM captures WHERE encounter_id=?",
                                 (encounter_id,),
                             ).rowcount
-                        if removed >= excess:
+                        if removed >= target:
                             break
                 remaining_excess = int(
                     database.execute("SELECT COUNT(*) FROM captures").fetchone()[0]

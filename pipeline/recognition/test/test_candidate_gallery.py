@@ -836,6 +836,73 @@ def test_retention_cannot_turn_an_admitted_member_into_an_identity_bridge(tmp_pa
     store.close()
 
 
+def test_retention_leaves_room_for_new_visits_without_repeated_eviction(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = CandidateFaceStore(path, backend_id="adaface-test-rgb-v1",
+                               min_interval_seconds=1, max_captures=20,
+                               max_captures_per_encounter=2)
+
+    def visit(track):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=np.eye(12, dtype=np.float32)[track - 1].tolist(),
+                           face_value=60 + track + index)
+
+    for track in range(1, 11):
+        visit(track)
+    store.flush()
+    visit(11)
+    store.flush()
+    first = candidate_review_payload(path)
+    assert first["review_store"]["captures"] == 18
+    assert all(row["track_id"] not in (1, 2) for row in first["encounters"])
+    retained = {row["encounter_id"] for row in first["encounters"]}
+    visit(12)
+    store.flush()
+    after = candidate_review_payload(path)
+    assert after["review_store"]["captures"] == 20
+    assert retained <= {row["encounter_id"] for row in after["encounters"]}
+    assert all(row["capture_count"] == 2 for row in after["encounters"])
+
+
+def test_writer_reuses_unchanged_samples_but_observes_external_edits(tmp_path, monkeypatch) -> None:
+    from pipeline.recognition import candidate_gallery
+
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    for index in (1, 2):
+        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
+                       vector=[1, 0], face_value=60 + index)
+    store.flush()
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") is None
+    with closing(sqlite3.connect(path)) as db:
+        originals = {row[0] for row in db.execute("SELECT capture_id FROM captures")}
+    measured = []
+    original_quality = candidate_gallery.capture_quality
+
+    def quality(row):
+        measured.append(row["capture_id"])
+        return original_quality(row)
+
+    monkeypatch.setattr(candidate_gallery, "capture_quality", quality)
+    assert _record(store, track_id=2, frame_index=20, timestamp_ms=10000, vector=[0, 1], face_value=70)
+    store.flush()
+    assert not originals.intersection(measured)
+    with closing(sqlite3.connect(path)) as db:
+        identifier, raw = db.execute("SELECT capture_id,quality_json FROM captures ORDER BY rowid LIMIT 1").fetchone()
+        metrics = json.loads(raw)
+        metrics["aligned_laplacian_var"] = 0
+        db.execute("UPDATE captures SET quality_json=?,embedding=? WHERE capture_id=?",
+                   (json.dumps(metrics), np.array([0, 1], dtype="<f4").tobytes(), identifier))
+        db.commit()
+    store.flush()
+    assert identifier in measured
+    assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") == 1
+    assert not _record(store, track_id=1, frame_index=30, timestamp_ms=20000, vector=[1, 0], face_value=80)
+    assert store.status()["skipped_inconsistent"] == 1
+
+
 def test_same_person_review_combines_every_confirmed_profile_member_atomically(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)
