@@ -676,6 +676,11 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     assert audit["labelled_people"] == 2
     assert audit["profiles_with_conflicting_reviewed_people"] == 0
     assert audit["reviewed_people_split_across_profiles"] == 0
+    assert audit["fully_reviewed_automatic_profiles"] == 2
+    assert audit["partly_reviewed_automatic_profiles"] == 0
+    assert audit["fully_reviewed_pure_ready_profiles"] == 2
+    assert audit["reviewed_pair_join_precision"] == 1
+    assert audit["reviewed_cross_visit_pair_recall"] == 1
     assert "private-person" not in str(audit)
     assert audit["identity_accuracy_established"] is False
 
@@ -692,6 +697,27 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     }
     assert failed["profiles_with_conflicting_reviewed_people"] == 1
     assert failed["reviewed_people_split_across_profiles"] == 1
+    assert failed["reviewed_pair_join_precision"] == 0
+    assert failed["reviewed_cross_visit_pair_recall"] == 0
+
+    # One labelled member must not certify its unreviewed joined neighbour.
+    original_labels = labels.read_text(encoding="utf-8").splitlines()
+    partial = tmp_path / "partial.jsonl"
+    partial.write_text(next(line for line in original_labels if json.loads(line)["encounter_id"] ==
+                            next(row["encounter_id"] for row in report["encounters"] if row["track_id"] == 1)), encoding="utf-8")
+    incomplete = candidate_diagnostics(path, partial)
+    assert incomplete["partly_reviewed_automatic_profiles"] == 1
+    assert incomplete["fully_reviewed_pure_ready_profiles"] == 0
+    assert incomplete["reviewed_pair_join_precision"] is None
+
+    mixed_labels = [json.loads(line) for line in original_labels]
+    mixed_labels[0] = {"encounter_id": mixed_labels[0]["encounter_id"], "mixed": True, "reviewed": True}
+    partial.write_text("\n".join(json.dumps(row) for row in mixed_labels), encoding="utf-8")
+    assert candidate_diagnostics(path, partial)["independently_mixed_encounters"] == 1
+    mixed_labels[0]["source_face_sha256"] = ["changed-pixels"]
+    partial.write_text("\n".join(json.dumps(row) for row in mixed_labels), encoding="utf-8")
+    with pytest.raises(ValueError, match="source images changed"):
+        candidate_diagnostics(path, partial)
 
     # A manual merge must not improve or corrupt the automatic system's score.
     identifiers = {row["track_id"]: row["encounter_id"] for row in report["encounters"]}
@@ -710,6 +736,72 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
         stream.write("\n" + json.dumps({**missing, "person_id": "conflicting-label"}))
     with pytest.raises(ValueError, match="conflicting identity truth"):
         candidate_diagnostics(path, labels)
+
+
+def test_independent_review_packet_pins_exact_sources_and_hides_predictions(tmp_path) -> None:
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics, candidate_review_packet
+
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for index in (1, 2):
+        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
+                       vector=[1, 0], face_value=60 + index,
+                       quality_metrics={"private_prediction": "must-not-teach-reviewer"})
+    store.flush()
+    packet = tmp_path / "review.html"
+    assert candidate_review_packet(path, packet)["review_encounters"] == 1
+    document = packet.read_text(encoding="utf-8")
+    assert "must-not-teach-reviewer" not in document
+    assert "candidate-" not in document
+    assert "data:image/png;base64," in document
+    sources = json.loads(document.split('<script type="application/json" id="sources">')[1].split('</script>')[0])
+    identifier, hashes = next(iter(sources.items()))
+    assert len(hashes) == 2
+    labels = tmp_path / "labels.jsonl"
+    labels.write_text(json.dumps({"encounter_id": identifier, "person_id": "P01", "visit_id": "V01",
+                                 "source_face_sha256": hashes, "reviewed": True}), encoding="utf-8")
+    assert candidate_diagnostics(path, labels)["fully_reviewed_pure_ready_profiles"] == 1
+    with pytest.raises(FileExistsError):
+        candidate_review_packet(path, packet)
+    before = path.read_bytes()
+    with pytest.raises(FileExistsError):
+        candidate_review_packet(path, path)
+    assert path.read_bytes() == before
+    with pytest.raises(sqlite3.OperationalError):
+        candidate_diagnostics(tmp_path / "missing.sqlite3")
+
+
+def test_candidate_return_replay_does_not_use_future_visits_or_repairs(tmp_path) -> None:
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
+
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track in (1, 2, 3, 4):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0], face_value=50 + track * 5 + index)
+    store.flush()
+    report = candidate_review_payload(path)
+    labels = tmp_path / "labels.jsonl"
+    labels.write_text("\n".join(json.dumps({
+        "encounter_id": row["encounter_id"], "reviewed": True,
+        "person_id": "P1" if row["track_id"] < 4 else "P2",
+        "visit_id": str(row["track_id"]),
+    }) for row in report["encounters"]), encoding="utf-8")
+    audit = candidate_diagnostics(path, labels)
+    replay = audit["chronological_retained_source_replay"]
+    assert audit["profiles_with_conflicting_reviewed_people"] == 1
+    assert replay["captured_return_visits"] == 2
+    assert replay["correct_return_visit_fraction"] == 1
+    assert replay["pure_useful_fraction_by_third_visit"] == 1
+    assert replay["failure_cases"] == [{
+        "encounter_ids": [row["encounter_id"] for row in report["encounters"] if row["track_id"] == 4],
+        "retained_source_prefix": 8, "reason": "wrong_person_first_visit",
+    }]
+    identifiers = {row["track_id"]: row["encounter_id"] for row in report["encounters"]}
+    apply_candidate_review_action(path, "cannot_link", identifiers[1], identifiers[4])
+    assert candidate_diagnostics(path, labels) == audit
 
 
 def test_retention_cannot_turn_an_admitted_member_into_an_identity_bridge(tmp_path) -> None:

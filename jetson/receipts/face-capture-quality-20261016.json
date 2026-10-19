@@ -982,5 +982,79 @@
       "pipeline/recognition/output/passive-review-20261019/source-retention-check.json": "56872a05a32fa57bac6ac75333ce70cbf6cfd048b6ed2e4a6e84c3e585086136",
       "pipeline/recognition/output/passive-review-20261019/deployed-check.json": "49ed8418096eef2711cc55f2eb0f264ba5c61147965b640767df11f3f51f78dc"
     }
+  },
+  "reliability_evaluation_contract_20261019": {
+    "checked_at_utc": "2026-10-19T08:32:31.819308+00:00",
+    "scope": "Independent-label evaluation and private review tools only; no runtime model, reference, threshold or service change.",
+    "targets_status": "proposed engineering acceptance targets, not calibrated identity probabilities or extra runtime gates",
+    "targets": {
+      "false_person_admission_rate_max": 0.001,
+      "correct_clear_return_visit_fraction_min": 0.9,
+      "pure_useful_profile_by_third_clear_visit_fraction_min": 0.9,
+      "investigate_every_confirmed_identity_error_before_promotion": true
+    },
+    "source_snapshot_captures": 1286,
+    "independently_labelled_encounters": 0,
+    "return_visit_reliability_measured": false,
+    "review_packet": {
+      "encounters": 253,
+      "exact_source_images": 453,
+      "predicted_groups_names_and_similarity_hidden": true,
+      "labels_pin_exact_source_hashes": true,
+      "unresolved_not_auto_labelled": true,
+      "mixed_encounters_supported": true,
+      "overwrites_refused": true
+    },
+    "evaluation": [
+      "manual corrections excluded",
+      "partial review cannot certify whole-profile purity",
+      "mixed encounters counted explicitly",
+      "reviewed pair precision and recall keep missing denominators null",
+      "retained source prefixes evaluated at each labelled visit last capture",
+      "later roots do not improve earlier visits",
+      "wrong, fragmented, unresolved and correct returns separated",
+      "pure useful profile at third captured eligible visit measured when labels exist"
+    ],
+    "guided_source_diagnostic": {
+      "people": 6,
+      "sources": 42,
+      "closer_to_own_profile": 42,
+      "coherent_seed_pairs": 125,
+      "distinct_held_out_pose_queries": 625,
+      "fixed_centroid_other_person_passes": 0,
+      "fixed_centroid_passes": 625,
+      "fixed_pair_other_person_passes": 0,
+      "fixed_pair_passes": 615,
+      "incoherent_seed_pairs": 1,
+      "other_person_probes": 4375,
+      "source_seed_pairs": 126,
+      "limits": "Same-session reused guided sources, not independent deployment visits; threshold probes omit runner-up margin."
+    },
+    "limits": [
+      "No independent face identities were inferred or fabricated by the assistant.",
+      "Review packet covers encounters with at least one eligible capture, not uncaptured visits.",
+      "Prefix replay cannot reconstruct evicted or replaced historical source pixels, live scheduling or locked recognition.",
+      "Repeated pairs and visits are correlated; no population accuracy claim.",
+      "Proposed binomial bound examples require independent trials and do not treat frames as independent."
+    ],
+    "verification": {
+      "recognition_tests_passed": 196,
+      "static_analysis": "passed",
+      "form_save_restore_synthetic_checks": "passed",
+      "browser_render_verified": false,
+      "browser_render_limit": "Local-file browser preview blocked; no alternate browser route used.",
+      "live_health": "pass, services unchanged"
+    },
+    "primary_sources": [
+      "https://itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm",
+      "https://www.nist.gov/publications/face-recognition-vendor-test-frvt-part-2-identification"
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/reliability-evaluation.json": "8eb3609bae8dfad805f452728b473b70b7ee754ea4de73b42b0d67afcac4874b",
+      "pipeline/recognition/output/passive-review-20261019/enrollment-pose-baseline.json": "8ec36548ee2d4fd2ac40e5392a1b05102b99642ea82c32526d188505db29bb56",
+      "pipeline/recognition/output/passive-review-20261019/independent-review.html": "0848694d67ff08db55d75190196fd5ce1b781adfb5912d3a93723fec9e498e7c",
+      "pipeline/recognition/output/passive-review-20261019/review-form-check.json": "8dbac7776d3d7bb56d87952ef885d6ab93da75312ecc4a9023dc968d511a61ec"
+    },
+    "evaluation_source_sha256": "6cbe263fb0c3324d1c68aca6317cc292fce21d68baa544f55d4f5b3707db63ca"
   }
 }

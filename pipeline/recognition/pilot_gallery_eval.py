@@ -18,10 +18,12 @@ Examples::
 from __future__ import annotations
 
 import argparse
+import base64
 from collections import Counter, defaultdict
 from contextlib import closing
 import gzip
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
@@ -861,17 +863,84 @@ def runtime_risk_diagnostics(
     }
 
 
+def _chronological_candidate_diagnostics(
+    rows: list[sqlite3.Row], truth: dict[str, tuple[str, str]], mixed: set[str],
+) -> dict[str, Any]:
+    """Replay retained source prefixes, never exposing later roots to a visit."""
+    visits: dict[tuple[str, str], list[int]] = defaultdict(list)
+    last_capture = {}
+    for position, row in enumerate(rows):
+        member = str(row["encounter_id"])
+        last_capture[member] = position
+        label = truth.get(member)
+        if label is not None:
+            visits[label].append(position)
+    eligible_visits = [label for label, positions in visits.items()
+                       if any(capture_quality(rows[position])["eligible"] for position in positions)]
+    previous: dict[str, set[str]] = defaultdict(set)
+    visit_counts: Counter[str] = Counter()
+    returns: Counter[str] = Counter()
+    third_visit = Counter()
+    failures = []
+    for label in sorted(eligible_visits, key=lambda label: min(visits[label])):
+        person, _visit = label
+        cutoff = max(visits[label]) + 1
+        prefix = rows[:cutoff]
+        members = {str(row["encounter_id"]) for row in prefix}
+        profiles = build_candidate_profiles(prefix, replay_review_topology(members, []))
+        profile_of = {member: profile for profile in profiles for member in profile["encounter_ids"]}
+        current = {str(rows[position]["encounter_id"]) for position in visits[label]}
+        current_profiles = {profile_of[member]["profile_id"]: profile_of[member] for member in current}
+        included = {member for profile in current_profiles.values() for member in profile["encounter_ids"]}
+        # A mixed encounter's later source must not contaminate an earlier
+        # score; until all its reviewed pixels arrive it remains unresolved.
+        complete_mixed = {member for member in mixed if last_capture[member] < cutoff}
+        wrong = bool(included & complete_mixed) or any(member in truth and truth[member][0] != person for member in included)
+        unresolved = bool(included - (truth.keys() | complete_mixed))
+        if previous[person]:
+            correct = not wrong and not unresolved and len(current_profiles) == 1 and bool(included & previous[person])
+            outcome = "correct" if correct else "wrong_person" if wrong else "unreviewed_neighbours" if unresolved else "fragmented"
+            returns[outcome] += 1
+            if not correct:
+                failures.append({"encounter_ids": sorted(current), "retained_source_prefix": cutoff, "reason": outcome})
+        elif wrong:
+            failures.append({"encounter_ids": sorted(current), "retained_source_prefix": cutoff, "reason": "wrong_person_first_visit"})
+        visit_counts[person] += 1
+        if visit_counts[person] == 3:
+            third_visit["people_with_three_captured_eligible_visits"] += 1
+            required = previous[person] | current
+            third_visit["pure_useful_profile_by_third_captured_eligible_visit"] += (
+                not wrong and not unresolved and len(current_profiles) == 1 and required <= included
+                and next(iter(current_profiles.values()))["ready_to_review"]
+            )
+        previous[person].update(current)
+    return_count = sum(returns.values())
+    third_count = third_visit["people_with_three_captured_eligible_visits"]
+    return {
+        "captured_eligible_visits": len(eligible_visits),
+        "captured_return_visits": return_count,
+        "return_visit_outcomes": dict(returns),
+        "correct_return_visit_fraction": returns["correct"] / return_count if return_count else None,
+        "people_with_three_captured_eligible_visits": third_count,
+        "pure_useful_profiles_by_third_visit": third_visit["pure_useful_profile_by_third_captured_eligible_visit"],
+        "pure_useful_fraction_by_third_visit": third_visit["pure_useful_profile_by_third_captured_eligible_visit"] / third_count if third_count else None,
+        "failure_cases": failures,
+        "scope": "Retained sources in capture-sequence order, evaluated at each reviewed visit's last source. "
+                 "Later roots and manual corrections are excluded. This cannot reconstruct evicted/replaced "
+                 "historical pixels, missed visits, live scheduling or locked recognition. Reused labels/visits "
+                 "are correlated; this is not an independent population error estimate.",
+    }
+
+
 def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, Any]:
     """Audit native capture and optional independent, visit-separated labels.
 
     Private label JSONL rows require encounter_id, person_id, visit_id and
     reviewed=true. Recognizer output and suggested groups are not truth labels.
     """
-    rows = []
-    if path.is_file():
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
-            database.row_factory = sqlite3.Row
-            rows = _capture_rows(database)
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
+        database.row_factory = sqlite3.Row
+        rows = _capture_rows(database)
     encounters = {str(row["encounter_id"]) for row in rows}
     profiles = build_candidate_profiles(rows, replay_review_topology(encounters, []))
     captures = [capture_quality(row) for row in rows]
@@ -884,21 +953,40 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
         member: profile["profile_id"]
         for profile in profiles for member in profile["encounter_ids"]
     }
+    source_hashes: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        source_hashes[str(row["encounter_id"])].add(str(row["face_sha256"]))
     truth = {}
+    mixed: set[str] = set()
     if labels is not None:
         for line_number, line in enumerate(labels.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
             item = json.loads(line)
-            required = ("encounter_id", "person_id", "visit_id")
+            required = ("encounter_id",) if item.get("mixed") is True else ("encounter_id", "person_id", "visit_id")
             if item.get("reviewed") is not True or any(not isinstance(item.get(key), str) or not item[key].strip() for key in required):
                 raise ValueError(f"label row {line_number} requires reviewed independent person/visit labels")
             identifier = item["encounter_id"]
+            expected_hashes = item.get("source_face_sha256")
+            if expected_hashes is not None and (
+                not isinstance(expected_hashes, list) or not expected_hashes
+                or any(not isinstance(value, str) for value in expected_hashes)
+                or (identifier in encounters and set(expected_hashes) != source_hashes[identifier])
+            ):
+                raise ValueError(f"label row {line_number} source images changed since review")
+            if item.get("mixed") is True:
+                if identifier in truth or item.get("person_id") or item.get("visit_id"):
+                    raise ValueError("mixed encounter cannot also have one person/visit label")
+                mixed.add(identifier)
+                continue
+            if identifier in mixed:
+                raise ValueError("conflicting identity truth for one encounter")
             label = (item["person_id"], item["visit_id"])
             if identifier in truth and truth[identifier] != label:
                 raise ValueError("conflicting identity truth for one encounter")
             truth[identifier] = label
-    labels_without_current_sources = len(truth.keys() - current_members)
+    labels_without_current_sources = len((truth.keys() | mixed) - current_members)
+    mixed &= current_members
     truth = {identifier: label for identifier, label in truth.items() if identifier in current_members}
     outcomes = Counter()
     labelled = sorted(truth)
@@ -919,6 +1007,12 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
     for encounter_id, (person_id, _visit_id) in truth.items():
         profiles_per_person[person_id].add(profile_of[encounter_id])
         people_per_profile[profile_of[encounter_id]].add(person_id)
+    reviewed = truth.keys() | mixed
+    reviewed_profiles = {profile_of[member] for member in reviewed}
+    complete_profiles = [profile for profile in profiles
+                         if profile["profile_id"] in reviewed_profiles and set(profile["encounter_ids"]) <= reviewed]
+    joined_pairs = outcomes["correct_return_pairs"] + outcomes["wrong_person_joins"]
+    return_pairs = outcomes["correct_return_pairs"] + outcomes["missed_return_pairs"]
     return {
         "captures": len(captures),
         "quality_eligible_captures": sum(capture["eligible"] for capture in captures),
@@ -937,18 +1031,133 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
         "labelled_visits": len(set(truth.values())),
         "labelled_people": len(profiles_per_person),
         "labels_without_current_sources": labels_without_current_sources,
+        "independently_mixed_encounters": len(mixed),
+        "fully_reviewed_automatic_profiles": len(complete_profiles),
+        "partly_reviewed_automatic_profiles": len(reviewed_profiles) - len(complete_profiles),
+        "fully_reviewed_pure_ready_profiles": sum(
+            profile["ready_to_review"] and not (set(profile["encounter_ids"]) & mixed)
+            and len(people_per_profile[profile["profile_id"]]) == 1 for profile in complete_profiles
+        ),
         "profiles_with_conflicting_reviewed_people": sum(len(people) > 1 for people in people_per_profile.values()),
         "reviewed_people_split_across_profiles": sum(len(groups) > 1 for groups in profiles_per_person.values()),
         "independent_cross_visit_pairs": dict(outcomes),
+        "reviewed_pair_join_precision": outcomes["correct_return_pairs"] / joined_pairs if joined_pairs else None,
+        "reviewed_cross_visit_pair_recall": outcomes["correct_return_pairs"] / return_pairs if return_pairs else None,
+        "chronological_retained_source_replay": _chronological_candidate_diagnostics(rows, truth, mixed),
         "identity_accuracy_established": False,
         "caution": (
             "Manual corrections are excluded. Visit IDs are scoped to each person; same-person, same-visit "
             "pairs are excluded. Labels without retained current-contract sources cannot be evaluated. "
             "Selection scores and view coverage are capture diagnostics. Suggested groups "
             "require operator confirmation. Pair counts describe only the independently "
-            "labelled sample; repeated pairs are correlated and do not establish a population error rate."
+            "labelled sample; repeated pairs are correlated and do not establish a population error rate. "
+            "Partial profile review cannot establish purity. Pair metrics describe the final snapshot; "
+            "the separate chronological replay uses retained source prefixes, not an independent live holdout "
+            "or capture success across all actual visits."
         ),
     }
+
+
+def candidate_review_packet(path: Path, output: Path) -> dict[str, Any]:
+    """Export exact sources for human review, without recognition/group hints."""
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
+        database.row_factory = sqlite3.Row
+        rows = database.execute("SELECT * FROM captures ORDER BY rowid").fetchall()
+    by_encounter: dict[str, list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        by_encounter[str(row["encounter_id"])].append(row)
+    cards = []
+    sources = {}
+    # Opaque, reproducible ordering avoids arranging encounters by prediction.
+    for identifier in sorted(by_encounter, key=lambda value: hashlib.sha256(value.encode()).hexdigest()):
+        captures = by_encounter[identifier]
+        if not any(capture_quality(row)["eligible"] for row in captures):
+            continue
+        images = []
+        for row in captures:
+            pixels = bytes(row["face_png"])
+            if hashlib.sha256(pixels).hexdigest() != str(row["face_sha256"]):
+                raise ValueError("review source image hash mismatch")
+            image = base64.b64encode(pixels).decode("ascii")
+            images.append(f'<img src="data:image/png;base64,{image}" width="112" height="112" alt="Exact saved source">')
+        sources[identifier] = sorted({str(row["face_sha256"]) for row in captures})
+        instant = datetime.fromtimestamp(min(float(row["created_at"]) for row in captures), SITE_TIME_ZONE)
+        camera = html.escape(str(captures[0]["slot_id"]))
+        cards.append(f'''<fieldset data-encounter="{html.escape(identifier, quote=True)}">
+<legend>{html.escape(identifier)}</legend><p>{instant.isoformat(timespec="seconds")} · Camera {camera}</p>
+<div class="faces">{"".join(images)}</div>
+<label>Person code <input data-key="person_id" autocomplete="off" placeholder="P01"></label>
+<label>Visit code <input data-key="visit_id" autocomplete="off" placeholder="V01"></label>
+<label><input type="checkbox" data-key="mixed"> These sources contain different people</label>
+<label><input type="checkbox" data-key="reviewed"> I independently checked every source in this encounter</label>
+</fieldset>''')
+    data = json.dumps(sources, sort_keys=True).replace("<", "\\u003c")
+    document = '''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Independent encounter review</title><style>
+body{font:16px system-ui;max-width:1000px;margin:24px auto;padding:0 16px;background:#f6f6f4;color:#202020}
+fieldset{background:white;margin:20px 0;padding:16px;border:1px solid #999}label{display:block;margin:12px 0}
+input{font:inherit}input[type=text],input:not([type]){width:12em}img{object-fit:contain;margin:4px}
+header{position:sticky;top:0;background:#f6f6f4;padding:12px 0;border-bottom:1px solid #999}
+button{font:inherit;padding:8px 16px}#status{margin-left:12px}
+</style><h1>Independent encounter review</h1>
+<p>Private, offline evidence. Predictions, automatic groups, similarity scores and enrolled names are hidden.
+Use the same anonymous person code across visits. Use the same visit code for that person's single physical visit,
+including both cameras. Different visits need different codes. Do not use recognition guesses as truth.</p>
+<p>Check every shown source, including rejected samples. Flag mixed encounters. Leave uncertain encounters unchecked.
+These are encounters with at least one usable source; this packet cannot measure people the camera missed.
+Save before closing. Reloading this page clears unsaved entries. No data is sent to a server.</p>
+<header><button id="save" type="button">Save checked labels</button>
+<label>Restore labels <input id="restore" type="file" accept=".jsonl"></label><span id="status" role="status"></span></header>
+''' + "".join(cards) + '<script type="application/json" id="sources">' + data + '''</script><script>
+const sources = JSON.parse(document.getElementById('sources').textContent);
+const cards = [...document.querySelectorAll('fieldset[data-encounter]')];
+const status = document.getElementById('status');
+document.getElementById('save').onclick = () => {
+  const labels = [];
+  for (const card of cards) {
+    const field = key => card.querySelector(`[data-key="${key}"]`);
+    if (!field('reviewed').checked) continue;
+    const mixed = field('mixed').checked;
+    const person = field('person_id').value.trim(), visit = field('visit_id').value.trim();
+    if (!mixed && (!person || !visit)) { status.textContent = 'A checked encounter needs both codes or the mixed flag.'; card.scrollIntoView(); return; }
+    labels.push({encounter_id:card.dataset.encounter, reviewed:true,
+      source_face_sha256:sources[card.dataset.encounter], ...(mixed ? {mixed:true} : {person_id:person,visit_id:visit})});
+  }
+  if (!labels.length) { status.textContent = 'No checked labels to save.'; return; }
+  const url = URL.createObjectURL(new Blob([labels.map(row=>JSON.stringify(row)).join('\\n')+'\\n'], {type:'application/x-ndjson'}));
+  const link = document.createElement('a'); link.href = url; link.download = 'independent-labels.jsonl'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000); status.textContent = `Saved ${labels.length} checked encounters.`;
+};
+document.getElementById('restore').onchange = async event => {
+  try {
+    const file = event.target.files[0]; if (!file) return;
+    const rows = (await file.text()).split(/\\r?\\n/).filter(line=>line.trim()).map(line=>JSON.parse(line));
+    const seen = new Set();
+    for (const row of rows) {
+      if (!sources[row.encounter_id] || row.reviewed !== true || seen.has(row.encounter_id)
+          || JSON.stringify([...row.source_face_sha256].sort()) !== JSON.stringify(sources[row.encounter_id])
+          || (row.mixed === true && (row.person_id || row.visit_id))
+          || (row.mixed !== true && (!(typeof row.person_id === 'string' && row.person_id.trim()) || !(typeof row.visit_id === 'string' && row.visit_id.trim()))))
+        throw Error('Labels do not match these reviewed sources. No entries were restored.');
+      seen.add(row.encounter_id);
+    }
+    for (const row of rows) {
+      const card = cards.find(card=>card.dataset.encounter===row.encounter_id);
+      for (const key of ['person_id','visit_id']) card.querySelector(`[data-key="${key}"]`).value = row[key] || '';
+      for (const key of ['mixed','reviewed']) card.querySelector(`[data-key="${key}"]`).checked = row[key] === true;
+    }
+    status.textContent = `Restored ${rows.length} checked encounters.`;
+  } catch (error) { status.textContent = error.message; }
+};
+</script></html>'''
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Never overwrite source data or an existing review packet.
+    descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        stream.write(document)
+    return {"review_packet": str(output), "review_encounters": len(sources), "automatic_identity_labels": 0}
 
 
 def compare_collected_profiles(
@@ -1109,6 +1318,7 @@ def main() -> None:
     candidates = subcommands.add_parser("candidates")
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
+    candidates.add_argument("--review-output", type=Path, help="create a private offline HTML packet for independent human labels")
     comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
     comparison.add_argument("path", type=Path, help="native face collection SQLite store")
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
@@ -1140,6 +1350,8 @@ def main() -> None:
         result = recording_inventory(args.path)
     elif args.command == "candidates":
         result = candidate_diagnostics(args.path, args.labels)
+        if args.review_output is not None:
+            result.update(candidate_review_packet(args.path, args.review_output))
     elif args.command == "compare":
         result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance)
         if args.output is not None:

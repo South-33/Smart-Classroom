@@ -214,6 +214,20 @@ There is no age expiry during this pilot. The 1,500-capture cap still applies: r
 
 Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/candidate_faces.sqlite3` for capture/quality coverage. Add `--labels <private.jsonl>` only for independent rows containing `encounter_id`, pseudonymous `person_id`, `visit_id` and `reviewed: true`. The report reconstructs automatic groups without manual corrections or named references. Visit IDs belong to each person: exclude same-person/same-visit pairs, while different people remain comparisons even when their visit IDs match. Missing current-contract sources are counted rather than silently discarded; mixed reviewed groups and split reviewed people remain visible. Remaining acceptance is natural current-contract capture, independently reviewed returns and different people, an authorized naming action, then normal recognition on a later held-out visit. Loaded Jetson checks must preserve camera freshness, enrollment and recording; synthetic or replay evidence cannot establish live identity accuracy.
 
+For independent human review, run the same command on a preserved SQLite snapshot
+with `--review-output <private.html>`. The offline packet contains every source
+in encounters with at least one eligible image, hides predicted identities and
+groups, and exports checked JSONL labels. Leave uncertainty unchecked; use
+`mixed: true` instead of a person/visit for an encounter containing different
+people. Packet labels bind `source_face_sha256` to the reviewed pixels; changed
+sources reject evaluation. Partial review cannot certify a whole profile's
+purity. The report also rebuilds retained source prefixes at each labelled
+visit's last capture, reports correct/fragmented/wrong/unresolved returns and
+checks for one pure useful profile by the third captured eligible visit.
+Later roots and manual repairs cannot improve an earlier visit's score.
+Review evidence stays private under the recognition owner's output;
+normal admin naming does not require this pilot evaluation workflow.
+
 The existing `registry data/runtime/enrollment_registry.json` command reports
 source-pose similarities and compares a frozen pair with its frozen average.
 It excludes derived templates and the two seed images from probes and keeps
@@ -233,6 +247,29 @@ Evaluate automatic groups before cleanup or manual repairs. Routine admin work
 should be checking and naming a group, without moving faces or repairing it.
 Keep score thresholds and reference aggregation unchanged until that evidence
 supports a change.
+
+Use the following **proposed production acceptance targets**, separate from
+runtime thresholds. Identity safety comes first: any confirmed mixed encounter,
+wrong-person automatic join or wrong locked identity must be investigated and
+fixed before promotion. The target false-admission rate is at most 0.1%, while
+at least 90% of independently confirmed clear return visits should join the
+correct profile, and at least 90% of people should have one pure, useful partial
+profile by their third clear visit. A useful profile has at least two distinct
+eligible sources and needs no face moves or deletions before naming. Uncertain
+evidence stays separate; measure that fragmentation rather than forcing joins.
+
+Freeze policy before a chronological holdout. Independent labels must cover
+sources within encounters as well as returns across people, cameras and days;
+include missed captures through an independent visit count. Score the state
+available at each visit, not future evidence or a manually repaired gallery.
+Report admission counts and uncertainty at the visit/person level: frame pairs
+are correlated. For scale, zero failures in 100 independent trials still gives
+about a 3% one-sided 95% upper error bound; about 2,995 independent zero-error
+trials are needed to bound 0.1% ([exact binomial limits](https://itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm)). These are binomial examples, not a claim that
+recording rows or repeated visits satisfy independence. The prefix replay cannot
+recover evicted/replaced historical pixels or people with no captures. An
+independent live holdout, capture coverage, held-out named recognition and
+loaded collection remain separate evidence.
 
 The [October 15 pilot receipt](../jetson/receipts/face-profile-pilot-20261015.json) keeps the source-footprint reproduction, full loaded regression and native capture audit. On Jetson, a 1,500-capture/512-dimension synthetic grouping check took about 253 ms median on one BLAS thread; review caches this work off the inference path. No real cross-visit identity-accuracy claim is established.
 
