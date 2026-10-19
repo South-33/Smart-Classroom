@@ -194,82 +194,6 @@ input::placeholder { color: #a1a19b; }
 .toast { position: fixed; right: 20px; bottom: 18px; z-index: 220; background: #242422; color: #fff; padding: 10px 13px; font-size: 11px; max-width: 400px; box-shadow: 0 10px 25px rgba(20,20,18,.15); }
 
 
-/* Recordings: events may open a compact detail column; footage stays full width. */
-
-.recordings-page.recordings-dashboard {
-  width: min(1180px, calc(100% - 34px));
-  padding-top: 14px;
-  padding-bottom: 14px;
-}
-.recordings-workspace.recordings-workspace-2col {
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
-  border: 1px solid #d9d9d5;
-  background: #fff;
-  overflow: hidden;
-}
-.recordings-workspace-2col .recordings-browser {
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  border: 0;
-  background: #fff;
-}
-.recordings-workspace-2col .recordings-list { min-height: 0; overflow: auto; padding: 0; }
-.recordings-workspace-2col .recording-row {
-  position: relative;
-  width: 100%;
-  min-height: 54px;
-  padding: 7px 10px;
-  display: grid;
-  grid-template-columns: 68px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
-  border: 0;
-  border-bottom: 1px solid #eeeeeb;
-  background: #fff;
-  text-align: left;
-  cursor: pointer;
-}
-.recordings-workspace-2col .recording-row::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
-  background: transparent;
-}
-.recordings-workspace-2col .recording-row:hover { background: #f8f8f6; }
-.recordings-workspace-2col .recording-row.selected { background: #f2f3ef; }
-.recordings-workspace-2col .recording-row.selected::before { background: #20201e; }
-.recordings-workspace-2col .recording-event-details { border-left: 1px solid #dededa; }
-.recordings-workspace.recordings-workspace-single {
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border: 1px solid #d9d9d5;
-  background: #fff;
-  overflow: hidden;
-}
-.recordings-workspace-single .recordings-browser {
-  min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  background: #fff;
-}
-.recordings-workspace-single .recordings-list {
-  min-height: 0;
-  overflow: auto;
-  padding: 0;
-}
-
-.camera-rail.recording-rail { gap: 8px; }
 .recording-rail-host {
   min-width: 0;
   min-height: 0;
@@ -291,22 +215,6 @@ input::placeholder { color: #a1a19b; }
 .recording-rail-preview .recording-gap-notice {
   margin: 0;
   flex: 0 0 auto;
-}
-.recording-rail-playback {
-  flex: 0 0 auto;
-  border: 1px solid #d8d8d3;
-  background: #f7f7f4;
-}
-.recording-rail-playback .recording-playback-bar {
-  min-height: 36px;
-  padding: 4px 8px;
-}
-.recording-rail-playback .recording-timeline-panel {
-  padding: 5px 8px 6px;
-}
-.recording-rail-playback .recording-timeline-legend {
-  gap: 9px;
-  margin-top: 3px;
 }
 .recording-rail-empty {
   min-height: 170px;
