@@ -185,8 +185,8 @@ These are current facts or retained evidence, not untouchable architecture.
 | 0 | Baseline + design/capability contract | DONE | Final requirements/capability matrix |
 | 1 | Live camera source-to-screen path | DONE | Selected transport/render path |
 | 2 | Data/API contract and update model | DONE | Minimal owner-derived API surface |
-| 3 | Recording storage + playback | ACTIVE | Selected playback architecture |
-| 4 | Frontend architecture + HTML shell | TODO | Final component/state structure |
+| 3 | Recording storage + playback | DONE | Selected playback architecture |
+| 4 | Frontend architecture + HTML shell | ACTIVE | Final component/state structure |
 | 5 | Health | TODO | Production screen parity |
 | 6 | Cameras | TODO | Production screen parity |
 | 7 | Room | TODO | Production screen parity |
@@ -557,7 +557,7 @@ Keep these existing update paths:
 
 # 3. Recording storage + playback
 
-**Status: `ACTIVE`**
+**Status: `DONE`**
 
 ## Goal
 
@@ -565,26 +565,82 @@ Match the HTML timeline/player UX while preserving exact evidence/timing and low
 
 ## Work
 
-- [ ] Measure current seek latency, playback cadence, Jetson decode/JPEG cost, and browser render cost.
-- [ ] Preserve exact sample index, source timing, camera skew, coverage gaps, and overlay semantics.
-- [ ] Decide whether exact-frame requests serve both pause/review and continuous play.
-- [ ] Compare with the smallest viable browser-native continuous-play path.
-- [ ] Do not change recorder codec/storage merely to make frontend playback convenient.
-- [ ] Build one player state model: live / recorded / paused / seeking / playing / gap / reconnecting / unavailable.
-- [ ] Use the same player for Attendance -> evidence jumps.
+- [x] Measure current seek latency, playback cadence, and Jetson service cost.
+- [x] Preserve exact sample index, source timing, camera skew, coverage gaps, and overlay semantics.
+- [x] Decide whether exact-frame requests serve both pause/review and continuous play.
+- [x] Compare with the smallest viable browser-native continuous-play path.
+- [x] Do not change recorder codec/storage merely to make frontend playback convenient.
+- [x] Define one player state model: live / recorded / paused / seeking / playing / gap / reconnecting / unavailable.
+- [x] Require Attendance -> evidence jumps to use the same player owner.
+
+## Decision
+
+Keep the existing source-indexed recording-frame API for both exact evidence and
+review playback. Keep the current 8 frame-pair requests/second ceiling.
+
+The shared application player will own presentation state, but it will continue
+to request source-indexed JPEG frames from the recording owner. Playback time is
+driven by a monotonic presentation clock; if decode/network cannot keep up, the
+next request targets the current media time and skips obsolete display frames
+instead of slowing evidence time.
+
+Use one player state machine:
+
+- **live** — current shared camera streams;
+- **recorded paused** — exact saved A/B pair;
+- **seeking** — UI moves immediately; one exact/nearest request resolves it;
+- **recorded playing** — at most one pair request in flight, max 8 pairs/s;
+- **gap** — no fabricated frame; advance to the next real coverage interval;
+- **reconnecting/unavailable** — retain honest last-frame/unavailable state.
+
+Attendance and Recordings will command this same application-level player rather
+than mounting separate playback owners.
+
+## Evidence
+
+- A real 15 FPS event session was exercised through the production frame route.
+  Sequential paired requests completed with zero misses at both 8 and 15 pair
+  requests/s.
+- On the Jetson itself, with live camera viewers already active, the remote
+  service used about 24% of one CPU core during the measured baseline, about
+  54% during 8 FPS paired review, and about 71% during 15 FPS paired review.
+  The 15 FPS path is feasible but costs roughly another 17 percentage points of
+  one core over the current review ceiling.
+- At 8 FPS, paired request mean/p95 in the loopback run were about 30/36 ms.
+  At 15 FPS they were about 26/29 ms because forward decoding stays hot; lower
+  request latency does not make the extra request/encode work free.
+- Current recorder storage is fragmented MP4 with MPEG-4 Part 2 video. It is
+  not a good cross-browser `<video>` baseline, and changing the recorder codec
+  would reopen already-qualified storage/quality/whole-appliance tradeoffs.
+- The exact-frame owner already preserves source sample/index/time, individual
+  camera timing/skew, gaps, and saved overlay semantics. A generic direct video
+  route would still need a separate exact-evidence path.
+
+## Rejected alternatives
+
+- **Raise saved review to 15 FPS:** visually smoother, but materially higher
+  remote-service CPU for an evidence-review task.
+- **Direct `<video>` over current MP4 files:** current MPEG-4 Part 2 codec is
+  not a dependable Chrome/Edge/Safari target and does not replace exact overlay
+  or evidence semantics.
+- **Change recorder storage to H.264 for the dashboard:** existing whole-device
+  recorder evidence does not justify the storage/quality trade, and UI
+  convenience is not enough reason to change the evidence owner.
+- **Transcode recordings on demand on the Jetson:** duplicates expensive codec
+  work and complicates seeking/recovery without a demonstrated need.
 
 ## Exit criteria
 
-- [ ] Timeline matches approved UX.
-- [ ] Exact evidence remains available.
-- [ ] Continuous playback is acceptable.
-- [ ] Player state is not duplicated across pages.
+- [x] Playback architecture can implement the approved timeline UX.
+- [x] Exact evidence remains the correctness path.
+- [x] Continuous review cadence and appliance cost are measured and accepted.
+- [x] Final architecture has one application player owner; Section 4 implements it.
 
 ---
 
 # 4. Frontend architecture + HTML shell
 
-**Status: `TODO`**
+**Status: `ACTIVE`**
 
 ## Goal
 

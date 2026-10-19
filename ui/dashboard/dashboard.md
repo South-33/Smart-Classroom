@@ -249,6 +249,12 @@ than adding a dashboard-wide push/cache system.
 - A controller query exception currently clears both AC/lights sections and sets `lights_online=false`; that does not prove both independent paths are offline. Automation/door snapshots remain separate.
 - `room.updated_at` is query completion time, not device transition time or physical AC confirmation. Failed queries may omit it.
 - Saved playback currently offers 1×/2×/4× with at most eight frame-pair requests per second and one pair in flight. It skips obsolete display moments to preserve playback speed; that is not exhaustive frame review.
+- Keep that eight-pair review ceiling. An October 19 loopback probe on a real
+  15 FPS event recording completed both 8 and 15 pair requests/s without misses,
+  but the remote service rose from about 24% of one core with live viewers to
+  about 54% at 8 FPS and about 71% at 15 FPS. The smoother 15 FPS review does
+  not earn the additional Jetson cost. Background recordings are normally 2 FPS,
+  so this ceiling only constrains denser event review.
 - Indexed A/B playback shares sample/index/time while retaining individual camera times/skew. October 5 skew was p50 8.82 ms, p95 22.86 ms, max 57.548 ms across 42,691 pairs; no universal bound is established.
 - One active-session check read a pair 0.56 seconds old successfully. Catalog discovery can lag playable source data. This is not a guaranteed live edge.
 - The reported preview reconnect cause remains unproved. Slow queries exceed their own deadline; they do not alone establish why a separate preview stream stalled.
