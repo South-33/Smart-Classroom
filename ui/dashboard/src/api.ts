@@ -383,10 +383,11 @@ export const serviceAction = (action: "start" | "stop" | "restart") =>
   apiPost<JsonObject>("/api/v1/service", { action });
 
 export interface DisplayPowerState {
-  mode: "auto" | "on" | "off";
+  mode: "auto" | "daytime" | "on" | "off";
   requested_on: boolean | null;
   on: boolean | null;
   idle_seconds: number;
+  schedule?: { start: string; end: string; timezone: string };
 }
 
 export async function setDisplayPower(mode: DisplayPowerState["mode"]): Promise<DisplayPowerState> {

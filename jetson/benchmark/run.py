@@ -274,6 +274,8 @@ def service_settings() -> dict:
     try:
         display = DisplayPower().snapshot()
         settings["display_power"] = {key: display[key] for key in ("mode", "idle_seconds")}
+        if "schedule" in display:
+            settings["display_power"]["schedule"] = display["schedule"]
     except (OSError, ValueError, RuntimeError):
         settings["display_power"] = {"mode": "unavailable", "idle_seconds": None}
     return settings

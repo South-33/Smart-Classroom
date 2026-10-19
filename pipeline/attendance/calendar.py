@@ -12,10 +12,10 @@ from typing import Any
 
 from pipeline.recording.library import (
     CATALOG_SEMANTICS_VERSION,
-    SITE_UTC_OFFSET_HOURS,
     RecordingLibrary,
 )
 from pipeline.recording.writer import load_manifest
+from pipeline.runtime.site_time import SITE_UTC_OFFSET_HOURS
 
 
 class AttendanceCalendar:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 import logging
 import os
 from pathlib import Path
@@ -12,9 +13,13 @@ import threading
 import time
 from typing import Any
 
+from pipeline.runtime.site_time import SITE_TIME_ZONE, SITE_TIME_ZONE_NAME
+
 
 LCD_FPS = 4.0
 LCD_IDLE_SECONDS = 5.0
+LCD_DAYTIME_START_HOUR = 7
+LCD_DAYTIME_END_HOUR = 19
 logger = logging.getLogger(__name__)
 
 
@@ -52,16 +57,23 @@ class DisplayPower:
         except FileNotFoundError:
             return "auto"
         if isinstance(payload, dict):
-            if payload.get("mode") in ("auto", "on", "off"):
+            if payload.get("mode") in ("auto", "daytime", "on", "off"):
                 return payload["mode"]
             if "mode" not in payload and type(payload.get("on")) is bool:
                 return "on" if payload["on"] else "off"
         raise ValueError("Saved screen power setting is invalid")
 
+    @staticmethod
+    def _effective_mode(mode: str) -> str:
+        if mode != "daytime":
+            return mode
+        hour = datetime.fromtimestamp(time.time(), SITE_TIME_ZONE).hour
+        return "on" if LCD_DAYTIME_START_HOUR <= hour < LCD_DAYTIME_END_HOUR else "auto"
+
     def follow_activity(self, status: dict[str, Any] | None) -> None:
         """Use source-time person activity; a stale/failed camera stays visible."""
         with self._lock:
-            mode = self._requested_mode()
+            mode = self._effective_mode(self._requested_mode())
             if mode != "auto":
                 self._awake_until = None
                 on = mode == "on"
@@ -114,9 +126,14 @@ class DisplayPower:
         mode = self._requested_mode()
         return {
             "mode": mode,
-            "requested_on": None if mode == "auto" else mode == "on",
+            "requested_on": None if mode in ("auto", "daytime") else mode == "on",
             "on": match.group(1) == "On" if match else None,
             "idle_seconds": LCD_IDLE_SECONDS,
+            "schedule": {
+                "start": f"{LCD_DAYTIME_START_HOUR:02}:00",
+                "end": f"{LCD_DAYTIME_END_HOUR:02}:00",
+                "timezone": SITE_TIME_ZONE_NAME,
+            },
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -131,7 +148,7 @@ class DisplayPower:
 
     def restore(self) -> None:
         with self._lock:
-            on = self._requested_mode() != "off"
+            on = self._effective_mode(self._requested_mode()) != "off"
             self._apply(on)
             self._refresh_on = on
             self._refresh_checked_at = time.monotonic()
@@ -142,12 +159,13 @@ class DisplayPower:
         return self.set_mode("on" if on else "off")
 
     def set_mode(self, mode: str) -> dict[str, Any]:
-        if mode not in ("auto", "on", "off"):
-            raise ValueError("mode must be auto, on or off")
+        if mode not in ("auto", "daytime", "on", "off"):
+            raise ValueError("mode must be auto, daytime, on or off")
         with self._lock:
             self._snapshot()  # Do not save an unsupported display command as success.
-            if mode != "auto":
-                self._apply(mode == "on")
+            effective_mode = self._effective_mode(mode)
+            if effective_mode != "auto":
+                self._apply(effective_mode == "on")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary: str | None = None
             try:

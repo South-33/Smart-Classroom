@@ -245,7 +245,8 @@ def test_display_control_is_authenticated_and_independent_of_engine(tmp_path, mo
         assert request("POST", {"on": False}, token="wrong")[0] == 401
         assert request("POST", {"on": "false"})[0] == 400
         assert calls == []
-        off = {"mode": "off", "requested_on": False, "on": False, "idle_seconds": 5.0}
+        schedule = {"start": "07:00", "end": "19:00", "timezone": "Asia/Phnom_Penh"}
+        off = {"mode": "off", "requested_on": False, "on": False, "idle_seconds": 5.0, "schedule": schedule}
         assert request("POST", {"on": False}) == (200, off)
         calls.clear()
         assert request("GET") == (200, off)
@@ -253,11 +254,15 @@ def test_display_control_is_authenticated_and_independent_of_engine(tmp_path, mo
         assert request("POST", {"mode": "auto", "on": True})[0] == 400
         assert request("POST", {"mode": "invalid"})[0] == 400
         assert request("POST", {"mode": "auto"}) == (200, {
-            "mode": "auto", "requested_on": None, "on": False, "idle_seconds": 5.0,
+            "mode": "auto", "requested_on": None, "on": False, "idle_seconds": 5.0, "schedule": schedule,
+        })
+        monkeypatch.setattr(DisplayPower, "_effective_mode", staticmethod(lambda mode: "on" if mode == "daytime" else mode))
+        assert request("POST", {"mode": "daytime"}) == (200, {
+            "mode": "daytime", "requested_on": None, "on": True, "idle_seconds": 5.0, "schedule": schedule,
         })
         state["failed"] = True
         assert request("POST", {"on": True}) == (503, {"error": "Display disconnected"})
-        assert json.loads(server.display_power.path.read_text()) == {"mode": "auto"}
+        assert json.loads(server.display_power.path.read_text()) == {"mode": "daytime"}
     finally:
         server.shutdown()
         thread.join(timeout=3)

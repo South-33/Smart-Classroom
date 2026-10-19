@@ -8,6 +8,7 @@ import { DisplayControls } from "./DisplayControls";
 
 let host: HTMLDivElement;
 let root: Root;
+const button = (name: string) => [...host.querySelectorAll("button")].find((item) => item.textContent === name)!;
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.useFakeTimers();
@@ -38,7 +39,7 @@ it("waits for a power change, then reads the reported state", async () => {
   }));
   await act(async () => root.render(<DisplayControls active />));
   const buttons = host.querySelectorAll("button");
-  await act(async () => buttons[1].click());
+  await act(async () => button("Screen on").click());
   expect(setDisplayPower).toHaveBeenCalledWith("on");
   expect(buttons[0].disabled).toBe(true);
   expect(buttons[1].disabled).toBe(true);
@@ -52,18 +53,28 @@ it("waits for a power change, then reads the reported state", async () => {
 it("keeps Auto selected while the physical screen sleeps", async () => {
   vi.mocked(apiGet).mockResolvedValue({ mode: "auto", requested_on: null, on: false, idle_seconds: 5 });
   await act(async () => root.render(<DisplayControls active />));
-  const buttons = host.querySelectorAll("button");
-  expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
-  expect(buttons[2].getAttribute("aria-pressed")).toBe("false");
+  expect(button("Auto").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Screen off").getAttribute("aria-pressed")).toBe("false");
   expect(host.textContent).toContain("5 seconds");
-  await act(async () => buttons[0].click());
+  await act(async () => button("Auto").click());
   expect(setDisplayPower).toHaveBeenCalledWith("auto");
 });
 
 it("shows a failed change without claiming that the screen changed", async () => {
   vi.mocked(setDisplayPower).mockRejectedValue(new Error("Display disconnected"));
   await act(async () => root.render(<DisplayControls active />));
-  await act(async () => host.querySelectorAll("button")[0].click());
+  await act(async () => button("Auto").click());
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Display disconnected");
   expect(host.textContent).toContain("Screen: Off");
+});
+
+it("shows the device's daytime schedule and lets the operator select it", async () => {
+  vi.mocked(apiGet).mockResolvedValue({ mode: "daytime", requested_on: null, on: true, idle_seconds: 5,
+    schedule: { start: "07:00", end: "19:00", timezone: "Asia/Phnom_Penh" } });
+  await act(async () => root.render(<DisplayControls active />));
+  expect(button("Daytime").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Auto").getAttribute("aria-pressed")).toBe("false");
+  expect(host.textContent).toContain("07:00–19:00 campus time, then uses Auto");
+  await act(async () => button("Daytime").click());
+  expect(setDisplayPower).toHaveBeenCalledWith("daytime");
 });

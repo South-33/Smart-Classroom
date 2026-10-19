@@ -70,7 +70,7 @@ does not yet earn a dependency plus geometry/reconnect handling; it has no
 full-appliance throughput qualification.
 
 The LCD panel controls physical screen power through `/api/v1/display` (GET,
-POST `{ "mode": "auto"|"on"|"off" }`; older `{ "on": true|false }` requests
+POST `{ "mode": "daytime"|"auto"|"on"|"off" }`; older `{ "on": true|false }` requests
 remain manual overrides). Auto wakes for any admitted outside-camera person box
 and sleeps five source seconds after the last detection. Brief detections are
 latched by the engine; no face, gaze, identity or tracker confirmation is needed.
@@ -78,10 +78,16 @@ The terminal reads those timestamps with its existing status poll. Missing or
 stale outside inference keeps the display awake, including a five-second grace
 after startup/recovery. Inside detections do not extend the timer.
 
+Daytime keeps the screen on daily from 07:00 through 18:59 campus time
+(`Asia/Phnom_Penh`, UTC+7), then follows that same Auto policy. The terminal
+checks the clock in its existing status poll; no external scheduler is needed.
+Recording dates and this window share the lightweight campus-clock owner.
+The API's `schedule` field supplies the dashboard's displayed hours and zone.
+
 The panel shows X11's reported state, not measured backlight power. The saved
 mode lives in `~/.config/smartcampus/display.json`; legacy saved booleans retain
 their manual meaning, and new installations default to Auto. Manual Screen on/off
-persists until Auto is selected again. Automatic transitions do not write files.
+persists until Auto or Daytime is selected again. Automatic transitions do not write files.
 X11's separate idle timers remain disabled. Remote screen viewing does not wake
 the panel; cameras, inference and recording continue at their selected settings.
 

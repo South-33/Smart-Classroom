@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 import subprocess
 import time
 
@@ -10,8 +11,9 @@ from ui.dashboard.terminal.power import DisplayPower, LCD_IDLE_SECONDS
 
 
 def display_state(mode, on):
-    return {"mode": mode, "requested_on": None if mode == "auto" else mode == "on",
-            "on": on, "idle_seconds": LCD_IDLE_SECONDS}
+    return {"mode": mode, "requested_on": None if mode in ("auto", "daytime") else mode == "on",
+            "on": on, "idle_seconds": LCD_IDLE_SECONDS,
+            "schedule": {"start": "07:00", "end": "19:00", "timezone": "Asia/Phnom_Penh"}}
 
 
 def test_saved_power_survives_a_new_terminal_owner(tmp_path, monkeypatch):
@@ -262,13 +264,80 @@ def test_auto_respects_saved_manual_overrides_and_can_resume(tmp_path, monkeypat
     assert changes == [False, True, False]
 
 
-def test_selecting_auto_does_not_wake_an_idle_screen(tmp_path, monkeypatch):
+@pytest.mark.parametrize("mode", ["auto", "daytime"])
+def test_selecting_automatic_power_does_not_wake_an_idle_screen_after_hours(tmp_path, monkeypatch, mode):
     changes = []
     power = DisplayPower(tmp_path / "display.json")
     monkeypatch.setattr(power, "_xset", lambda *args: changes.append(args) or 'DPMS is Enabled\n Monitor is Off\n')
     monkeypatch.setattr(time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(time, "time", lambda: datetime(2026, 10, 19, 12, tzinfo=timezone.utc).timestamp())
     power._refresh_on = False
     for _ in range(2):
-        assert power.set_mode("auto") == display_state("auto", False)
+        assert power.set_mode(mode) == display_state(mode, False)
         power.follow_activity(activity_status(100.0))
     assert all(args == ("q",) for args in changes)
+
+
+@pytest.mark.parametrize("utc_time, expected", [
+    ("2026-10-18T23:59:59+00:00", "auto"),
+    ("2026-10-19T00:00:00+00:00", "on"),
+    ("2026-10-19T11:59:59+00:00", "on"),
+    ("2026-10-19T12:00:00+00:00", "auto"),
+    ("2026-10-19T16:59:59+00:00", "auto"),
+])
+def test_daytime_window_uses_campus_time_and_exact_boundaries(monkeypatch, utc_time, expected):
+    monkeypatch.setattr(time, "time", lambda: datetime.fromisoformat(utc_time).timestamp())
+    assert DisplayPower._effective_mode("daytime") == expected
+    assert DisplayPower._effective_mode("auto") == "auto"
+    assert DisplayPower._effective_mode("on") == "on"
+    assert DisplayPower._effective_mode("off") == "off"
+
+
+def test_daytime_stays_awake_without_people_then_resumes_activity_after_hours(tmp_path, monkeypatch):
+    now = [100.0]
+    wall = [datetime(2026, 10, 19, 0, tzinfo=timezone.utc).timestamp()]
+    path = tmp_path / "display.json"
+    path.write_text('{"mode": "daytime"}')
+    original = path.read_bytes()
+    power = DisplayPower(path)
+    changes = []
+    power._refresh_on = False
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(time, "time", lambda: wall[0])
+    monkeypatch.setattr(power, "_apply", changes.append)
+
+    power.follow_activity(activity_status(now[0]))
+    now[0] += 60
+    power.follow_activity(activity_status(now[0]))
+    assert changes == [True]
+
+    wall[0] = datetime(2026, 10, 19, 12, tzinfo=timezone.utc).timestamp()
+    power.follow_activity(activity_status(now[0]))
+    now[0] += LCD_IDLE_SECONDS
+    power.follow_activity(activity_status(now[0]))
+    assert changes == [True, False]
+    now[0] += .2
+    power.follow_activity(activity_status(now[0], last_person=now[0]-.1))
+    assert changes == [True, False, True]
+    assert path.read_bytes() == original  # Clock/activity transitions never persist settings.
+
+
+def test_daytime_choice_survives_restart_and_manual_off_can_override_it(tmp_path, monkeypatch):
+    state = {"on": False}
+    monkeypatch.setattr(time, "time", lambda: datetime(2026, 10, 19, 0, tzinfo=timezone.utc).timestamp())
+
+    def xset(*args):
+        if "force" in args:
+            state["on"] = args[-1] == "on"
+        return f"DPMS is Enabled\n Monitor is {'On' if state['on'] else 'Off'}\n"
+
+    monkeypatch.setattr(DisplayPower, "_xset", staticmethod(xset))
+    path = tmp_path / "display.json"
+    assert DisplayPower(path).set_mode("daytime") == display_state("daytime", True)
+    state["on"] = False
+    DisplayPower(path).restore()
+    assert state["on"] is True
+    power = DisplayPower(path)
+    power.set_mode("off")
+    power.follow_activity(activity_status(time.monotonic(), last_person=time.monotonic()))
+    assert state["on"] is False

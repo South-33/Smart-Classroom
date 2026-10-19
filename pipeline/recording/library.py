@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import hashlib
 import json
 import math
@@ -16,6 +16,7 @@ from typing import Any, BinaryIO, Mapping, Sequence
 import cv2
 
 from pipeline.pose.body_pose import COCO_SKELETON
+from pipeline.runtime.site_time import SITE_TIME_ZONE
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.status import read_recorder_status
 from pipeline.recording.writer import load_manifest
@@ -33,12 +34,6 @@ CATALOG_CACHE_SIZE = 4
 ATTENDANCE_CACHE_SIZE = 14
 DAY_SNAPSHOT_CACHE_SIZE = 14
 TIMING_CACHE_SIZE = 8
-SITE_TIME_ZONE_NAME = "Asia/Phnom_Penh"
-SITE_UTC_OFFSET_HOURS = 7
-SITE_TIME_ZONE = timezone(
-    timedelta(hours=SITE_UTC_OFFSET_HOURS),
-    name=SITE_TIME_ZONE_NAME,
-)
 # A selected playback only needs a handful of sessions, but the same manifest
 # cache also lets current-day catalog refreshes reuse finalized metadata when a
 # live session changes the day revision.  The appliance can retain a few

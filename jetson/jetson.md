@@ -190,6 +190,9 @@ Auto uses admitted outside person detections and a five-second hold; unavailable
 outside inference keeps the terminal visible. The saved choice
 lives in `~/.config/smartcampus/display.json`; `/api/v1/display` also supports GET
 and POST `{ "on": true|false }` through the existing dashboard access boundary.
+Dashboard LCD also offers Daytime: keep the panel on 07:00–19:00 campus time
+(UTC+7), then follow outside-person Auto. This runs in the terminal's existing
+poll and survives restart; manual On/Off and all-day Auto remain explicit choices.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
 If the custom session itself must be recovered over SSH, set both AccountsService
 `Session` and `XSession` back to `ubuntu`, then restart `gdm3`. Both properties are
