@@ -2,178 +2,114 @@
 
 ## Goal
 
-Automatically prepare one useful, pure face profile per person from normal
-visits, including people already enrolled. The admin's routine work is to
-open a group, check its sightings, enter a name and enroll it. No routine
-sorting, joining, moving or deleting faces, and no separate labeling workflow.
+Prepare one pure, useful profile per person from normal visits, including people
+already enrolled. The admin opens a group, checks its sightings, enters a name
+and enrolls it. Routine sorting, joining, moving or deleting faces means failure.
+There is no second labeling job in the product.
 
 John visiting on four days should still have one profile. A clearer or useful
-new view improves that profile; a poorer repeat adds no stored image. Ambiguous
-identity evidence must not contaminate another person or cause a merge chain.
-Do not promise that arbitrary images can always establish identity.
+new view improves it; a poorer repeat earns no stored image. Ambiguous evidence
+must not contaminate another person or spread through a similarity chain.
 
-Use the simplest method that meets this goal. More saved images, filled view
-cards, passing tests, a clean gallery or a high similarity score are not success.
-If practical capture and matching cannot meet the bar on the installed system,
-report that limit and recommend against production use of this feature.
+Use the simplest method that meets this goal. More images, filled view cards,
+passing tests, fewer cards or high similarity alone are not success. If practical
+capture and matching cannot meet the bar, recommend against production use.
 
 ## Current verdict: not production ready
 
-The pipeline captures, embeds, suggests groups and publishes reviewed enrollment.
-It does not yet demonstrate one profile per returning person. The reported
-duplicate cards and crops containing multiple faces are open failures.
+The October 20 pilot snapshot has **468 images and 231 provisional profiles**;
+230 profiles contain eligible images and 79 are ready for review. These are not
+people counts or accuracy results. No new saved sources appeared after the
+473-image backup; five preserved shared-head conflict images were removed.
 
-The preserved October 19 pre-cleanup snapshot contains 1,286 captures. These
-counts use the audit-time quality policy; the observed-eye correction below
-changes eligibility without changing the preserved pixels or vectors:
+The separate historical 1,286-image snapshot has 429 eligible images and 219
+usable provisional groups under the corrected policy. Its original audit found
+142 of 253 eligible encounters had only one distinct usable source. Report
+snapshot and policy scope with counts; never substitute them for live inventory.
 
-| Evidence | Result | Meaning |
-| --- | --- | --- |
-| Eligible images | 432 | Numeric quality floors passed; identity and visibility are not certified. |
-| Encounters with eligible images | 253 | These are track epochs, not distinct people or necessarily distinct visits. |
-| Only one distinct eligible image | 142 / 253 | The current two-source rule cannot automatically join these encounters. |
-| Automatic groups with eligible images | 220 | Not a count of people; includes unresolved fragments. |
-| Groups spanning encounters | 16 | Grouping sometimes works; correctness is unmeasured. |
-| Groups ready for naming | 78 | Two usable source images, not verified identity purity. |
+Verified progress:
 
-The latest user report is 233 dashboard profiles with repeated appearances and
-multi-face crops. That is a different live state; do not present the frozen
-snapshot counts as today's dashboard count. Current reference comparison also
-finds three enrolled-reference sets spread across 5, 2 and 3 automatic profiles.
-These are duplicate warnings from the matcher, not independent identity truth.
+- Each queued crop retains its own PAD verdict and score. Another frame cannot
+  lend or revoke approval. Live-approved ready crops win over ambiguous crops.
+- Native detail uses observed eyes, not reconstructed alignment eyes. A small
+  color-noise check rejects two visibly corrupted previously eligible crops,
+  leaving the other 429. Derived measurements refresh from verified saved PNGs;
+  source pixels, vectors and clocks remain unchanged.
+- Shared-head geometry defers ambiguous sampling before crop, PAD and embedding.
+  It does not establish identity or fix body tracking.
+- Live and recorded replay share collection and its initial capture schedule.
+  Repeats over 690 and 390 unchanged recorded pairs each retained four images;
+  no capture-rate gain is claimed. Video is 960x540 at 2/15 FPS, not native detail.
+- A broader five-landmark refinement probe found faces in 401 of 431 pre-color-
+  check eligible crops. On that identical subset, groups changed 199 to 198,
+  clear reference matches stayed at 16, and within-track pairs above 0.5 fell
+  from 246 to 235. Another alignment model was not selected.
+- The existing private comparison now reuses exact source hashes from ordinary
+  reviewed-candidate naming. The separate HTML labeling form was removed.
 
-## Shape to test
+Duplicate fragmentation remains unresolved. Removing the overlap veto alone did
+not change fixed-pair grouping. Tracker epochs explain only 13 extra historical
+eligible encounters, so neither is the established main cause. Recorded native
+observations show later usable geometry for 39 historical singleton encounters;
+geometry alone does not prove useful pixels, successful PAD or another saved face.
 
-- Reuse the installed YOLO, pose, TrackTrack and AdaFace pipeline first. Track
-  continuity nominates the same person within a visit; fresh face evidence
-  checks a return or a possible tracker swap. Do not run an identity model on
-  every frame or trust a tracker ID as a permanent identity across days.
-- Separate identity admission from image retention. A return can belong to a
-  person without earning another saved image.
-- Keep a small, useful set per person. Three dashboard cards summarize coarse
-  observed views; they are not three lifetime embedding slots. Today storage
-  permits five images **per encounter**, promotion selects at most five, and
-  profile-wide completion and replacement are not implemented.
-- Select clear, sufficiently large, correctly associated faces. Diagnose the
-  actual source frame and landmarks when a saved crop contains another face,
-  no useful face, blur, occlusion or clipping. Do not add speculative gates.
-- Keep identity references protected from one lucky wrong match. Test the fixed
-  pair, fixed average and other small changes against the same replay before
-  choosing one. No growing similarity chain or pose hierarchy by assumption.
-- Preserve independent background collection for known people during evaluation.
-  Decide how a named person's later sightings appear in production: current
-  promotion releases candidate copies, and later collection can create fresh
-  unnamed cards. This pilot behavior is not proof of a finished person lifecycle.
+## Keep the design small
 
-## Work order
+Reuse YOLO, observed pose, TrackTrack and AdaFace first. Track continuity nominates
+a person within a visit; fresh face evidence checks returns and possible swaps.
+A tracker ID is not a permanent identity across days. Named enrollment and
+attendance remain outside automatic anonymous grouping.
 
-Latest measured decisions: the reported eight cards were located in the saved
-gallery. Five grouping-rule ablations did not resolve them; weaker matching is
-not selected. A same-frame source-association failure was reproduced and a
-geometry-only sampling check was deployed. Replay over 406 recordings deferred
-ambiguous heads in 3,922 of 157,066 camera frames; this is not identity accuracy.
-The live pre-cleanup snapshot had 473 images and exactly 233 profiles. Two
-unreviewed profiles containing the reproduced conflict were removed after backup
-(five images); this is source hygiene, not a grouping-success result.
+Keep identity admission separate from image retention. Protect references from
+one lucky wrong match; added encounters must not grow a transitive reference
+chain. Do not weaken matching or raise storage limits merely to shrink the UI.
+No mandatory frontal seed or angle hierarchy is selected. Three coarse observed
+views summarize coverage; hidden-eye 90-degree profiles are outside the current
+alignment contract, and rare poses must not block naming.
 
-The full video replay now uses the same candidate collector and initial capture
-schedule as live inference. Five windows (710 frame pairs) retained four images
-in two track encounters. Crowd and seated windows yielded no usable pose crops;
-the other windows also rejected small, soft or PAD-ambiguous samples. These
-960x540, 2/15 FPS recordings cannot establish native-camera capture recall.
-The four accepted images still include obstruction, soft detail and a background
-face. Passing numeric quality floors is not enough to certify a useful face.
-A later 690-pair repeat preserved four captures. Its old background control had
-been removed by recording retention and was omitted, without replacement pixels.
-
-The capture audit then found two correctness errors. Queued crops could inherit
-another frame's latest PAD result; each crop now keeps its own result and a
-live-approved ready crop wins over an ambiguous one. Eye-distance floors used
-reconstructed alignment eyes; they now use observed source eyes. Re-evaluation
-changes 432 eligible historical sources to 431. A color-noise check then rejects
-two visibly corrupted crops while retaining the other 429, without a new model
-or setting. Missing derived measurements are refreshed from verified saved PNGs.
-These fixes do not prove better
-return matching. Native recorded observations show later usable geometry for
-39 of 142 historical singleton encounters, but pixels/PAD/embedding success is
-not implied. Source footage covers only part of those encounters.
-
-Alignment was tested beyond the original four frames: a five-landmark detector
-found faces in 401 of the 431 eligible saved crops. On that identical detected
-subset, refinement changed 199 groups to 198, kept 16 clear enrolled-reference
-matches and reduced within-track pairs above 0.5 similarity from 246 to 235.
-This resamples already aligned pixels and cannot recover missing native detail.
-No alternative alignment model was selected. LLM quality inspection does not
-establish that faces in different rows or tracks have the same identity.
-
-Removing the overlap veto alone did not change the fixed-pair grouping result.
-It is not the established main cause of the duplicate cards. Tracker epochs
-explain only 13 extra eligible encounters (253 across 240 tracker numbers).
-Do not weaken matching, rewrite tracking or raise source limits just to reduce
-the card count. The remaining work is capture selection and independently scored
-return matching, then profile-wide replacement. Build that lifecycle only after
-the capture/matching approach earns it; fewer cards alone do not justify it.
-
-1. **Diagnose existing failures.** Preserve source evidence, reproduce the reported
-   crop cases, and inspect saved recordings around capture attempts. Count why
-   encounters get only one usable source: opportunity, crop/quality/PAD rejection,
-   queue delay, tracker epoch, consistency rule or retention. Distinguish measured
-   causes from missing evidence. Do not require more days of collection first.
-2. **Replay the existing evidence.** Freeze inputs and compare when to capture,
-   save, replace, stop and join. Include crowded/multi-face scenes, repeat visits,
-   known reference disagreements and imposed wrong admissions. Test the full
-   source-to-group path where recordings retain enough detail; saved aligned
-   crops alone cannot test a new cropper or recover discarded frames.
-3. **Integrate only useful changes.** Reduce duplicate fragments without hiding
-   conflicting evidence. Add a behavior regression for each confirmed cause;
-   remove rejected trials. Rejected gallery material may be removed after its
-   source evidence is preserved. A cleaned gallery is not an improved score.
-4. **Score before manual repairs.** Report capture coverage, wrong joins,
-   duplicate fragments, useful profiles by visit, storage and loaded device cost.
-   Verify naming and later recognition end to end. Keep this plan's verdict and
-   next action current; do not replace progress with “tests pass.”
+Today storage permits five sources per encounter and promotion selects at most
+five. **Profile-wide replacement/completion across visits is not implemented.**
+Promotion releases confirmed candidate copies; later known-person collection can
+create fresh unnamed cards. That pilot behavior is not a finished person lifecycle.
+Build the lifecycle after capture and return matching demonstrate feasibility.
 
 ## Production bar
 
-- Admin work is check and name; routine group repair means the feature fails.
-- At least 90% of clear return visits join the right profile, and at least 90%
-  of people have one pure, useful partial profile by the third clear visit.
-  Useful means at least two distinct eligible source images; rare poses must
-  not block naming. Measure extra fragments, not just the best successful group.
-- Target wrong-person admissions at most 0.1%, with adequate evidence and an
-  explicit uncertainty estimate. Any confirmed mixed group or wrong locked
-  identity must be resolved before promotion. These targets are acceptance
-  decisions, not runtime settings or results already achieved.
-- Image integrity, bounded storage, recovery, source-backed publication and
-  representative loaded capture/recording must hold together. The measured
-  40-write/s synthetic overload still misses recording cadence.
+- Admin work is check and name; routine group repair fails the product goal.
+- At least 90% of clear return visits join the correct profile. At least 90% of
+  people have one pure, useful partial profile by the third clear visit. Useful
+  requires two distinct eligible sources. Count extra fragments and missed visits.
+- Target wrong-person admissions at most 0.1%, with adequate independent evidence
+  and an uncertainty estimate. Resolve confirmed mixed groups and wrong locked
+  identities before promotion. These are acceptance targets, not runtime knobs
+  or measured results already achieved.
+- Preserve image integrity, bounded storage, recovery, source-backed naming and
+  loaded capture/recording together. The historical 40-write/s synthetic overload
+  still misses recording cadence; quiet health is not loaded capacity.
 
-## Evidence limits and human work
+## Next decisions and evidence limits
 
-Agents own code, numerical comparison, replay, quality inspection, tests and
-reports. The normal admin check-and-name action can confirm the included sources;
-reuse that evidence without a second routine task. Preserve the automatic result
-before confirmation so manual corrections cannot inflate the score.
+1. Preserve the automatic result before naming or repairs. Reuse normal naming
+   confirmations through exact source hashes; the current named registry has
+   **zero reviewed passive-source confirmations**. Its guided source hashes
+   overlap none of the preserved passive crops. Partial confirmations remain
+   unknown, and conflicting names do not become truth.
+2. Score confirmed mixed groups and duplicate fragments, then diagnose return
+   failures on the same frozen inputs. Existing trusted visit-label JSONL can
+   score chronological returns, but source naming alone does not supply physical
+   visit labels or missed-visitor coverage. Do not turn zero labels into zero errors.
+3. Integrate only changes that improve the capture/matching tradeoff. Use existing
+   sources first. New data must answer a stated gap; more unlabelled days alone
+   cannot establish reliability. If the minimal method cannot earn the bar, stop
+   expanding the feature and report the limit instead of building more lifecycle
+   machinery on an unproven grouping policy.
 
-The private comparison now reuses exact hashes from normal reviewed-candidate
-promotion provenance. It can flag mixed groups and duplicate fragments without
-an extra labeling job. Unconfirmed sources remain unknown. The current named
-registry has no such confirmations; guided enrollment source hashes overlap
-none of the preserved passive captures.
+Agents own code, numerical comparison, replay, quality inspection and reports.
+An LLM cannot supply facial same-person/different-person identity labels by visual
+inspection; another vision agent does not remove that limit. Recognizer agreement
+with its own references is a diagnostic proxy, not independent truth. Do not
+invent labels or claim production accuracy from self-agreement.
 
-Matching an embedding against the same recognizer's enrolled reference is a
-useful diagnostic, not independent proof that a join is correct. Ordinary naming
-also does not reveal all missed visitors or duplicates outside the checked group.
-Where identity truth is absent, report proxy results and unknown rates honestly.
-An LLM cannot supply same-person/different-person face identity labels by visual
-inspection. Another vision agent does not remove that limitation. Do not invent
-labels, claim production accuracy from self-agreement, or make manual review of
-all candidate cards part of the product.
-
-Use existing captures, recordings, trusted records and normal naming evidence
-first. Collect new data only for a specific gap that existing sources cannot
-answer, with a stated question. Waiting alone is not the plan.
-
-Implementation contracts remain in [Pipeline](pipeline/pipeline.md#candidate-review-and-promotion).
-Private source snapshots, numerical reports and replay evidence stay under
-`pipeline/recognition/output/`; [Jetson](jetson/jetson.md) owns device operations.
+[Pipeline](pipeline/pipeline.md#candidate-review-and-promotion) owns implementation,
+[the receipt](jetson/receipts/face-capture-quality-20261016.json) owns measured
+checks, and private snapshots/results stay in the recognition owner's `output/`.

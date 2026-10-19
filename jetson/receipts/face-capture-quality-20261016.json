@@ -1678,5 +1678,159 @@
       "pipeline/recognition/output/passive-review-20261019/stable-track-pair-ablation.json": "b1f972c70862856dc0ee10cdb18571b76bc463572948f6f1b18edec6047f2d68",
       "pipeline/recognition/output/passive-review-20261019/coherent-query-ablation.json": "afa8a1da3b5b3f3a8bc3c5df0ad7442b96f0dd92ed3a5fa9f28e8ccaa49926ca"
     }
+  },
+  "source_correctness_followup_20261020": {
+    "decision": "Keep source-bound PAD, live-approved queue priority, observed-eye detail and conservative color-noise rejection. Reuse ordinary naming provenance for diagnostics; retire the separate HTML labeling form. Do not select another alignment model or weaker identity matching. Grouping remains unqualified for production.",
+    "code_checkpoints": [
+      "e9049f49",
+      "ee2988b2",
+      "d779e5f1"
+    ],
+    "confirmed_pad_handoff_failure": {
+      "exact_saved_sources_with_recorded_pad": 216,
+      "stored_score_differs_from_exact_source": 4,
+      "saved_source_with_only_ambiguous_recorded_pad": 1,
+      "historical_example_already_quality_excluded_and_absent_from_current_gallery": true,
+      "regression": "Both false rejection of a live source and false acceptance of an ambiguous source reproduced before the correction. Each crop now retains its own verdict; live-approved ready crops outrank ambiguous crops."
+    },
+    "singleton_trace": {
+      "target_singleton_encounters": 142,
+      "encounters_with_any_recorded_rows": 64,
+      "encounters_with_saved_source_frame": 26,
+      "encounters_with_later_rows": 61,
+      "encounters_with_later_geometry": 39
+    },
+    "quality": {
+      "frozen_captures": 1286,
+      "audit_eligible": 432,
+      "after_observed_eye_floor": 431,
+      "after_color_noise_floor": 429,
+      "max_chroma_to_luma_noise_energy_ratio": 4,
+      "other_429_max_inspected_ratio": 1.4475827665,
+      "two_inspected_corruption_ratios": [
+        8.5169591487,
+        7.7175102399
+      ],
+      "all_original_pixels_vectors_and_clocks_preserved": true,
+      "missing_measurements_refreshed_once": true
+    },
+    "alignment_detected_subset": {
+      "detected_subset": 401,
+      "original_control_cosine_min": 0.9999998211860657,
+      "within_encounter_pairs": 246,
+      "coherence_pass_at_point_five_current_refined": [
+        246,
+        235
+      ],
+      "reference_clear_sources_current_refined": [
+        16,
+        16
+      ],
+      "profiles_on_identical_detected_subset_current_refined": [
+        199,
+        198
+      ]
+    },
+    "alignment_scope": "Offline refinement of preserved 112x112 aligned crops. This cannot recover native discarded pixels. Detector association uses canonical nose proximity, not identity truth. No production model or gate selected.",
+    "replay": {
+      "source_bound_fix_pairs": 690,
+      "source_bound_fix_retained_images": 4,
+      "live_priority_followup_pairs": 390,
+      "live_priority_retained_images": 4,
+      "services_restored": true,
+      "missing_control": "The earlier background video was removed by recording retention. Omitted without substituting new pixels. All populated cases retained original source hashes."
+    },
+    "color_meter_cost": {
+      "scope": "One-thread Jetson microcheck of existing face diagnostics versus diagnostics with chroma metering, interleaved on 20 saved 112x112 crops. Not loaded appliance capacity.",
+      "iterations_per_variant": 1000,
+      "baseline_ms": {
+        "median": 0.2643790212459862,
+        "p95": 0.3004642203450203
+      },
+      "with_chroma_ms": {
+        "median": 0.45097852125763893,
+        "p95": 0.5148737924173474
+      }
+    },
+    "normal_naming_evaluation": {
+      "exact_reviewed_candidate_sources_in_current_registry": 0,
+      "full_profile_purity_requires_all_retained_sources_confirmed": true,
+      "guided_samples_templates_partial_reviews_and_name_conflicts_do_not_become_full_truth": true,
+      "automatic_group_membership_unchanged_by_confirmations": true,
+      "retired_separate_html_labeling_form": true,
+      "trusted_external_visit_label_jsonl_retained": true
+    },
+    "current_live_snapshot": {
+      "captures": 468,
+      "automatic_profiles_including_excluded": 231,
+      "quality_eligible_captures": 445,
+      "profiles_with_eligible_captures": 230,
+      "ready_for_review": 79,
+      "confirmed_sources": 0,
+      "new_saved_sources_since_473_image_backup": 0,
+      "not_a_person_count": true
+    },
+    "final_checks": {
+      "checked_at_utc": "2026-10-19T19:18:58.205462+00:00",
+      "all_five_services_active": true,
+      "gallery_integrity": "ok",
+      "source_fields_preserved": true,
+      "derived_quality_rows_refreshed": 468,
+      "registry_sha256": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c",
+      "frozen_snapshot_sha256": "8c88c4275723d88e798ff3ea18d6f43ca9a3988a46488f92853e2e231a1ef30d",
+      "live_snapshot_sha256": "a1140a4eba19462d7fcb23957808c3e204b24a7cfe9760f21eedf295d231bc7f",
+      "diagnostic_model_absent": true,
+      "remote_trial_directory_exists": false,
+      "deployed_source_sha256": {
+        "pipeline/recognition/live.py": "c52900a090ef08b947d194c11dbb9b626bd1c80e5f48ccffd934f9635c857798",
+        "pipeline/recognition/candidate_gallery.py": "d093ea042f5e2fa0df61903c100a7197bc0afd90393bf6f9e640b170974e3ff6",
+        "pipeline/recognition/candidate_profiles.py": "2e04f7ea84d437d4805571ee42ab6e8fbe9a7b9fec9e8c6bed2a33eda7486909",
+        "pipeline/recognition/pose_face_crop.py": "2116e1486b4c5d9e3c697eb4604c4873e22d091cc09ca886a1c11d6cd75e85a3",
+        "pipeline/recognition/face_diagnostics.py": "1d81ed108feaf952088169f4673c7314420d633ec7b1ef03ff50704ee5ee6014",
+        "pipeline/recognition/pilot_gallery_eval.py": "c6a91d3a39132b2dee657bebf242a0eadf258011bb2ceeae55824abba81263c4"
+      }
+    },
+    "deployment_correction": "A later pilot check found older recognition bytes had been restored. Committed the fixes and re-sent all affected source; final six-file hashes match the laptop. No cause for the intervening overwrite is asserted.",
+    "test_runs": [
+      {
+        "scope": "recognition, runtime and production replay before source-confirmation extension",
+        "passed": 409,
+        "skipped": 1
+      },
+      {
+        "scope": "gallery and source-confirmation comparison after extension and HTML form removal",
+        "passed": 48
+      },
+      {
+        "scope": "other gallery evaluator diagnostics",
+        "passed": 5
+      }
+    ],
+    "limits": [
+      "Recorded geometry does not certify usable pixels or PAD; retained sidecars cover only part of singleton encounters.",
+      "Stored 112x112 refinement cannot restore discarded native detail. Within-track and enrollment-reference agreement are correlated proxies.",
+      "No independently confirmed passive people/visits are available; zero flagged label conflicts is not a measured zero error rate.",
+      "Profile-wide replacement across visits remains open and depends on trustworthy matching.",
+      "Nighttime inside vision remains unavailable at the low-light endpoint. Microchecks and quiet live health are not loaded capacity."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/singleton-source-opportunities.json": "3f983e40ee27dd1778b6a0abce43fb647da1100c0edd46935372fddf51f25188",
+      "pipeline/recognition/output/passive-review-20261019/pad-source-binding-audit.json": "a62fb8951225e40c430b12f368b10516741690a0dd0701ae35327f1e5cd16b53",
+      "pipeline/recognition/output/passive-review-20261019/observed-eye-quality-study.json": "615887048a60d1d46487dad35ff3b2fe5615f52e8607163f9869e196450b6716",
+      "pipeline/recognition/output/passive-review-20261019/broad-landmark-detection.json": "644e920f56b470c5d4e9be690d03a59c9dcc4375807a91fc717a9a9e5aeed848",
+      "pipeline/recognition/output/passive-review-20261019/broad-landmark-study.json": "44e4ca2ec808466dd6071b88b66b68a6a6a69284d8aad391a2b7ef21d4e090da",
+      "pipeline/recognition/output/passive-review-20261019/broad-landmark-inputs.npz": "7eb0ea31912a786c4952b8e62d469d23cc254b6dff2f3872879276f7cb10f2d5",
+      "pipeline/recognition/output/passive-review-20261019/broad-landmark-embeddings.npz": "9d6a41155cc2ec7fc9a90e7bd7bbafdac724e76c3f4e0bed44a5bb7365790450",
+      "pipeline/recognition/output/passive-review-20261019/color-quality-gate-study.json": "e4a1e1d5a7737bc83e41d5f66f069933d5cf4b676b64179ccca33ee97b2c3361",
+      "pipeline/recognition/output/passive-review-20261019/color-quality-cost.json": "4d53a703c870a1f1666d83abe3c27c087740680513cc4228a5c05666466b2d35",
+      "pipeline/recognition/output/passive-review-20261019/confirmed-candidate-provenance-audit.json": "2946525785f9ecda4a68b754e8d18fe9826cbb1b57d9b741a1fda229fdf3a969",
+      "pipeline/recognition/output/passive-review-20261019/current-policy-comparison.json": "2f49b6222469b3415fb137cc4571a43409a9c550265b4d884183f7b230827b23",
+      "pipeline/recognition/output/passive-review-20261019/live-current-policy-comparison-20261020.json": "cd333c5f1b6f42ad1c59fcedb06ab21503ce811878c5e4b9c451ac7581044b60",
+      "pipeline/recognition/output/passive-review-20261019/latest-source-inventory-20261020.json": "85828388b0bf386dd5c8a14b1ae58ce15cff63cdf31dcffc2a55fa9ea6fd1455",
+      "pipeline/recognition/output/passive-review-20261019/source-quality-final-check-20261020.json": "64b5c5d2fa6aee412a5250f3a127ea1504210a5944ada9ad9ee6abf0f3fcd74b",
+      "pipeline/recognition/output/passive-review-20261019/source-binding-before-redeploy.json": "28967397f53c2da5a849b4be78c2984f78da813e4caab64d5c9079bface4cdd8",
+      "pipeline/recognition/output/passive-review-20261019/source-bound-replay-check.json": "c05fec34e0b0c5db8ccf8daef1c82e52a871a669ac145c52b63b055453bc55e4",
+      "pipeline/recognition/output/passive-review-20261019/collector-live-priority/summary.json": "f396eb088f88483db0ecafb7e2e9120bae5ca3c3262f636711c44e84c3c40344"
+    }
   }
 }
