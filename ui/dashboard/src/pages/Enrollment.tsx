@@ -12,6 +12,7 @@ interface IdentityRow {
   label: string;
   enabled: boolean;
   roles: IdentityRole[];
+  templates: number;
 }
 
 function identityRoles(value: unknown, legacyRole?: unknown): IdentityRole[] {
@@ -28,11 +29,16 @@ function identitiesFrom(status: SmartCampusStatus | null): IdentityRow[] {
   if (Array.isArray(enrollment.identity_states)) {
     return enrollment.identity_states
       .map((item) => record(item))
-      .map((item) => ({ label: text(item.label).trim(), enabled: item.enabled !== false, roles: identityRoles(item.roles, item.role) }))
+      .map((item) => ({
+        label: text(item.label).trim(),
+        enabled: item.enabled !== false,
+        roles: identityRoles(item.roles, item.role),
+        templates: number(item.embedding_count),
+      }))
       .filter((item) => item.label);
   }
   return (Array.isArray(enrollment.identities) ? enrollment.identities : [])
-    .map((item) => ({ label: text(item).trim(), enabled: true, roles: [] }))
+    .map((item) => ({ label: text(item).trim(), enabled: true, roles: [], templates: 0 }))
     .filter((item) => item.label);
 }
 
@@ -88,7 +94,6 @@ export function EnrollmentPage({
     })
     .filter((row) => row.label.toLowerCase().includes(search.toLowerCase()));
 
-  const selectedRow = rows.find((row) => row.label === selected) ?? null;
   async function toggleIdentity(label: string, enabled: boolean) {
     pendingIdentityState.current.set(label, enabled);
     setRows((current) => current.map((row) => row.label === label ? { ...row, enabled } : row));
@@ -144,14 +149,14 @@ export function EnrollmentPage({
     }
   }
 
-  async function remove() {
-    if (!selected) return;
-    if (!window.confirm(`Delete ${selected} from enrollment? This removes the person completely.`)) return;
+  async function remove(label = selected) {
+    if (!label) return;
+    if (!window.confirm(`Delete ${label} from enrollment? This removes the person completely.`)) return;
     setWorking(true);
     try {
-      await sendControl("identity.delete", { label: selected });
-      setRows((current) => current.filter((row) => row.label !== selected));
-      setMessage(`${selected} deleted.`);
+      await sendControl("identity.delete", { label });
+      setRows((current) => current.filter((row) => row.label !== label));
+      setMessage(`${label} deleted.`);
       setSelected(null);
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -175,125 +180,92 @@ export function EnrollmentPage({
   }
 
   return (
-    <div className="page enrollment-page compact-page">
-
-
-      {message && <div className="inline-message" role="status">{message}<button onClick={() => setMessage(null)} aria-label="Dismiss">x</button></div>}
-
-      <div className="enrollment-workspace">
-        <aside className="enrollment-browser">
-          <div className="enrollment-tools">
-            <input
-              type="search"
-              placeholder="Search enrolled people..."
-              aria-label="Search enrolled people"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <div className="segmented">
-              <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All ({count})</button>
-              <button className={filter === "active" ? "active" : ""} onClick={() => setFilter("active")}>Active ({active})</button>
-              <button className={filter === "inactive" ? "active" : ""} onClick={() => setFilter("inactive")}>Inactive ({inactive})</button>
+    <div className="roster enrollment-view">
+      {message ? <div className="row row--note" role="status"><span>{message}</span><button className="icon-btn" type="button" onClick={() => setMessage(null)} aria-label="Dismiss">×</button></div> : null}
+      <section className="card">
+        <header className="card-h">
+          <b>Enrolled · {count}</b>
+          <span className="tools">
+            <div className="seg" role="group" aria-label="Enrollment filter">
+              <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+              <button type="button" aria-pressed={filter === "active"} onClick={() => setFilter("active")}>Active {active}</button>
+              <button type="button" aria-pressed={filter === "inactive"} onClick={() => setFilter("inactive")}>Inactive {inactive}</button>
             </div>
-          </div>
-          <div className="identity-list">
-            {visible.map((row) => (
-              <div
-                key={row.label}
-                className={`identity-row-item ${selected === row.label ? "selected" : ""}`}
-                onClick={() => setSelected(row.label)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelected(row.label); }}
-              >
-                <span className="identity-name">{row.label}<small>{row.roles.length ? row.roles.map((role) => identityRoleLabels[role]).join(" · ") : "Unassigned"}</small></span>
-                <div className="identity-switch-wrap" onClick={(event) => event.stopPropagation()}>
-                  <Switch
-                    checked={row.enabled}
-                    onChange={(enabled) => void toggleIdentity(row.label, enabled)}
-                    disabled={working}
-                    ariaLabel={`${row.label} active`}
+            <input className="field" type="search" placeholder="Search" aria-label="Search enrolled people" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </span>
+        </header>
+
+        <div className="roster-row roster-head legend">
+          <span>Name</span><span>Roles</span><span className="tmpl">Templates</span><span>Active</span><span />
+        </div>
+
+        {visible.map((row) => {
+          const editing = selected === row.label;
+          return (
+            <div className={`roster-row ${row.enabled ? "" : "is-inactive"}`} key={row.label}>
+              <div className="person">
+                <span className="avatar">{row.label.slice(0, 1).toUpperCase()}</span>
+                {editing ? (
+                  <input
+                    className="rename"
+                    value={nameDraft}
+                    aria-label={`Rename ${row.label}`}
+                    autoFocus
+                    onChange={(event) => setNameDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") void rename();
+                      if (event.key === "Escape") setSelected(null);
+                    }}
                   />
-                </div>
-              </div>
-            ))}
-            {!visible.length && <div className="empty-state">No matching enrolled people.</div>}
-          </div>
-        </aside>
-
-        <main className="enrollment-detail">
-          {selectedRow ? (
-            <>
-              <h2>{selectedRow.label}</h2>
-              <div className="identity-setting-row">
-                <div><strong>Status</strong></div>
-                <Switch
-                  checked={selectedRow.enabled}
-                  onChange={(enabled) => void toggleIdentity(selectedRow.label, enabled)}
-                  disabled={working}
-                  label={selectedRow.enabled ? "Active" : "Inactive"}
-                />
+                ) : (
+                  <button className="person-name" type="button" onClick={() => setSelected(row.label)} title="Rename or edit roles">{row.label}</button>
+                )}
+                {editing ? <button className="btn btn--sm" type="button" disabled={working || !nameDraft.trim() || nameDraft.trim() === row.label} onClick={() => void rename()}>Save</button> : null}
               </div>
 
-              <div className="identity-setting-row identity-roles-setting">
-                <div><strong>Roles</strong><small>Student counts in attendance. Access roles can be combined.</small></div>
-                <div className="identity-role-pills" aria-label="Identity roles">
-                  {IDENTITY_ROLES.map((role) => (
+              <div className="pick pick--roles">
+                <span className="role-tags">
+                  {editing ? IDENTITY_ROLES.map((role) => (
                     <button
+                      className={`role-tag ${row.roles.includes(role) ? "is-selected" : ""}`}
                       type="button"
                       key={role}
                       disabled={working}
-                      className={selectedRow.roles.includes(role) ? "selected" : ""}
-                      aria-pressed={selectedRow.roles.includes(role)}
-                      onClick={() => toggleRole(selectedRow.label, role)}
+                      aria-pressed={row.roles.includes(role)}
+                      onClick={() => toggleRole(row.label, role)}
                     >
                       {identityRoleLabels[role]}
                     </button>
-                  ))}
-                </div>
+                  )) : row.roles.length ? row.roles.map((role) => <span className="role-tag" key={role}>{identityRoleLabels[role]}</span>) : <span className="muted">No roles</span>}
+                </span>
               </div>
 
-              <div className="compact-section-title">Rename</div>
-              <form
-                className="rename-row"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void rename();
-                }}
-              >
-                <input
-                  value={nameDraft}
-                  onChange={(event) => setNameDraft(event.target.value)}
-                  placeholder="Enter new name"
-                />
-                <button
-                  type="submit"
-                  className="secondary-button"
-                  disabled={working || !nameDraft.trim() || nameDraft.trim() === selectedRow.label}
-                >
-                  Rename
+              <span className="mono muted tmpl">{row.templates || "—"}</span>
+              <span className="r-active">
+                <Switch checked={row.enabled} onChange={(enabled) => void toggleIdentity(row.label, enabled)} disabled={working} ariaLabel={`${row.label} active`} />
+              </span>
+              <span className="r-del">
+                <button className="icon-btn" type="button" disabled={working} aria-label={`Delete ${row.label}`} title="Delete" onClick={() => void remove(row.label)}>
+                  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
                 </button>
-              </form>
-
-              <div className="danger-zone">
-                <div><strong>Delete Person</strong></div>
-                <button className="danger-text-button" onClick={() => void remove()} disabled={working}>Delete</button>
-              </div>
-            </>
-          ) : (
-            <div className="empty-detail">
-              <h2>Select a person</h2>
-              <p>Click on any person from the list to rename or delete their enrollment.</p>
+              </span>
             </div>
-          )}
-        </main>
-      </div>
+          );
+        })}
+        {!visible.length ? <div className="empty">No matching enrolled people.</div> : null}
+      </section>
 
-      <details className="advanced-section">
-        <summary>Enrollment recovery</summary>
-        <div className="advanced-body">
-          <div><strong>Retry failed hosted enrollment</strong><p>Use this only when a web enrollment finished capture but the Jetson did not finish processing it.</p></div>
-          <div className="recovery-row"><input placeholder="Convex enrollment session ID" value={recoveryId} onChange={(event) => setRecoveryId(event.target.value)} /><button className="secondary-button" onClick={() => void retry()} disabled={working || !recoveryId.trim()}>Retry</button></div>
+      <details className="card enrollment-recovery">
+        <summary className="disclosure"><span className="label">Enrollment recovery</span><span className="muted">Advanced <i className="chev">›</i></span></summary>
+        <div className="hl-body">
+          <div className="row row--note"><span>Retry a hosted enrollment only when web capture finished but Jetson processing did not.</span></div>
+          <div className="row">
+            <span className="label">Session ID</span>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input className="field recovery-id" placeholder="Convex enrollment session ID" value={recoveryId} onChange={(event) => setRecoveryId(event.target.value)} />
+              <button className="btn" type="button" onClick={() => void retry()} disabled={working || !recoveryId.trim()}>Retry</button>
+            </span>
+          </div>
         </div>
       </details>
     </div>

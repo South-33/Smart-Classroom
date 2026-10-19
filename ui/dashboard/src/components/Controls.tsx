@@ -14,19 +14,17 @@ export function Switch({
   title?: string;
 }) {
   return (
-    <label className={`switch-row ${disabled ? "disabled" : ""}`} title={title}>
+    <label className="switch" title={title}>
       {label && <span>{label}</span>}
-      <button
-        type="button"
-        className={`switch ${checked ? "on" : ""}`}
+      <input
+        type="checkbox"
         role="switch"
-        aria-checked={checked}
+        checked={checked}
         aria-label={ariaLabel ?? label}
-        onClick={() => onChange(!checked)}
+        onChange={(event) => onChange(event.target.checked)}
         disabled={disabled}
-      >
-        <span />
-      </button>
+      />
+      <i />
     </label>
   );
 }
@@ -41,12 +39,11 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="segmented">
+    <div className="seg" role="group">
       {options.map((option) => (
         <button
           type="button"
           key={option.value}
-          className={value === option.value ? "active" : ""}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
         >

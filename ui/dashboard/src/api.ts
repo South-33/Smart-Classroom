@@ -50,7 +50,7 @@ const PREVIEW_MAGIC = [0x53, 0x43, 0x4a, 0x46];
 const PREVIEW_VERSION = 2;
 const MAX_PREVIEW_JPEG_BYTES = 4 * 1024 * 1024;
 
-let token = window.localStorage.getItem(TOKEN_KEY) ?? "";
+let token = window.sessionStorage.getItem(TOKEN_KEY) ?? "";
 const pendingGets = new Map<string, Promise<unknown>>();
 
 export async function getLaunchConfig(): Promise<LaunchConfig> {
@@ -68,8 +68,8 @@ export async function setConnection(remoteUrl: string, nextToken: string): Promi
   pendingGets.clear();
   try {
     await request("/api/v1/ping");
-    if (candidate) window.localStorage.setItem(TOKEN_KEY, candidate);
-    else window.localStorage.removeItem(TOKEN_KEY);
+    if (candidate) window.sessionStorage.setItem(TOKEN_KEY, candidate);
+    else window.sessionStorage.removeItem(TOKEN_KEY);
     return { remoteUrl: window.location.origin, token: candidate };
   } catch (error) {
     token = previousToken;

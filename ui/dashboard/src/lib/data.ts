@@ -15,13 +15,6 @@ export function metric(status: SmartCampusStatus | null, name: string): MetricWi
   return record(stages[name]) as MetricWindow;
 }
 
-export function captureMetric(status: SmartCampusStatus | null, slot: "A" | "B", name: string): MetricWindow {
-  const stream = record(record(status?.streams)[slot]);
-  const capture = record(stream.capture_health);
-  const stages = record(capture.capture_stages);
-  return record(stages[name]) as MetricWindow;
-}
-
 export function fmt(value: unknown, digits = 1, suffix = ""): string {
   return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(digits)}${suffix}` : "--";
 }

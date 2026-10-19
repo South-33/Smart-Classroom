@@ -275,6 +275,8 @@ def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:
         "<!doctype html><title>SmartCampus</title><div id=\"root\">dashboard</div>",
         encoding="utf-8",
     )
+    (dashboard / "assets").mkdir()
+    (dashboard / "assets" / "index-test.js").write_text("export {};", encoding="utf-8")
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
@@ -292,7 +294,23 @@ def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:
         connection.close()
         assert response.status == 200
         assert response.getheader("Content-Type", "").startswith("text/html")
+        assert response.getheader("Cache-Control") == "no-cache"
+        assert response.getheader("X-Content-Type-Options") == "nosniff"
+        assert response.getheader("X-Frame-Options") == "DENY"
+        assert response.getheader("Referrer-Policy") == "no-referrer"
+        assert response.getheader("Cross-Origin-Resource-Policy") == "same-origin"
+        assert response.getheader("Permissions-Policy") == "camera=(), microphone=(), geolocation=()"
+        assert "default-src 'self'" in (response.getheader("Content-Security-Policy") or "")
+        assert "frame-ancestors 'none'" in (response.getheader("Content-Security-Policy") or "")
         assert "SmartCampus" in body
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", "/assets/index-test.js")
+        response = connection.getresponse()
+        response.read()
+        connection.close()
+        assert response.status == 200
+        assert response.getheader("Cache-Control") == "public, max-age=31536000, immutable"
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()
@@ -406,6 +424,71 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
             server_thread.join(timeout=3.0)
 
 
+def test_remote_bridge_exposes_revisioned_unnamed_activity(tmp_path, monkeypatch) -> None:
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        recordings_root=tmp_path / "recordings",
+    )
+    monkeypatch.setattr(
+        server.recordings,
+        "unnamed_activity",
+        lambda day: {
+            "available": True,
+            "date": day,
+            "revision": "unnamed-r1",
+            "complete": False,
+            "legacy_sessions_without_timing": 2,
+            "episodes": [{
+                "episode_id": "session:A:0",
+                "session_id": "session",
+                "camera": "A",
+                "occurred_at": 10.0,
+                "ended_at": 12.0,
+                "recording_at_seconds": 1.0,
+                "duration_seconds": 2.0,
+                "samples": 4,
+                "timing_quality": "source_indexed",
+            }],
+        },
+    )
+    server_thread = _server_thread(server)
+    try:
+        server_thread.start()
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", "/api/v1/attendance/unnamed?date=2026-08-25")
+        response = connection.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+        connection.close()
+        assert response.status == 200
+        assert payload["revision"] == "unnamed-r1"
+        assert payload["complete"] is False
+        assert len(payload["episodes"]) == 1
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request(
+            "GET",
+            "/api/v1/attendance/unnamed?date=2026-08-25&revision=unnamed-r1",
+        )
+        response = connection.getresponse()
+        unchanged = json.loads(response.read().decode("utf-8"))
+        connection.close()
+        assert response.status == 200
+        assert unchanged == {
+            "available": True,
+            "date": "2026-08-25",
+            "revision": "unnamed-r1",
+            "unchanged": True,
+            "complete": False,
+            "legacy_sessions_without_timing": 2,
+        }
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
 def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
     recordings = tmp_path / "recordings"
     session = recordings / "20260825_120000_deadbeef"
@@ -503,6 +586,50 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
             assert decoded.shape == (48, 64, 3)
         finally:
             connection.close()
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_remote_bridge_exposes_revisioned_recording_calendar(tmp_path, monkeypatch) -> None:
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        recordings_root=tmp_path / "recordings",
+    )
+    monkeypatch.setattr(
+        server.recordings,
+        "day_summaries_payload",
+        lambda requested_revision="": (
+            {"available": True, "revision": "calendar-r1", "unchanged": True}
+            if requested_revision == "calendar-r1"
+            else {
+                "available": True,
+                "revision": "calendar-r1",
+                "days": [{"date": "2026-10-19", "coverage_seconds": 3600.0}],
+            }
+        ),
+    )
+    server_thread = _server_thread(server)
+    try:
+        server_thread.start()
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", "/api/v1/recordings/calendar")
+        response = connection.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+        connection.close()
+        assert response.status == 200
+        assert payload["days"] == [{"date": "2026-10-19", "coverage_seconds": 3600.0}]
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", "/api/v1/recordings/calendar?revision=calendar-r1")
+        response = connection.getresponse()
+        unchanged = json.loads(response.read().decode("utf-8"))
+        connection.close()
+        assert response.status == 200
+        assert unchanged == {"available": True, "revision": "calendar-r1", "unchanged": True}
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

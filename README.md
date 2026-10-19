@@ -35,7 +35,6 @@ Outside camera ---/
 | Jetson Orin Nano Super | Edge inference |
 | React + TypeScript + Vite | Multi-user monitoring and control dashboard |
 | Starlette + Uvicorn | Same-origin dashboard/API and live preview transport |
-| Tauri 2 (thin shell only) | Native SmartCampus window on operator laptops |
 | React + Convex | Web enrollment |
 
 ## Try it
@@ -56,19 +55,19 @@ CPU-only local environment. `doctor` warns when CPU PyTorch is used despite an
 available NVIDIA GPU, and reports unusable CUDA installations as errors. These
 Windows wheel pins do not replace the Jetson's platform-specific PyTorch build.
 
-Run `.\dev.ps1 dashboard` or `smartcampus` to open the configured Jetson in
-the native SmartCampus window. The shell contains no dashboard networking or
-camera logic; it only hosts the same browser-compatible dashboard. For local UI
+Run `.\dev.ps1 dashboard` or `smartcampus` to open the configured Jetson
+dashboard in the default browser. For local UI
 development, set `SMARTCAMPUS_REMOTE_URL` to the Jetson URL and run
 `pnpm --dir ui/dashboard dev`.
+The launcher also honors `SMARTCAMPUS_REMOTE_URL`, so a private HTTPS address
+such as Tailscale Serve can replace the direct device URL without another client.
 
 For normal edits, run `.\dev.ps1 test <changed-owner-or-test-file> -q`, then deploy
 the affected service. Use `.\dev.ps1 verify` for broad changes; it runs Python
-checks, both web test/build suites and the native shell check. Test folders are
+checks and both web test/build suites. Test folders are
 discovered automatically. No test registry or release checklist needs updating.
 The Jetson serves the compiled dashboard directly, so the Jetson does not need
-Node, Rust, or a separate frontend service. Rust is only used on operator
-laptops to build the tiny native window.
+Node, Rust, or a separate frontend service.
 
 For focused work, use these entry points; each domain owns its detailed command help:
 

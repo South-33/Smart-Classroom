@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet } from "../api";
-import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthNavigator";
+import { formatDayValue, monthValue } from "../components/MonthNavigator";
+import { SiteCalendar } from "../components/SiteCalendar";
 import {
   type AttendanceDayState,
   type AttendanceSubject,
@@ -18,6 +19,8 @@ import type {
   AttendanceEvent,
   AttendanceDayPayload,
   AttendanceCalendarPayload,
+  AttendanceUnnamedEpisode,
+  AttendanceUnnamedPayload,
   SmartCampusStatus,
 } from "../types";
 
@@ -40,30 +43,22 @@ interface RecordingLink {
   atSeconds: number;
 }
 
+interface UnnamedBlock {
+  startMinute: number;
+  episodes: AttendanceUnnamedEpisode[];
+}
+
+interface UnnamedHour {
+  hour: number;
+  episodes: AttendanceUnnamedEpisode[];
+  blocks: UnnamedBlock[];
+}
+
 function recordingLink(event: AttendanceEvent): RecordingLink | null {
   const sessionId = String(event.recording_session_id ?? "").trim();
   const atSeconds = Number(event.recording_at_seconds);
   if (!sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) return null;
   return { sessionId, atSeconds };
-}
-
-function monthCells(month: string): Array<{ day: string | null; date: number | null }> {
-  const [year, monthNumber] = month.split("-").map(Number);
-  if (!year || !monthNumber) return [];
-  const count = new Date(year, monthNumber, 0).getDate();
-  const mondayOffset = (new Date(year, monthNumber - 1, 1).getDay() + 6) % 7;
-  const cells: Array<{ day: string | null; date: number | null }> = Array.from(
-    { length: mondayOffset },
-    () => ({ day: null, date: null }),
-  );
-  for (let index = 0; index < count; index += 1) {
-    cells.push({
-      day: `${month}-${String(index + 1).padStart(2, "0")}`,
-      date: index + 1,
-    });
-  }
-  while (cells.length % 7) cells.push({ day: null, date: null });
-  return cells;
 }
 
 function studentLabelsFrom(status: SmartCampusStatus | null): Set<string> {
@@ -134,6 +129,40 @@ async function fetchCalendar(path: string): Promise<AttendanceCalendarPayload> {
   return payload;
 }
 
+function siteClockParts(epochSeconds: number): { hour: number; minute: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Phnom_Penh",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(epochSeconds * 1000)).map((part) => [part.type, part.value]),
+  );
+  return { hour: Number(parts.hour), minute: Number(parts.minute) };
+}
+
+function hourLabel(hour: number): string {
+  if (hour === 0) return "12 AM";
+  if (hour < 12) return `${hour} AM`;
+  if (hour === 12) return "12 PM";
+  return `${hour - 12} PM`;
+}
+
+function minuteClock(hour: number, minute: number): string {
+  const suffix = hour < 12 ? "AM" : "PM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
+function blockEndClock(hour: number, startMinute: number): string {
+  const totalMinutes = hour * 60 + startMinute + 10;
+  return minuteClock(Math.floor(totalMinutes / 60) % 24, totalMinutes % 60);
+}
+
+function unnamedDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 60) return "<1 min";
+  return `${Math.max(1, Math.round(seconds / 60))} min`;
+}
+
 export function AttendancePage({
   status,
   active = true,
@@ -148,10 +177,29 @@ export function AttendancePage({
   ) => void;
 }) {
   const initialMonth = monthValue(siteDayKey(Date.now() / 1000));
+  const [mode, setMode] = useState<"students" | "unnamed">("students");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState(() => siteDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
+  const [selectedUnnamedHour, setSelectedUnnamedHour] = useState<number | null>(null);
+  const [selectedUnnamedBlock, setSelectedUnnamedBlock] = useState<number | null>(null);
+  const unnamedCache = useRef(new Map<string, AttendanceUnnamedPayload>());
+  const fetchUnnamed = useCallback(async (path: string) => {
+    const cached = unnamedCache.current.get(path);
+    const query = cached?.revision
+      ? `${path}&revision=${encodeURIComponent(cached.revision)}`
+      : path;
+    const next = await apiGet<AttendanceUnnamedPayload>(query);
+    if (next.available === false) throw new Error(next.error || "Unnamed activity is unavailable");
+    if (next.unchanged && cached) {
+      const merged = { ...cached, ...next, unchanged: false };
+      unnamedCache.current.set(path, merged);
+      return merged;
+    }
+    unnamedCache.current.set(path, next);
+    return next;
+  }, []);
   const day = useRemoteQuery(
     `/api/v1/attendance?date=${encodeURIComponent(selectedDay)}`, fetchDay,
     { active, intervalMs: selectedDay === siteDayKey(Date.now() / 1000) ? 5000 : 30000, cacheSize: 6 },
@@ -159,6 +207,15 @@ export function AttendancePage({
   const calendar = useRemoteQuery(
     `/api/v1/attendance/calendar?month=${selectedMonth}`, fetchCalendar,
     { active, intervalMs: 30000, cacheSize: 6 },
+  );
+  const unnamed = useRemoteQuery(
+    `/api/v1/attendance/unnamed?date=${encodeURIComponent(selectedDay)}`,
+    fetchUnnamed,
+    {
+      active: active && mode === "unnamed",
+      intervalMs: selectedDay === siteDayKey(Date.now() / 1000) ? 5000 : 30000,
+      cacheSize: 6,
+    },
   );
   const historySupported = day.data
     ? day.data.journal_available !== false && day.data.journal_complete !== false
@@ -186,6 +243,8 @@ export function AttendancePage({
 
   useEffect(() => {
     setExpandedTimelineMoment(null);
+    setSelectedUnnamedHour(null);
+    setSelectedUnnamedBlock(null);
   }, [selectedDay, selectedId]);
 
   const today = siteDayKey(Date.now() / 1000);
@@ -272,184 +331,294 @@ export function AttendancePage({
   };
 
   const dataError = day.error || calendar.error;
+  const unnamedEpisodes = useMemo(
+    () => unnamed.data?.episodes ?? [],
+    [unnamed.data?.episodes],
+  );
+  const unnamedHours = useMemo<UnnamedHour[]>(() => {
+    const grouped = new Map<number, AttendanceUnnamedEpisode[]>();
+    for (const episode of unnamedEpisodes) {
+      const { hour } = siteClockParts(episode.occurred_at);
+      const episodes = grouped.get(hour) ?? [];
+      episodes.push(episode);
+      grouped.set(hour, episodes);
+    }
+    return [...grouped.entries()]
+      .sort(([left], [right]) => left - right)
+      .map(([hour, episodes]) => {
+        const blocks = new Map<number, AttendanceUnnamedEpisode[]>();
+        for (const episode of episodes) {
+          const { minute } = siteClockParts(episode.occurred_at);
+          const startMinute = Math.floor(minute / 10) * 10;
+          const values = blocks.get(startMinute) ?? [];
+          values.push(episode);
+          blocks.set(startMinute, values);
+        }
+        return {
+          hour,
+          episodes,
+          blocks: [...blocks.entries()]
+            .sort(([left], [right]) => left - right)
+            .map(([startMinute, blockEpisodes]) => ({
+              startMinute,
+              episodes: blockEpisodes,
+            })),
+        };
+      });
+  }, [unnamedEpisodes]);
+  const activeUnnamedHour = unnamedHours.find((group) => group.hour === selectedUnnamedHour) ?? null;
+  const activeUnnamedBlock = activeUnnamedHour?.blocks.find((block) => block.startMinute === selectedUnnamedBlock) ?? null;
+
+  const openUnnamedEpisode = (episode: AttendanceUnnamedEpisode) => {
+    onOpenRecording?.(
+      "",
+      episode.occurred_at,
+      {
+        sessionId: episode.session_id,
+        atSeconds: episode.recording_at_seconds,
+      },
+    );
+  };
+
+  const selectedMoment = selectedTimeline.find((moment) => moment.id === expandedTimelineMoment) ?? null;
+  const selectedChildren = selectedMoment?.events.slice(1) ?? [];
+  const presencePercent = (epoch: number) => {
+    if (!epoch) return 0;
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Phnom_Penh",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(epoch * 1000));
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const seconds = Number(values.hour) * 3600 + Number(values.minute) * 60 + Number(values.second);
+    return Math.max(0, Math.min(100, (seconds - 8 * 3600) / (10 * 3600) * 100));
+  };
 
   return (
-    <div className="page attendance-page attendance-dashboard">
-      <section className="attendance-calendar-card" aria-label="Student attendance calendar">
-        <div className="attendance-calendar-head">
-          <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
-          <span className="attendance-calendar-meta" title={dataError ?? undefined}>{subjects.length ? `${subjects.length} students` : "No students assigned"}</span>
-        </div>
-        <div className="attendance-calendar-weekdays" aria-hidden="true">
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <span key={day}>{day}</span>)}
-        </div>
-        <div className="attendance-calendar-grid">
-          {monthCells(selectedMonth).map((cell, index) => {
-            if (!cell.day || cell.date === null) return <span className="attendance-calendar-blank" key={`blank-${index}`} />;
-            const count = cell.day === selectedDay && !dayLoading
-              ? presentCount
-              : monthStudentCounts.get(cell.day) ?? 0;
-            const ratio = subjects.length ? count / subjects.length : 0;
-            const level = count > 0 ? Math.max(1, Math.min(4, Math.ceil(ratio * 4))) : 0;
-            const future = cell.day > today;
-            return (
-              <button
-                key={cell.day}
-                type="button"
-                disabled={future}
-                className={`attendance-calendar-day level-${level} ${selectedDay === cell.day ? "selected" : ""} ${cell.day === today ? "today" : ""}`}
-                onClick={() => changeSelectedDay(cell.day as string)}
-                title={calendarLoading ? `${formatDayValue(cell.day)} · Loading attendance` : `${formatDayValue(cell.day)} · ${count} of ${subjects.length} students seen`}
-              >
-                <span>{cell.date}</span>
-                {!future && subjects.length ? <strong>{calendarLoading ? "…" : calendar.error && !calendar.data ? "?" : count}<small>/{subjects.length}</small></strong> : null}
-              </button>
-            );
-          })}
-        </div>
-        <div className="attendance-calendar-legend" aria-hidden="true">
-          <span>Attendance</span><i className="level-0" /><i className="level-1" /><i className="level-2" /><i className="level-3" /><i className="level-4" /><span>Higher</span>
-        </div>
-      </section>
+    <div className="att attendance-view">
+      <SiteCalendar
+        month={selectedMonth}
+        selectedDay={selectedDay}
+        onMonthChange={changeMonth}
+        onDayChange={changeSelectedDay}
+        ariaLabel="Student attendance calendar"
+        meta={<span title={dataError ?? undefined}>{formatDayValue(selectedDay)} · {dayLoading ? "checking…" : dayEvidenceAvailable ? `${presentCount} of ${subjects.length} seen · ${entries} in · ${exits} out` : "evidence unavailable"}</span>}
+        cell={(cellDay) => {
+          const count = cellDay === selectedDay && !dayLoading ? presentCount : monthStudentCounts.get(cellDay) ?? 0;
+          const ratio = subjects.length ? count / subjects.length : 0;
+          return {
+            tone: count > 0 ? (ratio >= .75 ? "tone-2" : "tone-1") : "",
+            aria: `${count} of ${subjects.length} students seen`,
+            content: <em className={count ? "" : "is-zero"}>{calendarLoading ? "…" : count}<small>/{subjects.length}</small></em>,
+          };
+        }}
+      />
 
-      <section className="attendance-summary-strip" aria-label="Student attendance summary">
-        <div><span>Students seen</span><strong>{dayLoading ? "?" : dayEvidenceAvailable ? presentCount : "-"}<em> / {subjects.length}</em></strong><small>{formatDayValue(selectedDay)}</small></div>
-        <div><span>Entries / exits</span><strong>{dayLoading ? "?" : dayEvidenceAvailable ? entries : "-"}<em> / </em>{dayLoading ? "?" : dayEvidenceAvailable ? exits : "-"}</strong><small>Confirmed crossings</small></div>
-        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "?" : dayEvidenceAvailable ? reviewCount : "-"}</strong><small>{reviewCount ? "Crossings to check" : "No crossing review"}</small></div>
-      </section>
+      <div className="tree">
+        <div className="slot">
+          <section className="card">
+            <header className="card-h">
+              <div className="seg" role="group">
+                <button type="button" aria-pressed={mode === "students"} onClick={() => setMode("students")}>Students</button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "unnamed"}
+                  title="Periods of unnamed activity, not people"
+                  onClick={() => {
+                    setMode("unnamed");
+                    setSelectedUnnamedHour(null);
+                    setSelectedUnnamedBlock(null);
+                  }}
+                >
+                  Unnamed
+                </button>
+              </div>
+            </header>
+            <div className="list">
+              {mode === "students" ? visibleRows.map((row) => {
+                const first = presencePercent(row.firstSeenAt);
+                const last = presencePercent(row.lastSeenAt);
+                return (
+                  <button
+                    className="item"
+                    type="button"
+                    key={row.subject.id}
+                    aria-pressed={selectedId === row.subject.id}
+                    disabled={dayLoading || !row.seen}
+                    onClick={() => setSelectedId((current) => current === row.subject.id ? null : row.subject.id)}
+                  >
+                    <b>{row.subject.label}</b>
+                    <span className="presence" title={row.firstSeenAt ? `${clock(row.firstSeenAt)} – ${clock(row.lastSeenAt)}` : "No accepted sighting"}>
+                      {row.firstSeenAt ? <i className="span" style={{ left: `${first}%`, width: `${Math.max(.5, last - first)}%` }} /> : null}
+                      {row.events.filter((event) => number(event.occurred_at) > 0).map((event, index) => <i className="tick" key={event.event_id ?? index} style={{ left: `${presencePercent(number(event.occurred_at))}%` }} />)}
+                    </span>
+                  </button>
+                );
+              }) : unnamedHours.map((group) => {
+                const max = Math.max(1, ...unnamedHours.map((item) => item.episodes.length));
+                return (
+                  <button
+                    className="item"
+                    type="button"
+                    key={group.hour}
+                    aria-pressed={selectedUnnamedHour === group.hour}
+                    onClick={() => {
+                      setSelectedUnnamedHour(group.hour);
+                      setSelectedUnnamedBlock(null);
+                      if (group.episodes[0]) openUnnamedEpisode(group.episodes[0]);
+                    }}
+                  >
+                    <b>{hourLabel(group.hour)}</b>
+                    <span className="presence" aria-hidden="true">
+                      <i className="span" style={{ left: 0, width: `${group.episodes.length / max * 100}%` }} />
+                    </span>
+                    <span className="mono muted">{group.episodes.length}</span>
+                  </button>
+                );
+              })}
+              {mode === "students" && !subjects.length ? <div className="empty">No students assigned</div> : null}
+              {mode === "unnamed" && unnamed.loading ? <div className="empty">Loading unnamed activity...</div> : null}
+              {mode === "unnamed" && unnamed.error ? <div className="empty">{unnamed.error}</div> : null}
+              {mode === "unnamed" && !unnamed.loading && !unnamed.error && !unnamedHours.length ? <div className="empty">No unnamed activity saved for this day.</div> : null}
+            </div>
+          </section>
+        </div>
 
-      {reviewEvents.length ? (
-        <section className="attendance-review-queue" aria-label="Crossings needing review">
-          <strong>Review</strong>
-          <div>
+        <div className="slot">
+          {mode === "students" && selected && selectedRow ? (
+            <section className="card">
+              <header className="card-h"><b>{selected.label}</b><span className="card-m">{selectedTimeline.length} moments · {selectedRow.statusLabel}</span></header>
+              <div className="list">
+                {selectedTimeline.map((moment) => {
+                  const link = recordingLink(moment.event);
+                  const selectedMomentId = expandedTimelineMoment === moment.id;
+                  return (
+                    <button
+                      className="item"
+                      type="button"
+                      key={moment.id}
+                      aria-pressed={selectedMomentId}
+                      onClick={() => {
+                        setExpandedTimelineMoment(moment.id);
+                        if (link && number(moment.event.occurred_at) > 0) onOpenRecording?.(selected.label, number(moment.event.occurred_at), link);
+                      }}
+                      title={link ? "Open exact retained evidence" : "Footage for this moment is no longer retained"}
+                    >
+                      <span className="mono">{clock(moment.startAt)}</span>
+                      <span className="where"><i className={`dot ${moment.side === "outside" ? "dot--muted" : ""}`} />{moment.side === "inside" ? "Inside" : moment.side === "outside" ? "Outside" : "Doorway"}</span>
+                      {moment.events.length > 1 ? <i className="count">×{moment.events.length}</i> : null}
+                    </button>
+                  );
+                })}
+                {!selectedTimeline.length ? <div className="empty">{dayEvidenceAvailable ? "No accepted evidence" : "Saved evidence unavailable"}</div> : null}
+              </div>
+            </section>
+          ) : mode === "unnamed" && activeUnnamedHour ? (
+            <section className="card">
+              <header className="card-h">
+                <b>{hourLabel(activeUnnamedHour.hour)}</b>
+                <span className="card-m">{activeUnnamedHour.episodes.length} episodes</span>
+              </header>
+              <div className="list">
+                {activeUnnamedHour.blocks.map((block) => {
+                  const max = Math.max(1, ...activeUnnamedHour.blocks.map((item) => item.episodes.length));
+                  return (
+                    <button
+                      className="item"
+                      type="button"
+                      key={block.startMinute}
+                      aria-pressed={selectedUnnamedBlock === block.startMinute}
+                      onClick={() => {
+                        setSelectedUnnamedBlock(block.startMinute);
+                        if (block.episodes[0]) openUnnamedEpisode(block.episodes[0]);
+                      }}
+                    >
+                      <span className="mono">{minuteClock(activeUnnamedHour.hour, block.startMinute)}</span>
+                      <span className="presence" aria-hidden="true">
+                        <i className="span" style={{ left: 0, width: `${block.episodes.length / max * 100}%` }} />
+                      </span>
+                      <span className="mono muted">{block.episodes.length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        <div className="slot">
+          {mode === "students" && selectedMoment ? (
+            <section className="card">
+              <header className="card-h"><b>{selectedMoment.title}</b><span className="card-m">{clock(selectedMoment.startAt)}</span></header>
+              <div className="list">
+                {selectedMoment.events.map((event, index) => {
+                  const link = recordingLink(event);
+                  const title = index === 0 ? selectedMoment.title : attendanceTimelineChildTitle(event, selectedMoment.events[index - 1]);
+                  const camera = String(event.camera_role ?? "").toLowerCase().includes("inside") || event.kind === "seen_inside" || event.kind === "entered" ? "A" : "B";
+                  return (
+                    <button
+                      className="item"
+                      type="button"
+                      key={event.event_id ?? `${event.kind}-${event.occurred_at}-${index}`}
+                      disabled={!link}
+                      onClick={() => link && selected && onOpenRecording?.(selected.label, number(event.occurred_at), link)}
+                      title={link ? "Open exact retained evidence" : "Footage no longer retained"}
+                    >
+                      <span className="mono">{clock(event.occurred_at)}</span>
+                      <b>{title}</b>
+                      <span className="muted">Cam {camera}</span>
+                    </button>
+                  );
+                })}
+                {!selectedChildren.length && selectedMoment.events.length === 1 ? <div className="empty">One accepted observation</div> : null}
+              </div>
+            </section>
+          ) : mode === "unnamed" && activeUnnamedHour && activeUnnamedBlock ? (
+            <section className="card">
+              <header className="card-h">
+                <b>{minuteClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)} - {blockEndClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)}</b>
+                <span className="card-m">{activeUnnamedBlock.episodes.length} episodes</span>
+              </header>
+              <div className="list">
+                {activeUnnamedBlock.episodes.map((episode) => (
+                  <button
+                    className="item"
+                    type="button"
+                    key={episode.episode_id}
+                    onClick={() => openUnnamedEpisode(episode)}
+                    title="Open the first retained frame from this unnamed activity period"
+                  >
+                    <span className="mono">{clock(episode.occurred_at)}</span>
+                    <span className="where">
+                      <i className={`dot ${episode.camera === "B" ? "dot--muted" : ""}`} />
+                      {episode.camera === "A" ? "Inside" : "Outside"}
+                    </span>
+                    <span className="mono muted">{unnamedDuration(episode.duration_seconds)}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        {mode === "students" && reviewCount ? (
+          <div className="tree-note">
+            {reviewCount} crossing{reviewCount === 1 ? "" : "s"} need review.
             {reviewEvents.map((event) => {
               const occurredAt = number(event.occurred_at);
-              const direction = String(event.direction || "crossing");
               const sessionId = String(event.session_id || "").trim();
               const atSeconds = Number(event.at_seconds);
-              const link = sessionId && Number.isFinite(atSeconds) && atSeconds >= 0
-                ? { sessionId, atSeconds }
-                : null;
-              return (
-                <button
-                  type="button"
-                  key={event.event_id || occurredAt}
-                  disabled={!link || occurredAt <= 0}
-                  title={link ? "Open exact recording" : "Footage for this event is no longer retained"}
-                  onClick={() => link && occurredAt > 0 && onOpenRecording?.("", occurredAt, link)}
-                >
-                  <span>{direction === "entry" ? "Entry" : direction === "exit" ? "Exit" : "Crossing"}</span>
-                  <time>{occurredAt > 0 ? clock(occurredAt) : "--"}</time>
-                </button>
-              );
+              const link = sessionId && Number.isFinite(atSeconds) && atSeconds >= 0 ? { sessionId, atSeconds } : null;
+              return link && occurredAt > 0 ? <button className="text-button" type="button" key={event.event_id || occurredAt} onClick={() => onOpenRecording?.("", occurredAt, link)}>Open {clock(occurredAt)}</button> : null;
             })}
           </div>
-        </section>
-      ) : null}
-
-      <div className="attendance-dashboard-grid">
-        <main className="attendance-roster-panel">
-          <div className="attendance-roster-toolbar">
-            <strong>Students</strong>
-            <span>{presentCount} seen ? {subjects.length} enrolled</span>
-          </div><div className={`attendance-roster-table ${dayLoading ? "loading" : ""}`} aria-busy={dayLoading}>
-            <div className="attendance-roster-table-head">
-              <span>Person</span><span>Status</span><span>First seen</span><span>Last seen</span><span>In / out</span>
-            </div>
-            <div className="attendance-roster-rows">
-              {visibleRows.map((row) => (
-                <button
-                  type="button"
-                  key={row.subject.id}
-                  className={`attendance-roster-row ${row.subject.id === selectedId ? "selected" : ""}`}
-                  onClick={() => setSelectedId((current) => current === row.subject.id ? null : row.subject.id)}
-                >
-                  <span className="attendance-roster-name"><strong>{row.subject.label}</strong></span>
-                  <span><em className={`attendance-status status-${row.status}`}>{dayLoading ? "Checking…" : row.statusLabel}</em></span>
-                  <span>{row.firstSeenAt ? clock(row.firstSeenAt) : "—"}</span>
-                  <span>{row.lastSeenAt ? clock(row.lastSeenAt) : "—"}</span>
-                  <span>{dayLoading ? "…" : dayEvidenceAvailable ? `${row.entries} / ${row.exits}` : "-"}</span>
-                </button>
-              ))}
-              {!subjects.length ? <div className="attendance-roster-empty"><strong>No students assigned</strong><span>Mark enrolled people as Student in Enrollment. A person can also keep Admin or another role.</span></div> : null}
-              {subjects.length && !visibleRows.length ? <div className="attendance-roster-empty">No students match this view.</div> : null}
-            </div>
-            {dayLoading ? <div className="attendance-roster-loading">Checking saved evidence…</div> : null}
+        ) : null}
+        {mode === "unnamed" && unnamed.data?.complete === false ? (
+          <div className="tree-note">
+            Unnamed timing is incomplete for {unnamed.data.legacy_sessions_without_timing ?? 0} older recording session{unnamed.data.legacy_sessions_without_timing === 1 ? "" : "s"}. Those recordings are not guessed from general person activity.
           </div>
-        </main>
-
-        {selected && selectedRow ? (
-          <aside className="attendance-person-panel">
-            <>
-              <div className="attendance-person-head">
-                <div className="attendance-person-identity"><div><strong>{selected.label}</strong><span>{selectedRow.statusLabel}</span></div></div>
-              </div>
-<section className="attendance-person-timeline" aria-label={`Timeline for ${selected.label}`}>
-                <div className="attendance-card-head">
-                  <h3>Timeline</h3>
-                  <span>{dayLoading ? "…" : `${selectedTimeline.length} moments`}</span>
-                </div>
-                <div className="attendance-detail-body">
-                  {dayLoading ? (
-                    <div className="attendance-day-loading" role="status"><i /><strong>Loading {formatDayValue(selectedDay)}</strong><span>Checking attendance and recording evidence.</span></div>
-                  ) : (
-                    <div className="timeline">
-                      {selectedTimeline.map((moment, index) => {
-                        const { event, title } = moment;
-                        const isEntry = moment.side === "inside";
-                        const link = recordingLink(event);
-                        const children = moment.events.slice(1);
-                        const expanded = expandedTimelineMoment === moment.id;
-                        return (
-                          <div className={`timeline-moment ${expanded ? "expanded" : ""}`} key={moment.id || `${event.kind}-${event.occurred_at}-${index}`}>
-                            <div className="timeline-row">
-                              <time>{clock(moment.startAt)}</time>
-                              <div className={`timeline-marker ${isEntry ? "is-entry" : "is-exit"}`} />
-                              <div className="timeline-copy">
-                                {number(event.occurred_at) > 0 && link ? (
-                                  <button type="button" className="timeline-title-link" onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at), link)} title="Open exact recording">
-                                    <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
-                                  </button>
-                                ) : <strong className={isEntry ? "entry-text" : "exit-text"} title={number(event.occurred_at) > 0 ? "Footage for this moment is no longer retained" : undefined}>{title}</strong>}
-                                {children.length ? (
-                                  <button type="button" className={`timeline-branch-toggle ${expanded ? "active" : ""}`} aria-expanded={expanded} onClick={() => setExpandedTimelineMoment(expanded ? null : moment.id)}>
-                                    <span>+{children.length}</span>
-                                    <svg viewBox="0 0 10 6" width="8" height="5" aria-hidden="true" className="toggle-chevron"><path d="M1 1L5 5L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                                  </button>
-                                ) : null}
-                              </div>
-                            </div>
-                            {expanded ? (
-                              <div className="timeline-sub-list">
-                                {children.map((child, childIndex) => {
-                                  const childIsEntry = child.kind === "seen_inside" || child.kind === "entered";
-                                  const childLink = recordingLink(child);
-                                  const childTitle = attendanceTimelineChildTitle(child, moment.events[childIndex]);
-                                  return (
-                                    <div className="timeline-sub-row" key={child.event_id ?? `${child.kind}-${child.occurred_at}-${childIndex}`}>
-                                      <time>{clock(child.occurred_at)}</time><div className="timeline-sub-marker"><span className="timeline-sub-dot" /></div>
-                                      <div className="timeline-sub-copy">
-                                        {childLink ? (
-                                          <button type="button" className="timeline-sub-link" onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at), childLink)} title="Open exact recording"><strong className={childIsEntry ? "entry-text" : "exit-text"}>{childTitle}</strong></button>
-                                        ) : (
-                                          <strong className={childIsEntry ? "entry-text" : "exit-text"} title="Footage for this moment is no longer retained">{childTitle}</strong>
-                                        )}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                      {!selectedTimeline.length ? <div className="empty-state attendance-detail-empty-state">{dayEvidenceAvailable ? "No accepted room evidence on this day." : "Saved evidence is unavailable for this day."}</div> : null}
-                    </div>
-                  )}
-                </div>
-              </section>
-            </>
-          </aside>
         ) : null}
       </div>
     </div>

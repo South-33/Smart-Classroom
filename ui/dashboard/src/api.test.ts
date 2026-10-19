@@ -12,21 +12,22 @@ const jsonResponse = (payload: unknown, init: ResponseInit = {}) =>
 beforeEach(async () => {
   vi.restoreAllMocks();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ ok: true }));
-  window.localStorage.clear();
+  window.sessionStorage.clear();
   await setConnection(window.location.origin, "");
   vi.restoreAllMocks();
 });
 
 afterEach(() => vi.useRealTimers());
 
-it("uses the dashboard origin and persists only the access token", async () => {
+it("uses the dashboard origin and keeps the access token only for this browser session", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ ok: true }));
   expect(await getLaunchConfig()).toEqual({
     remoteUrl: window.location.origin,
     token: "",
   });
   await setConnection(window.location.origin, " secret ");
-  expect(window.localStorage.getItem("smartcampus.remoteToken")).toBe("secret");
+  expect(window.sessionStorage.getItem("smartcampus.remoteToken")).toBe("secret");
+  expect(window.localStorage.getItem("smartcampus.remoteToken")).toBeNull();
   expect((await getLaunchConfig()).token).toBe("secret");
   expect(fetchMock).toHaveBeenCalledWith("/api/v1/ping", expect.any(Object));
 });
@@ -42,7 +43,7 @@ it("does not persist a rejected access token", async () => {
     jsonResponse({ error: "unauthorized" }, { status: 401 }),
   );
   await expect(setConnection(window.location.origin, "wrong")).rejects.toThrow("unauthorized");
-  expect(window.localStorage.getItem("smartcampus.remoteToken")).toBeNull();
+  expect(window.sessionStorage.getItem("smartcampus.remoteToken")).toBeNull();
 });
 
 it("shares concurrent reads but fetches fresh data after completion", async () => {

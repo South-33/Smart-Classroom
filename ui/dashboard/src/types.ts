@@ -151,6 +151,29 @@ export interface AttendanceCalendarPayload {
   error?: string;
 }
 
+export interface AttendanceUnnamedEpisode {
+  episode_id: string;
+  session_id: string;
+  camera: "A" | "B" | string;
+  occurred_at: number;
+  ended_at: number;
+  recording_at_seconds: number;
+  duration_seconds: number;
+  samples?: number;
+  timing_quality?: string;
+}
+
+export interface AttendanceUnnamedPayload extends UnknownRecord {
+  available: boolean;
+  date: string;
+  revision?: string;
+  unchanged?: boolean;
+  complete?: boolean;
+  legacy_sessions_without_timing?: number;
+  episodes?: AttendanceUnnamedEpisode[];
+  error?: string;
+}
+
 export interface CameraControl extends UnknownRecord {
   name: string;
   label?: string;
@@ -251,8 +274,23 @@ export interface RecordingsPayload extends UnknownRecord {
   revision?: string;
   unchanged?: boolean;
   days?: string[];
+  day_summaries?: Array<{
+    date: string;
+    coverage_seconds: number;
+  }>;
   recordings?: RecordingItem[];
   recorder?: RecordingRecorderState | null;
+  error?: string;
+}
+
+export interface RecordingCalendarPayload extends UnknownRecord {
+  available?: boolean;
+  revision?: string;
+  unchanged?: boolean;
+  days?: Array<{
+    date: string;
+    coverage_seconds: number;
+  }>;
   error?: string;
 }
 

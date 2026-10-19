@@ -50,11 +50,11 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson benchmark video [--case <name>]  Replay frozen real windows with production models"
     Write-Host "  .\dev.ps1 jetson benchmark collect <run>  Copy and verify a saved run before freeing duplicate device media"
     Write-Host "  .\dev.ps1 benchmark report <run>    Read saved measurements; compare <reference> <candidate> compares runs"
-    Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson in the native SmartCampus window"
-    Write-Host "  smartcampus                    Open the native SmartCampus app globally (after ui/dashboard/client/install_command.ps1)"
+    Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson dashboard in your default browser"
+    Write-Host "  smartcampus                    Open the dashboard globally (after ui/dashboard/client/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "      Example: .\dev.ps1 test pipeline/passage/benchmark/test/test_production_replay.py -q"
-    Write-Host "  .\dev.ps1 verify              Check Python, both web frontends, and the native shell"
+    Write-Host "  .\dev.ps1 verify              Check Python and both web frontends"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
     Write-Host "  .\dev.ps1 link status         Show offline Jetson link adapters"
@@ -168,9 +168,29 @@ function Invoke-NativeChecked {
         [string[]]$Arguments,
         [string]$FailureMessage
     )
-    & $Program @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "$FailureMessage (exit $LASTEXITCODE)"
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        # Windows PowerShell turns native stderr into ErrorRecords. Tools such
+        # as pnpm legitimately print script banners to stderr even when they
+        # exit successfully, so do not let ErrorActionPreference=Stop convert
+        # that output into a false verification failure. Native exit status is
+        # the authoritative success signal.
+        $ErrorActionPreference = "Continue"
+        & $Program @Arguments 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                Write-Output $_.Exception.Message
+            }
+            else {
+                Write-Output $_
+            }
+        }
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($exitCode -ne 0) {
+        throw "$FailureMessage (exit $exitCode)"
     }
 }
 
@@ -180,9 +200,17 @@ function Invoke-NativeJsonChecked {
         [string[]]$Arguments,
         [string]$FailureMessage
     )
-    $output = @(& $Program @Arguments)
-    if ($LASTEXITCODE -ne 0) {
-        throw "$FailureMessage (exit $LASTEXITCODE)"
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $output = @(& $Program @Arguments)
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($exitCode -ne 0) {
+        throw "$FailureMessage (exit $exitCode)"
     }
     try {
         return (($output -join "`n") | ConvertFrom-Json)
@@ -320,21 +348,6 @@ function Invoke-Verify {
         }
     }
 
-    if (-not (Test-ExternalCommand "cargo")) {
-        $failures.Add("Native shell: cargo is required for native shell verification")
-    }
-    else {
-        Write-Host "Checking native SmartCampus shell..."
-        & $runStep "Native shell" {
-            Invoke-NativeChecked "cargo" @(
-                "check",
-                "--locked",
-                "--manifest-path",
-                "ui/dashboard/desktop/Cargo.toml"
-            ) "Native SmartCampus shell check failed"
-        }
-    }
-
     if ($failures.Count) {
         throw ("Local verification failed:`n - " + ($failures -join "`n - "))
     }
@@ -410,7 +423,7 @@ function Invoke-Doctor {
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
     $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
-    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
@@ -572,7 +585,6 @@ try {
         "dashboard" {
             $dashboardLauncher = Join-Path $repoRoot "ui\dashboard\client\launch.ps1"
             & $dashboardLauncher @ActionArgs
-            if ($LASTEXITCODE -ne 0) { throw "Dashboard launch failed with exit code $LASTEXITCODE" }
         }
         "benchmark" {
             Require-VenvPython

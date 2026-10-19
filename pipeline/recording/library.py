@@ -120,6 +120,8 @@ class RecordingLibrary:
         self._catalog_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
         self._day_lock = threading.Lock()
         self._day_cache: OrderedDict[str, _DaySnapshot] = OrderedDict()
+        self._day_summary_lock = threading.Lock()
+        self._day_summary_cache: tuple[str, list[dict[str, Any]]] | None = None
 
     def close(self) -> None:
         with self._decoder_lock:
@@ -135,6 +137,8 @@ class RecordingLibrary:
             self._catalog_cache.clear()
         with self._day_lock:
             self._day_cache.clear()
+        with self._day_summary_lock:
+            self._day_summary_cache = None
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -150,10 +154,39 @@ class RecordingLibrary:
         return default_automatic_recordings_dir().expanduser().resolve()
 
     def list_days(self, *, limit: int = 120) -> list[str]:
+        return [item["date"] for item in self.list_day_summaries(limit=limit)]
+
+    def day_summaries_payload(
+        self,
+        *,
+        limit: int = 120,
+        requested_revision: str = "",
+    ) -> dict[str, Any]:
         root = self.root()
+        revision = self._store_generation(root)
+        if requested_revision and requested_revision == revision:
+            return {
+                "available": root.is_dir(),
+                "revision": revision,
+                "unchanged": True,
+            }
+        return {
+            "available": root.is_dir(),
+            "revision": revision,
+            "days": self.list_day_summaries(limit=limit),
+        }
+
+    def list_day_summaries(self, *, limit: int = 120) -> list[dict[str, Any]]:
+        root = self.root()
+        generation = self._store_generation(root)
+        with self._day_summary_lock:
+            cached = self._day_summary_cache
+            if cached is not None and cached[0] == generation:
+                return [dict(item) for item in cached[1][: max(1, int(limit))]]
         if not root.is_dir():
             return []
         days: set[str] = set()
+        coverage_by_day: dict[str, list[tuple[float, float]]] = {}
         try:
             entries = root.iterdir()
             for child in entries:
@@ -178,11 +211,34 @@ class RecordingLibrary:
                 ).date()
                 current = start_day
                 while current <= end_day:
-                    days.add(current.isoformat())
+                    day_value = current.isoformat()
+                    days.add(day_value)
+                    day_start, day_end = self.day_bounds(day_value)
+                    for interval in self._coverage_intervals(manifest):
+                        interval_start = started_at + max(0.0, float(interval["start_seconds"]))
+                        interval_end = started_at + max(0.0, float(interval["end_seconds"]))
+                        clipped_start = max(day_start, interval_start)
+                        clipped_end = min(day_end, interval_end)
+                        if clipped_end > clipped_start:
+                            coverage_by_day.setdefault(day_value, []).append((clipped_start, clipped_end))
                     current += timedelta(days=1)
         except OSError:
             return []
-        return sorted(days, reverse=True)[: max(1, int(limit))]
+        summaries: list[dict[str, Any]] = []
+        for day_value in sorted(days, reverse=True)[: max(1, int(limit))]:
+            merged: list[list[float]] = []
+            for start, end in sorted(coverage_by_day.get(day_value, [])):
+                if merged and start <= merged[-1][1]:
+                    merged[-1][1] = max(merged[-1][1], end)
+                else:
+                    merged.append([start, end])
+            summaries.append({
+                "date": day_value,
+                "coverage_seconds": round(sum(end - start for start, end in merged), 3),
+            })
+        with self._day_summary_lock:
+            self._day_summary_cache = (generation, [dict(item) for item in summaries])
+        return [dict(item) for item in summaries]
 
     @staticmethod
     def day_bounds(day: str) -> tuple[float, float]:
@@ -236,6 +292,8 @@ class RecordingLibrary:
             self._catalog_cache.clear()
         with self._day_lock:
             self._day_cache.clear()
+        with self._day_summary_lock:
+            self._day_summary_cache = None
         with self._attendance_lock:
             self._attendance_cache.clear()
 
@@ -317,10 +375,13 @@ class RecordingLibrary:
                 payload = dict(cached[1])
                 payload["recorder"] = self._recorder_snapshot()
                 if include_days and "days" not in payload:
-                    payload["days"] = self.list_days()
+                    day_summaries = self.list_day_summaries()
+                    payload["days"] = [item["date"] for item in day_summaries]
+                    payload["day_summaries"] = day_summaries
                     self._catalog_cache[normalized_day] = (revision, dict(payload))
                 if not include_days:
                     payload.pop("days", None)
+                    payload.pop("day_summaries", None)
                 return payload
 
         recordings: list[dict[str, Any]] = []
@@ -350,13 +411,80 @@ class RecordingLibrary:
             "recorder": self._recorder_snapshot(),
         }
         if include_days:
-            payload["days"] = self.list_days()
+            day_summaries = self.list_day_summaries()
+            payload["days"] = [item["date"] for item in day_summaries]
+            payload["day_summaries"] = day_summaries
         with self._catalog_lock:
             self._catalog_cache[normalized_day] = (revision, payload)
             self._catalog_cache.move_to_end(normalized_day)
             while len(self._catalog_cache) > CATALOG_CACHE_SIZE:
                 self._catalog_cache.popitem(last=False)
         return payload
+
+    def unnamed_activity(self, day: str) -> dict[str, Any]:
+        """Project saved anonymous-presence intervals without treating tracks as people."""
+        normalized_day = self._validate_day(day)
+        snapshot = self._day_snapshot(normalized_day)
+        day_start, day_end = self.day_bounds(normalized_day)
+        episodes: list[dict[str, Any]] = []
+        legacy_without_timing = 0
+        for session_dir, manifest in snapshot.manifests:
+            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+            duration = max(0.0, self._coverage_duration(manifest))
+            if started_at is None or duration <= 0.0:
+                continue
+            if started_at + duration <= day_start or started_at >= day_end:
+                continue
+            review = manifest.get("review_summary")
+            review = review if isinstance(review, Mapping) else {}
+            version = max(0, int(_number(review.get("version"), 0.0)))
+            if version < 9 and int(_number(review.get("unknown_track_count"), 0.0)) > 0:
+                legacy_without_timing += 1
+                continue
+            cameras = review.get("cameras")
+            cameras = cameras if isinstance(cameras, Mapping) else {}
+            for slot in ("A", "B"):
+                camera = cameras.get(slot)
+                camera = camera if isinstance(camera, Mapping) else {}
+                intervals = camera.get("unnamed_activity")
+                intervals = intervals if isinstance(intervals, list) else []
+                for index, raw in enumerate(intervals):
+                    if not isinstance(raw, Mapping):
+                        continue
+                    start_seconds = _optional_number(raw.get("start_seconds"))
+                    end_seconds = _optional_number(raw.get("end_seconds"))
+                    samples = max(0, int(_number(raw.get("samples"), 0.0)))
+                    if start_seconds is None or end_seconds is None:
+                        continue
+                    start_seconds = max(0.0, min(duration, start_seconds))
+                    end_seconds = max(start_seconds, min(duration, end_seconds))
+                    occurred_at = started_at + start_seconds
+                    ended_at = started_at + end_seconds
+                    if ended_at < day_start or occurred_at >= day_end:
+                        continue
+                    episodes.append({
+                        "episode_id": f"{session_dir.name}:{slot}:{index}",
+                        "session_id": session_dir.name,
+                        "camera": slot,
+                        "occurred_at": max(day_start, occurred_at),
+                        "ended_at": min(day_end, ended_at),
+                        "recording_at_seconds": start_seconds,
+                        "duration_seconds": max(
+                            1.0 / max(1.0, _number(manifest.get("target_fps"), 1.0)),
+                            end_seconds - start_seconds,
+                        ),
+                        "samples": samples,
+                        "timing_quality": self._timing_quality(manifest),
+                    })
+        episodes.sort(key=lambda item: (float(item["occurred_at"]), str(item["camera"])))
+        return {
+            "available": snapshot.root_available,
+            "date": normalized_day,
+            "revision": snapshot.revision,
+            "complete": legacy_without_timing == 0,
+            "legacy_sessions_without_timing": legacy_without_timing,
+            "episodes": episodes,
+        }
 
     @staticmethod
     def compact_review_catalog(payload: Mapping[str, Any]) -> dict[str, Any]:

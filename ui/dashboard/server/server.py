@@ -22,6 +22,7 @@ import cv2
 from PIL import Image, ImageGrab
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
@@ -488,6 +489,36 @@ class RemoteServer:
         self._socket.listen(128)
         self.httpd = _ServerHandle(self, self._socket.getsockname()[1])
         self.app = Starlette(routes=self._routes())
+        self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._security_headers)
+
+    @staticmethod
+    async def _security_headers(request: Request, call_next: Any) -> Response:
+        response = await call_next(request)
+        if request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif (
+            request.url.path == "/"
+            or request.url.path.endswith(".html")
+        ) and response.status_code == 200:
+            response.headers["Cache-Control"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "base-uri 'none'; "
+            "object-src 'none'; "
+            "frame-ancestors 'none'; "
+            "form-action 'self'; "
+            "connect-src 'self'; "
+            "img-src 'self' blob: data:; "
+            "script-src 'self'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com data:"
+        )
+        return response
 
     def _routes(self) -> list[Any]:
         return [
@@ -496,7 +527,9 @@ class RemoteServer:
             Route("/api/v1/room", self._room, methods=["GET"]),
             Route("/api/v1/display", self._display, methods=["GET", "POST"]),
             Route("/api/v1/attendance/calendar", self._attendance_calendar, methods=["GET"]),
+            Route("/api/v1/attendance/unnamed", self._attendance_unnamed, methods=["GET"]),
             Route("/api/v1/attendance", self._attendance, methods=["GET"]),
+            Route("/api/v1/recordings/calendar", self._recordings_calendar, methods=["GET"]),
             Route("/api/v1/recordings", self._recordings, methods=["GET"]),
             Route("/api/v1/face-gallery/review", self._face_gallery_review, methods=["GET"]),
             Route(
@@ -679,6 +712,29 @@ class RemoteServer:
             return self._json({"error": str(exc)}, status_code=400)
         return self._json(payload)
 
+    async def _attendance_unnamed(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        day = str(
+            request.query_params.get("date")
+            or self.recordings.site_day(time.time())
+        ).strip()
+        requested_revision = str(request.query_params.get("revision") or "").strip()
+        try:
+            payload = await run_in_threadpool(self.recordings.unnamed_activity, day)
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        if requested_revision and requested_revision == str(payload.get("revision") or ""):
+            return self._json({
+                "available": payload.get("available"),
+                "date": payload.get("date"),
+                "revision": payload.get("revision"),
+                "unchanged": True,
+                "complete": payload.get("complete"),
+                "legacy_sessions_without_timing": payload.get("legacy_sessions_without_timing"),
+            })
+        return self._json(payload)
+
     async def _recordings(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
@@ -706,6 +762,16 @@ class RemoteServer:
                 }
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
+        return self._json(payload)
+
+    async def _recordings_calendar(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        requested_revision = str(request.query_params.get("revision") or "").strip()
+        payload = await run_in_threadpool(
+            self.recordings.day_summaries_payload,
+            requested_revision=requested_revision,
+        )
         return self._json(payload)
 
     async def _face_gallery_review(self, request: Request) -> Response:

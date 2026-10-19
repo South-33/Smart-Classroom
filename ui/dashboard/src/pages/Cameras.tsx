@@ -51,7 +51,7 @@ function inputValue(control: CameraControl, value: unknown, onChange: (value: un
   if (control.type === "bool") return <Switch checked={Boolean(value)} onChange={onChange} disabled={disabled} />;
   if (control.type === "menu" || control.type === "integer_menu") {
     return (
-      <select value={String(value ?? "")} disabled={disabled} onChange={(event) => {
+      <select className="pick pick--field" value={String(value ?? "")} disabled={disabled} onChange={(event) => {
         const selected = control.options?.find((option) => String(option.value) === event.target.value);
         onChange(selected?.value ?? event.target.value);
       }}>
@@ -59,7 +59,35 @@ function inputValue(control: CameraControl, value: unknown, onChange: (value: un
       </select>
     );
   }
-  return <input type="number" value={typeof value === "number" ? value : Number(value ?? 0)} min={control.minimum} max={control.maximum} step={control.step ?? 1} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} />;
+  const numeric = typeof value === "number" ? value : Number(value ?? 0);
+  const minimum = control.minimum ?? Math.min(0, numeric);
+  const maximum = control.maximum ?? Math.max(100, numeric);
+  return (
+    <div className="range">
+      <input
+        type="range"
+        value={numeric}
+        min={minimum}
+        max={maximum}
+        step={control.step ?? 1}
+        disabled={disabled}
+        aria-label={control.label ?? control.name}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      <input
+        className="field"
+        inputMode="numeric"
+        type="number"
+        value={numeric}
+        min={minimum}
+        max={maximum}
+        step={control.step ?? 1}
+        disabled={disabled}
+        aria-label={`${control.label ?? control.name} value`}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  );
 }
 
 function CameraControlPanel({ slot, status, active }: { slot: Slot; status: SmartCampusStatus | null; active: boolean }) {
@@ -97,6 +125,8 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   const liveShutterValue = typeof exposure.adaptive_exposure_shutter_exposure === "number"
     ? exposure.adaptive_exposure_shutter_exposure
     : null;
+  const detectorSignal = record(stream.detector_signal);
+  const luma = typeof detectorSignal.luma === "number" ? detectorSignal.luma : null;
 
   useEffect(() => {
     if (adaptiveOverride != null && serverAdaptive === adaptiveOverride) {
@@ -251,73 +281,76 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   }
 
   return (
-    <section className="camera-control-panel">
-      <div className="camera-panel-head">
-        <div><strong>{slot} / {role}</strong><span>{fmt(processed.current_2s, 1, " FPS")}</span></div>
-        <div className="camera-head-actions">
-          <span>Adaptive</span>
-          <Switch checked={adaptive} ariaLabel={`Camera ${slot} adaptive exposure`} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status || Boolean(loadError && !controls.length)} />
-        </div>
-      </div>
-      {message && <div className="camera-message">{message}</div>}
+    <section className="card camera-control-panel">
+      <header className="card-h">
+        <b>{slot} · {role}</b>
+        <span className="card-m">
+          {fmt(processed.current_2s, 1, " FPS")}
+          <Switch checked={adaptive} label="Adaptive" ariaLabel={`Camera ${slot} adaptive exposure`} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status || Boolean(loadError && !controls.length)} />
+        </span>
+      </header>
+      {message && <div className="row row--note"><span className="muted">{message}</span></div>}
       {loadError && (
-        <div className={loadError.soft ? "camera-message" : "camera-error-state"} role={loadError.soft ? "status" : "alert"}>
-          <strong>{loadError.title}</strong>
-          <span>{loadError.detail}</span>
+        <div className={`row row--note ${loadError.soft ? "" : "is-warn"}`} role={loadError.soft ? "status" : "alert"}>
+          <span><strong>{loadError.title}</strong> · {loadError.detail}</span>
         </div>
       )}
-      {loading ? <div className="camera-loading">Reading controls...</div> : (
+      {loading ? <div className="row"><span className="muted">Reading controls…</span></div> : (
         <div className="camera-settings">
           {(Object.entries(groups) as Array<[ControlGroup, CameraControl[]]>).filter(([, values]) => values.length).map(([group, values]) => (
-            <details
-              className="camera-setting-group"
-              key={group}
-              open={openGroups[group]}
-              onToggle={(event) => {
-                const isOpen = event.currentTarget.open;
-                setOpenGroups((current) => current[group] === isOpen ? current : { ...current, [group]: isOpen });
-              }}
-            >
-              <summary>
-                <span>{group}</span>
-                <small>{values.length}</small>
-              </summary>
-              {values.map((control) => {
+            <div className="camera-setting-group" key={group}>
+              <button
+                className="disclosure"
+                type="button"
+                aria-expanded={openGroups[group]}
+                onClick={() => setOpenGroups((current) => ({ ...current, [group]: !current[group] }))}
+              >
+                <span className="label">{group}</span>
+                <span className="muted">{values.length}<i className="chev">›</i></span>
+              </button>
+              {openGroups[group] && values.map((control) => {
                 const hint = [
                   control.minimum != null && control.maximum != null ? `${control.minimum}-${control.maximum}` : "",
                   control.default !== undefined ? `default ${String(control.default)}` : "",
                   control.inactive ? "inactive" : "",
                 ].filter(Boolean).join(" / ");
                 return (
-                  <label className={`camera-setting-row ${dirtyNames.includes(control.name) ? "dirty" : ""}`} key={control.name} title={hint}>
-                    <span>{control.label ?? control.name.replaceAll("_", " ")}</span>
+                  <label className={`row row--compact ${control.inactive || control.read_only ? "is-disabled" : ""}`} key={control.name} title={hint}>
+                    <span className="label">{control.label ?? control.name.replaceAll("_", " ")}</span>
                     {inputValue(control, draft[control.name], (value) => {
                       setDraft((previous) => ({ ...previous, [control.name]: value }));
                     })}
                   </label>
                 );
               })}
-            </details>
+              {group === "Exposure" && luma != null && (
+                <div className="row row--compact">
+                  <span className="label">Scene</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div className="scene" aria-hidden="true"><i style={{ left: `${Math.max(0, Math.min(100, luma / 2.55)).toFixed(1)}%` }} /></div>
+                    <span className="mono">{luma.toFixed(0)} luma</span>
+                  </div>
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}
-      <div className="camera-panel-actions">
-        <button className="text-button" onClick={restoreDefaults} disabled={loading || saving || !controls.length}>Defaults</button>
-        <span className="camera-pending">{dirtyNames.length ? `${dirtyNames.length} pending` : Object.keys(applied).length ? "Applied" : ""}</span>
-        <button className="secondary-button" onClick={() => void saveProfile()} disabled={saving || !Object.keys(applied).length}>Save startup</button>
-        <button className="primary-button" onClick={() => void applyChanges()} disabled={saving || !dirtyNames.length}>{saving ? "Working..." : "Apply"}</button>
-      </div>
+      <footer className="card-f">
+        <span className="muted" style={{ marginRight: "auto" }}>{dirtyNames.length ? `${dirtyNames.length} pending` : Object.keys(applied).length ? "Applied" : ""}</span>
+        <button className="btn btn--ghost" onClick={restoreDefaults} disabled={loading || saving || !controls.length}>Defaults</button>
+        <button className="btn btn--ghost" onClick={() => void saveProfile()} disabled={saving || !Object.keys(applied).length}>Save startup</button>
+        <button className="btn" onClick={() => void applyChanges()} disabled={saving || !dirtyNames.length}>{saving ? "Working…" : "Apply"}</button>
+      </footer>
     </section>
   );
 }
 
 export function CamerasPage({ status, active = true }: { status: SmartCampusStatus | null; active?: boolean }) {
   return (
-    <div className="page cameras-page compact-page">
-      <div className="camera-panels">
+    <div className="grid-2 cameras-view">
         <CameraControlPanel slot="A" status={status} active={active} />
         <CameraControlPanel slot="B" status={status} active={active} />
-      </div>
     </div>
   );
 }

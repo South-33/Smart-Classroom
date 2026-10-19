@@ -22,6 +22,38 @@ from pipeline.preview.ipc import PreviewFrame
 from pipeline.recording.ipc import RecordingFrame
 
 
+def test_review_summary_keeps_unnamed_activity_as_time_ranges_not_people() -> None:
+    summary = RecordingReviewSummary(2.0)
+    summary.observe(0, {
+        "A": {"tracks": [{"track_id": 7, "is_known": False}]},
+        "B": {"tracks": []},
+    }, at_seconds=0.0)
+    summary.observe(1, {
+        "A": {"tracks": [{"track_id": 7, "is_known": False}]},
+        "B": {"tracks": [{"track_id": 8, "is_known": False}]},
+    }, at_seconds=0.5)
+    summary.observe(2, {
+        "A": {"tracks": [{"track_id": 7, "is_known": True, "label": "Alice"}]},
+        "B": {"tracks": []},
+    }, at_seconds=1.0)
+    summary.observe(6, {
+        "A": {"tracks": [{"track_id": 9, "is_known": False}]},
+        "B": {"tracks": []},
+    }, at_seconds=3.0)
+
+    payload = summary.payload()
+
+    assert payload["version"] >= 9
+    assert payload["unknown_track_count"] == 2
+    assert payload["cameras"]["A"]["unnamed_activity"] == [
+        {"start_seconds": 0.0, "end_seconds": 0.5, "samples": 2},
+        {"start_seconds": 3.0, "end_seconds": 3.0, "samples": 1},
+    ]
+    assert payload["cameras"]["B"]["unnamed_activity"] == [
+        {"start_seconds": 0.5, "end_seconds": 0.5, "samples": 1},
+    ]
+
+
 def test_durability_sync_runs_off_the_recording_drain_thread(tmp_path, monkeypatch):
     entered = threading.Event()
     release = threading.Event()

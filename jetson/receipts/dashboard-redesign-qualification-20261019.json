@@ -1,0 +1,107 @@
+{
+    "name":  "dashboard-redesign-qualification-20261019",
+    "date":  "2026-10-19",
+    "decision":  "Accept the redesigned dashboard architecture and UI. Keep the shared JPEG live path, exact indexed recording review, React+TypeScript+Vite frontend, private-by-default Jetson service, and web-only operator distribution. Do not claim loaded 30 FPS under busy/overload.",
+    "scope":  {
+                  "reference":  "ui/dashboard/reference/SmartCampus.html",
+                  "production":  "Jetson-served compiled dashboard at http://100.80.147.100:8765/",
+                  "benchmark":  "jetson/benchmark/output/dashboard-final-20261019-qualification-v2/summary.json"
+              },
+    "browser":  {
+                    "engine":  "Chrome 155",
+                    "desktop_viewport":  "1500x920",
+                    "phone_width_viewport":  "390x844",
+                    "first_complete_camera_pair_ms":  262,
+                    "five_second_image_loads":  {
+                                                    "A":  149,
+                                                    "B":  150
+                                                },
+                    "display_fps_approx":  {
+                                               "A":  29.8,
+                                               "B":  30.0
+                                           },
+                    "attendance_exact_evidence":  "opened persistent recorded rail with both camera images",
+                    "recording_playback":  "passed",
+                    "profile_review":  "selected profile rendered two saved evidence images without alert errors",
+                    "overlay_mutation":  "Boxes changed server truth and was restored to the original value",
+                    "offline_online_recovery":  "image delivery resumed automatically without page reload",
+                    "physical_phone_limit":  "No Android/iOS device was connected. Phone qualification is Chromium mobile-width layout/input only, not physical-device thermal/battery evidence."
+                },
+    "restart_recovery":  {
+                             "remote_service":  "browser recovered automatically; measured maximum live-frame gaps about 0.96s and 1.16s; engine/recorder remained running",
+                             "engine_service":  "browser recovered automatically without reload after TensorRT/runtime restart; measured maximum live-frame gap about 15.85s; remote/recorder remained running"
+                         },
+    "api":  {
+                "recordings_selected_day_cold_ms_after_remote_restart":  624,
+                "recordings_calendar_cold_ms":  1008,
+                "recordings_calendar_unchanged_ms":  64,
+                "recordings_calendar_unchanged_bytes":  164,
+                "profile_full_report_bytes_approx":  497455,
+                "profile_unchanged_bytes":  75,
+                "profile_unchanged_ms_range":  [
+                                                   54,
+                                                   66
+                                               ]
+            },
+    "whole_appliance":  {
+                            "coverage_complete":  false,
+                            "workload_complete":  true,
+                            "services_restored":  true,
+                            "loaded_30fps_met":  false,
+                            "recording_written_pairs":  1384,
+                            "recording_dropped_pairs":  0,
+                            "recording_complete_sessions":  8,
+                            "recording_unsealed_sessions":  0,
+                            "client_failures_by_measured_phase":  "zero preview/status/attendance failures",
+                            "busy":  {
+                                         "engine_throughput_fps_per_camera":  29.4024,
+                                         "processed_fps_mean":  29.6351,
+                                         "three_viewers_per_camera_delivery_fps":  [
+                                                                                       29.4,
+                                                                                       29.4333,
+                                                                                       29.4333
+                                                                                   ],
+                                         "recording_written_fps":  14.7333,
+                                         "remote_service_cpu_percent_one_core_mean":  40.0152,
+                                         "remote_service_memory_mib_mean":  66.5481
+                                     },
+                            "overload":  {
+                                             "engine_throughput_fps_per_camera":  24.3932,
+                                             "processed_fps_mean":  25.1098,
+                                             "three_viewers_per_camera_delivery_fps":  [
+                                                                                           24.3333,
+                                                                                           24.3667,
+                                                                                           24.3667
+                                                                                       ],
+                                             "recording_written_fps":  14.8333,
+                                             "remote_service_cpu_percent_one_core_mean":  37.5954,
+                                             "remote_service_memory_mib_mean":  66.6808
+                                         },
+                            "recovery":  {
+                                             "engine_throughput_fps_per_camera":  29.84,
+                                             "processed_fps_mean":  29.6667,
+                                             "viewer_delivery_fps":  {
+                                                                         "A":  29.9,
+                                                                         "B":  29.8667
+                                                                     }
+                                         },
+                            "limits":  [
+                                           "The benchmark is a full-device synthetic scene and adds loopback viewer clients; it is not internet-path evidence.",
+                                           "Busy and overload include visible camera misses/replacements, so coverage_complete is false even though workload_complete is true.",
+                                           "Synthetic high-texture preview bitrate is substantially higher than quiet real-room scenes; bandwidth is scene-dependent.",
+                                           "Loaded 30 FPS remains a pipeline capacity limit, not a dashboard regression."
+                                       ]
+                        },
+    "final_health":  {
+                         "services":  "all active",
+                         "engine_fps":  {
+                                            "A":  30.0,
+                                            "B":  30.0
+                                        },
+                         "recorder_background_fps":  2,
+                         "power_w":  8.64,
+                         "temperature_c":  56.6,
+                         "inside_vision":  "unavailable due to low luma/dark scene; correctly surfaced as unavailable",
+                         "memory_available_gib":  3.8
+                     }
+}

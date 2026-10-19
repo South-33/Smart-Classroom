@@ -35,6 +35,13 @@ interface ConnectionForm {
 
 export default function App() {
   const [page, setPage] = useState<Page>("health");
+  const [theme, setTheme] = useState<"light" | "dark">(() => (
+    window.localStorage.getItem("smartcampus.theme") === "dark" ? "dark" : "light"
+  ));
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [railCamera, setRailCamera] = useState<"A" | "B">("A");
+  const [railMode, setRailMode] = useState<"live" | "recorded">("live");
+  const [compactRail, setCompactRail] = useState(() => window.matchMedia("(max-width: 899px)").matches);
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
   const [status, setStatus] = useState<SmartCampusStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -56,6 +63,8 @@ export default function App() {
   const recordingRequestId = useRef(0);
   const connectionGeneration = useRef(0);
   const lcdDialog = useRef<HTMLDialogElement>(null);
+  const navRoot = useRef<HTMLElement>(null);
+  const [navIndicator, setNavIndicator] = useState({ left: 0, width: 0 });
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
 
@@ -64,6 +73,36 @@ export default function App() {
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 899px)");
+    const update = () => setCompactRail(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("smartcampus.theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const navElement = navRoot.current;
+    if (!navElement) return;
+    const update = () => {
+      const selected = navElement.querySelector<HTMLElement>('.nav-tab[aria-selected="true"]');
+      if (!selected) return;
+      setNavIndicator({
+        left: selected.offsetLeft + 14,
+        width: Math.max(0, selected.offsetWidth - 28),
+      });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(navElement);
+    return () => observer.disconnect();
+  }, [page]);
 
   useEffect(() => {
     if (lcdOpen && lcdDialog.current && !lcdDialog.current.open) lcdDialog.current.showModal();
@@ -142,7 +181,7 @@ export default function App() {
     A: text(record(record(streams.A).camera).role, "Inside").replace("_cam", "").replaceAll("_", " "),
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
   }), [streams]);
-  const livePreviewActive = visible && connectionReady && page !== "recordings";
+  const livePreviewActive = visible && connectionReady && railMode === "live";
   const insideSignal = record(record(streams.A).detector_signal);
   const insideLowLight = running && insideSignal.enabled === true && insideSignal.usable === false;
 
@@ -210,11 +249,11 @@ export default function App() {
       sessionId: recording?.sessionId || undefined,
       atSeconds: recording?.atSeconds ?? undefined,
     });
-    setPage("recordings");
+    setRailMode("recorded");
   }
 
   function setActiveOverlay(name: RecordingOverlayName, enabled: boolean) {
-    if (page === "recordings") {
+    if (railMode === "recorded") {
       setRecordingOverlays((current) => ({ ...current, [name]: enabled }));
       return;
     }
@@ -222,91 +261,177 @@ export default function App() {
   }
 
   const activeOverlayChecked = (name: RecordingOverlayName): boolean => (
-    page === "recordings" ? recordingOverlays[name] : overlayChecked(name)
+    railMode === "recorded" ? recordingOverlays[name] : overlayChecked(name)
   );
-  return (
-    <div className="app-shell">
-      <aside className={`camera-rail ${page === "recordings" ? "recording-rail" : ""}`}>
-        {page === "recordings" ? (
-          <div className="recording-rail-host" ref={setRecordingPreviewHost} />
-        ) : (
-          <div className="camera-stack">
-            <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" resetKey={connectionRevision} notice={insideLowLight ? "Low light · Inside footage skipped" : undefined} />
-            <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" resetKey={connectionRevision} />
-          </div>
-        )}
-        <div className="rail-overlays" aria-label={page === "recordings" ? "Recording overlays" : "Preview overlays"} title={page === "recordings" ? undefined : "These controls change the shared live preview for all viewers."}>
-          <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={page !== "recordings" && !running} />
-          <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
-          <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
-          {page !== "recordings" && <Switch checked={overlayChecked("diagnostics")} onChange={(enabled) => {
-            void toggleOverlay("diagnostics", enabled);
-          }} label="Diagnostics" title="Live evidence only. Cyan corners: YOLO candidates. White boxes: tracker IDs. Face/PAD values are the latest attempts, not confidence in a retained name. Two recent ID changes are shown for up to 12 seconds." disabled={!running} />}
-        </div>
-      </aside>
+  const issueCount = (insideLowLight ? 1 : 0) + (statusError ? 1 : 0);
+  const shortLabel = (item: Page) => ({
+    attendance: "Attend.",
+    recordings: "Records",
+    enrollment: "Enroll",
+    profiles: "Profiles",
+  } as Partial<Record<Page, string>>)[item];
 
-      <div className="app-main">
-        <header className="topbar">
-          <nav className="topnav" aria-label="SmartCampus pages">
-            {nav.map((item) => (
-              <button key={item.page} className={page === item.page ? "active" : ""} aria-current={page === item.page ? "page" : undefined} onClick={() => setPage(item.page)}>{item.label}</button>
-            ))}
-          </nav>
-          <div className="topbar-actions">
-            <button className={`topbar-button ${lcdOpen ? "active" : ""}`} aria-haspopup="dialog" aria-expanded={lcdOpen} onClick={() => setLcdOpen((prev) => !prev)}>LCD</button>
-            <button className="topbar-state" aria-label="Connection settings" title={statusError || "Connection settings"} onClick={() => setConnectionOpen(true)}>
-              <span className={`status-dot ${running ? "good" : status ? "warn" : "bad"}`} />
-              <span>{running ? "Running" : status ? text(status.state, "Idle") : "Offline"}</span>
+  return (
+    <>
+      <header className="titlebar">
+        <span className="mark" aria-hidden="true" />
+        <span>SmartCampus</span>
+        <span className="grow" />
+        <button className="tb-btn" type="button" onClick={() => setConnectionOpen(true)}>
+          {running ? "Connected" : "Connect"}
+        </button>
+        <button
+          className="tb-btn"
+          type="button"
+          onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}
+          aria-label="Toggle dark theme"
+        >
+          ◐
+        </button>
+      </header>
+
+      <div className="app">
+        <aside className={`rail ${railCollapsed ? "is-collapsed" : ""}`} data-cam={railCamera} aria-label="Cameras and timeline">
+          <div className="rail-mobile">
+            <button className="rail-toggle" type="button" aria-expanded={!railCollapsed} onClick={() => setRailCollapsed((value) => !value)}>
+              Cameras <span aria-hidden="true">⌄</span>
             </button>
-            <details className="engine-menu">
-              <summary>Engine</summary>
-              <div className="popover-menu">
-                <button onClick={() => void runService("start")} disabled={serviceWorking}>Start</button>
-                <button onClick={() => void runService("restart")} disabled={serviceWorking}>Restart</button>
-                <button className="danger" onClick={() => void runService("stop")} disabled={serviceWorking}>Stop</button>
-              </div>
-            </details>
+            <div className="seg rail-cam-seg" role="group" aria-label="Camera">
+              <button type="button" aria-pressed={railCamera === "A"} onClick={() => setRailCamera("A")}>Inside</button>
+              <button type="button" aria-pressed={railCamera === "B"} onClick={() => setRailCamera("B")}>Outside</button>
+            </div>
           </div>
-        </header>
-        <div className="content-scroll page-stack">
-          <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
-            {page === "health" && <HealthPage status={status} />}
+
+          <div className="cams" hidden={railMode === "recorded"}>
+              {(["A", "B"] as const).map((slot) => (
+                <div className="cam-wrap" data-cam={slot} key={slot}>
+                  <div className="cam-frame">
+                    <CameraPreview
+                      slot={slot}
+                      active={livePreviewActive && (!compactRail || (!railCollapsed && railCamera === slot))}
+                      role={cameraRoles[slot]}
+                      showCaption={false}
+                      className="design-camera"
+                      resetKey={connectionRevision}
+                      notice={slot === "A" && insideLowLight ? "Low light · Inside footage skipped" : undefined}
+                    />
+                  </div>
+                  <div className="cam-label"><b>Camera {slot}</b><span>{cameraRoles[slot]}</span></div>
+                </div>
+              ))}
           </div>
-          {connectionReady && (
-            <>
-              <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
-                <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={visible && page === "attendance"} onOpenRecording={openAttendanceFootage} />
+          <div className="recording-rail-host" ref={setRecordingPreviewHost} hidden={railMode !== "recorded"} />
+
+          {railMode === "live" && (
+            <div className="tl" aria-label="Live timeline">
+              <div className="tl-track">
+                <span className="tl-cov" style={{ left: 0, width: "100%" }} />
+                <span className="tl-head is-live" style={{ left: "100%" }}><span className="tl-flag">Live</span></span>
               </div>
-              <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
-                <RoomPage key={`room-${connectionRevision}`} active={visible && page === "room"} />
+              <div className="tl-hours"><span style={{ left: 0 }}>now</span></div>
+              <div className="tl-bar">
+                <span className="tl-caption">Live processed preview</span>
+                <button className="tl-live" type="button" aria-pressed="true"><i className="dot" />Live</button>
               </div>
-              <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
-                <CamerasPage key={`cameras-${connectionRevision}`} status={status} active={visible && page === "cameras"} />
-              </div>
-              <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
-                <RecordingsPage
-                  key={`recordings-${connectionRevision}`}
-                  active={visible && page === "recordings"}
-                  status={status}
-                  showBoxes={recordingOverlays.boxes}
-                  showPose={recordingOverlays.pose}
-                  showLabels={recordingOverlays.labels}
-                  openRequest={recordingOpenRequest}
-                  previewHost={recordingPreviewHost}
-                />
-              </div>
-              <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
-                <EnrollmentPage
-                  key={`enrollment-${connectionRevision}`}
-                  status={status}
-                />
-              </div>
-              <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
-                <CandidateProfilesPage key={`profiles-${connectionRevision}`} active={visible && page === "profiles"} status={status} />
-              </div>
-            </>
+            </div>
           )}
-        </div>
+
+          <div className="rail-toggles" aria-label={railMode === "recorded" ? "Recording overlays" : "Preview overlays"}>
+            <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={railMode !== "recorded" && !running} />
+            <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={railMode !== "recorded" && !running} />
+            <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={railMode !== "recorded" && !running} />
+            {railMode !== "recorded" && (
+              <Switch
+                checked={overlayChecked("diagnostics")}
+                onChange={(enabled) => void toggleOverlay("diagnostics", enabled)}
+                label="Diagnostics"
+                title="Live evidence only. Cyan corners are detector candidates; white boxes are tracker IDs."
+                disabled={!running}
+              />
+            )}
+          </div>
+        </aside>
+
+        <section className="stage">
+          <nav className="nav" ref={navRoot} role="tablist" aria-label="Sections">
+            {nav.map((item) => {
+              const short = shortLabel(item.page);
+              const selected = page === item.page;
+              return (
+                <button
+                  key={item.page}
+                  id={`tab-${item.page}`}
+                  className="nav-tab"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  data-issue={item.page === "health" && issueCount > 0 ? "" : undefined}
+                  onClick={() => {
+                    setPage(item.page);
+                    if (item.page === "recordings") setRailMode("recorded");
+                  }}
+                >
+                  {short ? <><span className="long">{item.label}</span><span className="short">{short}</span></> : item.label}
+                </button>
+              );
+            })}
+            <i className="nav-ind" style={{ left: navIndicator.left, width: navIndicator.width }} />
+            <div className="nav-status">
+              <button type="button" onClick={() => setLcdOpen(true)}>LCD</button>
+              <button className="nav-issue" type="button" onClick={() => setPage("health")} title={statusError ?? undefined}>
+                <i className={`dot ${issueCount ? "dot--warn dot--live" : "dot--live"}`} />
+                {issueCount ? `${issueCount} issue${issueCount === 1 ? "" : "s"}` : "Running"}
+              </button>
+              <details className="engine-menu">
+                <summary>Engine</summary>
+                <div className="popover-menu">
+                  <button onClick={() => void runService("start")} disabled={serviceWorking}>Start</button>
+                  <button onClick={() => void runService("restart")} disabled={serviceWorking}>Restart</button>
+                  <button className="danger" onClick={() => void runService("stop")} disabled={serviceWorking}>Stop</button>
+                </div>
+              </details>
+            </div>
+          </nav>
+
+          <main className="main page-stack" role="tabpanel" aria-labelledby={`tab-${page}`}>
+            <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
+              {page === "health" && <HealthPage status={status} />}
+            </div>
+            {connectionReady && (
+              <>
+                <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
+                  <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={visible && page === "attendance"} onOpenRecording={openAttendanceFootage} />
+                </div>
+                <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
+                  <RoomPage key={`room-${connectionRevision}`} active={visible && page === "room"} />
+                </div>
+                <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
+                  <CamerasPage key={`cameras-${connectionRevision}`} status={status} active={visible && page === "cameras"} />
+                </div>
+                <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
+                  <RecordingsPage
+                    key={`recordings-${connectionRevision}`}
+                    active={visible && connectionReady}
+                    pageActive={visible && page === "recordings"}
+                    status={status}
+                    showBoxes={recordingOverlays.boxes}
+                    showPose={recordingOverlays.pose}
+                    showLabels={recordingOverlays.labels}
+                    openRequest={recordingOpenRequest}
+                    previewHost={recordingPreviewHost}
+                    onReturnLive={() => setRailMode("live")}
+                  />
+                </div>
+                <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
+                  <EnrollmentPage key={`enrollment-${connectionRevision}`} status={status} />
+                </div>
+                <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
+                  <CandidateProfilesPage key={`profiles-${connectionRevision}`} active={visible && page === "profiles"} status={status} />
+                </div>
+              </>
+            )}
+          </main>
+        </section>
       </div>
 
       {connectionOpen && (
@@ -329,18 +454,12 @@ export default function App() {
           </header>
           <DisplayControls key={connectionRevision} active={lcdOpen && visible && connectionReady} />
           <div className="lcd-modal-body">
-            <CameraPreview
-              slot="TERMINAL"
-              active={lcdOpen && visible}
-              role="Jetson screen"
-              showCaption={false}
-              resetKey={connectionRevision}
-            />
+            <CameraPreview slot="TERMINAL" active={lcdOpen && visible} role="Jetson screen" showCaption={false} resetKey={connectionRevision} />
           </div>
         </dialog>
       )}
 
       {toast && <div className="toast" role="status">{toast}</div>}
-    </div>
+    </>
   );
 }

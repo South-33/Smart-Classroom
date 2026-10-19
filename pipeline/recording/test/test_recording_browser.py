@@ -183,6 +183,8 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
         library.close()
 
     assert payload["days"] == ["2026-08-25", "2026-08-24"]
+    assert [item["date"] for item in payload["day_summaries"]] == payload["days"]
+    assert payload["day_summaries"][0]["coverage_seconds"] > 0
     assert len(payload["recordings"]) == 1
     item = payload["recordings"][0]
     assert item["session_id"] == "20260825_120000_deadbeef"
@@ -488,6 +490,44 @@ def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_pa
     assert pending["reason"] == "pair_margin"
     started = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
     assert pending["occurred_at"] == pytest.approx(started + 1.25)
+
+
+def test_unnamed_activity_uses_manifest_intervals_and_flags_legacy_gaps(tmp_path) -> None:
+    current = _make_recording(tmp_path, "20260825_120000_current")
+    current_path = current / "manifest.json"
+    current_manifest = json.loads(current_path.read_text(encoding="utf-8"))
+    current_manifest["review_summary"]["version"] = 9
+    current_manifest["review_summary"]["unknown_track_count"] = 2
+    current_manifest["review_summary"]["cameras"]["A"]["unnamed_activity"] = [
+        {"start_seconds": 0.25, "end_seconds": 1.0, "samples": 4},
+    ]
+    current_manifest["review_summary"]["cameras"]["B"]["unnamed_activity"] = []
+    current_path.write_text(json.dumps(current_manifest), encoding="utf-8")
+
+    legacy = _make_recording(tmp_path, "20260825_121000_legacy")
+    legacy_path = legacy / "manifest.json"
+    legacy_manifest = json.loads(legacy_path.read_text(encoding="utf-8"))
+    legacy_manifest["review_summary"]["version"] = 8
+    legacy_manifest["review_summary"]["unknown_track_count"] = 1
+    legacy_path.write_text(json.dumps(legacy_manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.unnamed_activity("2026-08-25")
+    finally:
+        library.close()
+
+    assert payload["available"] is True
+    assert payload["complete"] is False
+    assert payload["legacy_sessions_without_timing"] == 1
+    assert len(payload["episodes"]) == 1
+    episode = payload["episodes"][0]
+    assert episode["session_id"] == current.name
+    assert episode["camera"] == "A"
+    assert episode["recording_at_seconds"] == pytest.approx(0.25)
+    assert episode["duration_seconds"] == pytest.approx(0.75)
+    started = datetime.fromisoformat(current_manifest["started_at"]).timestamp()
+    assert episode["occurred_at"] == pytest.approx(started + 0.25)
 
 
 @pytest.mark.parametrize("summary_version", [3, 8])

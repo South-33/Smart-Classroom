@@ -22,6 +22,7 @@ import { AttendancePage } from "./Attendance";
 import { CandidateProfilesPage } from "./CandidateProfiles";
 import { RecordingsPage } from "./Recordings";
 import { RoomPage } from "./Room";
+import type { FaceGalleryReviewPayload } from "../types";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -51,15 +52,23 @@ it("settles unavailable attendance without infinite spinners or absent-student c
 });
 
 it("loads one catalog on opening and retries failures without a manual retry banner", async () => {
-  vi.mocked(apiGet).mockRejectedValueOnce(new Error("Connection timed out"));
+  let catalogAttempts = 0;
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path === "/api/v1/recordings/calendar") {
+      return { available: true, revision: "calendar-r1", days: [] };
+    }
+    catalogAttempts += 1;
+    if (catalogAttempts === 1) throw new Error("Connection timed out");
+    return new Promise(() => undefined);
+  });
   await act(async () => root.render(<RecordingsPage active status={null} showBoxes showLabels showPose={false} />));
-  expect(apiGet).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(apiGet).mock.calls[0][0]).toContain("include_days=false");
-  expect(host.textContent).toContain("Syncing recordings");
-  expect(host.textContent).not.toContain("Retry now");
-  vi.mocked(apiGet).mockReturnValue(new Promise(() => undefined));
-  await act(async () => vi.advanceTimersByTimeAsync(5000));
   expect(apiGet).toHaveBeenCalledTimes(2);
+  const catalogPath = vi.mocked(apiGet).mock.calls.map(([path]) => path).find((path) => path.includes("/api/v1/recordings?"))!;
+  expect(catalogPath).toContain("include_days=false");
+  expect(host.textContent?.toLowerCase()).toContain("unavailable");
+  expect(host.textContent).not.toContain("Retry now");
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(apiGet).toHaveBeenCalledTimes(3);
   expect(host.querySelector(".recordings-loading")).toBeNull();
 });
 
@@ -79,6 +88,54 @@ it("requests a compact calendar and only one day of detailed attendance", async 
   const dayRequests = paths.filter((path) => path.startsWith("/api/v1/attendance?"));
   expect(dayRequests).toHaveLength(1);
   expect(new URL(dayRequests[0], "http://test").searchParams.get("date")).toBeTruthy();
+});
+
+it("drills unnamed activity by hour, block, and episode without treating tracks as people", async () => {
+  const openRecording = vi.fn();
+  const first = new Date("2026-10-19T13:04:00+07:00").getTime() / 1000;
+  const second = new Date("2026-10-19T13:07:00+07:00").getTime() / 1000;
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/attendance/calendar?")) return { available: true, month: "2026-10", days: [] };
+    if (path.includes("/attendance/unnamed?")) {
+      return {
+        available: true,
+        date: "2026-10-19",
+        revision: "unnamed-r1",
+        complete: false,
+        legacy_sessions_without_timing: 1,
+        episodes: [
+          { episode_id: "a", session_id: "session-a", camera: "A", occurred_at: first, ended_at: first + 30, recording_at_seconds: 4, duration_seconds: 30 },
+          { episode_id: "b", session_id: "session-b", camera: "B", occurred_at: second, ended_at: second + 75, recording_at_seconds: 9, duration_seconds: 75 },
+        ],
+      };
+    }
+    return {
+      available: true,
+      date: "2026-10-19",
+      journal_available: true,
+      journal_complete: true,
+      recording_available: true,
+      events: [],
+      movement_summary: { entries: 0, exits: 0, needs_review: 0 },
+      review_events: [],
+    };
+  });
+
+  await act(async () => root.render(<AttendancePage status={null} active onOpenRecording={openRecording} />));
+  const unnamed = [...host.querySelectorAll<HTMLButtonElement>(".seg button")].find((button) => button.textContent === "Unnamed")!;
+  await act(async () => unnamed.click());
+  expect(host.textContent).toContain("1 PM");
+  const hour = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")].find((button) => button.textContent?.includes("1 PM"))!;
+  await act(async () => hour.click());
+  expect(host.textContent).toContain("1:00 PM");
+  const block = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")].find((button) => button.textContent?.includes("1:00 PM"))!;
+  await act(async () => block.click());
+  expect(host.textContent).toContain("Inside");
+  expect(host.textContent).toContain("Outside");
+  expect(host.textContent).toContain("Unnamed timing is incomplete for 1 older recording session");
+  const outside = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(3) .item")].find((button) => button.textContent?.includes("Outside"))!;
+  await act(async () => outside.click());
+  expect(openRecording).toHaveBeenLastCalledWith("", second, { sessionId: "session-b", atSeconds: 9 });
 });
 
 it("opens attendance evidence at its exact wall-clock time instead of a nearby recording marker", async () => {
@@ -174,11 +231,11 @@ it("lists continuous coverage across hour boundaries and separates recording gap
   await act(async () => root.render(<RecordingsPage active status={null} showBoxes showLabels showPose={false} />));
   const footage = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Footage");
   await act(async () => footage?.click());
-  const rows = host.querySelectorAll(".recording-coverage-row");
+  const rows = host.querySelectorAll(".recordings-review-card .list > div > .item");
   expect(rows).toHaveLength(2);
   expect(rows[0].textContent).toContain("10m continuous footage");
   expect(rows[1].textContent).toContain("1m continuous footage");
-  expect(host.querySelector(".recording-coverage-gap")?.textContent).toBe("1m gap");
+  expect([...host.querySelectorAll(".recordings-review-card .row--note")].some((row) => row.textContent?.includes("1m gap"))).toBe(true);
 });
 
 it("does not poll room devices while their page is hidden", async () => {
@@ -193,7 +250,7 @@ it("does not poll room devices while their page is hidden", async () => {
   expect(apiGet).toHaveBeenCalledTimes(1);
 });
 
-function candidateReport() {
+function candidateReport(): FaceGalleryReviewPayload {
   return {
     available: true,
     profiles: [{
@@ -301,9 +358,9 @@ it("reuses the profile report when the server revision is unchanged", async () =
 
 it("keeps rejected evidence inspectable without offering it for enrollment", async () => {
   const report = candidateReport();
-  report.profiles[0].usable_capture_count = 0;
-  report.profiles[0].ready_to_review = false;
-  for (const encounter of report.encounters) for (const capture of encounter.captures) capture.eligible = false;
+  report.profiles![0].usable_capture_count = 0;
+  report.profiles![0].ready_to_review = false;
+  for (const encounter of report.encounters!) for (const capture of encounter.captures!) capture.eligible = false;
   vi.mocked(apiGet).mockResolvedValue(report);
   vi.mocked(sendControl).mockClear();
   await act(async () => root.render(<CandidateProfilesPage active />));

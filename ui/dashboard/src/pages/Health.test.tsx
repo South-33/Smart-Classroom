@@ -18,186 +18,153 @@ afterEach(async () => {
   await act(async () => root.unmount());
 });
 
-function statusWithTracks(trackCount: number): SmartCampusStatus {
-  const hasWork = trackCount > 0;
+function status(): SmartCampusStatus {
   return {
+    state: "running",
+    pid: 42,
+    streams: {
+      A: { processed: { current_2s: 30 }, detector_signal: { enabled: true, usable: true } },
+      B: { processed: { current_2s: 30 } },
+    },
     health: {
+      target_pair_fps: 30,
+      uptime_seconds: 3600,
+      cpu_temp_c: 55,
+      gpu_temp_c: 54,
+      board_power_w: 9.4,
+      memory_used_bytes: 4 * 1024 ** 3,
+      memory_total_bytes: 8 * 1024 ** 3,
+      memory_available_bytes: 3.5 * 1024 ** 3,
       global_stages: {
-        recognition_ms: {
-          current_2s: hasWork ? 0.105 : 0,
-          p50_30s: hasWork ? 0.098 : 0,
-          p95_30s: hasWork ? 0.134 : 0,
-        },
-        recognition_prepare_ms: {
-          current_2s: hasWork ? 0.094 : 0,
-          p50_30s: hasWork ? 0.087 : 0,
-          p95_30s: hasWork ? 0.122 : 0,
-        },
-        recognition_resolve_ms: {
-          current_2s: hasWork ? 0.011 : 0,
-          p50_30s: hasWork ? 0.011 : 0,
-          p95_30s: hasWork ? 0.012 : 0,
-        },
-        inline_adaface_ms: { current_2s: 0, p50_30s: 0, p95_30s: 0 },
-        deferred_adaface_ms: { current_2s: hasWork ? 9.8 : 0, p50_30s: hasWork ? 9.5 : 0, p95_30s: hasWork ? 12 : 0 },
-        passage_ms: { current_2s: 0.143, p50_30s: 0.131, p95_30s: 0.171 },
+        batch_cycle_ms: { current_2s: 32, p95_30s: 34 },
+        batch_total_ms: { current_2s: 8 },
+        yolo_ms: { current_2s: 5.1, p95_30s: 6 },
+        yolo_preprocess_ms: { current_2s: .8 },
+        tracking_ms: { current_2s: .4 },
+        recognition_ms: { current_2s: .1 },
+        deferred_adaface_ms: { current_2s: null, count_2s: 0 },
+        pose_decode_ms: { current_2s: null, count_2s: 0 },
+        anti_spoof_ms: { current_2s: null, count_2s: 0 },
+        enrollment_ms: { current_2s: null, count_2s: 0 },
       },
     },
-    streams: {
-      A: { tracks: Array.from({ length: trackCount }, () => ({})), processed: { current_2s: 30 } },
-      B: { tracks: [], processed: { current_2s: 30 } },
+    host_resources: {
+      cpu: { overall_percent: 28, cores: [{}, {}, {}, {}] },
+      gpu: { util_percent: 11, clock_mhz: 816 },
+      services: {
+        engine: { active: true },
+        terminal: { active: true },
+        recorder: { active: true },
+        remote: { active: true },
+        telemetry: { active: true },
+      },
     },
     passage: {
       enabled: true,
-      mode: "scene_crossing",
-      candidate_id: "scene-crossing",
-      active_track_buffers: 0,
-      pending_boundary_evidence: 0,
-      worker: { compute_ms: { current_2s: .143, p50_30s: .131, p95_30s: .171 } },
+      worker: { state: "running", dropped_batches: 0, compute_ms: { current_2s: 2.7, p95_30s: 3.1 } },
     },
-  };
-}
-
-function pipelineCard(label: string): HTMLElement {
-  const card = [...host.querySelectorAll<HTMLElement>(".pipeline-metric")]
-    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === label);
-  if (!card) throw new Error(`missing ${label} pipeline card`);
-  return card;
-}
-
-it("shows actual pose calls separately from idle camera updates", async () => {
-  const status = statusWithTracks(0);
-  status.health = { ...status.health, global_stages: {
-    pose_decode_ms: { current_2s: 6, p50_30s: 6, p95_30s: 7, count_2s: 1 },
-    pose_batch_size: { current_2s: 1 },
-  } };
-  await act(async () => root.render(<HealthPage status={status} />));
-  const pose = pipelineCard("Pose");
-  expect(pose.querySelector(":scope > strong")?.textContent).toBe("6.00 ms");
-  expect(pose.querySelector(":scope > small")?.textContent).toBe("1 call in last 2 s");
-  expect(pose.textContent).toContain("Images per call1.0");
-
-  status.health.global_stages!.pose_decode_ms = {
-    current_2s: null, p50_30s: 6, p95_30s: 7, count_2s: 0,
-  };
-  await act(async () => root.render(<HealthPage status={status} />));
-  expect(pose.querySelector(":scope > strong")?.textContent).toBe("Idle");
-  expect(pose.querySelector(":scope > small")?.textContent).toBe("No model calls in last 2 s");
-  expect(pose.textContent).toContain("p95 / 30s7.00 ms");
-});
-
-it("shows zero recognition work when there are no person tracks or face candidates", async () => {
-  await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
-
-  const recognition = pipelineCard("Face ID batch");
-  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("0.00 ms");
-  expect(recognition.textContent).toContain("Prepare");
-  expect(recognition.textContent).toContain("0.00 ms");
-});
-
-it("shows Passage work without internal model identifiers", async () => {
-  await act(async () => root.render(<HealthPage status={statusWithTracks(0)} />));
-
-  const passage = pipelineCard("Passage");
-  expect(passage.querySelector(":scope > strong")?.textContent).toBe("0.14 ms");
-  expect(passage.textContent).not.toContain("scene_crossing");
-  expect(passage.textContent).not.toContain("scene-crossing");
-  expect(passage.textContent).toContain("Pending evidence");
-});
-
-it("shows actual Passage worker compute from the worker", async () => {
-  const status = statusWithTracks(0);
-  status.passage = {
-    ...status.passage,
-    worker: {
-      state: "running",
-      queue_depth: 0,
-      queue_capacity: 8,
-      dropped_batches: 0,
-      compute_ms: { current_2s: 4.08, p50_30s: 1.21, p95_30s: 10.58 },
-      lag_ms: { current_2s: 4.75, p50_30s: 3.89, p95_30s: 10.88 },
-    },
-  };
-  await act(async () => root.render(<HealthPage status={status} />));
-
-  const passage = pipelineCard("Passage");
-  expect(passage.querySelector(":scope > strong")?.textContent).toBe("4.08 ms");
-  expect(passage.querySelector(":scope > small")?.textContent).toBe("Separate worker");
-  expect(passage.textContent).toContain("10.6 ms");
-  expect(passage.textContent).toContain("Worker");
-  expect(passage.textContent).toContain("Dropped batches");
-  expect(passage.textContent).toContain("Lag p95 / 30s");
-});
-
-it("separates face batches, camera resize and model tensor setup", async () => {
-  const status = statusWithTracks(1);
-  status.health = { ...status.health, global_stages: {
-    ...status.health?.global_stages,
-    yolo_ms: { current_2s: 8 },
-    yolo_preprocess_ms: { current_2s: .8 },
-  } };
-  status.streams = { ...status.streams, A: { ...status.streams?.A,
-    capture_health: { capture_stages: { detector_prepare_ms: { current_2s: 4 } } },
-  } };
-  await act(async () => root.render(<HealthPage status={status} />));
-
-  const recognition = pipelineCard("Face ID batch");
-  expect(recognition.querySelector(":scope > strong")?.textContent).toBe("9.80 ms");
-  expect(recognition.textContent).toContain("Between camera batches");
-  expect(recognition.textContent).toContain("Whole model call; CPU and GPU");
-  expect(recognition.textContent).toContain("Prepare");
-  expect(pipelineCard("YOLO").textContent).toContain("Tensor setup / upload0.80 ms");
-  expect(host.textContent).toContain("Resize / pad 4.00 ms");
-});
-
-it("shows recorder headroom above the protected storage reserve", async () => {
-  const status = statusWithTracks(0);
-  status.recorder = {
-    retention: {
-      disk_free_bytes: 70 * 1024 ** 3,
-      disk_total_bytes: 256 * 1024 ** 3,
-      reserve_bytes: 64 * 1024 ** 3,
-      storage_pressure: false,
-      bytes: {
-        background: 32 * 1024 ** 3,
-        context: 2 * 1024 ** 3,
-        event: 80 * 1024 ** 3,
+    recorder: {
+      mode: "background",
+      effective_fps: 2,
+      writer_drops: 0,
+      health_allowed: true,
+      retention: {
+        disk_free_bytes: 70 * 1024 ** 3,
+        reserve_bytes: 64 * 1024 ** 3,
+        storage_pressure: false,
       },
-      background_bytes: 24 * 1024 ** 2,
-      background_count: 3,
-      pre_roll_fps: 2,
-      pre_roll_chunk_seconds: 30,
-      pre_roll_chunks: 2,
-      validation_audit_bytes: 7 * 1024 ** 3,
-      validation_audit_count: 148,
+    },
+    remote_transport: {
+      active: true,
+      jpeg_quality: 72,
+      output_fps: { A: { current_2s: 30 }, B: { current_2s: 30 } },
     },
   };
-  await act(async () => root.render(<HealthPage status={status} />));
+}
 
-  const storage = [...host.querySelectorAll<HTMLElement>(".resource-stat")]
-    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === "Storage");
-  expect(storage).toBeTruthy();
-  expect(storage?.querySelector(":scope > strong")?.textContent).toContain("6.0");
-  expect(storage?.textContent).toContain("headroom");
-  expect(storage?.textContent).toContain("Protected reserve");
-  expect(storage?.textContent).toContain("Background footage");
-  expect(storage?.textContent).toContain("3 sessions");
-  expect(storage?.textContent).toContain("Validation audits");
-  expect(storage?.textContent).toContain("148 sessions");
+function model(label: string): HTMLElement {
+  const row = [...host.querySelectorAll<HTMLElement>(".pipeline-metric")]
+    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === label);
+  if (!row) throw new Error(`missing model row: ${label}`);
+  return row;
+}
+
+function system(label: string): HTMLElement {
+  const row = [...host.querySelectorAll<HTMLElement>(".resource-stat")]
+    .find((candidate) => candidate.querySelector(":scope > span")?.textContent?.includes(label));
+  if (!row) throw new Error(`missing system row: ${label}`);
+  return row;
+}
+
+it("uses the approved health hierarchy with real throughput and frame budget", async () => {
+  await act(async () => root.render(<HealthPage status={status()} />));
+  expect(host.querySelector(".hl-hero")).not.toBeNull();
+  expect(host.querySelector(".hl-fps")?.textContent).toContain("30");
+  expect(host.querySelectorAll(".hl-level")).toHaveLength(4);
+  expect(host.textContent).toContain("Each processed frame has 33 ms at 30 FPS");
+  expect(host.querySelectorAll(".grid-2 > .card")).toHaveLength(2);
 });
 
-it("shows when low light skips inside footage and clears the notice on recovery", async () => {
-  const status = statusWithTracks(0);
-  status.state = "running";
-  status.recorder = { mode: "background", effective_fps: 2, health_allowed: true };
-  status.streams = { A: { detector_signal: { enabled: true, usable: false } } };
-  await act(async () => root.render(<HealthPage status={status} />));
-  const recorder = [...host.querySelectorAll<HTMLElement>(".resource-stat")]
-    .find((candidate) => candidate.querySelector(":scope > span")?.textContent === "Recording target");
-  expect(recorder?.querySelector(":scope > strong")?.textContent).toBe("2.0 FPS");
-  expect(recorder?.querySelector(":scope > small")?.textContent).toContain("Inside skipped: low light");
+it("uses actual Passage worker compute and keeps internal model identifiers out", async () => {
+  const value = status();
+  value.passage = {
+    enabled: true,
+    mode: "scene_crossing",
+    candidate_id: "secret-candidate",
+    worker: { state: "running", dropped_batches: 2, compute_ms: { current_2s: 4.08, p95_30s: 10.58 } },
+  };
+  await act(async () => root.render(<HealthPage status={value} />));
+  expect(model("Passage").textContent).toContain("4.1");
+  expect(model("Passage").title).toContain("Dropped batches: 2");
+  expect(host.textContent).not.toContain("scene_crossing");
+  expect(host.textContent).not.toContain("secret-candidate");
+});
 
-  status.streams = { A: { detector_signal: { enabled: true, usable: true } } };
-  await act(async () => root.render(<HealthPage status={status} />));
-  expect(recorder?.querySelector(":scope > small")?.textContent).toBe("background");
+it("shows idle face/pose work without turning missing samples into zero-duration calls", async () => {
+  await act(async () => root.render(<HealthPage status={status()} />));
+  const idle = host.querySelector(".hl-idle")?.textContent ?? "";
+  expect(idle).toContain("Pose");
+  expect(idle).toContain("Face ID");
+  expect(idle).toContain("Anti-spoof");
+  expect(idle).toContain("Enrollment");
+});
+
+it("keeps detailed YOLO timing available without cluttering the primary card", async () => {
+  await act(async () => root.render(<HealthPage status={status()} />));
+  const yolo = model("YOLO");
+  expect(yolo.textContent).toContain("5.1");
+  expect(yolo.title).toContain("Tensor setup / upload: 0.80 ms");
+});
+
+it("shows recorder headroom above the protected reserve", async () => {
+  await act(async () => root.render(<HealthPage status={status()} />));
+  const storage = system("Storage");
+  expect(storage.textContent).toContain("6.0 GiB headroom");
+  expect(storage.title).toContain("Protected reserve: 64.0 GiB");
+});
+
+it("shows low light as unavailable evidence, not an empty room", async () => {
+  const value = status();
+  value.streams = { ...value.streams, A: { ...value.streams?.A, detector_signal: { enabled: true, usable: false } } };
+  await act(async () => root.render(<HealthPage status={value} />));
+  expect(system("Inside vision").textContent).toContain("Unavailable");
+  expect(system("Inside vision").className).toContain("is-warn");
+});
+
+it("does not call inactive services healthy", async () => {
+  const value = status();
+  value.host_resources = {
+    ...value.host_resources,
+    services: {
+      engine: { active: true },
+      terminal: { active: false },
+      recorder: { active: true },
+      remote: { active: true },
+      telemetry: { active: true },
+    },
+  };
+  await act(async () => root.render(<HealthPage status={value} />));
+  const services = system("Services");
+  expect(services.textContent).toContain("4/5 active");
+  expect(services.className).toContain("is-warn");
 });

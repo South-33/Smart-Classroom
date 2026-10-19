@@ -171,16 +171,19 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       <div><h2>Unnamed profiles</h2><p>Faces collected during normal visits, including people already enrolled. Review a profile before adding a name.</p></div>
       <span>{profiles.length} profile{profiles.length === 1 ? "" : "s"}</span>
     </header>
-    {error && <div className="inline-message" role="alert">{error}</div>}
-    {message && <div className="inline-message" role="status">{message}</div>}
-    {excludedProfiles > 0 && <button className="secondary-button" onClick={() => setShowExcluded((value) => !value)}>
+    {error && <div className="row row--note is-warn" role="alert"><span>{error}</span></div>}
+    {message && <div className="row row--note" role="status"><span>{message}</span></div>}
+    <div className="candidate-profile-tools">
+    {excludedProfiles > 0 && <button className="btn btn--ghost" onClick={() => setShowExcluded((value) => !value)}>
       {showExcluded ? "Hide excluded profiles" : `Show excluded profiles (${excludedProfiles})`}
     </button>}
-    {lastSeparation && <button className="secondary-button" disabled={working} onClick={() => void correctGroup("allow_link")}>Clear last separation</button>}
+    {lastSeparation && <button className="btn btn--ghost" disabled={working} onClick={() => void correctGroup("allow_link")}>Clear last separation</button>}
+    </div>
     {capacity > 0 && number(report?.review_store?.captures) >= capacity &&
-      <div className="inline-message" role="status">Capture storage is full. Name or delete reviewed profiles to make room.</div>}
+      <div className="row row--note is-warn" role="status"><span>Capture storage is full. Name or delete reviewed profiles to make room.</span></div>}
     <div className="candidate-profile-workspace">
-      <section aria-label="Unnamed profile list" className="candidate-profile-browser">
+      <section aria-label="Unnamed profile list" className="candidate-profile-browser card">
+        <header className="card-h"><b>Profiles</b><span className="card-m">{profiles.length} reviewable</span></header>
         <div className="candidate-profile-grid">
           {profiles.slice(currentPage * 24, currentPage * 24 + 24).map((profile) => {
             const cover = captures.get(profile.selected_capture_ids[0]);
@@ -200,9 +203,9 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
           <button disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Next</button>
         </div>}
       </section>
-      <section className="candidate-profile-detail" aria-label="Selected unnamed profile">
+      <section className="candidate-profile-detail card" aria-label="Selected unnamed profile">
         {selected ? <>
-          <header><h2>{selected.display_name}</h2><p>First saved {seenAt(selected.created_at)} · Last saved {seenAt(selected.last_seen_at)}</p></header>
+          <header className="candidate-profile-detail-head card-h"><div><h2>{selected.display_name}</h2><p>First saved {seenAt(selected.created_at)} · Last saved {seenAt(selected.last_seen_at)}</p></div><span className="card-m">{members.length} set{members.length === 1 ? "" : "s"}</span></header>
           {selected.suggested_group && <p className="candidate-profile-notice">These encounters are a suggested group. Confirm the included faces belong to one person before naming.</p>}
           {!selected.current_crop_contract && <p className="candidate-profile-notice">These earlier images are incomplete. Fresh face captures are needed before enrollment.</p>}
           <div className="candidate-profile-slots" aria-label="Observed face views">
@@ -218,8 +221,8 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
           <p className="candidate-profile-note">Views are approximate. Only faces that pass capture quality checks can be enrolled. Rank orders those samples; it does not confirm identity.</p>
           <form className="candidate-profile-name" onSubmit={(event) => void nameProfile(event)}>
             <label htmlFor="candidate-profile-name">Name for the included faces</label>
-            <div><input id="candidate-profile-name" value={name} onChange={(event) => setName(event.target.value)} disabled={working} autoComplete="off" />
-              <button className="primary-button" type="submit" disabled={working || !selected.current_crop_contract || !name.trim() || distinctSources < 2}>Name and enroll</button></div>
+            <div><input className="field" id="candidate-profile-name" value={name} onChange={(event) => setName(event.target.value)} disabled={working} autoComplete="off" />
+              <button className="btn" type="submit" disabled={working || !selected.current_crop_contract || !name.trim() || distinctSources < 2}>Name and enroll</button></div>
             {distinctSources < 2 && <span>Waiting for two distinct faces that pass quality checks.</span>}
           </form>
           <div className="candidate-profile-encounters" aria-label="Profile source encounters">
@@ -229,8 +232,8 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
                 <header><label><input type="checkbox" checked={!excluded.includes(encounterId)} disabled={working}
                   onChange={() => setExcluded((current) => current.includes(encounterId) ? current.filter((value) => value !== encounterId) : [...current, encounterId])} />
                   Include face set · {seenAt(encounter.created_at)}</label>
-                  <div>{encounterId !== selected.encounter_id && <button disabled={working} onClick={() => void separate(encounterId)}>Separate person</button>}
-                    <button disabled={working} onClick={() => void remove(encounterId)}>Delete</button></div>
+                  <div>{encounterId !== selected.encounter_id && <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void separate(encounterId)}>Separate person</button>}
+                    <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void remove(encounterId)}>Delete</button></div>
                 </header>
                 <div className="candidate-source-faces">{(encounter.captures ?? []).map((capture) => <figure key={capture.capture_id}>
                   <FaceImage capture={capture} />
@@ -240,8 +243,8 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
               </section>;
             })}
           </div>
-          <details className="candidate-profile-correction"><summary>Combine a duplicate profile</summary>
-            <label>Another profile of this person<select value={combineId} disabled={working} onChange={(event) => setCombineId(event.target.value)}>
+          <details className="candidate-profile-correction"><summary className="disclosure"><span className="label">Combine a duplicate profile</span><span className="muted">Advanced <i className="chev">›</i></span></summary>
+            <label>Another profile of this person<select className="pick pick--field" value={combineId} disabled={working} onChange={(event) => setCombineId(event.target.value)}>
               <option value="">Select a profile</option>
               {profiles.filter((profile) => profile.profile_id !== selected.profile_id && profile.current_crop_contract).map((profile) => <option key={profile.profile_id} value={profile.profile_id}>{profile.display_name}</option>)}
             </select></label>
@@ -251,7 +254,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
                 .flatMap((encounter) => encounter.captures ?? []);
               return <div><p>Check every face in both profiles before combining.</p>
                 <div className="candidate-source-faces">{sources.map((capture) => <FaceImage key={capture.capture_id} capture={capture} />)}</div>
-                <button disabled={working || !selected.current_crop_contract} onClick={() => void correctGroup("link")}>Same person</button></div>;
+                <button className="btn" disabled={working || !selected.current_crop_contract} onClick={() => void correctGroup("link")}>Same person</button></div>;
             })()}
           </details>
         </> : <div className="empty-detail"><h2>Select a profile</h2><p>Inspect its saved face images and capture quality before adding a name.</p></div>}

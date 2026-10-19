@@ -1,6 +1,6 @@
 # Dashboard
 
-The dashboard shows the existing Jetson UI. Its redesign is later work. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
+The dashboard is the responsive operator UI built from the approved in-repo HTML reference. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
 Service CPU needs two readable counters from the same sampling period. A missing
 counter clears its history; recovery starts with unknown CPU rather than a spike
@@ -14,7 +14,7 @@ or timer is needed.
 
 One React/Vite app runs in the browser. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
 
-The laptop can open that same URL in the small Tauri wrapper under `desktop`. It owns no API, authentication, camera transport, state or frontend assets. The installed `smartcampus` command opens that window.
+The installed smartcampus command is only a convenience launcher for the same URL in the default browser. There is no separate native dashboard runtime or updater.
 
 The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
@@ -186,7 +186,9 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Current presence | `status.presence` from usable inside tracks | Availability, named/anonymous counts; not an entry-minus-exit ledger. Unavailable is not empty. |
 | Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...` | Sighting times/camera/source/certainty and exact covered footage links. Outside sightings do not establish entry. |
 | Month calendar | `/api/v1/attendance/calendar?month=...` | Distinct inside-evidence labels per day; no formal schedule or historical roster. |
+| Unnamed attendance activity | `/api/v1/attendance/unnamed?date=...` | Recording-owner periods where at least one unnamed track was present, with exact saved-footage links. These are activity periods, not people; legacy recordings without interval timing are reported incomplete rather than guessed. |
 | Saved footage coverage | `/api/v1/recordings?date=...&include_days=false`; optional `view=review` | Sessions, source coverage, gaps, video availability, acquisition reasons and predictions. Compact view reduces payload after full catalog construction. |
+| Recording calendar | `/api/v1/recordings/calendar` | Revisioned per-day unioned saved coverage seconds from the manifest index. Overlapping retention classes are not double-counted; the selected-day evidence request is independent so a cold calendar scan does not block review. |
 | Saved moment | `/api/v1/recordings/{session}/frame/{slot}?at=...` | Jetson MP4 decode/overlay/JPEG; source-indexed timing and skew headers. Current output is at most 640 pixels wide, JPEG 70. |
 | Saved frame evidence | Recording owner's `samples.jsonl` and `timing.jsonl` | Detector rows, tracker membership/association, pose, identity/candidate/quality/PAD facts and availability for saved frames; no generic raw-observation endpoint. |
 | Passage and review | Runtime/recording predictions; canonical Passage review state | Predicted crossings, operator identity corrections and visually reviewed truth remain separate. `needs_review` is unconfirmed recorded crossings, not unknown people. |
@@ -231,9 +233,9 @@ work before adding longer timeouts or retries.
 Attendance and unnamed profiles use the same serial query hook. Polls do not
 overlap; mutation refreshes start a fresh read and ignore older responses. Each
 connection owns its cache, and a profile's selected review snapshot remains fixed
-while new captures arrive. Unknown history needs an owner-derived projection if
-the UI requires it; do not scan all samples on each poll or treat track fragments
-as distinct people. A longer client timeout does not remove query work.
+while new captures arrive. Attendance Unnamed history is owner-derived from
+recording summary intervals; do not scan all samples on each poll or treat track
+fragments as distinct people. A longer client timeout does not remove query work.
 
 Unnamed-profile polling also carries the last candidate DB/WAL revision. A
 matching revision returns only `available`, `revision` and `unchanged`
@@ -248,7 +250,7 @@ than adding a dashboard-wide push/cache system.
 - The dashboard service count currently uses cgroup-directory existence for five services, not full systemd/runtime health. Strengthen the source before promising more than process-group presence.
 - A controller query exception currently clears both AC/lights sections and sets `lights_online=false`; that does not prove both independent paths are offline. Automation/door snapshots remain separate.
 - `room.updated_at` is query completion time, not device transition time or physical AC confirmation. Failed queries may omit it.
-- Saved playback currently offers 1×/2×/4× with at most eight frame-pair requests per second and one pair in flight. It skips obsolete display moments to preserve playback speed; that is not exhaustive frame review.
+- Saved playback currently offers 1x/2x/4x with at most eight frame-pair requests per second and one pair in flight. It skips obsolete display moments to preserve playback speed; that is not exhaustive frame review.
 - Keep that eight-pair review ceiling. An October 19 loopback probe on a real
   15 FPS event recording completed both 8 and 15 pair requests/s without misses,
   but the remote service rose from about 24% of one core with live viewers to
@@ -259,11 +261,73 @@ than adding a dashboard-wide push/cache system.
 - One active-session check read a pair 0.56 seconds old successfully. Catalog discovery can lag playable source data. This is not a guaranteed live edge.
 - The reported preview reconnect cause remains unproved. Slow queries exceed their own deadline; they do not alone establish why a separate preview stream stalled.
 
-## UI review direction
+## Final dashboard architecture
 
-Keep the minimal visual style and persistent paired preview. Make calendar and
-student status central to attendance, with person → moment → evidence detail
-inside that task. Show recognized people first and make unknown/review cases
-optional with precise definitions. Remove repeated errors and unnecessary copy.
-Data/API correctness and loading costs need attention before presentation work.
-Final views, policy changes and any desktop capture flow remain to be decided.
+The approved HTML reference owns the visual language. Production keeps React +
+TypeScript + Vite because the real dashboard has shared asynchronous state,
+mutations and persistent media ownership; no UI kit, router, query/state
+library, CSS framework or animation framework is needed.
+
+The application shell owns navigation, live cameras, live/recorded rail state,
+shared recording overlays, theme, connection, display and service controls.
+Attendance and Recordings command the same persistent recorded-media owner.
+
+Attendance Unnamed mode means periods of unnamed saved activity, not unknown
+people. Recording summary version 9 stores those per-camera intervals while the
+recorder is already walking saved tracks. Older recordings that predate the
+timing summary remain explicitly incomplete instead of being reconstructed from
+track fragments. The recording month calendar uses unioned saved coverage
+seconds from the existing manifest pass, so overlapping retention classes are
+not double-counted.
+
+## Access, browser security and distribution
+
+The Jetson dashboard is a **private device service**. Keep direct operator access
+inside the tailnet. Tailscale Serve + ACLs is the preferred HTTPS browser front
+when tailnet HTTPS is configured; do not use Tailscale Funnel to publish this
+sensitive service. The current device has no Serve configuration, so enabling it
+is an explicit tailnet/admin operation rather than a repository side effect.
+
+The optional device bearer token is a service credential, not a public user
+session. The browser keeps it only in session storage. Static/API responses set
+CSP, frame, referrer, content-type, same-origin resource and permissions headers.
+Hashed Vite assets are immutable-cacheable; the HTML shell revalidates; APIs and
+media remain no-store/private as appropriate.
+
+If internet access is later required, put a separate identity-aware gateway in
+front with OIDC, secure server-side sessions, CSRF/origin checks, role checks,
+rate/concurrency limits and audit logs. The gateway reaches the Jetson privately
+over the tailnet/tunnel. Live media may be relayed/transcoded off-device when
+viewer scale warrants it. Never make the current Jetson service or empty-token
+mode public.
+
+Distribution is web-first. The previous Tauri shell duplicated a browser without
+native product behavior, bundling or an updater, so it was removed. The
+smartcampus Windows command remains as a convenience launcher that opens the
+configured Jetson URL in the default browser. No service worker/PWA cache is
+used; one web release path avoids stale application/API/biometric state.
+
+
+## Final qualification
+
+The selected dashboard architecture is qualified by
+[dashboard-redesign-qualification-20261019.json](../../jetson/receipts/dashboard-redesign-qualification-20261019.json).
+The final whole-appliance run used three live viewers per camera during busy and
+overload phases. Busy viewer delivery stayed around 29.4 FPS with no preview,
+status or attendance client failures. Under overload, the engine itself
+saturated around 24.4 processed FPS and all six viewers followed that produced
+rate instead of building stale queues. The recorder wrote 1,384 pairs with zero
+writer drops; all eight sessions completed and sealed.
+
+A deployed Chrome run showed both live cameras at roughly 30 displayed FPS and
+first paired useful images in about 0.26 seconds on the operator laptop. Restarting
+only the remote service caused roughly 0.96/1.16 second maximum live-frame gaps
+without restarting engine or recorder. Restarting the engine caused roughly
+15.85 second live-frame gaps while TensorRT/runtime restarted; the same page
+resumed without reload and remote/recorder stayed alive. After recovery, the
+Jetson health check returned both cameras to about 30 FPS and all intended
+services active.
+
+These results do **not** establish 30 FPS under overload or physical-phone
+thermal/battery behavior. Phone qualification used a 390x844 Chrome layout/input
+check because no physical Android/iOS device was connected.
