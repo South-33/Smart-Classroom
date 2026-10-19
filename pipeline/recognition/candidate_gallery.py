@@ -21,7 +21,7 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import Any, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 import cv2
 import numpy as np
@@ -34,9 +34,15 @@ from pipeline.recognition.candidate_profiles import (
     SAMPLE_IMPROVEMENT,
     build_candidate_profiles,
     capture_quality,
+    capture_view,
     sample_quality,
     select_capture_ids,
 )
+from pipeline.runtime.types import track_association_is_ambiguous
+
+if TYPE_CHECKING:
+    from pipeline.recognition.live import FaceCandidate
+    from pipeline.runtime.types import FaceObservation
 
 
 CANDIDATE_GALLERY_SCHEMA_VERSION = 1
@@ -523,6 +529,54 @@ class CandidateFaceStore:
             ):
                 return None
         return self.min_interval_ms / 1000.0
+
+    def record_candidate(
+        self,
+        candidate: FaceCandidate,
+        observation: FaceObservation,
+        *,
+        run_id: str,
+        slot_id: str,
+        camera_role: str | None,
+        fallback_timestamp_ms: float,
+    ) -> bool:
+        """Retain one resolved production candidate, shared by live and replay."""
+        detection = candidate.detection
+        if detection is None:
+            return False
+        state = candidate.evidence
+        return self.record(
+            run_id=run_id,
+            slot_id=slot_id,
+            camera_role=camera_role,
+            track_id=candidate.track.track_id,
+            track_epoch_frame_index=candidate.track_epoch_frame_index,
+            frame_index=int(candidate.frame_index or 0),
+            timestamp_ms=float(candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms),
+            embedding=observation.embedding,
+            embedding_norm=observation.embedding_norm,
+            aligned_face=detection.aligned,
+            pad_status=state.pad_status,
+            pad_live_score=state.pad_last_live_score,
+            decision_status=state.decision_status,
+            best_score=state.last_match_score,
+            face_bbox=state.last_face_bbox,
+            track_bbox=candidate.track.bbox,
+            quality_metrics={
+                **detection.metrics,
+                "face_confidence": float(detection.confidence),
+                "capture_view": capture_view(detection.source_landmarks),
+                "source_face_landmarks": (
+                    detection.source_landmarks.tolist() if detection.source_landmarks is not None else None
+                ),
+                "head_keypoints": (
+                    [list(point) for point in candidate.track.pose_keypoints[:7]]
+                    if candidate.track.pose_keypoints is not None else None
+                ),
+                "body_pose_direction": candidate.track.pose_direction,
+            },
+            association_ambiguous=track_association_is_ambiguous(candidate.track, minimum_margin=0.0),
+        )
 
     def record(
         self,

@@ -61,8 +61,6 @@ from pipeline.cameras.camera_reader_process import CameraReaderProcess
 from pipeline.runtime.config import AppConfig
 from pipeline.recognition.identity import EnrollmentRegistry
 from pipeline.recognition.candidate_gallery import CandidateFaceStore
-from pipeline.recognition.candidate_profiles import capture_view
-from pipeline.runtime.types import track_association_is_ambiguous
 from pipeline.runtime.jetson_performance import JetsonPerformanceLease, is_jetson
 from pipeline.runtime.config import (
     DEFAULT_YOLO_TASK,
@@ -1723,45 +1721,13 @@ class ProductionEngine:
             state = candidate.evidence
             if self.face_gallery is not None:
                 try:
-                    self.face_gallery.record(
+                    self.face_gallery.record_candidate(
+                        candidate,
+                        observation,
                         run_id=self.run_id,
                         slot_id=slot_id,
                         camera_role=_camera_role(stream.device.role),
-                        track_id=candidate.track.track_id,
-                        track_epoch_frame_index=candidate.track_epoch_frame_index,
-                        frame_index=int(candidate.frame_index or 0),
-                        timestamp_ms=float(
-                            candidate.timestamp_ms
-                            if candidate.timestamp_ms is not None
-                            else stream.latest_captured_at * 1_000.0
-                        ),
-                        embedding=observation.embedding,
-                        embedding_norm=observation.embedding_norm,
-                        aligned_face=candidate.detection.aligned,
-                        pad_status=state.pad_status,
-                        pad_live_score=state.pad_last_live_score,
-                        decision_status=state.decision_status,
-                        best_score=state.last_match_score,
-                        face_bbox=state.last_face_bbox,
-                        track_bbox=candidate.track.bbox,
-                        quality_metrics={
-                            **candidate.detection.metrics,
-                            "face_confidence": float(candidate.detection.confidence),
-                            "capture_view": capture_view(candidate.detection.source_landmarks),
-                            "source_face_landmarks": (
-                                candidate.detection.source_landmarks.tolist()
-                                if candidate.detection.source_landmarks is not None else None
-                            ),
-                            "head_keypoints": (
-                                [list(point) for point in candidate.track.pose_keypoints[:7]]
-                                if candidate.track.pose_keypoints is not None else None
-                            ),
-                            "body_pose_direction": candidate.track.pose_direction,
-                        },
-                        association_ambiguous=track_association_is_ambiguous(
-                            candidate.track,
-                            minimum_margin=0.0,
-                        ),
+                        fallback_timestamp_ms=stream.latest_captured_at * 1_000.0,
                     )
                 except Exception:
                     logger.exception("Could not retain candidate face capture")

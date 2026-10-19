@@ -1535,5 +1535,148 @@
       "pipeline/recognition/output/passive-review-20261019/goal-alignment-final-check.json": "753a8e867f6409b26ec731f43eea553676e0c443e0723187d8006ba749a416ff",
       "pipeline/recognition/output/passive-review-20261019/goal-alignment-recipe.json": "fa5a83ffc9b5960157ddef61e86b2ff61979516d88fa0986191b04efc142892a"
     }
+  },
+  "shared_collector_replay_20261019": {
+    "decision": "Keep the shared live/replay collector. No alternative alignment model, grouping threshold or growing reference was selected. Passive grouping is not production qualified.",
+    "scope": "Five reduced-resolution recorded-pixel windows through YOLO, TrackTrack, pose, PAD, AdaFace and the live collector. Warmup excluded; isolated galleries and synchronous writes. No identity labels or named registry writes.",
+    "cases": [
+      {
+        "case": "crowd-occlusion",
+        "pairs": 120,
+        "pose_accepted": 0,
+        "pose_rejected": 1004,
+        "retained_images": 0,
+        "gallery_integrity": "ok"
+      },
+      {
+        "case": "current-background-control",
+        "pairs": 20,
+        "pose_accepted": 0,
+        "pose_rejected": 0,
+        "retained_images": 0,
+        "gallery_integrity": "ok"
+      },
+      {
+        "case": "faces-close",
+        "pairs": 180,
+        "pose_accepted": 37,
+        "pose_rejected": 203,
+        "retained_images": 2,
+        "gallery_integrity": "ok"
+      },
+      {
+        "case": "ordinary-crossing-candidates",
+        "pairs": 210,
+        "pose_accepted": 97,
+        "pose_rejected": 1849,
+        "retained_images": 2,
+        "gallery_integrity": "ok"
+      },
+      {
+        "case": "seated-activity",
+        "pairs": 180,
+        "pose_accepted": 0,
+        "pose_rejected": 1573,
+        "retained_images": 0,
+        "gallery_integrity": "ok"
+      }
+    ],
+    "interpretation": [
+      "Four images in two track encounters are not two independently verified identities or a return-recall measurement.",
+      "Numeric floors admitted obstruction, soft detail and a background face.",
+      "The exact reported October 17 interval is absent from retained video; saved native crops remain preserved.",
+      "Removing overlap veto alone did not change fixed-pair results; it is not the established main cause of fragmentation.",
+      "A current unlabelled background window replaced the missing original quiet-night source with a new manifest and source hashes. Historical hashes were not rewritten."
+    ],
+    "alignment_probe": {
+      "source_images": 4,
+      "controls_original_vector_cosine": 1.0,
+      "within_track_similarity_current": [
+        0.7405039,
+        0.6378764
+      ],
+      "within_track_similarity_five_point": [
+        0.7494851,
+        0.6163301
+      ],
+      "selected": false,
+      "reason": "Mixed changes on four reused sources do not justify extra model cost or establish identity reliability.",
+      "figure_contract": "Each row compares processing methods on one source frame; rows do not assert one shared identity."
+    },
+    "harness_failure_fixed": "Recorded replay model timings included output_copy, absent from a fixed metric-name dictionary. Collect published keys dynamically instead.",
+    "focused_tests": {
+      "recognition_passed": 202,
+      "runtime_passed": 182,
+      "runtime_skipped": 1,
+      "production_replay_passed": 19,
+      "video_harness_passed": 4
+    },
+    "final_check": {
+      "checked_at_utc": "2026-10-19T14:25:49.514868+00:00",
+      "services": {
+        "engine": {
+          "MainPID": "2335284",
+          "NRestarts": "0",
+          "ActiveState": "active"
+        },
+        "recorder": {
+          "MainPID": "2329519",
+          "NRestarts": "0",
+          "ActiveState": "active"
+        },
+        "remote": {
+          "MainPID": "2329520",
+          "NRestarts": "0",
+          "ActiveState": "active"
+        },
+        "terminal": {
+          "MainPID": "2209663",
+          "NRestarts": "0",
+          "ActiveState": "active"
+        },
+        "telemetry": {
+          "MainPID": "1979195",
+          "NRestarts": "0",
+          "ActiveState": "active"
+        }
+      },
+      "source_sha256": {
+        "pipeline/recognition/candidate_gallery.py": "d544ef997aa960343a007b495bf6281b3264e144d51845baadd1a9fc80a8a16d",
+        "pipeline/runtime/engine.py": "4a7001f0b19370582362a8a711fec71a5f6e7037ca8cf8e2310c0c4dccfdd993",
+        "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+        "jetson/benchmark/video.py": "f3c41eaf5447ab022e88c2c668c637b62c1713e588b4257ac0e107b0ae500389"
+      },
+      "named_registry_sha256": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c",
+      "frozen_snapshot_sha256": "8c88c4275723d88e798ff3ea18d6f43ca9a3988a46488f92853e2e231a1ef30d",
+      "gallery_integrity": "ok",
+      "live_gallery_captures": 468,
+      "remote_trial_directory_exists": false
+    },
+    "image_input_check": {
+      "images": 16,
+      "shape": [
+        112,
+        112,
+        3
+      ],
+      "all_readable": true
+    },
+    "limits": [
+      "Encoded pixels are 960x540 at 2 or 15 FPS, not native camera detail or live scheduling.",
+      "Four saved images do not exercise profile-wide replacement or retention capacity.",
+      "Inside camera remains low-light unavailable at the nighttime check; core-service health is not usable face coverage.",
+      "Wrong joins, missed returns and profile purity still lack independent population measurements."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/collector-replay-study.json": "32b6d42de1b6cb639574eac3d0940c13f7a45626b2e0d91efb438e1abe5cb4a0",
+      "pipeline/recognition/output/passive-review-20261019/collector-replay-manifest.json": "10cf9f6ca867b373f796332276c1c04cb0c35b85a18ce840563fc84d482a101a",
+      "pipeline/recognition/output/passive-review-20261019/collector-replay-final-check.json": "e07feeccbf68345793e1bea1dd72fd38a7d2b1d7d7a4357c1d6cc929f2ff125c",
+      "pipeline/recognition/output/passive-review-20261019/alignment-math-study.json": "def612bb62905bff597e304e7ac8b093905aad1145deccb5c13aac15de5fcb87",
+      "pipeline/recognition/output/passive-review-20261019/face-landmark-probe.json": "2e30c391929be21519a6a92c8ea9d1331245c4ff7a884ff87a9ba032c9a541cc",
+      "pipeline/recognition/output/passive-review-20261019/face-landmark-embedding-study.json": "55c5589fa1e4bc5abc18ef0737a9c6fe9d62a4295bda167b18561da342e364d9",
+      "pipeline/recognition/output/passive-review-20261019/physical-veto-ablation.json": "fe1e138246412ff3cf404aea2089a76e4975459042c025c189758eb94ec26e80",
+      "pipeline/recognition/output/passive-review-20261019/stable-track-pair-ablation.json": "b1f972c70862856dc0ee10cdb18571b76bc463572948f6f1b18edec6047f2d68",
+      "pipeline/recognition/output/passive-review-20261019/coherent-query-ablation.json": "afa8a1da3b5b3f3a8bc3c5df0ad7442b96f0dd92ed3a5fa9f28e8ccaa49926ca"
+    }
   }
 }

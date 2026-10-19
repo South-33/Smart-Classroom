@@ -74,12 +74,26 @@ The live pre-cleanup snapshot had 473 images and exactly 233 profiles. Two
 unreviewed profiles containing the reproduced conflict were removed after backup
 (five images); this is source hygiene, not a grouping-success result.
 
-Tracker epoch splitting explains only 13 extra retained eligible encounters in
-the original snapshot (253 encounters across 240 physical tracker numbers).
-It is not the main explanation for fragmentation. The next capture diagnosis
-must use existing recordings to separate short usable-face opportunities,
-queue/PAD delay, quality rejection and true embedding disagreement. Do not
-rewrite tracking or raise source limits merely to make the card count smaller.
+The full video replay now uses the same candidate collector and initial capture
+schedule as live inference. Five windows (710 frame pairs) retained four images
+in two track encounters. Crowd and seated windows yielded no usable pose crops;
+the other windows also rejected small, soft or PAD-ambiguous samples. These
+960x540, 2/15 FPS recordings cannot establish native-camera capture recall.
+The four accepted images still include obstruction, soft detail and a background
+face. Passing numeric quality floors is not enough to certify a useful face.
+
+Two-eye, three-point least-squares and a dedicated five-landmark detector were
+tested on the same four source frames. Gains were mixed; no alternative was
+deployed. Five-point alignment changed within-track similarities from 0.741 to
+0.749 and 0.638 to 0.616. Those are two separate track sequences, not a claim
+that all pictured faces belong to one person or proof of track purity.
+
+Removing the overlap veto alone did not change the fixed-pair grouping result.
+It is not the established main cause of the duplicate cards. Tracker epochs
+explain only 13 extra eligible encounters (253 across 240 tracker numbers).
+Do not weaken matching, rewrite tracking or raise source limits just to reduce
+the card count. The remaining work is capture selection and return matching,
+then profile-wide replacement; none is certified by this small replay.
 
 1. **Diagnose existing failures.** Preserve source evidence, reproduce the reported
    crop cases, and inspect saved recordings around capture attempts. Count why

@@ -181,6 +181,13 @@ their exact embedding bytes, quality JSON and face box remain unchanged. It
 still reads current rows and review state, so outside edits and deletions are
 observed without remeasuring every unchanged source after each small write.
 
+`CandidateFaceStore.record_candidate` owns resolved-candidate packing for both
+live inference and recorded-video replay: exact aligned pixels, native vectors,
+source clocks and observed landmarks. Replay uses the same initial capture
+schedule and gates in a fresh isolated SQLite gallery; warmup is excluded.
+Offline synchronous persistence does not measure live writer contention or
+restore detail absent from the encoded video. See [video benchmark](../jetson/jetson.md#video-benchmark).
+
 Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
 Inferred alignment landmarks and body direction do not establish a 3D head
 angle; passive capture does not promise the seven browser-guided poses. These

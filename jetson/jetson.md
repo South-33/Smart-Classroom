@@ -1129,6 +1129,13 @@ the pilot. No second inference loop or copied videos are added. JSON reports
 and per-pair observations stay under benchmark output. Compute recovery also
 restores an interrupted video run.
 
+When passive collection is enabled in the selected config, each window also
+writes a fresh `*.candidate_faces.sqlite3` through the live collector and capture
+schedule. Existing gallery paths are refused; choose a new output directory.
+Warmup sources are excluded. Gallery writes are synchronous offline, so their
+timing does not qualify live writer concurrency. Inspect actual encoded detail
+before using these crops to judge native-camera capture coverage.
+
 The selection contains five windows and 710 pairs at 960x540 and 2 or 15 FPS.
 Original sessions remain with recording. Replay omits live capture queues,
 exposure, previews, recording and attendance writes. Its throughput is not

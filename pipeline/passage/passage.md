@@ -294,6 +294,11 @@ selected production runtime; synchronous window replay does not reproduce live
 queue drops. Per-track identity decisions are saved for later confirmed-name
 review, but are not correct-name evidence by themselves.
 
+Passive face collection also runs through its shared live collector, with warmup
+excluded and an isolated gallery per window. The [video benchmark](../../jetson/jetson.md#video-benchmark)
+owns output and timing limits. These crops do not supply identity truth or enter
+Passage training.
+
 The fixed manifest is `jetson/benchmark/data/real-recordings-20261008.json`: five
 windows, 710 pairs and about 56 seconds of 960x540 video recorded at 2 or 15 FPS.
 It is not original 30 FPS evidence. Crossing truth covers three source sessions;

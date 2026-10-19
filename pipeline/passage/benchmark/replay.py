@@ -9,8 +9,9 @@ test uses the production ``BatchedPersonTracker``,
 from __future__ import annotations
 
 import argparse
-from collections import deque
+from collections import defaultdict, deque
 from dataclasses import replace
+from functools import partial
 from datetime import datetime, timezone
 import gc
 import hashlib
@@ -75,6 +76,7 @@ from pipeline.runtime.runtime_provenance import ArtifactSpec, build_runtime_prov
 from pipeline.runtime.passage_publish import PassageObservationBatch, PassageStreamObservation
 from pipeline.runtime.config import load_production_config  # noqa: E402
 from pipeline.recognition.live import RecognitionPipeline  # noqa: E402
+from pipeline.recognition.candidate_gallery import CandidateFaceStore  # noqa: E402
 from pipeline.runtime.timing_trace import stage_marker  # noqa: E402
 from pipeline.recognition.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
 from pipeline.runtime.jetson_performance import (
@@ -2092,15 +2094,31 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             f"Target identity '{args.target_label}' is not present in the compatible "
             f"enrollment backend '{source_embedder.backend_id}'. Available: {available}"
         )
-    pipelines = [
-        RecognitionPipeline(
+    replay_run_id = f"video-{os.getpid()}"
+    gallery = None
+    if production_config.face_gallery.enabled:
+        gallery_path = args.output.with_suffix(".candidate_faces.sqlite3")
+        if gallery_path.exists() or gallery_path.is_symlink():
+            raise FileExistsError(f"Replay gallery already exists; choose a fresh output: {gallery_path}")
+        gallery = CandidateFaceStore(
+            gallery_path,
+            backend_id=source_embedder.backend_id,
+            min_interval_seconds=production_config.face_gallery.min_interval_seconds,
+            max_captures=production_config.face_gallery.max_captures,
+            max_captures_per_encounter=production_config.face_gallery.max_captures_per_encounter,
+        )
+
+    def recognition_pipeline(index: int) -> RecognitionPipeline:
+        return RecognitionPipeline(
             config,
             store,
             pipeline_embedders[index],
             anti_spoof_policy=anti_spoof_policy,
+            collection_interval=(partial(gallery.initial_capture_interval, run_id=replay_run_id, slot_id=("A", "B")[index])
+                                 if gallery is not None else None),
         )
-        for index in range(2)
-    ]
+
+    pipelines = [recognition_pipeline(index) for index in range(2)]
 
     passage_runtime = None
     passage_snapshot: dict[str, Any] = {
@@ -2162,7 +2180,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     quality_times = samples()
     embed_times = samples()
     match_times = samples()
-    predict_breakdowns = {name: samples() for name in ("preprocess", "inference", "postprocess")}
+    predict_breakdowns = defaultdict(samples)
     pose_decode_times = samples()
     pose_batch_sizes = samples()
     tracking_times = samples()
@@ -2308,15 +2326,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         for pipeline_embedder in pipeline_embedders:
             if isinstance(pipeline_embedder, PoseKeypointFaceEmbedder):
                 pipeline_embedder.reset_path_metrics()
-        pipelines = [
-            RecognitionPipeline(
-                config,
-                store,
-                pipeline_embedders[index],
-                anti_spoof_policy=anti_spoof_policy,
-                    )
-            for index in range(2)
-        ]
+        pipelines = [recognition_pipeline(index) for index in range(2)]
         deferred_recognition_start_index = 0
         deferred_anti_spoof_start_index = 0
         if passage_runtime is not None:
@@ -2419,6 +2429,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "batch_count_by_stream": [0 for _pipeline in pipelines],
             "adaface_ms": 0.0,
             "matching_ms": 0.0,
+            "gallery_record_ms": 0.0,
             "pending_before_by_stream": pending_before,
             "pending_after_by_stream": pending_before,
             "skipped_for_ready_pair": bool(
@@ -2454,10 +2465,23 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         timeline["adaface_end"] = stage_marker(scheduler_detail=True)
         if len(observations) != len(popped):
             raise RuntimeError("deferred AdaFace did not return one observation per pending face")
-        matching_started = time.perf_counter()
+        matching_ms = gallery_record_ms = 0.0
         for (pipeline_index, candidate), observation in zip(popped, observations, strict=True):
+            matching_started = time.perf_counter()
             pipelines[pipeline_index].resolve_candidate(candidate, observation)
-        matching_ms = (time.perf_counter() - matching_started) * 1000.0
+            matching_ms += (time.perf_counter() - matching_started) * 1000.0
+            if gallery is not None and pair_index > max(0, args.warmup_pairs):
+                capture_started = time.perf_counter()
+                gallery.record_candidate(
+                    candidate, observation, run_id=replay_run_id, slot_id=("A", "B")[pipeline_index],
+                    camera_role=passage_roles[pipeline_index] if passage_runtime is not None else None,
+                    fallback_timestamp_ms=batch_timestamps_ms[pipeline_index],
+                )
+                gallery_record_ms += (time.perf_counter() - capture_started) * 1000.0
+        if gallery is not None:
+            # Deterministic offline persistence; this does not model live writer
+            # concurrency or qualify appliance throughput.
+            gallery.flush()
         timeline["matching_end"] = stage_marker(scheduler_detail=True)
         batch_count_by_stream = [0 for _pipeline in pipelines]
         for pipeline_index, _candidate in popped:
@@ -2468,6 +2492,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "batch_count_by_stream": batch_count_by_stream,
                 "adaface_ms": adaface_ms,
                 "matching_ms": matching_ms,
+                "gallery_record_ms": gallery_record_ms,
                 "pending_after_by_stream": [
                     pipeline.pending_face_count() for pipeline in pipelines
                 ],
@@ -2958,6 +2983,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     "skipped_for_anti_spoof": bool(deferred["skipped_for_anti_spoof"]),
                     "adaface_ms": round(float(deferred["adaface_ms"]), 3),
                     "matching_ms": round(float(deferred["matching_ms"]), 3),
+                    "gallery_record_ms": round(float(deferred["gallery_record_ms"]), 3),
                     "pending_before_by_stream": deferred["pending_before_by_stream"],
                     "pending_after_by_stream": deferred["pending_after_by_stream"],
                 },
@@ -3195,6 +3221,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             )
             pair_log_handle.flush()
             pair_log_handle.close()
+        if gallery is not None:
+            gallery.close()
     ended_wall_time = time.time()
     journal_report = _journal_evidence(started_wall_time, ended_wall_time)
     runtime_metadata["ended_at_utc"] = datetime.now(timezone.utc).isoformat()
@@ -3387,6 +3415,14 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "face_checks_by_stream": [value / max(1, timed_pairs) for value in checks_by_stream],
         "face_candidate_count_by_stream": candidates_by_stream,
         "face_check_count_by_stream": checks_by_stream,
+        "candidate_capture": (
+            {"enabled": False} if gallery is None else {
+                "enabled": True, "path": str(gallery.path), "status": gallery.status(),
+                "scope": "Timed recorded-video pixels and video-frame indices; created_at is replay write time. "
+                         "Warmup excluded. Uses live collector and configured gates with synchronous offline flushes. "
+                         "No original sensor detail, live scheduling, independent person labels or production accuracy claim.",
+            }
+        ),
         "enrollment_count": store.identity_count(),
         "enrollment_labels": store.labels(),
         "identity_outcomes": {
@@ -3478,6 +3514,7 @@ def _compact_replay_summary(result: dict[str, object], output: Path) -> dict[str
         "candidate_label_frame_counts": identity.get("candidate_label_frame_counts", {}),
         "accepted_label_frame_counts": identity.get("accepted_label_frame_counts", {}),
         "target_first_acceptances": identity.get("target_first_acceptances", []),
+        "candidate_capture": result.get("candidate_capture"),
         "output": str(output),
     }
 

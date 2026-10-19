@@ -4,6 +4,7 @@ from contextlib import closing
 import sqlite3
 import json
 import math
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -71,6 +72,45 @@ def _store(path) -> CandidateFaceStore:
         max_captures=100,
         max_captures_per_encounter=3,
     )
+
+
+@pytest.mark.parametrize("source_timestamp", [None, 2000.0])
+def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_path, source_timestamp) -> None:
+    from pipeline.recognition.live import FaceCandidate, IdentityEvidence
+    from pipeline.runtime.types import FaceObservation, PersonTrack
+
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    face = _face(61)
+    points = np.asarray([[30, 40], [70, 40], [50, 60]], dtype=np.float32)
+    track = PersonTrack(track_id=7, bbox=(0, 0, 120, 280), confidence=.9,
+                        class_id=0, class_name="person")
+    state = IdentityEvidence(unknown_label="Anonymous", locked_label="Already enrolled",
+                             pad_status="live", pad_last_live_score=.99,
+                             decision_status="accepted", last_match_score=.9,
+                             last_face_bbox=(10, 10, 90, 90))
+    detection = SimpleNamespace(aligned=face, confidence=.95, source_landmarks=points,
+                                metrics={"inter_eye_distance_px": 40})
+    candidate = FaceCandidate(track=track, evidence=state, detection=detection,
+                              frame_index=25, track_epoch_frame_index=20, timestamp_ms=source_timestamp)
+    observation = FaceObservation(embedding=np.asarray([1, 0], dtype=np.float32),
+                                  confidence=.95, bbox=state.last_face_bbox,
+                                  blur_score=50, brightness_score=100, crop=face)
+    assert store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",
+                                  camera_role="inside", fallback_timestamp_ms=1000)
+    store.flush()
+    payload = candidate_review_payload(path)
+    capture = payload["encounters"][0]["captures"][0]
+    saved = candidate_face_image(path, capture["capture_id"])
+    assert saved is not None and np.array_equal(cv2.imdecode(np.frombuffer(saved[0], dtype=np.uint8), cv2.IMREAD_COLOR), face)
+    with sqlite3.connect(path) as database:
+        timestamp, frame, metrics = database.execute("SELECT timestamp_ms,frame_index,quality_json FROM captures").fetchone()
+    assert timestamp == (1000 if source_timestamp is None else source_timestamp)
+    assert frame == 25 and json.loads(metrics)["source_face_landmarks"] == points.tolist()
+    assert "Already enrolled" not in json.dumps(payload)
+    candidate.detection = None
+    assert not store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",
+                                      camera_role="inside", fallback_timestamp_ms=3000)
 
 
 def test_candidate_store_keeps_exact_model_input_for_known_and_unknown_people(tmp_path) -> None:

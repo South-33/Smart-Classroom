@@ -147,6 +147,7 @@ def run_video(manifest: Path, output: Path, config: Path, registry: Path,
                     summary["quality_scored"] |= crossing_quality["has_reviewed_coverage"]
                 summary["windows"].append({"case": name, "pairs": result["timed_pairs"],
                                            "report": result_path.name,
+                                           "candidate_capture": result.get("candidate_capture"),
                                            "passage": {key: result.get("passage", {}).get(key) for key in
                                                        ("enabled", "model_sha256", "sample_total", "event_history_total")},
                                            "crossing_quality": None if crossing_quality is None else {
