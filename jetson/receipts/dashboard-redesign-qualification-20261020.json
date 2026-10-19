@@ -1,0 +1,89 @@
+{
+  "date": "2026-10-20",
+  "purpose": "Final whole-system qualification for the SmartCampus dashboard redesign using the approved HTML UX and production owners.",
+  "selected_system": {
+    "frontend": "React + TypeScript + Vite with project-owned reference-derived CSS",
+    "live_media": "shared framed HTTP/JPEG preview, one encode per camera",
+    "saved_media": "source-indexed JPEG evidence/review at an 8 pair/s display ceiling",
+    "distribution": "responsive web app; browser convenience launcher; no Tauri shell",
+    "public_access": "disabled by default; future internet access requires a separate identity-aware gateway"
+  },
+  "deployed_browser": {
+    "source": "actual Jetson-served production build over Tailscale",
+    "first_complete_pair_ms": 262,
+    "five_second_image_loads": {
+      "A": 149,
+      "B": 150
+    },
+    "approx_display_fps": {
+      "A": 29.8,
+      "B": 30.0
+    },
+    "overlay_mutation": "Boxes toggle reached engine status and was restored to its original value",
+    "attendance_exact_evidence": "opened persistent recorded rail with both retained camera images",
+    "recorded_review": "paired saved playback rendered and played",
+    "candidate_review": "24 profile cards loaded; selected profile rendered 2 saved face images with no alert",
+    "forced_network_recovery": "camera image loads resumed automatically after browser network was re-enabled",
+    "phone_limit": "390x844 Chromium layout/input was verified; no physical Android/iOS thermal or battery claim"
+  },
+  "api": {
+    "profiles_full_bytes_approx": 497455,
+    "profiles_unchanged_bytes": 75,
+    "profiles_unchanged_ms_range": [54, 66],
+    "recordings_selected_day_cold_ms_after_service_restart": 624,
+    "recordings_calendar_cold_ms": 1026,
+    "recordings_calendar_unchanged_ms": 64,
+    "recordings_calendar_unchanged_bytes": 164
+  },
+  "live_benchmark": {
+    "run": "jetson/benchmark/output/dashboard-final-20261019-qualification-v2",
+    "workload_complete": true,
+    "coverage_complete": false,
+    "services_restored": true,
+    "loaded_30fps_met": false,
+    "recording_written_pairs": 1384,
+    "recording_dropped_pairs": 0,
+    "recording_complete_sessions": 8,
+    "recording_unsealed_sessions": 0,
+    "quiet": {
+      "preview_fps": {"A": 29.967, "B": 29.967},
+      "source_age_ms_mean": {"A": 27.92, "B": 29.80},
+      "remote_cpu_percent_one_core_mean": 30.30
+    },
+    "busy_three_viewers_per_camera": {
+      "preview_fps_per_viewer": {"A": 29.4, "B": 29.4},
+      "source_age_ms_mean": {"A": 58.14, "B": 61.77},
+      "recording_target_fps": 15.0,
+      "recording_written_fps": 14.733,
+      "client_failures": {"preview": 0, "status": 0, "attendance": 0},
+      "remote_cpu_percent_one_core_mean": 40.02,
+      "remote_memory_mib_mean": 66.55
+    },
+    "overload_three_viewers_per_camera": {
+      "preview_fps_per_viewer": {"A": 24.367, "B": 24.333},
+      "source_age_ms_mean": {"A": 87.25, "B": 88.90},
+      "recording_target_fps": 15.0,
+      "recording_written_fps": 14.833,
+      "client_failures": {"preview": 0, "status": 0, "attendance": 0},
+      "remote_cpu_percent_one_core_mean": 37.60,
+      "remote_memory_mib_mean": 66.68
+    },
+    "recovery": {
+      "preview_fps": {"A": 29.9, "B": 29.867},
+      "client_failures": {"preview": 0, "status": 0, "attendance": 0}
+    }
+  },
+  "restart_isolation": {
+    "command": ".\\dev.ps1 jetson verify-restarts",
+    "engine_restart": "PASS; clients stayed up and engine frames advanced after recovery",
+    "remote_restart": "PASS; engine did not restart",
+    "terminal_restart": "PASS; engine did not restart"
+  },
+  "limits": [
+    "The production pipeline does not sustain 30 processed FPS under the synthetic overload phase; no such claim is made.",
+    "The benchmark coverage flag is false because missed/replaced scheduler frames are reported as real capacity limits.",
+    "JPEG bandwidth is scene-dependent and the synthetic benchmark scene is intentionally expensive.",
+    "Phone validation is Chromium mobile-width/layout validation, not physical-device performance or battery evidence.",
+    "Public internet access was not enabled or tested; the selected trust boundary keeps the Jetson private."
+  ]
+}
