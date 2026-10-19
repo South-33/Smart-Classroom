@@ -311,7 +311,7 @@ used; one web release path avoids stale application/API/biometric state.
 ## Final qualification
 
 The selected dashboard architecture is qualified by
-[dashboard-redesign-qualification-20261019.json](../../jetson/receipts/dashboard-redesign-qualification-20261019.json).
+[dashboard-redesign-qualification-20261020.json](../../jetson/receipts/dashboard-redesign-qualification-20261020.json).
 The final whole-appliance run used three live viewers per camera during busy and
 overload phases. Busy viewer delivery stayed around 29.4 FPS with no preview,
 status or attendance client failures. Under overload, the engine itself
