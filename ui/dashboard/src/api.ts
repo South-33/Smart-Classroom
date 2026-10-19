@@ -6,7 +6,7 @@ export interface LaunchConfig {
 }
 
 export interface PreviewPacket {
-  dataUrl: string;
+  jpeg: Uint8Array<ArrayBuffer>;
   generation: string;
   sequence: number;
   frameIndex: number;
@@ -164,7 +164,7 @@ class StreamBytes {
     this.reader = body.getReader();
   }
 
-  async read(size: number): Promise<Uint8Array> {
+  async read(size: number): Promise<Uint8Array<ArrayBuffer>> {
     while (this.available < size) {
       const { done, value } = await this.reader.read();
       if (done) throw new Error("Preview stream ended");
@@ -257,7 +257,7 @@ export async function streamPreview(
       const jpeg = await bytes.read(jpegBytes);
       armDeadline();
       onFrame({
-        dataUrl: URL.createObjectURL(new Blob([Uint8Array.from(jpeg).buffer], { type: "image/jpeg" })),
+        jpeg,
         generation,
         sequence,
         frameIndex,

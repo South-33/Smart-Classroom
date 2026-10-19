@@ -165,9 +165,8 @@ it("parses fragmented binary preview frames from one streaming request", async (
     status: 200,
     headers: { "X-SmartCampus-Generation": "abcdef" },
   }));
-  const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
   const controller = new AbortController();
-  const frames: Array<{ sequence: number; frameIndex: number; sourceAgeMs: number }> = [];
+  const frames: Array<{ sequence: number; frameIndex: number; sourceAgeMs: number; jpeg: Uint8Array }> = [];
 
   await streamPreview("A", controller.signal, (packet) => {
     frames.push(packet);
@@ -179,7 +178,7 @@ it("parses fragmented binary preview frames from one streaming request", async (
     sequence: 7, frameIndex: 42, sourceAgeMs: 12,
     capturedAtNs: "9007199254740993", publishedAtNs: "9007199255240993",
   });
-  expect(objectUrl).toHaveBeenCalledTimes(1);
+  expect(Array.from(frames[0]!.jpeg)).toEqual([0xff, 0xd8, 0xff]);
 });
 
 it("cancels a stalled partial frame without aborting the viewer", async () => {
@@ -227,7 +226,6 @@ it("keeps a healthy stream open beyond the inactivity deadline", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new ReadableStream<Uint8Array>({
     start(controller) { source = controller; },
   }), { headers: { "X-SmartCampus-Generation": "abcdef" } }));
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
   const viewer = new AbortController();
   const frames = vi.fn();
   const result = streamPreview("A", viewer.signal, frames);

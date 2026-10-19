@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { streamPreview } from "../api";
 
-function revokePreviewUrl(value: string | null): void {
-  if (value?.startsWith("blob:")) URL.revokeObjectURL(value);
-}
-
 export function CameraPreview({
   slot,
   active,
@@ -28,17 +24,19 @@ export function CameraPreview({
   emptyLabel?: string;
   resetKey?: string | number;
 }) {
-  const [src, setSrc] = useState<string | null>(null);
+  const [hasLiveFrame, setHasLiveFrame] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const liveUrl = useRef<string | null>(null);
+  const image = useRef<HTMLImageElement | null>(null);
   const supplied = suppliedSrc !== undefined;
 
   useEffect(() => {
     const clearFrame = () => {
-      revokePreviewUrl(liveUrl.current);
+      if (liveUrl.current) URL.revokeObjectURL(liveUrl.current);
       liveUrl.current = null;
-      setSrc(null);
+      if (image.current && !supplied) image.current.removeAttribute("src");
+      setHasLiveFrame(false);
       setError(null);
       setUnavailable(false);
     };
@@ -53,13 +51,13 @@ export function CameraPreview({
       while (!cancelled) {
         try {
           await streamPreview(slot, controller.signal, (packet) => {
-            if (cancelled) {
-              revokePreviewUrl(packet.dataUrl);
-              return;
-            }
-            revokePreviewUrl(liveUrl.current);
-            liveUrl.current = packet.dataUrl;
-            setSrc(packet.dataUrl);
+            if (cancelled || !image.current) return;
+            const nextUrl = URL.createObjectURL(new Blob([packet.jpeg.buffer], { type: "image/jpeg" }));
+            const previousUrl = liveUrl.current;
+            liveUrl.current = nextUrl;
+            image.current.src = nextUrl;
+            if (previousUrl) URL.revokeObjectURL(previousUrl);
+            setHasLiveFrame(true);
             setUnavailable(false);
             setError(null);
           });
@@ -79,12 +77,13 @@ export function CameraPreview({
     };
   }, [active, slot, supplied, resetKey]);
 
-  const displaySrc = supplied ? suppliedSrc : src;
+  const displaySrc = supplied ? suppliedSrc : null;
+  const hasFrame = supplied ? Boolean(displaySrc) : hasLiveFrame;
   const liveRole = role || (slot === "A" ? "Inside" : "Outside");
   const displayStatus = statusLabel ?? (
     active
       ? unavailable
-        ? src ? "Last frame - reconnecting" : "Preview unavailable"
+        ? hasFrame ? "Last frame - reconnecting" : "Preview unavailable"
         : liveRole
       : "Paused"
   );
@@ -95,8 +94,15 @@ export function CameraPreview({
   return (
     <figure className={`camera-preview ${className}`.trim()}>
       <div className="camera-image-wrap">
-        {displaySrc ? <img src={displaySrc} alt={slot === "TERMINAL" ? "Jetson screen" : `Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
-        {!supplied && displaySrc && unavailable && <div className="camera-stale" role="status">Reconnecting - showing last frame</div>}
+        <img
+          ref={image}
+          src={displaySrc ?? undefined}
+          alt={slot === "TERMINAL" ? "Jetson screen" : `Camera ${slot} preview`}
+          hidden={!hasFrame}
+          decoding="async"
+        />
+        {!hasFrame && <div className="camera-empty">{displayEmpty}</div>}
+        {!supplied && hasFrame && unavailable && <div className="camera-stale" role="status">Reconnecting - showing last frame</div>}
         {!unavailable && notice && <div className="camera-notice" role="status">{notice}</div>}
       </div>
       {showCaption && (

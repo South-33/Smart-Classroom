@@ -44,6 +44,21 @@ must compare process/cgroup CPU rather than `thread_time` alone. Evidence:
 
 Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
 
+The stream parser returns JPEG bytes and timing metadata; the camera component
+owns Blob/object-URL lifetime and updates its image element directly. Do not put
+every live image URL through React state. A Chrome 155 A/B on the operator
+laptop kept both 30 FPS streams while reducing five-second main-thread task time
+from about 0.65 seconds to about 0.45-0.49 seconds. Repeated reloads showed the
+first complete camera pair after about 175-196 ms on the current Tailscale path.
+These are client-path measurements, not a universal phone/network latency claim.
+
+Keep software H.264 off the Jetson live path unless a future requirement earns
+the cost. A short off-path libx264 ultrafast/zerolatency CRF 23 probe on the
+published 640x360 preview sustained about 29.5 FPS but used about 42% of one CPU
+core per camera. It greatly reduced bytes, but did not establish equivalent
+visual quality and is too expensive to replace the current shared JPEG encoder
+on this appliance. Public-scale relay/transcoding belongs outside this service.
+
 Live cameras display their latest frames independently; browser arrival does not
 make them a synchronized pair. The stream preserves device timestamps as integer
 strings. Source age is measured on the Jetson when sending, so it excludes later

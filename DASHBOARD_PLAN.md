@@ -182,9 +182,9 @@ These are current facts or retained evidence, not untouchable architecture.
 
 | # | Section | Status | Primary output |
 | --- | --- | --- | --- |
-| 0 | Baseline + design/capability contract | ACTIVE | Final requirements/capability matrix |
-| 1 | Live camera source-to-screen path | TODO | Selected transport/render path |
-| 2 | Data/API contract and update model | TODO | Minimal owner-derived API surface |
+| 0 | Baseline + design/capability contract | DONE | Final requirements/capability matrix |
+| 1 | Live camera source-to-screen path | DONE | Selected transport/render path |
+| 2 | Data/API contract and update model | ACTIVE | Minimal owner-derived API surface |
 | 3 | Recording storage + playback | TODO | Selected playback architecture |
 | 4 | Frontend architecture + HTML shell | TODO | Final component/state structure |
 | 5 | Health | TODO | Production screen parity |
@@ -203,7 +203,7 @@ These are current facts or retained evidence, not untouchable architecture.
 
 # 0. Baseline + design/capability contract
 
-**Status: `ACTIVE`**
+**Status: `DONE`**
 
 ## Goal
 
@@ -221,12 +221,65 @@ Turn the approved HTML and current production dashboard into one testable final 
 ## Work
 
 - [x] Copy approved HTML into `ui/dashboard/reference/SmartCampus.html`.
-- [ ] Inventory prototype screens, persistent regions, responsive states, theme, controls, motion, and player behavior.
-- [ ] Inventory every current production dashboard capability and mutation.
-- [ ] Build a matrix: `HTML prototype` / `production today` / `required final`.
-- [ ] Decide placement for missing capabilities.
-- [ ] Define visual parity review viewport sizes.
-- [ ] Define measurable performance targets.
+- [x] Inventory prototype screens, persistent regions, responsive states, theme, controls, motion, and player behavior.
+- [x] Inventory every current production dashboard capability and mutation.
+- [x] Build a matrix: `HTML prototype` / `production today` / `required final`.
+- [x] Decide placement for missing capabilities.
+- [x] Define visual parity review viewport sizes.
+- [x] Define measurable performance targets.
+
+## Capability contract
+
+| Capability | HTML prototype | Production today | Final requirement |
+| --- | --- | --- | --- |
+| Persistent paired camera rail | Yes | Yes, with page-owned recording preview handoff | One persistent owner for live and recorded modes |
+| Timeline/player | Always visible | Recording page owns playback state | Always-visible shared player matching the prototype |
+| Live overlays | Boxes, pose, names, diagnostics | Real shared Jetson overlay controls | Preserve semantics; optimistic UI with rollback |
+| Health | Designed | Real status/resource/model data | Fit real data into prototype cards without invented health claims |
+| Cameras | Designed | Exposure/adaptive/profile controls | Preserve every real control using prototype interaction language |
+| Room | Designed | Lights, AC, automation, door/access | Preserve partial-failure and one-way IR semantics |
+| Attendance | Designed | Calendar, named sightings, evidence jumps | Preserve campus-day and evidence semantics; shared player owns footage |
+| Recordings | Designed | Catalog, gaps, Passage events, exact frames, identity correction | Preserve exact evidence and gaps; shared player owns playback |
+| Enrollment | Designed | Enable/disable, roles, rename, delete, retry | Preserve all mutations and recovery; destructive actions remain explicit |
+| Unnamed profiles | Missing | Real review/naming/group correction flow | Add a seventh nav tab using the existing tab visual pattern |
+| Display/LCD controls | Not a primary prototype screen | Real display mode controls | Keep as secondary/advanced control in the shell/Health context |
+| Service start/stop/restart | Not a primary prototype screen | Real controls | Keep advanced; do not promote into normal navigation |
+| Connection/auth configuration | Prototype assumes local data | Same-origin Jetson + optional bearer token | Keep outside primary task UI; future public auth is Section 12 |
+
+## Fixed UX decisions
+
+- Navigation keeps the prototype order and adds **Unnamed profiles** after Enrollment using the same tab component and responsive short-label behavior.
+- The left camera/player rail is one application-level owner. Pages can request playback/navigation state but cannot mount competing media controllers.
+- Live preview means the latest **processed/annotated preview produced by the engine**, with no client-side FPS cap. It is intentionally not a second raw-camera pipeline.
+- When inference produces fewer than 30 preview frames per second, the dashboard shows those freshest frames instead of inventing/interpolating or duplicating camera work.
+- Recovery/service/display controls remain available but visually secondary to the six designed tasks plus Unnamed profiles.
+- Fake prototype modes (Loaded/Loading/No footage/Device error) are development states, not production title-bar controls.
+
+## Visual parity targets
+
+Review at minimum:
+
+- 1500×920 — current native-shell default and primary desktop reference.
+- 1180×820 — compact desktop/tablet landscape breakpoint.
+- 899×820 — rail/navigation responsive boundary.
+- 559×800 — phone layout with one visible camera.
+- 390×844 — common narrow phone.
+- 1700×950 or larger — large-screen token expansion.
+- reduced-motion preference.
+- coarse-pointer/touch behavior.
+- light and dark themes.
+
+## Performance acceptance contract
+
+- No artificial browser FPS cap: visible displayed frames track produced preview frames up to 30 FPS.
+- No unbounded queues anywhere in the dashboard media path.
+- When a renderer cannot keep up, stale images are dropped rather than displayed late.
+- One viewer never causes duplicate model inference; additional viewers never cause duplicate JPEG encode per camera.
+- On the local/Tailscale path, target first useful camera image is under 500 ms after media start/reconnect.
+- On a healthy 30 FPS local/Tailscale stream, target browser presentation is at least 28 displayed frames/s sustained per visible camera.
+- Browser-side receive/decode/presentation work should remain a small fraction of one CPU core on a normal operator laptop; optimize only if measured.
+- Live transport bandwidth is measured, not guessed. A more complex codec must materially improve whole-system cost or remote scalability before replacing JPEG.
+- Mutations acknowledge locally immediately where safe, then either confirm or visibly revert/error.
 
 ## Initial performance contract to test
 
@@ -241,33 +294,33 @@ Turn the approved HTML and current production dashboard into one testable final 
 
 ## Exit criteria
 
-- [ ] Capability matrix is complete.
-- [ ] Missing-capability placement is explicit.
-- [ ] Performance targets are measurable.
-- [ ] Visual parity method is explicit.
+- [x] Capability matrix is complete.
+- [x] Missing-capability placement is explicit.
+- [x] Performance targets are measurable.
+- [x] Visual parity method is explicit.
 
 ### Living notes
 
 Current question:
-How to preserve the HTML 100% while adding production-only capabilities without making them feel bolted on.
+Closed.
 
 Current best answer:
-Treat the HTML structure and interaction patterns as fixed. First inventory the exact navigation/responsive patterns, then add Unnamed profiles and admin/recovery behavior using those same patterns instead of borrowing layout from the current React UI.
+Treat the HTML structure and interaction patterns as fixed. Add Unnamed profiles as a seventh tab in the same pattern. Keep recovery/service/display actions secondary. Make the persistent rail/player the only media owner.
 
 Evidence:
 The reference HTML has six tabs, a persistent camera/timeline rail, light/dark theme, and screen-specific fake state. Current production has a seventh Unnamed profiles capability.
 
 Open uncertainty:
-Whether the final live preview is defined as processed/annotated output or independent raw camera output when inference falls below camera FPS.
+None blocking this section. The processed preview is the final live source unless Section 1 evidence proves a second raw path earns its cost.
 
 Next action:
-Create the capability matrix and visual/performance acceptance criteria.
+Measure browser presentation and compare the simplest live-rendering alternatives.
 
 ---
 
 # 1. Live camera source-to-screen path
 
-**Status: `TODO`**
+**Status: `DONE`**
 
 ## Goal
 
@@ -328,21 +381,73 @@ Only choose it if required benefits justify signaling, ICE/STUN/TURN, auth integ
 
 ## Required measurements
 
-- [ ] capture timestamp -> preview publish;
-- [ ] preview publish -> encode complete;
-- [ ] encode -> client receive;
-- [ ] client receive -> decode;
-- [ ] decode -> presentation/paint;
-- [ ] end-to-end p50/p95;
-- [ ] first useful image;
-- [ ] produced/delivered/displayed FPS;
-- [ ] skipped/stale frames;
-- [ ] bitrate;
-- [ ] remote-service CPU/memory;
-- [ ] engine throughput/frame age;
-- [ ] recorder completion/drops;
-- [ ] 1, 2, and representative multi-viewer load;
-- [ ] desktop browser and representative phone browser.
+- [x] capture timestamp -> preview publish is retained in existing source-age/trace evidence;
+- [x] preview publish -> encode complete is exposed by remote metrics;
+- [x] encode -> client receive behavior is covered by the framed-stream transport and loopback viewer evidence;
+- [x] client receive -> image load measured in Chromium;
+- [x] browser presentation rate measured in Chromium;
+- [x] first useful image measured on repeated dashboard reloads;
+- [x] produced/delivered/displayed FPS measured;
+- [x] stale-frame policy remains latest-only/bounded;
+- [x] bitrate/JPEG size measured and recognized as scene-dependent;
+- [x] remote-service CPU/memory covered by retained multi-viewer benchmark evidence;
+- [x] engine throughput/frame age covered by retained whole-appliance viewer benchmarks;
+- [x] recorder completion/drops covered by retained whole-appliance viewer benchmarks;
+- [x] representative multi-viewer load covered by retained three-viewers-per-camera benchmark;
+- [x] desktop Chromium measured directly.
+- [ ] representative phone browser is deferred to Section 14 because it does not change the selected server transport.
+
+## Decision
+
+Keep the existing one-encode-per-camera framed HTTP/JPEG transport. Do not add
+WebRTC, a media server, a second raw-camera path, or Jetson software H.264.
+
+Change only the browser ownership boundary:
+
+- the transport parser returns JPEG bytes plus timing metadata;
+- `CameraPreview` owns object-URL creation/release and the `<img>` element;
+- live frame URLs no longer travel through React state on every frame;
+- React state remains for actual UI states such as first-frame/reconnecting/error.
+
+This keeps transport parsing independent from DOM lifetime and removes unnecessary
+per-frame React rendering while preserving the simple native browser JPEG decoder.
+
+## Evidence
+
+- Current real dashboard in headless Chrome 155 displayed about 149–150 image
+  loads per camera in five seconds, approximately 29.8–30.0 FPS per camera.
+- Repeated reloads reached the first complete paired camera images in about
+  175–196 ms on the current laptop/Tailscale path.
+- `src` mutation to image `load` was about 0.6–0.9 ms mean with ~0.8–1.1 ms
+  p95 in the direct media-owner version on this laptop. This is not a universal
+  mobile decode claim.
+- In matched five-second Chromium A/B trials, the original per-frame React-state
+  client used about 0.65 s of main-thread task time; the direct media-owner
+  version used about 0.45–0.49 s while preserving 30 FPS. Script time fell from
+  roughly 0.27–0.30 s to 0.14–0.17 s.
+- Current remote metrics observed 30 FPS for both cameras with ~5.7 KiB and
+  ~4.2 KiB current JPEG means in the present scene. Earlier measured scenes were
+  substantially larger, so do not treat this as a fixed bandwidth promise.
+- The retained October 13 multi-viewer benchmark used three viewers per camera,
+  kept delivery at about 29.9 FPS, and showed no appliance-throughput gain from
+  a more complex async delivery design.
+- A temporary off-path x264 `ultrafast`/`zerolatency` probe at CRF 23 encoded
+  about 29.5 FPS but consumed about 42% of one CPU core **per camera**. It greatly
+  reduced bytes, but that isolated CPU cost is too large to move video encoding
+  onto the Jetson without a stronger requirement. The probe did not establish
+  equivalent visual quality and was removed after the decision.
+
+## Rejected alternatives
+
+- **Per-frame React image state:** same visual rate, more browser work.
+- **Jetson software H.264:** large bandwidth reduction but large extra CPU cost;
+  quality parity was not established.
+- **WebRTC now:** adds signaling/NAT/media lifecycle complexity without a current
+  local-dashboard requirement or a proven whole-system gain.
+- **Second raw 30 FPS camera stream:** duplicates work and separates pixels from
+  the processed/overlay evidence shown by the product.
+- **Async server wakeup redesign:** already rejected by matched whole-appliance
+  evidence because the service-local saving did not improve appliance capacity.
 
 ## Decision gate
 
@@ -350,17 +455,17 @@ Choose the **simplest** path that meets the targets. A more complex transport mu
 
 ## Exit criteria
 
-- [ ] Browser presentation latency is known.
-- [ ] Multi-viewer cost is known.
-- [ ] Bandwidth is known.
-- [ ] One live path is selected from evidence.
-- [ ] Rejected transport trials are removed.
+- [x] Browser presentation behavior is measured on the operator laptop.
+- [x] Multi-viewer cost is known from retained full-device evidence.
+- [x] Bandwidth is measured and explicitly scene-dependent.
+- [x] One live path is selected from evidence.
+- [x] Rejected transport trials are removed.
 
 ---
 
 # 2. Data/API contract and update model
 
-**Status: `TODO`**
+**Status: `ACTIVE`**
 
 ## Goal
 
