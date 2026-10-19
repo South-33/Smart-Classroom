@@ -51,7 +51,8 @@ def sample_quality(
     measured = all(
         isinstance(metrics.get(key), (int, float)) and np.isfinite(metrics[key])
         for key in ("aligned_laplacian_var", "aligned_mean_luma", "aligned_min_half_luma",
-                    "aligned_max_half_luma", "aligned_black_clip_ratio", "aligned_white_clip_ratio")
+                    "aligned_max_half_luma", "aligned_black_clip_ratio", "aligned_white_clip_ratio",
+                    "aligned_chroma_noise_ratio")
     )
     blur = max(0.0, value("aligned_laplacian_var", value("laplacian_var")))
     luma = value("aligned_mean_luma", value("mean_luma"))
@@ -72,6 +73,8 @@ def sample_quality(
         defects.append("Too bright")
     if blur < 40:
         defects.append("Low sharpness")
+    if value("aligned_chroma_noise_ratio") > 4:
+        defects.append("Color noise")
     if size < 80 or eye_span < 32:
         defects.append("Small native face")
     if not np.isfinite(confidence) or confidence < 0.8:

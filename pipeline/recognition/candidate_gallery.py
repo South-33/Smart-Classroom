@@ -427,6 +427,23 @@ class CandidateFaceStore:
             database.execute(
                 f"PRAGMA user_version={CANDIDATE_GALLERY_SCHEMA_VERSION}"
             )
+            # Refresh missing derived measurements once from verified pixels.
+            # Readers remain read-only; ordinary writer flushes do not repeat it.
+            for capture_id, raw in database.execute("SELECT capture_id,quality_json FROM captures").fetchall():
+                metrics = json.loads(raw)
+                if "aligned_chroma_noise_ratio" in metrics:
+                    continue
+                png, digest = database.execute(
+                    "SELECT face_png,face_sha256 FROM captures WHERE capture_id=?", (capture_id,),
+                ).fetchone()
+                if hashlib.sha256(png).hexdigest() != digest:
+                    raise ValueError("Candidate face image hash does not match")
+                image = cv2.imdecode(np.frombuffer(png, dtype=np.uint8), cv2.IMREAD_COLOR)
+                if image is None:
+                    raise ValueError("Candidate face image cannot be decoded")
+                metrics.update(measure_aligned_face(image))
+                database.execute("UPDATE captures SET quality_json=? WHERE capture_id=?",
+                                 (json.dumps(metrics, sort_keys=True, separators=(",", ":")), capture_id))
             database.commit()
         _tighten_private_permissions(self.path)
 

@@ -36,6 +36,7 @@ def _rows(encounter: str, angles: list[float], *, visit: int, slot: str = "A") -
             "quality_json": json.dumps({"aligned_laplacian_var": 80, "aligned_mean_luma": 110,
                 "aligned_black_clip_ratio": 0, "aligned_white_clip_ratio": 0,
                 "aligned_min_half_luma": 110, "aligned_max_half_luma": 110,
+                "aligned_chroma_noise_ratio": 0,
                 "inter_eye_distance_px": 45, "capture_view": "center", "capture_contract": CAPTURE_CONTRACT}),
             "face_bbox_json": "[0,0,112,112]",
         })
@@ -140,6 +141,7 @@ def test_rejected_source_cannot_disable_grouping_of_usable_evidence() -> None:
 def test_quality_ranks_native_detail_and_reports_darkness_separately() -> None:
     good = sample_quality({"aligned_laplacian_var": 100, "aligned_mean_luma": 135,
         "aligned_min_half_luma": 135, "aligned_max_half_luma": 135,
+        "aligned_chroma_noise_ratio": 0,
         "aligned_black_clip_ratio": 0, "aligned_white_clip_ratio": 0, "inter_eye_distance_px": 45}, [0, 0, 112, 112])
     poor = sample_quality({"laplacian_var": 20, "mean_luma": 10, "black_clip_ratio": 0.4}, [0, 0, 40, 40])
     assert good["selection_score"] > poor["selection_score"]

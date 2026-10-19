@@ -38,6 +38,22 @@ def test_background_and_one_clear_side_cannot_hide_a_bad_face():
         assert expected in quality["defects"]
 
 
+def test_color_noise_does_not_count_as_useful_face_detail():
+    from pipeline.recognition.candidate_profiles import sample_quality
+
+    rng = np.random.default_rng(701)
+    color = rng.integers(70, 186, (112, 112, 3), dtype=np.uint8)
+    color[..., 0] = rng.integers(110, 131, (112, 112), dtype=np.uint8)
+    corrupted = cv2.cvtColor(color, cv2.COLOR_YCrCb2BGR)
+    clean = cv2.cvtColor(color[..., 0], cv2.COLOR_GRAY2BGR)
+    clean_metrics = measure_aligned_face(clean)
+    bad_metrics = measure_aligned_face(corrupted)
+    assert clean_metrics["aligned_chroma_noise_ratio"] < 1
+    assert bad_metrics["aligned_chroma_noise_ratio"] > 4
+    quality = sample_quality({**bad_metrics, "inter_eye_distance_px": 45}, [0, 0, 112, 112])
+    assert "Color noise" in quality["defects"]
+
+
 def _scalar_entropy(gray: np.ndarray) -> float:
     hist = cv2.calcHist([gray], [0], None, [256], [0, 256]).reshape(-1)
     total = float(hist.sum())

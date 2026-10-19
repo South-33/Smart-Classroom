@@ -114,6 +114,33 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
                                       camera_role="inside", fallback_timestamp_ms=3000)
 
 
+def test_missing_color_measurement_is_refreshed_once_without_changing_sources(tmp_path, monkeypatch) -> None:
+    from pipeline.recognition import candidate_gallery
+
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    assert _record(store, track_id=1, frame_index=1, timestamp_ms=1000, vector=[1, 0], face_value=61)
+    store.close()
+    with closing(sqlite3.connect(path)) as db:
+        original = db.execute("SELECT face_png,face_sha256,embedding FROM captures").fetchone()
+        metrics = json.loads(db.execute("SELECT quality_json FROM captures").fetchone()[0])
+        metrics.pop("aligned_chroma_noise_ratio")
+        db.execute("UPDATE captures SET quality_json=?", (json.dumps(metrics),))
+        db.commit()
+    store = _store(path)
+    store.close()
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT face_png,face_sha256,embedding FROM captures").fetchone() == original
+        measured = json.loads(db.execute("SELECT quality_json FROM captures").fetchone()[0])
+    assert measured["aligned_chroma_noise_ratio"] == 0
+
+    def unexpected_remeasurement(_image):
+        raise AssertionError("Current measurements must be reused after reopening")
+
+    monkeypatch.setattr(candidate_gallery, "measure_aligned_face", unexpected_remeasurement)
+    _store(path).close()
+
+
 def test_candidate_store_keeps_exact_model_input_for_known_and_unknown_people(tmp_path) -> None:
     path = tmp_path / "candidates.sqlite3"
     store = _store(path)

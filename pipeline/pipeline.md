@@ -195,6 +195,14 @@ queue; geometry ranks crops with equal PAD status. Native eye-distance floors
 use observed source eyes, including when re-evaluating older saved measurements.
 Alignment-reconstructed eyes do not establish observed pixel detail.
 
+Aligned quality also checks high-frequency chroma energy against luma on the
+same inner face patch. A ratio above 4 rejects severe color noise that can pass
+grayscale sharpness. This is a conservative pilot heuristic from inspected
+corruption cases, not an occlusion detector. When opening a writer, missing
+derived measurements are refreshed once from hash-verified saved PNGs; pixels,
+embeddings and source clocks are unchanged. Read-only audits do not migrate data
+and exclude sources whose required measurements are still missing.
+
 Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
 Inferred alignment landmarks and body direction do not establish a 3D head
 angle; passive capture does not promise the seven browser-guided poses. These

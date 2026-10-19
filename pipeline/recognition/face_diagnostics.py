@@ -19,7 +19,11 @@ def measure_aligned_face(face: np.ndarray) -> dict[str, float]:
     gray = _luminance(face)[44:96, 32:80]
     halves = np.hsplit(gray, 2)
     means = [float(half.mean()) for half in halves]
+    color = cv2.cvtColor(face[44:96, 32:80], cv2.COLOR_BGR2YCrCb).astype(np.float32)
+    residual = color - cv2.GaussianBlur(color, (3, 3), 0.7)
+    energy = np.mean(residual * residual, axis=(0, 1))
     return {
+        "aligned_chroma_noise_ratio": round(float(energy[1:].mean() / max(float(energy[0]), 1.0)), 4),
         "aligned_laplacian_var": round(min(
             _laplacian_variance(cv2.GaussianBlur(half, (3, 3), 0.7))
             for half in halves

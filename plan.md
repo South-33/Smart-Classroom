@@ -90,7 +90,10 @@ The capture audit then found two correctness errors. Queued crops could inherit
 another frame's latest PAD result; each crop now keeps its own result and a
 live-approved ready crop wins over an ambiguous one. Eye-distance floors used
 reconstructed alignment eyes; they now use observed source eyes. Re-evaluation
-changes 432 eligible historical sources to 431. These fixes do not prove better
+changes 432 eligible historical sources to 431. A color-noise check then rejects
+two visibly corrupted crops while retaining the other 429, without a new model
+or setting. Missing derived measurements are refreshed from verified saved PNGs.
+These fixes do not prove better
 return matching. Native recorded observations show later usable geometry for
 39 of 142 historical singleton encounters, but pixels/PAD/embedding success is
 not implied. Source footage covers only part of those encounters.
