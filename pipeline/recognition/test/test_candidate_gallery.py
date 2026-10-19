@@ -86,13 +86,14 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
     track = PersonTrack(track_id=7, bbox=(0, 0, 120, 280), confidence=.9,
                         class_id=0, class_name="person")
     state = IdentityEvidence(unknown_label="Anonymous", locked_label="Already enrolled",
-                             pad_status="live", pad_last_live_score=.99,
+                             pad_status="ambiguous", pad_last_live_score=.6,
                              decision_status="accepted", last_match_score=.9,
                              last_face_bbox=(10, 10, 90, 90))
     detection = SimpleNamespace(aligned=face, confidence=.95, source_landmarks=points,
                                 metrics={"inter_eye_distance_px": 40})
     candidate = FaceCandidate(track=track, evidence=state, detection=detection,
-                              frame_index=25, track_epoch_frame_index=20, timestamp_ms=source_timestamp)
+                              frame_index=25, track_epoch_frame_index=20, timestamp_ms=source_timestamp,
+                              pad_status="live", pad_live_score=.99)
     observation = FaceObservation(embedding=np.asarray([1, 0], dtype=np.float32),
                                   confidence=.95, bbox=state.last_face_bbox,
                                   blur_score=50, brightness_score=100, crop=face)

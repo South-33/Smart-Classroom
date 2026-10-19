@@ -23,7 +23,9 @@ The pipeline captures, embeds, suggests groups and publishes reviewed enrollment
 It does not yet demonstrate one profile per returning person. The reported
 duplicate cards and crops containing multiple faces are open failures.
 
-The preserved October 19 pre-cleanup snapshot contains 1,286 captures:
+The preserved October 19 pre-cleanup snapshot contains 1,286 captures. These
+counts use the audit-time quality policy; the observed-eye correction below
+changes eligibility without changing the preserved pixels or vectors:
 
 | Evidence | Result | Meaning |
 | --- | --- | --- |
@@ -81,19 +83,33 @@ the other windows also rejected small, soft or PAD-ambiguous samples. These
 960x540, 2/15 FPS recordings cannot establish native-camera capture recall.
 The four accepted images still include obstruction, soft detail and a background
 face. Passing numeric quality floors is not enough to certify a useful face.
+A later 690-pair repeat preserved four captures. Its old background control had
+been removed by recording retention and was omitted, without replacement pixels.
 
-Two-eye, three-point least-squares and a dedicated five-landmark detector were
-tested on the same four source frames. Gains were mixed; no alternative was
-deployed. Five-point alignment changed within-track similarities from 0.741 to
-0.749 and 0.638 to 0.616. Those are two separate track sequences, not a claim
-that all pictured faces belong to one person or proof of track purity.
+The capture audit then found two correctness errors. Queued crops could inherit
+another frame's latest PAD result; each crop now keeps its own result and a
+live-approved ready crop wins over an ambiguous one. Eye-distance floors used
+reconstructed alignment eyes; they now use observed source eyes. Re-evaluation
+changes 432 eligible historical sources to 431. These fixes do not prove better
+return matching. Native recorded observations show later usable geometry for
+39 of 142 historical singleton encounters, but pixels/PAD/embedding success is
+not implied. Source footage covers only part of those encounters.
+
+Alignment was tested beyond the original four frames: a five-landmark detector
+found faces in 401 of the 431 eligible saved crops. On that identical detected
+subset, refinement changed 199 groups to 198, kept 16 clear enrolled-reference
+matches and reduced within-track pairs above 0.5 similarity from 246 to 235.
+This resamples already aligned pixels and cannot recover missing native detail.
+No alternative alignment model was selected. LLM quality inspection does not
+establish that faces in different rows or tracks have the same identity.
 
 Removing the overlap veto alone did not change the fixed-pair grouping result.
 It is not the established main cause of the duplicate cards. Tracker epochs
 explain only 13 extra eligible encounters (253 across 240 tracker numbers).
 Do not weaken matching, rewrite tracking or raise source limits just to reduce
-the card count. The remaining work is capture selection and return matching,
-then profile-wide replacement; none is certified by this small replay.
+the card count. The remaining work is capture selection and independently scored
+return matching, then profile-wide replacement. Build that lifecycle only after
+the capture/matching approach earns it; fewer cards alone do not justify it.
 
 1. **Diagnose existing failures.** Preserve source evidence, reproduce the reported
    crop cases, and inspect saved recordings around capture attempts. Count why

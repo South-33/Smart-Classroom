@@ -174,6 +174,8 @@ class FaceCandidate:
     frame_index: int | None = None
     timestamp_ms: float | None = None
     track_epoch_frame_index: int | None = None
+    pad_status: str = "untested"
+    pad_live_score: float | None = None
 
 
 @dataclass(slots=True)
@@ -191,6 +193,8 @@ class PendingFace:
     track_epoch_frame_index: int | None = None
     anti_spoof_crop: np.ndarray | None = None
     anti_spoof_priority: float = 0.0
+    pad_status: str = "untested"
+    pad_live_score: float | None = None
 
 
 @dataclass(slots=True)
@@ -842,7 +846,9 @@ class RecognitionPipeline:
     ) -> tuple[str, PendingFace | None]:
         existing = target.get(track_id)
         if existing is not None:
-            if pending.score > existing.score:
+            # Prefer a live-approved crop over an ambiguous one before using
+            # geometric size/confidence. Untested acquisition keeps its order.
+            if (pending.pad_status == "live", pending.score) > (existing.pad_status == "live", existing.score):
                 target[track_id] = pending
             return "existing", None
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:
@@ -1041,6 +1047,10 @@ class RecognitionPipeline:
         else:
             state.pad_status = "ambiguous"
 
+        # A later PAD result can update track display state while an older,
+        # better crop is still queued for embedding. Keep this crop's verdict.
+        candidate.pending.pad_status = state.pad_status
+        candidate.pending.pad_live_score = float(result.live_score)
         if state.pad_status != "spoof":
             candidate.pending.queue_entered_at_ms = time.monotonic() * 1_000.0
             status, evicted = self._store_best_face(
@@ -1085,6 +1095,8 @@ class RecognitionPipeline:
                     frame_index=pending.frame_index,
                     timestamp_ms=pending.timestamp_ms,
                     track_epoch_frame_index=pending.track_epoch_frame_index,
+                    pad_status=pending.pad_status,
+                    pad_live_score=pending.pad_live_score,
                 )
             opportunity = pending.opportunity
             materialize = getattr(self.face_embedder, "materialize_opportunity", None)
@@ -1109,6 +1121,8 @@ class RecognitionPipeline:
                 frame_index=pending.frame_index,
                 timestamp_ms=pending.timestamp_ms,
                 track_epoch_frame_index=pending.track_epoch_frame_index,
+                pad_status=pending.pad_status,
+                pad_live_score=pending.pad_live_score,
             )
         return None
 

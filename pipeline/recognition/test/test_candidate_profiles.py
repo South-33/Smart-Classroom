@@ -149,6 +149,15 @@ def test_quality_ranks_native_detail_and_reports_darkness_separately() -> None:
     assert poor["eligible"] is False
 
 
+def test_native_detail_uses_observed_eyes_instead_of_reconstructed_alignment() -> None:
+    metrics = json.loads(_rows("a", [0], visit=1)[0]["quality_json"])
+    metrics["source_face_landmarks"] = [[20, 40], [50, 40], [42, 60]]
+    assert "Small native face" in sample_quality(metrics, [0, 0, 112, 112])["defects"]
+    metrics["source_face_landmarks"][1][0] = 60
+    metrics["inter_eye_distance_px"] = 20
+    assert sample_quality(metrics, [0, 0, 112, 112])["eligible"]
+
+
 def test_view_selection_keeps_distinct_pixels_before_filling_remaining_slots() -> None:
     rows = _rows("a", [0, 1, 2], visit=1)
     metrics = json.loads(rows[1]["quality_json"])

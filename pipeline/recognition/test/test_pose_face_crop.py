@@ -132,6 +132,23 @@ def test_live_pose_embedder_does_not_compute_unused_head_pose(monkeypatch) -> No
     assert offset == (0, 0)
 
 
+def test_native_face_metrics_use_observed_eyes_without_changing_alignment() -> None:
+    from dataclasses import replace
+
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    track = PersonTrack(7, (190, 150, 450, 650), .9, pose_keypoints=_pose_points())
+    geometry, rejection = pose_face_geometry(track, frame.shape, FaceConfig())
+    assert rejection is None and geometry is not None
+    opportunity = copy_pose_face_opportunity(frame, geometry)
+    assert opportunity is not None
+    inferred = opportunity.landmarks.copy()
+    inferred[1, 0] += 40
+    detection = materialize_pose_face(replace(opportunity, landmarks=inferred), FaceConfig(), estimate_pose=False)
+    assert detection.metrics["inter_eye_distance_px"] == 70
+    np.testing.assert_array_equal(detection.source_landmarks, opportunity.source_landmarks)
+    np.testing.assert_array_equal(detection.aligned, cv2.warpAffine(opportunity.alignment_crop, opportunity.transform, (112, 112)))
+
+
 def test_enrollment_does_not_compute_discarded_head_pose(monkeypatch) -> None:
     import pipeline.recognition.pose_face_crop as face
 

@@ -4,6 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from pipeline.recognition.anti_spoof import AntiSpoofResult
 from pipeline.recognition.adaface_embedder import _FaceDetection
@@ -376,8 +377,8 @@ def test_unchanged_full_face_queue_does_not_recopy_pixels(monkeypatch) -> None:
 
 def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -> None:
     target: dict[int, object] = {}
-    first = SimpleNamespace(score=0.4)
-    better = SimpleNamespace(score=0.8)
+    first = SimpleNamespace(score=0.4, pad_status="untested")
+    better = SimpleNamespace(score=0.8, pad_status="untested")
     assert RecognitionPipeline._store_best_face(target, 7, first) == ("added", None)
     assert RecognitionPipeline._store_best_face(target, 7, better) == ("existing", None)
     assert target[7] is better
@@ -498,6 +499,31 @@ def test_anti_spoof_one_strong_live_sample_approves_identity() -> None:
     assert status == "live"
     assert pipeline.states[7].pad_checks == 1
     assert pipeline.approved_face_count() == 1
+
+
+@pytest.mark.parametrize("first_is_live", [True, False])
+def test_live_queued_crop_keeps_its_pad_and_wins_over_ambiguous_crop(tmp_path, first_is_live) -> None:
+    from pipeline.recognition.candidate_gallery import CandidateFaceStore
+
+    pipeline = _anti_spoof_pipeline()
+    frame = np.random.default_rng(771).integers(45, 211, (720, 1280, 3), dtype=np.uint8)
+    live = AntiSpoofResult(live_score=.99, spoof_score=.005, predicted_class=1)
+    ambiguous = AntiSpoofResult(live_score=.6, spoof_score=.2, predicted_class=1)
+    results = [live, ambiguous] if first_is_live else [ambiguous, live]
+    for index, result in enumerate(results, 1):
+        pipeline.prepare(frame, [_track()], frame_index=index, timestamp_ms=index * 1000)
+        pad = pipeline.pop_pending_anti_spoof_candidate()
+        assert pad is not None
+        if result is ambiguous:
+            pad.pending.score *= 2  # Bigger geometry does not override PAD.
+        pipeline.resolve_anti_spoof(pad, result)
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None and candidate.frame_index == (1 if first_is_live else 2)
+    gallery = CandidateFaceStore(tmp_path / "faces.sqlite3", backend_id=pipeline.face_embedder.backend_id)
+    assert gallery.record_candidate(candidate, _observation(), run_id="run", slot_id="A",
+                                    camera_role="inside", fallback_timestamp_ms=2000)
+    assert candidate.pad_status == "live" and candidate.pad_live_score == .99
+    gallery.close()
 
 
 def test_each_face_crop_gets_pad_even_after_spoof_or_live_verdict() -> None:

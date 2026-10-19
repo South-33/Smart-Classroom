@@ -647,7 +647,7 @@ def materialize_pose_face(
         else None
     )
     metrics = (
-        measure_face_crop(opportunity.crop, opportunity.bbox, opportunity.landmarks, opportunity.frame_shape)
+        measure_face_crop(opportunity.crop, opportunity.bbox, opportunity.source_landmarks, opportunity.frame_shape)
         if full_diagnostics
         else measure_face_luma_blur(opportunity.crop)
     )

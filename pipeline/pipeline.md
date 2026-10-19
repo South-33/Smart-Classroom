@@ -188,6 +188,13 @@ schedule and gates in a fresh isolated SQLite gallery; warmup is excluded.
 Offline synchronous persistence does not measure live writer contention or
 restore detail absent from the encoded video. See [video benchmark](../jetson/jetson.md#video-benchmark).
 
+Each queued crop carries its own PAD verdict and live score through embedding
+and storage. The latest track PAD result is display state and can belong to a
+different frame. A live-approved crop wins over an ambiguous crop in the ready
+queue; geometry ranks crops with equal PAD status. Native eye-distance floors
+use observed source eyes, including when re-evaluating older saved measurements.
+Alignment-reconstructed eyes do not establish observed pixel detail.
+
 Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
 Inferred alignment landmarks and body direction do not establish a 3D head
 angle; passive capture does not promise the seven browser-guided poses. These

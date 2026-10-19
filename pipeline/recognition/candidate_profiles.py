@@ -37,6 +37,17 @@ def sample_quality(
     size = value("min_face_side_px")
     if size <= 0 and face_bbox is not None:
         size = min(face_bbox[2] - face_bbox[0], face_bbox[3] - face_bbox[1])
+    eye_span = value("inter_eye_distance_px")
+    if metrics.get("source_face_landmarks") is not None:
+        # Historical metrics used reconstructed alignment landmarks. Retained
+        # observations, when present, own the native-detail gate instead.
+        try:
+            points = np.asarray(metrics["source_face_landmarks"], dtype=np.float64)
+            eye_span = (float(np.linalg.norm(points[1] - points[0]))
+                        if points.ndim == 2 and points.shape[0] >= 2 and points.shape[1] == 2
+                        and np.isfinite(points[:2]).all() else 0.0)
+        except (TypeError, ValueError):
+            eye_span = 0.0
     measured = all(
         isinstance(metrics.get(key), (int, float)) and np.isfinite(metrics[key])
         for key in ("aligned_laplacian_var", "aligned_mean_luma", "aligned_min_half_luma",
@@ -61,7 +72,7 @@ def sample_quality(
         defects.append("Too bright")
     if blur < 40:
         defects.append("Low sharpness")
-    if size < 80 or value("inter_eye_distance_px") < 32:
+    if size < 80 or eye_span < 32:
         defects.append("Small native face")
     if not np.isfinite(confidence) or confidence < 0.8:
         defects.append("Uncertain landmarks")
