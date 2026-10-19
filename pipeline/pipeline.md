@@ -189,6 +189,14 @@ eligible view; a mandatory frontal start would discard useful side-only visits.
 A true 90-degree profile with a hidden eye is outside the current two-eye
 alignment contract.
 
+Before crop or embedding work, recognition compares all current tracks' observed
+eyes/nose, including locked tracks. If all three points lie within one quarter
+of the smaller eye span, both face associations are deferred. Separate pose
+detections can claim the same head despite one-to-one pose-box assignment; the
+reported October 17 scene reproduced that failure. This does not change body
+tracks or establish that their identities are the same. Clear separation resumes
+sampling, and an existing locked identity is not revoked by this warning alone.
+
 The October 16 pose study compared eight reference strategies, all distinct
 seed-pose pairs in six guided enrollments, arrival-order changes and imposed
 wrong admissions. A fixed average recovered ten source-pose comparisons that
@@ -211,7 +219,7 @@ retains the real-crop audit, guided-pose comparison, operating settings and limi
 
 The dashboard's **Unnamed profiles** page suggests groups across encounters without changing the explicit review graph or official identity state. Every retained query face must match both fixed seed faces, with the pilot 0.50 similarity / 0.06 competitor-margin operating point. Added encounters never become new references. Rank all compatible roots before applying physical or explicit different-person exclusions: those constraints can veto a join, but cannot hide a close rival and promote another match. Recheck automatic admissions against all original roots established during the rebuild; a later competitor can withdraw an earlier uncertain join. Withdrawn encounters remain separate and do not seed or move to another group during that pass. Presence checks compare each encounter's actual capture interval, not a continuous envelope across separate visits. A single favorable score or A≈B≈C chain cannot authorize a group. Keep the reference size fixed: taking the best match over a growing gallery favors larger profiles, while median or mean scores can hide a minority of wrong faces. The minimum across every query face and both seed faces keeps that evidence visible. Only eligible vectors enter the shared comparison matrix; excluded evidence stays inspectable. These rules bound the poisoning path; their real identity error rate is still unmeasured.
 
-Each profile shows its best observed views, native pixel counts, selection scores, defects and source encounters. Once an encounter has all three observed views at selection score 0.70 or better, it stops saving additions. This means a filled capture set, not a confirmed person. An administrator can name a useful partial set after inspecting at least two distinct exact source images; rare views do not block assisted enrollment. The selected source snapshot stays fixed while the administrator reviews it. Separate, Same person, clear separation and delete remain explicit corrections. Same person shows the other profile's sources and confirms all included encounters atomically; a conflicting different-person decision rejects the whole correction.
+Each profile shows its best observed views, native pixel counts, selection scores, defects and source encounters. The three cards are coverage summaries, not a lifetime source limit: the store retains up to five images per encounter and groups can contain multiple encounters. Once an encounter has all three observed views at selection score 0.70 or better, it stops saving additions. Profile-wide completion and replacement across visits are not implemented. An administrator can name a useful partial set after inspecting at least two distinct exact source images; rare views do not block assisted enrollment. The selected source snapshot stays fixed during review. Separate, Same person, clear separation and delete remain explicit recovery tools; routine reliance on them fails the product goal. Same person confirms all included encounters atomically; a conflicting different-person decision rejects the whole correction.
 
 Naming confirms the included encounters and exact source IDs. The enrollment owner selects at most five useful, distinct source images, verifies their uploaded bytes, and reuses their native embeddings. Identity publication and source-session completion commit in one Convex mutation; an existing different identity cannot be replaced by this naming action. The ordinary registry owner then converges the same identity locally. Source quality/provenance survives cloud convergence, and only confirmed candidate copies are released after publication. Interrupted acknowledgements resolve against that canonical identity instead of publishing another enrollment.
 
@@ -242,26 +250,17 @@ For image-level studies, rerun `r2:verifySourceMediaForWorker`: stored source
 verification is a past audit, not proof that the objects still exist. The
 receipt records the October 16 source-loss audit and partial exact-byte recovery.
 
-The production goal is a useful partial profile after roughly two or three
-ordinary passages with clearly visible faces, followed by one reviewed naming
-action and correct recognition on a later held-out visit. This is an unmeasured
-target. Measure wrong-person joins and fragmentation on independently reviewed
-visits across days and conditions; pair counts are correlated, and a filled view
-set or a small error-free sample does not establish production reliability.
-Evaluate automatic groups before cleanup or manual repairs. Routine admin work
-should be checking and naming a group, without moving faces or repairing it.
-Keep score thresholds and reference aggregation unchanged until that evidence
-supports a change.
-
-Use the following **proposed production acceptance targets**, separate from
-runtime thresholds. Identity safety comes first: any confirmed mixed encounter,
-wrong-person automatic join or wrong locked identity must be investigated and
-fixed before promotion. The target false-admission rate is at most 0.1%, while
-at least 90% of independently confirmed clear return visits should join the
-correct profile, and at least 90% of people should have one pure, useful partial
-profile by their third clear visit. A useful profile has at least two distinct
-eligible sources and needs no face moves or deletions before naming. Uncertain
-evidence stays separate; measure that fragmentation rather than forcing joins.
+[plan.md](../plan.md) owns the passive-enrollment goal, acceptance bar and work
+order. Current duplicate fragmentation and source association are open failures;
+code/tests/deployment completion does not finish the feature. Use existing
+recordings and preserved captures first. The capture audit reports distinct
+eligible source counts per encounter and profiles with usable images; neither
+count means distinct people. Compare automatic groups before cleanup or manual
+repairs. Ordinary check-and-name confirmation can supply evidence about its
+included sources; no separate labeling workflow is part of routine operation.
+Reference agreement and predicted attendance remain diagnostic proxies. Keep
+score thresholds and reference aggregation unchanged until evidence supports
+a change; fewer displayed groups alone is not improvement.
 
 Freeze policy before a chronological holdout. Independent labels must cover
 sources within encounters as well as returns across people, cameras and days;

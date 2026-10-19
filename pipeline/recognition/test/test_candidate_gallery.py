@@ -738,6 +738,29 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
         candidate_diagnostics(path, labels)
 
 
+def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp_path) -> None:
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
+
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track, pixels in ((1, (61, 61)), (2, (71, 72)), (3, (81,))):
+        for index, value in enumerate(pixels, 1):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0], face_value=value)
+    store.flush()
+    with sqlite3.connect(path) as database:
+        database.execute("UPDATE captures SET quality_json='{}' WHERE track_id=3")
+    before = path.read_bytes()
+    audit = candidate_diagnostics(path)
+    assert audit["captures"] == 5
+    assert audit["distinct_eligible_sources_per_encounter"] == {0: 1, 1: 1, 2: 1}
+    assert audit["profiles_with_eligible_captures"] == 2
+    assert audit["profiles_ready_to_review"] == 1
+    assert audit["reviewed_cross_visit_pair_recall"] is None
+    assert path.read_bytes() == before
+
+
 def test_independent_review_packet_pins_exact_sources_and_hides_predictions(tmp_path) -> None:
     from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics, candidate_review_packet
 

@@ -19,7 +19,7 @@ Outside camera ---/
 - Prepares face evidence with each camera batch, then runs deferred PAD and AdaFace between batches. Bounded turns prevent recognition and enrollment from starving under load.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, shared YOLO pose crops, and AdaFace.
-- Collects bounded anonymous face evidence for everyone, including people already enrolled. The dashboard's Unnamed profiles page supports review and naming; offline comparison checks the collected sets against existing enrollments without changing them.
+- Collects bounded anonymous face evidence for everyone, including people already enrolled. The dashboard's Unnamed profiles page supports review and naming. Automatic grouping is a pilot with unresolved duplicate profiles; [plan.md](plan.md) owns its goal, production bar and remaining work.
 - Controls the classroom's verified front/back light circuits and IR air conditioner from the browser dashboard, with Jetson-side open, recognized-only, or hosted-guest room power policy.
 - Keeps one production inference implementation. The terminal UI, recorder, browser dashboard, remote validation client, and replay tools reuse it instead of growing separate pipelines.
 

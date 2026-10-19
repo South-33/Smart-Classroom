@@ -196,6 +196,9 @@ Unnamed profiles show usable capture sets by default. **Show excluded profiles**
 keeps earlier poor evidence available for inspection. Naming sends only eligible
 source images and requires two distinct sources; the pipeline owner enforces the
 same rule on the server. Selection rank orders samples after quality checks.
+The three observed-view cards summarize a group's sources; promotion can select
+up to five images. Cards are provisional groups, not a count of distinct people.
+The product goal and unresolved grouping failures are tracked in [plan.md](../../plan.md).
 
 ## Query costs
 

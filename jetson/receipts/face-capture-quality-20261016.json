@@ -1251,5 +1251,289 @@
       "pipeline/recognition/output/passive-review-20261019/writer-load-final-evidence.json": "611111ee22b8c1e01003149837cbadd61c457228eec46ae1259090fee9feb1ec",
       "pipeline/recognition/output/passive-review-20261019/writer-final-check.json": "32732c34cbf26cd74d8546df79f9a114f09730ae4af0128753db74e00e84ffa5"
     }
+  },
+  "goal_alignment_20261019": {
+    "checked_at_utc": "2026-10-19T13:22:39.341902+00:00",
+    "goal_and_acceptance_owner": "plan.md",
+    "verdict": "Current automatic grouping does not meet the product goal. Duplicate fragmentation remains open. No production identity reliability claim.",
+    "reported_cards": {
+      "located": 8,
+      "captures": 14,
+      "same_frame_track_pair_similarity": 0.9283993244171143,
+      "one_source_queries": 4
+    },
+    "source_association_fix": "Defer fresh crop/PAD/embedding sampling if two tracks claim all three eye/nose points within one quarter of the smaller eye span. Include locked tracks. Lazy, once per needed camera-frame check. Body tracking and locked identity are unchanged.",
+    "sidecar_replay": {
+      "scope": "Recorded pose/track source association only; no face identity labels or rerun model inference.",
+      "counts": {
+        "sessions": 406,
+        "camera_frames": 157066,
+        "tracks": 660868,
+        "conflicting_camera_frames": 3922,
+        "conflicting_track_rows": 8211,
+        "confident_head_rows": 426743
+      },
+      "examples": [
+        {
+          "session": "20261016_090018_debd62be",
+          "slot": "B",
+          "frame_index": 1360648,
+          "tracks": [
+            226,
+            227
+          ]
+        },
+        {
+          "session": "20261016_140425_402c0fb4",
+          "slot": "A",
+          "frame_index": 1905210,
+          "tracks": [
+            703,
+            704
+          ]
+        },
+        {
+          "session": "20261016_140425_402c0fb4",
+          "slot": "A",
+          "frame_index": 1905212,
+          "tracks": [
+            703,
+            704
+          ]
+        },
+        {
+          "session": "20261016_140425_402c0fb4",
+          "slot": "A",
+          "frame_index": 1905216,
+          "tracks": [
+            703,
+            704
+          ]
+        },
+        {
+          "session": "20261016_142023_56e7efab",
+          "slot": "A",
+          "frame_index": 1933975,
+          "tracks": [
+            780,
+            783
+          ]
+        },
+        {
+          "session": "20261016_142047_dc7f499e",
+          "slot": "A",
+          "frame_index": 1934934,
+          "tracks": [
+            795,
+            796
+          ]
+        },
+        {
+          "session": "20261016_142307_04b65e26",
+          "slot": "A",
+          "frame_index": 1939299,
+          "tracks": [
+            811,
+            831
+          ]
+        },
+        {
+          "session": "20261016_142307_04b65e26",
+          "slot": "A",
+          "frame_index": 1939329,
+          "tracks": [
+            830,
+            833
+          ]
+        },
+        {
+          "session": "20261016_142350_423fedd2",
+          "slot": "A",
+          "frame_index": 1940023,
+          "tracks": [
+            834,
+            849
+          ]
+        },
+        {
+          "session": "20261016_142350_423fedd2",
+          "slot": "A",
+          "frame_index": 1940029,
+          "tracks": [
+            834,
+            849
+          ]
+        },
+        {
+          "session": "20261016_142350_423fedd2",
+          "slot": "A",
+          "frame_index": 1940030,
+          "tracks": [
+            834,
+            849
+          ]
+        },
+        {
+          "session": "20261016_142350_423fedd2",
+          "slot": "A",
+          "frame_index": 1940032,
+          "tracks": [
+            834,
+            849
+          ]
+        }
+      ],
+      "gate_source_sha256": "b55cfbcb9d5b909f80fc3472332e2b6299a08bffe180605ae48d2b766f1ac968",
+      "gate_ms": {
+        "median": 0.06393902003765106,
+        "p95": 0.7314840331673622,
+        "max": 3.043030039407313
+      },
+      "elapsed_seconds": 105.3605961559806
+    },
+    "grouping_ablations": {
+      "current": {
+        "source_sha256": "cd3609522fd81a19bdcd6630295caa26c6f8f49a3c236f0d37a07273cec67964",
+        "profiles_with_eligible_captures": 220,
+        "multi_encounter_groups": 16,
+        "joined_encounter_pairs": 80,
+        "added_pairs": 0,
+        "withdrawn_pairs": 0,
+        "reference_proxy_pairs": {
+          "different_references_separate": 52,
+          "same_reference_split": 14
+        },
+        "reported_cards_remaining_groups": 8,
+        "profiles_with_multiple_clear_references": 0
+      },
+      "single_query_same_threshold": {
+        "source_sha256": "d55bce15dcaf61a1079183baa2a20bb815c620b7de4a22472f3e0c5465b01380",
+        "profiles_with_eligible_captures": 195,
+        "multi_encounter_groups": 26,
+        "joined_encounter_pairs": 157,
+        "added_pairs": 77,
+        "withdrawn_pairs": 0,
+        "reference_proxy_pairs": {
+          "different_references_separate": 52,
+          "same_reference_split": 13,
+          "same_reference_joined": 1
+        },
+        "reported_cards_remaining_groups": 8,
+        "profiles_with_multiple_clear_references": 0
+      },
+      "single_query_stricter": {
+        "source_sha256": "e8d4cf8abee325a100dd350156bdcbbffeda74a6e16e00015a63d679787e7e2d",
+        "profiles_with_eligible_captures": 216,
+        "multi_encounter_groups": 16,
+        "joined_encounter_pairs": 93,
+        "added_pairs": 13,
+        "withdrawn_pairs": 0,
+        "reference_proxy_pairs": {
+          "different_references_separate": 52,
+          "same_reference_split": 14
+        },
+        "reported_cards_remaining_groups": 8,
+        "profiles_with_multiple_clear_references": 0
+      },
+      "frozen_average": {
+        "source_sha256": "f78f25098dc8a8a3f2149e8564820e6b64fb793be009f510684bbe7b0353c419",
+        "profiles_with_eligible_captures": 210,
+        "multi_encounter_groups": 21,
+        "joined_encounter_pairs": 101,
+        "added_pairs": 44,
+        "withdrawn_pairs": 23,
+        "reference_proxy_pairs": {
+          "different_references_separate": 52,
+          "same_reference_split": 13,
+          "same_reference_joined": 1
+        },
+        "reported_cards_remaining_groups": 8,
+        "profiles_with_multiple_clear_references": 0
+      },
+      "frozen_average_single_query_stricter": {
+        "source_sha256": "82371a2bda138ff4820187164a2ba84efa3e91c36e2a6756c6c6a720136ede77",
+        "profiles_with_eligible_captures": 199,
+        "multi_encounter_groups": 24,
+        "joined_encounter_pairs": 131,
+        "added_pairs": 74,
+        "withdrawn_pairs": 23,
+        "reference_proxy_pairs": {
+          "different_references_separate": 52,
+          "same_reference_joined": 4,
+          "same_reference_split": 10
+        },
+        "reported_cards_remaining_groups": 8,
+        "profiles_with_multiple_clear_references": 0
+      }
+    },
+    "track_epoch_diagnostic": {
+      "candidate_faces.sqlite3": {
+        "physical_track_numbers_with_eligible_sources": 240,
+        "eligible_encounters": 253,
+        "physical_track_numbers_with_multiple_epochs": 7,
+        "consecutive_retained_epoch_pairs": 13,
+        "epoch_pairs_within_three_source_seconds": 7,
+        "close_epoch_pairs_all_similarities_at_least_point_five": 5,
+        "close_epoch_pairs_with_single_source": 6
+      },
+      "goal-alignment-live.sqlite3": {
+        "physical_track_numbers_with_eligible_sources": 255,
+        "eligible_encounters": 268,
+        "physical_track_numbers_with_multiple_epochs": 7,
+        "consecutive_retained_epoch_pairs": 13,
+        "epoch_pairs_within_three_source_seconds": 7,
+        "close_epoch_pairs_all_similarities_at_least_point_five": 5,
+        "close_epoch_pairs_with_single_source": 6
+      }
+    },
+    "hygiene": {
+      "scope": "Source-association hygiene only, not identity repair or improved grouping accuracy.",
+      "backup_sha256": "23891c212f288a67598741d62c09e1037e80765c9645b8c5db41df51b5de1457",
+      "profiles_removed": 2,
+      "captures_removed": 5,
+      "before_captures": 473,
+      "after_captures": 468,
+      "surviving_rows_unchanged": true,
+      "named_registry_unchanged": true,
+      "all_target_encounters_tombstoned": true
+    },
+    "recognition_tests_passed": 200,
+    "runtime_tests": {
+      "passed": 182,
+      "skipped": 1
+    },
+    "deployed_source_sha256": {
+      "pipeline/recognition/live.py": "0d757a7f83c76551ea33f052bcd5d0a0d990bce7ebfe18d8be6474b50d78c2f0",
+      "pipeline/recognition/pose_face_crop.py": "d6b9ff89052ddc51d0f902d598f9e825203b7e44998272ef70c9554ec0174929",
+      "pipeline/recognition/pilot_gallery_eval.py": "1a3a5e8ae77586c0ceb1b99236748b77179fffbf1279fcc92f9c4773d9f331d0"
+    },
+    "all_services_active": true,
+    "recorder_incident": "Initial health found a pthread_create failure while old and new FFmpeg children coexisted under TasksMax=32. Recorder restart recovered current recording; root cause remains unconfirmed. No recorder source or resource-limit change.",
+    "limits": [
+      "Geometry conflicts are source-association warnings, not wrong-identity labels.",
+      "No looser matching or reference aggregate was deployed.",
+      "Numerical quality floors do not certify face visibility.",
+      "Exact reported capture interval was not found in retained recording manifests; saved crops and landmarks were preserved.",
+      "Normal admin work is check and name; an independent bulk-labeling workflow is not part of the product.",
+      "Per-person replacement and return reliability remain open; no more-data-by-default conclusion."
+    ],
+    "primary_sources": [
+      "https://docs.ultralytics.com/tasks/pose",
+      "https://openaccess.thecvf.com/content/CVPR2022/papers/Kim_AdaFace_Quality_Adaptive_Margin_for_Face_Recognition_CVPR_2022_paper.pdf"
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/goal-alignment-live.sqlite3": "23891c212f288a67598741d62c09e1037e80765c9645b8c5db41df51b5de1457",
+      "pipeline/recognition/output/passive-review-20261019/goal-alignment-audit.json": "09ed6551fa0b05d936011111071e1a6788ccc80a98d5b5febf165e9ef208b135",
+      "pipeline/recognition/output/passive-review-20261019/goal-alignment-reference-comparison.json": "50dc1331e47f69c4c474c9198454d5dd4d84e0f67220b17f5a00b7e93057f46f",
+      "pipeline/recognition/output/passive-review-20261019/reported-crop-numerical-audit.json": "0b2e909a2b4bbae5e07b81bca18ecd32abf9c9ab0f2caf7327c60a0c55af6a19",
+      "pipeline/recognition/output/passive-review-20261019/grouping-rule-ablations.json": "ac78deb9c6f6eee20a4910d181f2ffb279981edc6e4acb628707d6b1f2240520",
+      "pipeline/recognition/output/passive-review-20261019/track-epoch-fragmentation.json": "53411412f767f5af5d0d19463e6ffcdd6b6188da32f84820c89f3ffe0a56557d",
+      "pipeline/recognition/output/passive-review-20261019/source-association-replay.json": "83bc5362b3f3b8bcd2abd86a02f0bb409158a2f2275b5562b26c2ab24e6b59be",
+      "pipeline/recognition/output/passive-review-20261019/source-association-inputs.json": "265600d90f0cea727a9005cdc6238a4612130d3e1e27aa2b38cbc017fda6c0bd",
+      "pipeline/recognition/output/passive-review-20261019/source-hygiene-preview.json": "efde8702fa22d44a80fceee4f05133ae0a5d60dd424fd22dea724251fa5a4ca3",
+      "pipeline/recognition/output/passive-review-20261019/source-hygiene-result.json": "0cbd796bd02fe4d18ce121800a96d13cb9e203966d285c0125cb69738cd9ced5",
+      "pipeline/recognition/output/passive-review-20261019/goal-alignment-final-check.json": "753a8e867f6409b26ec731f43eea553676e0c443e0723187d8006ba749a416ff",
+      "pipeline/recognition/output/passive-review-20261019/goal-alignment-recipe.json": "fa5a83ffc9b5960157ddef61e86b2ff61979516d88fa0986191b04efc142892a"
+    }
   }
 }

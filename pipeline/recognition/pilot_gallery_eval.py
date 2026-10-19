@@ -954,8 +954,12 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
         for profile in profiles for member in profile["encounter_ids"]
     }
     source_hashes: dict[str, set[str]] = defaultdict(set)
-    for row in rows:
-        source_hashes[str(row["encounter_id"])].add(str(row["face_sha256"]))
+    eligible_hashes = {member: set() for member in encounters}
+    for row, quality in zip(rows, captures):
+        member, source_hash = str(row["encounter_id"]), str(row["face_sha256"])
+        source_hashes[member].add(source_hash)
+        if quality["eligible"]:
+            eligible_hashes[member].add(source_hash)
     truth = {}
     mixed: set[str] = set()
     if labels is not None:
@@ -1017,8 +1021,12 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
         "captures": len(captures),
         "quality_eligible_captures": sum(capture["eligible"] for capture in captures),
         "encounters": len(encounters),
+        "distinct_eligible_sources_per_encounter": dict(sorted(Counter(
+            len(hashes) for hashes in eligible_hashes.values()
+        ).items())),
         "profiles": len(profiles),
         "grouping_basis": "automatic_anonymous_profiles_without_manual_inputs",
+        "profiles_with_eligible_captures": sum(profile["usable_capture_count"] > 0 for profile in profiles),
         "profiles_ready_to_review": sum(profile["ready_to_review"] for profile in profiles if profile["current_crop_contract"]),
         "current_crop_encounters": len(current_members),
         "suggested_groups": sum(profile["suggested_group"] for profile in profiles),

@@ -11,6 +11,7 @@ from pipeline.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.runtime.config import AntiSpoofPolicy, AppConfig
 from pipeline.recognition.anti_spoof import AntiSpoofResult, expanded_face_crop
 from pipeline.recognition.identity import EnrollmentStore
+from pipeline.recognition.pose_face_crop import ambiguous_pose_face_tracks
 from pipeline.pose.body_pose import PoseKeypoints
 from pipeline.runtime.types import FaceObservation, PersonTrack, track_association_is_ambiguous
 
@@ -334,9 +335,9 @@ class RecognitionPipeline:
     ) -> None:
         """Conservatively split passive gallery evidence at continuity risk.
 
-        Live identity intentionally tolerates short TrackTrack lost/recovery
-        windows. The research gallery has a different failure cost: a false
-        split is reviewable, while joining two people poisons later evidence.
+        Live identity tolerates short TrackTrack lost/recovery windows. The
+        gallery splits at continuity risk to contain identity contamination;
+        the resulting duplicate fragments remain a measured product failure.
         """
         ambiguous = track_association_is_ambiguous(track, minimum_margin=0.0)
         continuity_gap = bool(
@@ -601,6 +602,16 @@ class RecognitionPipeline:
                 face_path_metrics=face_path_metrics,
             )
 
+        shared_faces: set[int] | None = None
+
+        def face_is_shared(track_id: int) -> bool:
+            nonlocal shared_faces
+            if shared_faces is None:
+                shared_faces = ambiguous_pose_face_tracks(tracks)
+                for owner in shared_faces:
+                    self.states[owner].last_face_rejection = "Pose face shared by multiple tracks"
+            return track_id in shared_faces
+
         geometry_for_track = getattr(self.face_embedder, "geometry_for_track", None)
         geometry_for_tracks = getattr(self.face_embedder, "geometry_for_tracks", None)
         copy_opportunity = getattr(self.face_embedder, "copy_opportunity", None)
@@ -638,6 +649,8 @@ class RecognitionPipeline:
             for track in ordered_tracks:
                 state = self.states[track.track_id]
                 if not self._should_check(state, timestamp_ms, track.track_id) or track.pose_keypoints is None:
+                    continue
+                if face_is_shared(track.track_id):
                     continue
                 self._last_harvest_track_id = track.track_id
                 eligible_tracks.append(track)
@@ -764,6 +777,8 @@ class RecognitionPipeline:
             ):
                 continue
             if not self._should_check(state, timestamp_ms, track.track_id):
+                continue
+            if face_is_shared(track.track_id):
                 continue
             self._last_attempted_track_id = track.track_id
 

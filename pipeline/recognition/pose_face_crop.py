@@ -253,6 +253,32 @@ def _ordered_pose_eye_nose(keypoints: object) -> tuple[np.ndarray, np.ndarray] |
     return _normalize_eye_nose(points[[POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_NOSE]])
 
 
+def ambiguous_pose_face_tracks(tracks: list[PersonTrack]) -> set[int]:
+    """Reject two body tracks claiming effectively the same visible eyes/nose.
+
+    One-to-one pose-box assignment does not prevent separate pose detections
+    from predicting the same head. This is source association, not face ID.
+    Include locked tracks too: a new track must not borrow their face.
+    """
+    candidates = []
+    for track in tracks:
+        ordered = _ordered_pose_eye_nose(track.pose_keypoints)
+        if ordered is None:
+            continue
+        points, confidence = ordered
+        span = float(np.linalg.norm(points[1] - points[0]))
+        if confidence.min() >= 0.45 and span >= MIN_POSE_EYE_SPAN_PX:
+            candidates.append((track.track_id, points, span))
+    if len(candidates) < 2:
+        return set()
+    points = np.stack([item[1] for item in candidates])
+    spans = np.asarray([item[2] for item in candidates])
+    distance = np.linalg.norm(points[:, None] - points[None, :], axis=-1).max(axis=-1)
+    conflicts = distance <= np.minimum(spans[:, None], spans[None, :]) * 0.25
+    np.fill_diagonal(conflicts, False)
+    return {item[0] for item, conflict in zip(candidates, conflicts.any(axis=1), strict=True) if conflict}
+
+
 def _solve_ordered_three_point_landmarks(
     source: np.ndarray,
     calibration: PoseFaceCalibration,

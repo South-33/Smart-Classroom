@@ -20,7 +20,7 @@ from pipeline.recognition.identity import EnrollmentStore
 from pipeline.runtime.types import FaceObservation, MatchResult, PersonTrack
 
 
-def _pose_points(*, face: bool = True) -> tuple[tuple[float, float, float], ...]:
+def _pose_points(*, face: bool = True, offset_x: float = 0) -> tuple[tuple[float, float, float], ...]:
     points = np.zeros((17, 3), dtype=np.float32)
     points[5] = (235.0, 420.0, 0.95)
     points[6] = (405.0, 420.0, 0.95)
@@ -30,6 +30,7 @@ def _pose_points(*, face: bool = True) -> tuple[tuple[float, float, float], ...]
         points[0] = (320.0, 220.0, 0.95)
         points[1] = (285.0, 205.0, 0.95)
         points[2] = (355.0, 205.0, 0.95)
+    points[:, 0] += offset_x
     return tuple(tuple(float(value) for value in point) for point in points)
 
 
@@ -80,14 +81,14 @@ class _SourceEmbedder:
         return self.detection, (0, 0), None
 
 
-def _track(*, face: bool = True) -> PersonTrack:
+def _track(*, face: bool = True, head_x: float = 320) -> PersonTrack:
     return PersonTrack(
         track_id=7,
         bbox=(190, 150, 450, 650),
         confidence=0.9,
         class_id=0,
         class_name="person",
-        pose_keypoints=_pose_points(face=face),
+        pose_keypoints=_pose_points(face=face, offset_x=head_x - 320),
     )
 
 
@@ -268,15 +269,47 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     assert source.detect_calls == 0
 
 
+def test_shared_pose_face_is_not_borrowed_by_another_track_even_when_owner_is_locked() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source))
+    # Rebased eye/nose geometry from the reported same-frame failure. Two
+    # distinct pose boxes predicted effectively one head, with high confidence.
+    heads = (
+        ((231.25, 230.5, .958), (255.25, 179.875, .887), (152.5, 180.25, .997)),
+        ((247, 230.875, .993), (250, 177.625, .896), (154, 167.5, .999)),
+    )
+    tracks = []
+    for index, head in enumerate(heads):
+        points = list(_pose_points())
+        points[:3] = head
+        tracks.append(replace(_track(), track_id=7 + index, pose_keypoints=tuple(points)))
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33)
+    assert pipeline.pending_face_count() == 0
+    assert all(pipeline.states[track.track_id].last_face_rejection ==
+               "Pose face shared by multiple tracks" for track in tracks)
+    _lock_state(pipeline, 7, "Known", timestamp_ms=33)
+    pipeline.prepare(frame, tracks, frame_index=2, timestamp_ms=66)
+    assert pipeline.pending_face_count() == 0
+    assert pipeline.states[7].locked_label == "Known"
+
+    # Clear separation resumes sampling. The locked owner's identity persists.
+    tracks[1] = replace(tracks[1], pose_keypoints=_pose_points(offset_x=300))
+    pipeline.prepare(frame, tracks, frame_index=3, timestamp_ms=99)
+    assert pipeline.pending_face_count() == 1
+    assert pipeline.pop_pending_candidate().track.track_id == 8
+    assert source.detect_calls == 0
+
+
 def test_pose_face_harvest_does_not_budget_unknown_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     pipeline = RecognitionPipeline(
         AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
     )
     tracks = [
-        replace(_track(), track_id=7, bbox=(0, 100, 200, 650)),
-        replace(_track(), track_id=8, bbox=(250, 100, 450, 650)),
-        replace(_track(), track_id=9, bbox=(500, 100, 700, 650)),
+        replace(_track(head_x=100), track_id=7, bbox=(0, 100, 200, 650)),
+        replace(_track(head_x=350), track_id=8, bbox=(250, 100, 450, 650)),
+        replace(_track(head_x=600), track_id=9, bbox=(500, 100, 700, 650)),
     ]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
@@ -291,7 +324,7 @@ def test_pose_face_harvest_batches_geometry_without_changing_queue_order(monkeyp
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(source)
     pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), embedder)
-    tracks = [replace(_track(), track_id=track_id) for track_id in (7, 8, 9)]
+    tracks = [replace(_track(head_x=100 + 40 * (track_id - 7)), track_id=track_id) for track_id in (7, 8, 9)]
     calls: list[list[int]] = []
     original = embedder.geometry_for_tracks
 
@@ -320,7 +353,7 @@ def test_unchanged_full_face_queue_does_not_recopy_pixels(monkeypatch) -> None:
         embedder,
         anti_spoof_policy=AntiSpoofPolicy(enabled=False),
     )
-    tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 16)]
+    tracks = [replace(_track(head_x=100 + 40 * (track_id - 7)), track_id=track_id) for track_id in range(7, 16)]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     original = embedder.copy_opportunity
     copies = 0
@@ -367,7 +400,7 @@ def test_full_face_queue_does_not_copy_pixels_for_rejected_tracks(monkeypatch) -
     pipeline = RecognitionPipeline(
         AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
     )
-    tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 27)]
+    tracks = [replace(_track(head_x=100 + 40 * (track_id - 7)), track_id=track_id) for track_id in range(7, 27)]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     original = pipeline.face_embedder.copy_opportunity
     copied: list[int] = []
@@ -394,7 +427,7 @@ def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> N
     pipeline = RecognitionPipeline(
         AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source)
     )
-    tracks = [replace(_track(), track_id=track_id) for track_id in range(7, 27)]
+    tracks = [replace(_track(head_x=100 + 40 * (track_id - 7)), track_id=track_id) for track_id in range(7, 27)]
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
     for frame_index in range(1, 7):
@@ -851,7 +884,7 @@ def test_hard_identity_survives_occlusion_unlocalized_and_face_relocalizes_it() 
         association_reciprocal=True,
     )
     stationary = replace(
-        _track(),
+        _track(head_x=550),
         track_id=8,
         bbox=(430, 120, 680, 690),
         association_stage="high",
@@ -1018,7 +1051,7 @@ def test_one_enrolled_identity_cannot_hard_lock_two_clear_tracks() -> None:
     pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
     first = replace(_track(), track_id=7, bbox=(100, 100, 300, 650))
-    second = replace(_track(), track_id=8, bbox=(500, 100, 700, 650))
+    second = replace(_track(head_x=600), track_id=8, bbox=(500, 100, 700, 650))
 
     pipeline.prepare(frame, [first, second], frame_index=1, timestamp_ms=33.0)
     _lock_state(pipeline, 7, "Known", timestamp_ms=33.0)
@@ -1052,7 +1085,7 @@ def test_pose_pad_device_geometry_is_reused_across_faces() -> None:
         anti_spoof_policy=AntiSpoofPolicy(enabled=True, runtime="cpu", model_path="unused-in-policy-test.onnx"),
     )
     tracks = [
-        replace(_track(), track_id=index, bbox=(index * 180, 100, index * 180 + 170, 650))
+        replace(_track(head_x=index * 180 + 85), track_id=index, bbox=(index * 180, 100, index * 180 + 170, 650))
         for index in range(1, 4)
     ]
 
