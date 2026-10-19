@@ -829,37 +829,13 @@ def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp
     assert path.read_bytes() == before
 
 
-def test_independent_review_packet_pins_exact_sources_and_hides_predictions(tmp_path) -> None:
-    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics, candidate_review_packet
+def test_candidate_audit_does_not_create_a_missing_database(tmp_path) -> None:
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
 
-    path = tmp_path / "candidates.sqlite3"
-    store = _store(path)
-    for index in (1, 2):
-        assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
-                       vector=[1, 0], face_value=60 + index,
-                       quality_metrics={"private_prediction": "must-not-teach-reviewer"})
-    store.flush()
-    packet = tmp_path / "review.html"
-    assert candidate_review_packet(path, packet)["review_encounters"] == 1
-    document = packet.read_text(encoding="utf-8")
-    assert "must-not-teach-reviewer" not in document
-    assert "candidate-" not in document
-    assert "data:image/png;base64," in document
-    sources = json.loads(document.split('<script type="application/json" id="sources">')[1].split('</script>')[0])
-    identifier, hashes = next(iter(sources.items()))
-    assert len(hashes) == 2
-    labels = tmp_path / "labels.jsonl"
-    labels.write_text(json.dumps({"encounter_id": identifier, "person_id": "P01", "visit_id": "V01",
-                                 "source_face_sha256": hashes, "reviewed": True}), encoding="utf-8")
-    assert candidate_diagnostics(path, labels)["fully_reviewed_pure_ready_profiles"] == 1
-    with pytest.raises(FileExistsError):
-        candidate_review_packet(path, packet)
-    before = path.read_bytes()
-    with pytest.raises(FileExistsError):
-        candidate_review_packet(path, path)
-    assert path.read_bytes() == before
+    missing = tmp_path / "missing.sqlite3"
     with pytest.raises(sqlite3.OperationalError):
-        candidate_diagnostics(tmp_path / "missing.sqlite3")
+        candidate_diagnostics(missing)
+    assert not missing.exists()
 
 
 def test_candidate_return_replay_does_not_use_future_visits_or_repairs(tmp_path) -> None:

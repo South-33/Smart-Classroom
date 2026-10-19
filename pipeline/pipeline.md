@@ -203,6 +203,13 @@ derived measurements are refreshed once from hash-verified saved PNGs; pixels,
 embeddings and source clocks are unchanged. Read-only audits do not migrate data
 and exclude sources whose required measurements are still missing.
 
+The existing private `pilot_gallery_eval compare` report also consumes exact
+source hashes from normal reviewed-candidate promotion provenance. These labels
+can expose mixed groups and duplicate fragments without a second labeling job.
+Guided source reuse, templates, partial confirmations and conflicting names do
+not establish full profile purity. Names never enter automatic grouping, and
+these confirmations do not supply missed-visitor coverage or visit labels.
+
 Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
 Inferred alignment landmarks and body direction do not establish a 3D head
 angle; passive capture does not promise the seven browser-guided poses. These
@@ -249,19 +256,18 @@ There is no age expiry during this pilot. The 1,500-capture cap still applies: r
 
 Use `python -m pipeline.recognition.pilot_gallery_eval candidates data/runtime/candidate_faces.sqlite3` for capture/quality coverage. Add `--labels <private.jsonl>` only for independent rows containing `encounter_id`, pseudonymous `person_id`, `visit_id` and `reviewed: true`. The report reconstructs automatic groups without manual corrections or named references. Visit IDs belong to each person: exclude same-person/same-visit pairs, while different people remain comparisons even when their visit IDs match. Missing current-contract sources are counted rather than silently discarded; mixed reviewed groups and split reviewed people remain visible. Remaining acceptance is natural current-contract capture, independently reviewed returns and different people, an authorized naming action, then normal recognition on a later held-out visit. Loaded Jetson checks must preserve camera freshness, enrollment and recording; synthetic or replay evidence cannot establish live identity accuracy.
 
-For independent human review, run the same command on a preserved SQLite snapshot
-with `--review-output <private.html>`. The offline packet contains every source
-in encounters with at least one eligible image, hides predicted identities and
-groups, and exports checked JSONL labels. Leave uncertainty unchecked; use
-`mixed: true` instead of a person/visit for an encounter containing different
-people. Packet labels bind `source_face_sha256` to the reviewed pixels; changed
-sources reject evaluation. Partial review cannot certify a whole profile's
-purity. The report also rebuilds retained source prefixes at each labelled
+When independently reviewed visit labels already exist, `candidates --labels`
+can read private JSONL bound to exact `source_face_sha256` values. Changed sources
+reject evaluation; uncertainty stays unknown and `mixed: true` identifies a
+reviewed mixed encounter. No separate labeling UI is maintained. The normal
+check-and-name flow supplies source confirmations to `compare`; it does not
+supply independent visit labels or missed-visitor coverage. The labelled
+evaluator also rebuilds retained source prefixes at each labelled
 visit's last capture, reports correct/fragmented/wrong/unresolved returns and
 checks for one pure useful profile by the third captured eligible visit.
 Later roots and manual repairs cannot improve an earlier visit's score.
 Review evidence stays private under the recognition owner's output;
-normal admin naming does not require this pilot evaluation workflow.
+normal admin naming does not require a second evaluation workflow.
 
 The existing `registry data/runtime/enrollment_registry.json` command reports
 source-pose similarities and compares a frozen pair with its frozen average.

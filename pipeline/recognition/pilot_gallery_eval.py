@@ -2,8 +2,8 @@
 
 No face recognition models are loaded. Recording sidecars establish capture
 coverage, not identity truth. Only manually reviewed, visit-separated vectors
-may be used to measure cross-visit recognition. The compare command produces
-private named reference comparisons, not independently verified identities.
+may be used to measure cross-visit recognition. The compare command keeps
+reference similarity separate from exact operator-confirmed source provenance.
 
 Examples::
 
@@ -18,12 +18,10 @@ Examples::
 from __future__ import annotations
 
 import argparse
-import base64
 from collections import Counter, defaultdict
 from contextlib import closing
 import gzip
 import hashlib
-import html
 import json
 import os
 from pathlib import Path
@@ -1066,108 +1064,6 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
     }
 
 
-def candidate_review_packet(path: Path, output: Path) -> dict[str, Any]:
-    """Export exact sources for human review, without recognition/group hints."""
-    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
-        database.row_factory = sqlite3.Row
-        rows = database.execute("SELECT * FROM captures ORDER BY rowid").fetchall()
-    by_encounter: dict[str, list[sqlite3.Row]] = defaultdict(list)
-    for row in rows:
-        by_encounter[str(row["encounter_id"])].append(row)
-    cards = []
-    sources = {}
-    # Opaque, reproducible ordering avoids arranging encounters by prediction.
-    for identifier in sorted(by_encounter, key=lambda value: hashlib.sha256(value.encode()).hexdigest()):
-        captures = by_encounter[identifier]
-        if not any(capture_quality(row)["eligible"] for row in captures):
-            continue
-        images = []
-        for row in captures:
-            pixels = bytes(row["face_png"])
-            if hashlib.sha256(pixels).hexdigest() != str(row["face_sha256"]):
-                raise ValueError("review source image hash mismatch")
-            image = base64.b64encode(pixels).decode("ascii")
-            images.append(f'<img src="data:image/png;base64,{image}" width="112" height="112" alt="Exact saved source">')
-        sources[identifier] = sorted({str(row["face_sha256"]) for row in captures})
-        instant = datetime.fromtimestamp(min(float(row["created_at"]) for row in captures), SITE_TIME_ZONE)
-        camera = html.escape(str(captures[0]["slot_id"]))
-        cards.append(f'''<fieldset data-encounter="{html.escape(identifier, quote=True)}">
-<legend>{html.escape(identifier)}</legend><p>{instant.isoformat(timespec="seconds")} · Camera {camera}</p>
-<div class="faces">{"".join(images)}</div>
-<label>Person code <input data-key="person_id" autocomplete="off" placeholder="P01"></label>
-<label>Visit code <input data-key="visit_id" autocomplete="off" placeholder="V01"></label>
-<label><input type="checkbox" data-key="mixed"> These sources contain different people</label>
-<label><input type="checkbox" data-key="reviewed"> I independently checked every source in this encounter</label>
-</fieldset>''')
-    data = json.dumps(sources, sort_keys=True).replace("<", "\\u003c")
-    document = '''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Independent encounter review</title><style>
-body{font:16px system-ui;max-width:1000px;margin:24px auto;padding:0 16px;background:#f6f6f4;color:#202020}
-fieldset{background:white;margin:20px 0;padding:16px;border:1px solid #999}label{display:block;margin:12px 0}
-input{font:inherit}input[type=text],input:not([type]){width:12em}img{object-fit:contain;margin:4px}
-header{position:sticky;top:0;background:#f6f6f4;padding:12px 0;border-bottom:1px solid #999}
-button{font:inherit;padding:8px 16px}#status{margin-left:12px}
-</style><h1>Independent encounter review</h1>
-<p>Private, offline evidence. Predictions, automatic groups, similarity scores and enrolled names are hidden.
-Use the same anonymous person code across visits. Use the same visit code for that person's single physical visit,
-including both cameras. Different visits need different codes. Do not use recognition guesses as truth.</p>
-<p>Check every shown source, including rejected samples. Flag mixed encounters. Leave uncertain encounters unchecked.
-These are encounters with at least one usable source; this packet cannot measure people the camera missed.
-Save before closing. Reloading this page clears unsaved entries. No data is sent to a server.</p>
-<header><button id="save" type="button">Save checked labels</button>
-<label>Restore labels <input id="restore" type="file" accept=".jsonl"></label><span id="status" role="status"></span></header>
-''' + "".join(cards) + '<script type="application/json" id="sources">' + data + '''</script><script>
-const sources = JSON.parse(document.getElementById('sources').textContent);
-const cards = [...document.querySelectorAll('fieldset[data-encounter]')];
-const status = document.getElementById('status');
-document.getElementById('save').onclick = () => {
-  const labels = [];
-  for (const card of cards) {
-    const field = key => card.querySelector(`[data-key="${key}"]`);
-    if (!field('reviewed').checked) continue;
-    const mixed = field('mixed').checked;
-    const person = field('person_id').value.trim(), visit = field('visit_id').value.trim();
-    if (!mixed && (!person || !visit)) { status.textContent = 'A checked encounter needs both codes or the mixed flag.'; card.scrollIntoView(); return; }
-    labels.push({encounter_id:card.dataset.encounter, reviewed:true,
-      source_face_sha256:sources[card.dataset.encounter], ...(mixed ? {mixed:true} : {person_id:person,visit_id:visit})});
-  }
-  if (!labels.length) { status.textContent = 'No checked labels to save.'; return; }
-  const url = URL.createObjectURL(new Blob([labels.map(row=>JSON.stringify(row)).join('\\n')+'\\n'], {type:'application/x-ndjson'}));
-  const link = document.createElement('a'); link.href = url; link.download = 'independent-labels.jsonl'; link.click();
-  setTimeout(()=>URL.revokeObjectURL(url), 1000); status.textContent = `Saved ${labels.length} checked encounters.`;
-};
-document.getElementById('restore').onchange = async event => {
-  try {
-    const file = event.target.files[0]; if (!file) return;
-    const rows = (await file.text()).split(/\\r?\\n/).filter(line=>line.trim()).map(line=>JSON.parse(line));
-    const seen = new Set();
-    for (const row of rows) {
-      if (!sources[row.encounter_id] || row.reviewed !== true || seen.has(row.encounter_id)
-          || JSON.stringify([...row.source_face_sha256].sort()) !== JSON.stringify(sources[row.encounter_id])
-          || (row.mixed === true && (row.person_id || row.visit_id))
-          || (row.mixed !== true && (!(typeof row.person_id === 'string' && row.person_id.trim()) || !(typeof row.visit_id === 'string' && row.visit_id.trim()))))
-        throw Error('Labels do not match these reviewed sources. No entries were restored.');
-      seen.add(row.encounter_id);
-    }
-    for (const row of rows) {
-      const card = cards.find(card=>card.dataset.encounter===row.encounter_id);
-      for (const key of ['person_id','visit_id']) card.querySelector(`[data-key="${key}"]`).value = row[key] || '';
-      for (const key of ['mixed','reviewed']) card.querySelector(`[data-key="${key}"]`).checked = row[key] === true;
-    }
-    status.textContent = `Restored ${rows.length} checked encounters.`;
-  } catch (error) { status.textContent = error.message; }
-};
-</script></html>'''
-    output.parent.mkdir(parents=True, exist_ok=True)
-    # Never overwrite source data or an existing review packet.
-    descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-        stream.write(document)
-    return {"review_packet": str(output), "review_encounters": len(sources), "automatic_identity_labels": 0}
-
-
 def compare_collected_profiles(
     path: Path,
     registry_path: Path,
@@ -1177,8 +1073,9 @@ def compare_collected_profiles(
 ) -> dict[str, Any]:
     """Compare the blind passive collection with existing named enrollments.
 
-    Uses retained native vectors and the production matcher. Named enrollments
-    and attendance are references for inspection, never grouping inputs or truth.
+    Uses retained native vectors and the production matcher. Similarity and
+    attendance remain inspection references. Exact reviewed-promotion hashes
+    can confirm those sources only; none of these names affect grouping.
     """
     campus_zone = SITE_TIME_ZONE
     selected_day = None if day is None else date.fromisoformat(day)
@@ -1190,6 +1087,13 @@ def compare_collected_profiles(
         sample.source_sha256 for store in stores for record in store.records
         if record.enabled for sample in record.samples or [] if sample.source_sha256
     }
+    confirmed_sources: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for store in stores:
+        for record in store.records:
+            for sample in record.samples or []:
+                if (not sample.is_template and str(sample.bucket or "").startswith("candidate_")
+                        and sample.source_sha256 and sample.source_session_id and sample.source_media_manifest_hash):
+                    confirmed_sources[(str(store.embedding_backend), sample.source_sha256)].add(record.label)
     reference_faces = load_production_config().app.face
     with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
@@ -1221,6 +1125,7 @@ def compare_collected_profiles(
         )
     results = []
     matched_profiles: dict[str, list[str]] = defaultdict(list)
+    confirmed_profiles: dict[str, list[str]] = defaultdict(list)
     for profile in profiles:
         rows = [row for member in profile["encounter_ids"] for row in by_encounter[member]]
         captures = []
@@ -1228,6 +1133,7 @@ def compare_collected_profiles(
         clear_votes: Counter[str] = Counter()
         for row in rows:
             snapshot = snapshots.get(str(row["backend_id"]))
+            source_names = confirmed_sources.get((str(row["backend_id"]), str(row["face_sha256"])), set())
             reason = None
             if str(row["face_sha256"]) in source_hashes:
                 reason = "already_an_enrollment_source"
@@ -1269,6 +1175,8 @@ def compare_collected_profiles(
                 "clearly_separated": separated,
                 "excluded_reason": reason,
                 "reference_outcome": outcome,
+                "operator_confirmed_label": next(iter(source_names)) if len(source_names) == 1 else None,
+                "operator_confirmation_conflict": len(source_names) > 1,
             })
         verdict = "uncertain" if eligible_rows else "no_eligible_captures"
         if len(clear_votes) > 1:
@@ -1277,6 +1185,11 @@ def compare_collected_profiles(
             verdict = "consistent_reference_match"
         for label in clear_votes:
             matched_profiles[label].append(profile["profile_id"])
+        confirmed_names = {capture["operator_confirmed_label"] for capture in captures
+                           if capture["operator_confirmed_label"] is not None}
+        confirmed_count = sum(capture["operator_confirmed_label"] is not None for capture in captures)
+        for label in confirmed_names:
+            confirmed_profiles[label].append(profile["profile_id"])
         context = sorted({str(event["identity_label"]) for event in attendance.get("events", [])
                           if any(event.get("camera_role") == row["camera_role"]
                                  and event.get("track_id") == row["track_id"]
@@ -1291,6 +1204,9 @@ def compare_collected_profiles(
             "view_set_filled": profile["coverage_complete"],
             "attendance_context_labels": context,
             "attendance_reference_disagreement": bool(context and clear_votes and set(context).isdisjoint(clear_votes)),
+            "operator_confirmed_labels": sorted(confirmed_names),
+            "unconfirmed_capture_count": len(captures) - confirmed_count,
+            "fully_confirmed_single_person": confirmed_count == len(captures) and len(confirmed_names) == 1,
             "captures": captures,
         })
     eligible_captures = [capture for profile in results for capture in profile["captures"] if capture["eligible"]]
@@ -1309,6 +1225,20 @@ def compare_collected_profiles(
         "eligible_reference_outcomes": dict(Counter(capture["reference_outcome"] for capture in eligible_captures)),
         "verdict_counts": dict(Counter(item["verdict"] for item in results)),
         "possible_duplicate_profiles": [{"reference_label": label, "profile_ids": identifiers} for label, identifiers in matched_profiles.items() if len(identifiers) > 1],
+        "operator_source_confirmations": {
+            "confirmed_captures": sum(capture["operator_confirmed_label"] is not None
+                                      for profile in results for capture in profile["captures"]),
+            "sources_with_conflicting_names": sum(capture["operator_confirmation_conflict"]
+                                                  for profile in results for capture in profile["captures"]),
+            "fully_confirmed_single_person_profiles": sum(profile["fully_confirmed_single_person"] for profile in results),
+            "profiles_with_different_confirmed_people": sum(len(profile["operator_confirmed_labels"]) > 1 for profile in results),
+            "confirmed_duplicate_profiles": [{"person_label": label, "profile_ids": identifiers}
+                                             for label, identifiers in confirmed_profiles.items() if len(identifiers) > 1],
+            "scope": "Exact source hashes from reviewed candidate promotion provenance, without similarity inference. "
+                     "Guided enrollment and templates do not label passive captures. Partial sources stay unknown; "
+                     "conflicting names do not become truth. Assumes the operator's naming check was correct. "
+                     "No independent visit labels, missed-visitor coverage or population accuracy claim.",
+        },
         "attendance_context_complete": bool(attendance.get("complete")),
         "attendance_context_basis": "journal_same_track_and_source_time_only",
         "attendance_context_labels": sorted({str(event["identity_label"]) for event in attendance.get("events", [])}),
@@ -1326,7 +1256,6 @@ def main() -> None:
     candidates = subcommands.add_parser("candidates")
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
-    candidates.add_argument("--review-output", type=Path, help="create a private offline HTML packet for independent human labels")
     comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
     comparison.add_argument("path", type=Path, help="native face collection SQLite store")
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
@@ -1358,8 +1287,6 @@ def main() -> None:
         result = recording_inventory(args.path)
     elif args.command == "candidates":
         result = candidate_diagnostics(args.path, args.labels)
-        if args.review_output is not None:
-            result.update(candidate_review_packet(args.path, args.review_output))
     elif args.command == "compare":
         result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance)
         if args.output is not None:

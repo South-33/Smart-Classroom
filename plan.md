@@ -155,6 +155,12 @@ reports. The normal admin check-and-name action can confirm the included sources
 reuse that evidence without a second routine task. Preserve the automatic result
 before confirmation so manual corrections cannot inflate the score.
 
+The private comparison now reuses exact hashes from normal reviewed-candidate
+promotion provenance. It can flag mixed groups and duplicate fragments without
+an extra labeling job. Unconfirmed sources remain unknown. The current named
+registry has no such confirmations; guided enrollment source hashes overlap
+none of the preserved passive captures.
+
 Matching an embedding against the same recognizer's enrolled reference is a
 useful diagnostic, not independent proof that a join is correct. Ordinary naming
 also does not reveal all missed visitors or duplicates outside the checked group.

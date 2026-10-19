@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sqlite3
 from contextlib import closing
 from datetime import datetime
 
@@ -53,6 +54,63 @@ def _capture(tmp_path, visits: list[tuple[int, float, list[float]]]):
 
 def _compare(path, registry, **kwargs):
     return compare_collected_profiles(path, registry, attendance_path=path.parent / "missing-attendance.sqlite3", **kwargs)
+
+
+def _confirmed_sources(path, registry, person_for_track, *, bucket="candidate_center", limit=None):
+    with closing(sqlite3.connect(path)) as db:
+        rows = db.execute("SELECT track_id,embedding,face_sha256 FROM captures ORDER BY rowid").fetchall()
+    samples = {}
+    for track, raw, digest in rows[:limit]:
+        sample = EnrollmentSample(np.frombuffer(raw, dtype='<f4').copy(), bucket=bucket,
+            source_sha256=digest, source_session_id="operator-reviewed-session", source_media_manifest_hash="a" * 64)
+        samples.setdefault(person_for_track[track], []).append(sample)
+    records = [EnrollmentRecord(person, [s.embedding for s in sources], samples=sources)
+               for person, sources in samples.items()]
+    EnrollmentRegistry({BACKEND: EnrollmentStore(records, embedding_backend=BACKEND)}).save(registry)
+
+
+def test_normal_naming_provenance_exposes_mixed_automatic_group_without_changing_it(tmp_path):
+    path, registry = _capture(tmp_path, [(1, 1000, [0, 1]), (2, 10000, [2, 3])])
+    automatic = [p['encounter_ids'] for p in _compare(path, registry)['profiles']]
+    _confirmed_sources(path, registry, {1: "Alice", 2: "Bob"})
+    before = path.read_bytes(), registry.read_bytes()
+    report = _compare(path, registry)
+    assert [p['encounter_ids'] for p in report['profiles']] == automatic
+    proof = report['operator_source_confirmations']
+    assert proof['confirmed_captures'] == 4
+    assert proof['profiles_with_different_confirmed_people'] == 1
+    assert proof['fully_confirmed_single_person_profiles'] == 0
+    assert (path.read_bytes(), registry.read_bytes()) == before
+
+
+def test_normal_naming_provenance_finds_duplicate_fragments_and_leaves_partial_review_unknown(tmp_path):
+    path, registry = _capture(tmp_path, [(1, 1000, [0, 1]), (2, 1000, [2, 3])])
+    _confirmed_sources(path, registry, {1: "Alice", 2: "Alice"})
+    proof = _compare(path, registry)['operator_source_confirmations']
+    assert proof['fully_confirmed_single_person_profiles'] == 2
+    assert len(proof['confirmed_duplicate_profiles'][0]['profile_ids']) == 2
+    _confirmed_sources(path, registry, {1: "Alice", 2: "Alice"}, limit=1)
+    report = _compare(path, registry)
+    assert report['operator_source_confirmations']['confirmed_captures'] == 1
+    assert not any(p['fully_confirmed_single_person'] for p in report['profiles'])
+    # An exact guided-source hash does not mean a passive face was reviewed.
+    _confirmed_sources(path, registry, {1: "Alice", 2: "Alice"}, bucket="center")
+    assert _compare(path, registry)['operator_source_confirmations']['confirmed_captures'] == 0
+
+
+def test_conflicting_names_for_one_exact_source_do_not_become_identity_truth(tmp_path):
+    path, registry = _capture(tmp_path, [(1, 1000, [0, 1])])
+    _confirmed_sources(path, registry, {1: "Alice"}, limit=1)
+    saved = EnrollmentRegistry.load(registry)
+    alice = saved.stores[BACKEND].records[0]
+    saved.stores[BACKEND].records.append(EnrollmentRecord("Bob", alice.embeddings, samples=alice.samples))
+    saved.save(registry)
+    report = _compare(path, registry)
+    proof = report['operator_source_confirmations']
+    assert proof['sources_with_conflicting_names'] == 1
+    assert proof['confirmed_captures'] == 0
+    assert proof['profiles_with_different_confirmed_people'] == 0
+    assert not report['profiles'][0]['fully_confirmed_single_person']
 
 
 def test_known_visitors_collect_anonymously_and_compare_without_mutating_enrollment(tmp_path):
