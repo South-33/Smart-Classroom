@@ -263,6 +263,8 @@ source/hash set and explicit human attestation are required. Pending crops and
 reviewed-but-uncertain crops stay separate. Responses are retained by hash,
 labels save atomically, and changed provenance rejects evaluation. Attestation
 does not certify reviewer correctness or create visit labels or a live holdout.
+For a tool-based review, use `review-index.json` to locate exact PNGs, edit the
+prepared `answers.json`, then import it and run `report`; the browser is optional.
 
 `pilot_gallery_eval candidates` also reports the first failed automatic grouping
 check for each encounter and any later withdrawal. These are policy diagnostics,

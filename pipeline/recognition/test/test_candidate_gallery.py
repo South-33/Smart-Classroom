@@ -1023,6 +1023,11 @@ def test_human_review_packet_freezes_all_exact_pixels_and_resumes_without_source
     with closing(sqlite3.connect(source)) as database:
         saved = dict(database.execute("SELECT capture_id,face_png FROM captures"))
     display = json.loads((packet / "review-index.json").read_bytes())
+    draft = json.loads((packet / "answers.json").read_bytes())
+    assert draft["manifest_sha256"] == result["manifest_sha256"]
+    assert draft["human_attestation"] is False
+    assert len(draft["decisions"]) == 4
+    assert all(row["status"] == "pending" and row["label"] is None for row in draft["decisions"])
     for item in (item for group in display["groups"] for item in group["items"]):
         assert (packet / item["image"]).read_bytes() == saved[item["item_id"]]
         assert hashlib.sha256(saved[item["item_id"]]).hexdigest() == item["source_sha256"]

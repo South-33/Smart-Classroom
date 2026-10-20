@@ -217,6 +217,13 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
         manifest.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         manifest_hash = _sha256(manifest)
         payload = {"manifest_sha256": manifest_hash, "groups": display}
+        answers = {
+            "version": 1, "manifest_sha256": manifest_hash, "review_method": "human_visual",
+            "human_attestation": False,
+            "decisions": [{"item_id": item["item_id"], "source_sha256": item["source_sha256"],
+                           "status": "pending", "label": None, "note": ""} for item in items],
+        }
+        (staging / "answers.json").write_text(json.dumps(answers, indent=2) + "\n", encoding="utf-8")
         template = Path(__file__).with_name("label_review.html").read_text(encoding="utf-8")
         viewer = template.replace("__REVIEW_DATA__", json.dumps(payload).replace("<", "\\u003c"))
         (staging / "review.html").write_text(viewer, encoding="utf-8")
