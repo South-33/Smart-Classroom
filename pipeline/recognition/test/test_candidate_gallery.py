@@ -980,6 +980,11 @@ def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp
     assert audit["distinct_eligible_sources_per_encounter"] == {0: 1, 1: 1, 2: 1}
     assert audit["profiles_with_eligible_captures"] == 2
     assert audit["profiles_ready_to_review"] == 1
+    assert audit["grouping_decisions"]["admission_counts"] == {
+        "insufficient_distinct_sources": 1, "no_compatible_root": 1, "ineligible_source": 1,
+    }
+    assert audit["grouping_decisions"]["recheck_counts"] == {}
+    assert len(audit["grouping_decisions"]["components"]) == 3
     assert audit["reviewed_cross_visit_pair_recall"] is None
     assert path.read_bytes() == before
 

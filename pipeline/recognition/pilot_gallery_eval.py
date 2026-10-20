@@ -1129,7 +1129,8 @@ def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_rev
         database.row_factory = sqlite3.Row
         rows = _capture_rows(database)
     encounters = {str(row["encounter_id"]) for row in rows}
-    profiles = build_candidate_profiles(rows, replay_review_topology(encounters, []))
+    decisions: list[dict[str, Any]] = []
+    profiles = build_candidate_profiles(rows, replay_review_topology(encounters, []), decisions=decisions)
     captures = [capture_quality(row) for row in rows]
     current_members = {
         member
@@ -1213,6 +1214,15 @@ def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_rev
         ).items())),
         "profiles": len(profiles),
         "grouping_basis": "automatic_anonymous_profiles_without_manual_inputs",
+        "grouping_decisions": {
+            "admission_counts": dict(Counter(item["reason"] for item in decisions if item["phase"] == "admission")),
+            "recheck_counts": dict(Counter(item["reason"] for item in decisions if item["phase"] == "recheck")),
+            "components": decisions,
+            "scope": "First failed production check per component in retained capture order, then final-root rechecks. "
+                     "Each component has one result per phase. A separate component is not proof of a different "
+                     "person or a false split. Counts do not predict gains from relaxing a rule. No identity labels, "
+                     "named references or manual corrections are used.",
+        },
         "profiles_with_eligible_captures": sum(profile["usable_capture_count"] > 0 for profile in profiles),
         "profiles_ready_to_review": sum(profile["ready_to_review"] for profile in profiles if profile["current_crop_contract"]),
         "current_crop_encounters": len(current_members),

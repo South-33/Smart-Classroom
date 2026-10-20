@@ -197,12 +197,16 @@ def matching_root(source_scores: np.ndarray) -> int | None:
 def build_candidate_profiles(
     rows: Sequence[Mapping[str, Any]],
     topology: Mapping[str, Any],
+    *,
+    decisions: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Suggest direct seed matches, never a transitive similarity chain.
 
     Each group keeps the first encounter's first two samples as its reference.
     Added encounters never expand that reference. Two source faces must agree;
     simultaneous same-camera tracks and explicit cannot-links stay separate.
+    Optional private diagnostics record the first failed check per component,
+    including later rechecks. They do not infer identity or change decisions.
     """
     by_encounter: dict[str, list[int]] = {}
     namespaces: dict[tuple[str, int, str], list[int]] = {}
@@ -242,12 +246,33 @@ def build_candidate_profiles(
     groups: list[_Group] = []
     eligible_seeds: dict[tuple[str, int, str], list[_Group]] = {}
 
-    def matching_group(component: set[str], positions: list[int], namespace: tuple[str, int, str] | None) -> _Group | None:
+    def matching_group(component: set[str], positions: list[int], namespace: tuple[str, int, str] | None, *, original: _Group | None = None) -> _Group | None:
         matrix = comparisons.get(namespace)
         seeds = eligible_seeds.get(namespace, [])
         captures = [rows[position] for position in positions]
-        if matrix is None or not seeds or not all(qualities[position]["eligible"] for position in positions) or len({str(row["face_sha256"]) for row in captures}) < 2:
-            return None
+        distinct_sources = len({str(row["face_sha256"]) for row in captures})
+
+        def finish(reason: str, group: _Group | None = None) -> _Group | None:
+            if decisions is not None:
+                decisions.append({
+                    "phase": "recheck" if original is not None else "admission",
+                    "encounter_ids": sorted(component),
+                    "capture_count": len(positions),
+                    "distinct_sources": distinct_sources,
+                    "compatible_roots": len(seeds),
+                    "reason": "different_root" if group is not None and original is not None and group is not original else reason,
+                    "target_profile_id": "candidate-" + str(rows[group.seed[0]]["encounter_id"]) if group else None,
+                })
+            return group
+
+        if not all(qualities[position]["eligible"] for position in positions):
+            return finish("ineligible_source")
+        if distinct_sources < 2:
+            return finish("insufficient_distinct_sources")
+        if matrix is None:
+            return finish("incompatible_or_invalid_embeddings")
+        if not seeds:
+            return finish("no_compatible_root")
         query_positions = [local_position[position] for position in positions]
         seed_positions = [local_position[position] for group in seeds for position in group.seed]
         source_scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=2)
@@ -255,16 +280,22 @@ def build_candidate_profiles(
         # the whole query can hide one source's rival behind another's low score.
         best = matching_root(source_scores)
         if best is None:
-            return None
+            if decisions is None:
+                return None
+            # If each source clears some root's floor, disagreement or a
+            # close rival prevents a common winner. These are policy reasons,
+            # not proof that the sources depict the same or different people.
+            reason = "similarity_floor" if np.any(source_scores.max(axis=1) < PROFILE_MATCH_THRESHOLD) else "competing_roots"
+            return finish(reason)
         group = seeds[best]
         others = group.members - component
         # Physical exclusions can veto a join, never hide a close competitor
         # and promote a less certain alternative after an incorrect admission.
         if any(frozenset((first, second)) in cannot_link for first in component for second in others):
-            return None
+            return finish("explicit_separation")
         if _overlap(component, others, windows):
-            return None
-        return group
+            return finish("same_camera_overlap")
+        return finish("matched", group)
 
     for component in components:
         positions = sorted((position for member in component for position in by_encounter[member]), key=lambda position: sequence[position])
@@ -293,7 +324,7 @@ def build_candidate_profiles(
     # Decide all removals before mutation; detached encounters do not seed more
     # decisions or move to another identity during this pass.
     rejected = [(group, component, positions) for group in groups for component, positions in group.admissions
-                if matching_group(component, positions, group.namespace) is not group]
+                if matching_group(component, positions, group.namespace, original=group) is not group]
     for group, component, positions in rejected:
         group.members.difference_update(component)
         removed = set(positions)

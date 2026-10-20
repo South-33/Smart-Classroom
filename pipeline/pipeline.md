@@ -253,6 +253,11 @@ groups. Each answer saves atomically to private `labels.jsonl`. This tool suppli
 no image viewer, identity comparison or labels; its results depend on labels
 established outside it and never alter enrollment or live group state.
 
+`pilot_gallery_eval candidates` also reports the first failed automatic grouping
+check for each encounter and any later withdrawal. These are policy diagnostics,
+not verified false splits or predicted gains from relaxing that check. The trace
+comes from the production grouping function, without a second rule implementation.
+
 Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
 `capture_id`, `source_face_sha256`, `verdict` (`usable`, `reject`, `uncertain`),
 `defects` and optional `notes`. Defect tags are `blur`, `lighting`, `occlusion`,
@@ -294,6 +299,16 @@ is a simpler candidate than an angle hierarchy, but changes the acceptance
 region and needs independent return and hard-negative evidence before adoption.
 These selected encounters and same-session probes do not measure visitor recall
 or identity accuracy. See the pose study in the existing receipt below.
+
+The October 20 supplied review summary binds 60 frozen crops in 31 encounters
+to ten pseudonymous people across 29 cards. It is a selected failure subset,
+without visit labels or an independent holdout. On its 33 same-person encounter
+pairs, production joins two, fixed-centroid single-query grouping joins 11, and
+complete linkage joins 15 but admits 19 unreviewed encounters into reviewed
+groups. These trials do not establish safe gains or justify a live rule change.
+Preserve the private source-bound claims and comparison under recognition's
+`output/passive-review-20261019/supplied-summary*`; obtain broader reviewed
+returns and hard negatives before choosing references or relaxing source counts.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible

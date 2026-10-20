@@ -95,6 +95,61 @@ def test_later_competitor_reopens_an_earlier_provisional_join() -> None:
     assert sorted(sorted(profile["encounter_ids"]) for profile in profiles) == [["a"], ["b"], ["query"]]
 
 
+@pytest.mark.parametrize(("angles", "visit", "reason"), [
+    ([0], 2, "insufficient_distinct_sources"),
+    ([100, 101], 2, "similarity_floor"),
+    ([0, 1], 1, "same_camera_overlap"),
+    ([0, 1], 2, "matched"),
+])
+def test_grouping_diagnostics_explain_checks_without_changing_profiles(angles, visit, reason) -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("query", angles, visit=visit)
+    topology = replay_review_topology({row["encounter_id"] for row in rows}, [])
+    decisions = []
+    expected = build_candidate_profiles(rows, topology)
+    actual = build_candidate_profiles(rows, topology, decisions=decisions)
+    assert actual == expected
+    decision = next(item for item in decisions if item["encounter_ids"] == ["query"] and item["phase"] == "admission")
+    assert decision["reason"] == reason
+    assert decision["target_profile_id"] == ("candidate-a" if reason == "matched" else None)
+
+
+@pytest.mark.parametrize(("rival_angles", "reason"), [
+    ([90, 91], "competing_roots"), ([60, 61], "different_root"),
+])
+def test_grouping_diagnostics_include_withdrawn_admissions(rival_angles, reason) -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("query", [45, 46], visit=2) + _rows("b", rival_angles, visit=3)
+    topology = replay_review_topology({row["encounter_id"] for row in rows}, [])
+    decisions = []
+    assert build_candidate_profiles(rows, topology, decisions=decisions) == _profiles(rows)
+    query = [item for item in decisions if item["encounter_ids"] == ["query"]]
+    assert [(item["phase"], item["reason"]) for item in query] == [
+        ("admission", "matched"), ("recheck", reason),
+    ]
+
+
+def test_grouping_diagnostics_preserve_source_and_review_exclusions() -> None:
+    roots = _rows("a", [0, 1], visit=1)
+    for change, reason in (("quality", "ineligible_source"), ("pixels", "insufficient_distinct_sources"),
+                           ("backend", "no_compatible_root"), ("embedding", "incompatible_or_invalid_embeddings"),
+                           ("review", "explicit_separation")):
+        query = _rows("query", [0, 1], visit=2)
+        topology = {"profiles": [{"a"}, {"query"}], "cannot_link_pairs": []}
+        if change == "quality":
+            query[0]["quality_json"] = "{}"
+        elif change == "pixels":
+            query[1]["face_sha256"] = query[0]["face_sha256"]
+        elif change == "backend":
+            for row in query:
+                row["backend_id"] = "other"
+        elif change == "embedding":
+            query[0]["embedding"] = np.zeros(2, dtype="<f4").tobytes()
+        else:
+            topology["cannot_link_pairs"] = [["a", "query"]]
+        decisions = []
+        assert build_candidate_profiles(roots + query, topology, decisions=decisions) == build_candidate_profiles(roots + query, topology)
+        assert next(item for item in decisions if item["encounter_ids"] == ["query"])["reason"] == reason
+
+
 def test_ambiguous_competitors_remain_separate() -> None:
     rows = _rows("a", [0, 1], visit=1)
     rows += _rows("b", [100, 101], visit=2)
