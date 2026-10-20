@@ -35,5 +35,10 @@ if ($binDir -notin $entries) {
     Write-Host "Added $binDir to the user PATH. Open a new terminal before using smartcampus."
 }
 
+& $remoteScript -BuildOnly
+if ($LASTEXITCODE -ne 0) {
+    throw "SmartCampus desktop app build failed."
+}
+
 Write-Host "Installed global SmartCampus launcher: $target"
-Write-Host "Run 'smartcampus' from any terminal to open SmartCampus in your default browser."
+Write-Host "Run 'smartcampus' from any terminal to open the SmartCampus app."

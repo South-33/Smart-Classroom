@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteDayKey, siteDayValue } from "./siteTime";
+import { siteDayKey, siteDayStartMs, siteDayValue, siteDayWeekday } from "./siteTime";
 
 function dayIn(timeZone: string, date: Date): string {
   const parts = Object.fromEntries(
@@ -23,5 +23,11 @@ describe("site day", () => {
     expect(dayIn("America/Los_Angeles", instant)).toBe("2026-10-07");
     expect(siteDayValue(instant)).toBe("2026-10-08");
     expect(siteDayKey(instant.getTime() / 1000)).toBe("2026-10-08");
+  });
+
+  it("keeps campus weekday identity stable for plain calendar days", () => {
+    expect(siteDayWeekday("2026-10-16")).toBe("Friday");
+    expect(siteDayWeekday("2026-10-19")).toBe("Monday");
+    expect(new Date(siteDayStartMs("2026-10-16")!).toISOString()).toBe("2026-10-15T17:00:00.000Z");
   });
 });

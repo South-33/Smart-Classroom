@@ -89,7 +89,7 @@ input,select{font:inherit;color:inherit}
 .win{width:46px;height:var(--tb);display:grid;place-items:center;color:#ccc}
 
 .app{
-  --rail-w:clamp(300px,calc((100vh - var(--tb) - var(--tl-h) - 122px)*.8889 + 24px),46vw);
+  --rail-w:clamp(300px,calc((100vh - var(--tl-h) - 122px)*.8889 + 24px),46vw);
   flex:1;min-height:0;display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;container-type:inline-size}
@@ -401,6 +401,16 @@ body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(
 .card-m:has(.tools){flex:1;min-width:0;justify-content:flex-end}
 .tools{display:flex;gap:8px;min-width:0;flex:1;justify-content:flex-end}
 .tools .field{flex:1 1 80px;min-width:0;max-width:200px;font-family:var(--font-ui)}
+.enrollment-tools{align-items:center}
+.enrollment-filter{flex:none}
+.enrollment-filter button{flex:none;overflow:visible;text-overflow:clip}
+.role-picker{position:relative;min-width:0}
+.role-picker>summary{list-style:none}
+.role-picker>summary::-webkit-details-marker{display:none}
+.role-picker[open]>.pick{background:var(--sunk)}
+.role-picker[open] .chev{transform:rotate(180deg)}
+.role-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:25;background:var(--raised);box-shadow:0 12px 32px rgba(0,0,0,.14),0 0 0 1px var(--hair);padding:4px}
+.role-menu .opt{height:34px}
 
 /* ==========================================================================
    10b. PICKER (styled dropdown) + TOAST ACTION + ROOM/DOOR BITS
@@ -444,7 +454,7 @@ body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(
 @media (hover:none){.edit-btn{display:grid}}
 
 @media (min-width:900px) and (max-width:1180px){
-  .app{--rail-w:clamp(280px,calc((100vh - var(--tb) - var(--tl-h) - 122px)*.8889 + 24px),34vw)}
+  .app{--rail-w:clamp(280px,calc((100vh - var(--tl-h) - 122px)*.8889 + 24px),34vw)}
 }
 @container (max-width:760px){
   .main{--pad:16px}
@@ -518,6 +528,7 @@ body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(
 .page-pane.active{display:flex;flex:1;flex-direction:column}
 .page-pane>.page{width:100%;max-width:1200px;margin-inline:auto;min-height:0}
 .nav-status button{color:inherit}
+.nav-status .nav-theme{color:var(--ink-2)}
 .nav-status .engine-menu>summary{cursor:pointer;list-style:none}
 .nav-status .engine-menu>summary::-webkit-details-marker{display:none}
 .nav-status .engine-menu{position:relative}

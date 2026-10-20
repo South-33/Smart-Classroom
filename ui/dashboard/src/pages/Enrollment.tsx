@@ -55,6 +55,7 @@ export function EnrollmentPage({
   const [nameDraft, setNameDraft] = useState("");
   const [recoveryId, setRecoveryId] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const pendingIdentityState = useRef(new Map<string, boolean>());
   const pendingIdentityRoles = useRef(new Map<string, IdentityRole[]>());
@@ -80,6 +81,12 @@ export function EnrollmentPage({
   useEffect(() => {
     setNameDraft(selected ?? "");
   }, [selected]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = window.setTimeout(() => setConfirmDelete(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
 
   const enrollment = record(status?.enrollment);
   const count = number(enrollment.identity_count, rows.length);
@@ -151,12 +158,12 @@ export function EnrollmentPage({
 
   async function remove(label = selected) {
     if (!label) return;
-    if (!window.confirm(`Delete ${label} from enrollment? This removes the person completely.`)) return;
     setWorking(true);
     try {
       await sendControl("identity.delete", { label });
       setRows((current) => current.filter((row) => row.label !== label));
       setMessage(`${label} deleted.`);
+      setConfirmDelete(null);
       setSelected(null);
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -185,13 +192,15 @@ export function EnrollmentPage({
       <section className="card">
         <header className="card-h">
           <b>Enrolled · {count}</b>
-          <span className="tools">
-            <div className="seg" role="group" aria-label="Enrollment filter">
-              <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
-              <button type="button" aria-pressed={filter === "active"} onClick={() => setFilter("active")}>Active {active}</button>
-              <button type="button" aria-pressed={filter === "inactive"} onClick={() => setFilter("inactive")}>Inactive {inactive}</button>
-            </div>
-            <input className="field" type="search" placeholder="Search" aria-label="Search enrolled people" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <span className="card-m">
+            <span className="tools enrollment-tools">
+              <div className="seg enrollment-filter" role="group" aria-label="Enrollment filter">
+                <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+                <button type="button" aria-pressed={filter === "active"} onClick={() => setFilter("active")}>Active {active}</button>
+                <button type="button" aria-pressed={filter === "inactive"} onClick={() => setFilter("inactive")}>Inactive {inactive}</button>
+              </div>
+              <input className="field" type="search" placeholder="Search" aria-label="Search enrolled people" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </span>
           </span>
         </header>
 
@@ -218,36 +227,52 @@ export function EnrollmentPage({
                     }}
                   />
                 ) : (
-                  <button className="person-name" type="button" onClick={() => setSelected(row.label)} title="Rename or edit roles">{row.label}</button>
+                  <>
+                    <button
+                      className="person-name"
+                      type="button"
+                      onDoubleClick={() => setSelected(row.label)}
+                      onKeyDown={(event) => { if (event.key === "Enter") setSelected(row.label); }}
+                      title="Double-click to rename"
+                    >
+                      {row.label}
+                    </button>
+                    <button className="icon-btn edit-btn" type="button" onClick={() => setSelected(row.label)} aria-label={`Rename ${row.label}`}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 11.5V13h1.5l7.2-7.2-1.5-1.5L3 11.5Zm8-8 1.2-1.2a1 1 0 0 1 1.4 0l.1.1a1 1 0 0 1 0 1.4L12.5 5" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+                    </button>
+                  </>
                 )}
                 {editing ? <button className="btn btn--sm" type="button" disabled={working || !nameDraft.trim() || nameDraft.trim() === row.label} onClick={() => void rename()}>Save</button> : null}
               </div>
 
-              <div className="pick pick--roles">
-                <span className="role-tags">
-                  {editing ? IDENTITY_ROLES.map((role) => (
-                    <button
-                      className={`role-tag ${row.roles.includes(role) ? "is-selected" : ""}`}
-                      type="button"
-                      key={role}
-                      disabled={working}
-                      aria-pressed={row.roles.includes(role)}
-                      onClick={() => toggleRole(row.label, role)}
-                    >
-                      {identityRoleLabels[role]}
+              <details className="role-picker">
+                <summary className="pick pick--roles" aria-label={`Roles for ${row.label}`}>
+                  <span className="role-tags">
+                    {row.roles.length ? row.roles.map((role) => <span className="role-tag" key={role}>{identityRoleLabels[role]}</span>) : <span className="muted">No roles</span>}
+                  </span>
+                  <span className="chev" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="role-menu">
+                  {IDENTITY_ROLES.map((role) => (
+                    <button className="opt" type="button" key={role} disabled={working} aria-selected={row.roles.includes(role)} onClick={() => toggleRole(row.label, role)}>
+                      <span>{identityRoleLabels[role]}</span><span aria-hidden="true">{row.roles.includes(role) ? "✓" : ""}</span>
                     </button>
-                  )) : row.roles.length ? row.roles.map((role) => <span className="role-tag" key={role}>{identityRoleLabels[role]}</span>) : <span className="muted">No roles</span>}
-                </span>
-              </div>
+                  ))}
+                </div>
+              </details>
 
               <span className="mono muted tmpl">{row.templates || "—"}</span>
               <span className="r-active">
                 <Switch checked={row.enabled} onChange={(enabled) => void toggleIdentity(row.label, enabled)} disabled={working} ariaLabel={`${row.label} active`} />
               </span>
               <span className="r-del">
-                <button className="icon-btn" type="button" disabled={working} aria-label={`Delete ${row.label}`} title="Delete" onClick={() => void remove(row.label)}>
-                  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
-                </button>
+                {confirmDelete === row.label ? (
+                  <button className="btn btn--danger btn--sm" type="button" disabled={working} onClick={() => void remove(row.label)}>Delete?</button>
+                ) : (
+                  <button className="icon-btn" type="button" disabled={working} aria-label={`Delete ${row.label}`} title="Delete" onClick={() => setConfirmDelete(row.label)}>
+                    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+                  </button>
+                )}
               </span>
             </div>
           );
@@ -256,7 +281,7 @@ export function EnrollmentPage({
       </section>
 
       <details className="card enrollment-recovery">
-        <summary className="disclosure"><span className="label">Enrollment recovery</span><span className="muted">Advanced <i className="chev">›</i></span></summary>
+        <summary className="disclosure"><span className="label">Enrollment recovery</span><span className="muted">Advanced <i className="chev">⌄</i></span></summary>
         <div className="hl-body">
           <div className="row row--note"><span>Retry a hosted enrollment only when web capture finished but Jetson processing did not.</span></div>
           <div className="row">

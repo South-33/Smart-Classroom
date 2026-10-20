@@ -1,16 +1,15 @@
-import { siteDayValue } from "../lib/siteTime";
+import { siteDayStartMs, siteDayValue } from "../lib/siteTime";
 
-function parseLocalDay(value: string): Date | null {
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return null;
-  const date = new Date(year, month - 1, day);
-  return Number.isNaN(date.getTime()) ? null : date;
+function parseDisplayDay(value: string): Date | null {
+  const start = siteDayStartMs(value);
+  return start == null ? null : new Date(start);
 }
 
 export function formatDayValue(value: string): string {
-  const date = parseLocalDay(value);
+  const date = parseDisplayDay(value);
   if (!date) return value;
   return new Intl.DateTimeFormat(undefined, {
+    timeZone: "Asia/Phnom_Penh",
     day: "numeric",
     month: "short",
     year: "numeric",

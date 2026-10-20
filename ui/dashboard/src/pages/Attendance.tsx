@@ -13,7 +13,7 @@ import {
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
 import type { IdentityRole } from "../lib/identityRoles";
-import { siteDayKey } from "../lib/siteTime";
+import { siteDayKey, siteDayWeekday } from "../lib/siteTime";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
@@ -106,6 +106,10 @@ async function fetchDay(path: string): Promise<AttendanceDayPayload> {
   try {
     const payload = await apiGet<AttendanceDayPayload>(path);
     if (payload.available === false) throw new Error(payload.error || "Attendance data is unavailable");
+    const expected = new URL(path, window.location.origin).searchParams.get("date");
+    if (expected && payload.date !== expected) {
+      throw new Error(`Attendance day mismatch: requested ${expected}, received ${payload.date || "unknown"}`);
+    }
     return payload;
   } catch (error) {
     const state = attendanceError(error);
@@ -382,6 +386,12 @@ export function AttendancePage({
 
   const selectedMoment = selectedTimeline.find((moment) => moment.id === expandedTimelineMoment) ?? null;
   const selectedChildren = selectedMoment?.events.slice(1) ?? [];
+  const primarySelectionIndex = mode === "students"
+    ? visibleRows.findIndex((row) => row.subject.id === selectedId)
+    : unnamedHours.findIndex((group) => group.hour === selectedUnnamedHour);
+  const secondarySelectionIndex = mode === "students"
+    ? selectedTimeline.findIndex((moment) => moment.id === expandedTimelineMoment)
+    : activeUnnamedHour?.blocks.findIndex((block) => block.startMinute === selectedUnnamedBlock) ?? -1;
   const presencePercent = (epoch: number) => {
     if (!epoch) return 0;
     const parts = new Intl.DateTimeFormat("en-GB", {
@@ -403,8 +413,8 @@ export function AttendancePage({
         selectedDay={selectedDay}
         onMonthChange={changeMonth}
         onDayChange={changeSelectedDay}
-        ariaLabel="Student attendance calendar"
-        meta={<span title={dataError ?? undefined}>{formatDayValue(selectedDay)} · {dayLoading ? "checking…" : dayEvidenceAvailable ? `${presentCount} of ${subjects.length} seen · ${entries} in · ${exits} out` : "evidence unavailable"}</span>}
+        ariaLabel="Student activity calendar"
+        meta={<span title={dataError ?? undefined}>{siteDayWeekday(selectedDay)} · {formatDayValue(selectedDay)} · {dayLoading ? "checking…" : dayEvidenceAvailable ? `${presentCount} of ${subjects.length} seen · ${entries} in · ${exits} out` : "evidence unavailable"}</span>}
         cell={(cellDay) => {
           const count = cellDay === selectedDay && !dayLoading ? presentCount : monthStudentCounts.get(cellDay) ?? 0;
           const ratio = subjects.length ? count / subjects.length : 0;
@@ -437,6 +447,14 @@ export function AttendancePage({
               </div>
             </header>
             <div className="list">
+              <i
+                className="sel"
+                aria-hidden="true"
+                style={{
+                  transform: `translateY(calc(var(--row) * ${Math.max(primarySelectionIndex, 0)}))`,
+                  opacity: primarySelectionIndex >= 0 ? 1 : 0,
+                }}
+              />
               {mode === "students" ? visibleRows.map((row) => {
                 const first = presencePercent(row.firstSeenAt);
                 const last = presencePercent(row.lastSeenAt);
@@ -486,11 +504,19 @@ export function AttendancePage({
           </section>
         </div>
 
-        <div className="slot">
+        <div className="slot is-in" key={`attendance-middle-${mode}-${selectedId ?? selectedUnnamedHour ?? "none"}`}>
           {mode === "students" && selected && selectedRow ? (
             <section className="card">
               <header className="card-h"><b>{selected.label}</b><span className="card-m">{selectedTimeline.length} moments · {selectedRow.statusLabel}</span></header>
               <div className="list">
+                <i
+                  className="sel"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateY(calc(var(--row) * ${Math.max(secondarySelectionIndex, 0)}))`,
+                    opacity: secondarySelectionIndex >= 0 ? 1 : 0,
+                  }}
+                />
                 {selectedTimeline.map((moment) => {
                   const link = recordingLink(moment.event);
                   const selectedMomentId = expandedTimelineMoment === moment.id;
@@ -522,6 +548,14 @@ export function AttendancePage({
                 <span className="card-m">{activeUnnamedHour.episodes.length} episodes</span>
               </header>
               <div className="list">
+                <i
+                  className="sel"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateY(calc(var(--row) * ${Math.max(secondarySelectionIndex, 0)}))`,
+                    opacity: secondarySelectionIndex >= 0 ? 1 : 0,
+                  }}
+                />
                 {activeUnnamedHour.blocks.map((block) => {
                   const max = Math.max(1, ...activeUnnamedHour.blocks.map((item) => item.episodes.length));
                   return (
@@ -548,7 +582,7 @@ export function AttendancePage({
           ) : null}
         </div>
 
-        <div className="slot">
+        <div className="slot is-in" key={`attendance-detail-${mode}-${expandedTimelineMoment ?? selectedUnnamedBlock ?? "none"}`}>
           {mode === "students" && selectedMoment ? (
             <section className="card">
               <header className="card-h"><b>{selectedMoment.title}</b><span className="card-m">{clock(selectedMoment.startAt)}</span></header>

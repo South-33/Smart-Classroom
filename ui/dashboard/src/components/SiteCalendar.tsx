@@ -11,8 +11,8 @@ export interface CalendarCell {
 function monthCells(month: string): Array<{ day: string | null; date: number | null }> {
   const [year, monthNumber] = month.split("-").map(Number);
   if (!year || !monthNumber) return [];
-  const count = new Date(year, monthNumber, 0).getDate();
-  const mondayOffset = (new Date(year, monthNumber - 1, 1).getDay() + 6) % 7;
+  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const mondayOffset = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
   const cells: Array<{ day: string | null; date: number | null }> = Array.from(
     { length: mondayOffset },
     () => ({ day: null, date: null }),

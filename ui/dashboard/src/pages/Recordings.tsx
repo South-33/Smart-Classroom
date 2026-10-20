@@ -765,7 +765,8 @@ export function RecordingsPage({
     setMode(nextMode);
   };
 
-  const beginSeek = () => {
+  const beginSeek = (event?: { currentTarget?: HTMLElement | null }) => {
+    event?.currentTarget?.closest(".tl")?.classList.add("is-drag");
     if (eventJumpTimer.current !== null) {
       window.clearTimeout(eventJumpTimer.current);
       eventJumpTimer.current = null;
@@ -776,7 +777,8 @@ export function RecordingsPage({
     setSeeking(true);
   };
 
-  const commitSeek = async () => {
+  const commitSeek = async (event?: { currentTarget?: HTMLElement | null }) => {
+    event?.currentTarget?.closest(".tl")?.classList.remove("is-drag");
     if (!seekingRef.current) return;
     const seekId = seekRequest.current;
     seekingRef.current = false;
@@ -955,7 +957,7 @@ export function RecordingsPage({
                 return <button className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%`, animationDelay: `${index * 20}ms` }} type="button" aria-label={`${eventPrimaryLabel(event)}, ${formatClockPrecise(event.markerMs)}`} onClick={() => queueEventJump(event)} />;
               })}
               <span className="tl-head" style={{ left: `${timelineDurationSeconds > 0 ? Math.max(0, Math.min(100, ((positionMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100)) : 0}%` }}><span className="tl-flag">{formatClockPrecise(positionMs || timelineStartMs)}</span></span>
-              <input className="tl-range" aria-label="Recording time" type="range" min={0} max={Math.max(0.01, timelineDurationSeconds)} step={0.1} value={sliderValue} onChange={(event) => { const nextMs = timelineStartMs + Number(event.target.value) * 1000; positionRef.current = nextMs; setPositionMs(nextMs); }} onPointerDown={beginSeek} onPointerUp={() => void commitSeek()} onPointerCancel={() => void commitSeek()} onKeyDown={beginSeek} onKeyUp={() => void commitSeek()} onBlur={() => void commitSeek()} />
+              <input className="tl-range" aria-label="Recording time" type="range" min={0} max={Math.max(0.01, timelineDurationSeconds)} step={0.1} value={sliderValue} onChange={(event) => { const nextMs = timelineStartMs + Number(event.target.value) * 1000; positionRef.current = nextMs; setPositionMs(nextMs); }} onPointerDown={beginSeek} onPointerUp={(event) => void commitSeek(event)} onPointerCancel={(event) => void commitSeek(event)} onKeyDown={beginSeek} onKeyUp={(event) => void commitSeek(event)} onBlur={(event) => void commitSeek(event)} />
             </div>
             <div className="tl-hours"><span style={{ left: 0 }}>{formatClockMinute(timelineStartMs)}</span><span style={{ left: "100%" }}>{formatClockMinute(timelineEndMs)}</span></div>
             <div className="tl-bar">

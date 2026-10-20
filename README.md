@@ -56,18 +56,21 @@ available NVIDIA GPU, and reports unusable CUDA installations as errors. These
 Windows wheel pins do not replace the Jetson's platform-specific PyTorch build.
 
 Run `.\dev.ps1 dashboard` or `smartcampus` to open the configured Jetson
-dashboard in the default browser. For local UI
+dashboard in the standalone SmartCampus window. The thin desktop shell only owns
+the native window and same-origin navigation boundary; the Jetson still serves
+the one production React application and all dashboard APIs. For local UI
 development, set `SMARTCAMPUS_REMOTE_URL` to the Jetson URL and run
-`pnpm --dir ui/dashboard dev`.
-The launcher also honors `SMARTCAMPUS_REMOTE_URL`, so a private HTTPS address
-such as Tailscale Serve can replace the direct device URL without another client.
+`pnpm --dir ui/dashboard dev`. The launcher also honors
+`SMARTCAMPUS_REMOTE_URL`, so a private HTTPS address such as Tailscale Serve
+can replace the direct device URL without another client.
 
 For normal edits, run `.\dev.ps1 test <changed-owner-or-test-file> -q`, then deploy
 the affected service. Use `.\dev.ps1 verify` for broad changes; it runs Python
-checks and both web test/build suites. Test folders are
+checks, both web test/build suites, and the desktop-shell check. Test folders are
 discovered automatically. No test registry or release checklist needs updating.
 The Jetson serves the compiled dashboard directly, so the Jetson does not need
-Node, Rust, or a separate frontend service.
+Node, Rust, or a separate frontend service. Rust is only required on operator
+laptops that build the small standalone shell.
 
 For focused work, use these entry points; each domain owns its detailed command help:
 

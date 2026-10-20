@@ -12,9 +12,9 @@ or timer is needed.
 
 ## What runs
 
-One React/Vite app runs in the browser. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
+One React/Vite app runs in a browser engine. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
 
-The installed smartcampus command is only a convenience launcher for the same URL in the default browser. There is no separate native dashboard runtime or updater.
+The installed `smartcampus` command opens that same URL in a thin Tauri window on the operator laptop. The shell owns only the native window and same-origin navigation boundary; dashboard state, camera streaming, APIs and assets remain owned by the Jetson-served web app.
 
 The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
@@ -25,6 +25,11 @@ requested camera has a saved frame, the viewer reports unavailable footage
 instead of advancing a blank frame as successful playback.
 
 Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the browser's local timezone. A remote viewer therefore sees the same day boundary as the Jetson.
+Attendance's month cells are daily student-activity evidence, not scheduled
+classes. The dashboard shows the selected campus weekday explicitly and rejects
+an attendance response whose returned day differs from the requested day. A
+formal Friday/Monday class distinction needs a real timetable owner; it must not
+be inferred from sightings.
 
 ## Streaming
 
@@ -271,6 +276,12 @@ library, CSS framework or animation framework is needed.
 The application shell owns navigation, live cameras, live/recorded rail state,
 shared recording overlays, theme, connection, display and service controls.
 Attendance and Recordings command the same persistent recorded-media owner.
+The live rail is also the DVR entry point: dragging back selects a timestamp in
+the current campus-day/rolling window, and release hands that timestamp to the
+existing indexed recording reviewer. The live strip does not claim continuous
+saved coverage; real coverage and gaps come from the recording catalog after
+the handoff. The Live control returns the same rail to the fresh processed
+preview.
 
 Attendance Unnamed mode means periods of unnamed saved activity, not unknown
 people. Recording summary version 9 stores those per-camera intervals while the
@@ -301,11 +312,12 @@ over the tailnet/tunnel. Live media may be relayed/transcoded off-device when
 viewer scale warrants it. Never make the current Jetson service or empty-token
 mode public.
 
-Distribution is web-first. The previous Tauri shell duplicated a browser without
-native product behavior, bundling or an updater, so it was removed. The
-smartcampus Windows command remains as a convenience launcher that opens the
-configured Jetson URL in the default browser. No service worker/PWA cache is
-used; one web release path avoids stale application/API/biometric state.
+Distribution keeps one web application and a thin Windows shell. The
+`smartcampus` command opens the configured Jetson URL in a standalone Tauri
+window because the operator UX requires an app window without normal browser
+chrome. The shell does not bundle a second dashboard build, API client, cache or
+updater. No service worker/PWA cache is used; one Jetson-served web release path
+avoids stale application/API/biometric state.
 
 
 ## Final qualification

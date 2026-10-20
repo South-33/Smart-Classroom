@@ -50,11 +50,11 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson benchmark video [--case <name>]  Replay frozen real windows with production models"
     Write-Host "  .\dev.ps1 jetson benchmark collect <run>  Copy and verify a saved run before freeing duplicate device media"
     Write-Host "  .\dev.ps1 benchmark report <run>    Read saved measurements; compare <reference> <candidate> compares runs"
-    Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson dashboard in your default browser"
-    Write-Host "  smartcampus                    Open the dashboard globally (after ui/dashboard/client/install_command.ps1)"
+    Write-Host "  .\dev.ps1 dashboard           Open the configured Jetson dashboard in the SmartCampus app"
+    Write-Host "  smartcampus                    Open the SmartCampus app globally (after ui/dashboard/client/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "      Example: .\dev.ps1 test pipeline/passage/benchmark/test/test_production_replay.py -q"
-    Write-Host "  .\dev.ps1 verify              Check Python and both web frontends"
+    Write-Host "  .\dev.ps1 verify              Check Python, both web frontends, and the desktop shell"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
     Write-Host "  .\dev.ps1 link status         Show offline Jetson link adapters"
@@ -348,6 +348,20 @@ function Invoke-Verify {
         }
     }
 
+    if (-not (Test-ExternalCommand "cargo")) {
+        $failures.Add("Desktop shell: cargo is required for desktop shell verification")
+    }
+    else {
+        & $runStep "Desktop shell" {
+            Invoke-NativeChecked "cargo" @(
+                "check",
+                "--locked",
+                "--manifest-path",
+                "ui/dashboard/desktop/Cargo.toml"
+            ) "SmartCampus desktop shell check failed"
+        }
+    }
+
     if ($failures.Count) {
         throw ("Local verification failed:`n - " + ($failures -join "`n - "))
     }
@@ -423,7 +437,7 @@ function Invoke-Doctor {
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
     $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
-    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }

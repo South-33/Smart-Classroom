@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiGet, getLaunchConfig, sendControl, serviceAction, setConnection } from "./api";
 import { CameraPreview } from "./components/CameraPreview";
 import { DisplayControls } from "./components/DisplayControls";
 import { Switch } from "./components/Controls";
 import { record, text } from "./lib/data";
+import { siteDayStartMs, siteDayValue } from "./lib/siteTime";
 import { startSerialPoll } from "./lib/serialPoll";
 import { AttendancePage } from "./pages/Attendance";
 import { CamerasPage } from "./pages/Cameras";
@@ -64,9 +65,12 @@ export default function App() {
   const connectionGeneration = useRef(0);
   const lcdDialog = useRef<HTMLDialogElement>(null);
   const navRoot = useRef<HTMLElement>(null);
+  const mainRoot = useRef<HTMLElement>(null);
   const [navIndicator, setNavIndicator] = useState({ left: 0, width: 0 });
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
+  const [liveSeeking, setLiveSeeking] = useState(false);
+  const [liveScrubMs, setLiveScrubMs] = useState(() => Date.now());
 
   useEffect(() => {
     const update = () => setVisible(document.visibilityState !== "hidden");
@@ -86,6 +90,36 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem("smartcampus.theme", theme);
   }, [theme]);
+
+  useLayoutEffect(() => {
+    const body = document.body;
+    body.classList.add("is-intro");
+    const timer = window.setTimeout(() => body.classList.remove("is-intro"), 2600);
+    return () => {
+      window.clearTimeout(timer);
+      body.classList.remove("is-intro");
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const main = mainRoot.current;
+    const active = main?.querySelector<HTMLElement>(".page-pane.active");
+    if (!main || !active) return;
+
+    active.querySelectorAll<HTMLElement>(".card,.hl-hero,.hl-levels").forEach((element, index) => {
+      element.style.setProperty("--i", String(Math.min(index, 8)));
+    });
+    active.querySelectorAll<HTMLElement>(".cal-day").forEach((element, index) => {
+      element.style.setProperty("--j", String(index));
+    });
+    active.scrollTop = 0;
+
+    main.classList.remove("is-entering");
+    void main.offsetHeight;
+    main.classList.add("is-entering");
+    const timer = window.setTimeout(() => main.classList.remove("is-entering"), 1300);
+    return () => window.clearTimeout(timer);
+  }, [page, connectionReady]);
 
   useEffect(() => {
     const navElement = navRoot.current;
@@ -252,6 +286,22 @@ export default function App() {
     setRailMode("recorded");
   }
 
+  function openLiveDvr(atMs: number) {
+    const now = Date.now();
+    if (!Number.isFinite(atMs) || atMs >= now - 1500) {
+      setLiveSeeking(false);
+      setLiveScrubMs(now);
+      return;
+    }
+    recordingRequestId.current += 1;
+    setRecordingOpenRequest({
+      id: recordingRequestId.current,
+      atMs,
+    });
+    setLiveSeeking(false);
+    setRailMode("recorded");
+  }
+
   function setActiveOverlay(name: RecordingOverlayName, enabled: boolean) {
     if (railMode === "recorded") {
       setRecordingOverlays((current) => ({ ...current, [name]: enabled }));
@@ -263,6 +313,19 @@ export default function App() {
   const activeOverlayChecked = (name: RecordingOverlayName): boolean => (
     railMode === "recorded" ? recordingOverlays[name] : overlayChecked(name)
   );
+  const liveNowMs = Date.now();
+  const liveDayStartMs = siteDayStartMs(siteDayValue()) ?? liveNowMs - 10 * 60 * 60 * 1000;
+  const liveWindowStartMs = Math.max(liveDayStartMs, liveNowMs - 10 * 60 * 60 * 1000);
+  const liveWindowSeconds = Math.max(1, (liveNowMs - liveWindowStartMs) / 1000);
+  const livePositionMs = liveSeeking
+    ? Math.max(liveWindowStartMs, Math.min(liveNowMs, liveScrubMs))
+    : liveNowMs;
+  const livePositionPct = Math.max(0, Math.min(100, (livePositionMs - liveWindowStartMs) / Math.max(1, liveNowMs - liveWindowStartMs) * 100));
+  const liveClock = (value: number) => new Intl.DateTimeFormat(undefined, {
+    timeZone: "Asia/Phnom_Penh",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
   const issueCount = (insideLowLight ? 1 : 0) + (statusError ? 1 : 0);
   const shortLabel = (item: Page) => ({
     attendance: "Attend.",
@@ -273,23 +336,6 @@ export default function App() {
 
   return (
     <>
-      <header className="titlebar">
-        <span className="mark" aria-hidden="true" />
-        <span>SmartCampus</span>
-        <span className="grow" />
-        <button className="tb-btn" type="button" onClick={() => setConnectionOpen(true)}>
-          {running ? "Connected" : "Connect"}
-        </button>
-        <button
-          className="tb-btn"
-          type="button"
-          onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}
-          aria-label="Toggle dark theme"
-        >
-          ◐
-        </button>
-      </header>
-
       <div className="app">
         <aside className={`rail ${railCollapsed ? "is-collapsed" : ""}`} data-cam={railCamera} aria-label="Cameras and timeline">
           <div className="rail-mobile">
@@ -305,7 +351,7 @@ export default function App() {
           <div className="cams" hidden={railMode === "recorded"}>
               {(["A", "B"] as const).map((slot) => (
                 <div className="cam-wrap" data-cam={slot} key={slot}>
-                  <div className="cam-frame">
+                  <div className="cam-frame" id={"frame-" + slot}>
                     <CameraPreview
                       slot={slot}
                       active={livePreviewActive && (!compactRail || (!railCollapsed && railCamera === slot))}
@@ -323,15 +369,45 @@ export default function App() {
           <div className="recording-rail-host" ref={setRecordingPreviewHost} hidden={railMode !== "recorded"} />
 
           {railMode === "live" && (
-            <div className="tl" aria-label="Live timeline">
+            <div className={`tl ${liveSeeking ? "is-drag" : ""}`} aria-label="Live timeline">
               <div className="tl-track">
-                <span className="tl-cov" style={{ left: 0, width: "100%" }} />
-                <span className="tl-head is-live" style={{ left: "100%" }}><span className="tl-flag">Live</span></span>
+                <span className={`tl-head ${liveSeeking ? "" : "is-live"}`} style={{ left: `${livePositionPct}%` }}>
+                  <span className="tl-flag">{liveSeeking ? liveClock(livePositionMs) : "Live"}</span>
+                </span>
+                <input
+                  className="tl-range"
+                  aria-label="Live DVR time"
+                  type="range"
+                  min={0}
+                  max={liveWindowSeconds}
+                  step={1}
+                  value={(livePositionMs - liveWindowStartMs) / 1000}
+                  onPointerDown={() => {
+                    setLiveScrubMs(liveNowMs);
+                    setLiveSeeking(true);
+                  }}
+                  onChange={(event) => {
+                    setLiveScrubMs(liveWindowStartMs + Number(event.target.value) * 1000);
+                  }}
+                  onPointerUp={(event) => {
+                    openLiveDvr(liveWindowStartMs + Number(event.currentTarget.value) * 1000);
+                  }}
+                  onPointerCancel={() => setLiveSeeking(false)}
+                  onKeyDown={() => setLiveSeeking(true)}
+                  onKeyUp={(event) => openLiveDvr(liveWindowStartMs + Number(event.currentTarget.value) * 1000)}
+                  onBlur={() => setLiveSeeking(false)}
+                />
               </div>
-              <div className="tl-hours"><span style={{ left: 0 }}>now</span></div>
+              <div className="tl-hours">
+                <span style={{ left: 0, transform: "none" }}>{liveClock(liveWindowStartMs)}</span>
+                <span style={{ left: "100%", transform: "translateX(-100%)" }}>Live</span>
+              </div>
               <div className="tl-bar">
-                <span className="tl-caption">Live processed preview</span>
-                <button className="tl-live" type="button" aria-pressed="true"><i className="dot" />Live</button>
+                <span className="tl-caption">{liveSeeking ? `Release to review ${liveClock(livePositionMs)}` : "Drag back to review retained footage"}</span>
+                <button className="tl-live" type="button" aria-pressed="true" onClick={() => {
+                  setLiveSeeking(false);
+                  setLiveScrubMs(Date.now());
+                }}><i className="dot" />Live</button>
               </div>
             </div>
           )}
@@ -377,6 +453,15 @@ export default function App() {
             })}
             <i className="nav-ind" style={{ left: navIndicator.left, width: navIndicator.width }} />
             <div className="nav-status">
+              <button
+                className="nav-theme"
+                type="button"
+                onClick={() => setTheme((value) => value === "dark" ? "light" : "dark")}
+                aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"}
+                title={theme === "dark" ? "Use light theme" : "Use dark theme"}
+              >
+                {theme === "dark" ? "Light" : "Dark"}
+              </button>
               <button type="button" onClick={() => setLcdOpen(true)}>LCD</button>
               <button className="nav-issue" type="button" onClick={() => setPage("health")} title={statusError ?? undefined}>
                 <i className={`dot ${issueCount ? "dot--warn dot--live" : "dot--live"}`} />
@@ -393,7 +478,7 @@ export default function App() {
             </div>
           </nav>
 
-          <main className="main page-stack" role="tabpanel" aria-labelledby={`tab-${page}`}>
+          <main ref={mainRoot} className="main page-stack" role="tabpanel" aria-labelledby={`tab-${page}`}>
             <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
               {page === "health" && <HealthPage status={status} />}
             </div>

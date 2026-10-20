@@ -1,3 +1,4 @@
+ui/dashboard/desktop/target/
 __pycache__/
 .pytest_cache/
 /pytest-cache-files-*/
