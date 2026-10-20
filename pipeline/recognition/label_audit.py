@@ -1,7 +1,7 @@
-"""Record supplied labels and audit frozen group assignments using metadata only.
+"""Prepare human review packets and audit source-bound supplied labels.
 
-No images are decoded and no embeddings, models or similarity scores are used.
-A label is supplied by the reviewer; this tool does not establish its correctness.
+Preparation copies exact PNGs into an offline viewer. Identity decisions must
+come from a human; no recognition or automatic identity labeling is provided.
 Use one writer per packet. Raw labels are private, durable evaluation data.
 """
 
@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import sqlite3
 import tempfile
 from typing import Any
 
@@ -124,11 +126,27 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
             mixed.append({"group_id": group, "labels": sorted(known), "unresolved_items": unresolved})
         complete += len(known) == 1 and unresolved == 0
     unknown = sum(row["label"] is None for row in labels.values())
+    evidence = {"origin": "unverified", "human_review_attested": False}
+    provenance = packet / "label-evidence.json"
+    if provenance.exists():
+        evidence = json.loads(provenance.read_bytes())
+        if (not isinstance(evidence, dict) or evidence.get("manifest_sha256") != manifest_hash
+                or evidence.get("labels_sha256") != _sha256(packet / "labels.jsonl")):
+            raise ValueError("Label evidence does not match the current labels or manifest")
+        if evidence.get("origin") == "human_visual_attested":
+            digest = evidence.get("response_sha256")
+            if (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                    or evidence.get("human_review_attested") is not True):
+                raise ValueError("Invalid human-review provenance")
+            response = packet / "responses" / (digest + ".json")
+            if _sha256(response) != evidence.get("response_sha256"):
+                raise ValueError("Human review response changed")
     return {
         "manifest_sha256": manifest_hash,
         "assignment_basis": "current_predictions" if assignments is not None else "frozen_packet",
         "assignments_sha256": hashlib.sha256(json.dumps(items, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         "labels_sha256": _sha256(packet / "labels.jsonl") if labels else None,
+        "label_evidence": evidence,
         "review_status": "complete" if len(labels) - unknown == len(items) else "partial" if labels else "unreviewed",
         "items": len(items), "groups": len(groups),
         "labeled_items": len(labels) - unknown, "unknown_items": unknown,
@@ -147,8 +165,122 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
     }
 
 
+def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
+    """Freeze exact pixels and automatic groups, with no inferred person labels."""
+    from contextlib import closing
+    from pipeline.recognition.candidate_gallery import _capture_rows, replay_review_topology
+    from pipeline.recognition.candidate_profiles import build_candidate_profiles
+
+    if packet.exists():
+        raise ValueError("Review output already exists; resume it instead of overwriting")
+    if not packet.parent.is_dir():
+        raise ValueError("Review output parent must exist")
+    source = source.resolve()
+    with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
+        database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
+        rows = _capture_rows(database)
+        pixels = {row[0]: bytes(row[1]) for row in database.execute("SELECT capture_id,face_png FROM captures")}
+    if not rows:
+        raise ValueError("No retained crops to review")
+    profiles = build_candidate_profiles(rows, replay_review_topology({row["encounter_id"] for row in rows}, []))
+    group_of = {member: profile["profile_id"] for profile in profiles for member in profile["encounter_ids"]}
+    # Stable blind codes hide raw IDs and avoid presenting inferred identities.
+    grouped: dict[str, list[Any]] = defaultdict(list)
+    for row in rows:
+        grouped[group_of[row["encounter_id"]]].append(row)
+    order = sorted(grouped, key=lambda group: hashlib.sha256(group.encode()).digest())
+    with tempfile.TemporaryDirectory(prefix=".human-review-", dir=packet.parent) as temporary:
+        staging = Path(temporary) / "packet"
+        (staging / "images").mkdir(parents=True)
+        items, display, sources = [], [], {}
+        for group_number, group in enumerate(order, 1):
+            card = {"code": f"G{group_number:03d}", "items": []}
+            for row in grouped[group]:
+                identifier, digest = str(row["capture_id"]), str(row["face_sha256"])
+                png = pixels[identifier]
+                if hashlib.sha256(png).hexdigest() != digest or not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise ValueError("Saved crop pixels do not match their PNG source hash")
+                code = f"S{len(items) + 1:04d}"
+                relative = f"images/{code}.png"
+                (staging / relative).write_bytes(png)
+                sources[relative] = digest
+                items.append({"item_id": identifier, "group_id": group, "source_sha256": digest})
+                card["items"].append({"item_id": identifier, "source_sha256": digest, "code": code, "image": relative})
+            display.append(card)
+        document = {
+            "version": 1, "review_protocol": "human_visual_v1", "sources": sources, "items": items,
+            "scope": "Development review of all retained crops. Automatic group boundaries are hypotheses. "
+                     "Human identity decisions only; no names, model suggestions, visit labels or holdout claim.",
+        }
+        manifest = staging / "manifest.json"
+        manifest.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        manifest_hash = _sha256(manifest)
+        payload = {"manifest_sha256": manifest_hash, "groups": display}
+        template = Path(__file__).with_name("label_review.html").read_text(encoding="utf-8")
+        viewer = template.replace("__REVIEW_DATA__", json.dumps(payload).replace("<", "\\u003c"))
+        (staging / "review.html").write_text(viewer, encoding="utf-8")
+        (staging / "review-index.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        staging.rename(packet)
+    return {"packet": str(packet.resolve()), "groups": len(display), "crops": len(items), "manifest_sha256": manifest_hash}
+
+
+def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
+    """Import a full progress snapshot; pending and uncertain remain distinct."""
+    items, manifest_hash = _packet(packet)
+    document = json.loads((packet / "manifest.json").read_bytes())
+    if document.get("review_protocol") != "human_visual_v1":
+        raise ValueError("Use a prepared human review packet")
+    raw = response_path.read_bytes()
+    response = json.loads(raw)
+    if (not isinstance(response, dict) or type(response.get("version")) is not int or response.get("version") != 1
+            or response.get("manifest_sha256") != manifest_hash
+            or response.get("review_method") != "human_visual"
+            or response.get("human_attestation") is not True
+            or not isinstance(response.get("decisions"), list)):
+        raise ValueError("Expected a source-bound response with an explicit human-review attestation")
+    sources = {item["item_id"]: item["source_sha256"] for item in items}
+    decisions = {}
+    for row in response["decisions"]:
+        if not isinstance(row, dict) or not {"item_id", "source_sha256", "status", "label"} <= row.keys() or row.keys() - {"item_id", "source_sha256", "status", "label", "note"}:
+            raise ValueError("Invalid human review decision fields")
+        identifier = row["item_id"]
+        if not isinstance(identifier, str) or identifier in decisions or sources.get(identifier) != row["source_sha256"]:
+            raise ValueError("Human review repeats an item or changes frozen source bindings")
+        if row["status"] not in ("pending", "person", "uncertain"):
+            raise ValueError("Invalid human review status")
+        if (row["status"] == "person" and (not isinstance(row["label"], str) or not re.fullmatch(r"P[0-9]{3,}", row["label"]))) or (row["status"] != "person" and row["label"] is not None):
+            raise ValueError("Use anonymous P001-style person codes; other decisions require null labels")
+        if "note" in row and (not isinstance(row["note"], str) or len(row["note"]) > 1000):
+            raise ValueError("Review notes must be strings of at most 1000 characters")
+        decisions[identifier] = row
+    if decisions.keys() != sources.keys():
+        raise ValueError("Human review must contain the complete frozen set, with pending entries for unfinished crops")
+    labels = "".join(json.dumps({"item_id": item["item_id"], "source_sha256": item["source_sha256"],
+        "manifest_sha256": manifest_hash, "label": decisions[item["item_id"]]["label"]}, sort_keys=True) + "\n"
+        for item in items if decisions[item["item_id"]]["status"] != "pending")
+    digest = hashlib.sha256(raw).hexdigest()
+    (packet / "responses").mkdir(exist_ok=True)
+    saved = packet / "responses" / (digest + ".json")
+    if saved.exists() and saved.read_bytes() != raw:
+        raise ValueError("Saved response hash collision")
+    if not saved.exists():
+        saved.write_bytes(raw)
+    _atomic_write(packet / "labels.jsonl", labels)
+    _atomic_write(packet / "label-evidence.json", json.dumps({
+        "origin": "human_visual_attested", "human_review_attested": True,
+        "manifest_sha256": manifest_hash, "labels_sha256": _sha256(packet / "labels.jsonl"),
+        "response_sha256": digest,
+        "scope": "Human review is attested by the submitter, not verified by software. "
+                 "This is development evidence, not independent held-out production accuracy.",
+    }, indent=2, sort_keys=True) + "\n")
+    return audit_labels(packet)
+
+
 def record_labels(packet: Path, item_id: str | None = None) -> None:
     items, manifest_hash = _packet(packet)
+    if json.loads((packet / "manifest.json").read_bytes()).get("review_protocol") == "human_visual_v1":
+        raise ValueError("Use the review viewer and import command to preserve human-review provenance")
     labels = _labels(packet, items, manifest_hash)
     if item_id is not None and not any(item["item_id"] == item_id for item in items):
         raise ValueError("Unknown item_id")
@@ -181,6 +313,12 @@ def record_labels(packet: Path, item_id: str | None = None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    prepare = commands.add_parser("prepare", help="Copy exact source PNGs into an offline human review viewer")
+    prepare.add_argument("source", type=Path)
+    prepare.add_argument("packet", type=Path)
+    ingest = commands.add_parser("import", help="Validate and import a human review progress export")
+    ingest.add_argument("packet", type=Path)
+    ingest.add_argument("response", type=Path)
     record = commands.add_parser("record", help="Enter supplied labels; resume or correct one item")
     record.add_argument("packet", type=Path)
     record.add_argument("item_id", nargs="?", help="Optional exact item ID to correct")
@@ -188,6 +326,11 @@ def main() -> None:
     report.add_argument("packet", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "prepare":
+            print(json.dumps(prepare_review(args.source, args.packet), sort_keys=True))
+            return
+        if args.command == "import":
+            import_review(args.packet, args.response)
         if args.command == "record":
             record_labels(args.packet, args.item_id)
         result = audit_labels(args.packet)
@@ -198,6 +341,8 @@ def main() -> None:
     print(json.dumps({"report": str(output.resolve()), "review_status": result["review_status"], "items": result["items"],
                       "labeled_items": result["labeled_items"], "unknown_items": result["unknown_items"],
                       "pending_items": len(result["pending_items"]),
+                      "label_origin": result["label_evidence"]["origin"],
+                      "human_review_attested": result["label_evidence"]["human_review_attested"],
                       "mixed_groups_in_labeled_subset": len(result["mixed_groups"]) if result["labeled_items"] else None,
                       "labels_in_multiple_groups": len(result["labels_in_multiple_groups"]) if result["labeled_items"] else None}, sort_keys=True))
 

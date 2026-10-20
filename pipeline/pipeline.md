@@ -249,9 +249,20 @@ codes against a frozen metadata manifest. Omit the item ID to resume; supply it
 to correct one answer. `?` records unknown and `q` stops. One writer owns a packet.
 `report <packet>` validates source bindings and writes `report.json`, separating
 pending/unknown items, mixed-label groups and labels appearing in multiple
-groups. Each answer saves atomically to private `labels.jsonl`. This tool supplies
-no image viewer, identity comparison or labels; its results depend on labels
-established outside it and never alter enrollment or live group state.
+groups. Each answer saves atomically to private `labels.jsonl`. Identity decisions
+come from a human; the tool does not verify the reviewer or change live state.
+
+`label_audit prepare <snapshot.sqlite3> <new-packet>` freezes every retained PNG
+and automatic group into a self-contained offline `review.html`. It hides model
+scores, inferred entities and names; group boundaries remain hypotheses. A human
+can compare pinned groups, assign anonymous person codes per crop, and mark
+uncertainty. Bulk assignment requires checking every crop in that group. Browser
+progress is local; download answers to preserve a portable checkpoint. Import
+with `label_audit import <packet> <human-review-progress.json>`; the complete
+source/hash set and explicit human attestation are required. Pending crops and
+reviewed-but-uncertain crops stay separate. Responses are retained by hash,
+labels save atomically, and changed provenance rejects evaluation. Attestation
+does not certify reviewer correctness or create visit labels or a live holdout.
 
 `pilot_gallery_eval candidates` also reports the first failed automatic grouping
 check for each encounter and any later withdrawal. These are policy diagnostics,
@@ -305,15 +316,14 @@ These selected encounters and same-session probes do not measure visitor recall
 or identity accuracy. See the pose study in the existing receipt below.
 
 Keep uncertain encounters separate; avoiding mixed-person groups takes priority
-over reducing card count. The October 20 supplied packet now assigns all 499
-frozen crops to 168 labels. Against these assignments, production has zero mixed
-groups and 30 split labels; fixed-centroid two-query grouping introduces two
-mixed groups, single-query centroid grouping 11, and complete linkage 29.
-A 0.60 centroid floor removes observed conflicts but leaves 249 cards versus
-248 in production. None is accepted. Visual-review provenance, visit labels and
-an independent holdout remain unestablished. Preserve the private source-bound
-packet and `full-review-policy-comparison-20261020.json` under recognition's
-`output/passive-review-20261019/`; do not treat label agreement as proven accuracy.
+over reducing card count. The October 20 entity assignments were confirmed to
+come from AdaFace reference comparisons and centroid clustering, not complete
+visual identity review. Their original rows remain in `diagnostic-labels.jsonl`;
+canonical labels are unknown. The earlier grouping comparisons measure agreement
+with those hypotheses and cannot establish identity errors or select a rule.
+The new `output/passive-review-20261019/human-identity-review-20261020` packet
+starts all 499 crops pending. Use human-supplied decisions for development;
+production acceptance still needs independent later visits and capture coverage.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartCampus · Human crop review</title>
+<style>
+  :root { color-scheme:dark; font-family:system-ui,sans-serif; background:#101720; color:#e7edf4 }
+  * { box-sizing:border-box } body { margin:0 } button,input,select { font:inherit }
+  button,input,select { border:1px solid #496077; border-radius:6px; background:#172536; color:inherit; padding:8px }
+  button { cursor:pointer } button:hover { border-color:#7dc5e8 } button:disabled { opacity:.5; cursor:default }
+  header { padding:20px 24px 12px; border-bottom:1px solid #304256; background:#14202e }
+  h1 { font-size:24px; margin:0 0 8px } p { line-height:1.5; margin:8px 0 } small,.muted { color:#b5c4d5 }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding:12px 24px; position:sticky; top:0; z-index:2; background:#14202e; border-bottom:1px solid #304256 }
+  #progress { font-weight:650; margin-right:auto } #message { padding:8px 24px; min-height:36px; color:#9ed7f4 }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; padding:0 24px 24px }
+  #groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:16px; align-content:start }
+  .group { border:1px solid #3c5267; border-radius:10px; padding:14px; background:#152232; scroll-margin-top:85px }
+  .group h2 { font-size:18px; margin:0 } .group-heading { display:flex; gap:8px; align-items:center; justify-content:space-between }
+  .bulk { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 } .bulk input[type=text] { width:92px }
+  .confirm { display:block; margin:10px 0; font-size:13px; color:#c5d7e6 }
+  .crops { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start }
+  .crop { width:224px; max-width:100%; border:1px solid #42566b; border-radius:7px; padding:7px }
+  .crop img { width:100%; height:auto; display:block; image-rendering:pixelated; cursor:zoom-in; background:#080e16 }
+  .crop label { display:block; font-size:13px; margin-top:8px } .crop input { width:100%; margin-top:5px }
+  .crop .actions { display:flex; gap:5px; margin-top:7px } .crop .actions button { font-size:12px; padding:6px }
+  .crop[data-status=person] { border-color:#5eb9a2 } .crop[data-status=uncertain] { border-color:#d4b45f }
+  .status { font-size:12px; color:#bfd0e2; margin:6px 0 } input:invalid { outline:2px solid #e68181 }
+  aside { position:sticky; top:95px; align-self:start; max-height:calc(100vh - 110px); overflow:auto; border:1px solid #3c5267; padding:14px; border-radius:10px; background:#152232 }
+  aside h2 { font-size:18px; margin:0 0 10px } .reference { margin-top:14px; padding-top:12px; border-top:1px solid #40566a }
+  .reference img { width:112px; image-rendering:pixelated; cursor:zoom-in; display:block }
+  .reference-images { display:flex; flex-wrap:wrap; gap:8px } .reference figure { margin:8px 0; font-size:12px }
+  #person-reference { width:100% } #file-input { display:none }
+  dialog { background:#152232; border:1px solid #7dc5e8; border-radius:10px; color:inherit; max-width:95vw }
+  dialog::backdrop { background:#000c } #zoom-image { width:448px; max-width:80vw; image-rendering:pixelated; display:block }
+  @media(max-width:800px) { main { grid-template-columns:1fr; padding:0 12px 12px } aside { position:static; max-height:none; grid-row:1 } header,.toolbar { padding:12px } .toolbar { position:static } .crop { width:196px } }
+</style>
+<header>
+  <h1>Human crop review</h1>
+  <p>Check every face. These automatic groups may contain different people, or split one person across several groups.</p>
+  <p>Use anonymous codes such as <strong>P001</strong>. Reuse a code across groups only when a <strong>human reviewer</strong> decides they show the same person. Choose <strong>Uncertain</strong> when the evidence is not enough.</p>
+  <small>All source crops are included. Images are exact saved PNGs. Click an image to enlarge it. No generated identity guesses, names, embeddings or similarity scores are shown.</small>
+</header>
+<div class="toolbar">
+  <span id="progress" aria-live="polite"></span>
+  <input id="search" placeholder="Find G-code or P-code" aria-label="Find group or person code">
+  <select id="filter" aria-label="Show groups"><option value="all">All groups</option><option value="pending">Has unreviewed crops</option><option value="uncertain">Has uncertain crops</option></select>
+  <button id="next">Next unreviewed group</button>
+  <button id="load">Resume from answers file</button>
+  <button id="download">Download answers</button>
+  <input type="file" id="file-input" accept=".json,application/json">
+</div>
+<div id="message" role="status">Progress saves in this browser. Download answers before leaving or switching devices.</div>
+<main>
+  <div id="groups"></div>
+  <aside>
+    <h2>Compare while reviewing</h2>
+    <p class="muted">Pin up to four groups, or choose an existing human-assigned person code. References are not automatic matches.</p>
+    <select id="person-reference" aria-label="Compare person code"><option value="">Choose a person code</option></select>
+    <div id="references"></div>
+    <label class="confirm"><input type="checkbox" id="attest"> Identity decisions in this export were supplied by a human reviewer. An AI assistant did not decide who matches whom.</label>
+    <p class="muted">Pending means not reviewed. Uncertain means reviewed, but identity is unresolved. Both stay outside accuracy claims.</p>
+  </aside>
+</main>
+<datalist id="person-codes"></datalist>
+<dialog id="zoom"><button id="close-zoom">Close</button><p id="zoom-caption"></p><img id="zoom-image" alt="Enlarged source crop"></dialog>
+<script id="review-data" type="application/json">__REVIEW_DATA__</script>
+<script>
+  "use strict";
+  const packet = JSON.parse(document.getElementById("review-data").textContent);
+  const items = packet.groups.flatMap(group => group.items);
+  const sourceOf = new Map(items.map(item => [item.item_id, item.source_sha256]));
+  const storageKey = "smartcampus-human-review-" + packet.manifest_sha256;
+  let answers = {}, pinned = [], nextCode = 1;
+  const $ = id => document.getElementById(id);
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function decision(item) { return answers[item.item_id] || {status:"pending",label:null,note:""}; }
+  function notify(text) { $("message").textContent = text; }
+  function snapshot() {
+    return {version:1,manifest_sha256:packet.manifest_sha256,review_method:"human_visual",human_attestation:$("attest").checked,
+      decisions:items.map(item => ({item_id:item.item_id,source_sha256:item.source_sha256,...decision(item)}))};
+  }
+  function validate(response, requireAttestation) {
+    if (!response || response.version !== 1 || response.manifest_sha256 !== packet.manifest_sha256 || response.review_method !== "human_visual" || (requireAttestation && response.human_attestation !== true) || !Array.isArray(response.decisions)) throw Error("This is not a human-review export for this exact packet.");
+    const result = {}, seen = new Set();
+    for (const row of response.decisions) {
+      if (!row || typeof row.item_id !== "string" || !sourceOf.has(row.item_id) || seen.has(row.item_id) || sourceOf.get(row.item_id) !== row.source_sha256) throw Error("Repeated or changed source crop.");
+      if (!["pending","person","uncertain"].includes(row.status) || (row.status === "person" ? typeof row.label !== "string" || !/^P[0-9]{3,}$/.test(row.label) : row.label !== null) || (row.note !== undefined && (typeof row.note !== "string" || row.note.length > 1000))) throw Error("Invalid review decision or person code.");
+      seen.add(row.item_id);
+      result[row.item_id] = {status:row.status,label:row.label,note:row.note || ""};
+    }
+    if (seen.size !== items.length) throw Error("The export must contain every source, including pending crops.");
+    return result;
+  }
+  function save() {
+    try { localStorage.setItem(storageKey, JSON.stringify({response:snapshot(),nextCode,pinned})); }
+    catch { notify("Browser storage is unavailable or full. Download answers now to keep progress."); }
+    updateSummary();
+    renderReferences();
+  }
+  function codes() { return [...new Set(Object.values(answers).filter(a=>a.status==="person").map(a=>a.label))].sort(); }
+  function updateSummary() {
+    const person = items.filter(i=>decision(i).status==="person").length;
+    const uncertain = items.filter(i=>decision(i).status==="uncertain").length;
+    $("progress").textContent = `${person} labeled · ${uncertain} uncertain · ${items.length-person-uncertain} unreviewed / ${items.length}`;
+    const selected = $("person-reference").value;
+    $("person-codes").replaceChildren(...codes().map(code=>{const option=el("option");option.value=code;return option;}));
+    $("person-reference").replaceChildren(new Option("Choose a person code",""), ...codes().map(code=>new Option(code,code)));
+    $("person-reference").value = codes().includes(selected) ? selected : "";
+  }
+  function newCode() {
+    const highest = Math.max(0,...codes().map(code=>Number(code.slice(1))));
+    nextCode = Math.max(nextCode,highest+1);
+    return "P" + String(nextCode++).padStart(3,"0");
+  }
+  function image(item) {
+    const img = el("img"); img.src=item.image; img.alt=`Source crop ${item.code}`; img.loading="lazy";
+    img.addEventListener("click",()=>{$("zoom-image").src=item.image;$("zoom-caption").textContent=item.code+" · exact 112×112 source enlarged with pixel duplication";$("zoom").showModal();});
+    return img;
+  }
+  function refreshCrop(tile,item) {
+    const a=decision(item);tile.dataset.status=a.status;
+    tile.querySelector(".status").textContent=a.status==="person" ? "Human code: "+a.label : a.status==="uncertain" ? "Reviewed · uncertain identity" : "Not reviewed";
+    tile.querySelector("input[data-person]").value=a.label || "";
+  }
+  function crop(item) {
+    const tile=el("div",undefined,"crop"); tile.append(image(item));
+    tile.append(el("div",item.code,"muted"),el("div","","status"));
+    const label=el("label","Anonymous person code");
+    const input=el("input"); input.dataset.person="";input.placeholder="P001";input.pattern="P[0-9]{3,}";input.setAttribute("list","person-codes");input.setAttribute("aria-label",item.code+" person code");
+    input.addEventListener("change",()=>{
+      input.value=input.value.trim().toUpperCase();
+      if (!input.checkValidity()) {input.reportValidity();return;}
+      answers[item.item_id]={...decision(item),status:input.value?"person":"pending",label:input.value||null};
+      refreshCrop(tile,item);save();
+    });
+    label.append(input);tile.append(label);
+    const actions=el("div",undefined,"actions");
+    const uncertain=el("button","Uncertain");uncertain.addEventListener("click",()=>{answers[item.item_id]={...decision(item),status:"uncertain",label:null};refreshCrop(tile,item);save();});
+    const fresh=el("button","New person code");fresh.addEventListener("click",()=>{answers[item.item_id]={...decision(item),status:"person",label:newCode()};refreshCrop(tile,item);save();});
+    actions.append(uncertain,fresh);tile.append(actions);
+    const note=el("input");note.placeholder="Optional note";note.maxLength=1000;note.value=decision(item).note;note.setAttribute("aria-label",item.code+" review note");
+    note.addEventListener("change",()=>{answers[item.item_id]={...decision(item),note:note.value};save();});tile.append(note);
+    refreshCrop(tile,item);return tile;
+  }
+  function renderGroups() {
+    const query=$("search").value.trim().toUpperCase(), filter=$("filter").value;
+    $("groups").replaceChildren();
+    for (const group of packet.groups) {
+      if (query && !group.code.includes(query) && !group.items.some(i=>(decision(i).label||"").includes(query))) continue;
+      if (filter!=="all" && !group.items.some(i=>decision(i).status===filter)) continue;
+      const card=el("section",undefined,"group");card.id=group.code;
+      const heading=el("div",undefined,"group-heading");heading.append(el("h2",`${group.code} · ${group.items.length} crops`));
+      const pin=el("button",pinned.includes(group.code)?"Unpin":"Pin for comparison");
+      pin.addEventListener("click",()=>{if(pinned.includes(group.code)) pinned=pinned.filter(code=>code!==group.code);else if(pinned.length<4)pinned.push(group.code);else {notify("Unpin a group before adding another (maximum four).");return;}save();pin.textContent=pinned.includes(group.code)?"Unpin":"Pin for comparison";});heading.append(pin);card.append(heading);
+      const confirm=el("label",undefined,"confirm"), checked=el("input");checked.type="checkbox";confirm.append(checked,document.createTextNode(" I inspected every crop in this group."));card.append(confirm);
+      const bulk=el("div",undefined,"bulk"), code=el("input");code.type="text";code.placeholder="P001";code.pattern="P[0-9]{3,}";code.setAttribute("list","person-codes");code.setAttribute("aria-label",group.code+" group person code");
+      const create=el("button","New code");create.addEventListener("click",()=>{code.value=newCode();save();});
+      const apply=el("button","Assign this code to all");apply.addEventListener("click",()=>{code.value=code.value.trim().toUpperCase();if(!checked.checked){notify("Check every crop, then confirm the group checkbox before applying one code to all.");return;}if(!code.value || !code.checkValidity()){code.reportValidity();notify("Enter a P001-style code.");return;}for(const item of group.items)answers[item.item_id]={...decision(item),status:"person",label:code.value};save();renderGroups();});
+      bulk.append(code,create,apply);card.append(bulk);
+      const crops=el("div",undefined,"crops");for(const item of group.items)crops.append(crop(item));card.append(crops);$("groups").append(card);
+    }
+  }
+  function renderReferences() {
+    $("references").replaceChildren();
+    const person=$("person-reference").value;
+    const groups=packet.groups.filter(g=>pinned.includes(g.code));
+    if(person)groups.unshift({code:person+" · human-assigned references",items:items.filter(i=>decision(i).label===person)});
+    for(const group of groups){const section=el("section",undefined,"reference");section.append(el("strong",group.code));const list=el("div",undefined,"reference-images");for(const item of group.items){const figure=el("figure");figure.append(image(item),el("figcaption",item.code+" · "+(decision(item).label||decision(item).status)));list.append(figure);}section.append(list);$("references").append(section);}
+  }
+  $("search").addEventListener("input",renderGroups);$("filter").addEventListener("change",renderGroups);$("person-reference").addEventListener("change",renderReferences);
+  $("next").addEventListener("click",()=>{const group=packet.groups.find(g=>g.items.some(i=>decision(i).status==="pending"));if(!group){notify("Every crop has a review decision. Uncertain identities remain unresolved.");return;}$("search").value="";$("filter").value="all";renderGroups();$(group.code).scrollIntoView({behavior:"smooth",block:"start"});});
+  $("load").addEventListener("click",()=>$("file-input").click());
+  $("file-input").addEventListener("change",async event=>{const file=event.target.files[0];if(!file)return;try{answers=validate(JSON.parse(await file.text()),true);nextCode=1;$("attest").checked=false;save();renderGroups();notify("Answers loaded. The export still needs a human attestation before download.");}catch(error){notify(error.message);}event.target.value="";});
+  $("download").addEventListener("click",()=>{if(!$("attest").checked){notify("A human reviewer must confirm the identity-decision declaration before export.");return;}for(const input of document.querySelectorAll("input[data-person]")){if(!input.checkValidity()){input.reportValidity();return;}}const blob=new Blob([JSON.stringify(snapshot(),null,2)+"\n"],{type:"application/json"});const url=URL.createObjectURL(blob),link=el("a");link.href=url;link.download="human-review-progress.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify("Answers downloaded. Import this file with the packet's label_audit import command.");});
+  $("close-zoom").addEventListener("click",()=>$("zoom").close());
+  try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved){answers=validate(saved.response,false);nextCode=Number.isInteger(saved.nextCode)&&saved.nextCode>0?saved.nextCode:1;pinned=Array.isArray(saved.pinned)?saved.pinned.filter(code=>packet.groups.some(g=>g.code===code)).slice(0,4):[];notify("Browser progress restored. Download answers to keep a portable copy.");}}catch{notify("Saved browser progress could not be read. Resume from an exported answers file.");}
+  updateSummary();renderGroups();renderReferences();
+</script>
+</html>

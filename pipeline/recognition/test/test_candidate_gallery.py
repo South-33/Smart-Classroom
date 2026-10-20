@@ -1003,6 +1003,42 @@ def test_crop_label_packet_scores_current_groups_without_inventing_visits(tmp_pa
     store.close()
 
 
+def test_human_review_packet_freezes_all_exact_pixels_and_resumes_without_source_store(tmp_path) -> None:
+    import hashlib
+    from pipeline.recognition.label_audit import prepare_review, audit_labels
+
+    source = tmp_path / "candidates.sqlite3"
+    store = _store(source)
+    for track in (1, 2):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0] if track == 1 else [0, 1], face_value=track * 30 + index)
+    store.close()
+    before = source.read_bytes()
+    packet = tmp_path / "human-review"
+    result = prepare_review(source, packet)
+    assert result["crops"] == 4 and result["groups"] == 2
+    assert source.read_bytes() == before
+    with closing(sqlite3.connect(source)) as database:
+        saved = dict(database.execute("SELECT capture_id,face_png FROM captures"))
+    display = json.loads((packet / "review-index.json").read_bytes())
+    for item in (item for group in display["groups"] for item in group["items"]):
+        assert (packet / item["image"]).read_bytes() == saved[item["item_id"]]
+        assert hashlib.sha256(saved[item["item_id"]]).hexdigest() == item["source_sha256"]
+    with pytest.raises(ValueError, match="already exists"):
+        prepare_review(source, packet)
+    source.unlink()
+    audit = audit_labels(packet)
+    assert audit["review_status"] == "unreviewed"
+    assert audit["labeled_items"] == 0 and len(audit["pending_items"]) == 4
+    assert audit["label_evidence"]["human_review_attested"] is False
+    image = packet / display["groups"][0]["items"][0]["image"]
+    image.write_bytes(b"changed pixels")
+    with pytest.raises(ValueError, match="source file changed"):
+        audit_labels(packet)
+
+
 def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp_path) -> None:
     from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
 
