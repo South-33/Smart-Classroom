@@ -50,7 +50,7 @@ from pipeline.recognition.candidate_gallery import (
 )
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from ui.dashboard.server.resources import HostResourceSampler
-from ui.dashboard.terminal.power import DisplayPower, LCD_FPS
+from ui.dashboard.terminal.power import DisplayPower, REMOTE_DISPLAY_PREVIEW_FPS
 from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
 from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 
@@ -225,7 +225,7 @@ class RemotePreviewEncoder:
             "active": active,
             "terminal": {
                 "active": terminal_active,
-                "target_fps": LCD_FPS,
+                "target_fps": REMOTE_DISPLAY_PREVIEW_FPS,
                 "max_width": LCD_MAX_WIDTH,
                 "jpeg_quality": LCD_JPEG_QUALITY,
                 "error": self._terminal_error,
@@ -319,7 +319,7 @@ class RemotePreviewEncoder:
             self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
 
     def _terminal_run(self) -> None:
-        interval = 1.0 / LCD_FPS
+        interval = 1.0 / REMOTE_DISPLAY_PREVIEW_FPS
         while not self._stop.is_set():
             with self._condition:
                 self._condition.wait_for(

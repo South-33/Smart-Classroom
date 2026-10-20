@@ -48,14 +48,17 @@ def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_
     encoder = owner.RemotePreviewEncoder(ipc_dir=tmp_path)
     assert encoder.metrics_snapshot()["terminal"]["source_size"] is None
     encoder._terminal_demand_until = float("inf")
+    capture_kwargs = {}
 
-    def grab(**_kwargs):
+    def grab(**kwargs):
+        capture_kwargs.update(kwargs)
         encoder._stop.set()  # Finish after publishing this one complete capture.
         return Image.new("RGB", (1080, 1920), "green")
 
     monkeypatch.setattr(owner.ImageGrab, "grab", grab)
     try:
         encoder._terminal_run()
+        assert capture_kwargs == {"xdisplay": encoder._display}
         assert encoder.metrics_snapshot()["terminal"]["source_size"] == (1080, 1920)
         from io import BytesIO
         with Image.open(BytesIO(encoder._latest["TERMINAL"].jpeg)) as image:

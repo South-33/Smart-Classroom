@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-20",
+  "question": "Does the dashboard LCD stream show the complete physical X11 display, including windows outside the SmartCampus terminal?",
+  "result": "PASS",
+  "selected_architecture": {
+    "physical_output": "X11 :0 -> DP-1",
+    "remote_source": "Pillow ImageGrab.grab(xdisplay=:0) with no crop rectangle",
+    "remote_transport": "one demand-active shared JPEG stream at 4 FPS",
+    "terminal_renderer": "independent physical terminal process at configured 30 FPS"
+  },
+  "device_evidence": {
+    "terminal_service_environment": {
+      "DISPLAY": ":0",
+      "XAUTHORITY": "/run/user/1000/gdm/Xauthority",
+      "QT_QPA_PLATFORM": "xcb"
+    },
+    "xrandr": {
+      "screen": "1080x1920",
+      "output": "DP-1",
+      "connected": true,
+      "rotation": "right",
+      "mode": "1920x1080@60"
+    },
+    "popup_probe": {
+      "window": "xmessage",
+      "text": "SMARTCAMPUS DISPLAY STREAM TEST",
+      "display": ":0",
+      "observed_in_remote_frame": true,
+      "meaning": "The remote stream includes ordinary X11 windows covering the terminal, so OS/update/crash dialogs visible on the panel are visible remotely too."
+    }
+  },
+  "decision": "Keep full X11 display capture. Do not add a second terminal renderer or a DRM/KMS-specific capture path.",
+  "rationale": [
+    "The current source already satisfies the semantic requirement: stream what the physical X11 desktop shows, not what SmartCampus intended to render.",
+    "A prior MSS/XShm trial matched pixels but saved only about 2.93% of one CPU core at the demand-only 4 FPS workload and added dependency/reconnect handling.",
+    "Direct EGLFS/DRM is already rejected on the installed Qt/NVIDIA stack and would be more hardware-specific without improving visibility of ordinary X11 popups."
+  ],
+  "limits": [
+    "X11 capture cannot prove panel-electrical flicker or monitor firmware/OSD content that is added after X11 scanout.",
+    "The 4 FPS remote preview is intentionally less fluid than the 30 FPS physical terminal, but browser double-buffering keeps the previous decoded frame visible until the replacement is ready."
+  ]
+}

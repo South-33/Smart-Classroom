@@ -16,7 +16,7 @@ from typing import Any
 from pipeline.runtime.site_time import SITE_TIME_ZONE, SITE_TIME_ZONE_NAME
 
 
-LCD_FPS = 4.0
+REMOTE_DISPLAY_PREVIEW_FPS = 4.0
 LCD_IDLE_SECONDS = 5.0
 LCD_DAYTIME_START_HOUR = 7
 LCD_DAYTIME_END_HOUR = 19
@@ -47,7 +47,7 @@ class DisplayPower:
                 self._refresh_on = None
             self._refresh_checked_at = time.monotonic()
         return (
-            max(normal_interval_ms, round(1000.0 / LCD_FPS))
+            max(normal_interval_ms, round(1000.0 / REMOTE_DISPLAY_PREVIEW_FPS))
             if self._refresh_on is False else normal_interval_ms
         )
 

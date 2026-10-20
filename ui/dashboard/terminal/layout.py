@@ -1,8 +1,8 @@
-"""Shared, low-cost renderer for the physical terminal and dashboard mirror.
+"""Low-cost layout helpers for the physical SmartCampus terminal.
 
-The engine never imports this module. Both display clients consume the same
-already-annotated shared preview frames and status snapshot, so the dashboard
-mirror cannot affect capture or inference.
+The dashboard does not re-render this layout. Remote LCD viewing captures the
+complete X11 display that drives the physical output, so OS dialogs and any
+other windows covering the terminal are visible remotely as well.
 """
 from __future__ import annotations
 
