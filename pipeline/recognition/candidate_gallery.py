@@ -1369,6 +1369,15 @@ def candidate_profile_export(
     dimensions = {int(row["embedding_dim"]) for row in rows}
     if len(backend_ids) != 1 or len(dimensions) != 1:
         raise ValueError("reviewed profile mixes incompatible embedding backends")
+    # The dashboard names this exact source snapshot. Preserve its confirmations
+    # even when only five representatives become model references. Older callers
+    # without a source snapshot confirm only the exported representatives.
+    reviewed_sources = []
+    for row in rows if capture_ids is not None else selected:
+        digest = str(row["face_sha256"])
+        if hashlib.sha256(bytes(row["face_png"])).hexdigest() != digest:
+            raise ValueError("candidate face image failed integrity verification")
+        reviewed_sources.append(digest)
     samples = []
     for row in selected:
         dimension = int(row["embedding_dim"])
@@ -1377,8 +1386,6 @@ def candidate_profile_export(
             raise ValueError("candidate embedding payload is malformed")
         face_png = bytes(row["face_png"])
         face_sha256 = str(row["face_sha256"])
-        if hashlib.sha256(face_png).hexdigest() != face_sha256:
-            raise ValueError("candidate face image failed integrity verification")
         try:
             quality = json.loads(str(row["quality_json"] or "{}"))
         except (TypeError, ValueError, json.JSONDecodeError):
@@ -1411,6 +1418,7 @@ def candidate_profile_export(
         "encounter_ids": list(members),
         "backend_id": next(iter(backend_ids)),
         "embedding_dim": next(iter(dimensions)),
+        "reviewed_source_sha256s": sorted(set(reviewed_sources)),
         "samples": samples,
     }
 
@@ -1466,6 +1474,48 @@ def delete_candidate_profile(
     return removed
 
 
+def record_source_confirmations(path: Path, publication: Mapping[str, Any]) -> None:
+    """Preserve the reviewed snapshot before publication can outlive its caller.
+
+    The enrollment owner calls this after source-media verification. Evaluation
+    must also find the canonical published session; an unsuccessful intent is
+    not identity truth. No names, pixels or extra embeddings are copied here.
+    """
+    backend = str(publication["backend_id"])
+    session = str(publication["source_session_id"])
+    manifest = str(publication["source_media_manifest_hash"])
+    digests = set(publication["reviewed_source_sha256s"])
+    if (not backend or not session or len(digests) < 2
+            or any(not isinstance(digest, str) or len(digest) != 64
+                   or any(char not in "0123456789abcdef" for char in digest)
+                   for digest in [manifest, *digests])):
+        raise ValueError("publication requires verified session and distinct source hashes")
+    with _connect(Path(path)) as database:
+        _require_candidate_schema(database)
+        database.execute("BEGIN IMMEDIATE")
+        database.execute("""CREATE TABLE IF NOT EXISTS source_confirmations (
+            backend_id TEXT NOT NULL, source_face_sha256 TEXT NOT NULL,
+            source_session_id TEXT NOT NULL, source_media_manifest_hash TEXT NOT NULL,
+            confirmed_at REAL NOT NULL,
+            PRIMARY KEY (backend_id,source_face_sha256,source_session_id,source_media_manifest_hash)
+        )""")
+        now = time.time()
+        database.executemany("INSERT OR IGNORE INTO source_confirmations VALUES (?,?,?,?,?)", [
+            (backend, digest, session, manifest, now) for digest in sorted(digests)
+        ])
+
+
+def read_source_confirmations(database: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Read optional naming receipts, including from pre-receipt snapshots."""
+    if "source_confirmations" not in _schema_tables(database):
+        return []
+    return [dict(zip(("backend_id", "source_face_sha256", "source_session_id",
+                      "source_media_manifest_hash", "confirmed_at"), row)) for row in database.execute(
+        "SELECT backend_id,source_face_sha256,source_session_id,source_media_manifest_hash,confirmed_at "
+        "FROM source_confirmations ORDER BY backend_id,source_face_sha256,source_session_id,source_media_manifest_hash"
+    )]
+
+
 __all__ = [
     "apply_candidate_review_action",
     "candidate_face_image",
@@ -1475,6 +1525,8 @@ __all__ = [
     "CaptureDecision",
     "CANDIDATE_GALLERY_SCHEMA_VERSION",
     "delete_candidate_profile",
+    "record_source_confirmations",
+    "read_source_confirmations",
     "replay_review_topology",
     "ReviewAction",
 ]

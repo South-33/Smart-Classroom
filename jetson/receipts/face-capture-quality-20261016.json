@@ -2095,5 +2095,81 @@
       "pipeline/recognition/output/passive-review-20261019/enrollment-holdout-grouping-equivalence-20261020.json": "86ab8faf8c2d7cb8dd3d5e3dc01196c0ce75ff33b535020f3341fe7835d6061a",
       "pipeline/recognition/output/passive-review-20261019/enrollment-holdout-rule-cost-20261020.json": "4d00690a4003021e8ee1e3763f8d3939437d57f36c85cdc7e24666d96b8dfdfc"
     }
+  },
+  "naming_review_evidence_20261020": {
+    "decision": "Reuse the normal naming action for exact reviewed source confirmations, including already-enrolled people. Preserve the complete review snapshot, not just five model references. No automatic identity labels or matching-policy change.",
+    "contract": {
+      "storage": "Optional source_confirmations rows in the existing private gallery SQLite: backend/source/session/manifest hashes and time; no copied names, pixels or extra vectors.",
+      "publication_order": "Persist the exact reviewed source snapshot after source-media verification and before cloud publication. Evaluation requires the canonical published backend/session/manifest, so failed intents remain unconfirmed. This preserves review evidence if publication outlives its caller or local release fails.",
+      "source_scope": "Only exact supplied capture IDs, hash-verified before naming. Legacy callers without an explicit snapshot confirm only exported representatives. Later unseen images cannot inherit confirmation.",
+      "existing_person": "An explicit source/member snapshot may confirm an existing enabled source-backed enrollment, without replacement, upload or added vectors. Requests without that snapshot still reject an existing different identity.",
+      "evaluation": "compare --confirmations <current-gallery.sqlite3> can label an older frozen source snapshot. Canonical renames follow session provenance; missing or conflicting bindings remain unknown. Names and reviews never change automatic grouping."
+    },
+    "retry_clock_trial": {
+      "pairs_per_variant": 390,
+      "windows": 2,
+      "saved_images_before": 4,
+      "saved_images_after": 4,
+      "usable_encounters_before": 2,
+      "usable_encounters_after": 2,
+      "extra_pad_quality_rejections_in_close_clip": 12,
+      "close_face_tradeoff": {
+        "baseline": {
+          "second_source_timestamp_ms": 5308.951999999999,
+          "reference_pair_similarity": 0.7405039072036743
+        },
+        "due": {
+          "second_source_timestamp_ms": 4842.054000000002,
+          "reference_pair_similarity": 0.8238928318023682
+        },
+        "second_source_earlier_ms": 466.8979999999974,
+        "baseline_best_selection_score": 0.8378,
+        "due_best_selection_score": 0.8172,
+        "limit": "Saved images changed in the close-face clip; earlier collection is a benefit, but quality rank is lower and no extra encounter becomes usable in these windows. Quality rank is not recognition accuracy."
+      },
+      "decision": "Do not deploy faster retry from this trial: four images/two usable encounters in both variants, with twelve extra PAD/quality rejections. The close-face pair arrives earlier but has a lower best selection rank. No native visitor recall or capacity gain established.",
+      "services_restored": true
+    },
+    "verification": {
+      "combined_python_tests_passed": 517,
+      "tests_skipped": 1,
+      "focused_dashboard_tests_passed": 16,
+      "dashboard_build_passed": true,
+      "jetson_synthetic_contract": {
+        "synthetic_sources": 6,
+        "enrollment_representatives": 5,
+        "confirmed_sources_before_receipts": 5,
+        "confirmed_sources_after_receipts": 6,
+        "reviewed_source_snapshot_retained": true,
+        "unpublished_receipts_do_not_label": true,
+        "repeat_release_idempotent": true,
+        "automatic_grouping_unchanged": true,
+        "temporary_directory_removed": true,
+        "production_registry_unchanged": true,
+        "code_sha256": {
+          "pipeline/recognition/candidate_gallery.py": "f0ff000756c8604bdb645ac1c65f8858d8194e7067d48df106a93638694d9815",
+          "pipeline/recognition/hosted_enrollment.py": "5ce4f213f27c4c8912366684560cf1c0220e211609adf1c683a4e430e5d6d2f0",
+          "pipeline/recognition/pilot_gallery_eval.py": "f7c143163263ad4ef419479e0b8a20642a89c532893758fbfa2fa023bde5b667"
+        },
+        "scope": "Isolated synthetic texture/vector fixture on Jetson. No real person label, cloud publication, visitor accuracy or production naming acceptance claim."
+      },
+      "deployed_frontend_sha256": {
+        "ui/dashboard/dist/assets/index-DmXXzbCi.css": "3e636f4550f2d4f4e7c1e643f4d934098a06691f9ec5b773b3845b6022442ea7",
+        "ui/dashboard/dist/assets/index-IDsGP4aO.js": "3962b1d6830478a6f5172613b365e9744c8dc2923255dc4577402dcc6ec40a8c",
+        "ui/dashboard/dist/index.html": "43d6bcace39df1f322a2d65d68f33a854a5b5d2971785d879e621b03986ab56e"
+      },
+      "cleanup": "Temporary retry code removed from Jetson and laptop; generated measurements and source evidence retained with their owners.",
+      "quiet_health": "All five services active, A/B about 30 FPS, recorder background 2 FPS current. Inside exposure remains degraded at its configured endpoint. Not loaded-capacity evidence."
+    },
+    "limits": [
+      "No real candidate naming or cloud publication was performed in this pass; independent passive identity confirmations remain zero.",
+      "External crop-quality review was accepted by the user but no reviews.jsonl had arrived at final checks. It does not provide facial identity ground truth.",
+      "Cross-visit fragmentation, reliable two-source native capture, profile-wide replacement/completion and stable post-naming anonymous reuse remain unfinished. No production readiness or identity error-rate claim."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/retry-clock-study-final-20261020.json": "73e3f48fbec9c245e4a927f5f423bd26bc25b3c764e9a273aa8fdd90c62dfb25",
+      "pipeline/recognition/output/passive-review-20261019/naming-confirmation-contract-20261020.json": "4a7ca53ff69b792b177f0e8964b0360fb4fc09876413e73924816a01363f3da5",
+      "pipeline/recognition/output/passive-review-20261019/source-decision-coverage-20261020.json": "097e116ec107edf2b8da2867f7afdb2f4e701b5c7822ea58bec2d7152f997d4f"
+    }
   }
 }

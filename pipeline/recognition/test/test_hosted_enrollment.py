@@ -555,6 +555,7 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     face_bytes = b"exact-native-face"
     uploads: list[tuple[str, bytes, str]] = []
     deleted: list[tuple[Path, str]] = []
+    publications: list[dict] = []
     calls: list[str] = []
 
     monkeypatch.setattr(
@@ -565,6 +566,7 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
             "encounter_ids": ["enc-1", "enc-2"],
             "backend_id": backend,
             "embedding_dim": 2,
+            "reviewed_source_sha256s": [hosted.hashlib.sha256(face_bytes).hexdigest(), "d" * 64],
             "samples": [
                 {
                     "capture_id": "capture-1",
@@ -598,6 +600,10 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         "delete_candidate_profile",
         lambda path, encounter: deleted.append((Path(path), encounter)) or 2,
     )
+    def retain_review(_path, publication):
+        calls.append("retain_review")
+        publications.append(publication)
+    monkeypatch.setattr(hosted, "record_source_confirmations", retain_review)
     monkeypatch.setattr(
         hosted,
         "_upload_signed_bytes",
@@ -729,6 +735,11 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         ("https://upload/1", face_bytes, "image/png"),
     ]
     assert deleted == [(tmp_path / "candidate.sqlite3", "enc-1")]
+    assert publications == [{
+        "backend_id": backend, "source_session_id": "session-promote",
+        "source_media_manifest_hash": source_hash,
+        "reviewed_source_sha256s": [hosted.hashlib.sha256(face_bytes).hexdigest(), "d" * 64],
+    }]
     expected_calls = [
         "check_existing",
         "create",
@@ -737,6 +748,7 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
         "claim",
         "verify",
         "renew",
+        "retain_review",
         "replace",
     ]
     if publication_reply_lost:
@@ -750,7 +762,47 @@ def test_reviewed_candidate_promotion_reuses_verified_source_and_existing_embedd
     recovered = sync.promote_candidate_profile(tmp_path / "candidate.sqlite3", "enc-1", "alice")
     assert recovered["promoted"] is True
     assert recovered["session_id"] == "session-promote"
-    assert calls[-2:] == ["recover_publication", "converge"]
+    assert publications[1] == publications[0]
+    assert calls[-3:] == ["recover_publication", "converge", "retain_review"]
+
+
+def test_naming_cannot_ignore_an_explicit_source_snapshot_without_member_ids(tmp_path, monkeypatch) -> None:
+    def export(_path, _encounter, *, capture_ids):
+        assert capture_ids == ["selected-source"]
+        raise ValueError("naming requires at least two distinct usable source faces")
+    monkeypatch.setattr(hosted, "candidate_profile_export", export)
+    sync = HostedEnrollmentSync(runtime=SimpleNamespace(), convex_url="https://example.convex.cloud", worker_token="token")
+    with pytest.raises(ValueError, match="at least two distinct"):
+        sync.promote_candidate_profile(tmp_path / "faces.sqlite3", "encounter", "fixture", capture_ids=["selected-source"])
+
+
+def test_reviewed_known_person_confirms_sources_without_replacing_enrollment(tmp_path, monkeypatch) -> None:
+    backend = "test-rgb"
+    existing = {"label": "alice", "enabled": True, "embeddingKeys": ["existing-reference"],
+                "modelManifest": {"sourceMediaManifestHash": "a" * 64},
+                "embeddingProvenance": [{"role": "sample", "sourceSessionId": "guided-session",
+                    "sourceMediaManifestHash": "a" * 64, "sourceSha256": "b" * 64, "sourceObjectKey": "guided.png"}]}
+    monkeypatch.setattr(hosted, "candidate_profile_export", lambda *_args, **_kwargs: {
+        "backend_id": backend, "reviewed_source_sha256s": ["c" * 64, "d" * 64],
+        "samples": [{"embedding": np.array([1., 0.]), "face_sha256": "c" * 64},
+                    {"embedding": np.array([.99, .01]), "face_sha256": "d" * 64}],
+    })
+    receipts = []
+    removed = []
+    monkeypatch.setattr(hosted, "record_source_confirmations", lambda _path, receipt: receipts.append(receipt))
+    monkeypatch.setattr(hosted, "delete_candidate_profile", lambda _path, _encounter, **kwargs: removed.append(kwargs) or 2)
+    sync = HostedEnrollmentSync(runtime=SimpleNamespace(_embedder_proxy=SimpleNamespace(backend_id=backend)),
+                                convex_url="https://example.convex.cloud", worker_token="token")
+    sync.client = SimpleNamespace(query=lambda *_args: [existing])  # Any mutation/upload/sync would fail.
+    result = sync.promote_candidate_profile(tmp_path / "faces.sqlite3", "encounter", "alice",
+                                          confirmed_encounter_ids=["encounter"], capture_ids=["one", "two"])
+    assert result["already_enrolled"] is True
+    assert result["candidate_captures_removed"] == 2
+    assert removed == [{"confirmed_encounter_ids": ["encounter"]}]
+    assert receipts == [{"backend_id": backend, "source_session_id": "guided-session",
+                         "source_media_manifest_hash": "a" * 64, "reviewed_source_sha256s": ["c" * 64, "d" * 64]}]
+    with pytest.raises(ValueError, match="already exists"):
+        sync.promote_candidate_profile(tmp_path / "faces.sqlite3", "encounter", "alice")
 
 
 def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(

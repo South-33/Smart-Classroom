@@ -60,6 +60,19 @@ Verified progress:
   from 246 to 235. Another alignment model was not selected.
 - The existing private comparison now reuses exact source hashes from ordinary
   reviewed-candidate naming. The separate HTML labeling form was removed.
+- Successful naming retains confirmation receipts for the exact reviewed source
+  snapshot, beyond the five enrollment representatives. The receipts and release
+  are separate: the reviewed snapshot is saved in the existing gallery database
+  before cloud publication can outlive the request. Failed publication intents
+  remain unknown. Receipts contain no copied names
+  or extra embeddings; evaluation resolves the canonical publication session.
+  Later unseen images, ordinary deletions and missing canonical bindings cannot
+  create identity truth. This improves future evidence; real confirmations remain
+  zero until an admin names captured sources through the normal flow.
+- The same naming action can confirm an already-enrolled person using an explicit
+  source snapshot, without replacing their vectors or uploading another enrollment.
+  This lets ordinary review supply labels for known visitors and separate cards;
+  entering a duplicate name without the source snapshot still cannot overwrite it.
 - Recorded tracks can now carry the collector's own source frame/time, epoch,
   PAD result, measured quality decision and save/skip reason. The existing runtime
   audit deduplicates cached results across sessions in the same engine run.
@@ -73,6 +86,15 @@ not change fixed-pair grouping. Tracker epochs explain only 13 extra historical
 eligible encounters, so neither is the established main cause. Recorded native
 observations show later usable geometry for 39 historical singleton encounters;
 geometry alone does not prove useful pixels, successful PAD or another saved face.
+A retry-clock trial requested initial faces once the last saved source's interval
+elapsed, rather than letting each rejected recognition reset that wait. Over the
+same 390 recorded pairs per variant it retained
+four images in both cases. The close-face clip added 12 PAD/quality rejections;
+the ordinary clip was unchanged. Its second source arrived 467 ms earlier, with
+a stronger pair cosine but a slightly lower best image-selection rank. Keep
+that tradeoff visible: no additional encounter became usable in these windows,
+and no native recall/capacity gain was established. Do not deploy that scheduling
+change from this evidence; no live schedule was changed.
 In the frozen 499-image comparison, 31 eligible crops clearly match enrollment
 references. Five references receive votes from 9, 2, 4, 4 and 3 separate cards;
 15 of these 22 cards have only one eligible source. This is numerical evidence

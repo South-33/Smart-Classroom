@@ -36,6 +36,7 @@ from pipeline.runtime.config import load_production_config
 from pipeline.attendance.store import read_attendance_events
 from pipeline.recognition.candidate_gallery import (
     _capture_rows,
+    read_source_confirmations,
     replay_review_topology,
 )
 from pipeline.recognition.candidate_profiles import (
@@ -1242,6 +1243,7 @@ def compare_collected_profiles(
     *,
     day: str | None = None,
     attendance_path: Path | None = None,
+    confirmations_path: Path | None = None,
 ) -> dict[str, Any]:
     """Compare the blind passive collection with existing named enrollments.
 
@@ -1260,16 +1262,33 @@ def compare_collected_profiles(
         if record.enabled for sample in record.samples or [] if sample.source_sha256
     }
     confirmed_sources: dict[tuple[str, str], set[str]] = defaultdict(set)
+    published_sessions: dict[tuple[str, str, str], set[str]] = defaultdict(set)
     for store in stores:
         for record in store.records:
             for sample in record.samples or []:
+                if not sample.is_template and sample.source_session_id and sample.source_media_manifest_hash:
+                    published_sessions[(str(store.embedding_backend), sample.source_session_id,
+                                        sample.source_media_manifest_hash)].add(record.label)
                 if (not sample.is_template and str(sample.bucket or "").startswith("candidate_")
                         and sample.source_sha256 and sample.source_session_id and sample.source_media_manifest_hash):
                     confirmed_sources[(str(store.embedding_backend), sample.source_sha256)].add(record.label)
     reference_faces = load_production_config().app.face
     with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
         all_rows = _capture_rows(database)
+        receipts = read_source_confirmations(database) if confirmations_path is None or confirmations_path.resolve() == path.resolve() else []
+    if confirmations_path is not None and confirmations_path.resolve() != path.resolve():
+        with closing(sqlite3.connect(f"{confirmations_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
+            receipts = read_source_confirmations(database)
+    unbound_receipts = 0
+    for receipt in receipts:
+        labels = published_sessions.get((receipt["backend_id"], receipt["source_session_id"],
+                                        receipt["source_media_manifest_hash"]))
+        if labels:
+            confirmed_sources[(receipt["backend_id"], receipt["source_face_sha256"])].update(labels)
+        else:
+            unbound_receipts += 1
     selected_rows = [row for row in all_rows if selected_day is None or datetime.fromtimestamp(float(row["created_at"]), campus_zone).date() == selected_day]
     current_rows = [row for row in selected_rows if json.loads(str(row["quality_json"] or "{}")).get("capture_contract") == CAPTURE_CONTRACT]
     # Reproduce automatic collection without allowing manual corrections or
@@ -1398,6 +1417,9 @@ def compare_collected_profiles(
         "verdict_counts": dict(Counter(item["verdict"] for item in results)),
         "possible_duplicate_profiles": [{"reference_label": label, "profile_ids": identifiers} for label, identifiers in matched_profiles.items() if len(identifiers) > 1],
         "operator_source_confirmations": {
+            "retained_review_receipts": len(receipts),
+            "receipts_without_canonical_session": unbound_receipts,
+            "receipt_rows_sha256": hashlib.sha256(json.dumps(receipts, sort_keys=True).encode()).hexdigest(),
             "confirmed_captures": sum(capture["operator_confirmed_label"] is not None
                                       for profile in results for capture in profile["captures"]),
             "sources_with_conflicting_names": sum(capture["operator_confirmation_conflict"]
@@ -1406,7 +1428,9 @@ def compare_collected_profiles(
             "profiles_with_different_confirmed_people": sum(len(profile["operator_confirmed_labels"]) > 1 for profile in results),
             "confirmed_duplicate_profiles": [{"person_label": label, "profile_ids": identifiers}
                                              for label, identifiers in confirmed_profiles.items() if len(identifiers) > 1],
-            "scope": "Exact source hashes from reviewed candidate promotion provenance, without similarity inference. "
+            "scope": "Exact source hashes from reviewed candidate promotion provenance and retained naming receipts, "
+                     "bound to canonical enrollment backend/session/media-manifest provenance without similarity inference. "
+                     "Renames resolve through that canonical session; absent or conflicting identity bindings stay unknown. "
                      "Guided enrollment and templates do not label passive captures. Partial sources stay unknown; "
                      "conflicting names do not become truth. Assumes the operator's naming check was correct. "
                      "No independent visit labels, missed-visitor coverage or population accuracy claim.",
@@ -1434,6 +1458,7 @@ def main() -> None:
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
     comparison.add_argument("--day", help="optional campus date, YYYY-MM-DD")
     comparison.add_argument("--attendance", type=Path, help="attendance journal; defaults to the existing owner path")
+    comparison.add_argument("--confirmations", type=Path, help="current gallery naming receipts for evaluating an older snapshot; defaults to the input gallery")
     comparison.add_argument("--output", type=Path, help="save the private named comparison for review")
     crossday = subcommands.add_parser("crossday")
     crossday.add_argument("path", type=Path, help="recording archive root")
@@ -1461,11 +1486,14 @@ def main() -> None:
     elif args.command == "candidates":
         result = candidate_diagnostics(args.path, args.labels, quality_reviews=args.quality_reviews)
     elif args.command == "compare":
-        result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance)
+        result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance,
+                                           confirmations_path=args.confirmations)
         if args.output is not None:
             protected_inputs = {args.path.resolve(), args.registry.resolve()}
             if args.attendance is not None:
                 protected_inputs.add(args.attendance.resolve())
+            if args.confirmations is not None:
+                protected_inputs.add(args.confirmations.resolve())
             if args.output.resolve() in protected_inputs:
                 raise ValueError("comparison output must not overwrite its source data")
             args.output.parent.mkdir(parents=True, exist_ok=True)

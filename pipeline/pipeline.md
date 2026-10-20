@@ -216,6 +216,25 @@ and exclude sources whose required measurements are still missing.
 The existing private `pilot_gallery_eval compare` report also consumes exact
 source hashes from normal reviewed-candidate promotion provenance. These labels
 can expose mixed groups and duplicate fragments without a second labeling job.
+Successful naming also retains receipts for every hash in the exact dashboard
+review snapshot, even when only five images become enrollment references. The
+enrollment owner persists those receipts before canonical publication, so a
+crash or failed local release cannot lose the reviewed snapshot after the cloud
+commits. Failed publication intents stay unconfirmed; ordinary deletion creates
+no identity confirmation. These optional rows contain
+backend/source/session/manifest hashes and time, not names, pixels or vectors.
+Older callers without an explicit source snapshot confirm only their exported
+images. Later unseen images in those encounters do not receive confirmations.
+To score an older frozen gallery, add `--confirmations <current-gallery.sqlite3>`
+to `compare`; otherwise it reads receipts in its input gallery. A receipt must
+resolve through canonical enrollment's backend/session/manifest provenance;
+renames follow that binding and missing or conflicting bindings stay unknown.
+Entering an already-enrolled name with an explicit source/member snapshot
+confirms those sightings against its enabled, source-backed canonical record.
+It creates no enrollment session, adds no vectors and does not replace the
+existing identity. Legacy requests without that snapshot still reject an
+existing different enrollment. This permits ordinary naming to label known
+visitors and separate fragments for evaluation, without an extra admin workflow.
 Guided source reuse, templates, partial confirmations and conflicting names do
 not establish full profile purity. Names never enter automatic grouping, and
 these confirmations do not supply missed-visitor coverage or visit labels.

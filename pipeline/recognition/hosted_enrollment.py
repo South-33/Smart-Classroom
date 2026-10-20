@@ -22,6 +22,7 @@ from pipeline.runtime.config import load_config
 from pipeline.recognition.candidate_gallery import (
     candidate_profile_export,
     delete_candidate_profile,
+    record_source_confirmations,
 )
 from pipeline.recognition.enrollment_pose_targets import pitch_matches_vertical_target
 from pipeline.recognition.enrollment_video import (
@@ -1530,6 +1531,7 @@ class HostedEnrollmentSync:
         export_options = {}
         if confirmed_encounter_ids is not None:
             export_options["confirmed_encounter_ids"] = confirmed_encounter_ids
+        if capture_ids is not None:
             export_options["capture_ids"] = capture_ids
         profile = candidate_profile_export(candidate_db_path, encounter_id, **export_options)
         backend_id = str(profile["backend_id"])
@@ -1539,6 +1541,7 @@ class HostedEnrollmentSync:
                 "candidate profile backend does not match the active enrollment backend"
             )
         samples = list(profile["samples"])
+        reviewed_hashes = profile["reviewed_source_sha256s"]
         cloud_identities = self.client.query(
             "identitySync:listForWorker",
             {"embeddingBackend": active_backend, **worker_args(self.worker_token)},
@@ -1548,21 +1551,34 @@ class HostedEnrollmentSync:
             expected_keys = {_embedding_key(sample["embedding"]) for sample in samples}
             expected_sources = {str(sample["face_sha256"]) for sample in samples}
             saved_sources = {str(item.get("sourceSha256") or "") for item in existing.get("embeddingProvenance") or []}
-            if (
-                not _is_source_backed_identity(existing)
-                or set(existing.get("embeddingKeys") or []) != expected_keys
-                or not saved_sources
-                or not saved_sources.issubset(expected_sources)
-            ):
+            same_publication = (set(existing.get("embeddingKeys") or []) == expected_keys
+                                and bool(saved_sources) and saved_sources.issubset(expected_sources))
+            reviewed_existing = (confirmed_encounter_ids is not None and capture_ids is not None
+                                 and existing.get("enabled", True))
+            if not _is_source_backed_identity(existing) or not (same_publication or reviewed_existing):
                 raise ValueError(f"Identity '{normalized_label}' already exists")
             # A previous request may have committed before its reply was lost.
             # Converge through the existing identity owner, then release only
             # the operator-confirmed candidate encounters.
-            sync_enrollment_identities(self.client, self.runtime, self.worker_token)
-            deletion = {"confirmed_encounter_ids": confirmed_encounter_ids} if confirmed_encounter_ids is not None else {}
+            if same_publication:
+                sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+            publication_receipts = {
+                (item.get("sourceSessionId"), item.get("sourceMediaManifestHash"))
+                for item in existing["embeddingProvenance"]
+                if item.get("sourceSessionId") and item.get("sourceMediaManifestHash")
+            }
+            if not publication_receipts or (same_publication and len(publication_receipts) != 1):
+                raise ValueError("candidate publication does not have one canonical source session")
+            source_session, source_manifest = sorted(publication_receipts)[0]
+            deletion: dict[str, Any] = {"confirmed_encounter_ids": confirmed_encounter_ids} if confirmed_encounter_ids is not None else {}
+            record_source_confirmations(candidate_db_path, {
+                "backend_id": backend_id, "source_session_id": source_session,
+                "source_media_manifest_hash": source_manifest, "reviewed_source_sha256s": reviewed_hashes,
+            })
             removed = delete_candidate_profile(candidate_db_path, encounter_id, **deletion)
-            source_session = next((item.get("sourceSessionId") for item in existing["embeddingProvenance"] if item.get("sourceSessionId")), None)
-            return {"promoted": True, "label": normalized_label, "session_id": source_session, "source_faces": len(samples), "candidate_captures_removed": removed}
+            return {"promoted": True, "label": normalized_label, "session_id": source_session,
+                    "source_faces": len(samples), "candidate_captures_removed": removed,
+                    "already_enrolled": not same_publication}
         with self.runtime.enrollment_lock:
             live_store = self.runtime.enrollment_registry.get_store(active_backend)
             if live_store.has_label(normalized_label):
@@ -1727,6 +1743,10 @@ class HostedEnrollmentSync:
                 "workerToken": self.worker_token,
                 "sessionCompletion": {"sessionId": session_id, "processingClaimId": claim_id},
             }
+            record_source_confirmations(candidate_db_path, {
+                "backend_id": backend_id, "source_session_id": session_id,
+                "source_media_manifest_hash": source_manifest_hash, "reviewed_source_sha256s": reviewed_hashes,
+            })
             try:
                 self.client.mutation("identitySync:replaceForWorker", publication)
             except Exception:
@@ -1789,7 +1809,7 @@ class HostedEnrollmentSync:
             if not local_store_committed:
                 _discard_staged_enrollment_store(self.runtime)
 
-        delete_options = {}
+        delete_options: dict[str, Any] = {}
         if confirmed_encounter_ids is not None:
             delete_options["confirmed_encounter_ids"] = confirmed_encounter_ids
         removed = delete_candidate_profile(candidate_db_path, encounter_id, **delete_options)

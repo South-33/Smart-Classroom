@@ -18,6 +18,8 @@ from pipeline.recognition.candidate_gallery import (
     candidate_profile_export,
     candidate_review_payload,
     delete_candidate_profile,
+    read_source_confirmations,
+    record_source_confirmations,
 )
 
 
@@ -747,6 +749,70 @@ def test_naming_uses_only_the_operator_confirmed_source_snapshot(tmp_path) -> No
     assert len(profile["samples"]) == 2
     with pytest.raises(ValueError, match="samples changed"):
         candidate_profile_export(path, identifier, confirmed_encounter_ids=[identifier], capture_ids=[*source_ids, "stale-source"])
+
+
+def test_naming_receipts_cover_exact_reviewed_sources_beyond_export_limit(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    for track in (1, 2, 3):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0], face_value=track * 20 + index)
+    store.flush()
+    encounters = candidate_review_payload(path)["encounters"]
+    members = [row["encounter_id"] for row in encounters]
+    source_ids = [capture["capture_id"] for row in encounters for capture in row["captures"]]
+    exported = candidate_profile_export(path, members[0], confirmed_encounter_ids=members, capture_ids=source_ids)
+    assert len(exported["samples"]) == 5
+    assert len(exported["reviewed_source_sha256s"]) == 6
+    legacy = candidate_profile_export(path, members[0], confirmed_encounter_ids=members)
+    assert len(legacy["reviewed_source_sha256s"]) == 5
+    # A newer image in an included encounter was not part of the naming snapshot.
+    assert _record(store, track_id=3, frame_index=33, timestamp_ms=33000, vector=[1, 0], face_value=83)
+    store.flush()
+    publication = {"backend_id": store.backend_id, "source_session_id": "published-session",
+                   "source_media_manifest_hash": "a" * 64,
+                   "reviewed_source_sha256s": exported["reviewed_source_sha256s"]}
+    record_source_confirmations(path, publication)
+    with sqlite3.connect(path) as database:
+        database.execute("CREATE TRIGGER fail_release BEFORE DELETE ON captures BEGIN SELECT RAISE(ABORT,'release failed'); END")
+    with pytest.raises(sqlite3.IntegrityError, match="release failed"):
+        delete_candidate_profile(path, members[0], confirmed_encounter_ids=members)
+    with sqlite3.connect(path) as database:
+        assert len(read_source_confirmations(database)) == 6
+        assert database.execute("SELECT COUNT(*) FROM captures").fetchone()[0] == 7
+        database.execute("DROP TRIGGER fail_release")
+    record_source_confirmations(path, publication)
+    assert delete_candidate_profile(path, members[0], confirmed_encounter_ids=members) == 7
+    assert delete_candidate_profile(path, members[0], confirmed_encounter_ids=members) == 0
+    with sqlite3.connect(path) as database:
+        receipts = read_source_confirmations(database)
+    assert {row["source_face_sha256"] for row in receipts} == set(exported["reviewed_source_sha256s"])
+    assert len(receipts) == 6
+    assert all(set(row) == {"backend_id", "source_face_sha256", "source_session_id",
+                            "source_media_manifest_hash", "confirmed_at"} for row in receipts)
+    store.close()
+
+
+def test_unexported_but_reviewed_pixels_need_integrity_verification(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    for track in (1, 2, 3):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0], face_value=track * 20 + index)
+    store.close()
+    encounters = candidate_review_payload(path)["encounters"]
+    members = [row["encounter_id"] for row in encounters]
+    ids = [capture["capture_id"] for row in encounters for capture in row["captures"]]
+    exported = candidate_profile_export(path, members[0], confirmed_encounter_ids=members, capture_ids=ids)
+    unexported = next(identifier for identifier in ids if identifier not in {sample["capture_id"] for sample in exported["samples"]})
+    with sqlite3.connect(path) as database:
+        database.execute("UPDATE captures SET face_png=? WHERE capture_id=?", (b"corrupt", unexported))
+    with pytest.raises(ValueError, match="integrity verification"):
+        candidate_profile_export(path, members[0], confirmed_encounter_ids=members, capture_ids=ids)
 
 
 def test_separation_undoes_reviewed_links_and_blocks_future_suggestions(tmp_path) -> None:

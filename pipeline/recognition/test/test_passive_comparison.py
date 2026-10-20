@@ -10,7 +10,10 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from pipeline.recognition.candidate_gallery import CandidateFaceStore, candidate_review_payload
+from pipeline.recognition.candidate_gallery import (
+    CandidateFaceStore, candidate_review_payload, candidate_profile_export, delete_candidate_profile,
+    record_source_confirmations,
+)
 from pipeline.recognition.identity import EnrollmentRecord, EnrollmentRegistry, EnrollmentSample, EnrollmentStore
 from pipeline.recognition.pilot_gallery_eval import compare_collected_profiles
 from pipeline.recording.library import SITE_TIME_ZONE
@@ -111,6 +114,72 @@ def test_conflicting_names_for_one_exact_source_do_not_become_identity_truth(tmp
     assert proof['confirmed_captures'] == 0
     assert proof['profiles_with_different_confirmed_people'] == 0
     assert not report['profiles'][0]['fully_confirmed_single_person']
+
+
+def test_naming_receipts_score_pre_naming_snapshot_and_follow_canonical_rename(tmp_path):
+    path, registry = _capture(tmp_path, [(1, 1000, [0, 1]), (2, 10000, [2, 3]), (3, 20000, [4, 5])])
+    frozen = tmp_path / "before-naming.sqlite3"
+    with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(frozen)) as target:
+        source.backup(target)
+    encounters = candidate_review_payload(path)["encounters"]
+    members = [row["encounter_id"] for row in encounters]
+    source_ids = [capture["capture_id"] for row in encounters for capture in row["captures"]]
+    exported = candidate_profile_export(path, members[0], confirmed_encounter_ids=members, capture_ids=source_ids)
+    _confirmed_sources(path, registry, {1: "Alice", 2: "Alice", 3: "Alice"}, limit=5)
+    automatic = [profile["encounter_ids"] for profile in _compare(frozen, registry)["profiles"]]
+    assert _compare(frozen, registry)["operator_source_confirmations"]["confirmed_captures"] == 5
+    record_source_confirmations(path, {
+        "backend_id": BACKEND, "source_session_id": "operator-reviewed-session",
+        "source_media_manifest_hash": "a" * 64, "reviewed_source_sha256s": exported["reviewed_source_sha256s"],
+    })
+    delete_candidate_profile(path, members[0], confirmed_encounter_ids=members)
+    before = frozen.read_bytes(), path.read_bytes(), registry.read_bytes()
+    report = _compare(frozen, registry, confirmations_path=path)
+    proof = report["operator_source_confirmations"]
+    assert proof["confirmed_captures"] == 6
+    assert proof["retained_review_receipts"] == 6
+    assert proof["receipts_without_canonical_session"] == 0
+    assert proof["fully_confirmed_single_person_profiles"] == 1
+    assert [profile["encounter_ids"] for profile in report["profiles"]] == automatic
+    assert (frozen.read_bytes(), path.read_bytes(), registry.read_bytes()) == before
+    saved = EnrollmentRegistry.load(registry)
+    saved.stores[BACKEND].records[0].label = "Renamed"
+    for sample in saved.stores[BACKEND].records[0].samples:
+        sample.bucket = "frontal"  # Explicit review may bind to existing guided enrollment.
+    saved.save(registry)
+    report = _compare(frozen, registry, confirmations_path=path)
+    assert report["profiles"][0]["operator_confirmed_labels"] == ["Renamed"]
+    assert report["operator_source_confirmations"]["confirmed_captures"] == 6
+    # Copied display names are not permanent person IDs. Without the canonical
+    # session binding, an old receipt cannot label a new identity with that name.
+    saved.stores[BACKEND].records[0].samples = []
+    saved.save(registry)
+    proof = _compare(frozen, registry, confirmations_path=path)["operator_source_confirmations"]
+    assert proof["confirmed_captures"] == 0
+    assert proof["receipts_without_canonical_session"] == 6
+
+
+@pytest.mark.parametrize("field,value", [
+    ("backend_id", "different-backend"),
+    ("source_session_id", "different-session"),
+    ("source_media_manifest_hash", "b" * 64),
+])
+def test_naming_receipts_require_exact_canonical_publication_binding(tmp_path, field, value):
+    path, registry = _capture(tmp_path, [(1, 1000, [0, 1])])
+    frozen = tmp_path / "before-naming.sqlite3"
+    with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(frozen)) as target:
+        source.backup(target)
+    _confirmed_sources(path, registry, {1: "Alice"}, limit=1)
+    encounter = candidate_review_payload(path)["encounters"][0]
+    publication = {"backend_id": BACKEND, "source_session_id": "operator-reviewed-session",
+                   "source_media_manifest_hash": "a" * 64,
+                   "reviewed_source_sha256s": [capture["face_sha256"] for capture in encounter["captures"]]}
+    publication[field] = value
+    record_source_confirmations(path, publication)
+    delete_candidate_profile(path, encounter["encounter_id"])
+    proof = _compare(frozen, registry, confirmations_path=path)["operator_source_confirmations"]
+    assert proof["confirmed_captures"] == 1  # Only the independently retained registry source.
+    assert proof["receipts_without_canonical_session"] == 2
 
 
 def test_known_visitors_collect_anonymously_and_compare_without_mutating_enrollment(tmp_path):

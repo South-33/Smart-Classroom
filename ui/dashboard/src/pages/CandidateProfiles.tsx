@@ -98,7 +98,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
         capture_ids: sourceIds,
       });
       if (result.ok === false) throw new Error(text(result.error, "Enrollment failed"));
-      setMessage(`Enrolled as ${name.trim()}.`);
+      setMessage(result.already_enrolled ? `Confirmed sightings for ${name.trim()}.` : `Enrolled as ${name.trim()}.`);
       setSelectedId(null);
       setSnapshot(null);
       setName("");

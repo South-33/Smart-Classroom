@@ -12,6 +12,11 @@ or timer is needed.
 
 ## What runs
 
+Naming a captured profile can also confirm an existing enabled, source-backed
+person. The exact included source snapshot supplies review evidence; existing
+enrollment vectors stay unchanged. The success message distinguishes confirming
+sightings from creating an enrollment. Pipeline owns publication and receipts.
+
 One React/Vite app runs in a browser engine. The existing Jetson remote service uses Starlette for routes and static files, and Uvicorn for HTTP. The Jetson runs no Node server or desktop wrapper.
 
 The installed `smartcampus` command opens that same URL in a thin Tauri window on the operator laptop. The shell owns only the native window and same-origin navigation boundary; dashboard state, camera streaming, APIs and assets remain owned by the Jetson-served web app.
