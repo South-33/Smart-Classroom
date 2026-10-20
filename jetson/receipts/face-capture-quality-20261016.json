@@ -2011,5 +2011,89 @@
       "pipeline/recognition/output/passive-review-20261019/quality-review-20261020/manifest.json": "df6335551157532b37bdd12f019fc8cf076725cb99ac6101824d3bdb98efa378",
       "pipeline/recognition/output/passive-review-20261019/quality-review-20261020/prompt.md": "8d0668d79995bc103c378ecdbadaaf49d70a232615e190bd3c40b8bb7c1efccc"
     }
+  },
+  "confirmed_enrollment_holdout_20261020": {
+    "decision": "Use confirmed enrollment sources for bounded numerical tests. Share the live admission function with the existing registry diagnostic; no threshold, capture schedule, grouping policy or model change.",
+    "confirmed_guided_sources": {
+      "identities": 6,
+      "distinct_source_images": 42,
+      "coherent_reference_pairs": 125,
+      "eligible_held_out_pair_cases": 1240,
+      "correct_admissions": 1200,
+      "abstentions": 40,
+      "wrong_admissions": 0,
+      "incoherent_query_pairs_excluded": 10,
+      "withheld_identity_cases": 1240,
+      "withheld_identity_false_admissions": 0,
+      "legacy_source_rows_without_hash_excluded": 7
+    },
+    "method": "Hold two source images out from each coherent target reference pair. One fixed pair per competitor cycles deterministically, not an exhaustive Cartesian product. Use the live per-source 0.50 similarity and 0.06 margin rule. Withhold the target identity to test rejection by remaining identities. Exclude templates, duplicated hashes, unknown source hashes and hashes assigned to different identities.",
+    "passive_reference_diagnostic": {
+      "frozen_captures": 499,
+      "eligible_captures": 476,
+      "clear_reference_matches": 31,
+      "below_reference_threshold": 445,
+      "consistent_reference_match_cards": 7,
+      "possible_fragment_sets_card_counts": [
+        9,
+        2,
+        4,
+        4,
+        3
+      ],
+      "cards_in_those_sets": 22,
+      "one_eligible_source_cards": 15,
+      "directed_card_pairs": 104,
+      "directions_without_two_source_evidence": 97,
+      "directions_failing_pair_floor": 4,
+      "directions_with_ineligible_evidence": 1,
+      "directions_passing_floor_before_competitors_or_vetoes": 2,
+      "independently_confirmed_passive_sources": 0
+    },
+    "verification": {
+      "recognition_tests_passed": 220,
+      "jetson_matches_laptop_aggregate": true,
+      "all_profile_fields_unchanged_on_frozen_capture_counts": [
+        499,
+        468,
+        1286
+      ],
+      "source_sha256": {
+        "pipeline/recognition/candidate_profiles.py": "6f2ecb7284288d7fb6cb55d63dbbedbda50e2cf34bbfab288df9e40454131430",
+        "pipeline/recognition/pilot_gallery_eval.py": "82f96bc4e2c9e246ff22934d2dd6028567b52cd7e182b7d0cd8b0c6a57b7f2bc"
+      },
+      "registry_sha256": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c",
+      "rule_cost": {
+        "captures": 499,
+        "profiles": 248,
+        "measured_repetitions_each": 12,
+        "grouping_unchanged": true,
+        "timing_ms": {
+          "before": {
+            "median": 110.22967344615608,
+            "p95": 111.0305055277422
+          },
+          "after": {
+            "median": 112.2734235250391,
+            "p95": 125.87079193326643
+          }
+        },
+        "scope": "Off-path CPU grouping on one frozen in-memory source set, one BLAS thread. No service restarts or loaded-capacity claim."
+      },
+      "deployment": "Selectively synced diagnostic and shared numerical function. No service restart; existing live policy is equivalent."
+    },
+    "limits": [
+      "The 1,240 cases reuse 42 guided images from six people. They are correlated and do not establish independent-visit recall, passive group purity, population false-admission bounds or production readiness.",
+      "Reference agreement diagnoses possible fragmentation, not confirmed duplicate-person labels. Passing a pair floor alone does not authorize a join. The source-count bottleneck does not justify weaker identity gates.",
+      "Capture of two useful sources, stable admission evidence versus profile-wide image replacement, post-naming lifecycle and independent passive accuracy remain unfinished."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/enrollment-live-rule-holdout-20261020.json": "9e61a62940173089efc1bc2d11173975ee14c998f765d08a5bc173ea56a33111",
+      "pipeline/recognition/output/passive-review-20261019/enrollment-live-rule-holdout-jetson-20261020.json": "2b97a6df1ee7ef9662919ed3bf455de9708acca56f2c0d4994b72e5f12edee13",
+      "pipeline/recognition/output/passive-review-20261019/capture-audit-reference-comparison-20261020.json": "5d9f5a58e60de31f79ef6bebc9b671c254525182b02ff56a32bbdfbd15b16c84",
+      "pipeline/recognition/output/passive-review-20261019/reference-fragment-diagnosis-20261020.json": "c36e1e274ec947f0f05902817bd4f342d3d0bb413b0d79a833b336c8a22f2ef6",
+      "pipeline/recognition/output/passive-review-20261019/enrollment-holdout-grouping-equivalence-20261020.json": "86ab8faf8c2d7cb8dd3d5e3dc01196c0ce75ff33b535020f3341fe7835d6061a",
+      "pipeline/recognition/output/passive-review-20261019/enrollment-holdout-rule-cost-20261020.json": "4d00690a4003021e8ee1e3763f8d3939437d57f36c85cdc7e24666d96b8dfdfc"
+    }
   }
 }

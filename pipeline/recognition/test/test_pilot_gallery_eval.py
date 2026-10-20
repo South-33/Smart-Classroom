@@ -53,6 +53,62 @@ def test_registry_pose_report_uses_distinct_sources_and_keeps_backends_separate(
     assert path.read_bytes() == before
 
 
+def test_registry_holdout_uses_live_margin_and_probes_withheld_identities(tmp_path: Path) -> None:
+    def person(prefix, angle):
+        return {
+            "embeddings": [[math.cos(math.radians(angle + offset)), math.sin(math.radians(angle + offset))]
+                           for offset in range(4)],
+            "samples": [{"source_sha256": f"{prefix}-{index}"} for index in range(4)],
+        }
+
+    path = tmp_path / "registry.json"
+    first, second = person("first", 0), person("second", 90)
+    path.write_text(json.dumps({"identities": [first, second]}))
+    report = registry_diagnostics(path)["stores"][0]["live_admission_holdout"]
+    assert report["distinct_source_images"] == 8
+    assert report["counts"]["held_out_pair_cases"] == 12
+    assert report["counts"]["correct_admissions"] == 12
+    assert report["counts"]["wrong_admissions"] == 0
+    assert report["counts"]["withheld_identity_cases"] == 12
+    assert report["counts"]["withheld_identity_false_admissions"] == 0
+
+    # Different confirmed people with indistinguishable vectors must abstain
+    # with competitors present; withholding one exposes unsafe novel-person
+    # acceptance. High similarity alone must not count as success.
+    second["embeddings"] = first["embeddings"]
+    path.write_text(json.dumps({"identities": [first, second]}))
+    report = registry_diagnostics(path)["stores"][0]["live_admission_holdout"]
+    assert report["counts"]["abstentions"] == 12
+    assert report["counts"]["correct_admissions"] == 0
+    assert report["counts"]["withheld_identity_false_admissions"] == 12
+
+
+def test_registry_holdout_excludes_templates_unbound_reused_and_conflicting_sources(tmp_path: Path) -> None:
+    path = tmp_path / "registry.json"
+    person = {
+        "embeddings": [[1, 0]] * 9,
+        "samples": ([{"source_sha256": f"source-{index}"} for index in range(4)] + [
+            {"source_sha256": "source-0"}, {},
+            {"source_sha256": "conflict"},
+            {"source_sha256": "template", "is_template": True},
+            {"source_sha256": "other-template", "is_template": True},
+        ]),
+    }
+    path.write_text(json.dumps({"identities": [person, {
+        "embeddings": [[0, 1]], "samples": [{"source_sha256": "conflict"}],
+    }]}))
+    before = path.read_bytes()
+    report = registry_diagnostics(path)["stores"][0]["live_admission_holdout"]
+    assert report["distinct_source_images"] == 4
+    assert report["counts"]["held_out_pair_cases"] == 6
+    assert report["counts"]["duplicate_source_rows_excluded"] == 1
+    assert report["counts"]["unbound_source_rows_excluded"] == 1
+    assert report["counts"]["conflicting_source_rows_excluded"] == 2
+    assert report["counts"]["cases_without_competing_identities"] == 6
+    assert report["counts"]["withheld_identity_cases"] == 0
+    assert path.read_bytes() == before
+
+
 def test_review_candidates_selects_only_one_moment_per_camera_track(tmp_path: Path) -> None:
     recording = tmp_path / "20261014_test"
     recording.mkdir()

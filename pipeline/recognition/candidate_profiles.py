@@ -181,6 +181,19 @@ class _Group:
     admissions: list[tuple[set[str], list[int]]] = field(default_factory=list)
 
 
+def matching_root(source_scores: np.ndarray) -> int | None:
+    """Require every source to independently prefer the same fixed root."""
+    if not source_scores.size:
+        return None
+    best = int(np.argmax(source_scores[0]))
+    chosen = source_scores[:, best]
+    rivals = np.max(source_scores, axis=1,
+                    where=np.arange(source_scores.shape[1]) != best, initial=-np.inf)
+    if np.any(chosen < PROFILE_MATCH_THRESHOLD) or np.any(chosen - rivals < PROFILE_MATCH_MARGIN):
+        return None
+    return best
+
+
 def build_candidate_profiles(
     rows: Sequence[Mapping[str, Any]],
     topology: Mapping[str, Any],
@@ -240,11 +253,8 @@ def build_candidate_profiles(
         source_scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=2)
         # Every source must independently favor the same root. A minimum over
         # the whole query can hide one source's rival behind another's low score.
-        best = int(np.argmax(source_scores[0]))
-        chosen = source_scores[:, best].copy()
-        source_scores[:, best] = -np.inf
-        rivals = source_scores.max(axis=1)
-        if np.any(chosen < PROFILE_MATCH_THRESHOLD) or np.any(chosen - rivals < PROFILE_MATCH_MARGIN):
+        best = matching_root(source_scores)
+        if best is None:
             return None
         group = seeds[best]
         others = group.members - component

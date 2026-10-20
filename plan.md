@@ -32,6 +32,13 @@ snapshot and policy scope with counts; never substitute them for live inventory.
 
 Verified progress:
 
+- Confirmed enrollment now tests the same numerical admission function as live
+  grouping. Six people and 42 distinct guided source images yield 1,240 eligible
+  held-out pair cases: 1,200 correct admissions, 40 abstentions and zero wrong
+  admissions. Withholding the query person's reference produces zero false
+  admissions in those cases. Ten incoherent query pairs are excluded. The cases
+  reuse the same images; they are not independent visits or a production error
+  bound. Seven legacy sources without source hashes cannot enter this test.
 - Every source must independently favor the same fixed root with the existing
   competitor margin. A reproduced flaw let query-wide minimum scores hide a
   source that favored another root. This correction limits an unsafe admission;
@@ -66,6 +73,14 @@ not change fixed-pair grouping. Tracker epochs explain only 13 extra historical
 eligible encounters, so neither is the established main cause. Recorded native
 observations show later usable geometry for 39 historical singleton encounters;
 geometry alone does not prove useful pixels, successful PAD or another saved face.
+In the frozen 499-image comparison, 31 eligible crops clearly match enrollment
+references. Five references receive votes from 9, 2, 4, 4 and 3 separate cards;
+15 of these 22 cards have only one eligible source. This is numerical evidence
+of possible fragmentation, not confirmed duplicate-person labels. Of 104 directed
+card pairs within these sets, 97 lack the sources needed for two-source matching;
+four fail the fixed-pair floor, one includes ineligible evidence, and two pass
+that floor before competitor and physical checks. Do not lower identity gates
+to hide this capture-evidence bottleneck.
 
 ## Keep the design small
 

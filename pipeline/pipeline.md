@@ -301,6 +301,14 @@ source-pose similarities and compares a frozen pair with its frozen average.
 It excludes derived templates and the two seed images from probes and keeps
 model namespaces separate. Its threshold counts omit the competitor margin;
 use them to diagnose coverage, not to calibrate live identity thresholds.
+The same command also reports `live_admission_holdout`: source-hash-bound,
+two-image queries held out from each coherent reference pair, with one frozen
+pair per competing identity. It calls the live numerical admission function,
+including its per-source margin, and tests rejection after withholding the
+query person's reference. Rival pairs cycle deterministically; their Cartesian
+product is not exhaustively tested. Missing/conflicting/reused source hashes
+cannot inflate the test. Guided images are reused across correlated cases;
+this does not measure passive capture, tracking, visit recall or group purity.
 For image-level studies, rerun `r2:verifySourceMediaForWorker`: stored source
 verification is a past audit, not proof that the objects still exist. The
 receipt records the October 16 source-loss audit and partial exact-byte recovery.

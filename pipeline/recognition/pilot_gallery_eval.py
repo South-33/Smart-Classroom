@@ -39,7 +39,8 @@ from pipeline.recognition.candidate_gallery import (
     replay_review_topology,
 )
 from pipeline.recognition.candidate_profiles import (
-    CAPTURE_CONTRACT, PROFILE_MATCH_THRESHOLD, build_candidate_profiles, capture_quality, sample_quality,
+    CAPTURE_CONTRACT, PROFILE_MATCH_THRESHOLD, PROFILE_MATCH_MARGIN,
+    build_candidate_profiles, capture_quality, matching_root, sample_quality,
 )
 from pipeline.recognition.identity import EnrollmentStore
 from pipeline.recording.library import SITE_TIME_ZONE
@@ -110,6 +111,103 @@ def _seed_pose_diagnostics(raw: list[np.ndarray], poses: list[list[str]]) -> dic
     }
 
 
+def _registry_admission_diagnostics(
+    raw: list[np.ndarray], source_ids: list[list[str | None]], poses: list[list[str]],
+) -> dict[str, Any]:
+    """Exercise the live numerical rule on source-bound, held-out pairs."""
+    owners: dict[str, set[int]] = defaultdict(set)
+    for person, sources in enumerate(source_ids):
+        for source in sources:
+            if source:
+                owners[source].add(person)
+    counts: Counter[str] = Counter()
+    abstention_poses: Counter[tuple[str, str]] = Counter()
+    distinct: list[np.ndarray] = []
+    distinct_poses: list[list[str]] = []
+    for vectors, sources, source_poses in zip(raw, source_ids, poses):
+        seen: set[str] = set()
+        selected = []
+        selected_poses = []
+        for vector, source, pose in zip(vectors, sources, source_poses):
+            if not source:
+                counts["unbound_source_rows_excluded"] += 1
+            elif len(owners[source]) != 1:
+                counts["conflicting_source_rows_excluded"] += 1
+            elif source in seen:
+                counts["duplicate_source_rows_excluded"] += 1
+            else:
+                selected.append(vector)
+                selected_poses.append(pose)
+                seen.add(source)
+        distinct.append(np.stack(selected) if selected else np.empty((0, 0)))
+        distinct_poses.append(selected_poses)
+    pairs = [
+        [pair for pair in combinations(range(len(vectors)), 2)
+         if float(vectors[pair[0]] @ vectors[pair[1]]) >= PROFILE_MATCH_THRESHOLD]
+        for vectors in distinct
+    ]
+    for person, vectors in enumerate(distinct):
+        for panel, own_pair in enumerate(pairs[person]):
+            # One frozen pair per identity. Cycle rival pairs deterministically;
+            # do not fit references to the held-out query or enumerate a huge
+            # Cartesian product of all enrollment reference choices.
+            roots = [(owner, own_pair if owner == person else choices[panel % len(choices)])
+                     for owner, choices in enumerate(pairs) if choices]
+            root_vectors = np.stack([distinct[owner][list(pair)] for owner, pair in roots])
+            held_out = [index for index in range(len(vectors)) if index not in own_pair]
+            for query_pair in combinations(held_out, 2):
+                query = vectors[list(query_pair)]
+                if float(query[0] @ query[1]) < PROFILE_MATCH_THRESHOLD:
+                    counts["incoherent_query_pairs_excluded"] += 1
+                    continue
+                scores = (query @ root_vectors.reshape(-1, query.shape[1]).T).reshape(2, len(roots), 2).min(axis=2)
+                winner = matching_root(scores)
+                counts["held_out_pair_cases"] += 1
+                if winner is None:
+                    counts["abstentions"] += 1
+                    abstention_poses[(
+                        "__".join(sorted(distinct_poses[person][index] for index in own_pair)),
+                        "__".join(sorted(distinct_poses[person][index] for index in query_pair)),
+                    )] += 1
+                elif roots[winner][0] == person:
+                    counts["correct_admissions"] += 1
+                else:
+                    counts["wrong_admissions"] += 1
+                rivals = [index for index, (owner, _) in enumerate(roots) if owner != person]
+                if not rivals:
+                    counts["cases_without_competing_identities"] += 1
+                    continue
+                counts["withheld_identity_cases"] += 1
+                counts["withheld_identity_false_admissions"] += matching_root(scores[:, rivals]) is not None
+    return {
+        "similarity_threshold": PROFILE_MATCH_THRESHOLD,
+        "competitor_margin": PROFILE_MATCH_MARGIN,
+        "source_bound_identities": sum(bool(len(vectors)) for vectors in distinct),
+        "distinct_source_images": sum(len(vectors) for vectors in distinct),
+        "coherent_reference_pairs": sum(map(len, pairs)),
+        "counts": {key: counts[key] for key in (
+            "held_out_pair_cases", "correct_admissions", "wrong_admissions", "abstentions",
+            "cases_without_competing_identities", "withheld_identity_cases", "withheld_identity_false_admissions",
+            "incoherent_query_pairs_excluded", "unbound_source_rows_excluded",
+            "duplicate_source_rows_excluded", "conflicting_source_rows_excluded",
+        )},
+        "abstentions_by_pose_pair": [
+            {"reference_poses": reference, "query_poses": query, "cases": count}
+            for (reference, query), count in sorted(abstention_poses.items())
+        ],
+        "evidence_kind": "confirmed_enrollment_source_pair_holdout",
+        "caution": (
+            "Uses the live per-source threshold and competitor-margin rule, not capture, tracking or physical vetoes. "
+            "Each target reference pair is tested against deterministic rival pairs; this is not exhaustive rival selection. "
+            "Templates, reused source hashes and the target's seed images cannot be queries. "
+            "Withheld-identity tests remove the query person's reference to probe rejection among the remaining people. "
+            "Pose labels are not measured angles. Cases reuse the same guided images and are correlated, "
+            "not independent visits or population trials. "
+            "No passive group purity, cross-visit accuracy or production error bound is established."
+        ),
+    }
+
+
 def registry_diagnostics(path: Path) -> dict[str, Any]:
     """Report only aggregate statistics; never print names or embeddings."""
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -119,6 +217,7 @@ def registry_diagnostics(path: Path) -> dict[str, Any]:
         people = [p for p in store.get("identities", []) if p.get("enabled", True)]
         raw: list[np.ndarray] = []
         poses: list[list[str]] = []
+        source_ids: list[list[str | None]] = []
         for person in people:
             samples = person.get("samples") or []
             vectors = person.get("embeddings") or []
@@ -130,6 +229,9 @@ def registry_diagnostics(path: Path) -> dict[str, Any]:
                 str(sample.get("bucket") or sample.get("pose_bucket") or "unlabelled")
                 for sample in samples if not sample.get("is_template")
             ] if samples else ["unlabelled"] * len(chosen))
+            source_ids.append([
+                sample.get("source_sha256") for sample in samples if not sample.get("is_template")
+            ] if samples else [None] * len(chosen))
 
         within: list[float] = []
         between: list[float] = []
@@ -159,6 +261,7 @@ def registry_diagnostics(path: Path) -> dict[str, Any]:
             "samples_with_competing_profiles": evaluated,
             "evidence_kind": "guided_enrollment_in_sample_only",
             "pose_reference_comparison": _seed_pose_diagnostics(raw, poses),
+            "live_admission_holdout": _registry_admission_diagnostics(raw, source_ids, poses),
         })
     return {"stores": reports, "cross_visit_accuracy": "not_measured"}
 
