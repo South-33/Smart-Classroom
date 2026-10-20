@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import shutil
@@ -528,6 +528,104 @@ def test_unnamed_activity_uses_manifest_intervals_and_flags_legacy_gaps(tmp_path
     assert episode["duration_seconds"] == pytest.approx(0.75)
     started = datetime.fromisoformat(current_manifest["started_at"]).timestamp()
     assert episode["occurred_at"] == pytest.approx(started + 0.25)
+
+
+def test_unnamed_activity_coalesces_storage_boundaries_and_brief_sample_gaps(tmp_path) -> None:
+    def make_interval(
+        session_id: str,
+        *,
+        started_at: str,
+        camera: str,
+        start_seconds: float,
+        end_seconds: float,
+        samples: int,
+        fps: float = 2.0,
+    ) -> Path:
+        session = _make_recording(tmp_path, session_id)
+        manifest_path = session / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        start = datetime.fromisoformat(started_at)
+        manifest["started_at"] = started_at
+        manifest["finished_at"] = (start + timedelta(seconds=30)).isoformat()
+        manifest["duration_seconds"] = 30.0
+        manifest["target_fps"] = fps
+        manifest["review_summary"]["version"] = 9
+        manifest["review_summary"]["unknown_track_count"] = 1
+        for slot in ("A", "B"):
+            manifest["review_summary"]["cameras"].setdefault(slot, {})
+            manifest["review_summary"]["cameras"][slot]["unnamed_activity"] = []
+        manifest["review_summary"]["cameras"][camera]["unnamed_activity"] = [{
+            "start_seconds": start_seconds,
+            "end_seconds": end_seconds,
+            "samples": samples,
+        }]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        return session
+
+    first = make_interval(
+        "20260825_120000_first",
+        started_at="2026-08-25T05:00:00+00:00",
+        camera="A",
+        start_seconds=0.0,
+        end_seconds=29.5,
+        samples=60,
+    )
+    second = make_interval(
+        "20260825_120030_second",
+        started_at="2026-08-25T05:00:30+00:00",
+        camera="A",
+        start_seconds=0.0,
+        end_seconds=10.0,
+        samples=21,
+    )
+    # A 29 second lull is still one review period. This is an anonymous
+    # activity-window rule, not a claim that the same person persisted.
+    third = make_interval(
+        "20260825_120109_third",
+        started_at="2026-08-25T05:01:09+00:00",
+        camera="A",
+        start_seconds=0.0,
+        end_seconds=2.0,
+        samples=5,
+    )
+    # Different cameras never merge automatically.
+    outside = make_interval(
+        "20260825_120030_outside",
+        started_at="2026-08-25T05:00:30+00:00",
+        camera="B",
+        start_seconds=0.0,
+        end_seconds=3.0,
+        samples=7,
+    )
+    # Thirty seconds or more without unnamed evidence starts a new period.
+    later = make_interval(
+        "20260825_120141_later",
+        started_at="2026-08-25T05:01:41+00:00",
+        camera="A",
+        start_seconds=0.0,
+        end_seconds=1.0,
+        samples=3,
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.unnamed_activity("2026-08-25")
+    finally:
+        library.close()
+
+    episodes = payload["episodes"]
+    assert len(episodes) == 3
+    inside = [episode for episode in episodes if episode["camera"] == "A"]
+    assert len(inside) == 2
+    merged, separate = inside
+    assert merged["session_id"] == first.name
+    assert merged["recording_at_seconds"] == pytest.approx(0.0)
+    assert merged["samples"] == 86
+    assert merged["duration_seconds"] == pytest.approx(71.0)
+    assert separate["session_id"] == later.name
+    assert [episode["camera"] for episode in episodes].count("B") == 1
+    assert outside.name in {episode["session_id"] for episode in episodes}
+    assert second.exists() and third.exists()
 
 
 @pytest.mark.parametrize("summary_version", [3, 8])

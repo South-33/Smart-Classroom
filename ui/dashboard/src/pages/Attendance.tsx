@@ -13,7 +13,7 @@ import {
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
 import type { IdentityRole } from "../lib/identityRoles";
-import { siteDayKey, siteDayWeekday } from "../lib/siteTime";
+import { siteDayKey, siteDayStartMs, siteDayWeekday } from "../lib/siteTime";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
@@ -152,18 +152,6 @@ async function fetchCalendar(path: string): Promise<AttendanceCalendarPayload> {
   const payload = await apiGet<AttendanceCalendarPayload>(path);
   if (payload.available === false) throw new Error(payload.error || "Calendar is unavailable");
   return payload;
-}
-
-function siteClockParts(epochSeconds: number): { hour: number; minute: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Phnom_Penh",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date(epochSeconds * 1000)).map((part) => [part.type, part.value]),
-  );
-  return { hour: Number(parts.hour), minute: Number(parts.minute) };
 }
 
 function hourLabel(hour: number): string {
@@ -364,36 +352,36 @@ export function AttendancePage({
     [unnamed.data?.episodes],
   );
   const unnamedHours = useMemo<UnnamedHour[]>(() => {
-    const grouped = new Map<number, AttendanceUnnamedEpisode[]>();
-    for (const episode of unnamedEpisodes) {
-      const { hour } = siteClockParts(episode.occurred_at);
-      const episodes = grouped.get(hour) ?? [];
-      episodes.push(episode);
-      grouped.set(hour, episodes);
+    const dayStartMs = siteDayStartMs(selectedDay);
+    if (dayStartMs == null) return [];
+    const dayStart = dayStartMs / 1000;
+    const periodEnd = (episode: AttendanceUnnamedEpisode) => Math.max(
+      episode.ended_at,
+      episode.occurred_at + Math.max(0, episode.duration_seconds),
+    );
+    const overlaps = (
+      episode: AttendanceUnnamedEpisode,
+      start: number,
+      end: number,
+    ) => episode.occurred_at < end && periodEnd(episode) > start;
+
+    const groups: UnnamedHour[] = [];
+    for (let hour = 0; hour < 24; hour += 1) {
+      const hourStart = dayStart + hour * 3600;
+      const hourEnd = hourStart + 3600;
+      const episodes = unnamedEpisodes.filter((episode) => overlaps(episode, hourStart, hourEnd));
+      if (!episodes.length) continue;
+      const blocks: UnnamedBlock[] = [];
+      for (let startMinute = 0; startMinute < 60; startMinute += 10) {
+        const blockStart = hourStart + startMinute * 60;
+        const blockEnd = blockStart + 10 * 60;
+        const blockEpisodes = episodes.filter((episode) => overlaps(episode, blockStart, blockEnd));
+        if (blockEpisodes.length) blocks.push({ startMinute, episodes: blockEpisodes });
+      }
+      groups.push({ hour, episodes, blocks });
     }
-    return [...grouped.entries()]
-      .sort(([left], [right]) => left - right)
-      .map(([hour, episodes]) => {
-        const blocks = new Map<number, AttendanceUnnamedEpisode[]>();
-        for (const episode of episodes) {
-          const { minute } = siteClockParts(episode.occurred_at);
-          const startMinute = Math.floor(minute / 10) * 10;
-          const values = blocks.get(startMinute) ?? [];
-          values.push(episode);
-          blocks.set(startMinute, values);
-        }
-        return {
-          hour,
-          episodes,
-          blocks: [...blocks.entries()]
-            .sort(([left], [right]) => left - right)
-            .map(([startMinute, blockEpisodes]) => ({
-              startMinute,
-              episodes: blockEpisodes,
-            })),
-        };
-      });
-  }, [unnamedEpisodes]);
+    return groups;
+  }, [selectedDay, unnamedEpisodes]);
   const activeUnnamedHour = unnamedHours.find((group) => group.hour === selectedUnnamedHour) ?? null;
   const activeUnnamedBlock = activeUnnamedHour?.blocks.find((block) => block.startMinute === selectedUnnamedBlock) ?? null;
 
@@ -615,7 +603,7 @@ export function AttendancePage({
             <section className="card">
               <header className="card-h">
                 <b>{hourLabel(activeUnnamedHour.hour)}</b>
-                <span className="card-m">{activeUnnamedHour.episodes.length} episodes</span>
+                <span className="card-m">{activeUnnamedHour.episodes.length} periods</span>
               </header>
               <div className="list">
                 <SelectionBar index={secondarySelectionIndex} />
@@ -680,7 +668,7 @@ export function AttendancePage({
             <section className="card">
               <header className="card-h">
                 <b>{minuteClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)} - {blockEndClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)}</b>
-                <span className="card-m">{activeUnnamedBlock.episodes.length} episodes</span>
+                <span className="card-m">{activeUnnamedBlock.episodes.length} periods</span>
               </header>
               <div className="list">
                 {activeUnnamedBlock.episodes.map((episode) => (

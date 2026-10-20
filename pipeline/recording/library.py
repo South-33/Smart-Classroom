@@ -43,6 +43,57 @@ TIMING_CACHE_SIZE = 8
 # bounded lookup entries rather than another copy of the metadata payload.
 SESSION_CACHE_SIZE = 4096
 CATALOG_SEMANTICS_VERSION = 3
+UNNAMED_ACTIVITY_IDLE_SECONDS = 30.0
+
+
+def _coalesce_unnamed_activity(
+    episodes: Sequence[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Merge same-camera low-level intervals into logical activity periods.
+
+    This deliberately does not infer person identity. Two different unnamed
+    people separated by a short lull can share one review period; different
+    cameras and 30-second inactivity gaps remain separate.
+    """
+
+    merged: list[dict[str, Any]] = []
+    for source in sorted(
+        episodes,
+        key=lambda item: (str(item["camera"]), float(item["occurred_at"])),
+    ):
+        current = merged[-1] if merged else None
+        if (
+            current is not None
+            and str(current["camera"]) == str(source["camera"])
+            and float(source["occurred_at"]) - float(current["ended_at"])
+            < UNNAMED_ACTIVITY_IDLE_SECONDS
+        ):
+            current["ended_at"] = max(
+                float(current["ended_at"]),
+                float(source["ended_at"]),
+            )
+            current["samples"] = int(current.get("samples") or 0) + int(
+                source.get("samples") or 0
+            )
+            current["_minimum_duration"] = max(
+                float(current["_minimum_duration"]),
+                float(source["_minimum_duration"]),
+            )
+            if current.get("timing_quality") != source.get("timing_quality"):
+                current["timing_quality"] = "mixed"
+            continue
+        merged.append(dict(source))
+
+    for item in merged:
+        item["duration_seconds"] = max(
+            float(item.pop("_minimum_duration")),
+            float(item["ended_at"]) - float(item["occurred_at"]),
+        )
+
+    return sorted(
+        merged,
+        key=lambda item: (float(item["occurred_at"]), str(item["camera"])),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -426,7 +477,7 @@ class RecordingLibrary:
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
         day_start, day_end = self.day_bounds(normalized_day)
-        episodes: list[dict[str, Any]] = []
+        day_intervals: list[dict[str, Any]] = []
         legacy_without_timing = 0
         for session_dir, manifest in snapshot.manifests:
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
@@ -446,9 +497,9 @@ class RecordingLibrary:
             for slot in ("A", "B"):
                 camera = cameras.get(slot)
                 camera = camera if isinstance(camera, Mapping) else {}
-                intervals = camera.get("unnamed_activity")
-                intervals = intervals if isinstance(intervals, list) else []
-                for index, raw in enumerate(intervals):
+                camera_intervals = camera.get("unnamed_activity")
+                camera_intervals = camera_intervals if isinstance(camera_intervals, list) else []
+                for index, raw in enumerate(camera_intervals):
                     if not isinstance(raw, Mapping):
                         continue
                     start_seconds = _optional_number(raw.get("start_seconds"))
@@ -462,21 +513,19 @@ class RecordingLibrary:
                     ended_at = started_at + end_seconds
                     if ended_at < day_start or occurred_at >= day_end:
                         continue
-                    episodes.append({
+                    target_fps = max(1.0, _number(manifest.get("target_fps"), 1.0))
+                    day_intervals.append({
                         "episode_id": f"{session_dir.name}:{slot}:{index}",
                         "session_id": session_dir.name,
                         "camera": slot,
                         "occurred_at": max(day_start, occurred_at),
                         "ended_at": min(day_end, ended_at),
                         "recording_at_seconds": start_seconds,
-                        "duration_seconds": max(
-                            1.0 / max(1.0, _number(manifest.get("target_fps"), 1.0)),
-                            end_seconds - start_seconds,
-                        ),
                         "samples": samples,
                         "timing_quality": self._timing_quality(manifest),
+                        "_minimum_duration": 1.0 / target_fps,
                     })
-        episodes.sort(key=lambda item: (float(item["occurred_at"]), str(item["camera"])))
+        episodes = _coalesce_unnamed_activity(day_intervals)
         return {
             "available": snapshot.root_available,
             "date": normalized_day,

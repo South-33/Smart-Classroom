@@ -797,7 +797,7 @@ def test_retention_keeps_passage_evidence_after_ordinary_event(tmp_path, monkeyp
 def test_retention_preserves_recognized_event_context_and_recent_background(tmp_path, monkeypatch):
     old = _session(tmp_path, "old", RETENTION_BACKGROUND, "2026-09-01T00:00:00+00:00", 8000)
     recent = _session(tmp_path, "recent", RETENTION_BACKGROUND, "2026-09-08T23:00:00+00:00", 8000)
-    ordinary = _session(tmp_path, "ordinary", RETENTION_CONTEXT, "2026-09-08T23:30:00+00:00", 8000)
+    ordinary = _session(tmp_path, "ordinary", RETENTION_CONTEXT, "2026-09-01T01:00:00+00:00", 8000)
     known = _session(tmp_path, "known", RETENTION_EVENT, "2026-09-01T00:00:00+00:00", 8000, event_group_id="known-group")
     context = _session(tmp_path, "context", RETENTION_CONTEXT, "2026-09-01T00:00:00+00:00", 8000, event_group_id="known-group")
     manifest_path = known / "manifest.json"
@@ -819,6 +819,89 @@ def test_retention_preserves_recognized_event_context_and_recent_background(tmp_
     assert result["deleted"] == ["old", "ordinary"]
     assert not old.exists()
     assert recent.exists() and known.exists() and context.exists()
+
+
+def test_retention_preserves_recent_continuous_review_during_working_room_cleanup(
+    tmp_path,
+    monkeypatch,
+):
+    old_event = _session(
+        tmp_path,
+        "old-event",
+        RETENTION_EVENT,
+        "2026-09-01T00:00:00+00:00",
+        8_000,
+    )
+    recent_background = _session(
+        tmp_path,
+        "recent-background",
+        RETENTION_BACKGROUND,
+        "2026-09-08T23:00:00+00:00",
+        8_000,
+    )
+    recent_event = _session(
+        tmp_path,
+        "recent-event",
+        RETENTION_EVENT,
+        "2026-09-08T23:30:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            recording_reserve_bytes=100,
+            recording_working_bytes=200,
+            continuous_review_seconds=48 * 3600,
+        )
+    )
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 150 if old_event.exists() else 400
+
+    monkeypatch.setattr("pipeline.recording.recorder.shutil.disk_usage", lambda _path: Disk())
+    result = retention.enforce(now=datetime(2026, 9, 9, tzinfo=timezone.utc))
+
+    assert not old_event.exists()
+    assert recent_background.exists()
+    assert recent_event.exists()
+    assert result["deleted"] == ["old-event"]
+    assert result["continuous_review_seconds"] == 48 * 3600
+
+
+def test_low_disk_emergency_can_delete_recent_continuous_review(tmp_path, monkeypatch):
+    recent = _session(
+        tmp_path,
+        "recent",
+        RETENTION_BACKGROUND,
+        "2026-09-08T23:00:00+00:00",
+        8_000,
+    )
+    retention = RecordingRetention(
+        _policy(
+            tmp_path,
+            recording_reserve_bytes=100,
+            recording_working_bytes=200,
+            continuous_review_seconds=48 * 3600,
+        )
+    )
+
+    class Disk:
+        total = 100_000
+
+        @property
+        def free(self):
+            return 0 if recent.exists() else 500
+
+    monkeypatch.setattr("pipeline.recording.recorder.shutil.disk_usage", lambda _path: Disk())
+    result = retention.enforce(now=datetime(2026, 9, 9, tzinfo=timezone.utc))
+
+    assert not recent.exists()
+    assert result["deleted"] == ["recent"]
+    assert result["storage_pressure"] is False
 
 
 def test_retention_keeps_passage_group_context_with_its_event(tmp_path, monkeypatch):

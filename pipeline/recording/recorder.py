@@ -452,6 +452,7 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
+            "continuous_review_seconds": float(self.policy.continuous_review_seconds),
             "background_bytes": background_bytes,
             "background_count": background_count,
             "pre_roll_fps": float(self.policy.background_fps),
@@ -549,6 +550,9 @@ class RecordingRetention:
                 return False
             return younger_than(item, float(self.policy.validation_audit_min_retention_seconds))
 
+        def reserve_protects_continuous_review(item: Mapping[str, Any]) -> bool:
+            return younger_than(item, float(self.policy.continuous_review_seconds))
+
         def remove_session(item: Mapping[str, Any]) -> bool:
             nonlocal free_bytes
             path = Path(item["path"])
@@ -566,22 +570,27 @@ class RecordingRetention:
             free_bytes = int(shutil.disk_usage(root).free)
             return True
 
-        # Recent background helps reconstruct missed events. Its 48-hour target
-        # yields to events and the disk reserve; it is not a separate quota.
         def evidence_priority(item: Mapping[str, Any]) -> int:
             if bool(item.get("passage_evidence")):
                 return 5
             if bool(item.get("recognized_event")):
                 return 4
-            if item["class"] == RETENTION_BACKGROUND and younger_than(item, 48 * 3600):
-                return 2
             return {
                 RETENTION_BACKGROUND: 0,
                 RETENTION_CONTEXT: 1,
                 RETENTION_EVENT: 3,
             }.get(str(item["class"]), 3)
 
-        ordinary = [item for item in sessions if not reserve_protects_validation_audit(item)]
+        recent_review = [
+            item for item in sessions
+            if reserve_protects_continuous_review(item)
+            and not reserve_protects_validation_audit(item)
+        ]
+        ordinary = [
+            item for item in sessions
+            if not reserve_protects_validation_audit(item)
+            and not reserve_protects_continuous_review(item)
+        ]
         recent_audits = [item for item in sessions if reserve_protects_validation_audit(item)]
         ordinary.sort(
             key=lambda item: (
@@ -589,13 +598,31 @@ class RecordingRetention:
                 str(item["started_at"]),
             )
         )
+        recent_review.sort(
+            key=lambda item: (
+                evidence_priority(item),
+                str(item["started_at"]),
+            )
+        )
         recent_audits.sort(key=lambda item: str(item["started_at"]))
-        for victim in [*ordinary, *recent_audits]:
+        # Routine cleanup preserves the recent logical DVR even if that means
+        # not completely refilling the optional working room. File rotations
+        # and adaptive FPS are storage details; deleting arbitrary recent
+        # chunks would turn one review period into misleading islands.
+        for victim in ordinary:
             if free_bytes >= cleanup_target:
                 break
-            if reserve_protects_validation_audit(victim) and free_bytes >= self.policy.recording_reserve_bytes:
-                break
             remove_session(victim)
+
+        # The hard reserve is the safety boundary. If older disposable data is
+        # insufficient, sacrifice the least valuable recent DVR segments, then
+        # young validation audits, rather than filling the disk or blocking the
+        # camera appliance indefinitely.
+        if free_bytes < self.policy.recording_reserve_bytes:
+            for victim in [*recent_review, *recent_audits]:
+                if free_bytes >= self.policy.recording_reserve_bytes:
+                    break
+                remove_session(victim)
 
         # ``all_sessions`` already contains the exact byte counts collected for
         # this enforcement pass. Re-walking every surviving recording just to
@@ -642,6 +669,7 @@ class RecordingRetention:
             "disk_free_bytes": free_bytes,
             "disk_total_bytes": total_bytes,
             "reserve_bytes": int(self.policy.recording_reserve_bytes),
+            "continuous_review_seconds": float(self.policy.continuous_review_seconds),
             "background_bytes": background_bytes,
             "background_count": background_count,
             "pre_roll_fps": float(self.policy.background_fps),

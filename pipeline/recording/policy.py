@@ -73,6 +73,11 @@ class AutomaticRecordingPolicy:
     temperature_degrade_c: float = 65.0
     temperature_suspend_c: float = 70.0
     recording_reserve_bytes: int = 24 * GIB
+    # Prefer a simple DVR contract: keep every recording segment in this
+    # recent window, regardless of background/context/event mode, unless the
+    # hard disk reserve itself is threatened. Older footage falls back to the
+    # semantic evidence priorities in RecordingRetention.
+    continuous_review_seconds: float = 48 * 60 * 60
     # Working room above the floor. Cleanup starts halfway into this allowance
     # and refills it; zero preserves floor-only cleanup for explicit policies.
     recording_working_bytes: int = 0

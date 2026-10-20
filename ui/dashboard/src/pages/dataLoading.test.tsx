@@ -91,8 +91,10 @@ it("requests a compact calendar and only one day of detailed attendance", async 
   expect(new URL(dayRequests[0], "http://test").searchParams.get("date")).toBeTruthy();
 });
 
-it("drills unnamed activity by hour, block, and episode without treating tracks as people", async () => {
+it("drills unnamed activity by hour, block, and period without treating tracks as people", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const openRecording = vi.fn();
+  const crossing = new Date("2026-10-19T12:59:50+07:00").getTime() / 1000;
   const first = new Date("2026-10-19T13:04:00+07:00").getTime() / 1000;
   const second = new Date("2026-10-19T13:07:00+07:00").getTime() / 1000;
   vi.mocked(apiGet).mockImplementation(async (path) => {
@@ -105,6 +107,7 @@ it("drills unnamed activity by hour, block, and episode without treating tracks 
         complete: false,
         legacy_sessions_without_timing: 1,
         episodes: [
+          { episode_id: "crossing", session_id: "session-crossing", camera: "A", occurred_at: crossing, ended_at: crossing + 30, recording_at_seconds: 1, duration_seconds: 30 },
           { episode_id: "a", session_id: "session-a", camera: "A", occurred_at: first, ended_at: first + 30, recording_at_seconds: 4, duration_seconds: 30 },
           { episode_id: "b", session_id: "session-b", camera: "B", occurred_at: second, ended_at: second + 75, recording_at_seconds: 9, duration_seconds: 75 },
         ],
@@ -125,10 +128,12 @@ it("drills unnamed activity by hour, block, and episode without treating tracks 
   await act(async () => root.render(<AttendancePage status={null} active onOpenRecording={openRecording} />));
   const unnamed = [...host.querySelectorAll<HTMLButtonElement>(".seg button")].find((button) => button.textContent === "Unnamed")!;
   await act(async () => unnamed.click());
+  expect(host.textContent).toContain("12 PM");
   expect(host.textContent).toContain("1 PM");
   const hour = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")].find((button) => button.textContent?.includes("1 PM"))!;
   await act(async () => hour.click());
   expect(host.textContent).toContain("1:00 PM");
+  expect(host.textContent).toContain("3 periods");
   const block = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")].find((button) => button.textContent?.includes("1:00 PM"))!;
   await act(async () => block.click());
   expect(host.textContent).toContain("Inside");
@@ -253,6 +258,84 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
   await act(async () => previousDay.click());
   expect(onRequestReview).toHaveBeenCalledTimes(1);
   expect(siteDayValue(new Date(onRequestReview.mock.calls[0][0]))).toBe("2026-10-19");
+  expect(onRequestReview.mock.calls[0][1]).toBe(true);
+  previewHost.remove();
+});
+
+it("keeps play or pause intent across skips and timeline scrubs", async () => {
+  vi.setSystemTime(new Date("2026-10-20T05:10:00Z"));
+  const startedAt = "2026-10-20T08:00:00+07:00";
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path === "/api/v1/recordings/calendar") {
+      return { available: true, revision: "calendar", days: [] };
+    }
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return {
+      available: true,
+      date,
+      revision: "catalog",
+      recordings: [{
+        session_id: "sticky-player",
+        started_at: startedAt,
+        duration_seconds: 600,
+        target_fps: 2,
+        playable: true,
+        videos: { A: true, B: true },
+      }],
+    };
+  });
+  vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
+    cameraA: null,
+    cameraB: null,
+    atSeconds,
+    durationSeconds: 600,
+    sampleIndex: Math.round(atSeconds * 2),
+  }));
+  const previewHost = document.createElement("div");
+  document.body.appendChild(previewHost);
+
+  await act(async () => root.render(
+    <RecordingsPage
+      active
+      status={null}
+      showBoxes
+      showLabels
+      showPose={false}
+      previewHost={previewHost}
+    />,
+  ));
+
+  const play = previewHost.querySelector<HTMLButtonElement>(".tl-btn--play")!;
+  const forward = previewHost.querySelector<HTMLButtonElement>('[aria-label="Forward 10 seconds"]')!;
+  const back = previewHost.querySelector<HTMLButtonElement>('[aria-label="Back 10 seconds"]')!;
+  const range = previewHost.querySelector<HTMLInputElement>('[aria-label="Timeline time"]')!;
+
+  expect(play.getAttribute("aria-label")).toBe("Play");
+  await act(async () => play.click());
+  expect(play.getAttribute("aria-label")).toBe("Pause");
+  await act(async () => forward.click());
+  expect(play.getAttribute("aria-label")).toBe("Pause");
+
+  await act(async () => {
+    range.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, "28860");
+    range.dispatchEvent(new Event("input", { bubbles: true }));
+    range.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  });
+  expect(play.getAttribute("aria-label")).toBe("Pause");
+
+  await act(async () => play.click());
+  expect(play.getAttribute("aria-label")).toBe("Play");
+  await act(async () => back.click());
+  expect(play.getAttribute("aria-label")).toBe("Play");
+
+  await act(async () => {
+    range.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, "28920");
+    range.dispatchEvent(new Event("input", { bubbles: true }));
+    range.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  });
+  expect(play.getAttribute("aria-label")).toBe("Play");
   previewHost.remove();
 });
 

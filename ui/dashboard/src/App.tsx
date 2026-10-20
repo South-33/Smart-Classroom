@@ -284,12 +284,13 @@ export default function App() {
     setReviewing(true);
   }
 
-  function reviewAtTime(atMs: number) {
+  function reviewAtTime(atMs: number, autoplay = true) {
     if (!Number.isFinite(atMs) || atMs <= 0) return;
     recordingRequestId.current += 1;
     setRecordingOpenRequest({
       id: recordingRequestId.current,
       exact: false,
+      autoplay,
       atMs,
     });
     setReviewing(true);

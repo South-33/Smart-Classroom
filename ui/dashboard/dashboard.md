@@ -196,7 +196,7 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Current presence | `status.presence` from usable inside tracks | Availability, named/anonymous counts; not an entry-minus-exit ledger. Unavailable is not empty. |
 | Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...` | Sighting times/camera/source/certainty and exact covered footage links. Outside sightings do not establish entry. |
 | Month calendar | `/api/v1/attendance/calendar?month=...` | Distinct inside-evidence labels per day; no formal schedule or historical roster. |
-| Unnamed attendance activity | `/api/v1/attendance/unnamed?date=...` | Recording-owner periods where at least one unnamed track was present, with exact saved-footage links. These are activity periods, not people; legacy recordings without interval timing are reported incomplete rather than guessed. |
+| Unnamed attendance activity | `/api/v1/attendance/unnamed?date=...` | Recording-owner periods where at least one unnamed track was present, with exact saved-footage links. Same-camera intervals are coalesced with a 30-second inactivity boundary before this API is returned, absorbing file rotation and short detector/tracker holes. These are activity periods, not people; cameras are never joined and legacy recordings without interval timing are reported incomplete rather than guessed. |
 | Saved footage coverage | `/api/v1/recordings?date=...&include_days=false`; optional `view=review` | Sessions, source coverage, gaps, video availability, acquisition reasons and predictions. Compact view reduces payload after full catalog construction. |
 | Recording calendar | `/api/v1/recordings/calendar` | Revisioned per-day unioned saved coverage seconds from the manifest index. Overlapping retention classes are not double-counted; the selected-day evidence request is independent so a cold calendar scan does not block review. |
 | Saved moment | `/api/v1/recordings/{session}/frame/{slot}?at=...` | Jetson MP4 decode/overlay/JPEG; source-indexed timing and skew headers. Current output is at most 640 pixels wide, JPEG 70. |
@@ -284,14 +284,21 @@ Attendance and Recordings command that same player and recorded-media owner.
 Live is the player's right edge, not a second player or UI mode: dragging left
 selects a campus-day timestamp and hands it to the indexed recording reviewer;
 dragging a current-day review back to the right edge returns to the fresh
-processed preview. Coverage, event clips and recording gaps stay on that one
+processed preview. Coverage, Passage markers and recording gaps stay on that one
 timeline and come from the recording catalog rather than being inferred from
-live availability. The compact rail timeline keeps its time scale above the
+live availability. The horizontal rail band means only retained footage
+availability; background/event capture-rate transitions and physical file
+rotations are deliberately not rendered as separate bands. The compact rail timeline keeps its time scale above the
 track, playback controls on the left, then one previous/date/next control
 immediately to the left of the single Live control. Gaps stay visible as missing coverage rather than a
 banner that changes rail height; nearest-frame scrubbing semantics are
 unchanged. Retained coverage uses the stronger green band so it remains legible
 without adding another legend or status surface.
+
+Unnamed Attendance uses recording-library activity periods rather than physical
+file/session rows. Same-camera intervals stay in one period until there has
+been 30 seconds without unnamed evidence; this is continuity of anonymous
+activity evidence, not an inferred persistent person identity.
 
 The production DOM drives the approved reference's motion hooks directly:
 startup camera wipe, staggered screen/calendar entry, live Health number/ring
@@ -310,10 +317,13 @@ numeric tween state that can overshoot, restart from zero, or chase an obsolete
 one-second sample.
 
 Attendance Unnamed mode means periods of unnamed saved activity, not unknown
-people. Recording summary version 9 stores those per-camera intervals while the
-recorder is already walking saved tracks. Older recordings that predate the
-timing summary remain explicitly incomplete instead of being reconstructed from
-track fragments. The recording month calendar uses unioned saved coverage
+people. Recording summary version 9 stores low-level per-camera intervals while
+the recorder is already walking saved tracks. The recording library resolves
+those intervals into logical same-camera activity periods with a 30-second
+inactivity boundary. The dashboard does not stitch track IDs, join cameras, or
+infer anonymous identity. Older recordings that predate
+the timing summary remain explicitly incomplete instead of being reconstructed
+from track fragments. The recording month calendar uses unioned saved coverage
 seconds from the existing manifest pass, so overlapping retention classes are
 not double-counted.
 

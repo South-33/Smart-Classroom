@@ -135,11 +135,10 @@ body.is-intro #frame-B{animation-delay:.15s}
 .tl{position:relative;height:var(--tl-h);background:var(--surface);padding:8px 14px;display:flex;flex-direction:column;gap:4px}
 .tl-track{position:relative;height:38px;background:var(--sunk);cursor:col-resize;touch-action:none}
 .tl-cov{position:absolute;top:0;height:14px;background:var(--accent-2);transform-origin:left}
-.tl-clip{position:absolute;top:0;height:14px;background:var(--accent);opacity:.72;transform-origin:left}
 .tl-hour{position:absolute;top:0;bottom:0;width:1px;background:var(--hair);pointer-events:none}
 .tl-tick{position:absolute;bottom:0;width:2px;height:20px;margin-left:-1px;background:var(--accent);pointer-events:none;transform-origin:bottom}
 .tl-tick.is-hot{height:24px;width:3px;margin-left:-1.5px;background:var(--ink);z-index:1}
-body.is-intro .tl-cov,body.is-intro .tl-clip{animation:sweep .9s var(--ease) .5s both}
+body.is-intro .tl-cov{animation:sweep .9s var(--ease) .5s both}
 body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(var(--j,0)*35ms + .9s)}
 .tl-head{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none;z-index:2;transition:left .25s linear}
 .tl-head.is-live{background:var(--accent)}
@@ -545,7 +544,7 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 .recording-rail-preview.is-live{gap:0}
 .recording-rail-preview .tl{flex:none}
 .recording-rail-preview .tl-track{overflow:visible}
-.recording-rail-preview .tl-cov,.recording-rail-preview .tl-clip{animation:sweep .55s var(--ease) both}
+.recording-rail-preview .tl-cov{animation:sweep .55s var(--ease) both}
 .recording-rail-preview .tl-tick{animation:grow .38s var(--ease) both;animation-delay:calc(var(--j,0)*20ms)}
 .tl-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:col-resize;z-index:3}
 .rail-cam-seg{display:none}

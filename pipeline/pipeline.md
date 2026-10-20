@@ -401,6 +401,14 @@ Names stay out of model features. An anonymous crossing does not identify a stud
 
 Journal observations take precedence. Recording evidence can fill missing facts but cannot replace a journal timestamp for the same fact. Dashboard clients display that resolved stream rather than applying another merge rule. A person recognized while leaving may have entered earlier; a late sighting cannot establish that arrival time. Missing retained footage remains unknown.
 
+Unnamed attendance is activity evidence, not a person identity. Review-summary
+intervals are written per physical recorder file, but the recording library
+coalesces same-camera intervals across file rotations and short lulls into
+logical activity periods. Thirty seconds without unnamed evidence starts a new
+period. This absorbs storage boundaries and detector/tracker churn without
+claiming that two adjacent unnamed observations belong to the same physical
+person. Different cameras are never joined.
+
 ## Recording and telemetry
 
 - **Current:** a separate recorder reads paired recording IPC, encodes one MPEG-4 video per camera and saves exact-frame metadata. Transient IPC metadata uses MessagePack v2; the reader still accepts legacy JSON v1, so a reader-first rollout is safe. The production config is its only policy source; startup and the device benchmark use the same reader.
@@ -420,7 +428,7 @@ Keep these acquisition roles separate: low-rate background reconstructs missed t
 
 Retention protects active sessions, valid review leases and source footage with saved labels, deferred cases, retractions or frozen truth. It reads the canonical saved review rather than maintaining another list. Empty review drafts do not pin footage; unreadable saved state stays protected until repaired. Retention status reports saved-review bytes/count. Never clear labels or source pixels just to make a benchmark fit.
 
-Under disk pressure, remove oldest unprotected background first, then old context, recent background, candidate events, named-observation groups and Passage-evidence groups. Event context follows its group priority; oldest goes first within a tier. Without pressure, keep coverage. Independent audit windows have a seven-day target, but the disk floor takes priority. Recent background has a 48-hour target, not a guaranteed duration. Keep the 24-GiB floor and 3-GiB working room. If protected evidence fills the device, copy it to the recording owner's laptop storage, verify every file and update all readers before releasing a device copy. Stop acquisition when room cannot be recovered safely.
+Treat recent footage as one logical DVR, not as background/event files. Routine cleanup preserves every background, context and event segment in the configured 48-hour continuous-review window and removes older unprotected evidence by semantic priority: background, context, candidate event, named-observation group, then Passage-evidence group. File rotation and adaptive 2/15 FPS capture remain storage details. If older disposable evidence cannot maintain the hard disk floor, safety wins: the oldest/least valuable recent DVR segments may then be removed, followed by young audit windows. Independent audit windows still have a seven-day target, but the disk floor takes priority. Keep the 24-GiB floor and 3-GiB working room. If protected evidence fills the device, copy it to the recording owner's laptop storage, verify every file and update all readers before releasing a device copy. Stop acquisition when room cannot be recovered safely.
 
 The archive lives at `pipeline/recording/data`. The recorder, dashboard, attendance recovery and Passage review share that owner path, and normal Jetson sync protects it from deletion. Each session contains:
 
@@ -453,7 +461,13 @@ Library-owned operator corrections still invalidate caches immediately.
 Recording review summaries also persist per-camera unnamed-activity intervals
 while the recorder is already walking saved tracks. These intervals are periods
 of unnamed evidence, not distinct people, and the dashboard groups them for
-Attendance review without rescanning `samples.jsonl`. Older summaries that
+Attendance review without rescanning `samples.jsonl`. The recording library
+coalesces same-camera intervals into review periods with a 30-second inactivity
+boundary before exposing the Attendance API. This absorbs physical file
+rotation and short detector/tracker holes without claiming anonymous identity.
+It never joins cameras or infers that two periods belong to the same person;
+recorder sessions and local track IDs remain storage/perception details rather
+than Attendance boundaries. Older summaries that
 contain unknown tracks but predate interval timing remain explicitly incomplete.
 The dashboard recording calendar uses unioned saved coverage seconds from the
 same manifest index; overlapping retention classes are not double-counted.

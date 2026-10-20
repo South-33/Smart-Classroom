@@ -254,7 +254,7 @@ export function RecordingsPage({
   live?: boolean;
   openRequest?: RecordingOpenRequest | null;
   previewHost?: HTMLElement | null;
-  onRequestReview?: (atMs: number) => void;
+  onRequestReview?: (atMs: number, autoplay: boolean) => void;
   onReturnLive?: () => void;
 }) {
   const catalogActive = live || (pageActive ?? active);
@@ -286,6 +286,7 @@ export function RecordingsPage({
   const seekRequest = useRef(0);
   const handledOpenRequest = useRef(0);
   const eventJumpTimer = useRef<number | null>(null);
+  const dayNavigationPending = useRef(false);
   const overlayState = useRef(`${showBoxes}:${showPose}:${showLabels}`);
   const frameCache = useRef(new Map<string, RecordingFramePairPacket>());
   const catalogCache = useRef(new Map<string, RecordingsPayload>());
@@ -319,10 +320,6 @@ export function RecordingsPage({
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
-  const clipPeriods = useMemo(
-    () => buildCoveragePeriods(segments.filter((segment) => segment.item.retention_class === "event")),
-    [segments],
-  );
   const passageEvents = useMemo(() => buildPassageTimelineEvents(recordings), [recordings]);
   const today = siteDayValue();
   const playerDate = live ? today : date;
@@ -331,7 +328,6 @@ export function RecordingsPage({
   const timelineEndMs = playerDate === today ? Date.now() : playerDayStartMs + DAY_MS;
   const timelineDurationSeconds = Math.max(0.01, (timelineEndMs - timelineStartMs) / 1000);
   const timelineCoveragePeriods = live && date !== today ? [] : coveragePeriods;
-  const timelineClipPeriods = live && date !== today ? [] : clipPeriods;
 
   const enrolledPeople = useMemo(() => {
     const enrollment = record(status?.enrollment);
@@ -424,7 +420,8 @@ export function RecordingsPage({
 
   useEffect(() => {
     const pendingOpenRequest = Boolean(openRequest && handledOpenRequest.current !== openRequest.id);
-    if (!active || playing || (!catalogActive && !pendingOpenRequest)) return;
+    const needsCurrentCatalog = payload?.date !== date;
+    if (!active || (playing && !pendingOpenRequest && !needsCurrentCatalog) || (!catalogActive && !pendingOpenRequest)) return;
     let initial = true;
     let failed = false;
     const stop = startSerialPoll(async () => {
@@ -435,7 +432,7 @@ export function RecordingsPage({
       stop();
       catalogRequest.current += 1;
     };
-  }, [active, catalogActive, date, loadCatalog, openRequest, playing]);
+  }, [active, catalogActive, date, loadCatalog, openRequest, payload?.date, playing]);
 
   useEffect(() => {
     // A date switch must never leave yesterday's image under today's caption.
@@ -564,7 +561,7 @@ export function RecordingsPage({
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
     setSelectedEventId(event.id);
     if (live) {
-      onRequestReview?.(event.markerMs);
+      onRequestReview?.(event.markerMs, true);
       return;
     }
     await showAt(event.markerMs, "nearest");
@@ -614,24 +611,43 @@ export function RecordingsPage({
     if (initializedDate.current === date || (openRequest && handledOpenRequest.current !== openRequest.id)) return;
     initializedDate.current = date;
     const firstEvent = mode === "all" ? null : visibleEvents[0] ?? null;
+    const finishDayNavigation = () => {
+      if (!dayNavigationPending.current) return;
+      dayNavigationPending.current = false;
+      seekingRef.current = false;
+      setSeeking(false);
+    };
     if (firstEvent) {
-      void jumpToEvent(firstEvent);
+      void jumpToEvent(firstEvent).finally(finishDayNavigation);
       return;
     }
     const target = Math.max(segments[0].startMs, timelineEndMs - 1000);
     positionRef.current = target;
     setPositionMs(target);
-    void showAt(target);
+    void showAt(target).finally(finishDayNavigation);
   }, [active, catalogActive, date, jumpToEvent, live, mode, openRequest, segments, showAt, timelineEndMs, visibleEvents]);
+
+  useEffect(() => {
+    if (!dayNavigationPending.current || catalogLoading) return;
+    if (payload?.date !== date && !catalogError) return;
+    if (segments.length) return;
+    dayNavigationPending.current = false;
+    seekingRef.current = false;
+    setSeeking(false);
+    // There is nothing to play on this day (or its catalog failed), so this is
+    // a real playback stop rather than a navigation side effect.
+    if (playing) setPlaying(false);
+  }, [catalogError, catalogLoading, date, payload?.date, playing, segments.length]);
 
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
     const exactRequest = openRequest.exact !== false;
+    const requestedPlaying = openRequest.autoplay === true;
     const requestDate = siteDayValue(new Date(openRequest.atMs));
     setMode("all");
-    setPlaying(false);
-    seekingRef.current = false;
-    setSeeking(false);
+    setPlaying(requestedPlaying);
+    seekingRef.current = true;
+    setSeeking(true);
     seekRequest.current += 1;
     if (eventJumpTimer.current !== null) {
       window.clearTimeout(eventJumpTimer.current);
@@ -648,6 +664,9 @@ export function RecordingsPage({
     handledOpenRequest.current = openRequest.id;
     if (!segments.length) {
       setViewerError(exactRequest ? ATTENDANCE_FOOTAGE_UNAVAILABLE : "No retained footage near this time.");
+      seekingRef.current = false;
+      setSeeking(false);
+      if (requestedPlaying) setPlaying(false);
       return;
     }
     setSelectedEventId("");
@@ -671,7 +690,11 @@ export function RecordingsPage({
     setPositionMs(targetMs);
     // Attendance links are proof of exact retained coverage. Timeline/DVR
     // scrubbing may resolve to the nearest retained frame instead.
-    void showAt(targetMs, exactRequest ? "exact" : "nearest", true, preferredSessionId);
+    void showAt(targetMs, exactRequest ? "exact" : "nearest", true, preferredSessionId).finally(() => {
+      if (handledOpenRequest.current !== openRequest.id) return;
+      seekingRef.current = false;
+      setSeeking(false);
+    });
   }, [active, date, openRequest, payload?.date, recordings, segments, showAt]);
 
   useEffect(() => {
@@ -770,9 +793,15 @@ export function RecordingsPage({
     if (!nextDate || nextDate === date) return;
     initializedDate.current = "";
     frameRequest.current += 1;
-    setPlaying(false);
-    seekingRef.current = false;
-    setSeeking(false);
+    if (playing) {
+      dayNavigationPending.current = true;
+      seekingRef.current = true;
+      setSeeking(true);
+    } else {
+      dayNavigationPending.current = false;
+      seekingRef.current = false;
+      setSeeking(false);
+    }
     seekRequest.current += 1;
     if (eventJumpTimer.current !== null) {
       window.clearTimeout(eventJumpTimer.current);
@@ -798,7 +827,7 @@ export function RecordingsPage({
     if (!nextDate || nextDate > today || nextDate === playerDate) return;
     if (live) {
       const nextStart = siteDayStartMs(nextDate);
-      if (nextStart != null) onRequestReview?.(nextStart + DAY_MS - 1000);
+      if (nextStart != null) onRequestReview?.(nextStart + DAY_MS - 1000, true);
       return;
     }
     changeDate(nextDate);
@@ -827,7 +856,7 @@ export function RecordingsPage({
     seekingRef.current = false;
     setSelectedEventId("");
     const targetMs = positionRef.current;
-    if (playerDate === today && targetMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
+    if (playing && playerDate === today && targetMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
       setSeeking(false);
       setTimelineTip(null);
       onReturnLive?.();
@@ -836,7 +865,7 @@ export function RecordingsPage({
     if (live) {
       setSeeking(false);
       setTimelineTip(null);
-      onRequestReview?.(targetMs);
+      onRequestReview?.(targetMs, true);
       return;
     }
     await showAt(positionRef.current, "nearest");
@@ -866,7 +895,7 @@ export function RecordingsPage({
     frameRequest.current += 1;
     const baseMs = live ? timelineEndMs : positionRef.current;
     const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, baseMs + seconds * 1000));
-    if (playerDate === today && nextMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
+    if (playing && playerDate === today && nextMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
       seekingRef.current = false;
       setSeeking(false);
       onReturnLive?.();
@@ -875,7 +904,7 @@ export function RecordingsPage({
     if (live) {
       seekingRef.current = false;
       setSeeking(false);
-      onRequestReview?.(nextMs);
+      onRequestReview?.(nextMs, true);
       return;
     }
     setSelectedEventId("");
@@ -900,7 +929,7 @@ export function RecordingsPage({
     if (live) {
       seekingRef.current = false;
       setSeeking(false);
-      onRequestReview?.(atMs);
+      onRequestReview?.(atMs, true);
       return;
     }
     positionRef.current = atMs;
@@ -1071,7 +1100,7 @@ export function RecordingsPage({
             }
             if (event.key === " ") {
               event.preventDefault();
-              if (live) onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000));
+              if (live) onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), true);
               else setPlaying((value) => !value);
             }
           }}
@@ -1100,11 +1129,6 @@ export function RecordingsPage({
             const left = ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
             const width = ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100;
             return <i className="tl-cov" key={`cov-${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
-          })}
-          {timelineClipPeriods.map((period) => {
-            const left = ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
-            const width = ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100;
-            return <i className="tl-clip" key={`clip-${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
           })}
           {timelineMarkerEvents.map((event, index) => {
             const left = ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
@@ -1140,7 +1164,7 @@ export function RecordingsPage({
             aria-label={live || playing ? "Pause" : "Play"}
             onClick={() => {
               if (live) {
-                onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000));
+                onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), true);
                 return;
               }
               if (positionRef.current >= timelineEndMs - 1) {

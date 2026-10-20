@@ -313,6 +313,7 @@ export interface RecordingOpenRequest {
   id: number;
   atMs: number;
   exact?: boolean;
+  autoplay?: boolean;
   person?: string;
   sessionId?: string;
   atSeconds?: number;
