@@ -80,3 +80,42 @@ def test_entry_rejects_manifest_changes_before_saving(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="changed during entry"):
         record_labels(packet)
     assert not (packet / "labels.jsonl").exists()
+
+
+def test_predictions_score_new_groups_without_relabeling_or_changing_packet(tmp_path, monkeypatch):
+    packet = _packet(tmp_path)
+    answers = iter(("A", "A", "B", "B"))
+    monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
+    record_labels(packet)
+    before = {p.name: p.read_bytes() for p in packet.iterdir()}
+    original = audit_labels(packet)
+    assert original["mixed_groups"] == []
+    items = json.loads((packet / "manifest.json").read_bytes())["items"]
+    merged = [{**item, "group_id": "new-group"} for item in items]
+    report = audit_labels(packet, assignments=merged)
+    assert report["assignment_basis"] == "current_predictions"
+    assert report["groups"] == 1
+    assert report["mixed_groups"] == [{"group_id": "new-group", "labels": ["A", "B"], "unresolved_items": 0}]
+    assert report["assignments_sha256"] != original["assignments_sha256"]
+    assert audit_labels(packet, assignments=list(reversed(merged))) == report
+    split = audit_labels(packet, assignments=[{**item, "group_id": item["item_id"]} for item in items])
+    assert len(split["labels_in_multiple_groups"]) == 2
+    assert {p.name: p.read_bytes() for p in packet.iterdir()} == before
+
+
+@pytest.mark.parametrize("change", ["missing", "extra", "repeated", "pixels", "empty_group"])
+def test_predictions_require_exact_complete_source_bindings(tmp_path, change):
+    packet = _packet(tmp_path)
+    items = json.loads((packet / "manifest.json").read_bytes())["items"]
+    if change == "missing":
+        items.pop()
+    elif change == "extra":
+        items.append({**items[0], "item_id": "unreviewed-source"})
+    elif change == "repeated":
+        items.append(items[0])
+    elif change == "pixels":
+        items[0]["source_sha256"] = "f" * 64
+    else:
+        items[0]["group_id"] = " "
+    with pytest.raises(ValueError):
+        audit_labels(packet, assignments=items)

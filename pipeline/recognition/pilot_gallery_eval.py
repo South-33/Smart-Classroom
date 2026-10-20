@@ -44,6 +44,7 @@ from pipeline.recognition.candidate_profiles import (
     build_candidate_profiles, capture_quality, matching_root, sample_quality,
 )
 from pipeline.recognition.identity import EnrollmentStore
+from pipeline.recognition.label_audit import audit_labels
 from pipeline.recording.library import SITE_TIME_ZONE
 
 def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
@@ -1118,12 +1119,20 @@ def _quality_review_summary(rows: list, reviews: Path) -> dict[str, Any]:
                      "This does not verify identities, group purity, duplicate people or population accuracy."}
 
 
-def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_reviews: Path | None = None) -> dict[str, Any]:
+def candidate_diagnostics(
+    path: Path,
+    labels: Path | None = None,
+    *,
+    quality_reviews: Path | None = None,
+    crop_labels: Path | None = None,
+) -> dict[str, Any]:
     """Audit native capture and optional independent, visit-separated labels.
 
     Private label JSONL rows require encounter_id, person_id, visit_id,
     reviewed=true and the exact source_face_sha256 list. Recognizer output and
     suggested groups are not truth labels.
+    An optional crop-label packet scores the final grouping only; it supplies
+    neither independent review provenance nor person/visit labels for replay.
     """
     with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
@@ -1263,6 +1272,12 @@ def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_rev
     }
     if quality_reviews is not None:
         result["image_quality_review"] = _quality_review_summary(rows, quality_reviews)
+    if crop_labels is not None:
+        result["supplied_crop_label_audit"] = audit_labels(crop_labels, assignments=[
+            {"item_id": str(row["capture_id"]), "source_sha256": str(row["face_sha256"]),
+             "group_id": profile_of[str(row["encounter_id"])]}
+            for row in rows
+        ])
     return result
 
 
@@ -1482,6 +1497,7 @@ def main() -> None:
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
     candidates.add_argument("--quality-reviews", type=Path, help="exact-source crop-quality JSONL; never identity labels")
+    candidates.add_argument("--crop-labels", type=Path, help="frozen supplied-label packet; scores current groups without inventing visits")
     comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
     comparison.add_argument("path", type=Path, help="native face collection SQLite store")
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
@@ -1513,7 +1529,7 @@ def main() -> None:
     if args.command == "inventory":
         result = recording_inventory(args.path)
     elif args.command == "candidates":
-        result = candidate_diagnostics(args.path, args.labels, quality_reviews=args.quality_reviews)
+        result = candidate_diagnostics(args.path, args.labels, quality_reviews=args.quality_reviews, crop_labels=args.crop_labels)
     elif args.command == "compare":
         result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance,
                                            confirmations_path=args.confirmations)

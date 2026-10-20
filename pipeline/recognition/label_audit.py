@@ -83,9 +83,29 @@ def _labels(packet: Path, items: list[dict[str, str]], manifest_hash: str) -> di
     return labels
 
 
-def audit_labels(packet: Path) -> dict[str, Any]:
+def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = None) -> dict[str, Any]:
+    """Score frozen groups or new predictions for the exact same source set.
+
+    Supplied predictions use manifest item metadata, never replacement labels.
+    Crop labels do not supply visit boundaries or prove reviewer independence.
+    """
     items, manifest_hash = _packet(packet)
     labels = _labels(packet, items, manifest_hash)
+    if assignments is not None:
+        sources = {item["item_id"]: item["source_sha256"] for item in items}
+        predicted = {}
+        for item in assignments:
+            if not isinstance(item, dict) or set(item) != {"item_id", "group_id", "source_sha256"}:
+                raise ValueError("Each prediction requires item_id, group_id and source_sha256 only")
+            if any(not isinstance(value, str) or not value.strip() for value in item.values()):
+                raise ValueError("Prediction metadata must contain nonempty strings")
+            identifier = item["item_id"]
+            if identifier in predicted or sources.get(identifier) != item["source_sha256"]:
+                raise ValueError("Predictions repeat an item or differ from frozen source images")
+            predicted[identifier] = item
+        if predicted.keys() != sources.keys():
+            raise ValueError("Predictions must include the complete frozen source set")
+        items = [predicted[item["item_id"]] for item in items]
     groups: dict[str, list[str]] = defaultdict(list)
     groups_per_label: dict[str, set[str]] = defaultdict(set)
     for item in items:
@@ -106,6 +126,8 @@ def audit_labels(packet: Path) -> dict[str, Any]:
     unknown = sum(row["label"] is None for row in labels.values())
     return {
         "manifest_sha256": manifest_hash,
+        "assignment_basis": "current_predictions" if assignments is not None else "frozen_packet",
+        "assignments_sha256": hashlib.sha256(json.dumps(items, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         "labels_sha256": _sha256(packet / "labels.jsonl") if labels else None,
         "review_status": "complete" if len(labels) - unknown == len(items) else "partial" if labels else "unreviewed",
         "items": len(items), "groups": len(groups),
@@ -117,9 +139,10 @@ def audit_labels(packet: Path) -> dict[str, Any]:
             {"label": label, "group_ids": sorted(identifiers)}
             for label, identifiers in sorted(groups_per_label.items()) if len(identifiers) > 1
         ],
-        "scope": "Consistency of supplied labels against frozen assignments only. "
+        "scope": "Consistency of supplied labels against source-bound assignments only. "
                  "Unknown and pending items cannot establish group purity. "
                  "Labels are not inferred or independently verified by this tool. "
+                 "Crop labels do not supply visit boundaries. "
                  "This is not an identity-recognition or population-accuracy result.",
     }
 

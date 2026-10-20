@@ -961,6 +961,48 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     store.close()
 
 
+def test_crop_label_packet_scores_current_groups_without_inventing_visits(tmp_path) -> None:
+    import hashlib
+    from pipeline.recognition.candidate_gallery import _capture_rows
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
+
+    path = tmp_path / "candidates.sqlite3"
+    store = _store(path)
+    for track in (1, 2):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0], face_value=track * 30 + index)
+    store.flush()
+    with sqlite3.connect(path) as database:
+        database.row_factory = sqlite3.Row
+        rows = _capture_rows(database)
+    packet = tmp_path / "packet"
+    packet.mkdir()
+    frozen = tmp_path / "frozen-items.json"
+    items = [{"item_id": row["capture_id"], "source_sha256": row["face_sha256"],
+              "group_id": f"frozen-track-{row['track_id']}"} for row in rows]
+    frozen.write_text(json.dumps(items), encoding="utf-8")
+    manifest = packet / "manifest.json"
+    manifest.write_text(json.dumps({"version": 1, "items": items,
+        "sources": {"../frozen-items.json": hashlib.sha256(frozen.read_bytes()).hexdigest()}}), encoding="utf-8")
+    (packet / "labels.jsonl").write_text("".join(json.dumps({
+        "item_id": row["capture_id"], "source_sha256": row["face_sha256"],
+        "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+        "label": f"person-{row['track_id']}",
+    }) + "\n" for row in rows), encoding="utf-8")
+    before = path.read_bytes()
+    audit = candidate_diagnostics(path, crop_labels=packet)
+    assert audit["profiles"] == 1
+    assert audit["labelled_visits"] == 0
+    assert audit["reviewed_cross_visit_pair_recall"] is None
+    assert audit["identity_accuracy_established"] is False
+    assert len(audit["supplied_crop_label_audit"]["mixed_groups"]) == 1
+    assert audit["supplied_crop_label_audit"]["assignment_basis"] == "current_predictions"
+    assert path.read_bytes() == before
+    store.close()
+
+
 def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp_path) -> None:
     from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
 

@@ -257,6 +257,10 @@ established outside it and never alter enrollment or live group state.
 check for each encounter and any later withdrawal. These are policy diagnostics,
 not verified false splits or predicted gains from relaxing that check. The trace
 comes from the production grouping function, without a second rule implementation.
+Add `--crop-labels <packet>` to score current automatic groups against the
+existing supplied-label packet. Every capture ID and source hash must match the
+complete frozen set; labels and frozen assignments stay unchanged. Crop labels
+do not establish independent visual review, visit boundaries or return accuracy.
 
 Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
 `capture_id`, `source_face_sha256`, `verdict` (`usable`, `reject`, `uncertain`),
@@ -300,15 +304,16 @@ region and needs independent return and hard-negative evidence before adoption.
 These selected encounters and same-session probes do not measure visitor recall
 or identity accuracy. See the pose study in the existing receipt below.
 
-The October 20 supplied review summary binds 60 frozen crops in 31 encounters
-to ten pseudonymous people across 29 cards. It is a selected failure subset,
-without visit labels or an independent holdout. On its 33 same-person encounter
-pairs, production joins two, fixed-centroid single-query grouping joins 11, and
-complete linkage joins 15 but admits 19 unreviewed encounters into reviewed
-groups. These trials do not establish safe gains or justify a live rule change.
-Preserve the private source-bound claims and comparison under recognition's
-`output/passive-review-20261019/supplied-summary*`; obtain broader reviewed
-returns and hard negatives before choosing references or relaxing source counts.
+Keep uncertain encounters separate; avoiding mixed-person groups takes priority
+over reducing card count. The October 20 supplied packet now assigns all 499
+frozen crops to 168 labels. Against these assignments, production has zero mixed
+groups and 30 split labels; fixed-centroid two-query grouping introduces two
+mixed groups, single-query centroid grouping 11, and complete linkage 29.
+A 0.60 centroid floor removes observed conflicts but leaves 249 cards versus
+248 in production. None is accepted. Visual-review provenance, visit labels and
+an independent holdout remain unestablished. Preserve the private source-bound
+packet and `full-review-policy-comparison-20261020.json` under recognition's
+`output/passive-review-20261019/`; do not treat label agreement as proven accuracy.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
