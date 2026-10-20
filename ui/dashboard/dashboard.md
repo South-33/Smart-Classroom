@@ -79,6 +79,14 @@ A stream reconnects after five seconds without a complete frame. A stalled GET e
 
 Physical-screen viewing reads the X11 display only while requested. One worker captures and encodes each image for all viewers. Closing the page ends demand after a short lease. It does not run inference or rebuild the terminal. [Device evidence](../../jetson/receipts/lcd-stream-20261005.json) records readability and simultaneous camera/screen delivery.
 
+The physical terminal and the remote LCD preview have different jobs and
+cadences. The terminal continues to redraw at its configured 30 FPS while the
+remote X11 capture is intentionally sampled at 4 FPS to bound screenshot/JPEG
+cost. The browser preview double-buffers those JPEGs: the currently displayed
+frame stays visible until the replacement image has decoded, then the old blob
+URL is released. Remote 4 FPS therefore looks less fluid than the physical LCD
+without exposing a blank decode interval between frames.
+
 Transport metrics expose the last successful LCD capture's native `source_size`,
 before thumbnail scaling. Fullscreen uses the actual screen geometry; launch
 width/height are requests and must not stand in for the measured render size.

@@ -45,22 +45,67 @@ afterEach(async () => {
 
 it("presents live frames without putting every image URL into React state", async () => {
   await act(async () => root.render(<CameraPreview slot="A" active />));
-  const image = host.querySelector("img")!;
-  expect(image.hidden).toBe(true);
+  const images = [...host.querySelectorAll<HTMLImageElement>("img")];
+  expect(images).toHaveLength(2);
+  expect(images.every((image) => image.hidden)).toBe(true);
 
   await act(async () => pushFrame!(frame(1)));
-  expect(image.hidden).toBe(false);
-  expect(image.src).toContain("blob:preview-1");
+  expect(images.every((image) => image.hidden)).toBe(true);
+  expect(images[1].src).toContain("blob:preview-1");
+  await act(async () => images[1].dispatchEvent(new Event("load")));
+  expect(images[1].hidden).toBe(false);
+  expect(images[0].hidden).toBe(true);
 
   await act(async () => pushFrame!(frame(2)));
-  expect(image.src).toContain("blob:preview-2");
+  expect(images[1].hidden).toBe(false);
+  expect(images[0].hidden).toBe(true);
+  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith("blob:preview-1");
+  await act(async () => images[0].dispatchEvent(new Event("load")));
+  expect(images[0].hidden).toBe(false);
+  expect(images[1].hidden).toBe(true);
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-1");
 });
 
 it("releases the current object URL when the live preview stops", async () => {
   await act(async () => root.render(<CameraPreview slot="B" active />));
+  const images = [...host.querySelectorAll<HTMLImageElement>("img")];
   await act(async () => pushFrame!(frame(1)));
+  await act(async () => images[1].dispatchEvent(new Event("load")));
   await act(async () => root.render(<CameraPreview slot="B" active={false} />));
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-1");
-  expect(host.querySelector("img")?.hidden).toBe(true);
+  expect([...host.querySelectorAll<HTMLImageElement>("img")].every((image) => image.hidden)).toBe(true);
+});
+
+it("keeps the displayed LCD frame visible until the replacement JPEG has loaded", async () => {
+  await act(async () => root.render(<CameraPreview slot="TERMINAL" active />));
+  const images = [...host.querySelectorAll<HTMLImageElement>("img")];
+
+  await act(async () => pushFrame!(frame(1)));
+  await act(async () => images[1].dispatchEvent(new Event("load")));
+  expect(images[1].hidden).toBe(false);
+
+  await act(async () => pushFrame!(frame(2)));
+  expect(images[1].hidden).toBe(false);
+  expect(images[0].hidden).toBe(true);
+  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith("blob:preview-1");
+
+  await act(async () => images[0].dispatchEvent(new Event("load")));
+  expect(images[0].hidden).toBe(false);
+  expect(images[1].hidden).toBe(true);
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-1");
+});
+
+it("drops newer stream frames while one replacement JPEG is still decoding", async () => {
+  await act(async () => root.render(<CameraPreview slot="A" active />));
+  const images = [...host.querySelectorAll<HTMLImageElement>("img")];
+
+  await act(async () => pushFrame!(frame(1)));
+  expect(images[1].src).toContain("blob:preview-1");
+  await act(async () => pushFrame!(frame(2)));
+  expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+  await act(async () => images[1].dispatchEvent(new Event("load")));
+  await act(async () => pushFrame!(frame(3)));
+  expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+  expect(images[0].src).toContain("blob:preview-2");
 });
