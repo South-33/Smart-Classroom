@@ -77,9 +77,12 @@ Verified progress:
   PAD result, measured quality decision and save/skip reason. The existing runtime
   audit deduplicates cached results across sessions in the same engine run.
   Old or unrecorded decisions stay unknown; queued does not prove durable saving.
-- A frozen 499-crop quality-review packet has 25 blinded sheets, exact source
-  hashes and a tested JSONL validator. Optional external crop review can expose
-  blur/lighting/occlusion failures. It cannot verify identities or group purity.
+- The external quality review covers all 499 exact-source crops: 232 usable,
+  266 rejected and one uncertain. Independent validation reproduces its report
+  and verifies every source PNG and sheet hash. Its 245 gate disagreements are
+  244 accepted crops judged rejected and one rejected crop judged usable.
+  These calibrated rater judgments support gate diagnosis; they do not verify
+  identities, group purity or recognition failures. Gate changes remain untested.
 
 Duplicate fragmentation remains unresolved. Removing the overlap veto alone did
 not change fixed-pair grouping. Tracker epochs explain only 13 extra historical
