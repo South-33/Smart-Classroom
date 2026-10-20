@@ -153,8 +153,7 @@ body.is-intro .tl-tick{animation:grow .5s var(--ease) both;animation-delay:calc(
 .tl-btn--play{background:var(--ink);color:var(--bg);width:34px}
 .tl-btn--play:hover{background:var(--ink)}
 .tl-speed{margin:0 8px 0 4px;color:var(--ink-3);padding:3px 7px;background:var(--sunk)}
-.tl-caption{flex:1;min-width:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3);font-size:12px}
-.tl-day{display:flex;align-items:center;gap:1px;color:var(--ink-3);margin-right:7px;font-size:11px;white-space:nowrap}
+.tl-day{display:flex;align-items:center;gap:1px;color:var(--ink-3);margin-left:auto;margin-right:7px;font-size:11px;white-space:nowrap}
 .tl-day b{font-weight:500}
 .tl-day button{width:18px;height:24px;font-size:17px;color:var(--ink);transition:background .15s,color .15s}
 .tl-day button:hover:not(:disabled){background:var(--sunk)}
@@ -486,7 +485,6 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 }
 @container (max-width:420px){
   .rail-toggles .switch{gap:5px}.rail-toggles .switch>span{font-size:11px}.rail-toggles .switch i{width:32px}.rail-toggles .switch i::after{width:14px;height:14px}.rail-toggles .switch input:checked+i::after{left:15px}
-  .tl-caption{display:none}
 }
 
 @media (max-width:899px){
@@ -501,7 +499,6 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
   .rail-toggle svg{transition:transform .25s var(--ease)}.rail-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
   .rail.is-collapsed :is(.cams,.rail-toggles,.rail-cam-seg){display:none}
   .rail-toggles{overflow-x:auto;justify-content:flex-start;gap:18px;margin-top:0}
-  .tl-caption{display:none}
   .stage{display:flex;flex-direction:column}
   .main{order:1}
   .nav{order:2;padding:0 4px;height:var(--nav)}

@@ -1133,11 +1133,6 @@ export function RecordingsPage({
           />
         </div>
         <div className="tl-bar">
-          <span className="tl-day">
-            <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
-            <b>{formatDayValue(playerDate)}</b>
-            <button type="button" onClick={() => shiftPlayerDay(1)} disabled={playerDate >= today} aria-label="Next day" title="Next day">›</button>
-          </span>
           <button className="tl-btn" type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">{"\u2212"}10</button>
           <button
             className="tl-btn tl-btn--play"
@@ -1159,7 +1154,11 @@ export function RecordingsPage({
           </button>
           <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
           <button className="tl-speed mono" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
-          <span className="tl-caption">{live ? "Live processed preview" : selectedEventId ? "Selected event" : "Recorded review"}</span>
+          <span className="tl-day">
+            <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
+            <b>{formatDayValue(playerDate)}</b>
+            <button type="button" onClick={() => shiftPlayerDay(1)} disabled={playerDate >= today} aria-label="Next day" title="Next day">›</button>
+          </span>
           <button className="tl-live" type="button" aria-pressed={live} onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
         </div>
         {timelineTip ? <div className="tl-tip" style={{ left: timelineTip.left }}>{timelineTip.text}</div> : null}

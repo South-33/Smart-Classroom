@@ -282,8 +282,8 @@ dragging a current-day review back to the right edge returns to the fresh
 processed preview. Coverage, event clips and recording gaps stay on that one
 timeline and come from the recording catalog rather than being inferred from
 live availability. The compact rail timeline keeps its time scale above the
-track, one previous/date/next control at the left of the player bar, and one
-Live control at the right. Gaps stay visible as missing coverage rather than a
+track, playback controls on the left, then one previous/date/next control
+immediately to the left of the single Live control. Gaps stay visible as missing coverage rather than a
 banner that changes rail height; nearest-frame scrubbing semantics are
 unchanged. Retained coverage uses the stronger green band so it remains legible
 without adding another legend or status surface.
