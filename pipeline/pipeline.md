@@ -323,9 +323,19 @@ come from AdaFace reference comparisons and centroid clustering, not complete
 visual identity review. Their original rows remain in `diagnostic-labels.jsonl`;
 canonical labels are unknown. The earlier grouping comparisons measure agreement
 with those hypotheses and cannot establish identity errors or select a rule.
-The new `output/passive-review-20261019/human-identity-review-20261020` packet
-starts all 499 crops pending. Use human-supplied decisions for development;
-production acceptance still needs independent later visits and capture coverage.
+The completed `output/passive-review-20261019/human-identity-review-20261020`
+packet now has 492 human-attested crop labels across 33 person codes, seven
+uncertain crops and no pending crops. Its 241 fully labeled groups are single
+person; all 33 codes span multiple groups. Keep this as development evidence,
+not a later-visit holdout. The October 21 same-PNG re-embedding check matched all
+499 stored vectors above 0.9995 cosine, supporting the stored pixel/vector binding.
+Review-based trials still introduce labeled conflicts when source requirements
+or reference matching are relaxed; no grouping change is accepted. Complete the
+five targeted comparisons in `recheck-prompt-20261021.txt` before selecting a
+rule. Numerical disagreement nominates review cases; it cannot overrule human
+labels. The source check and grouping comparison receipts stay in the same
+recognition output owner. Production acceptance still needs independent later
+visits and capture coverage.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
