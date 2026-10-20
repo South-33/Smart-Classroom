@@ -1100,7 +1100,7 @@ export function RecordingsPage({
             }
             if (event.key === " ") {
               event.preventDefault();
-              if (live) onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), true);
+              if (live) onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), false);
               else setPlaying((value) => !value);
             }
           }}
@@ -1164,7 +1164,7 @@ export function RecordingsPage({
             aria-label={live || playing ? "Pause" : "Play"}
             onClick={() => {
               if (live) {
-                onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), true);
+                onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000), false);
                 return;
               }
               if (positionRef.current >= timelineEndMs - 1) {

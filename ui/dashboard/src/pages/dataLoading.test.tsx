@@ -259,6 +259,13 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
   expect(onRequestReview).toHaveBeenCalledTimes(1);
   expect(siteDayValue(new Date(onRequestReview.mock.calls[0][0]))).toBe("2026-10-19");
   expect(onRequestReview.mock.calls[0][1]).toBe(true);
+
+  onRequestReview.mockClear();
+  const pause = timeline.querySelector<HTMLButtonElement>(".tl-btn--play")!;
+  expect(pause.getAttribute("aria-label")).toBe("Pause");
+  await act(async () => pause.click());
+  expect(onRequestReview).toHaveBeenCalledTimes(1);
+  expect(onRequestReview.mock.calls[0][1]).toBe(false);
   previewHost.remove();
 });
 
