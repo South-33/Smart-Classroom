@@ -875,6 +875,7 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
         "person_id": "private-person-one" if encounter["track_id"] in (1, 2) else "private-person-two",
         "visit_id": "return" if encounter["track_id"] == 2 else "first",
         "reviewed": True,
+        "source_face_sha256": [capture["face_sha256"] for capture in encounter["captures"]],
     }) for encounter in report["encounters"]), encoding="utf-8")
     audit = candidate_diagnostics(path, labels)
     assert audit["independent_cross_visit_pairs"] == {"correct_return_pairs": 1, "correct_separations": 2}
@@ -896,6 +897,7 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
         "person_id": "one" if encounter["track_id"] in (1, 3) else "two",
         "visit_id": "return" if encounter["track_id"] == 3 else "first",
         "reviewed": True,
+        "source_face_sha256": [capture["face_sha256"] for capture in encounter["captures"]],
     }) for encounter in report["encounters"]), encoding="utf-8")
     failed = candidate_diagnostics(path, failures)
     assert failed["independent_cross_visit_pairs"] == {
@@ -909,6 +911,11 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     # One labelled member must not certify its unreviewed joined neighbour.
     original_labels = labels.read_text(encoding="utf-8").splitlines()
     partial = tmp_path / "partial.jsonl"
+    unbound = json.loads(original_labels[0])
+    del unbound["source_face_sha256"]
+    partial.write_text(json.dumps(unbound), encoding="utf-8")
+    with pytest.raises(ValueError, match="source images"):
+        candidate_diagnostics(path, partial)
     partial.write_text(next(line for line in original_labels if json.loads(line)["encounter_id"] ==
                             next(row["encounter_id"] for row in report["encounters"] if row["track_id"] == 1)), encoding="utf-8")
     incomplete = candidate_diagnostics(path, partial)
@@ -917,7 +924,8 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     assert incomplete["reviewed_pair_join_precision"] is None
 
     mixed_labels = [json.loads(line) for line in original_labels]
-    mixed_labels[0] = {"encounter_id": mixed_labels[0]["encounter_id"], "mixed": True, "reviewed": True}
+    mixed_labels[0] = {"encounter_id": mixed_labels[0]["encounter_id"], "mixed": True, "reviewed": True,
+                       "source_face_sha256": mixed_labels[0]["source_face_sha256"]}
     partial.write_text("\n".join(json.dumps(row) for row in mixed_labels), encoding="utf-8")
     assert candidate_diagnostics(path, partial)["independently_mixed_encounters"] == 1
     mixed_labels[0]["source_face_sha256"] = ["changed-pixels"]
@@ -934,7 +942,7 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     assert candidate_diagnostics(path, failures) == failed
 
     missing = {"encounter_id": "not-retained", "person_id": "private-missing",
-               "visit_id": "first", "reviewed": True}
+               "visit_id": "first", "reviewed": True, "source_face_sha256": ["a" * 64]}
     with labels.open("a", encoding="utf-8") as stream:
         stream.write("\n" + json.dumps(missing))
     assert candidate_diagnostics(path, labels)["labels_without_current_sources"] == 1
@@ -942,6 +950,15 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
         stream.write("\n" + json.dumps({**missing, "person_id": "conflicting-label"}))
     with pytest.raises(ValueError, match="conflicting identity truth"):
         candidate_diagnostics(path, labels)
+
+    # More pixels in an existing encounter must not inherit its old review.
+    labels.write_text("\n".join(original_labels), encoding="utf-8")
+    assert _record(store, track_id=1, frame_index=13, timestamp_ms=13000,
+                   vector=[1, 0], face_value=33, quality_metrics={"capture_view": "left"})
+    store.flush()
+    with pytest.raises(ValueError, match="source images changed"):
+        candidate_diagnostics(path, labels)
+    store.close()
 
 
 def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp_path) -> None:
@@ -993,6 +1010,7 @@ def test_candidate_return_replay_does_not_use_future_visits_or_repairs(tmp_path)
         "encounter_id": row["encounter_id"], "reviewed": True,
         "person_id": "P1" if row["track_id"] < 4 else "P2",
         "visit_id": str(row["track_id"]),
+        "source_face_sha256": [capture["face_sha256"] for capture in row["captures"]],
     }) for row in report["encounters"]), encoding="utf-8")
     audit = candidate_diagnostics(path, labels)
     replay = audit["chronological_retained_source_replay"]

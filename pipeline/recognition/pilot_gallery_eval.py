@@ -1121,8 +1121,9 @@ def _quality_review_summary(rows: list, reviews: Path) -> dict[str, Any]:
 def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_reviews: Path | None = None) -> dict[str, Any]:
     """Audit native capture and optional independent, visit-separated labels.
 
-    Private label JSONL rows require encounter_id, person_id, visit_id and
-    reviewed=true. Recognizer output and suggested groups are not truth labels.
+    Private label JSONL rows require encounter_id, person_id, visit_id,
+    reviewed=true and the exact source_face_sha256 list. Recognizer output and
+    suggested groups are not truth labels.
     """
     with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
@@ -1158,12 +1159,12 @@ def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_rev
                 raise ValueError(f"label row {line_number} requires reviewed independent person/visit labels")
             identifier = item["encounter_id"]
             expected_hashes = item.get("source_face_sha256")
-            if expected_hashes is not None and (
+            if (
                 not isinstance(expected_hashes, list) or not expected_hashes
                 or any(not isinstance(value, str) for value in expected_hashes)
                 or (identifier in encounters and set(expected_hashes) != source_hashes[identifier])
             ):
-                raise ValueError(f"label row {line_number} source images changed since review")
+                raise ValueError(f"label row {line_number} source images changed since review or exact reviewed hashes are missing")
             if item.get("mixed") is True:
                 if identifier in truth or item.get("person_id") or item.get("visit_id"):
                     raise ValueError("mixed encounter cannot also have one person/visit label")

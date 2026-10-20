@@ -238,6 +238,10 @@ visitors and separate fragments for evaluation, without an extra admin workflow.
 Guided source reuse, templates, partial confirmations and conflicting names do
 not establish full profile purity. Names never enter automatic grouping, and
 these confirmations do not supply missed-visitor coverage or visit labels.
+Offline encounter/visit labels must include the complete reviewed
+`source_face_sha256` list. Missing hashes or changed source sets reject the audit;
+an encounter label must not silently cover later unseen pixels. This remains an
+optional input for existing trusted labels, not a separate human-labeling job.
 
 Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
 `capture_id`, `source_face_sha256`, `verdict` (`usable`, `reject`, `uncertain`),

@@ -39,6 +39,7 @@ Keep `README.md` as the entry point. A note belongs here only when it is non-obv
 ## Easy-to-miss boundaries
 
 - Passive face collection includes known and unknown people. Keep automatic grouping independent of named enrollment; reviewed naming promotes collected evidence. See [candidate review](pipeline/pipeline.md#candidate-review-and-promotion).
+- Passive evaluation is agent-owned: do not add a human-labeling job or ask the user to label captures. Reuse existing confirmations; absent independent labels means unknown accuracy, not zero errors.
 - Quiet live FPS does not establish loaded capacity; report completed work and evidence limits with performance claims.
 - Passage trains and calibrates on synthetic data only. Real recordings are visual-review and evaluation evidence; reproduce failures synthetically before model work. The Jetson archive is the primary source for expanding coverage, not just the committed benchmark.
 - Zeroed Passage input weights can regrow when an expert is unfrozen; preserve intended exclusions during optimization and verify field invariance afterward.
