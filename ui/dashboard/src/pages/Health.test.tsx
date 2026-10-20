@@ -168,3 +168,23 @@ it("does not call inactive services healthy", async () => {
   expect(services.textContent).toContain("4/5 active");
   expect(services.className).toContain("is-warn");
 });
+
+it("smooths the headline GPU gauge while retaining the raw sample in details", async () => {
+  const value = status();
+  value.host_resources = {
+    ...value.host_resources,
+    gpu: { util_percent: 50, clock_mhz: 816 },
+  };
+  await act(async () => root.render(<HealthPage status={value} />));
+
+  value.host_resources = {
+    ...value.host_resources,
+    gpu: { util_percent: 0, clock_mhz: 816 },
+  };
+  await act(async () => root.render(<HealthPage status={{ ...value }} />));
+
+  const gpu = [...host.querySelectorAll<HTMLElement>(".hl-level")]
+    .find((candidate) => candidate.querySelector(".legend")?.textContent === "GPU")!;
+  expect(gpu.querySelector(".value b")?.textContent).toBe("25");
+  expect(gpu.querySelector(".sub .b")?.textContent).toContain("raw 0%");
+});

@@ -212,10 +212,6 @@ input::placeholder { color: #a1a19b; }
   gap: 8px;
   overflow: hidden;
 }
-.recording-rail-preview .recording-gap-notice {
-  margin: 0;
-  flex: 0 0 auto;
-}
 .recording-rail-empty {
   min-height: 170px;
   display: grid;

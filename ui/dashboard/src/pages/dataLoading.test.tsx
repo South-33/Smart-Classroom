@@ -23,6 +23,7 @@ import { CandidateProfilesPage } from "./CandidateProfiles";
 import { RecordingsPage } from "./Recordings";
 import { RoomPage } from "./Room";
 import type { FaceGalleryReviewPayload } from "../types";
+import { siteDayValue } from "../lib/siteTime";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -214,6 +215,45 @@ it("does not snap an uncovered attendance timestamp to the nearest recording", a
   ));
 
   expect(recordingFramePair).not.toHaveBeenCalled();
+});
+
+it("keeps the live rail compact with one date/live surface and day navigation", async () => {
+  vi.setSystemTime(new Date("2026-10-20T05:10:00Z"));
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path === "/api/v1/recordings/calendar") {
+      return { available: true, revision: "calendar", days: [] };
+    }
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return { available: true, date, revision: "catalog", recordings: [] };
+  });
+  const previewHost = document.createElement("div");
+  document.body.appendChild(previewHost);
+  const onRequestReview = vi.fn();
+  await act(async () => root.render(
+    <RecordingsPage
+      active
+      live
+      status={null}
+      showBoxes
+      showLabels
+      showPose={false}
+      previewHost={previewHost}
+      onRequestReview={onRequestReview}
+    />,
+  ));
+
+  const timeline = previewHost.querySelector<HTMLElement>(".tl")!;
+  expect(timeline.querySelector(".tl-hours")?.nextElementSibling?.classList.contains("tl-track")).toBe(true);
+  expect(timeline.querySelector(".tl-head.is-live .tl-flag")).toBeNull();
+  expect(timeline.querySelectorAll(".tl-live")).toHaveLength(1);
+  expect(timeline.querySelectorAll(".tl-day")).toHaveLength(1);
+  expect(timeline.textContent?.match(/Oct 20, 2026/g)).toHaveLength(1);
+
+  const previousDay = timeline.querySelector<HTMLButtonElement>('[aria-label="Previous day"]')!;
+  await act(async () => previousDay.click());
+  expect(onRequestReview).toHaveBeenCalledTimes(1);
+  expect(siteDayValue(new Date(onRequestReview.mock.calls[0][0]))).toBe("2026-10-19");
+  previewHost.remove();
 });
 
 it("lists continuous coverage across hour boundaries and separates recording gaps", async () => {

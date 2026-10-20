@@ -1,5 +1,5 @@
 import { duration, fmt, fmtMetric, metric, record, text } from "../lib/data";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MetricWindow, SmartCampusStatus } from "../types";
 
 type Detail = { label: string; value: string };
@@ -24,11 +24,25 @@ function detailTitle(details: Detail[]): string | undefined {
   return useful.length ? useful.map((item) => `${item.label}: ${item.value}`).join("\n") : undefined;
 }
 
+function useRollingMean(value: number | null, sampleCount: number) {
+  const samples = useRef<number[]>([]);
+  const [mean, setMean] = useState<number | null>(value);
+  useEffect(() => {
+    if (value == null) {
+      samples.current = [];
+      setMean(null);
+      return;
+    }
+    const next = [...samples.current.slice(-(sampleCount - 1)), value];
+    samples.current = next;
+    setMean(next.reduce((sum, sample) => sum + sample, 0) / next.length);
+  }, [sampleCount, value]);
+  return mean;
+}
+
 function HealthLevel({
   label,
   value,
-  countTo,
-  decimals = 0,
   unit,
   percent,
   primaryDetail,
@@ -36,8 +50,6 @@ function HealthLevel({
 }: {
   label: string;
   value: string;
-  countTo?: number | null;
-  decimals?: number;
   unit?: string;
   percent: number | null;
   primaryDetail: string;
@@ -60,7 +72,7 @@ function HealthLevel({
       </svg>
       <div style={{ minWidth: 0 }}>
         <div className="legend">{label}</div>
-        <div className="value"><b data-count={countTo == null ? undefined : ""} data-to={countTo ?? undefined} data-dec={countTo == null ? undefined : decimals}>{value}</b>{unit ? <small>{unit}</small> : null}</div>
+        <div className="value"><b>{value}</b>{unit ? <small>{unit}</small> : null}</div>
         <div className="sub"><i className="a">{primaryDetail}</i><i className="b">{secondaryDetail}</i></div>
       </div>
     </div>
@@ -153,7 +165,12 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
   const passageMetric = finite(passageCompute.current_2s) != null ? passageCompute : metric(status, "passage_ms");
 
   const cpuPct = finite(cpu.overall_percent);
-  const gpuPct = finite(gpu.util_percent);
+  const gpuRawPct = finite(gpu.util_percent);
+  // Jetson GPU utilization is an instantaneous sample. At the dashboard's
+  // one-second poll cadence it can legitimately jump from near-idle to ~50%
+  // and back while the steady 30 FPS pipeline continues. Use a short recent
+  // mean for the large gauge; keep the raw sample available in its details.
+  const gpuPct = useRollingMean(gpuRawPct, 5);
   const cpuTemp = finite(health.cpu_temp_c);
   const gpuTemp = finite(health.gpu_temp_c);
   const memoryUsed = finite(health.memory_used_bytes);
@@ -238,7 +255,7 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
     <div className="health-view">
       <div className="hl-hero">
         <div className="hl-fps">
-          <b data-count={pairFps == null ? undefined : ""} data-to={pairFps ?? undefined} data-dec={pairFps == null ? undefined : 0}>{pairFps == null ? "--" : pairFps.toFixed(0)}</b><small>FPS</small>
+          <b>{pairFps == null ? "--" : pairFps.toFixed(0)}</b><small>FPS</small>
           <div className="hl-cams">
             <i className={`dot ${fpsA != null && fpsA >= targetFps * .9 ? "dot--live" : "dot--warn"}`} />
             <span>A {fpsA == null ? "--" : fpsA.toFixed(0)}</span>
@@ -271,7 +288,6 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
         <HealthLevel
           label="CPU"
           value={cpuPct == null ? "--" : cpuPct.toFixed(0)}
-          countTo={cpuPct}
           unit="%"
           percent={cpuPct}
           primaryDetail={cpuTemp == null ? "temperature --" : `${cpuTemp.toFixed(0)} °C`}
@@ -280,16 +296,17 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
         <HealthLevel
           label="GPU"
           value={gpuPct == null ? "--" : gpuPct.toFixed(0)}
-          countTo={gpuPct}
           unit="%"
           percent={gpuPct}
           primaryDetail={gpuTemp == null ? "temperature --" : `${gpuTemp.toFixed(1)} °C`}
-          secondaryDetail={fmt(record(gpu).clock_mhz, 0, " MHz")}
+          secondaryDetail={[
+            gpuRawPct == null ? "" : `raw ${gpuRawPct.toFixed(0)}%`,
+            fmt(record(gpu).clock_mhz, 0, " MHz"),
+          ].filter(Boolean).join(" · ")}
         />
         <HealthLevel
           label="Memory"
           value={memoryPct == null ? "--" : memoryPct.toFixed(0)}
-          countTo={memoryPct}
           unit="%"
           percent={memoryPct}
           primaryDetail={memoryUsed != null && memoryTotal != null ? `${bytes(memoryUsed, 1)}/${bytes(memoryTotal, 1)}` : "--"}
@@ -298,8 +315,6 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
         <HealthLevel
           label="Power"
           value={boardPower == null ? "--" : boardPower.toFixed(1)}
-          countTo={boardPower}
-          decimals={1}
           unit="W"
           percent={boardPower == null ? null : boardPower / 25 * 100}
           primaryDetail="board draw"

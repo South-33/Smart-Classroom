@@ -21,7 +21,6 @@ import {
   playbackTargetMs,
   recordingStartMs,
   resolveTimelineTime,
-  timelineGapAt,
   type TimelineEvent,
   type TimelineSegment,
 } from "../lib/recordingTimeline";
@@ -48,14 +47,11 @@ const ATTENDANCE_FOOTAGE_UNAVAILABLE = "Footage for this attendance event is no 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIVE_EDGE_SNAP_MS = 1500;
 
-function formatClockMinute(value?: string | number): string {
+function formatTimelineHour(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(date);
 }
 
 function formatClockPrecise(value?: string | number): string {
@@ -172,13 +168,6 @@ function recorderHealthReason(reason?: string): string | null {
   }
 }
 
-function recorderPauseReason(item: RecordingItem): string | null {
-  if (item.ended_reason !== "health_suspension") return null;
-  const reason = item.health_reasons?.[0];
-  const detail = recorderHealthReason(reason);
-  return detail ? `Recorder paused because ${detail}` : "Recorder paused to protect the live pipeline";
-}
-
 function cachedCatalog(
   cache: Map<string, RecordingsPayload>,
   day: string,
@@ -284,7 +273,6 @@ export function RecordingsPage({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [frameLoading, setFrameLoading] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
-  const [gapNotice, setGapNotice] = useState<{ durationMs: number; availableAtMs: number; reason?: string | null } | null>(null);
   const [timelineTip, setTimelineTip] = useState<{ left: number; text: string } | null>(null);
   const [identityDraft, setIdentityDraft] = useState("");
   const [identitySaving, setIdentitySaving] = useState(false);
@@ -456,7 +444,6 @@ export function RecordingsPage({
     setFrameB(null);
     setViewerError(null);
     setFrameLoading(false);
-    setGapNotice(null);
     positionRef.current = 0;
     setPositionMs(0);
   }, [date]);
@@ -484,12 +471,6 @@ export function RecordingsPage({
     setDate(currentDay);
   }, [date, live]);
 
-  useEffect(() => {
-    if (!gapNotice) return;
-    const timer = window.setTimeout(() => setGapNotice(null), 4500);
-    return () => window.clearTimeout(timer);
-  }, [gapNotice]);
-
   const showAt = useCallback(async (
     requestedMs: number,
     direction: "nearest" | "forward" | "exact" = "nearest",
@@ -497,7 +478,6 @@ export function RecordingsPage({
     preferredSessionId?: string,
   ): Promise<{ segment: TimelineSegment; timeMs: number } | null> => {
     const currentSegments = segmentsRef.current;
-    const gap = direction === "exact" ? null : timelineGapAt(currentSegments, requestedMs);
     const exactSegment = direction === "exact"
       ? currentSegments.find((segment) => (
         (!preferredSessionId || segment.item.session_id === preferredSessionId)
@@ -514,14 +494,6 @@ export function RecordingsPage({
         setPlaying(false);
       }
       return null;
-    }
-    if (gap) {
-      const previous = [...currentSegments].reverse().find((segment) => segment.endMs <= gap.startMs + 1);
-      setGapNotice({
-        durationMs: gap.durationMs,
-        availableAtMs: resolved.timeMs,
-        reason: previous ? recorderPauseReason(previous.item) : null,
-      });
     }
     const { segment } = resolved;
     const mediaStartSeconds = Math.max(0, Number(segment.mediaStartSeconds ?? 0));
@@ -709,7 +681,6 @@ export function RecordingsPage({
     setSeeking(false);
     seekRequest.current += 1;
     frameRequest.current += 1;
-    setGapNotice(null);
     setViewerError(null);
     setTimelineTip(null);
     const now = Date.now();
@@ -818,6 +789,19 @@ export function RecordingsPage({
       setCatalogLoading(true);
     }
     setDate(nextDate);
+  };
+
+  const shiftPlayerDay = (offsetDays: number) => {
+    const startMs = siteDayStartMs(playerDate);
+    if (startMs == null || !Number.isFinite(offsetDays) || offsetDays === 0) return;
+    const nextDate = siteDayValue(new Date(startMs + offsetDays * DAY_MS));
+    if (!nextDate || nextDate > today || nextDate === playerDate) return;
+    if (live) {
+      const nextStart = siteDayStartMs(nextDate);
+      if (nextStart != null) onRequestReview?.(nextStart + DAY_MS - 1000);
+      return;
+    }
+    changeDate(nextDate);
   };
 
   const changeMode = (nextMode: RecordingMode) => {
@@ -1061,9 +1045,14 @@ export function RecordingsPage({
         </div>
       ) : null}
 
-      {!live && gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
-
       <div className={`tl ${seeking ? "is-drag" : ""}`} aria-label="Camera timeline">
+        <div className="tl-hours" aria-hidden="true">
+          {timelineGuides.map((atMs, index) => {
+            const left = ((atMs - timelineStartMs) / (timelineEndMs - timelineStartMs)) * 100;
+            const edgeStyle = index === 0 ? "translateX(0)" : index === timelineGuides.length - 1 && left > 96 ? "translateX(-100%)" : undefined;
+            return <span key={atMs} style={{ left: `${left}%`, transform: edgeStyle }}>{formatTimelineHour(atMs)}</span>;
+          })}
+        </div>
         <div
           className="tl-track"
           role="slider"
@@ -1122,7 +1111,7 @@ export function RecordingsPage({
             return <i className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%`, "--j": index } as CSSProperties} />;
           })}
           <i className={`tl-head ${live ? "is-live" : ""}`} style={{ left: `${railPositionPct}%` }}>
-            <b className="tl-flag" style={{ transform: `translateX(${railPositionPct > 88 ? -100 : railPositionPct < 12 ? 0 : -50}%)` }}>{live ? "Live" : formatClockPrecise(railPositionMs)}</b>
+            {!live ? <b className="tl-flag" style={{ transform: `translateX(${railPositionPct > 88 ? -100 : railPositionPct < 12 ? 0 : -50}%)` }}>{formatClockPrecise(railPositionMs)}</b> : null}
           </i>
           <input
             className="tl-range"
@@ -1143,14 +1132,12 @@ export function RecordingsPage({
             onPointerCancel={cancelSeek}
           />
         </div>
-        <div className="tl-hours" aria-hidden="true">
-          {timelineGuides.map((atMs, index) => {
-            const left = ((atMs - timelineStartMs) / (timelineEndMs - timelineStartMs)) * 100;
-            const edgeStyle = index === 0 ? "translateX(0)" : index === timelineGuides.length - 1 && left > 96 ? "translateX(-100%)" : undefined;
-            return <span key={atMs} style={{ left: `${left}%`, transform: edgeStyle }}>{formatClockMinute(atMs)}</span>;
-          })}
-        </div>
         <div className="tl-bar">
+          <span className="tl-day">
+            <button type="button" onClick={() => shiftPlayerDay(-1)} aria-label="Previous day" title="Previous day">‹</button>
+            <b>{formatDayValue(playerDate)}</b>
+            <button type="button" onClick={() => shiftPlayerDay(1)} disabled={playerDate >= today} aria-label="Next day" title="Next day">›</button>
+          </span>
           <button className="tl-btn" type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">{"\u2212"}10</button>
           <button
             className="tl-btn tl-btn--play"
@@ -1172,8 +1159,7 @@ export function RecordingsPage({
           </button>
           <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
           <button className="tl-speed mono" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
-          <span className="tl-caption">{live ? "Live processed preview" : selectedEventId ? "Selected event" : formatDayValue(playerDate)}</span>
-          <span className="tl-day">{formatDayValue(playerDate)}</span>
+          <span className="tl-caption">{live ? "Live processed preview" : selectedEventId ? "Selected event" : "Recorded review"}</span>
           <button className="tl-live" type="button" aria-pressed={live} onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
         </div>
         {timelineTip ? <div className="tl-tip" style={{ left: timelineTip.left }}>{timelineTip.text}</div> : null}

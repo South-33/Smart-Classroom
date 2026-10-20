@@ -281,7 +281,12 @@ selects a campus-day timestamp and hands it to the indexed recording reviewer;
 dragging a current-day review back to the right edge returns to the fresh
 processed preview. Coverage, event clips and recording gaps stay on that one
 timeline and come from the recording catalog rather than being inferred from
-live availability.
+live availability. The compact rail timeline keeps its time scale above the
+track, one previous/date/next control at the left of the player bar, and one
+Live control at the right. Gaps stay visible as missing coverage rather than a
+banner that changes rail height; nearest-frame scrubbing semantics are
+unchanged. Retained coverage uses the stronger green band so it remains legible
+without adding another legend or status surface.
 
 The production DOM drives the approved reference's motion hooks directly:
 startup camera wipe, staggered screen/calendar entry, live Health number/ring
@@ -290,6 +295,14 @@ deferred Apply/Save swaps, skeleton loading and animated pickers. Prototype-only
 mock chrome, fake camera drawings and fake enrollment-session progress stay out
 of production. Saved review boxes use the same one-pixel stroke as live preview
 boxes so changing the media source does not change the visual weight.
+
+Host GPU utilization is an instantaneous one-second sysfs sample and can swing
+sharply with scheduler timing even while camera throughput is steady. The large
+Health GPU gauge therefore shows a five-sample recent mean; its small detail
+keeps the current raw sample and clock. Health numbers render directly from
+React state; only the ring/bar geometry transitions in CSS. There is no separate
+numeric tween state that can overshoot, restart from zero, or chase an obsolete
+one-second sample.
 
 Attendance Unnamed mode means periods of unnamed saved activity, not unknown
 people. Recording summary version 9 stores those per-camera intervals while the

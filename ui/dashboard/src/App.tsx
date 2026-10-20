@@ -18,35 +18,6 @@ type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrol
 type RecordingOverlayName = "boxes" | "pose" | "labels";
 type OverlayName = RecordingOverlayName | "diagnostics";
 
-const countAnimations = new WeakMap<HTMLElement, number>();
-
-function tweenCount(element: HTMLElement, target: number, durationMs = 900) {
-  const previousAnimation = countAnimations.get(element);
-  if (previousAnimation != null) cancelAnimationFrame(previousAnimation);
-
-  const decimals = Number(element.dataset.dec || 0);
-  const from = Number(element.dataset.now || 0);
-  element.dataset.now = String(target);
-  if (
-    !Number.isFinite(target)
-    || window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    element.textContent = Number.isFinite(target) ? target.toFixed(decimals) : "--";
-    return;
-  }
-  element.textContent = from.toFixed(decimals);
-
-  const startedAt = performance.now();
-  const step = (now: number) => {
-    const progress = Math.min(1, (now - startedAt) / durationMs);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    element.textContent = (from + (target - from) * eased).toFixed(decimals);
-    if (progress < 1) countAnimations.set(element, requestAnimationFrame(step));
-    else countAnimations.delete(element);
-  };
-  countAnimations.set(element, requestAnimationFrame(step));
-}
-
 const nav: Array<{ page: Page; label: string }> = [
   { page: "health", label: "Health" },
   { page: "cameras", label: "Cameras" },
@@ -94,7 +65,6 @@ export default function App() {
   const lcdDialog = useRef<HTMLDialogElement>(null);
   const navRoot = useRef<HTMLElement>(null);
   const mainRoot = useRef<HTMLElement>(null);
-  const countPage = useRef<Page | null>(null);
   const [navIndicator, setNavIndicator] = useState({ left: 0, width: 0 });
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
   const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
@@ -147,22 +117,6 @@ export default function App() {
     const timer = window.setTimeout(() => main.classList.remove("is-entering"), 1300);
     return () => window.clearTimeout(timer);
   }, [page, connectionReady]);
-
-  useLayoutEffect(() => {
-    const active = mainRoot.current?.querySelector<HTMLElement>(".page-pane.active");
-    if (!active) return;
-    const entering = countPage.current !== page;
-    countPage.current = page;
-    active.querySelectorAll<HTMLElement>("[data-count]").forEach((element) => {
-      const target = Number(element.dataset.to);
-      if (!Number.isFinite(target)) return;
-      if (entering) {
-        element.dataset.now = "0";
-        element.textContent = Number(0).toFixed(Number(element.dataset.dec || 0));
-      }
-      tweenCount(element, target);
-    });
-  }, [connectionReady, page, status]);
 
   useEffect(() => {
     const navElement = navRoot.current;
