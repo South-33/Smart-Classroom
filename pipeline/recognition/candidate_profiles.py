@@ -237,11 +237,14 @@ def build_candidate_profiles(
             return None
         query_positions = [local_position[position] for position in positions]
         seed_positions = [local_position[position] for group in seeds for position in group.seed]
-        scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=(0, 2))
-        ranked = np.argsort(-scores, kind="stable")
-        best = int(ranked[0])
-        second = float(scores[ranked[1]]) if len(ranked) > 1 else -1.0
-        if float(scores[best]) < PROFILE_MATCH_THRESHOLD or float(scores[best]) - second < PROFILE_MATCH_MARGIN:
+        source_scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=2)
+        # Every source must independently favor the same root. A minimum over
+        # the whole query can hide one source's rival behind another's low score.
+        best = int(np.argmax(source_scores[0]))
+        chosen = source_scores[:, best].copy()
+        source_scores[:, best] = -np.inf
+        rivals = source_scores.max(axis=1)
+        if np.any(chosen < PROFILE_MATCH_THRESHOLD) or np.any(chosen - rivals < PROFILE_MATCH_MARGIN):
             return None
         group = seeds[best]
         others = group.members - component

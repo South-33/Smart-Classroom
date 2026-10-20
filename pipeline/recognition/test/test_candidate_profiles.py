@@ -52,6 +52,17 @@ def test_one_lucky_embedding_does_not_join_profiles() -> None:
     assert len(_profiles(rows)) == 2
 
 
+@pytest.mark.parametrize("rival_visit", [2, 4])
+@pytest.mark.parametrize("query_angles", [[0, 45], [45, 0]])
+def test_group_minimum_cannot_hide_a_source_that_favors_another_root(rival_visit, query_angles) -> None:
+    rows = _rows("a", [0, 1], visit=1) + _rows("b", [60, 61], visit=rival_visit)
+    # These are embedding-space angles, not physical head poses. The first
+    # query source favors a, while the second strongly favors b. Taking a
+    # minimum over the whole query hides b behind the first source's low score.
+    rows += _rows("query", query_angles, visit=3)
+    assert sorted(sorted(profile["encounter_ids"]) for profile in _profiles(rows)) == [["a"], ["b"], ["query"]]
+
+
 def test_added_visits_cannot_extend_the_fixed_identity_reference() -> None:
     rows = _rows("a", [0, 1], visit=1)
     rows += _rows("b", [49, 50], visit=2)

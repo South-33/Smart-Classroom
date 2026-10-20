@@ -17,18 +17,23 @@ capture and matching cannot meet the bar, recommend against production use.
 
 ## Current verdict: not production ready
 
-The October 20 pilot snapshot has **468 images and 231 provisional profiles**;
-230 profiles contain eligible images and 79 are ready for review. These are not
-people counts or accuracy results. No new saved sources appeared after the
-473-image backup; five preserved shared-head conflict images were removed.
+The October 20, 08:29 pilot snapshot has **470 images and 235 provisional
+profiles**; 234 profiles contain eligible images and 83 are ready for review.
+These are not people counts or accuracy results. Two sources were saved since
+the earlier 468-image snapshot. The five previously removed shared-head conflict
+images remain preserved separately; this pass deleted no live captures.
 
-The separate historical 1,286-image snapshot has 429 eligible images and 219
+The separate historical 1,286-image snapshot has 429 eligible images and 220
 usable provisional groups under the corrected policy. Its original audit found
 142 of 253 eligible encounters had only one distinct usable source. Report
 snapshot and policy scope with counts; never substitute them for live inventory.
 
 Verified progress:
 
+- Every source must independently favor the same fixed root with the existing
+  competitor margin. A reproduced flaw let query-wide minimum scores hide a
+  source that favored another root. This correction limits an unsafe admission;
+  it does not establish real identity accuracy or solve duplicate fragmentation.
 - Each queued crop retains its own PAD verdict and score. Another frame cannot
   lend or revoke approval. Live-approved ready crops win over ambiguous crops.
 - Native detail uses observed eyes, not reconstructed alignment eyes. A small
@@ -71,7 +76,12 @@ Today storage permits five sources per encounter and promotion selects at most
 five. **Profile-wide replacement/completion across visits is not implemented.**
 Promotion releases confirmed candidate copies; later known-person collection can
 create fresh unnamed cards. That pilot behavior is not a finished person lifecycle.
-Build the lifecycle after capture and return matching demonstrate feasibility.
+Missing identity labels block reliability claims, not all implementation work.
+The next lifecycle decision is how to preserve stable admission evidence while
+keeping a bounded set of the best images across visits. A tested shortcut that
+used group view scores to skip extras was rejected: it saved 29 of 429 images
+but changed seven encounters' memberships and roughly doubled laptop flush time.
+Do not trade hidden grouping changes for a smaller gallery.
 
 ## Production bar
 
@@ -100,9 +110,11 @@ Build the lifecycle after capture and return matching demonstrate feasibility.
    visit labels or missed-visitor coverage. Do not turn zero labels into zero errors.
 3. Integrate only changes that improve the capture/matching tradeoff. Use existing
    sources first. New data must answer a stated gap; more unlabelled days alone
-   cannot establish reliability. If the minimal method cannot earn the bar, stop
-   expanding the feature and report the limit instead of building more lifecycle
-   machinery on an unproven grouping policy.
+   cannot establish reliability. Keep capture, save/replace, return grouping and
+   post-naming behavior as explicit unfinished work. Evaluate the smallest
+   separation of admission evidence and image retention before adding a new
+   store or lifecycle layer. If the minimal method cannot earn the bar, report
+   that limit; do not call the feature complete or imply that only waiting remains.
 
 Agents own code, numerical comparison, replay, quality inspection and reports.
 An LLM cannot supply facial same-person/different-person identity labels by visual

@@ -1832,5 +1832,113 @@
       "pipeline/recognition/output/passive-review-20261019/source-bound-replay-check.json": "c05fec34e0b0c5db8ccf8daef1c82e52a871a669ac145c52b63b055453bc55e4",
       "pipeline/recognition/output/passive-review-20261019/collector-live-priority/summary.json": "f396eb088f88483db0ecafb7e2e9120bae5ca3c3262f636711c44e84c3c40344"
     }
+  },
+  "individual_source_margin_20261020": {
+    "decision": "Every query source must independently favor the same fixed reference pair at the existing 0.50 similarity and 0.06 competitor margin. Deployed; no model, thresholds, capture sources or named registry changed.",
+    "confirmed_failure": "Synthetic unit vectors: root A at 0/1 degrees, root B at 60/61, query at 0/45. Angles describe embedding space, not physical head pose. Query-wide minimum scores admitted the query to A even though its second source strongly favored B. Check source agreement individually, including later roots during final admission revalidation.",
+    "source_sha256": "6025d16f634afae05e48132fb21812e88f3a5f8be469770fc60e9db9479f8a7d",
+    "baseline_source_sha256": "2e04f7ea84d437d4805571ee42ab6e8fbe9a7b9fec9e8c6bed2a33eda7486909",
+    "frozen_468_image_snapshot": {
+      "sha256": "a1140a4eba19462d7fcb23957808c3e204b24a7cfe9760f21eedf295d231bc7f",
+      "before": {
+        "profiles": 231,
+        "profiles_with_eligible_sources": 230,
+        "ready": 79,
+        "complete": 2,
+        "joined_encounter_pairs": 81,
+        "elapsed_ms": 30.583599997044075
+      },
+      "after": {
+        "profiles": 234,
+        "profiles_with_eligible_sources": 233,
+        "ready": 82,
+        "complete": 2,
+        "joined_encounter_pairs": 77,
+        "elapsed_ms": 32.27070000139065
+      },
+      "withdrawn_encounter_pairs": 4,
+      "new_encounter_pairs": 0
+    },
+    "historical_1286_image_snapshot": {
+      "sha256": "5423183addc7cfdf0c639a1b9fc19a1378697a92cd4cf1acfaa7e098f7ee8d76",
+      "eligible_captures": 429,
+      "usable_groups_before": 219,
+      "usable_groups_after": 220,
+      "withdrawn_encounter_pairs": 3,
+      "new_encounter_pairs": 1,
+      "limit": "Different original-root decisions can change later root availability. This is not identity ground truth; do not claim that every change is a correction."
+    },
+    "jetson_cpu_cost": {
+      "source_hashes": {
+        "before": "2e04f7ea84d437d4805571ee42ab6e8fbe9a7b9fec9e8c6bed2a33eda7486909",
+        "after": "6025d16f634afae05e48132fb21812e88f3a5f8be469770fc60e9db9479f8a7d"
+      },
+      "scope": "Off-path CPU grouping with one BLAS thread; live services remain running. Not loaded inference capacity.",
+      "cases": {
+        "current_gallery": {
+          "before": {
+            "median_ms": 94.91971699753776,
+            "p95_ms": 99.44119508145377
+          },
+          "after": {
+            "median_ms": 100.3158034873195,
+            "p95_ms": 105.03620393574238
+          }
+        },
+        "1500_unrelated_synthetic_sources": {
+          "before": {
+            "median_ms": 302.368716977071,
+            "p95_ms": 312.59231405565515
+          },
+          "after": {
+            "median_ms": 304.17740205302835,
+            "p95_ms": 318.13039173721336
+          }
+        }
+      }
+    },
+    "retention_trial": {
+      "decision": "Rejected; source reduction changed grouping evidence and increased writer work. Active trial code and duplicate derived galleries removed; measurements and original source snapshot retained.",
+      "source_sha256": "8c88c4275723d88e798ff3ea18d6f43ca9a3988a46488f92853e2e231a1ef30d",
+      "baseline_retained_images": 429,
+      "trial_retained_images": 400,
+      "changed_encounter_memberships": 7,
+      "changed_first_two_witness_pairs": 0,
+      "laptop_flush_median_ms_before": 13.245599999208935,
+      "laptop_flush_median_ms_after": 26.90884999537957,
+      "limit": "Retained-source simulation with one flush per accepted source, not raw video, live writer contention or identity truth."
+    },
+    "verification": {
+      "recognition_tests_passed": 215,
+      "engine_and_remote_reloaded": true,
+      "recorder_restarted": false,
+      "checked_at_utc": "2026-10-20T01:29:51.868923+00:00",
+      "all_five_services_active": true,
+      "source_files": {
+        "pipeline/recognition/candidate_profiles.py": "6025d16f634afae05e48132fb21812e88f3a5f8be469770fc60e9db9479f8a7d",
+        "pipeline/recognition/candidate_gallery.py": "d093ea042f5e2fa0df61903c100a7197bc0afd90393bf6f9e640b170974e3ff6",
+        "pipeline/recognition/live.py": "c52900a090ef08b947d194c11dbb9b626bd1c80e5f48ccffd934f9635c857798",
+        "data/runtime/enrollment_registry.json": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c"
+      },
+      "current_snapshot_sha256": "f0b688e50096191a109867bb6ae78612fcc99132c81592d3cf454d6c8ca0aa4a",
+      "captures": 470,
+      "quality_eligible_captures": 447,
+      "provisional_profiles": 235,
+      "profiles_with_eligible_captures": 234,
+      "profiles_ready_to_review": 83,
+      "new_sources_since_468_snapshot": 2,
+      "removed_or_changed_existing_sources": 0
+    },
+    "limits": [
+      "No identity accuracy, return recall or profile purity claim. Normal passive-source naming confirmations remain zero.",
+      "Duplicate fragmentation, stable admission evidence versus image replacement, and post-naming lifecycle remain unfinished. Missing labels do not block all implementation work."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/individual-source-margin-20261020.json": "4cc716d09bf04a80477bbc1911df244be80457913023518e0696dc9c48befcdb",
+      "pipeline/recognition/output/passive-review-20261019/individual-source-margin-cost-20261020.json": "2913c56680e26b9f1598420427f7afcff97a41363ec7e147e52b7dd1d7e70294",
+      "pipeline/recognition/output/passive-review-20261019/individual-source-margin-final-20261020.json": "bea2e4f9c1bd56447ddc6bc4ea980f2acebedb48ade6a26ea596da2924f91c8c",
+      "pipeline/recognition/output/passive-review-20261019/source-margin-source-integrity-20261020.json": "f0b0699ae271a30047536236fc34d2e8e99b43700f819318decee74d8c64292b",
+      "pipeline/recognition/output/passive-review-20261019/profile-retention-trial-20261020.json": "bbd7b4cf7567d53cfc5fc047139e5c15e66e3535ef67673f54c5f3cdd68584f3"
+    }
   }
 }
