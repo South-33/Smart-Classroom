@@ -523,6 +523,12 @@ def test_live_queued_crop_keeps_its_pad_and_wins_over_ambiguous_crop(tmp_path, f
     assert gallery.record_candidate(candidate, _observation(), run_id="run", slot_id="A",
                                     camera_role="inside", fallback_timestamp_ms=2000)
     assert candidate.pad_status == "live" and candidate.pad_live_score == .99
+    prepared = pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=3000)
+    snapshot = pipeline.resolve(prepared, [])[0].payload()
+    assert snapshot["frame_index"] == 3
+    assert snapshot["face_capture"]["source_frame_index"] == candidate.frame_index
+    assert snapshot["face_capture"]["pad_status"] == "live"
+    assert snapshot["face_capture"]["status"] == "queued"
     gallery.close()
 
 

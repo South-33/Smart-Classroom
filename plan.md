@@ -17,11 +17,13 @@ capture and matching cannot meet the bar, recommend against production use.
 
 ## Current verdict: not production ready
 
-The October 20, 08:29 pilot snapshot has **470 images and 235 provisional
-profiles**; 234 profiles contain eligible images and 83 are ready for review.
-These are not people counts or accuracy results. Two sources were saved since
-the earlier 468-image snapshot. The five previously removed shared-head conflict
-images remain preserved separately; this pass deleted no live captures.
+The October 20, 12:11 pilot snapshot has **499 images and 248 provisional
+profiles**; 247 contain eligible images and 88 are ready for review. Of these
+cards, 159 have only one distinct usable source and cannot automatically join
+another group under the current two-source rule. None has independently verified
+identity membership in the evaluation data. These are not people counts or
+accuracy results. The five previously removed shared-head conflict images remain
+preserved separately; this diagnostics pass deleted no live captures.
 
 The separate historical 1,286-image snapshot has 429 eligible images and 220
 usable provisional groups under the corrected policy. Its original audit found
@@ -51,6 +53,13 @@ Verified progress:
   from 246 to 235. Another alignment model was not selected.
 - The existing private comparison now reuses exact source hashes from ordinary
   reviewed-candidate naming. The separate HTML labeling form was removed.
+- Recorded tracks can now carry the collector's own source frame/time, epoch,
+  PAD result, measured quality decision and save/skip reason. The existing runtime
+  audit deduplicates cached results across sessions in the same engine run.
+  Old or unrecorded decisions stay unknown; queued does not prove durable saving.
+- A frozen 499-crop quality-review packet has 25 blinded sheets, exact source
+  hashes and a tested JSONL validator. Optional external crop review can expose
+  blur/lighting/occlusion failures. It cannot verify identities or group purity.
 
 Duplicate fragmentation remains unresolved. Removing the overlap veto alone did
 not change fixed-pair grouping. Tracker epochs explain only 13 extra historical

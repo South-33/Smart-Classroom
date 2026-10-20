@@ -410,6 +410,8 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
                     "face_work_status": "waiting_pad",
                     "pad_frame_index": 32,
                     "face_quality_metrics": {"inter_eye_distance_px": 24.5},
+                    "face_capture": {"source_frame_index": 115, "status": "quality",
+                                     "quality": {"eligible": False, "defects": ["Small native face"]}},
                     "second_candidate_score": 0.48,
                     "match_frame_index": 115,
                     "pad_live_score": 0.92,
@@ -462,6 +464,10 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["B"]["tracks"][0]["pad_frame_index"] == 32
     assert payload["B"]["tracks"][0]["face_blur_score"] == 123.0
     assert payload["B"]["tracks"][0]["face_quality_metrics"]["inter_eye_distance_px"] == 24.5
+    assert payload["B"]["tracks"][0]["face_capture"] == {
+        "source_frame_index": 115, "status": "quality",
+        "quality": {"eligible": False, "defects": ["Small native face"]},
+    }
     assert payload["B"]["tracks"][0]["second_candidate_score"] == 0.48
     assert payload["B"]["tracks"][0]["match_frame_index"] == 115
     assert payload["B"]["tracks"][0]["pad_live_score"] == 0.92

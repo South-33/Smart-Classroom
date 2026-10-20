@@ -1940,5 +1940,76 @@
       "pipeline/recognition/output/passive-review-20261019/source-margin-source-integrity-20261020.json": "f0b0699ae271a30047536236fc34d2e8e99b43700f819318decee74d8c64292b",
       "pipeline/recognition/output/passive-review-20261019/profile-retention-trial-20261020.json": "bbd7b4cf7567d53cfc5fc047139e5c15e66e3535ef67673f54c5f3cdd68584f3"
     }
+  },
+  "collector_observability_20261020": {
+    "decision": "Keep source-bound collector decisions in existing recorded track metadata. Capture thresholds, grouping and sampling policy are unchanged; face boxes now come from the exact queued detection instead of mutable display state.",
+    "recorded_contract": {
+      "field": "face_capture",
+      "source_fields": [
+        "source_frame_index",
+        "source_timestamp_ms",
+        "track_epoch_frame_index",
+        "pad_status",
+        "pad_live_score"
+      ],
+      "decision_fields": [
+        "status",
+        "quality"
+      ],
+      "queued_means": "Admitted to background writer, not durable-save proof.",
+      "limits": "Recording snapshots can omit attempts. Source clocks, PAD and quality describe that crop, not the current camera frame. Old and absent results remain unknown."
+    },
+    "audit": "Existing pilot_gallery_eval runtime summarizes recorded collector results once per engine run/camera/track/epoch/source frame. It exposes missing metadata and conflicting statuses. No new logger, model or runtime configuration.",
+    "current_snapshot": {
+      "sha256": "f4485ecc4b1b18cfaeb793f67ebea283b47b3ddd803eb8ef979542242fd9f746",
+      "checked_at_utc": "2026-10-20T05:11:16.710587+00:00",
+      "captures": 499,
+      "eligible_captures": 476,
+      "provisional_profiles": 248,
+      "profiles_with_eligible_sources": 247,
+      "ready_to_review": 88,
+      "profiles_with_one_distinct_eligible_source": 159,
+      "independently_verified_identity_memberships": 0,
+      "limit": "These are provisional group and source counts, not people or accuracy."
+    },
+    "external_quality_review": {
+      "captures": 499,
+      "sheets": 25,
+      "input_scope": "All frozen captures in a shuffled, gate-blinded packet. Original pixels shown 2x with nearest-neighbor duplication.",
+      "validator_smoke_passed": true,
+      "reviews_completed": 0,
+      "validation": "Exact IDs and source hashes; repeated IDs, changed hashes, identity-label fields and invalid verdict/reason shapes reject evaluation. Missing and uncertain rows remain unresolved.",
+      "limits": "External crop-quality judgments do not verify identity membership, duplicate people, group purity or population accuracy. This is optional offline QA, not a new admin workflow."
+    },
+    "verification": {
+      "focused_combined_tests_passed": 507,
+      "tests_skipped": 1,
+      "jetson_controlled_roundtrip_statuses": [
+        "queued",
+        "rate",
+        "quality"
+      ],
+      "exact_pixels_preserved": true,
+      "temporary_workspace_removed": true,
+      "source_sha256": {
+        "pipeline/recognition/candidate_gallery.py": "f2b2a5c29f0d1335c93ac4fedec1c0732e71252edebbddfdce4591b68aab310c",
+        "pipeline/recognition/live.py": "94108123e5b087769f79b28ae762b36456081be9453cde17f4503bb443965f64",
+        "pipeline/recognition/pilot_gallery_eval.py": "ae3beae675e4796c6ccf4689bf50a2558bc7563a051a3e93436d9bffac1ac7ae",
+        "pipeline/recording/recorder.py": "70eee3b7afcc8d6f1f6980e9c32c928c7c53b3b2898d0662dd5cd94f91083c03",
+        "data/runtime/enrollment_registry.json": "c73bebd7e3ac97c3c58bc21cdc629e8293d20e8e76ce2deb58b5434b0b7be72c"
+      },
+      "scope": "Isolated controlled collector/recorder/auditor roundtrip using one exact saved crop; no natural visitor, model inference or identity accuracy claim. Production gallery and enrollment were not written.",
+      "live_health": "All five services active, camera A/B about 30 FPS, recorder background 2 FPS in quiet check. Inside exposure endpoint remained degraded; no loaded-capacity or natural-visitor metadata claim."
+    },
+    "remaining": [
+      "Independent captured-person/visit labels are still absent; identity accuracy and cross-visit recall remain unknown.",
+      "Profile-wide image replacement and post-naming lifecycle are unfinished. Do not replace stable admission evidence with best-image selection."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/capture-audit-live-20261020.json": "d25f26b0e5b2e5e4c4cede969a57a4f1731daa8d546549e09b3004fd8c281ab0",
+      "pipeline/recognition/output/passive-review-20261019/capture-contract-smoke-20261020.json": "9587076427c1e628e00dbec67f800e7cdf7d62819f8b23c0e8c55256bf25bf44",
+      "pipeline/recognition/output/passive-review-20261019/quality-review-20261020/manifest.json": "df6335551157532b37bdd12f019fc8cf076725cb99ac6101824d3bdb98efa378",
+      "pipeline/recognition/output/passive-review-20261019/quality-review-20261020/prompt.md": "8d0668d79995bc103c378ecdbadaaf49d70a232615e190bd3c40b8bb7c1efccc"
+    }
   }
 }

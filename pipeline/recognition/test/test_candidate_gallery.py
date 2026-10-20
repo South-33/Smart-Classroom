@@ -12,6 +12,7 @@ import pytest
 
 from pipeline.recognition.candidate_gallery import (
     CandidateFaceStore,
+    CaptureDecision,
     apply_candidate_review_action,
     candidate_face_image,
     candidate_profile_export,
@@ -41,7 +42,7 @@ def _record(
     ambiguous: bool = False,
     quality_metrics: dict | None = None,
     face: np.ndarray | None = None,
-) -> bool:
+) -> CaptureDecision:
     return store.record(
         run_id=run_id,
         slot_id="A",
@@ -88,8 +89,8 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
     state = IdentityEvidence(unknown_label="Anonymous", locked_label="Already enrolled",
                              pad_status="ambiguous", pad_last_live_score=.6,
                              decision_status="accepted", last_match_score=.9,
-                             last_face_bbox=(10, 10, 90, 90))
-    detection = SimpleNamespace(aligned=face, confidence=.95, source_landmarks=points,
+                             last_face_bbox=(0, 0, 30, 30))
+    detection = SimpleNamespace(aligned=face, bbox=(10, 10, 90, 90), confidence=.95, source_landmarks=points,
                                 metrics={"inter_eye_distance_px": 40})
     candidate = FaceCandidate(track=track, evidence=state, detection=detection,
                               frame_index=25, track_epoch_frame_index=20, timestamp_ms=source_timestamp,
@@ -108,10 +109,66 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
         timestamp, frame, metrics = database.execute("SELECT timestamp_ms,frame_index,quality_json FROM captures").fetchone()
     assert timestamp == (1000 if source_timestamp is None else source_timestamp)
     assert frame == 25 and json.loads(metrics)["source_face_landmarks"] == points.tolist()
+    assert state.face_capture["source_frame_index"] == 25
+    assert state.face_capture["source_timestamp_ms"] == (1000 if source_timestamp is None else source_timestamp)
+    assert state.face_capture["status"] == "queued"
+    assert state.face_capture["pad_status"] == "live" and state.face_capture["pad_live_score"] == .99
+    assert state.face_capture["quality"]["eligible"]
+    assert state.face_capture["quality"]["native_face_side_px"] == 80
     assert "Already enrolled" not in json.dumps(payload)
     candidate.detection = None
     assert not store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",
                                       camera_role="inside", fallback_timestamp_ms=3000)
+
+
+def test_capture_decisions_explain_rejected_sources_without_saving_pixels(tmp_path) -> None:
+    store = _store(tmp_path / "faces.sqlite3")
+    def record(frame, timestamp, **kwargs):
+        return _record(store, track_id=1, frame_index=frame, timestamp_ms=timestamp,
+                       vector=kwargs.pop("vector", [1, 0]), face_value=80, **kwargs)
+    assert record(1, 1000).status == "queued"
+    rate = record(2, 1100)
+    assert not rate and rate.status == "rate" and rate.quality["eligible"]
+    quality = record(3, 2000, face=np.full((112, 112, 3), 100, dtype=np.uint8))
+    assert not quality and quality.status == "quality" and "Low sharpness" in quality.quality["defects"]
+    pad = record(4, 3000, pad_status="ambiguous")
+    assert not pad and pad.status == "pad" and pad.quality is None
+    inconsistent = record(5, 4000, vector=[0, 1])
+    assert not inconsistent and inconsistent.status == "inconsistent" and inconsistent.quality["eligible"]
+    store.close()
+    assert store.status()["persisted"] == 1
+
+
+def test_quality_reviews_remain_source_bound_and_do_not_label_identities(tmp_path) -> None:
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
+
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    for index in (1, 2, 3):
+        assert _record(store, track_id=index, frame_index=index, timestamp_ms=index * 1000,
+                       vector=[1, 0], face_value=75 + index)
+    store.close()
+    with closing(sqlite3.connect(path)) as db:
+        rows = db.execute("SELECT capture_id,face_sha256 FROM captures ORDER BY rowid").fetchall()
+    reviews = tmp_path / "quality.jsonl"
+    judgments = [dict(capture_id=rows[0][0], source_face_sha256=rows[0][1], verdict="reject", defects=["occlusion"]),
+                 dict(capture_id=rows[1][0], source_face_sha256=rows[1][1], verdict="uncertain", defects=["uncertain"])]
+    reviews.write_text("\n".join(json.dumps(item) for item in judgments), encoding="utf-8")
+    before = path.read_bytes()
+    report = candidate_diagnostics(path, quality_reviews=reviews)
+    quality = report["image_quality_review"]
+    assert quality["reviewed_captures"] == 2 and quality["unreviewed_captures"] == 1
+    assert len(quality["gate_disagreements"]) == 1
+    assert report["labelled_people"] == 0 and report["identity_accuracy_established"] is False
+    assert path.read_bytes() == before
+    for mutation in ({"source_face_sha256": "changed"}, {"person_id": "identity-label"}, {"capture_id": "unknown"},
+                     {"verdict": {}}, {"defects": [{}]}):
+        reviews.write_text(json.dumps({**judgments[0], **mutation}), encoding="utf-8")
+        with pytest.raises(ValueError):
+            candidate_diagnostics(path, quality_reviews=reviews)
+    reviews.write_text("\n".join([json.dumps(judgments[0])] * 2), encoding="utf-8")
+    with pytest.raises(ValueError, match="repeated"):
+        candidate_diagnostics(path, quality_reviews=reviews)
 
 
 def test_missing_color_measurement_is_refreshed_once_without_changing_sources(tmp_path, monkeypatch) -> None:

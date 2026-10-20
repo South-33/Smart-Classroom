@@ -45,6 +45,7 @@ class IdentityEvidence:
     last_face_brightness: float = 0.0
     last_face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
     last_face_rejection: str | None = None
+    face_capture: dict[str, Any] | None = None
     last_match_label: str | None = None
     last_match_score: float | None = None
     last_second_label: str | None = None
@@ -114,6 +115,7 @@ class RecognitionSnapshot:
     current_pose_face_bbox: tuple[int, int, int, int] | None = None
     face_work_status: str = "needs_crop"
     pad_frame_index: int | None = None
+    face_capture: dict[str, Any] | None = None
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -142,6 +144,7 @@ class RecognitionSnapshot:
             "face_blur_score": self.face_blur_score,
             "face_brightness_score": self.face_brightness_score,
             "face_quality_metrics": dict(self.face_quality_metrics),
+            "face_capture": self.face_capture,
             "face_rejection_reason": self.face_rejection_reason,
             "face_work_status": self.face_work_status,
             "face_checks": self.face_checks,
@@ -1376,6 +1379,7 @@ class RecognitionPipeline:
             face_blur_score=state.last_face_blur,
             face_brightness_score=state.last_face_brightness,
             face_quality_metrics=dict(state.last_face_quality_metrics),
+            face_capture=state.face_capture,
             face_rejection_reason=state.last_face_rejection,
             face_work_status=face_work_status,
             face_checks=state.face_checks,

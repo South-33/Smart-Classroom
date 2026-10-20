@@ -51,6 +51,17 @@ _REVIEW_CACHE_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True, slots=True)
+class CaptureDecision:
+    """A source-bound collection result; true only when queued for saving."""
+
+    status: str
+    quality: dict[str, Any] | None = None
+
+    def __bool__(self) -> bool:
+        return self.status == "queued"
+
+
+@dataclass(frozen=True, slots=True)
 class ReviewAction:
     sequence: int
     created_at: float
@@ -556,13 +567,13 @@ class CandidateFaceStore:
         slot_id: str,
         camera_role: str | None,
         fallback_timestamp_ms: float,
-    ) -> bool:
+    ) -> CaptureDecision:
         """Retain one resolved production candidate, shared by live and replay."""
         detection = candidate.detection
         if detection is None:
-            return False
+            return CaptureDecision("no_crop")
         state = candidate.evidence
-        return self.record(
+        decision = self.record(
             run_id=run_id,
             slot_id=slot_id,
             camera_role=camera_role,
@@ -577,7 +588,7 @@ class CandidateFaceStore:
             pad_live_score=candidate.pad_live_score,
             decision_status=state.decision_status,
             best_score=state.last_match_score,
-            face_bbox=state.last_face_bbox,
+            face_bbox=detection.bbox,
             track_bbox=candidate.track.bbox,
             quality_metrics={
                 **detection.metrics,
@@ -594,6 +605,16 @@ class CandidateFaceStore:
             },
             association_ambiguous=track_association_is_ambiguous(candidate.track, minimum_margin=0.0),
         )
+        state.face_capture = {
+            "source_frame_index": candidate.frame_index,
+            "source_timestamp_ms": candidate.timestamp_ms if candidate.timestamp_ms is not None else fallback_timestamp_ms,
+            "track_epoch_frame_index": candidate.track_epoch_frame_index,
+            "status": decision.status,
+            "pad_status": candidate.pad_status,
+            "pad_live_score": candidate.pad_live_score,
+            "quality": decision.quality,
+        }
+        return decision
 
     def record(
         self,
@@ -616,19 +637,19 @@ class CandidateFaceStore:
         track_bbox: tuple[int, int, int, int],
         quality_metrics: Mapping[str, Any] | None,
         association_ambiguous: bool,
-    ) -> bool:
+    ) -> CaptureDecision:
         """Reuse an exact live AdaFace input, independent of named recognition."""
         if str(pad_status or "") != "live":
             with self._lock:
                 self._skipped_pad += 1
-            return False
+            return CaptureDecision("pad")
         if association_ambiguous:
             with self._lock:
                 self._skipped_ambiguous += 1
-            return False
+            return CaptureDecision("association")
         vector = np.asarray(embedding, dtype="<f4").reshape(-1)
         if not len(vector) or not np.isfinite(vector).all():
-            return False
+            return CaptureDecision("invalid_embedding")
         face = np.asarray(aligned_face)
         if (
             face.shape != (112, 112, 3)
@@ -637,7 +658,7 @@ class CandidateFaceStore:
         ):
             face = np.ascontiguousarray(face, dtype=np.uint8)
         if face.shape != (112, 112, 3):
-            return False
+            return CaptureDecision("invalid_crop")
 
         encounter_id = candidate_encounter_id(
             str(run_id),
@@ -664,9 +685,9 @@ class CandidateFaceStore:
             if not quality["eligible"]:
                 self._skipped_quality += 1
                 self._quality_rejections.setdefault(str(slot_id), Counter()).update(quality["defects"])
-                return False
+                return CaptureDecision("quality", quality)
             if encounter_id in self._deleted_encounters:
-                return False
+                return CaptureDecision("deleted", quality)
             count = self._encounter_counts.get(encounter_id, 0)
             saved = self._samples_by_encounter.get(encounter_id, [])
             # Track continuity is only a nomination. Each new face must also
@@ -677,29 +698,29 @@ class CandidateFaceStore:
                 for sample in saved[:2]
             ):
                 self._skipped_inconsistent += 1
-                return False
+                return CaptureDecision("inconsistent", quality)
             if all(
                 any(sample["quality"]["eligible"] and sample["quality"]["view"] == view and sample["quality"]["selection_score"] >= 0.7 for sample in saved)
                 for view in ("center", "left", "right")
             ):
                 self._skipped_complete += 1
-                return False
+                return CaptureDecision("complete", quality)
             replacement = None
             replaceable = saved[2:]
             same_view = [sample for sample in replaceable if sample["quality"]["view"] == quality["view"]]
             if same_view or count >= self.max_captures_per_encounter:
                 if encounter_id in self._protected_encounters:
                     self._skipped_encounter_full += 1
-                    return False
+                    return CaptureDecision("encounter_full", quality)
                 candidates = same_view or [sample for sample in replaceable if sample["quality"]["view"] == "unknown"]
                 if not candidates:
                     self._skipped_encounter_full += 1
-                    return False
+                    return CaptureDecision("encounter_full", quality)
                 weakest = min(candidates, key=lambda sample: sample["quality"]["selection_score"])
                 fills_view = not same_view and quality["view"] != "unknown"
                 if not fills_view and quality["selection_score"] < weakest["quality"]["selection_score"] + SAMPLE_IMPROVEMENT:
                     self._skipped_no_improvement += 1
-                    return False
+                    return CaptureDecision("no_improvement", quality)
                 replacement = str(weakest["capture_id"])
             previous = self._last_by_encounter.get(encounter_id)
             if (
@@ -707,7 +728,7 @@ class CandidateFaceStore:
                 and timestamp - previous < self.min_interval_ms
             ):
                 self._skipped_rate += 1
-                return False
+                return CaptureDecision("rate", quality)
             if (
                 self._persisted + len(self._pending) >= self.max_captures
                 and replacement is None
@@ -715,10 +736,10 @@ class CandidateFaceStore:
                 == len(self._encounter_counts)
             ):
                 self._skipped_capacity += 1
-                return False
+                return CaptureDecision("capacity", quality)
             if len(self._pending) >= self.max_captures:
                 self._dropped_pending += 1
-                return False
+                return CaptureDecision("pending_full", quality)
 
             source_key = (
                 f"{run_id}:{slot_id}:{int(frame_index)}:{int(track_id)}:"
@@ -792,7 +813,7 @@ class CandidateFaceStore:
             self._encounter_counts[encounter_id] = count + (0 if replacement else 1)
             self._last_by_encounter[encounter_id] = timestamp
             self._captured += 1
-        return True
+        return CaptureDecision("queued", quality)
 
     @staticmethod
     def _encoded_row(item: _PendingCapture) -> tuple[Any, ...]:
@@ -1451,6 +1472,7 @@ __all__ = [
     "candidate_profile_export",
     "candidate_review_payload",
     "CandidateFaceStore",
+    "CaptureDecision",
     "CANDIDATE_GALLERY_SCHEMA_VERSION",
     "delete_candidate_profile",
     "replay_review_topology",

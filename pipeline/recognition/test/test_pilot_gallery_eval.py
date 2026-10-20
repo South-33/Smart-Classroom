@@ -281,3 +281,26 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
     assert report["per_camera"]["B"]["unique_face_match_results"] == 0
     assert report["same_candidate_low_overlap_track_pairs_at_0_30"] == 2
     assert report["simultaneous_low_overlap_pairs_both_accepted_same_identity"] == 1
+
+
+def test_collection_audit_deduplicates_across_sessions_and_preserves_missing_evidence(tmp_path: Path) -> None:
+    decision = {"source_frame_index": 12, "track_epoch_frame_index": 3, "status": "quality",
+                "quality": {"defects": ["Low sharpness"]}}
+    for index, run in enumerate(("one-run", "one-run", "other-run")):
+        folder = tmp_path / f"20261020_{index}"
+        folder.mkdir()
+        (folder / "manifest.json").write_text(json.dumps({"metadata": {"engine_run_id": run}}))
+        rows = [{"tracks": {"A": {"tracks": [{"track_id": 7, "face_capture": decision}, {"track_id": 8}]}}}]*2
+        (folder / "samples.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+    report = runtime_risk_diagnostics(tmp_path, date_prefixes=("20261020",))
+    collection = report["collection_decisions"]
+    assert collection["unique_recorded_sources"] == 2
+    assert collection["status_counts"] == {"quality": 2}
+    assert collection["quality_defects"] == {"Low sharpness": 2}
+    assert collection["track_rows_without_decision"] == 6
+    assert report["unique_face_match_results"] == 0
+    with (tmp_path / "20261020_0" / "samples.jsonl").open("a") as output:
+        output.write("\n" + json.dumps({"tracks": {"A": {"tracks": [{"track_id": 7, "face_capture": {**decision, "status": "rate"}}]}}}))
+    collection = runtime_risk_diagnostics(tmp_path)["collection_decisions"]
+    assert collection["sources_with_conflicting_statuses"] == 1
+    assert collection["status_counts"] == {"quality": 1}

@@ -102,6 +102,7 @@ RECORDING_TRACK_FIELDS = (
     "face_blur_score",
     "face_brightness_score",
     "face_quality_metrics",
+    "face_capture",
     "face_checks",
     "face_rejection_reason",
     "face_work_status",

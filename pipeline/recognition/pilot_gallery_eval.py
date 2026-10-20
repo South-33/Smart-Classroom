@@ -634,6 +634,9 @@ def runtime_risk_diagnostics(
     track_candidate_labels: dict[tuple[str, str, int], set[str]] = defaultdict(set)
     collision_pairs: dict[tuple[str, str, int, int, str], dict[str, Any]] = {}
     accepted_collision_pairs: set[tuple[str, str, int, int, str]] = set()
+    capture_results: dict[tuple, dict[str, set[str]]] = {}
+    rows_without_capture_decision = 0
+    capture_rows_without_run = 0
 
     for directory in sorted(root.iterdir()):
         if not directory.is_dir():
@@ -646,6 +649,10 @@ def runtime_risk_diagnostics(
         if sidecar is None:
             continue
         sidecars += 1
+        manifest_path = directory / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+        run_id = manifest.get("metadata", {}).get("engine_run_id")
+        source_namespace = ("run", run_id) if run_id else ("session", session_id)
         opener = gzip.open if sidecar.suffix == ".gz" else open
         with opener(sidecar, "rt", encoding="utf-8") as stream:
             for line in stream:
@@ -661,6 +668,15 @@ def runtime_risk_diagnostics(
                         if track.get("track_id") is None:
                             continue
                         track_id = int(track["track_id"])
+                        capture = track.get("face_capture")
+                        if isinstance(capture, dict) and isinstance(capture.get("source_frame_index"), int):
+                            key = (source_namespace, camera, track_id, capture.get("track_epoch_frame_index"), capture["source_frame_index"])
+                            result = capture_results.setdefault(key, {"statuses": set(), "defects": set()})
+                            result["statuses"].add(str(capture.get("status") or "unknown"))
+                            result["defects"].update((capture.get("quality") or {}).get("defects", []))
+                            capture_rows_without_run += int(not run_id)
+                        else:
+                            rows_without_capture_decision += 1
                         track_key = (session_id, camera, track_id)
                         distinct_tracks.add(track_key)
                         score = track.get("candidate_score")
@@ -843,6 +859,17 @@ def runtime_risk_diagnostics(
         "candidate_rows": candidate_rows,
         "candidate_rows_without_match_frame": candidate_rows_without_match_frame,
         "unique_face_match_results": len(matches),
+        "collection_decisions": {
+            "unique_recorded_sources": len(capture_results),
+            "status_counts": dict(Counter(next(iter(item["statuses"])) for item in capture_results.values() if len(item["statuses"]) == 1)),
+            "quality_defects": dict(Counter(defect for item in capture_results.values() for defect in item["defects"])),
+            "sources_with_conflicting_statuses": sum(len(item["statuses"]) > 1 for item in capture_results.values()),
+            "track_rows_without_decision": rows_without_capture_decision,
+            "decision_rows_without_engine_run": capture_rows_without_run,
+            "scope": "Latest collector decisions visible in recorded snapshots, deduplicated by run/camera/track/epoch/source frame. "
+                     "Missing run IDs are isolated by session. Recording can omit attempts; queued is not durable-save proof. "
+                     "Missing decisions and identity truth remain unknown.",
+        },
         "candidate_score": _quantiles(scores),
         "candidate_margin": _quantiles(margins),
         "candidate_score_counts": threshold_counts,
@@ -930,7 +957,46 @@ def _chronological_candidate_diagnostics(
     }
 
 
-def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, Any]:
+def _quality_review_summary(rows: list, reviews: Path) -> dict[str, Any]:
+    """Compare exact-source crop judgments with gates, never identity labels."""
+    sources = {str(row["capture_id"]): row for row in rows}
+    reviewed: set[str] = set()
+    verdicts: Counter[str] = Counter()
+    disagreements = []
+    defects: Counter[str] = Counter()
+    allowed_fields = {"capture_id", "source_face_sha256", "verdict", "defects", "notes"}
+    for number, line in enumerate(reviews.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        if not isinstance(item, dict) or set(item) - allowed_fields:
+            raise ValueError(f"quality review row {number} has unsupported fields; identity labels are not accepted")
+        capture_id = item.get("capture_id")
+        if not isinstance(capture_id, str) or capture_id not in sources or capture_id in reviewed:
+            raise ValueError(f"quality review row {number} has an unknown or repeated capture_id")
+        source = sources[capture_id]
+        if item.get("source_face_sha256") != source["face_sha256"]:
+            raise ValueError(f"quality review row {number} source image changed")
+        verdict, reasons = item.get("verdict"), item.get("defects")
+        if not isinstance(verdict, str) or verdict not in {"usable", "reject", "uncertain"} or not isinstance(reasons, list) or any(
+            not isinstance(reason, str) or reason not in {"blur", "lighting", "occlusion", "crop", "noise", "uncertain"} for reason in reasons
+        ) or (verdict == "reject" and not reasons) or (verdict == "usable" and reasons):
+            raise ValueError(f"quality review row {number} requires a verdict and supported defect reasons")
+        reviewed.add(capture_id)
+        verdicts[verdict] += 1
+        defects.update(set(reasons))
+        gate = capture_quality(source)
+        if verdict != "uncertain" and gate["eligible"] != (verdict == "usable"):
+            disagreements.append({"capture_id": capture_id, "review_verdict": verdict,
+                                  "review_defects": reasons, "gate_eligible": gate["eligible"],
+                                  "gate_defects": gate["defects"]})
+    return {"reviewed_captures": len(reviewed), "unreviewed_captures": len(rows) - len(reviewed),
+            "verdicts": dict(verdicts), "defects": dict(defects), "gate_disagreements": disagreements,
+            "scope": "External image-quality judgments on exact saved pixels. Uncertain and missing rows remain unresolved. "
+                     "This does not verify identities, group purity, duplicate people or population accuracy."}
+
+
+def candidate_diagnostics(path: Path, labels: Path | None = None, *, quality_reviews: Path | None = None) -> dict[str, Any]:
     """Audit native capture and optional independent, visit-separated labels.
 
     Private label JSONL rows require encounter_id, person_id, visit_id and
@@ -1015,7 +1081,7 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
                          if profile["profile_id"] in reviewed_profiles and set(profile["encounter_ids"]) <= reviewed]
     joined_pairs = outcomes["correct_return_pairs"] + outcomes["wrong_person_joins"]
     return_pairs = outcomes["correct_return_pairs"] + outcomes["missed_return_pairs"]
-    return {
+    result = {
         "captures": len(captures),
         "quality_eligible_captures": sum(capture["eligible"] for capture in captures),
         "encounters": len(encounters),
@@ -1062,6 +1128,9 @@ def candidate_diagnostics(path: Path, labels: Path | None = None) -> dict[str, A
             "or capture success across all actual visits."
         ),
     }
+    if quality_reviews is not None:
+        result["image_quality_review"] = _quality_review_summary(rows, quality_reviews)
+    return result
 
 
 def compare_collected_profiles(
@@ -1256,6 +1325,7 @@ def main() -> None:
     candidates = subcommands.add_parser("candidates")
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
+    candidates.add_argument("--quality-reviews", type=Path, help="exact-source crop-quality JSONL; never identity labels")
     comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
     comparison.add_argument("path", type=Path, help="native face collection SQLite store")
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
@@ -1286,7 +1356,7 @@ def main() -> None:
     if args.command == "inventory":
         result = recording_inventory(args.path)
     elif args.command == "candidates":
-        result = candidate_diagnostics(args.path, args.labels)
+        result = candidate_diagnostics(args.path, args.labels, quality_reviews=args.quality_reviews)
     elif args.command == "compare":
         result = compare_collected_profiles(args.path, args.registry, day=args.day, attendance_path=args.attendance)
         if args.output is not None:

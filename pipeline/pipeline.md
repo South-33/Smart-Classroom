@@ -195,6 +195,16 @@ queue; geometry ranks crops with equal PAD status. Native eye-distance floors
 use observed source eyes, including when re-evaluating older saved measurements.
 Alignment-reconstructed eyes do not establish observed pixel detail.
 
+Each recorded track can also carry `face_capture`: the latest collector result,
+its source frame/time and track epoch, that crop's PAD result, and the quality
+decision already computed by the collector. `queued` means admitted to the
+background writer, not durably saved. Sampling can omit attempts; absent results
+remain unknown. `pilot_gallery_eval runtime <recording-root> --dates YYYYMMDD`
+summarizes these results once per run/camera/track/epoch/source frame, including
+conflicting results and missing metadata. It does not count cached snapshots as
+fresh attempts or establish identity accuracy. Source face boxes also come from
+the queued detection, rather than mutable track display state.
+
 Aligned quality also checks high-frequency chroma energy against luma on the
 same inner face patch. A ratio above 4 rejects severe color noise that can pass
 grayscale sharpness. This is a conservative pilot heuristic from inspected
@@ -209,6 +219,15 @@ can expose mixed groups and duplicate fragments without a second labeling job.
 Guided source reuse, templates, partial confirmations and conflicting names do
 not establish full profile purity. Names never enter automatic grouping, and
 these confirmations do not supply missed-visitor coverage or visit labels.
+
+Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
+`capture_id`, `source_face_sha256`, `verdict` (`usable`, `reject`, `uncertain`),
+`defects` and optional `notes`. Defect tags are `blur`, `lighting`, `occlusion`,
+`crop`, `noise`, `uncertain`. Run `pilot_gallery_eval candidates <snapshot>
+--quality-reviews <reviews.jsonl>` to validate source bindings and report gate
+disagreements. Unknown/repeated IDs, changed hashes and identity-label fields
+reject evaluation. Missing and uncertain judgments remain unresolved. These
+judgments describe image quality; they cannot verify group membership or people.
 
 Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
 Inferred alignment landmarks and body direction do not establish a 3D head
