@@ -326,8 +326,11 @@ it("combines every confirmed member and shows the other profile's sources", asyn
   vi.mocked(setFaceGalleryReviewAction).mockResolvedValue({});
   await act(async () => root.render(<CandidateProfilesPage active />));
   await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")?.click());
-  const other = host.querySelector<HTMLSelectElement>(".candidate-profile-correction select")!;
-  await act(async () => { other.value = "other-profile"; other.dispatchEvent(new Event("change", { bubbles: true })); });
+  const profilePicker = host.querySelector<HTMLButtonElement>(".candidate-profile-correction .pick")!;
+  await act(async () => profilePicker.click());
+  const other = [...document.body.querySelectorAll<HTMLButtonElement>(".popover.is-open .opt")]
+    .find((button) => button.textContent?.includes("Unnamed other"))!;
+  await act(async () => other.click());
   expect(host.textContent).toContain("Check every face in both profiles");
   expect(getFaceGalleryCaptureImage).toHaveBeenCalledWith("capture-d");
   const combine = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Same person");

@@ -89,6 +89,7 @@ export function EnrollmentPage({
   }, [confirmDelete]);
 
   const enrollment = record(status?.enrollment);
+  const loading = status == null;
   const count = number(enrollment.identity_count, rows.length);
   const active = rows.filter((row) => row.enabled).length;
   const inactive = Math.max(0, count - active);
@@ -208,7 +209,9 @@ export function EnrollmentPage({
           <span>Name</span><span>Roles</span><span className="tmpl">Templates</span><span>Active</span><span />
         </div>
 
-        {visible.map((row) => {
+        {loading ? [0, 1, 2, 3].map((index) => (
+          <div className="roster-row" key={`loading-${index}`}><i className="skel" /></div>
+        )) : visible.map((row) => {
           const editing = selected === row.label;
           return (
             <div className={`roster-row ${row.enabled ? "" : "is-inactive"}`} key={row.label}>
@@ -277,7 +280,7 @@ export function EnrollmentPage({
             </div>
           );
         })}
-        {!visible.length ? <div className="empty">No matching enrolled people.</div> : null}
+        {!loading && !visible.length ? <div className="empty">No matching enrolled people.</div> : null}
       </section>
 
       <details className="card enrollment-recovery">

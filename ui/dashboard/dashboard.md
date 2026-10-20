@@ -273,15 +273,23 @@ TypeScript + Vite because the real dashboard has shared asynchronous state,
 mutations and persistent media ownership; no UI kit, router, query/state
 library, CSS framework or animation framework is needed.
 
-The application shell owns navigation, live cameras, live/recorded rail state,
+The application shell owns navigation, live cameras, one persistent rail player,
 shared recording overlays, theme, connection, display and service controls.
-Attendance and Recordings command the same persistent recorded-media owner.
-The live rail is also the DVR entry point: dragging back selects a timestamp in
-the current campus-day/rolling window, and release hands that timestamp to the
-existing indexed recording reviewer. The live strip does not claim continuous
-saved coverage; real coverage and gaps come from the recording catalog after
-the handoff. The Live control returns the same rail to the fresh processed
-preview.
+Attendance and Recordings command that same player and recorded-media owner.
+Live is the player's right edge, not a second player or UI mode: dragging left
+selects a campus-day timestamp and hands it to the indexed recording reviewer;
+dragging a current-day review back to the right edge returns to the fresh
+processed preview. Coverage, event clips and recording gaps stay on that one
+timeline and come from the recording catalog rather than being inferred from
+live availability.
+
+The production DOM drives the approved reference's motion hooks directly:
+startup camera wipe, staggered screen/calendar entry, live Health number/ring
+updates, timeline band/tick/tooltip motion, Attendance selection/connectors,
+deferred Apply/Save swaps, skeleton loading and animated pickers. Prototype-only
+mock chrome, fake camera drawings and fake enrollment-session progress stay out
+of production. Saved review boxes use the same one-pixel stroke as live preview
+boxes so changing the media source does not change the visual weight.
 
 Attendance Unnamed mode means periods of unnamed saved activity, not unknown
 people. Recording summary version 9 stores those per-camera intervals while the

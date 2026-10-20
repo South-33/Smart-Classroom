@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   apiGet,
@@ -7,10 +7,10 @@ import {
   type RecordingFramePairPacket,
 } from "../api";
 import { CameraPreview } from "../components/CameraPreview";
-import { Segmented } from "../components/Controls";
+import { Picker, Segmented } from "../components/Controls";
 import { formatDayValue } from "../components/MonthNavigator";
 import { SiteCalendar } from "../components/SiteCalendar";
-import { siteDayValue } from "../lib/siteTime";
+import { siteDayStartMs, siteDayValue } from "../lib/siteTime";
 import {
   buildCoveragePeriods,
   buildPassageTimelineEvents,
@@ -45,6 +45,8 @@ const FRAME_CACHE_SIZE = 24;
 const CATALOG_CACHE_SIZE = 4;
 const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
 const ATTENDANCE_FOOTAGE_UNAVAILABLE = "Footage for this attendance event is no longer retained.";
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LIVE_EDGE_SNAP_MS = 1500;
 
 function formatClockMinute(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
@@ -248,8 +250,10 @@ export function RecordingsPage({
   showBoxes,
   showPose,
   showLabels,
+  live = false,
   openRequest,
   previewHost,
+  onRequestReview,
   onReturnLive,
 }: {
   active: boolean;
@@ -258,11 +262,13 @@ export function RecordingsPage({
   showBoxes: boolean;
   showPose: boolean;
   showLabels: boolean;
+  live?: boolean;
   openRequest?: RecordingOpenRequest | null;
   previewHost?: HTMLElement | null;
+  onRequestReview?: (atMs: number) => void;
   onReturnLive?: () => void;
 }) {
-  const catalogActive = pageActive ?? active;
+  const catalogActive = live || (pageActive ?? active);
   const [date, setDate] = useState(siteDayValue);
   const [mode, setMode] = useState<RecordingMode>("all");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("crossings");
@@ -279,6 +285,7 @@ export function RecordingsPage({
   const [frameLoading, setFrameLoading] = useState(false);
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [gapNotice, setGapNotice] = useState<{ durationMs: number; availableAtMs: number; reason?: string | null } | null>(null);
+  const [timelineTip, setTimelineTip] = useState<{ left: number; text: string } | null>(null);
   const [identityDraft, setIdentityDraft] = useState("");
   const [identitySaving, setIdentitySaving] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);
@@ -324,10 +331,19 @@ export function RecordingsPage({
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
+  const clipPeriods = useMemo(
+    () => buildCoveragePeriods(segments.filter((segment) => segment.item.retention_class === "event")),
+    [segments],
+  );
   const passageEvents = useMemo(() => buildPassageTimelineEvents(recordings), [recordings]);
-  const timelineStartMs = segments[0]?.startMs ?? 0;
-  const timelineEndMs = segments.length ? segments[segments.length - 1].endMs : 0;
-  const timelineDurationSeconds = Math.max(0, (timelineEndMs - timelineStartMs) / 1000);
+  const today = siteDayValue();
+  const playerDate = live ? today : date;
+  const playerDayStartMs = siteDayStartMs(playerDate) ?? segments[0]?.startMs ?? Date.now();
+  const timelineStartMs = playerDayStartMs;
+  const timelineEndMs = playerDate === today ? Date.now() : playerDayStartMs + DAY_MS;
+  const timelineDurationSeconds = Math.max(0.01, (timelineEndMs - timelineStartMs) / 1000);
+  const timelineCoveragePeriods = live && date !== today ? [] : coveragePeriods;
+  const timelineClipPeriods = live && date !== today ? [] : clipPeriods;
 
   const enrolledPeople = useMemo(() => {
     const enrollment = record(status?.enrollment);
@@ -355,6 +371,7 @@ export function RecordingsPage({
     [passageEvents],
   );
   const markerEvents = mode === "all" ? confirmedMovementEvents : visibleEvents;
+  const timelineMarkerEvents = live && date !== today ? [] : markerEvents;
   const groupedVisibleEvents = useMemo(() => {
     const groups: Array<{ label: string; events: TimelineEvent[] }> = [];
     for (const event of visibleEvents) {
@@ -443,6 +460,29 @@ export function RecordingsPage({
     positionRef.current = 0;
     setPositionMs(0);
   }, [date]);
+
+  useEffect(() => {
+    if (!live) return;
+    const currentDay = siteDayValue();
+    if (date === currentDay) return;
+    initializedDate.current = "";
+    frameRequest.current += 1;
+    setPlaying(false);
+    seekingRef.current = false;
+    setSeeking(false);
+    seekRequest.current += 1;
+    setSelectedEventId("");
+    const cached = cachedCatalog(catalogCache.current, currentDay);
+    if (cached) {
+      setPayload(cached);
+      setCatalogLoading(false);
+      setCatalogError(null);
+    } else {
+      setPayload(null);
+      setCatalogLoading(true);
+    }
+    setDate(currentDay);
+  }, [date, live]);
 
   useEffect(() => {
     if (!gapNotice) return;
@@ -551,8 +591,12 @@ export function RecordingsPage({
 
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
     setSelectedEventId(event.id);
+    if (live) {
+      onRequestReview?.(event.markerMs);
+      return;
+    }
     await showAt(event.markerMs, "nearest");
-  }, [showAt]);
+  }, [live, onRequestReview, showAt]);
 
   const queueEventJump = useCallback((event: TimelineEvent) => {
     const seekId = ++seekRequest.current;
@@ -584,16 +628,16 @@ export function RecordingsPage({
     const next = `${showBoxes}:${showPose}:${showLabels}`;
     if (overlayState.current === next) return;
     overlayState.current = next;
-    if (!active || playing || seeking || !segmentsRef.current.length || !positionRef.current) return;
+    if (!active || live || playing || seeking || !segmentsRef.current.length || !positionRef.current) return;
     // Overlay controls are part of the current view, not playback state. When
     // paused, redraw the same frame immediately instead of making the user hit
     // Play just to see a box/pose/label toggle take effect.
     frameRequest.current += 1;
     void showAt(positionRef.current, "nearest");
-  }, [active, playing, seeking, showAt, showBoxes, showLabels, showPose]);
+  }, [active, live, playing, seeking, showAt, showBoxes, showLabels, showPose]);
 
   useEffect(() => {
-    if (!active || !segments.length) return;
+    if (!active || live || !segments.length) return;
     if (!catalogActive && !(openRequest && handledOpenRequest.current !== openRequest.id)) return;
     if (initializedDate.current === date || (openRequest && handledOpenRequest.current !== openRequest.id)) return;
     initializedDate.current = date;
@@ -606,10 +650,11 @@ export function RecordingsPage({
     positionRef.current = target;
     setPositionMs(target);
     void showAt(target);
-  }, [active, catalogActive, date, jumpToEvent, mode, openRequest, segments, showAt, timelineEndMs, visibleEvents]);
+  }, [active, catalogActive, date, jumpToEvent, live, mode, openRequest, segments, showAt, timelineEndMs, visibleEvents]);
 
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
+    const exactRequest = openRequest.exact !== false;
     const requestDate = siteDayValue(new Date(openRequest.atMs));
     setMode("all");
     setPlaying(false);
@@ -630,7 +675,7 @@ export function RecordingsPage({
 
     handledOpenRequest.current = openRequest.id;
     if (!segments.length) {
-      setViewerError(ATTENDANCE_FOOTAGE_UNAVAILABLE);
+      setViewerError(exactRequest ? ATTENDANCE_FOOTAGE_UNAVAILABLE : "No retained footage near this time.");
       return;
     }
     setSelectedEventId("");
@@ -652,11 +697,25 @@ export function RecordingsPage({
     }
     positionRef.current = targetMs;
     setPositionMs(targetMs);
-    // Attendance links are proof of exact retained coverage. Never turn one
-    // into a nearby clip if retention removed that source moment in the
-    // meantime.
-    void showAt(targetMs, "exact", true, preferredSessionId);
+    // Attendance links are proof of exact retained coverage. Timeline/DVR
+    // scrubbing may resolve to the nearest retained frame instead.
+    void showAt(targetMs, exactRequest ? "exact" : "nearest", true, preferredSessionId);
   }, [active, date, openRequest, payload?.date, recordings, segments, showAt]);
+
+  useEffect(() => {
+    if (!live) return;
+    setPlaying(false);
+    seekingRef.current = false;
+    setSeeking(false);
+    seekRequest.current += 1;
+    frameRequest.current += 1;
+    setGapNotice(null);
+    setViewerError(null);
+    setTimelineTip(null);
+    const now = Date.now();
+    positionRef.current = now;
+    setPositionMs(now);
+  }, [live]);
 
   useEffect(() => {
     if (!selectedEventId) return;
@@ -783,9 +842,33 @@ export function RecordingsPage({
     const seekId = seekRequest.current;
     seekingRef.current = false;
     setSelectedEventId("");
+    const targetMs = positionRef.current;
+    if (playerDate === today && targetMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
+      setSeeking(false);
+      setTimelineTip(null);
+      onReturnLive?.();
+      return;
+    }
+    if (live) {
+      setSeeking(false);
+      setTimelineTip(null);
+      onRequestReview?.(targetMs);
+      return;
+    }
     await showAt(positionRef.current, "nearest");
     if (seekRequest.current !== seekId) return;
     setSeeking(false);
+  };
+
+  const cancelSeek = (event?: { currentTarget?: HTMLElement | null }) => {
+    event?.currentTarget?.closest(".tl")?.classList.remove("is-drag");
+    seekingRef.current = false;
+    setSeeking(false);
+    setTimelineTip(null);
+    if (!live) return;
+    const now = Date.now();
+    positionRef.current = now;
+    setPositionMs(now);
   };
 
   const jumpBy = async (seconds: number) => {
@@ -797,7 +880,20 @@ export function RecordingsPage({
     seekingRef.current = true;
     setSeeking(true);
     frameRequest.current += 1;
-    const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, positionRef.current + seconds * 1000));
+    const baseMs = live ? timelineEndMs : positionRef.current;
+    const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, baseMs + seconds * 1000));
+    if (playerDate === today && nextMs >= timelineEndMs - LIVE_EDGE_SNAP_MS) {
+      seekingRef.current = false;
+      setSeeking(false);
+      onReturnLive?.();
+      return;
+    }
+    if (live) {
+      seekingRef.current = false;
+      setSeeking(false);
+      onRequestReview?.(nextMs);
+      return;
+    }
     setSelectedEventId("");
     positionRef.current = nextMs;
     setPositionMs(nextMs);
@@ -817,6 +913,12 @@ export function RecordingsPage({
     setSeeking(true);
     frameRequest.current += 1;
     setSelectedEventId("");
+    if (live) {
+      seekingRef.current = false;
+      setSeeking(false);
+      onRequestReview?.(atMs);
+      return;
+    }
     positionRef.current = atMs;
     setPositionMs(atMs);
     await showAt(atMs, "forward");
@@ -825,9 +927,18 @@ export function RecordingsPage({
     setSeeking(false);
   };
 
-  const sliderValue = timelineStartMs && positionMs
-    ? Math.max(0, Math.min(timelineDurationSeconds, (positionMs - timelineStartMs) / 1000))
-    : 0;
+  const sliderValue = live
+    ? timelineDurationSeconds
+    : timelineStartMs && positionMs
+      ? Math.max(0, Math.min(timelineDurationSeconds, (positionMs - timelineStartMs) / 1000))
+      : 0;
+  const railPositionMs = live ? timelineEndMs : (positionMs || timelineStartMs);
+  const railPositionPct = Math.max(
+    0,
+    Math.min(100, ((railPositionMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100),
+  );
+  const timelineGuides = Array.from({ length: 7 }, (_, index) => playerDayStartMs + index * 4 * 60 * 60 * 1000)
+    .filter((value) => value <= timelineEndMs);
   const currentRecorder = date === siteDayValue() && payload?.date === date ? payload.recorder ?? null : null;
   const recorderReason = recorderHealthReason(currentRecorder?.health_reasons?.[0]);
   const recorderStatus = currentRecorder?.recording
@@ -916,64 +1027,157 @@ export function RecordingsPage({
   };
 
   const recordingRailPreview = (
-    <div className="recording-rail-preview">
-      {segments.length ? (
-        <>
-          <div className="cams">
-            {(["A", "B"] as const).map((slot) => {
-              const source = slot === "A" ? frameA : frameB;
-              const missing = currentSegment?.item.videos?.[slot] === false;
-              return (
-                <div className="cam-wrap" data-cam={slot} key={slot}>
-                  <div className="cam-frame">
-                    <CameraPreview
-                      slot={slot}
-                      active
-                      role={slot === "A" ? "Inside" : "Outside"}
-                      showCaption={false}
-                      statusLabel={frameLoading && !playing ? "Loading selected momentâ€¦" : viewerError ? "Preview unavailable" : slot === "A" ? "Inside" : "Outside"}
-                      src={source}
-                      emptyLabel={missing ? "No footage from this camera here." : viewerError ? "Preview unavailable. Retryingâ€¦" : "Loading recording..."}
-                      className="design-camera"
-                    />
-                  </div>
-                  <div className="cam-label"><b>Camera {slot}</b><span>{slot === "A" ? "Inside" : "Outside"}</span></div>
+    <div className={`recording-rail-preview ${live ? "is-live" : ""}`}>
+      {!live && segments.length ? (
+        <div className="cams">
+          {(["A", "B"] as const).map((slot) => {
+            const source = slot === "A" ? frameA : frameB;
+            const missing = currentSegment?.item.videos?.[slot] === false;
+            return (
+              <div className="cam-wrap" data-cam={slot} key={slot}>
+                <div className="cam-frame">
+                  <CameraPreview
+                    slot={slot}
+                    active
+                    role={slot === "A" ? "Inside" : "Outside"}
+                    showCaption={false}
+                    statusLabel={frameLoading && !playing ? "Loading selected moment…" : viewerError ? "Preview unavailable" : slot === "A" ? "Inside" : "Outside"}
+                    src={source}
+                    emptyLabel={missing ? "No footage from this camera here." : viewerError ? "Preview unavailable. Retrying…" : "Loading recording..."}
+                    className="design-camera"
+                  />
                 </div>
-              );
-            })}
-          </div>
+                <div className="cam-label"><b>Camera {slot}</b><span>{slot === "A" ? "Inside" : "Outside"}</span></div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
-          {gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
+      {!live && !segments.length ? (
+        <div className="recording-rail-empty">
+          <strong>{catalogLoading ? "Loading recordings" : catalogError ? "Recordings unavailable" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong>
+          <span>{catalogLoading ? `Checking ${formatDayValue(date)}.` : catalogError ? "The library is unavailable. Retrying automatically." : currentRecorder?.recording ? "The current segment will appear after it closes." : "Choose another date to review saved footage."}</span>
+        </div>
+      ) : null}
 
-          <div className="tl" aria-label="Recording timeline">
-            <div className="tl-track">
-              {coveragePeriods.map((period) => {
-                const left = timelineDurationSeconds > 0 ? ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100 : 0;
-                const width = timelineDurationSeconds > 0 ? ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100 : 0;
-                return <span className="tl-cov" key={`${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
-              })}
-              {markerEvents.map((event, index) => {
-                const left = timelineDurationSeconds > 0 ? ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100 : 0;
-                return <button className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%`, animationDelay: `${index * 20}ms` }} type="button" aria-label={`${eventPrimaryLabel(event)}, ${formatClockPrecise(event.markerMs)}`} onClick={() => queueEventJump(event)} />;
-              })}
-              <span className="tl-head" style={{ left: `${timelineDurationSeconds > 0 ? Math.max(0, Math.min(100, ((positionMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100)) : 0}%` }}><span className="tl-flag">{formatClockPrecise(positionMs || timelineStartMs)}</span></span>
-              <input className="tl-range" aria-label="Recording time" type="range" min={0} max={Math.max(0.01, timelineDurationSeconds)} step={0.1} value={sliderValue} onChange={(event) => { const nextMs = timelineStartMs + Number(event.target.value) * 1000; positionRef.current = nextMs; setPositionMs(nextMs); }} onPointerDown={beginSeek} onPointerUp={(event) => void commitSeek(event)} onPointerCancel={(event) => void commitSeek(event)} onKeyDown={beginSeek} onKeyUp={(event) => void commitSeek(event)} onBlur={(event) => void commitSeek(event)} />
-            </div>
-            <div className="tl-hours"><span style={{ left: 0 }}>{formatClockMinute(timelineStartMs)}</span><span style={{ left: "100%" }}>{formatClockMinute(timelineEndMs)}</span></div>
-            <div className="tl-bar">
-              <button className="tl-btn" type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">{"\u2212"}10</button>
-              <button className="tl-btn tl-btn--play" type="button" aria-label={playing ? "Pause" : "Play"} onClick={() => { if (positionRef.current >= timelineEndMs - 1) { positionRef.current = timelineStartMs; setPositionMs(timelineStartMs); } setPlaying((value) => !value); }}>{playing ? "\u2161" : "\u25B6"}</button>
-              <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
-              <button className="tl-speed" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
-              <span className="tl-caption">{selectedEventId ? "Selected event" : formatDayValue(date)}</span>
-              <span className="tl-day">{formatDayValue(date)}</span>
-              <button className="tl-live" type="button" aria-pressed="false" onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="recording-rail-empty"><strong>{catalogLoading ? "Loading recordings" : catalogError ? "Recordings unavailable" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong><span>{catalogLoading ? `Checking ${formatDayValue(date)}.` : catalogError ? "The library is unavailable. Retrying automatically." : currentRecorder?.recording ? "The current segment will appear after it closes." : "Choose another date to review saved footage."}</span></div>
-      )}
+      {!live && gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
+
+      <div className={`tl ${seeking ? "is-drag" : ""}`} aria-label="Camera timeline">
+        <div
+          className="tl-track"
+          role="slider"
+          tabIndex={0}
+          aria-label="Timeline"
+          aria-valuemin={timelineStartMs}
+          aria-valuemax={timelineEndMs}
+          aria-valuenow={Math.round(railPositionMs)}
+          aria-valuetext={live ? "Live" : formatClockPrecise(railPositionMs)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              event.preventDefault();
+              const seconds = (event.shiftKey ? 300 : 30) * (event.key === "ArrowRight" ? 1 : -1);
+              void jumpBy(seconds);
+              return;
+            }
+            if (event.key === " ") {
+              event.preventDefault();
+              if (live) onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000));
+              else setPlaying((value) => !value);
+            }
+          }}
+          onPointerMove={(event) => {
+            if (seekingRef.current) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (!rect.width) return;
+            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            const atMs = timelineStartMs + ratio * (timelineEndMs - timelineStartMs);
+            const near = timelineMarkerEvents.reduce<TimelineEvent | null>((best, item) => (
+              !best || Math.abs(item.markerMs - atMs) < Math.abs(best.markerMs - atMs) ? item : best
+            ), null);
+            const thresholdMs = (timelineEndMs - timelineStartMs) / rect.width * 6;
+            setTimelineTip({
+              left: event.currentTarget.offsetLeft + ratio * rect.width,
+              text: formatClockPrecise(atMs) + (near && Math.abs(near.markerMs - atMs) <= thresholdMs ? ` · ${eventPrimaryLabel(near)}` : ""),
+            });
+          }}
+          onPointerLeave={() => { if (!seekingRef.current) setTimelineTip(null); }}
+        >
+          {timelineGuides.map((atMs) => {
+            const left = ((atMs - timelineStartMs) / (timelineEndMs - timelineStartMs)) * 100;
+            return <i className="tl-hour" key={atMs} style={{ left: `${left}%` }} />;
+          })}
+          {timelineCoveragePeriods.map((period) => {
+            const left = ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
+            const width = ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100;
+            return <i className="tl-cov" key={`cov-${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
+          })}
+          {timelineClipPeriods.map((period) => {
+            const left = ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
+            const width = ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100;
+            return <i className="tl-clip" key={`clip-${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
+          })}
+          {timelineMarkerEvents.map((event, index) => {
+            const left = ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100;
+            return <i className={`tl-tick ${selectedEventId === event.id ? "is-hot" : ""}`} key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%`, "--j": index } as CSSProperties} />;
+          })}
+          <i className={`tl-head ${live ? "is-live" : ""}`} style={{ left: `${railPositionPct}%` }}>
+            <b className="tl-flag" style={{ transform: `translateX(${railPositionPct > 88 ? -100 : railPositionPct < 12 ? 0 : -50}%)` }}>{live ? "Live" : formatClockPrecise(railPositionMs)}</b>
+          </i>
+          <input
+            className="tl-range"
+            aria-label="Timeline time"
+            type="range"
+            tabIndex={-1}
+            min={0}
+            max={timelineDurationSeconds}
+            step={0.1}
+            value={sliderValue}
+            onChange={(event) => {
+              const nextMs = timelineStartMs + Number(event.target.value) * 1000;
+              positionRef.current = nextMs;
+              setPositionMs(nextMs);
+            }}
+            onPointerDown={beginSeek}
+            onPointerUp={(event) => void commitSeek(event)}
+            onPointerCancel={cancelSeek}
+          />
+        </div>
+        <div className="tl-hours" aria-hidden="true">
+          {timelineGuides.map((atMs, index) => {
+            const left = ((atMs - timelineStartMs) / (timelineEndMs - timelineStartMs)) * 100;
+            const edgeStyle = index === 0 ? "translateX(0)" : index === timelineGuides.length - 1 && left > 96 ? "translateX(-100%)" : undefined;
+            return <span key={atMs} style={{ left: `${left}%`, transform: edgeStyle }}>{formatClockMinute(atMs)}</span>;
+          })}
+        </div>
+        <div className="tl-bar">
+          <button className="tl-btn" type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">{"\u2212"}10</button>
+          <button
+            className="tl-btn tl-btn--play"
+            type="button"
+            aria-label={live || playing ? "Pause" : "Play"}
+            onClick={() => {
+              if (live) {
+                onRequestReview?.(Math.max(timelineStartMs, timelineEndMs - 1000));
+                return;
+              }
+              if (positionRef.current >= timelineEndMs - 1) {
+                positionRef.current = timelineStartMs;
+                setPositionMs(timelineStartMs);
+              }
+              setPlaying((value) => !value);
+            }}
+          >
+            {live || playing ? "\u2161" : "\u25B6"}
+          </button>
+          <button className="tl-btn" type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
+          <button className="tl-speed mono" type="button" onClick={cyclePlaybackSpeed}>{playbackSpeed}x</button>
+          <span className="tl-caption">{live ? "Live processed preview" : selectedEventId ? "Selected event" : formatDayValue(playerDate)}</span>
+          <span className="tl-day">{formatDayValue(playerDate)}</span>
+          <button className="tl-live" type="button" aria-pressed={live} onClick={() => { setPlaying(false); onReturnLive?.(); }}><i className="dot" />Live</button>
+        </div>
+        {timelineTip ? <div className="tl-tip" style={{ left: timelineTip.left }}>{timelineTip.text}</div> : null}
+      </div>
     </div>
   );
 
@@ -986,8 +1190,9 @@ export function RecordingsPage({
           selectedDay={date}
           onMonthChange={changeMonth}
           onDayChange={changeDate}
+          loading={recordingCalendar.loading}
           ariaLabel="Recording calendar"
-          meta={<span>{formatDayValue(date)} · {catalogLoading ? "checking…" : catalogError && !payload ? "unavailable" : `${formatSavedDuration(coverageSeconds)} saved`}</span>}
+          meta={<span>{formatDayValue(date)} Â· {catalogLoading ? "checkingâ€¦" : catalogError && !payload ? "unavailable" : `${formatSavedDuration(coverageSeconds)} saved`}</span>}
           cell={(dayValue) => {
             const known = knownDays.has(dayValue);
             const hours = (dayCoverage.get(dayValue) ?? (dayValue === date ? coverageSeconds : 0)) / 3600;
@@ -1007,12 +1212,12 @@ export function RecordingsPage({
             </header>
             <div className="hl-body">
               <div className="stats">
-                <div className="stat"><b>{catalogLoading ? "…" : recordings.length}</b><span>sessions</span></div>
-                <div className="stat"><b>{catalogLoading ? "…" : (coverageSeconds / 3600).toFixed(1) + " h"}</b><span>covered</span></div>
-                <div className="stat"><b>{catalogLoading ? "…" : passageEvents.length}</b><span>events</span></div>
-                <div className="stat"><b>{catalogLoading ? "…" : doorStats.needsReview}</b><span>review</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : recordings.length}</b><span>sessions</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : (coverageSeconds / 3600).toFixed(1) + " h"}</b><span>covered</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : passageEvents.length}</b><span>events</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : doorStats.needsReview}</b><span>review</span></div>
               </div>
-              <div className="legend" style={{ marginTop: 6 }}>Passage events by hour · click to review</div>
+              <div className="legend" style={{ marginTop: 6 }}>Passage events by hour Â· click to review</div>
               <div className="hist">
                 {hourBuckets.map((bucket) => (
                   <button
@@ -1020,7 +1225,7 @@ export function RecordingsPage({
                     key={bucket.hour}
                     disabled={!bucket.events.length}
                     aria-label={`${bucket.hour}:00, ${bucket.events.length} events`}
-                    title={`${bucket.hour}:00 · ${bucket.events.length} events`}
+                    title={`${bucket.hour}:00 Â· ${bucket.events.length} events`}
                     onClick={() => bucket.events[0] && queueEventJump(bucket.events[0])}
                   >
                     <i style={{ height: `${Math.round(bucket.events.length / maxHourEvents * 100)}%` }} />
@@ -1063,18 +1268,24 @@ export function RecordingsPage({
                 options={[{ value: "events", label: "Events" }, { value: "all", label: "Footage" }]}
               />
               {mode === "events" ? (
-                <select className="pick pick--field" value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)} aria-label="Event type">
-                  <option value="crossings">All events</option>
-                  <option value="entry">Entries</option>
-                  <option value="exit">Exits</option>
-                  <option value="unconfirmed">Needs review</option>
-                </select>
+                <Picker<PassageFilter>
+                  className="pick--field"
+                  value={passageFilter}
+                  ariaLabel="Event type"
+                  options={[
+                    { value: "crossings", label: "All events" },
+                    { value: "entry", label: "Entries" },
+                    { value: "exit", label: "Exits" },
+                    { value: "unconfirmed", label: "Needs review" },
+                  ]}
+                  onChange={setPassageFilter}
+                />
               ) : null}
             </span>
           </header>
           <div className="recordings-review-grid">
             <div className="list">
-              {catalogLoading ? <div className="empty">Loading footage…</div> : catalogError && !payload ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
+              {catalogLoading ? <div className="empty">Loading footageâ€¦</div> : catalogError && !payload ? <div className="empty">Recordings unavailable</div> : mode === "all" ? (
                 coveragePeriods.length ? coveragePeriods.map((period, index) => (
                   <div key={period.startMs}>
                     {index > 0 ? <div className="row row--note"><span className="muted">{formatCoverageGap(period.startMs - coveragePeriods[index - 1].endMs)}</span></div> : null}
@@ -1108,7 +1319,7 @@ export function RecordingsPage({
                 <div className="row"><span className="label">Event</span><strong>{reviewTitle}</strong></div>
                 <div className="row"><span className="label">Time</span><span className="mono">{formatClockPrecise(selectedEvent.markerMs)}</span></div>
                 <div className="row"><span className="label">Movement</span><span>{eventLocationLabel(selectedEvent)}</span></div>
-                {selectedPassage ? <div className="row"><span className="label">Person</span><span>{selectedPassageIdentity ?? "Unknown"}{selectedPassageManual ? " · manual" : ""}</span></div> : null}
+                {selectedPassage ? <div className="row"><span className="label">Person</span><span>{selectedPassageIdentity ?? "Unknown"}{selectedPassageManual ? " Â· manual" : ""}</span></div> : null}
                 {selectedPassage ? <div className="row"><span className="label">Status</span><span className={!selectedPassageConfirmed ? "is-warn" : ""}>{selectedPassageConfirmed ? "Confirmed" : "Needs review"}</span></div> : null}
                 {selectedPassageConfidence ? <div className="row"><span className="label">Confidence</span><span>{selectedPassageConfidence}</span></div> : null}
                 {!selectedPassageConfirmed && selectedPassageReason ? <div className="row row--note"><span className="muted">{selectedPassageReason}</span></div> : null}
@@ -1117,11 +1328,18 @@ export function RecordingsPage({
                   <div className="row">
                     <span className="label">{selectedPassageIdentity ? "Correct identity" : "Identify person"}</span>
                     <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <select className="pick pick--field" value={identityDraft} onChange={(event) => setIdentityDraft(event.target.value)} disabled={identitySaving || !enrolledPeople.length} aria-label="Identify this passage">
-                        <option value="">Choose a person</option>
-                        {enrolledPeople.map((label) => <option value={label} key={label}>{label}</option>)}
-                      </select>
-                      <button className="btn" type="button" disabled={identitySaving || !identityDraft || identityDraft === selectedPassageIdentity} onClick={() => void saveSelectedIdentity(identityDraft)}>{identitySaving ? "Saving…" : "Save"}</button>
+                      <Picker
+                        className="pick--field"
+                        value={identityDraft}
+                        disabled={identitySaving || !enrolledPeople.length}
+                        ariaLabel="Identify this passage"
+                        options={[
+                          { value: "", label: "Choose a person" },
+                          ...enrolledPeople.map((label) => ({ value: label, label })),
+                        ]}
+                        onChange={setIdentityDraft}
+                      />
+                      <button className="btn" type="button" disabled={identitySaving || !identityDraft || identityDraft === selectedPassageIdentity} onClick={() => void saveSelectedIdentity(identityDraft)}>{identitySaving ? "Savingâ€¦" : "Save"}</button>
                       {selectedPassageManual ? <button className="btn btn--ghost" type="button" disabled={identitySaving} onClick={() => void saveSelectedIdentity(null)}>Remove label</button> : null}
                     </span>
                   </div>

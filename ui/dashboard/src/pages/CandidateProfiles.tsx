@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, getFaceGalleryCaptureImage, sendControl, setFaceGalleryReviewAction } from "../api";
+import { Picker } from "../components/Controls";
 import { number, record, text } from "../lib/data";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type { FaceGalleryCapture, FaceGalleryReviewPayload, SmartCampusStatus } from "../types";
@@ -244,10 +245,19 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
             })}
           </div>
           <details className="candidate-profile-correction"><summary className="disclosure"><span className="label">Combine a duplicate profile</span><span className="muted">Advanced <i className="chev">›</i></span></summary>
-            <label>Another profile of this person<select className="pick pick--field" value={combineId} disabled={working} onChange={(event) => setCombineId(event.target.value)}>
-              <option value="">Select a profile</option>
-              {profiles.filter((profile) => profile.profile_id !== selected.profile_id && profile.current_crop_contract).map((profile) => <option key={profile.profile_id} value={profile.profile_id}>{profile.display_name}</option>)}
-            </select></label>
+            <label>Another profile of this person<Picker
+              className="pick--field"
+              value={combineId}
+              disabled={working}
+              ariaLabel="Another profile of this person"
+              options={[
+                { value: "", label: "Select a profile" },
+                ...profiles
+                  .filter((profile) => profile.profile_id !== selected.profile_id && profile.current_crop_contract)
+                  .map((profile) => ({ value: profile.profile_id, label: profile.display_name })),
+              ]}
+              onChange={setCombineId}
+            /></label>
             {combineId && (() => {
               const other = profiles.find((profile) => profile.profile_id === combineId);
               const sources = encounters.filter((encounter) => other?.encounter_ids.includes(text(encounter.encounter_id)))

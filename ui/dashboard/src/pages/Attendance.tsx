@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { apiGet } from "../api";
 import { formatDayValue, monthValue } from "../components/MonthNavigator";
 import { SiteCalendar } from "../components/SiteCalendar";
@@ -52,6 +52,27 @@ interface UnnamedHour {
   hour: number;
   episodes: AttendanceUnnamedEpisode[];
   blocks: UnnamedBlock[];
+}
+
+function SelectionBar({ index }: { index: number }) {
+  const ref = useRef<HTMLElement>(null);
+  const previous = useRef(-1);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    if (index >= 0 && previous.current < 0) {
+      element.style.transition = "none";
+      element.style.transform = `translateY(calc(var(--row) * ${index}))`;
+      void element.offsetHeight;
+      element.style.transition = "";
+      element.style.opacity = "1";
+    } else {
+      element.style.transform = `translateY(calc(var(--row) * ${Math.max(index, 0)}))`;
+      element.style.opacity = index >= 0 ? "1" : "0";
+    }
+    previous.current = index;
+  }, [index]);
+  return <i ref={ref} className="sel" aria-hidden="true" style={{ opacity: 0 }} />;
 }
 
 function recordingLink(event: AttendanceEvent): RecordingLink | null {
@@ -188,6 +209,9 @@ export function AttendancePage({
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
   const [selectedUnnamedHour, setSelectedUnnamedHour] = useState<number | null>(null);
   const [selectedUnnamedBlock, setSelectedUnnamedBlock] = useState<number | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [linkPaths, setLinkPaths] = useState<[string | null, string | null]>([null, null]);
   const unnamedCache = useRef(new Map<string, AttendanceUnnamedPayload>());
   const fetchUnnamed = useCallback(async (path: string) => {
     const cached = unnamedCache.current.get(path);
@@ -406,6 +430,61 @@ export function AttendancePage({
     return Math.max(0, Math.min(100, (seconds - 8 * 3600) / (10 * 3600) * 100));
   };
 
+  useLayoutEffect(() => {
+    const tree = treeRef.current;
+    if (!tree) return;
+    const draw = () => {
+      const treeRect = tree.getBoundingClientRect();
+      const pathFor = (level: 0 | 1): string | null => {
+        const source = slotRefs.current[level]?.querySelector<HTMLElement>(".card");
+        const target = slotRefs.current[level + 1]?.querySelector<HTMLElement>(".card");
+        const selectedRow = source?.querySelector<HTMLElement>('.item[aria-pressed="true"]');
+        const children = target ? [...target.querySelectorAll<HTMLElement>(".item")] : [];
+        if (!source || !target || !selectedRow || !children.length) return null;
+        const sourceRect = source.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const rowMid = (row: HTMLElement) => {
+          const rect = row.getBoundingClientRect();
+          return rect.top - treeRect.top + rect.height / 2;
+        };
+        const x1 = sourceRect.right - treeRect.left;
+        const x2 = targetRect.left - treeRect.left;
+        const xm = Math.round((x1 + x2) / 2);
+        const y1 = rowMid(selectedRow);
+        const ys = children.map(rowMid);
+        const low = Math.min(y1, ...ys);
+        const high = Math.max(y1, ...ys);
+        return `M${x1} ${y1}H${xm}M${xm} ${low}V${high}${ys.map((y) => `M${xm} ${y}H${x2}`).join("")}`;
+      };
+      setLinkPaths([pathFor(0), pathFor(1)]);
+    };
+
+    draw();
+    const frame = window.requestAnimationFrame(draw);
+    window.addEventListener("resize", draw);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(draw);
+    if (observer) {
+      observer.observe(tree);
+      slotRefs.current.forEach((slot) => { if (slot) observer.observe(slot); });
+    }
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", draw);
+      observer?.disconnect();
+    };
+  }, [
+    activeUnnamedBlock?.episodes.length,
+    activeUnnamedHour?.blocks.length,
+    expandedTimelineMoment,
+    mode,
+    selectedId,
+    selectedMoment?.events.length,
+    selectedTimeline.length,
+    selectedUnnamedBlock,
+    selectedUnnamedHour,
+    visibleRows.length,
+  ]);
+
   return (
     <div className="att attendance-view">
       <SiteCalendar
@@ -413,6 +492,7 @@ export function AttendancePage({
         selectedDay={selectedDay}
         onMonthChange={changeMonth}
         onDayChange={changeSelectedDay}
+        loading={calendarLoading}
         ariaLabel="Student activity calendar"
         meta={<span title={dataError ?? undefined}>{siteDayWeekday(selectedDay)} · {formatDayValue(selectedDay)} · {dayLoading ? "checking…" : dayEvidenceAvailable ? `${presentCount} of ${subjects.length} seen · ${entries} in · ${exits} out` : "evidence unavailable"}</span>}
         cell={(cellDay) => {
@@ -426,8 +506,8 @@ export function AttendancePage({
         }}
       />
 
-      <div className="tree">
-        <div className="slot">
+      <div className="tree" ref={treeRef}>
+        <div className="slot" ref={(element) => { slotRefs.current[0] = element; }}>
           <section className="card">
             <header className="card-h">
               <div className="seg" role="group">
@@ -447,14 +527,7 @@ export function AttendancePage({
               </div>
             </header>
             <div className="list">
-              <i
-                className="sel"
-                aria-hidden="true"
-                style={{
-                  transform: `translateY(calc(var(--row) * ${Math.max(primarySelectionIndex, 0)}))`,
-                  opacity: primarySelectionIndex >= 0 ? 1 : 0,
-                }}
-              />
+              <SelectionBar index={primarySelectionIndex} />
               {mode === "students" ? visibleRows.map((row) => {
                 const first = presencePercent(row.firstSeenAt);
                 const last = presencePercent(row.lastSeenAt);
@@ -504,19 +577,16 @@ export function AttendancePage({
           </section>
         </div>
 
-        <div className="slot is-in" key={`attendance-middle-${mode}-${selectedId ?? selectedUnnamedHour ?? "none"}`}>
+        <div
+          className="slot is-in"
+          key={`attendance-middle-${mode}-${selectedId ?? selectedUnnamedHour ?? "none"}`}
+          ref={(element) => { slotRefs.current[1] = element; }}
+        >
           {mode === "students" && selected && selectedRow ? (
             <section className="card">
               <header className="card-h"><b>{selected.label}</b><span className="card-m">{selectedTimeline.length} moments · {selectedRow.statusLabel}</span></header>
               <div className="list">
-                <i
-                  className="sel"
-                  aria-hidden="true"
-                  style={{
-                    transform: `translateY(calc(var(--row) * ${Math.max(secondarySelectionIndex, 0)}))`,
-                    opacity: secondarySelectionIndex >= 0 ? 1 : 0,
-                  }}
-                />
+                <SelectionBar index={secondarySelectionIndex} />
                 {selectedTimeline.map((moment) => {
                   const link = recordingLink(moment.event);
                   const selectedMomentId = expandedTimelineMoment === moment.id;
@@ -548,14 +618,7 @@ export function AttendancePage({
                 <span className="card-m">{activeUnnamedHour.episodes.length} episodes</span>
               </header>
               <div className="list">
-                <i
-                  className="sel"
-                  aria-hidden="true"
-                  style={{
-                    transform: `translateY(calc(var(--row) * ${Math.max(secondarySelectionIndex, 0)}))`,
-                    opacity: secondarySelectionIndex >= 0 ? 1 : 0,
-                  }}
-                />
+                <SelectionBar index={secondarySelectionIndex} />
                 {activeUnnamedHour.blocks.map((block) => {
                   const max = Math.max(1, ...activeUnnamedHour.blocks.map((item) => item.episodes.length));
                   return (
@@ -582,7 +645,11 @@ export function AttendancePage({
           ) : null}
         </div>
 
-        <div className="slot is-in" key={`attendance-detail-${mode}-${expandedTimelineMoment ?? selectedUnnamedBlock ?? "none"}`}>
+        <div
+          className="slot is-in"
+          key={`attendance-detail-${mode}-${expandedTimelineMoment ?? selectedUnnamedBlock ?? "none"}`}
+          ref={(element) => { slotRefs.current[2] = element; }}
+        >
           {mode === "students" && selectedMoment ? (
             <section className="card">
               <header className="card-h"><b>{selectedMoment.title}</b><span className="card-m">{clock(selectedMoment.startAt)}</span></header>
@@ -636,6 +703,14 @@ export function AttendancePage({
             </section>
           ) : null}
         </div>
+
+        <svg className="links" aria-hidden="true">
+          {linkPaths.map((path, index) => (
+            <g key={index} style={{ opacity: path ? 1 : 0 }}>
+              {path ? <path key={path} className="is-new" pathLength={1} d={path} /> : null}
+            </g>
+          ))}
+        </svg>
 
         {mode === "students" && reviewCount ? (
           <div className="tree-note">

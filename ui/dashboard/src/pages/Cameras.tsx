@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sendControl } from "../api";
-import { Switch } from "../components/Controls";
+import { Picker, Switch } from "../components/Controls";
 import { fmt, number, record, text } from "../lib/data";
 import type { CameraControl, SmartCampusStatus } from "../types";
 
@@ -50,13 +50,22 @@ function inputValue(control: CameraControl, value: unknown, onChange: (value: un
   const disabled = Boolean(control.inactive || control.read_only);
   if (control.type === "bool") return <Switch checked={Boolean(value)} onChange={onChange} disabled={disabled} />;
   if (control.type === "menu" || control.type === "integer_menu") {
+    const options = (control.options ?? []).map((option) => ({
+      value: String(option.value),
+      label: option.label ?? String(option.value),
+    }));
     return (
-      <select className="pick pick--field" value={String(value ?? "")} disabled={disabled} onChange={(event) => {
-        const selected = control.options?.find((option) => String(option.value) === event.target.value);
-        onChange(selected?.value ?? event.target.value);
-      }}>
-        {(control.options ?? []).map((option) => <option key={String(option.value)} value={String(option.value)}>{option.label ?? String(option.value)}</option>)}
-      </select>
+      <Picker
+        className="pick--field"
+        value={String(value ?? "")}
+        options={options}
+        disabled={disabled}
+        ariaLabel={control.label ?? control.name}
+        onChange={(selectedValue) => {
+          const selected = control.options?.find((option) => String(option.value) === selectedValue);
+          onChange(selected?.value ?? selectedValue);
+        }}
+      />
     );
   }
   const numeric = typeof value === "number" ? value : Number(value ?? 0);
@@ -315,12 +324,12 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
                   control.inactive ? "inactive" : "",
                 ].filter(Boolean).join(" / ");
                 return (
-                  <label className={`row row--compact ${control.inactive || control.read_only ? "is-disabled" : ""}`} key={control.name} title={hint}>
+                  <div className={`row row--compact ${control.inactive || control.read_only ? "is-disabled" : ""}`} key={control.name} title={hint}>
                     <span className="label">{control.label ?? control.name.replaceAll("_", " ")}</span>
                     {inputValue(control, draft[control.name], (value) => {
                       setDraft((previous) => ({ ...previous, [control.name]: value }));
                     })}
-                  </label>
+                  </div>
                 );
               })}
               {group === "Exposure" && luma != null && (

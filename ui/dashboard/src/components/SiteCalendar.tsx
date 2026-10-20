@@ -33,6 +33,7 @@ export function SiteCalendar({
   onMonthChange,
   onDayChange,
   cell,
+  loading = false,
   ariaLabel = "Calendar",
 }: {
   month: string;
@@ -41,6 +42,7 @@ export function SiteCalendar({
   onMonthChange: (month: string) => void;
   onDayChange: (day: string) => void;
   cell: (day: string) => CalendarCell;
+  loading?: boolean;
   ariaLabel?: string;
 }) {
   const today = siteDayValue();
@@ -61,7 +63,7 @@ export function SiteCalendar({
             const value = cell(entry.day);
             return (
               <button
-                className={`cal-day ${value.tone ?? ""}`}
+                className={`cal-day ${loading ? "" : value.tone ?? ""}`}
                 type="button"
                 key={entry.day}
                 disabled={future}
@@ -71,7 +73,7 @@ export function SiteCalendar({
               >
                 <span>{entry.date}</span>
                 {entry.day === today ? <i className="today" /> : null}
-                {!future ? value.content : null}
+                {!future ? loading ? <i className="skel" style={{ width: 22 }} /> : value.content : null}
               </button>
             );
           })}

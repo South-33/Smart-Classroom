@@ -312,6 +312,7 @@ interface RecordingRecorderState extends UnknownRecord {
 export interface RecordingOpenRequest {
   id: number;
   atMs: number;
+  exact?: boolean;
   person?: string;
   sessionId?: string;
   atSeconds?: number;

@@ -1126,6 +1126,34 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
     assert labels == ["Alice", "Bob ?", "Carol ?"]
 
 
+def test_recording_review_boxes_match_live_preview_stroke(monkeypatch) -> None:
+    thicknesses: list[int] = []
+    original = cv2.rectangle
+
+    def capture_rectangle(image, pt1, pt2, color, thickness=1, *args, **kwargs):
+        thicknesses.append(int(thickness))
+        return original(image, pt1, pt2, color, thickness, *args, **kwargs)
+
+    monkeypatch.setattr(cv2, "rectangle", capture_rectangle)
+    frame = np.zeros((100, 160, 3), dtype=np.uint8)
+    RecordingLibrary._annotate_tracks(
+        frame,
+        [{
+            "track_id": 7,
+            "bbox": [10, 20, 50, 80],
+            "is_known": True,
+            "decision_status": "accepted",
+            "decision_label": "Alice",
+        }],
+        source_size=(160, 100),
+        show_boxes=True,
+        show_pose=False,
+        show_labels=False,
+    )
+
+    assert thicknesses == [1]
+
+
 def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypatch) -> None:
     labels: list[str] = []
     original = cv2.putText

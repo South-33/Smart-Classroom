@@ -1,4 +1,5 @@
 import { duration, fmt, fmtMetric, metric, record, text } from "../lib/data";
+import { useEffect, useState } from "react";
 import type { MetricWindow, SmartCampusStatus } from "../types";
 
 type Detail = { label: string; value: string };
@@ -26,6 +27,8 @@ function detailTitle(details: Detail[]): string | undefined {
 function HealthLevel({
   label,
   value,
+  countTo,
+  decimals = 0,
   unit,
   percent,
   primaryDetail,
@@ -33,6 +36,8 @@ function HealthLevel({
 }: {
   label: string;
   value: string;
+  countTo?: number | null;
+  decimals?: number;
   unit?: string;
   percent: number | null;
   primaryDetail: string;
@@ -55,7 +60,7 @@ function HealthLevel({
       </svg>
       <div style={{ minWidth: 0 }}>
         <div className="legend">{label}</div>
-        <div className="value"><b>{value}</b>{unit ? <small>{unit}</small> : null}</div>
+        <div className="value"><b data-count={countTo == null ? undefined : ""} data-to={countTo ?? undefined} data-dec={countTo == null ? undefined : decimals}>{value}</b>{unit ? <small>{unit}</small> : null}</div>
         <div className="sub"><i className="a">{primaryDetail}</i><i className="b">{secondaryDetail}</i></div>
       </div>
     </div>
@@ -116,7 +121,7 @@ function SystemLine({
   );
 }
 
-export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
+export function HealthPage({ status, loading = false }: { status: SmartCampusStatus | null; loading?: boolean }) {
   const health = record(status?.health);
   const resources = record(status?.host_resources);
   const cpu = record(resources.cpu);
@@ -161,13 +166,23 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
 
   const currentCycle = finite(cycle.current_2s);
   const currentWork = finite(cameraWork.current_2s);
+  const [cycleHistory, setCycleHistory] = useState<number[]>([]);
+  useEffect(() => {
+    if (currentCycle == null) return;
+    setCycleHistory((current) => [...current.slice(-59), currentCycle]);
+  }, [currentCycle, status]);
   const budgetWork = currentWork ?? currentCycle;
   const workPct = budgetWork == null ? 0 : Math.max(0, Math.min(100, budgetWork / frameBudgetMs * 100));
   const spareMs = budgetWork == null ? null : Math.max(0, frameBudgetMs - budgetWork);
-  const cycleY = currentCycle == null
-    ? 50
-    : Math.max(5, Math.min(95, 100 - (currentCycle / Math.max(frameBudgetMs * 1.35, 1)) * 100));
-  const budgetY = Math.max(5, Math.min(95, 100 - (frameBudgetMs / Math.max(frameBudgetMs * 1.35, 1)) * 100));
+  const chartMaxMs = Math.max(frameBudgetMs * 1.35, frameBudgetMs + 5);
+  const budgetY = Math.max(5, Math.min(95, 100 - (frameBudgetMs / chartMaxMs) * 100));
+  const cyclePath = cycleHistory.length
+    ? `M${cycleHistory.map((value, index) => {
+      const x = cycleHistory.length === 1 ? 100 : index / (cycleHistory.length - 1) * 100;
+      const y = Math.max(5, Math.min(95, 100 - value / chartMaxMs * 100));
+      return `${x.toFixed(1)} ${y.toFixed(1)}`;
+    }).join("L")}`
+    : "";
 
   const serviceEntries = [
     ["Engine", record(services.engine)],
@@ -206,11 +221,24 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const previewA = finite(record(previewOutput.A).current_2s);
   const previewB = finite(record(previewOutput.B).current_2s);
 
+  if (loading) {
+    return (
+      <div className="health-view">
+        <div className="hl-hero"><i className="skel skel--block" /></div>
+        <div className="hl-levels"><i className="skel skel--block" /></div>
+        <div className="grid-2">
+          <section className="card"><header className="card-h"><b>Models</b></header><div className="hl-body"><i className="skel skel--block" /></div></section>
+          <section className="card"><header className="card-h"><b>System</b></header><div className="hl-body"><i className="skel skel--block" /></div></section>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="health-view">
       <div className="hl-hero">
         <div className="hl-fps">
-          <b>{pairFps == null ? "--" : pairFps.toFixed(0)}</b><small>FPS</small>
+          <b data-count={pairFps == null ? undefined : ""} data-to={pairFps ?? undefined} data-dec={pairFps == null ? undefined : 0}>{pairFps == null ? "--" : pairFps.toFixed(0)}</b><small>FPS</small>
           <div className="hl-cams">
             <i className={`dot ${fpsA != null && fpsA >= targetFps * .9 ? "dot--live" : "dot--warn"}`} />
             <span>A {fpsA == null ? "--" : fpsA.toFixed(0)}</span>
@@ -225,9 +253,9 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         ])}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <line className="limit" x1="0" x2="100" y1={budgetY} y2={budgetY} />
-            <path d={`M0 ${cycleY} L100 ${cycleY}`} />
+            <path d={cyclePath} />
           </svg>
-          <div className="hl-note"><span>Current full cycle</span><span>dashed = {frameBudgetMs.toFixed(0)} ms budget</span></div>
+          <div className="hl-note"><span>Cycle time · recent samples</span><span>dashed = {frameBudgetMs.toFixed(0)} ms budget</span></div>
         </div>
       </div>
 
@@ -243,6 +271,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         <HealthLevel
           label="CPU"
           value={cpuPct == null ? "--" : cpuPct.toFixed(0)}
+          countTo={cpuPct}
           unit="%"
           percent={cpuPct}
           primaryDetail={cpuTemp == null ? "temperature --" : `${cpuTemp.toFixed(0)} °C`}
@@ -251,6 +280,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         <HealthLevel
           label="GPU"
           value={gpuPct == null ? "--" : gpuPct.toFixed(0)}
+          countTo={gpuPct}
           unit="%"
           percent={gpuPct}
           primaryDetail={gpuTemp == null ? "temperature --" : `${gpuTemp.toFixed(1)} °C`}
@@ -259,6 +289,7 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         <HealthLevel
           label="Memory"
           value={memoryPct == null ? "--" : memoryPct.toFixed(0)}
+          countTo={memoryPct}
           unit="%"
           percent={memoryPct}
           primaryDetail={memoryUsed != null && memoryTotal != null ? `${bytes(memoryUsed, 1)}/${bytes(memoryTotal, 1)}` : "--"}
@@ -267,6 +298,8 @@ export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
         <HealthLevel
           label="Power"
           value={boardPower == null ? "--" : boardPower.toFixed(1)}
+          countTo={boardPower}
+          decimals={1}
           unit="W"
           percent={boardPower == null ? null : boardPower / 25 * 100}
           primaryDetail="board draw"
