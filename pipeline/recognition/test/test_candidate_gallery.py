@@ -146,21 +146,36 @@ def test_quality_reviews_remain_source_bound_and_do_not_label_identities(tmp_pat
 
     path = tmp_path / "faces.sqlite3"
     store = _store(path)
-    for index in (1, 2, 3):
+    for index in range(1, 8):
         assert _record(store, track_id=index, frame_index=index, timestamp_ms=index * 1000,
                        vector=[1, 0], face_value=75 + index)
     store.close()
     with closing(sqlite3.connect(path)) as db:
         rows = db.execute("SELECT capture_id,face_sha256 FROM captures ORDER BY rowid").fetchall()
+        for capture_id, _sha in rows[3:6]:
+            metrics = json.loads(db.execute("SELECT quality_json FROM captures WHERE capture_id=?", (capture_id,)).fetchone()[0])
+            metrics["aligned_min_half_luma"] = 5
+            db.execute("UPDATE captures SET quality_json=? WHERE capture_id=?", (json.dumps(metrics), capture_id))
+        db.commit()
     reviews = tmp_path / "quality.jsonl"
     judgments = [dict(capture_id=rows[0][0], source_face_sha256=rows[0][1], verdict="reject", defects=["occlusion"]),
-                 dict(capture_id=rows[1][0], source_face_sha256=rows[1][1], verdict="uncertain", defects=["uncertain"])]
+                 dict(capture_id=rows[1][0], source_face_sha256=rows[1][1], verdict="uncertain", defects=["uncertain"]),
+                 dict(capture_id=rows[2][0], source_face_sha256=rows[2][1], verdict="usable", defects=[]),
+                 dict(capture_id=rows[3][0], source_face_sha256=rows[3][1], verdict="reject", defects=["lighting"]),
+                 dict(capture_id=rows[4][0], source_face_sha256=rows[4][1], verdict="usable", defects=[]),
+                 dict(capture_id=rows[5][0], source_face_sha256=rows[5][1], verdict="uncertain", defects=["uncertain"])]
     reviews.write_text("\n".join(json.dumps(item) for item in judgments), encoding="utf-8")
     before = path.read_bytes()
     report = candidate_diagnostics(path, quality_reviews=reviews)
     quality = report["image_quality_review"]
-    assert quality["reviewed_captures"] == 2 and quality["unreviewed_captures"] == 1
-    assert len(quality["gate_disagreements"]) == 1
+    assert quality["reviewed_captures"] == 6 and quality["unreviewed_captures"] == 1
+    assert len(quality["gate_disagreements"]) == 2
+    assert quality["gate_review_counts"] == {
+        "accepted": {"usable": 1, "reject": 1, "uncertain": 1},
+        "rejected": {"usable": 1, "reject": 1, "uncertain": 1},
+    }
+    assert quality["per_camera_gate_review_counts"] == {"inside": quality["gate_review_counts"]}
+    assert quality["gate_accepted_review_reject_defects"] == {"occlusion": 1}
     assert report["labelled_people"] == 0 and report["identity_accuracy_established"] is False
     assert path.read_bytes() == before
     for mutation in ({"source_face_sha256": "changed"}, {"person_id": "identity-label"}, {"capture_id": "unknown"},

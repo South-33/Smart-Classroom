@@ -2171,5 +2171,54 @@
       "pipeline/recognition/output/passive-review-20261019/naming-confirmation-contract-20261020.json": "4a7ca53ff69b792b177f0e8964b0360fb4fc09876413e73924816a01363f3da5",
       "pipeline/recognition/output/passive-review-20261019/source-decision-coverage-20261020.json": "097e116ec107edf2b8da2867f7afdb2f4e701b5c7822ea58bec2d7152f997d4f"
     }
+  },
+  "completed_quality_review_20261020": {
+    "decision": "Keep live settings unchanged. Improve quality-evaluation accounting; reject a blanket sharpness increase from the observed coverage tradeoff.",
+    "review": {
+      "crops": 499,
+      "usable": 232,
+      "reject": 266,
+      "uncertain": 1,
+      "gate_accept_review_reject": 244,
+      "gate_reject_review_usable": 1,
+      "independent_validator_exit_code": 0,
+      "source_png_and_sheet_hashes_verified": true
+    },
+    "frozen_quality_sensitivity": {
+      "baseline": {
+        "accepted_usable": 231,
+        "accepted_review_reject": 244
+      },
+      "sharpness_floor_60": {
+        "accepted_usable": 147,
+        "accepted_review_reject": 155
+      },
+      "native_side_floor_96": {
+        "accepted_usable": 208,
+        "accepted_review_reject": 174
+      },
+      "darker_half_luma_floor_60": {
+        "accepted_usable": 228,
+        "accepted_review_reject": 229
+      },
+      "occlusion_review_rejects_accepted_by_existing_gates": 57
+    },
+    "evaluation_contract": "Separate accepted/rejected gate states against usable/reject/uncertain reviews overall and per camera. Keep missing reviews unresolved; defect counts overlap.",
+    "validation": {
+      "focused_tests_passed": 56,
+      "static_analysis_passed": true,
+      "runtime_or_matching_changed": false
+    },
+    "limits": [
+      "External rater judgments are not objective recognition failures or identity labels.",
+      "Earlier/later temporal sensitivity is not an untouched holdout; sources and encounters do not overlap, but people may recur.",
+      "Re-filtering retained pixels does not predict live recapture, replacement, queue cost or grouping.",
+      "Current live read-only inventory has zero retained naming confirmations; passive duplicate, mixed-identity and return accuracy remain unmeasured."
+    ],
+    "evidence_sha256": {
+      "pipeline/recognition/output/passive-review-20261019/quality-review-final-audit-20261020.json": "70868e66e0af2991f7bec22aba39295eeb22bcddafebde017f830d390574fcf3",
+      "pipeline/recognition/output/passive-review-20261019/quality-review-gate-diagnosis-20261020.json": "6ce800d07c6665d442f0542da9a85af220da657145e44c6bae6ac1b260eea8c3",
+      "pipeline/recognition/output/passive-review-20261019/quality-review-20261020/reviews.jsonl": "5c1048ce376fcc2abab38555e19cea02f4633c87a10ce52bb8c99990a6623848"
+    }
   }
 }

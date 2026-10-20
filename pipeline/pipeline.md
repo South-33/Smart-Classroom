@@ -247,6 +247,10 @@ Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
 disagreements. Unknown/repeated IDs, changed hashes and identity-label fields
 reject evaluation. Missing and uncertain judgments remain unresolved. These
 judgments describe image quality; they cannot verify group membership or people.
+The report separates gate accepts/rejects against usable/reject/uncertain
+judgments, both overall and per camera. Rejected-crop defect counts overlap;
+their sum is not the number of bad crops. Preserve useful-image losses when
+assessing stricter cutoffs, rather than reporting only rejected defects.
 
 Coarse Forward/Left-facing/Right-facing views use measured eye/nose asymmetry.
 Inferred alignment landmarks and body direction do not establish a 3D head

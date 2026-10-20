@@ -1068,6 +1068,9 @@ def _quality_review_summary(rows: list, reviews: Path) -> dict[str, Any]:
     verdicts: Counter[str] = Counter()
     disagreements = []
     defects: Counter[str] = Counter()
+    gate_reviews = {state: Counter() for state in ("accepted", "rejected")}
+    cameras: dict[str, dict[str, Counter]] = {}
+    accepted_reject_defects: Counter[str] = Counter()
     allowed_fields = {"capture_id", "source_face_sha256", "verdict", "defects", "notes"}
     for number, line in enumerate(reviews.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
@@ -1090,12 +1093,27 @@ def _quality_review_summary(rows: list, reviews: Path) -> dict[str, Any]:
         verdicts[verdict] += 1
         defects.update(set(reasons))
         gate = capture_quality(source)
+        state = "accepted" if gate["eligible"] else "rejected"
+        gate_reviews[state][verdict] += 1
+        camera = str(source["camera_role"])
+        if camera not in cameras:
+            cameras[camera] = {key: Counter() for key in gate_reviews}
+        cameras[camera][state][verdict] += 1
+        if gate["eligible"] and verdict == "reject":
+            accepted_reject_defects.update(set(reasons))
         if verdict != "uncertain" and gate["eligible"] != (verdict == "usable"):
             disagreements.append({"capture_id": capture_id, "review_verdict": verdict,
                                   "review_defects": reasons, "gate_eligible": gate["eligible"],
                                   "gate_defects": gate["defects"]})
+    def counts(matrix: dict[str, Counter]) -> dict[str, dict[str, int]]:
+        return {state: {verdict: matrix[state][verdict] for verdict in ("usable", "reject", "uncertain")}
+                for state in ("accepted", "rejected")}
+
     return {"reviewed_captures": len(reviewed), "unreviewed_captures": len(rows) - len(reviewed),
             "verdicts": dict(verdicts), "defects": dict(defects), "gate_disagreements": disagreements,
+            "gate_review_counts": counts(gate_reviews),
+            "per_camera_gate_review_counts": {camera: counts(matrix) for camera, matrix in sorted(cameras.items())},
+            "gate_accepted_review_reject_defects": dict(sorted(accepted_reject_defects.items())),
             "scope": "External image-quality judgments on exact saved pixels. Uncertain and missing rows remain unresolved. "
                      "This does not verify identities, group purity, duplicate people or population accuracy."}
 

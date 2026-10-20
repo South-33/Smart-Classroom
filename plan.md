@@ -82,7 +82,11 @@ Verified progress:
   and verifies every source PNG and sheet hash. Its 245 gate disagreements are
   244 accepted crops judged rejected and one rejected crop judged usable.
   These calibrated rater judgments support gate diagnosis; they do not verify
-  identities, group purity or recognition failures. Gate changes remain untested.
+  identities, group purity or recognition failures. A temporal sensitivity check
+  of existing measurements does not support a blanket sharpness increase:
+  40 to 60 removes 89 reviewer-rejected crops and 84 reviewer-usable crops.
+  No live cutoff changed. All 57 crops flagged for occlusion pass existing gates;
+  those gates do not establish that needed face regions are unobstructed.
 
 Duplicate fragmentation remains unresolved. Removing the overlap veto alone did
 not change fixed-pair grouping. Tracker epochs explain only 13 extra historical
