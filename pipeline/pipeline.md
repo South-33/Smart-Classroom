@@ -243,6 +243,16 @@ Offline encounter/visit labels must include the complete reviewed
 an encounter label must not silently cover later unseen pixels. This remains an
 optional input for existing trusted labels, not a separate human-labeling job.
 
+For explicitly requested label entry, `python -m
+pipeline.recognition.label_audit record <packet> [item_id]` records supplied label
+codes against a frozen metadata manifest. Omit the item ID to resume; supply it
+to correct one answer. `?` records unknown and `q` stops. One writer owns a packet.
+`report <packet>` validates source bindings and writes `report.json`, separating
+pending/unknown items, mixed-label groups and labels appearing in multiple
+groups. Each answer saves atomically to private `labels.jsonl`. This tool supplies
+no image viewer, identity comparison or labels; its results depend on labels
+established outside it and never alter enrollment or live group state.
+
 Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
 `capture_id`, `source_face_sha256`, `verdict` (`usable`, `reject`, `uncertain`),
 `defects` and optional `notes`. Defect tags are `blur`, `lighting`, `occlusion`,

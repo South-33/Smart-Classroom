@@ -157,10 +157,15 @@ Do not trade hidden grouping changes for a smaller gallery.
    **zero reviewed passive-source confirmations**. Its guided source hashes
    overlap none of the preserved passive crops. Partial confirmations remain
    unknown, and conflicting names do not become truth.
-   Evaluation is agent-owned. Do not ask the user to label captures or add a
-   separate human-labeling workflow. Existing trusted encounter/visit labels
+   Evaluation is agent-owned. Do not add a human-labeling workflow unless
+   explicitly requested. Existing trusted encounter/visit labels
    must bind every reviewed source hash; missing hashes or later source changes
    reject the audit rather than extending truth to unseen pixels.
+   The user has now requested human-supplied label entry. The metadata-only
+   `label_audit` tool records those supplied codes and audits frozen assignments;
+   it offers no image comparison or identity inference. Its prepared packet has
+   499 items and 248 existing groups, with zero labels prefilled. This does not
+   establish group correctness or supply missing identity labels.
 2. Score confirmed mixed groups and duplicate fragments, then diagnose return
    failures on the same frozen inputs. Existing trusted visit-label JSONL can
    score chronological returns, but source naming alone does not supply physical
