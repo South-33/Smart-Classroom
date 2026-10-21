@@ -279,7 +279,9 @@ TimeoutStopSec=10
 MemoryHigh=256M
 MemoryMax=320M
 MemorySwapMax=0
-TasksMax=32
+# FFmpeg has control threads in addition to its single codec thread; allow
+# old/new paired encoders to overlap without exhausting the service task budget.
+TasksMax=64
 Nice=19
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle
