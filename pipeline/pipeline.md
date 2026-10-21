@@ -272,7 +272,10 @@ not verified false splits or predicted gains from relaxing that check. The trace
 comes from the production grouping function, without a second rule implementation.
 Add `--crop-labels <packet>` to score current automatic groups against the
 existing supplied-label packet. Every capture ID and source hash must match the
-complete frozen set; labels and frozen assignments stay unchanged. Crop labels
+complete frozen set; labels and frozen assignments stay unchanged. The crop audit
+also lists `mixed_encounters`: conflicting supplied identities already inside a
+tracker encounter, before cross-encounter grouping. Changing which encounters
+join cannot repair that source unit. Crop labels
 do not establish independent visual review, visit boundaries or return accuracy.
 
 Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
@@ -324,25 +327,27 @@ visual identity review. Their original rows remain in `diagnostic-labels.jsonl`;
 canonical labels are unknown. The earlier grouping comparisons measure agreement
 with those hypotheses and cannot establish identity errors or select a rule.
 The completed `output/passive-review-20261019/human-identity-review-20261020`
-packet now has 491 human-attested crop labels across 33 person codes, eight
-uncertain crops and no pending crops after the five targeted visual rechecks.
-Its 240 fully labeled groups are single
-person; all 33 codes span multiple groups. Keep this as development evidence,
-not a later-visit holdout. The October 21 same-PNG re-embedding check matched all
-499 stored vectors above 0.9995 cosine, supporting the stored pixel/vector binding.
-Relaxing the fixed-reference rule or adding crop realignment still introduces
-labeled conflicts. Fixed encounter means with complete linkage at 0.75 reduce
-248 profiles to 225 without observed conflicts on these development labels,
-but same-person crop-pair recall only rises from 19.3% to 21.1%; no runtime change
-is accepted. The trial receipts stay beside the reviewed packet. Predictions
-and the candidate contract are frozen in `output/holdout-review-20261021` for
-178 later crops (94 new encounters), both alone and with the original gallery.
-Its `human-review/review-prompt.txt` requests visual labels, with existing human
-references for consistent person codes. Score the frozen predictions after
-review; do not tune on these validation labels. Numerical disagreement can
-nominate review cases, not overrule human labels. These retained observations
-do not establish physical-visit independence or missed-visitor coverage;
-production acceptance still needs those checks.
+packet has 491 human-attested labels and eight uncertain crops; the later
+`output/holdout-review-20261021/human-review` has 171 labels and seven uncertain
+crops, with neither packet pending. The later review reports conflated person
+codes in the old references and four crop-code claims that disagree with saved
+bindings. The old 33-person count and zero-conflict development scores cannot
+establish accuracy. Keep historical responses and predictions unchanged.
+`output/holdout-review-20261021/reconciliation/review-prompt.txt` requests exact
+reconciliation of 106 old crops; its working response retains the other 393
+decisions. Resolve those assignments before scoring joins between old and new
+sources or selecting a new rule. Attestation does not establish label correctness.
+
+The frozen fixed-encounter-mean/complete-link trial at 0.75 reduces 74 later
+profiles to 70, but recovers 67 correct crop-pair joins while losing 69. Both
+rules retain one supplied-label mixed encounter; stricter cross-encounter
+grouping cannot split it. Do not adopt or tune this trial on the validation
+labels. The comparison, frozen predictions and source checks remain in the
+existing output owners. Re-embedding all 677 exact PNGs matched stored vectors
+above 0.9995 cosine, supporting pixel/vector binding, not identity or track
+association. Numerical disagreement can nominate review cases, not overrule
+human labels. Retained observations do not establish physical-visit independence
+or missed-visitor coverage; production acceptance still needs those checks.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible

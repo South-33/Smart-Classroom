@@ -1131,7 +1131,7 @@ def candidate_diagnostics(
     Private label JSONL rows require encounter_id, person_id, visit_id,
     reviewed=true and the exact source_face_sha256 list. Recognizer output and
     suggested groups are not truth labels.
-    An optional crop-label packet scores the final grouping only; it supplies
+    An optional crop-label packet scores encounters and final groups; it supplies
     neither independent review provenance nor person/visit labels for replay.
     """
     with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
@@ -1273,11 +1273,23 @@ def candidate_diagnostics(
     if quality_reviews is not None:
         result["image_quality_review"] = _quality_review_summary(rows, quality_reviews)
     if crop_labels is not None:
-        result["supplied_crop_label_audit"] = audit_labels(crop_labels, assignments=[
+        crop_audit = audit_labels(crop_labels, assignments=[
             {"item_id": str(row["capture_id"]), "source_sha256": str(row["face_sha256"]),
              "group_id": profile_of[str(row["encounter_id"])]}
             for row in rows
         ])
+        # Encounters are tracker nominations, not verified identity units.
+        # A mixed encounter cannot be repaired by changing which encounters join.
+        encounter_audit = audit_labels(crop_labels, assignments=[
+            {"item_id": str(row["capture_id"]), "source_sha256": str(row["face_sha256"]),
+             "group_id": str(row["encounter_id"])} for row in rows
+        ])
+        crop_audit["mixed_encounters"] = [
+            {"encounter_id": item["group_id"], "labels": item["labels"],
+             "unresolved_items": item["unresolved_items"]}
+            for item in encounter_audit["mixed_groups"]
+        ]
+        result["supplied_crop_label_audit"] = crop_audit
     return result
 
 
@@ -1497,7 +1509,7 @@ def main() -> None:
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
     candidates.add_argument("--quality-reviews", type=Path, help="exact-source crop-quality JSONL; never identity labels")
-    candidates.add_argument("--crop-labels", type=Path, help="frozen supplied-label packet; scores current groups without inventing visits")
+    candidates.add_argument("--crop-labels", type=Path, help="frozen supplied-label packet; scores encounters and current groups without inventing visits")
     comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
     comparison.add_argument("path", type=Path, help="native face collection SQLite store")
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")

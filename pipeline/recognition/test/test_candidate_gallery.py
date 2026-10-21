@@ -961,7 +961,8 @@ def test_candidate_audit_uses_independent_cross_visit_labels_only(tmp_path) -> N
     store.close()
 
 
-def test_crop_label_packet_scores_current_groups_without_inventing_visits(tmp_path) -> None:
+@pytest.mark.parametrize("mixed_within_encounter", [False, True])
+def test_crop_label_packet_scores_current_groups_without_inventing_visits(tmp_path, mixed_within_encounter) -> None:
     import hashlib
     from pipeline.recognition.candidate_gallery import _capture_rows
     from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
@@ -989,7 +990,7 @@ def test_crop_label_packet_scores_current_groups_without_inventing_visits(tmp_pa
     (packet / "labels.jsonl").write_text("".join(json.dumps({
         "item_id": row["capture_id"], "source_sha256": row["face_sha256"],
         "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
-        "label": f"person-{row['track_id']}",
+        "label": f"person-{2 if mixed_within_encounter and row['frame_index'] == 12 else row['track_id']}",
     }) + "\n" for row in rows), encoding="utf-8")
     before = path.read_bytes()
     audit = candidate_diagnostics(path, crop_labels=packet)
@@ -999,6 +1000,9 @@ def test_crop_label_packet_scores_current_groups_without_inventing_visits(tmp_pa
     assert audit["identity_accuracy_established"] is False
     assert len(audit["supplied_crop_label_audit"]["mixed_groups"]) == 1
     assert audit["supplied_crop_label_audit"]["assignment_basis"] == "current_predictions"
+    expected_mixed = [{"encounter_id": str(rows[0]["encounter_id"]),
+                       "labels": ["person-1", "person-2"], "unresolved_items": 0}] if mixed_within_encounter else []
+    assert audit["supplied_crop_label_audit"]["mixed_encounters"] == expected_mixed
     assert path.read_bytes() == before
     store.close()
 
