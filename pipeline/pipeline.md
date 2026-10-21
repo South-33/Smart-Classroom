@@ -251,6 +251,9 @@ to correct one answer. `?` records unknown and `q` stops. One writer owns a pack
 pending/unknown items, mixed-label groups and labels appearing in multiple
 groups. Each answer saves atomically to private `labels.jsonl`. Identity decisions
 come from a human; the tool does not verify the reviewer or change live state.
+Reports also count joined/separated same-label and different-label crop pairs,
+excluding pending and uncertain items. Pair precision/recall describe correlated
+supplied-label crop pairs, not independent visits or population error rates.
 
 `label_audit prepare <snapshot.sqlite3> <new-packet>` freezes every retained PNG
 and automatic group into a self-contained offline `review.html`. It hides model
@@ -329,21 +332,26 @@ with those hypotheses and cannot establish identity errors or select a rule.
 The completed `output/passive-review-20261019/human-identity-review-20261020`
 packet has 491 human-attested labels and eight uncertain crops; the later
 `output/holdout-review-20261021/human-review` has 171 labels and seven uncertain
-crops, with neither packet pending. The later review reports conflated person
-codes in the old references and four crop-code claims that disagree with saved
-bindings. The old 33-person count and zero-conflict development scores cannot
-establish accuracy. Keep historical responses and predictions unchanged.
-`output/holdout-review-20261021/reconciliation/review-prompt.txt` requests exact
-reconciliation of 106 old crops; its working response retains the other 393
-decisions. Resolve those assignments before scoring joins between old and new
-sources or selecting a new rule. Attestation does not establish label correctness.
+crops, with neither packet pending. Reconciliation of 106 old crops changed
+exactly 55 labels, retained the four clerically miscited sources and left all
+later decisions unchanged. The old packet now has 41 codes, 34 fragmented across
+groups; retire the earlier 33-person interpretation. Historical responses and
+frozen predictions remain unchanged. Attestation does not establish correctness.
 
 The frozen fixed-encounter-mean/complete-link trial at 0.75 reduces 74 later
-profiles to 70, but recovers 67 correct crop-pair joins while losing 69. Both
-rules retain one supplied-label mixed encounter; stricter cross-encounter
-grouping cannot split it. Do not adopt or tune this trial on the validation
-labels. The comparison, frozen predictions and source checks remain in the
-existing output owners. Re-embedding all 677 exact PNGs matched stored vectors
+profiles to 70, but recovers 67 correct crop-pair joins while losing 69. On all
+677 sources, current grouping yields 319 profiles and three supplied-label
+mixed groups; the trial yields 289 and four. One mixed encounter is already
+inside a tracker epoch. Three cross-packet comparisons (17 crops) need human
+resolution in `output/holdout-review-20261021/cross-packet-recheck-20261021` to
+distinguish wrong joins from inconsistent codes. Do not adopt or tune the trial
+on these labels. An optimistic diagnostic supplying human-grouped references
+and allowing five existing selected views matched only 110 of 181 multi-source
+encounters correctly, chose a different label for ten and abstained on 61.
+References could come from later observations; this is not visit recall or an
+automatic grouping proposal. Larger reference banks alone are not supported.
+The comparison and source checks remain in the existing output owners.
+Re-embedding all 677 exact PNGs matched stored vectors
 above 0.9995 cosine, supporting pixel/vector binding, not identity or track
 association. Numerical disagreement can nominate review cases, not overrule
 human labels. Retained observations do not establish physical-visit independence

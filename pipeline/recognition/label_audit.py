@@ -8,7 +8,7 @@ Use one writer per packet. Raw labels are private, durable evaluation data.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import hashlib
 import json
 import os
@@ -118,14 +118,25 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
             groups_per_label[label].add(group)
     mixed = []
     complete = 0
+    same_joined = 0
+    all_joined = 0
     for group, identifiers in sorted(groups.items()):
         supplied = [labels.get(identifier, {}).get("label") for identifier in identifiers]
         known = {label for label in supplied if label is not None}
         unresolved = sum(label is None for label in supplied)
+        counts = Counter(label for label in supplied if label is not None)
+        same_joined += sum(count * (count - 1) // 2 for count in counts.values())
+        resolved = len(supplied) - unresolved
+        all_joined += resolved * (resolved - 1) // 2
         if len(known) > 1:
             mixed.append({"group_id": group, "labels": sorted(known), "unresolved_items": unresolved})
         complete += len(known) == 1 and unresolved == 0
     unknown = sum(row["label"] is None for row in labels.values())
+    label_counts = Counter(row["label"] for row in labels.values() if row["label"] is not None)
+    same_pairs = sum(count * (count - 1) // 2 for count in label_counts.values())
+    resolved = len(labels) - unknown
+    different_pairs = resolved * (resolved - 1) // 2 - same_pairs
+    wrong_joined = all_joined - same_joined
     evidence = {"origin": "unverified", "human_review_attested": False}
     provenance = packet / "label-evidence.json"
     if provenance.exists():
@@ -153,6 +164,14 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
         "pending_items": [item["item_id"] for item in items if item["item_id"] not in labels],
         "complete_single_label_groups": complete,
         "mixed_groups": mixed,
+        "labeled_crop_pairs": {
+            "same_label_joined": same_joined,
+            "same_label_separated": same_pairs - same_joined,
+            "different_labels_joined": wrong_joined,
+            "different_labels_separated": different_pairs - wrong_joined,
+        },
+        "crop_pair_join_precision": same_joined / all_joined if all_joined else None,
+        "same_label_crop_pair_recall": same_joined / same_pairs if same_pairs else None,
         "labels_in_multiple_groups": [
             {"label": label, "group_ids": sorted(identifiers)}
             for label, identifiers in sorted(groups_per_label.items()) if len(identifiers) > 1
@@ -160,6 +179,7 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
         "scope": "Consistency of supplied labels against source-bound assignments only. "
                  "Unknown and pending items cannot establish group purity. "
                  "Labels are not inferred or independently verified by this tool. "
+                 "Crop pairs are correlated, exclude unresolved items and are not independent trials. "
                  "Crop labels do not supply visit boundaries. "
                  "This is not an identity-recognition or population-accuracy result.",
     }

@@ -23,7 +23,11 @@ def _packet(tmp_path):
 
 def test_supplied_labels_resume_correct_and_keep_unknowns_unresolved(tmp_path, monkeypatch, capsys):
     packet = _packet(tmp_path)
-    assert audit_labels(packet)["review_status"] == "unreviewed"
+    unreviewed = audit_labels(packet)
+    assert unreviewed["review_status"] == "unreviewed"
+    assert unreviewed["crop_pair_join_precision"] is None
+    assert unreviewed["same_label_crop_pair_recall"] is None
+    assert not any(unreviewed["labeled_crop_pairs"].values())
     answers = iter(("A", "?", "q"))
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
     record_labels(packet)
@@ -39,6 +43,9 @@ def test_supplied_labels_resume_correct_and_keep_unknowns_unresolved(tmp_path, m
     assert result["mixed_groups"] == [{"group_id": "group-b", "labels": ["A", "B"], "unresolved_items": 0}]
     assert result["labels_in_multiple_groups"] == [{"label": "A", "group_ids": ["group-a", "group-b"]}]
     assert result["labeled_items"] == 3 and result["unknown_items"] == 1 and result["pending_items"] == []
+    assert result["labeled_crop_pairs"] == {"same_label_joined": 0, "same_label_separated": 1,
+                                            "different_labels_joined": 1, "different_labels_separated": 1}
+    assert result["crop_pair_join_precision"] == result["same_label_crop_pair_recall"] == 0
     answers = iter(("A",))
     monkeypatch.setattr("sys.argv", ["label_audit", "record", str(packet), "item-1"])
     main()
@@ -90,6 +97,9 @@ def test_predictions_score_new_groups_without_relabeling_or_changing_packet(tmp_
     before = {p.name: p.read_bytes() for p in packet.iterdir()}
     original = audit_labels(packet)
     assert original["mixed_groups"] == []
+    assert original["labeled_crop_pairs"] == {"same_label_joined": 2, "same_label_separated": 0,
+                                              "different_labels_joined": 0, "different_labels_separated": 4}
+    assert original["crop_pair_join_precision"] == original["same_label_crop_pair_recall"] == 1
     items = json.loads((packet / "manifest.json").read_bytes())["items"]
     merged = [{**item, "group_id": "new-group"} for item in items]
     report = audit_labels(packet, assignments=merged)
@@ -97,9 +107,17 @@ def test_predictions_score_new_groups_without_relabeling_or_changing_packet(tmp_
     assert report["groups"] == 1
     assert report["mixed_groups"] == [{"group_id": "new-group", "labels": ["A", "B"], "unresolved_items": 0}]
     assert report["assignments_sha256"] != original["assignments_sha256"]
+    assert report["labeled_crop_pairs"] == {"same_label_joined": 2, "same_label_separated": 0,
+                                            "different_labels_joined": 4, "different_labels_separated": 0}
+    assert report["crop_pair_join_precision"] == pytest.approx(1 / 3)
+    assert report["same_label_crop_pair_recall"] == 1
     assert audit_labels(packet, assignments=list(reversed(merged))) == report
     split = audit_labels(packet, assignments=[{**item, "group_id": item["item_id"]} for item in items])
     assert len(split["labels_in_multiple_groups"]) == 2
+    assert split["labeled_crop_pairs"] == {"same_label_joined": 0, "same_label_separated": 2,
+                                           "different_labels_joined": 0, "different_labels_separated": 4}
+    assert split["crop_pair_join_precision"] is None
+    assert split["same_label_crop_pair_recall"] == 0
     assert {p.name: p.read_bytes() for p in packet.iterdir()} == before
 
 
