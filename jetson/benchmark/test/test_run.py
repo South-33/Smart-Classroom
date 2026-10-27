@@ -1144,7 +1144,7 @@ def test_client_worker_command_reuses_saved_systemd_policy(tmp_path):
     ]
 
 
-def test_benchmark_remote_keeps_display_access_without_service_credentials(monkeypatch):
+def test_benchmark_media_keeps_display_access_without_service_credentials(monkeypatch):
     from ui.dashboard.terminal.power import DisplayPower
 
     display_policy = {"mode": "daytime", "idle_seconds": 9,
@@ -1159,11 +1159,11 @@ def test_benchmark_remote_keeps_display_access_without_service_credentials(monke
 
     settings = benchmark.service_settings()
 
-    assert settings["remote"]["environment"] == {
+    assert settings["media"]["environment"] == {
         "DISPLAY": ":7", "XAUTHORITY": "/tmp/test-display-auth",
         "SMARTCAMPUS_JETSON_GPU_PROFILE": "balanced",
     }
-    assert settings["engine"]["environment"] == settings["recorder"]["environment"] == {
+    assert settings["engine"]["environment"] == settings["recorder"]["environment"] == settings["remote"]["environment"] == {
         "SMARTCAMPUS_JETSON_GPU_PROFILE": "balanced",
     }
     assert settings["display_power"] == display_policy
@@ -1266,7 +1266,7 @@ def test_appliance_clients_get_graceful_signal_before_systemd_stop(monkeypatch):
 
 
 @pytest.mark.parametrize("failed",[False,True])
-@pytest.mark.parametrize("initial",[(benchmark.UNITS[0],benchmark.UNITS[3]),(benchmark.UNITS[3],)])
+@pytest.mark.parametrize("initial",[(benchmark.PAUSED_UNITS[0],benchmark.PASSIVE_UNITS[0]),(benchmark.PASSIVE_UNITS[0],)])
 def test_restore_preserves_previous_service_state(tmp_path,monkeypatch,failed,initial):
     active = set(initial)
     previous = list(active)
@@ -1278,7 +1278,7 @@ def test_restore_preserves_previous_service_state(tmp_path,monkeypatch,failed,in
             return SimpleNamespace(returncode=1)
         if action == "start":
             active.update(args[3:])
-            if benchmark.UNITS[3] in args[3:]:active.add(benchmark.UNITS[0])
+            if benchmark.PASSIVE_UNITS[0] in args[3:]:active.add(benchmark.PAUSED_UNITS[0])
         else:
             active.difference_update(args[3:])
         return SimpleNamespace(returncode=0)
@@ -1317,8 +1317,8 @@ def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch,mask_failur
         if action == "start":
             allowed = [unit for unit in units if unit not in masked]
             active.update(allowed)
-            if benchmark.UNITS[3] in allowed and benchmark.UNITS[0] not in masked:
-                active.add(benchmark.UNITS[0])
+            if benchmark.PASSIVE_UNITS[0] in allowed and benchmark.PAUSED_UNITS[0] not in masked:
+                active.add(benchmark.PAUSED_UNITS[0])
         else:
             active.difference_update(units)
         return SimpleNamespace(returncode=0)
@@ -1332,24 +1332,24 @@ def test_pause_handles_terminal_starting_engine(tmp_path,monkeypatch,mask_failur
                 pytest.fail("partially failed masking must abort the run")
     else:
         with benchmark.PilotServices(tmp_path/"services.json"):
-            assert active == set(benchmark.UNITS[3:])
-            assert masked == set(benchmark.UNITS[:3])
+            assert active == set(benchmark.PASSIVE_UNITS)
+            assert masked == set(benchmark.PAUSED_UNITS)
             # An outside recovery/start attempt cannot steal the cameras or IPC.
-            systemctl(["systemctl","--user","start",*benchmark.UNITS[:3]])
-            assert active == set(benchmark.UNITS[3:])
+            systemctl(["systemctl","--user","start",*benchmark.PAUSED_UNITS])
+            assert active == set(benchmark.PASSIVE_UNITS)
     assert active == set(benchmark.UNITS)
     assert not masked
 
 
 def test_recovery_unmasks_benchmark_pilot_before_restoring(tmp_path, monkeypatch):
-    masked = set(benchmark.UNITS[:3])
+    masked = set(benchmark.PAUSED_UNITS)
     active = set()
     services = benchmark.PilotServices(tmp_path/"services.json")
     services.active = list(benchmark.UNITS)
     services.state = {
         "active": list(benchmark.UNITS),
         "restored": False,
-        "runtime_masked_units": list(benchmark.UNITS[:3]),
+        "runtime_masked_units": list(benchmark.PAUSED_UNITS),
     }
 
     def systemctl(args, **_):

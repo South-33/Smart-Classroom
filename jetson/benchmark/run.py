@@ -34,10 +34,15 @@ from pipeline.preview.ipc import default_ipc_dir, read_status
 from pipeline.runtime.timing_trace import stage_marker
 
 
-UNITS = [
+PAUSED_UNITS = [
     f"smartcampus-{name}.service"
-    for name in ("engine", "recorder", "remote", "portal", "terminal", "telemetry")
+    for name in ("engine", "recorder", "media", "remote", "shared")
 ]
+PASSIVE_UNITS = [
+    f"smartcampus-{name}.service"
+    for name in ("terminal", "telemetry")
+]
+UNITS = [*PAUSED_UNITS, *PASSIVE_UNITS]
 SERVICE_USER_ENV = "SMARTCAMPUS_BENCHMARK_SERVICE_USER"
 CLIENT_RESOURCE_PROPERTIES = (
     "MemoryHigh",
@@ -235,7 +240,8 @@ def service_settings() -> dict:
     from ui.dashboard.terminal.power import DisplayPower
 
     settings = {}
-    for name, unit in zip(("engine", "recorder", "remote"), UNITS[:3], strict=True):
+    for name in ("engine", "recorder", "media", "remote"):
+        unit = f"smartcampus-{name}.service"
         pid = int(subprocess.check_output(
             _user_manager_command("systemctl", "show", "--value", "-p", "MainPID", unit)
         ))
@@ -265,7 +271,7 @@ def service_settings() -> dict:
             key, _, value = item.partition("=")
             if key.startswith("SMARTCAMPUS_JETSON_") or key in {
                 "MALLOC_ARENA_MAX", "PYTORCH_CUDA_ALLOC_CONF"} or (
-                    name == "remote" and key in {"DISPLAY", "XAUTHORITY"}
+                    name == "media" and key in {"DISPLAY", "XAUTHORITY"}
                 ):
                 values[key] = value
         settings[name] = {
@@ -473,8 +479,8 @@ class PilotServices:
             # These remain real service processes and consume the benchmark IPC.
             # Terminal Wants=engine can start the pilot even when terminal is
             # already active. Start clients first, then pause all pilot writers.
-            subprocess.run(_user_manager_command("systemctl", "start", *UNITS[3:]), check=True)
-            subprocess.run(_user_manager_command("systemctl", "stop", *UNITS[:3]), check=True)
+            subprocess.run(_user_manager_command("systemctl", "start", *PASSIVE_UNITS), check=True)
+            subprocess.run(_user_manager_command("systemctl", "stop", *PAUSED_UNITS), check=True)
             # Recovery timers, terminal dependencies, or another service action
             # must not reactivate a production IPC/camera owner while the
             # benchmark owns the physical cameras. Runtime masks disappear on
@@ -482,16 +488,16 @@ class PilotServices:
             # recovery before the original service state is restored.
             # Save recovery intent before systemctl, which can mask only some
             # units before failing or being interrupted.
-            self.state["runtime_masked_units"] = list(UNITS[:3])
+            self.state["runtime_masked_units"] = list(PAUSED_UNITS)
             self.save()
             subprocess.run(
-                _user_manager_command("systemctl", "mask", "--runtime", *UNITS[:3]),
+                _user_manager_command("systemctl", "mask", "--runtime", *PAUSED_UNITS),
                 check=True,
             )
             if any(subprocess.run(
                 _user_manager_command("systemctl", "is-active", "--quiet", unit)
             ).returncode == 0
-                   for unit in UNITS[:3]):
+                   for unit in PAUSED_UNITS):
                 raise RuntimeError("A pilot writer is still active; cameras cannot be shared with the benchmark")
         except BaseException:
             self.restore()
@@ -1410,6 +1416,22 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
                 recorder.run()
         else:
             recorder.run()
+    elif kind == "media":
+        from ui.dashboard.server.media import RemotePreviewEncoder
+
+        media = RemotePreviewEncoder(
+            ipc_dir=ipc,
+            fps=selected.preview.fps,
+            jpeg_quality=selected.preview.jpeg_quality,
+        )
+        shutdown_requested = threading.Event()
+        signal.signal(signal.SIGTERM, lambda *_: shutdown_requested.set())
+        media.start()
+        try:
+            while not shutdown_requested.wait(1.0):
+                pass
+        finally:
+            media.close()
     else:
         from ui.dashboard.server.server import RemoteServer
         server = RemoteServer(host="127.0.0.1",port=port,ipc_dir=ipc,
@@ -1794,6 +1816,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                 for unit in client_units or ():
                     if "-recorder-" in unit:
                         service_units["recorder"] = unit
+                    elif "-media-" in unit:
+                        service_units["media"] = unit
                     elif "-remote-" in unit:
                         service_units["remote"] = unit
                 service_cgroups = []
@@ -1962,7 +1986,7 @@ def run(
     # Attribute remote-preview CPU without changing the production service.
     # The benchmark already polls remote status once per second; timing only
     # adds two cheap thread CPU reads around existing camera/LCD work.
-    settings["remote"]["environment"]["SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING"] = "1"
+    settings["media"]["environment"]["SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING"] = "1"
     if recorder_io_timing:
         settings["recorder"]["environment"]["SMARTCAMPUS_BENCHMARK_RECORDER_IO_TIMING"] = "1"
     overrides = dict(performance_overrides or {})
@@ -2049,7 +2073,7 @@ def run(
                 "embedding_seconds":self.face_embedder.batch_seconds,"nominal_fps":self.scheduler.nominal_fps},indent=2))
             # Start readers after production clears its previous IPC files.
             # A reader started earlier could hold the old shared-memory file.
-            for kind in ("recorder","remote"):
+            for kind in ("recorder", "media", "remote"):
                 unit = f"smartcampus-benchmark-{kind}-{self.run_id[:12]}.service"
                 services.register_client(unit)
                 with (root/f"{kind}.log").open("w") as log:
@@ -2170,7 +2194,7 @@ def run(
                 if failed_clients:
                     errors.append(
                         "Appliance clients did not stop cleanly: "
-                        f"{result['client_exit_codes']}. Read recorder.log and remote.log."
+                        f"{result['client_exit_codes']}. Read recorder.log, media.log and remote.log."
                     )
                 result["recorder"] = read_recorder_status(path=root/"recorder.json")
                 recorder_io_path = root/"recorder-io.json"
