@@ -489,18 +489,23 @@ class RecordingLibrary:
         if page_size < 1 or page_size > 100:
             raise ValueError("recording page size must be between 1 and 100")
 
-        snapshot = self._day_snapshot(normalized_day)
+        root = self.root()
         corrections, _correction_revision = self._manual_identity_state()
         day_start, day_end = self.day_bounds(normalized_day)
         recordings: list[dict[str, Any]] = []
         has_more = False
 
-        for session_dir, manifest in sorted(
-            snapshot.manifests,
-            key=lambda item: item[0].name,
+        for manifest_path in sorted(
+            self._day_manifest_paths(root, normalized_day),
+            key=lambda path: path.parent.name,
             reverse=True,
         ):
+            session_dir = manifest_path.parent
             if cursor and session_dir.name >= cursor:
+                continue
+            try:
+                manifest = load_manifest(session_dir)
+            except (OSError, ValueError, TypeError):
                 continue
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             duration = max(0.0, self._coverage_duration(manifest))
@@ -523,7 +528,7 @@ class RecordingLibrary:
                 continue
 
         return {
-            "available": snapshot.root_available,
+            "available": root.is_dir(),
             "date": normalized_day,
             "recordings": recordings,
             "next_before": recordings[-1]["session_id"] if has_more and recordings else None,

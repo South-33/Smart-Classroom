@@ -1310,6 +1310,13 @@ def test_recording_day_page_is_stable_and_only_catalogs_visible_items(tmp_path, 
         return original(session_dir, manifest, **kwargs)
 
     monkeypatch.setattr(library, "_catalog_item", counted)
+    monkeypatch.setattr(
+        library,
+        "_day_snapshot",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("paged recording browse must not retain a whole-day snapshot")
+        ),
+    )
     try:
         first = library.list_day_page("2026-08-25", limit=2)
         assert [item["session_id"] for item in first["recordings"]] == [
