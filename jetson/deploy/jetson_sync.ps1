@@ -92,6 +92,19 @@ $remoteStage = "/tmp/smartcampus-jetson-sync-$syncId-stage"
 $remoteDeploymentManifest = "/tmp/smartcampus-deployment-manifest-$syncId.json"
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
+function Get-Sha256Hex {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $stream = [System.IO.File]::OpenRead($Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([System.BitConverter]::ToString($sha.ComputeHash($stream))).Replace("-", "").ToLowerInvariant()
+    }
+    finally {
+        $sha.Dispose()
+        $stream.Dispose()
+    }
+}
+
 function Convert-ToSyncPath {
     param([string]$Path)
     $converted = $Path.Replace("\", "/")
@@ -383,7 +396,7 @@ function Write-DeploymentManifest {
             ForEach-Object {
                 $relative = [string]$_.Path
                 $fullPath = Join-Path $repoRoot $relative
-                $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath).Hash.ToLowerInvariant()
+                $hash = Get-Sha256Hex -Path $fullPath
                 [ordered]@{
                     path = $relative
                     bytes = [int64]$_.Length
