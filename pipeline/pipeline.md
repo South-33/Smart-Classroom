@@ -528,6 +528,12 @@ The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and oper
 
 `attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence, adds exact footage links and applies journal precedence. The dashboard route calls it. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
 
+`attendance/store.py:read_attendance_journal_day` owns the cheaper primary-
+evidence view for read-only stakeholder traffic. It reads the indexed SQLite
+journal and confirmed manual corrections only; it deliberately does not scan the
+recording archive or discover footage links. Keep that distinction explicit so
+many portal viewers cannot turn an attendance page load into archive work.
+
 The recording day catalog and attendance calendar reuse cached manifests on
 ordinary dashboard polls. Once per minute, when requested, they recheck file
 fingerprints so separate review-summary backfills cannot remain stale forever.

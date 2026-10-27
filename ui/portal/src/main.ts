@@ -45,21 +45,17 @@ type Health = {
   };
 };
 
-type RecordingLink = { session_id: string; at_seconds: number } | null;
 type AttendancePerson = {
   label: string;
   first_seen: number;
   last_seen: number;
   observations: number;
-  first_recording: RecordingLink;
-  last_recording: RecordingLink;
 };
 type Attendance = {
   available: boolean;
   date: string;
   complete: boolean;
   people: AttendancePerson[];
-  movement: { entries: number; exits: number; needs_review: number };
   error?: string;
 };
 type Recording = {
@@ -175,8 +171,7 @@ function renderOverview(): string {
 }
 
 function attendanceRow(person: AttendancePerson): string {
-  const link = person.first_recording || person.last_recording;
-  return `<div class="table-row"><strong>${escapeHtml(person.label)}</strong><span>${escapeHtml(formatCampusTime(person.first_seen))}</span><span>${escapeHtml(formatCampusTime(person.last_seen))}</span><span class="row-action"><small>${person.observations} observation${person.observations === 1 ? "" : "s"}</small>${link ? `<button class="text-button" type="button" data-evidence-session="${escapeHtml(link.session_id)}" data-evidence-at="${link.at_seconds}">View evidence</button>` : ""}</span></div>`;
+  return `<div class="table-row"><strong>${escapeHtml(person.label)}</strong><span>${escapeHtml(formatCampusTime(person.first_seen))}</span><span>${escapeHtml(formatCampusTime(person.last_seen))}</span><span class="row-action"><small>${person.observations} observation${person.observations === 1 ? "" : "s"}</small></span></div>`;
 }
 
 function renderAttendance(): string {
@@ -196,19 +191,14 @@ function renderAttendance(): string {
     );
   } else {
     body = `
-      <section class="summary-strip">
-        <div><strong>${rows.length}</strong><span>people observed</span></div>
-        <div><strong>${attendance.movement.entries}</strong><span>confirmed entries</span></div>
-        <div><strong>${attendance.movement.exits}</strong><span>confirmed exits</span></div>
-      </section>
-      ${!attendance.complete ? `<div class="notice">Some evidence sources are incomplete for this day. Values shown are the observations that are available.</div>` : ""}
+      ${!attendance.complete ? `<div class="notice">The attendance journal reached its safety limit for this day. Values shown are the observations that are available.</div>` : ""}
       <section class="table-card">
-        <div class="table-head"><span>Person</span><span>First observed</span><span>Last observed</span><span>Evidence</span></div>
+        <div class="table-head"><span>Person</span><span>First observed</span><span>Last observed</span><span>Observations</span></div>
         ${rows.map(attendanceRow).join("")}
       </section>`;
   }
   return `
-    <section class="page-head"><div><p class="eyebrow">Observed activity</p><h1>Attendance</h1><p>People observed by SmartCampus on the campus day. No observation is not treated as proof of absence.</p></div></section>
+    <section class="page-head"><div><p class="eyebrow">Observed activity</p><h1>Attendance</h1><p>Named observations from the attendance journal. No observation is not treated as proof of absence.</p></div></section>
     <section class="toolbar">
       <label>Date<input id="attendance-date" type="date" value="${escapeHtml(attendanceDate)}" max="${campusDate()}" /></label>
       <span class="toolbar-meta">${rows.length} observed</span>
@@ -310,12 +300,6 @@ function bind(): void {
     button.textContent = "Loading...";
     void loadRecordings(true);
   });
-  app.querySelectorAll<HTMLButtonElement>("[data-evidence-session]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const session = button.dataset.evidenceSession;
-      if (session) void openEvidence(session, Number(button.dataset.evidenceAt ?? 0));
-    });
-  });
   const slider = app.querySelector<HTMLInputElement>("#recording-position");
   slider?.addEventListener("input", () => {
     const label = app.querySelector<HTMLElement>("#position-label");
@@ -367,7 +351,6 @@ async function loadAttendance(): Promise<void> {
       date: attendanceDate,
       complete: false,
       people: [],
-      movement: { entries: 0, exits: 0, needs_review: 0 },
       error: error instanceof Error ? error.message : String(error),
     };
   }
@@ -420,21 +403,6 @@ function selectRecording(item: Recording | null, atSeconds?: number): void {
   selectedSeconds = Math.max(0, Math.min(item?.duration_seconds ?? 0, requested));
   render();
   void loadFrames();
-}
-
-async function openEvidence(sessionId: string, atSeconds: number): Promise<void> {
-  page = "recordings";
-  recordingDate = attendanceDate;
-  recordings = null;
-  render();
-  const [current, direct] = await Promise.all([
-    loadRecordings(),
-    api<Recording>(`/api/v1/recordings/${encodeURIComponent(sessionId)}`).catch(() => null),
-  ]);
-  const item = direct ?? current?.recordings.find(
-    (recording) => recording.session_id === sessionId,
-  ) ?? null;
-  if (item) selectRecording(item, atSeconds);
 }
 
 async function loadFrames(): Promise<void> {

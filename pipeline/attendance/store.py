@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from bisect import bisect_left, insort
 from contextlib import closing
+from datetime import datetime, timedelta
 import hashlib
 import itertools
 import json
@@ -12,6 +13,8 @@ import sqlite3
 import threading
 import time
 from typing import Any, Mapping, Sequence, TYPE_CHECKING
+
+from pipeline.runtime.site_time import SITE_TIME_ZONE
 
 if TYPE_CHECKING:
     from pipeline.recording.library import RecordingLibrary
@@ -606,6 +609,71 @@ def _manual_correction_attendance_event(
         "detail": "Operator-labeled passage identity",
         "identity_source": "manual",
         "historical_source": "recording_manual",
+    }
+
+
+def read_attendance_journal_day(day: str, *, path: Path) -> dict[str, Any]:
+    """Read the indexed attendance journal without scanning saved recordings.
+
+    This is the fast primary-evidence view used by read-only stakeholders.
+    Recording recovery and exact footage links remain owned by
+    :func:`read_attendance_day` for operator workflows that explicitly need
+    those heavier semantics.
+    """
+
+    value = str(day).strip()
+    try:
+        start = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=SITE_TIME_ZONE)
+    except ValueError as exc:
+        raise ValueError("date must be YYYY-MM-DD") from exc
+    if start.date().isoformat() != value:
+        raise ValueError("date must be YYYY-MM-DD")
+    start_epoch = start.timestamp()
+    end_epoch = (start + timedelta(days=1)).timestamp()
+    journal = read_attendance_events(
+        path=path,
+        start_epoch=start_epoch,
+        end_epoch=end_epoch,
+        limit=20_000,
+    )
+    journal_available = bool(journal.get("available", True))
+    if not journal_available:
+        return {
+            "available": False,
+            "date": value,
+            "complete": False,
+            "events": [],
+            **({"error": str(journal.get("error"))} if journal.get("error") else {}),
+        }
+
+    corrections = read_manual_passage_corrections(path=path)
+    journal_events = [
+        _apply_manual_correction(event, corrections)
+        for event in (journal.get("events") if isinstance(journal.get("events"), list) else [])
+        if isinstance(event, dict)
+    ]
+    represented_passages = {
+        str(event.get("passage_event_id") or "").strip()
+        for event in journal_events
+        if str(event.get("passage_event_id") or "").strip()
+    }
+    for passage_id, correction in corrections.items():
+        if passage_id in represented_passages:
+            continue
+        event = _manual_correction_attendance_event(
+            passage_id,
+            correction,
+            start_epoch=start_epoch,
+            end_epoch=end_epoch,
+        )
+        if event is not None:
+            journal_events.append(event)
+    events = merge_attendance_evidence(journal_events, [])
+    return {
+        "available": True,
+        "date": value,
+        "complete": bool(journal.get("complete", True)),
+        "events": events,
     }
 
 

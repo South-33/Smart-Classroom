@@ -5,10 +5,13 @@ from datetime import datetime, timezone
 import sqlite3
 import time
 
+import pytest
+
 from pipeline.attendance.calendar import AttendanceCalendar
 from pipeline.attendance.store import (
     AttendanceStore,
     merge_attendance_evidence,
+    read_attendance_journal_day,
     read_attendance_events,
     read_attendance_day,
     set_manual_passage_correction,
@@ -124,6 +127,38 @@ def test_unconfirmed_manual_correction_does_not_invent_attendance(tmp_path) -> N
     )
 
     assert payload["events"] == []
+
+
+def test_journal_day_applies_confirmed_corrections_without_recording_owner(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="journal-only")
+    occurred_at = datetime(2026, 10, 8, 1, 0, tzinfo=timezone.utc).timestamp()
+    set_manual_passage_correction(
+        path=path,
+        passage_event_id="passage-manual",
+        identity_label="Alice",
+        occurred_at=occurred_at,
+        direction="entry",
+        status="confirmed",
+        camera_role="inside_cam",
+        confidence=0.93,
+    )
+
+    payload = read_attendance_journal_day("2026-10-08", path=path)
+
+    assert payload["available"] is True
+    assert payload["complete"] is True
+    assert [(event["identity_label"], event["kind"]) for event in payload["events"]] == [
+        ("Alice", "entered")
+    ]
+
+
+def test_journal_day_rejects_invalid_date_without_touching_recordings(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="journal-only")
+
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        read_attendance_journal_day("2026-10-8", path=path)
 
 
 def test_site_day_is_phnom_penh_for_python_and_sqlite_calendar(tmp_path) -> None:

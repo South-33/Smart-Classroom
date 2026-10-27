@@ -64,12 +64,6 @@ main { min-width: 0; padding: 34px 34px 70px; border-left: 1px solid #e1e3dd; mi
 .toolbar label { display: flex; align-items: center; gap: 10px; color: #6d746b; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .toolbar input { border: 1px solid #d4d8d0; border-radius: 8px; padding: 7px 9px; background: #fff; color: #20241f; }
 .toolbar-meta { font-size: 13px; color: #747a72; }
-.summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #dde0d9; border-radius: 12px; background: #f9faf7; margin-bottom: 14px; overflow: hidden; }
-.summary-strip div { padding: 15px 18px; border-right: 1px solid #e0e3dc; }
-.summary-strip div:last-child { border: 0; }
-.summary-strip strong, .summary-strip span { display: block; }
-.summary-strip strong { font-size: 22px; }
-.summary-strip span { margin-top: 3px; color: #737a71; font-size: 12px; }
 .notice { padding: 12px 14px; margin-bottom: 14px; border: 1px solid #ead8b7; background: #fff8e9; border-radius: 10px; color: #765b2c; font-size: 13px; }
 
 .table-card { border: 1px solid #dde0d9; border-radius: 13px; overflow: hidden; background: #fbfcf9; }
@@ -131,9 +125,7 @@ main { min-width: 0; padding: 34px 34px 70px; border-left: 1px solid #e1e3dd; mi
   .connection span { margin-right: 0; }
   main { padding: 22px 14px 54px; }
   .page-head { align-items: end; }
-  .metric-grid, .summary-strip { grid-template-columns: 1fr; }
-  .summary-strip div { border-right: 0; border-bottom: 1px solid #e0e3dc; }
-  .summary-strip div:last-child { border-bottom: 0; }
+  .metric-grid { grid-template-columns: 1fr; }
   .table-head { display: none; }
   .table-row { grid-template-columns: 1fr 1fr; row-gap: 7px; }
   .table-row strong { grid-column: 1 / -1; }

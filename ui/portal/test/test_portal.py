@@ -200,14 +200,13 @@ def test_attendance_projection_aggregates_people_and_drops_internal_evidence() -
             "first_seen": 100.0,
             "last_seen": 140.0,
             "observations": 2,
-            "first_recording": {"session_id": "session-1", "at_seconds": 1.5},
-            "last_recording": None,
         }
     ]
     serialized = json.dumps(payload)
     assert "private-event-id" not in serialized
     assert "track_id" not in serialized
     assert "confidence" not in serialized
+    assert "recording_session_id" not in serialized
 
 
 def test_recording_projection_omits_internal_metadata() -> None:
@@ -359,6 +358,60 @@ def test_concurrent_health_requests_share_one_source_read(tmp_path, monkeypatch)
         assert [status for status, _headers, _body in results] == [200] * 48
         assert calls == 1
         assert all(json.loads(body)["healthy"] is True for _status, _headers, body in results)
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def test_concurrent_attendance_requests_share_one_journal_read(tmp_path, monkeypatch) -> None:
+    server = _portal(tmp_path)
+    calls = 0
+    call_lock = threading.Lock()
+
+    def fake_journal(day: str, *, path: Path) -> dict:
+        nonlocal calls
+        assert day == "2026-10-27"
+        assert path == server.attendance_path
+        with call_lock:
+            calls += 1
+        time.sleep(0.05)
+        return {
+            "available": True,
+            "date": day,
+            "complete": True,
+            "events": [
+                {
+                    "identity_label": "Alice",
+                    "occurred_at": 100.0,
+                    "kind": "seen_inside",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(portal_owner, "read_attendance_journal_day", fake_journal)
+    monkeypatch.setattr(
+        server.recordings,
+        "attendance_evidence",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("stakeholder attendance must not scan recording evidence")
+        ),
+    )
+    thread = _start(server)
+    try:
+        path = "/api/v1/attendance?date=2026-10-27"
+        with ThreadPoolExecutor(max_workers=24) as executor:
+            results = list(
+                executor.map(
+                    lambda _index: _request(server.httpd.server_port, "GET", path),
+                    range(48),
+                )
+            )
+        assert [status for status, _headers, _body in results] == [200] * 48
+        assert calls == 1
+        assert all(
+            json.loads(body)["people"][0]["label"] == "Alice"
+            for _status, _headers, body in results
+        )
     finally:
         server.shutdown()
         thread.join(timeout=3)

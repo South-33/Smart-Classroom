@@ -375,8 +375,10 @@ The stakeholder frontend is plain Vite/TypeScript with no runtime framework or
 external assets. It does not stream live cameras or continuously play saved
 footage. Metadata reads use short shared TTL caches with concurrent-request
 coalescing. Recording lists are newest-first cursor pages, so one viewer never
-forces a whole busy day of session summaries into every browser; attendance
-evidence can fetch its one recording directly. Identical saved-frame requests
+forces a whole busy day of session summaries into every browser. Stakeholder
+attendance uses the indexed SQLite journal only; it does not run recording
+recovery or footage-link discovery on page load. The operator dashboard keeps
+the heavier journal-plus-recording recovery path. Identical saved-frame requests
 share one result, and all saved-frame decode runs through one low-priority lane
 so viewer bursts cannot create parallel decode work on the Jetson. Sensitive API
 and saved-frame responses remain `private, no-store`; the process-local caches

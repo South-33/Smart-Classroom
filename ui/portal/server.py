@@ -21,7 +21,7 @@ from starlette.staticfiles import StaticFiles
 import uvicorn
 
 from jetson.deploy.record_engine_health import default_output_path as default_telemetry_path
-from pipeline.attendance.store import default_attendance_path, read_attendance_day
+from pipeline.attendance.store import default_attendance_path, read_attendance_journal_day
 from pipeline.recording.library import RecordingFrame, RecordingLibrary
 from pipeline.recording.status import default_recorder_status_path, read_recorder_status
 
@@ -216,11 +216,6 @@ def _safe_attendance(payload: Mapping[str, Any]) -> dict[str, Any]:
         occurred_at = _number(raw.get("occurred_at"))
         if not label or label.casefold().startswith("unknown") or occurred_at is None:
             continue
-        link = None
-        session_id = str(raw.get("recording_session_id") or "").strip()
-        recording_at = _number(raw.get("recording_at_seconds"))
-        if session_id and recording_at is not None:
-            link = {"session_id": session_id, "at_seconds": recording_at}
         current = people.get(label)
         if current is None:
             people[label] = {
@@ -228,30 +223,23 @@ def _safe_attendance(payload: Mapping[str, Any]) -> dict[str, Any]:
                 "first_seen": occurred_at,
                 "last_seen": occurred_at,
                 "observations": 1,
-                "first_recording": link,
-                "last_recording": link,
             }
             continue
         current["observations"] += 1
         if occurred_at < current["first_seen"]:
             current["first_seen"] = occurred_at
-            current["first_recording"] = link
         if occurred_at > current["last_seen"]:
             current["last_seen"] = occurred_at
-            current["last_recording"] = link
-    movement = _mapping(payload.get("movement_summary"))
+    complete = payload.get("complete")
+    if not isinstance(complete, bool):
+        complete = bool(payload.get("journal_complete")) and bool(
+            payload.get("recording_available")
+        )
     return {
         "available": bool(payload.get("available")),
         "date": str(payload.get("date") or ""),
-        "complete": bool(payload.get("journal_complete")) and bool(
-            payload.get("recording_available")
-        ),
+        "complete": complete,
         "people": sorted(people.values(), key=lambda item: (item["first_seen"], item["label"])),
-        "movement": {
-            "entries": int(movement.get("entries") or 0),
-            "exits": int(movement.get("exits") or 0),
-            "needs_review": int(movement.get("needs_review") or 0),
-        },
         **({"error": str(payload.get("error"))} if payload.get("error") else {}),
     }
 
@@ -393,11 +381,6 @@ class PortalServer:
                 self._recording_frame,
                 methods=["GET"],
             ),
-            Route(
-                "/api/v1/recordings/{session_id:str}",
-                self._recording_item,
-                methods=["GET"],
-            ),
             Route("/api/v1/{path:path}", self._api_not_found, methods=["GET"]),
             Mount(
                 "/",
@@ -433,13 +416,12 @@ class PortalServer:
         ).strip()
 
         async def load() -> dict[str, Any]:
-            async with self._archive_slots:
-                payload = await read_attendance_day(
-                    day,
-                    path=self.attendance_path,
-                    recordings=self.recordings,
-                )
-                return _safe_attendance(payload)
+            payload = await run_in_threadpool(
+                read_attendance_journal_day,
+                day,
+                path=self.attendance_path,
+            )
+            return _safe_attendance(payload)
 
         try:
             payload = await self._metadata_cache.get(
@@ -473,26 +455,6 @@ class PortalServer:
             )
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
-        return self._json(payload)
-
-    async def _recording_item(self, request: Request) -> Response:
-        session_id = str(request.path_params.get("session_id") or "").strip()
-
-        async def load() -> dict[str, Any]:
-            async with self._archive_slots:
-                item = await run_in_threadpool(self.recordings.recording_item, session_id)
-                return _safe_recording(item)
-
-        try:
-            payload = await self._metadata_cache.get(
-                ("recording", session_id),
-                ttl_seconds=METADATA_CACHE_SECONDS,
-                loader=load,
-            )
-        except ValueError as exc:
-            return self._json({"error": str(exc)}, status_code=400)
-        except FileNotFoundError:
-            return self._json({"error": "recording not found"}, status_code=404)
         return self._json(payload)
 
     async def _decode_frame(

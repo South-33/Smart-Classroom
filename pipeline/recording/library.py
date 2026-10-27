@@ -534,17 +534,6 @@ class RecordingLibrary:
             "next_before": recordings[-1]["session_id"] if has_more and recordings else None,
         }
 
-    def recording_item(self, session_id: str) -> dict[str, Any]:
-        """Return one catalog item for a saved recording session."""
-
-        session_dir, manifest = self._session(session_id)
-        corrections, _correction_revision = self._manual_identity_state()
-        return self._catalog_item(
-            session_dir,
-            manifest,
-            manual_corrections=corrections,
-        )
-
     def unnamed_activity(self, day: str) -> dict[str, Any]:
         """Project saved anonymous-presence intervals without treating tracks as people."""
         normalized_day = self._validate_day(day)

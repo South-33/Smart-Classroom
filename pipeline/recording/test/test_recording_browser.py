@@ -1339,7 +1339,6 @@ def test_recording_day_page_is_stable_and_only_catalogs_visible_items(tmp_path, 
         assert second["next_before"] is None
         assert cataloged == [sessions[1].name, sessions[0].name]
 
-        assert library.recording_item(sessions[0].name)["session_id"] == sessions[0].name
     finally:
         library.close()
 
