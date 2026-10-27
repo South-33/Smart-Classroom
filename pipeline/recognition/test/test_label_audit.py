@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from pipeline.recognition.label_audit import attach_review_context, audit_labels, import_review, main, record_labels
+from pipeline.recognition.label_audit import attach_review_context, audit_labels, import_review
 
 
 def _packet(tmp_path):
@@ -21,48 +21,18 @@ def _packet(tmp_path):
     return packet
 
 
-def test_supplied_labels_resume_correct_and_keep_unknowns_unresolved(tmp_path, monkeypatch, capsys):
-    packet = _packet(tmp_path)
-    unreviewed = audit_labels(packet)
-    assert unreviewed["review_status"] == "unreviewed"
-    assert unreviewed["crop_pair_join_precision"] is None
-    assert unreviewed["same_label_crop_pair_recall"] is None
-    assert not any(unreviewed["labeled_crop_pairs"].values())
-    answers = iter(("A", "?", "q"))
-    monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    record_labels(packet)
-    partial = audit_labels(packet)
-    assert partial["labeled_items"] == 1 and partial["unknown_items"] == 1
-    assert partial["review_status"] == "partial"
-    assert partial["pending_items"] == ["item-2", "item-3"]
-    assert partial["complete_single_label_groups"] == 0
-    assert partial["mixed_groups"] == [] and partial["labels_in_multiple_groups"] == []
-    answers = iter(("A", "B"))
-    record_labels(packet)
-    result = audit_labels(packet)
-    assert result["mixed_groups"] == [{"group_id": "group-b", "labels": ["A", "B"], "unresolved_items": 0}]
-    assert result["labels_in_multiple_groups"] == [{"label": "A", "group_ids": ["group-a", "group-b"]}]
-    assert result["labeled_items"] == 3 and result["unknown_items"] == 1 and result["pending_items"] == []
-    assert result["labeled_crop_pairs"] == {"same_label_joined": 0, "same_label_separated": 1,
-                                            "different_labels_joined": 1, "different_labels_separated": 1}
-    assert result["crop_pair_join_precision"] == result["same_label_crop_pair_recall"] == 0
-    answers = iter(("A",))
-    monkeypatch.setattr("sys.argv", ["label_audit", "record", str(packet), "item-1"])
-    main()
-    saved = json.loads((packet / "report.json").read_text())
-    assert saved["complete_single_label_groups"] == 1 and saved["unknown_items"] == 0
-    assert saved["labeled_items"] == 4
-    assert saved["review_status"] == "complete"
-    assert len((packet / "labels.jsonl").read_text().splitlines()) == 4
-    assert "group-a" not in capsys.readouterr().out
-    assert not list(packet.glob(".*"))
+def _supply_labels(packet, values):
+    manifest = packet / "manifest.json"
+    items = json.loads(manifest.read_bytes())["items"]
+    rows = [{"item_id": item["item_id"], "source_sha256": item["source_sha256"],
+             "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(), "label": label}
+            for item, label in zip(items, values)]
+    (packet / "labels.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
 
 
-def test_label_bindings_reject_changed_sources_manifest_and_progress(tmp_path, monkeypatch):
+def test_label_bindings_reject_changed_sources_manifest_and_progress(tmp_path):
     packet = _packet(tmp_path)
-    answers = iter(("A", "q"))
-    monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    record_labels(packet)
+    _supply_labels(packet, ["A"])
     original = (packet / "labels.jsonl").read_text()
     (packet / "labels.jsonl").write_text(original * 2)
     with pytest.raises(ValueError, match="repeated"):
@@ -77,23 +47,9 @@ def test_label_bindings_reject_changed_sources_manifest_and_progress(tmp_path, m
         audit_labels(packet)
 
 
-def test_entry_rejects_manifest_changes_before_saving(tmp_path, monkeypatch):
+def test_predictions_score_new_groups_without_relabeling_or_changing_packet(tmp_path):
     packet = _packet(tmp_path)
-    def changed(_prompt):
-        manifest = packet / "manifest.json"
-        manifest.write_bytes(manifest.read_bytes() + b"\n")
-        return "A"
-    monkeypatch.setattr("builtins.input", changed)
-    with pytest.raises(ValueError, match="changed during entry"):
-        record_labels(packet)
-    assert not (packet / "labels.jsonl").exists()
-
-
-def test_predictions_score_new_groups_without_relabeling_or_changing_packet(tmp_path, monkeypatch):
-    packet = _packet(tmp_path)
-    answers = iter(("A", "A", "B", "B"))
-    monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    record_labels(packet)
+    _supply_labels(packet, ["A", "A", "B", "B"])
     before = {p.name: p.read_bytes() for p in packet.iterdir()}
     original = audit_labels(packet)
     assert original["mixed_groups"] == []
@@ -203,8 +159,8 @@ def test_combined_packets_find_cross_packet_joins_and_keep_each_provenance(tmp_p
 
 def test_human_review_import_preserves_pending_uncertainty_corrections_and_receipts(tmp_path):
     packet, response, path = _human_response(tmp_path)
-    response["decisions"][0].update(status="person", label="P001")
-    response["decisions"][1].update(status="uncertain", note="Insufficient detail")
+    response["decisions"][0].update(status="person", label="P001", quality="usable")
+    response["decisions"][1].update(status="uncertain", quality="reject", note="Insufficient detail")
     path.write_text(json.dumps(response), encoding="utf-8")
     result = import_review(packet, path)
     assert result["labeled_items"] == 1 and result["unknown_items"] == 1
@@ -212,6 +168,14 @@ def test_human_review_import_preserves_pending_uncertainty_corrections_and_recei
     assert result["complete_single_label_groups"] == 0
     assert result["label_evidence"]["human_review_attested"] is True
     assert result["label_evidence"]["origin"] == "human_visual_attested"
+    assert result["crop_quality_reviews"] == {"usable": 1, "reject": 1, "unreviewed": 2}
+    quality = packet / "quality-reviews.jsonl"
+    assert [json.loads(line)["verdict"] for line in quality.read_text().splitlines()] == ["usable", "reject"]
+    saved_quality = quality.read_bytes()
+    quality.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="quality evidence changed"):
+        audit_labels(packet)
+    quality.write_bytes(saved_quality)
     assert import_review(packet, path) == result
     assert len(list((packet / "responses").iterdir())) == 1
     response["decisions"][1].update(status="person", label="P002")
@@ -221,15 +185,13 @@ def test_human_review_import_preserves_pending_uncertainty_corrections_and_recei
     assert len(corrected["mixed_groups"]) == 1
     assert len(corrected["labels_in_multiple_groups"]) == 1
     assert len(list((packet / "responses").iterdir())) == 2
-    with pytest.raises(ValueError, match="viewer and import"):
-        record_labels(packet)
     labels = packet / "labels.jsonl"
     labels.write_bytes(labels.read_bytes().replace(b"P002", b"P003"))
     with pytest.raises(ValueError, match="evidence does not match"):
         audit_labels(packet)
 
 
-@pytest.mark.parametrize("change", ["attestation", "method", "manifest", "missing", "repeated", "pixels", "named", "status", "extra_field"])
+@pytest.mark.parametrize("change", ["attestation", "method", "manifest", "missing", "repeated", "pixels", "named", "status", "quality", "extra_field"])
 def test_human_review_import_rejects_unbound_or_invented_review_data(tmp_path, change):
     packet, response, path = _human_response(tmp_path)
     if change == "attestation":
@@ -248,6 +210,8 @@ def test_human_review_import_rejects_unbound_or_invented_review_data(tmp_path, c
         response["decisions"][0].update(status="person", label="Someone's name")
     elif change == "status":
         response["decisions"][0]["status"] = "model_match"
+    elif change == "quality":
+        response["decisions"][0]["quality"] = "automatic_quality_score"
     else:
         response["decisions"][0]["model_score"] = .99
     path.write_text(json.dumps(response), encoding="utf-8")

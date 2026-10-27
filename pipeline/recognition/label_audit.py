@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import hashlib
+import html
 import json
 import math
 import os
@@ -54,8 +55,40 @@ def _review_context(packet: Path, manifest_hash: str) -> tuple[dict[str, Any], s
 
 
 def _write_viewer(packet: Path, payload: dict[str, Any]) -> None:
+    def image(path: str, caption: str, css: str = "") -> str:
+        return (f'<figure class="{css}"><a href="{html.escape(path, quote=True)}">'
+                f'<img src="{html.escape(path, quote=True)}" loading="lazy" alt="{html.escape(caption, quote=True)}">'
+                f'</a><figcaption>{html.escape(caption)}</figcaption></figure>')
+
+    sections = []
+    for code, references in payload.get("references", {}).items():
+        sections.append(f'<details><summary>{html.escape(code)} · reference images</summary><div class="crops">'
+                        + "".join(image(item["image"], item["code"], "face") for item in references) + '</div></details>')
+    for group in payload["groups"]:
+        cards = []
+        for item in group["items"]:
+            pictures = image(item["image"], item["code"] + " · exact face", "face")
+            context = item.get("context")
+            details = '<p class="muted">Wider context unavailable.</p>'
+            if context:
+                if context.get("person"):
+                    pictures += image(context["person"], "Recorded person · track hint", "person")
+                match = "same exposure" if context["exact_exposure"] else f'nearby exposure · {abs(context["source_clock_delta_ms"]):.0f} ms apart'
+                marker = ""
+                if context.get("box"):
+                    x, y, width, height = [float(value) * 100 for value in context["box"]]
+                    marker = f'<span class="box" style="left:{x}%;top:{y}%;width:{width}%;height:{height}%"></span>'
+                scene_path = html.escape(context["scene"], quote=True)
+                caption = html.escape(f'Camera {context["camera_slot"]} · F {context["sample_index"]} · {match}')
+                details = (f'<div class="scene"><a href="{scene_path}"><img src="{scene_path}" loading="lazy" alt="{caption}"></a>{marker}</div>'
+                           f'<p class="muted">{caption}</p><p><a href="'
+                           f'{html.escape(context["video"], quote=True)}#t={float(context["video_seconds"]):.6f}">Video context</a>'
+                           ' · blue box is a recorded track hint.</p>')
+            cards.append(f'<article><div class="portraits">{pictures}</div>{details}</article>')
+        sections.append(f'<section><h2>{html.escape(group["code"])} · {len(group["items"])} crops</h2>'
+                        f'<div class="crops">{"".join(cards)}</div></section>')
     template = Path(__file__).with_name("label_review.html").read_text(encoding="utf-8")
-    viewer = template.replace("__REVIEW_DATA__", json.dumps(payload).replace("<", "\\u003c"))
+    viewer = template.replace("__REVIEW_BODY__", "\n".join(sections))
     _atomic_write(packet / "review-index.json", json.dumps(payload, indent=2) + "\n")
     _atomic_write(packet / "review.html", viewer)
 
@@ -132,6 +165,9 @@ def _review_inputs(packet: Path) -> tuple[list[dict[str, str]], dict[str, dict[s
             if evidence.get("context_sha256") is not None:
                 if _review_context(packet, manifest_hash)[1] != evidence["context_sha256"]:
                     raise ValueError("Human review context changed")
+            if evidence.get("quality_reviews_sha256") is not None:
+                if _sha256(packet / "quality-reviews.jsonl") != evidence["quality_reviews_sha256"]:
+                    raise ValueError("Human crop quality evidence changed")
     return items, labels, {"path": str(packet.resolve()), "manifest_sha256": manifest_hash,
                            "labels_sha256": label_hash if labels else None, "label_evidence": evidence}
 
@@ -242,11 +278,17 @@ def audit_labels(packet: Path | list[Path], *, assignments: list[dict[str, str]]
     }
     if len(sources) > 1:
         result["source_packets"] = sources
+    quality = Counter()
+    for source in sources:
+        if source["label_evidence"].get("quality_reviews_sha256"):
+            quality.update(json.loads(line)["verdict"] for line in
+                           (Path(source["path"]) / "quality-reviews.jsonl").read_text(encoding="utf-8").splitlines())
+    result["crop_quality_reviews"] = {**dict(quality), "unreviewed": len(items) - sum(quality.values())}
     return result
 
 
 def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
-    """Freeze exact pixels and automatic groups, with no inferred person labels."""
+    """Freeze predictions, but show chronological source batches without identity guesses."""
     from contextlib import closing
     from pipeline.recognition.candidate_gallery import _capture_rows, replay_review_topology
     from pipeline.recognition.candidate_profiles import build_candidate_profiles
@@ -265,17 +307,17 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
         raise ValueError("No retained crops to review")
     profiles = build_candidate_profiles(rows, replay_review_topology({row["encounter_id"] for row in rows}, []))
     group_of = {member: profile["profile_id"] for profile in profiles for member in profile["encounter_ids"]}
-    # Stable blind codes hide raw IDs and avoid presenting inferred identities.
+    # A source batch is a navigation unit, never a predicted permanent person.
     grouped: dict[str, list[Any]] = defaultdict(list)
     for row in rows:
-        grouped[group_of[row["encounter_id"]]].append(row)
-    order = sorted(grouped, key=lambda group: hashlib.sha256(group.encode()).digest())
+        grouped[str(row["encounter_id"])].append(row)
+    order = list(grouped)
     with tempfile.TemporaryDirectory(prefix=".human-review-", dir=packet.parent) as temporary:
         staging = Path(temporary) / "packet"
         (staging / "images").mkdir(parents=True)
         items, display, sources = [], [], {}
         for group_number, group in enumerate(order, 1):
-            card = {"code": f"G{group_number:03d}", "items": []}
+            card = {"code": f"B{group_number:03d}", "items": []}
             for row in grouped[group]:
                 identifier, digest = str(row["capture_id"]), str(row["face_sha256"])
                 png = pixels[identifier]
@@ -285,12 +327,17 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
                 relative = f"images/{code}.png"
                 (staging / relative).write_bytes(png)
                 sources[relative] = digest
-                items.append({"item_id": identifier, "group_id": group, "source_sha256": digest})
-                card["items"].append({"item_id": identifier, "source_sha256": digest, "code": code, "image": relative})
+                items.append({"item_id": identifier, "group_id": group_of[group], "source_sha256": digest})
+                card["items"].append({"item_id": identifier, "source_sha256": digest, "code": code, "image": relative,
+                                      "encounter_id": group, "camera_slot": str(row["slot_id"]),
+                                      "source_frame_index": int(row["frame_index"]),
+                                      "source_timestamp_ms": float(row["timestamp_ms"]),
+                                      "face_box": json.loads(row["face_bbox_json"]),
+                                      "person_box": json.loads(row["track_bbox_json"])})
             display.append(card)
         document = {
             "version": 1, "review_protocol": "human_visual_v1", "sources": sources, "items": items,
-            "scope": "Development review of all retained crops. Automatic group boundaries are hypotheses. "
+            "scope": "Development review of all retained crops. Source batches are not identity labels; predictions are frozen separately from presentation. "
                      "Human identity decisions only; no names, model suggestions, visit labels or holdout claim.",
         }
         manifest = staging / "manifest.json"
@@ -301,12 +348,13 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
             "version": 1, "manifest_sha256": manifest_hash, "review_method": "human_visual",
             "human_attestation": False,
             "decisions": [{"item_id": item["item_id"], "source_sha256": item["source_sha256"],
-                           "status": "pending", "label": None, "note": ""} for item in items],
+                           "status": "pending", "label": None, "quality": None, "note": ""} for item in items],
         }
         (staging / "answers.json").write_text(json.dumps(answers, indent=2) + "\n", encoding="utf-8")
         _write_viewer(staging, payload)
         staging.rename(packet)
-    return {"packet": str(packet.resolve()), "groups": len(display), "crops": len(items), "manifest_sha256": manifest_hash}
+    return {"packet": str(packet.resolve()), "groups": len(profiles), "batches": len(display),
+            "crops": len(items), "manifest_sha256": manifest_hash}
 
 
 def attach_review_context(source: Path, packet: Path) -> dict[str, Any]:
@@ -476,7 +524,7 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
     sources = {item["item_id"]: item["source_sha256"] for item in items}
     decisions = {}
     for row in response["decisions"]:
-        if not isinstance(row, dict) or not {"item_id", "source_sha256", "status", "label"} <= row.keys() or row.keys() - {"item_id", "source_sha256", "status", "label", "note"}:
+        if not isinstance(row, dict) or not {"item_id", "source_sha256", "status", "label"} <= row.keys() or row.keys() - {"item_id", "source_sha256", "status", "label", "quality", "note"}:
             raise ValueError("Invalid human review decision fields")
         identifier = row["item_id"]
         if not isinstance(identifier, str) or identifier in decisions or sources.get(identifier) != row["source_sha256"]:
@@ -487,6 +535,8 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
             raise ValueError("Use anonymous P001-style person codes; other decisions require null labels")
         if "note" in row and (not isinstance(row["note"], str) or len(row["note"]) > 1000):
             raise ValueError("Review notes must be strings of at most 1000 characters")
+        if row.get("quality") not in (None, "usable", "reject", "uncertain"):
+            raise ValueError("Crop quality must be usable, reject, uncertain or null for unreviewed")
         decisions[identifier] = row
     if decisions.keys() != sources.keys():
         raise ValueError("Human review must contain the complete frozen set, with pending entries for unfinished crops")
@@ -501,54 +551,27 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
     if not saved.exists():
         saved.write_bytes(raw)
     _atomic_write(packet / "labels.jsonl", labels)
+    quality = "".join(json.dumps({"capture_id": item["item_id"], "source_face_sha256": item["source_sha256"],
+        "verdict": decisions[item["item_id"]]["quality"], "defects": [],
+        "notes": decisions[item["item_id"]].get("note", "")}, sort_keys=True) + "\n"
+        for item in items if decisions[item["item_id"]].get("quality") is not None)
+    _atomic_write(packet / "quality-reviews.jsonl", quality)
     _atomic_write(packet / "label-evidence.json", json.dumps({
         "origin": "human_visual_attested", "human_review_attested": True,
         "manifest_sha256": manifest_hash, "labels_sha256": _sha256(packet / "labels.jsonl"),
         "response_sha256": digest,
         "context_sha256": context_hash,
+        "quality_reviews_sha256": _sha256(packet / "quality-reviews.jsonl"),
         "scope": "Human review is attested by the submitter, not verified by software. "
                  "This is development evidence, not independent held-out production accuracy.",
     }, indent=2, sort_keys=True) + "\n")
     return audit_labels(packet)
 
 
-def record_labels(packet: Path, item_id: str | None = None) -> None:
-    items, manifest_hash = _packet(packet)
-    if json.loads((packet / "manifest.json").read_bytes()).get("review_protocol") == "human_visual_v1":
-        raise ValueError("Use the review viewer and import command to preserve human-review provenance")
-    labels = _labels(packet, items, manifest_hash)
-    if item_id is not None and not any(item["item_id"] == item_id for item in items):
-        raise ValueError("Unknown item_id")
-    selected = [item for item in items if item["item_id"] == item_id] if item_id else [
-        item for item in items if item["item_id"] not in labels
-    ]
-    for item in selected:
-        print(f"Item {item['item_id']}")
-        try:
-            answer = input("Supplied label code, ? for unknown, q to save and stop: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("Stopped; earlier answers remain saved.")
-            return
-        if answer == "q":
-            return
-        if not answer:
-            raise ValueError("Empty answer; no new label was saved")
-        # Source files are hashed on entry/report; do not rescan them per answer.
-        if _sha256(packet / "manifest.json") != manifest_hash or _labels(packet, items, manifest_hash) != labels:
-            raise ValueError("Packet or labels changed during entry; restart with one writer")
-        labels[item["item_id"]] = {"item_id": item["item_id"], "source_sha256": item["source_sha256"],
-                                   "manifest_sha256": manifest_hash, "label": None if answer == "?" else answer}
-        _atomic_write(packet / "labels.jsonl", "".join(
-            json.dumps(labels[row["item_id"]], sort_keys=True) + "\n"
-            for row in items if row["item_id"] in labels
-        ))
-        print("Saved.")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    prepare = commands.add_parser("prepare", help="Copy exact source PNGs into an offline human review viewer")
+    prepare = commands.add_parser("prepare", help="Freeze predictions and chronological face/person/scene review batches")
     prepare.add_argument("source", type=Path)
     prepare.add_argument("packet", type=Path)
     context = commands.add_parser("context", help="Attach person and full-scene views from a source-clock context index")
@@ -557,9 +580,6 @@ def main() -> None:
     ingest = commands.add_parser("import", help="Validate and import a human review progress export")
     ingest.add_argument("packet", type=Path)
     ingest.add_argument("response", type=Path)
-    record = commands.add_parser("record", help="Enter supplied labels; resume or correct one item")
-    record.add_argument("packet", type=Path)
-    record.add_argument("item_id", nargs="?", help="Optional exact item ID to correct")
     report = commands.add_parser("report", help="Validate bindings and save a label-consistency report")
     report.add_argument("packet", type=Path)
     args = parser.parse_args()
@@ -570,11 +590,7 @@ def main() -> None:
         if args.command == "context":
             print(json.dumps(attach_review_context(args.source, args.packet), sort_keys=True))
             return
-        if args.command == "import":
-            import_review(args.packet, args.response)
-        if args.command == "record":
-            record_labels(args.packet, args.item_id)
-        result = audit_labels(args.packet)
+        result = import_review(args.packet, args.response) if args.command == "import" else audit_labels(args.packet)
         output = args.packet / "report.json"
         _atomic_write(output, json.dumps(result, indent=2, sort_keys=True) + "\n")
     except (ValueError, OSError) as error:

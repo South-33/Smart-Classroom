@@ -183,6 +183,13 @@ A face identity has one local owner. An enrollment revision clears stale match e
 
 ### Candidate review and promotion
 
+[plan.md](../plan.md) owns the three person states and the product contract.
+Automatic half enrollment must reuse both existing full identities and existing
+half-enrolled profiles, improve useful views and preserve continuity when an
+admin names a profile. Web enrollment stays outside this work. Human review is
+development truth, not a routine product sorting step. The anonymous pilot below
+does not yet implement that complete lifecycle; its rules are under evaluation.
+
 The candidate store owns exact face pixels, native embeddings, source/run/track epochs, measured face landmarks, head/shoulder keypoints, native pixel size and image measurements. `recognition/candidate_profiles.py:sample_quality` owns capture floors for native detail, landmark confidence, sharpness, lighting and frame edges. The aligned inner region covers the canonical eyes, nose and mouth (rows 44:96, columns 32:80). The weaker left/right half owns smoothed sharpness, and both halves must meet the lighting range: surrounding texture or one clear side cannot carry a poor face. Missing half-light measurements require remeasurement from the exact saved pixels before eligibility. A high weighted rank cannot compensate for a failed floor. Admission, automatic grouping, review readiness and source-backed naming use the same eligibility decision; live recognition retains its own matching policy. `health.face_gallery.quality_rejections` counts overlapping defect reasons per camera without retaining rejected images. Selection rank and defect labels remain pilot heuristics, not recognition probabilities.
 
 The background writer reuses prepared vectors and quality results only while
@@ -245,48 +252,39 @@ existing identity. Legacy requests without that snapshot still reject an
 existing different enrollment. This permits ordinary naming to label known
 visitors and separate fragments for evaluation, without an extra admin workflow.
 Guided source reuse, templates, partial confirmations and conflicting names do
-not establish full profile purity. Names never enter automatic grouping, and
-these confirmations do not supply missed-visitor coverage or visit labels.
+not establish full profile purity. Name strings are not face-matching signals. The current anonymous grouping
+does not use enrolled references; full/half identity routing remains unfinished.
+These confirmations do not supply missed-visitor coverage or visit labels.
 Offline encounter/visit labels must include the complete reviewed
 `source_face_sha256` list. Missing hashes or changed source sets reject the audit;
 an encounter label must not silently cover later unseen pixels. This remains an
 optional input for existing trusted labels, not a separate human-labeling job.
 
-For explicitly requested label entry, `python -m
-pipeline.recognition.label_audit record <packet> [item_id]` records supplied label
-codes against a frozen metadata manifest. Omit the item ID to resume; supply it
-to correct one answer. `?` records unknown and `q` stops. One writer owns a packet.
-`report <packet>` validates source bindings and writes `report.json`, separating
-pending/unknown items, mixed-label groups and labels appearing in multiple
-groups. Each answer saves atomically to private `labels.jsonl`. Identity decisions
-come from a human; the tool does not verify the reviewer or change live state.
-Reports also count joined/separated same-label and different-label crop pairs,
-excluding pending and uncertain items. Pair precision/recall describe correlated
-supplied-label crop pairs, not independent visits or population error rates.
+The review harness has one answers format. `python -m
+pipeline.recognition.label_audit prepare <snapshot.sqlite3> <new-packet>` freezes
+exact native PNGs and automatic predictions, but presents chronological source
+batches without predicted identity groups. `review.html` is a static contact
+sheet; `review-index.json` exposes exact evidence paths for batch tools. There
+is no browser editor, browser progress store or separate interactive entry CLI.
 
-`label_audit prepare <snapshot.sqlite3> <new-packet>` freezes every retained PNG
-and automatic group into a self-contained offline `review.html`. It hides model
-scores, inferred entities and names; group boundaries remain hypotheses. A human
-can compare pinned groups, assign anonymous person codes per crop, and mark
-uncertainty. Bulk assignment requires checking every crop in that group. Browser
-progress is local; download answers to preserve a portable checkpoint. Import
-with `label_audit import <packet> <human-review-progress.json>`; the complete
-source/hash set and explicit human attestation are required. Pending crops and
-reviewed-but-uncertain crops stay separate. Responses are retained by hash,
-labels save atomically, and changed provenance rejects evaluation. Attestation
-does not certify reviewer correctness or create visit labels or a live holdout.
-For a tool-based review, use `review-index.json` to locate exact PNGs, edit the
-prepared `answers.json`, then import it and run `report`; the browser is optional.
-When source-clock context is available, `label_audit context <snapshot.sqlite3>
-<packet>` adds recorded person and full-camera stills beside the exact face,
-with direct video access. It consumes the packet's `context-index.json` and
-preserved recording packages through the existing recording reader; no extra
-live frame store is introduced. Exact and nearby exposures stay distinct, and
-only the recorded observation can supply a body-box navigation hint. Missing
-boxes keep the full scene. `review-context.json` binds the supplemental pixels,
-media and existing human references; import/export preserves that hash without
-changing crop IDs, original pixels or decisions. Old crop-only packets remain
-valid. Human reference codes also reserve their numbers in the viewer.
+The human edits `answers.json`: source-bound item ID/hash, `status`
+(`person`, `uncertain`, `pending`), anonymous `label`, optional crop `quality`
+(`usable`, `reject`, `uncertain`) and a short `note`. Identity and usefulness are
+separate judgments: a recognizable person can have a poor enrollment crop.
+`import <packet> <answers.json>` preserves the response and produces labels and
+quality-review JSONL for the existing evaluator. `report <packet>` checks source
+bindings and reports mixed groups, fragments and crop-pair outcomes. Missing
+judgments stay unknown. Attestation does not certify reviewer correctness or
+supply physical-visit boundaries or production accuracy.
+
+`label_audit context <snapshot.sqlite3> <packet>` consumes its source-clock
+`context-index.json` and preserved recording packages through the existing reader.
+It adds recorded person and full-camera images with direct video access. Exact
+and nearby exposures are distinct; only the recorded observation supplies a
+body-box navigation hint. Missing boxes keep the scene. `review-context.json`
+binds supplementary evidence and any existing full-enrollment reference images.
+It does not change native crops or prior decisions. Old reviewed datasets remain
+historical evidence; a fresh review does not inherit their person assignments.
 
 `pilot_gallery_eval candidates` also reports the first failed automatic grouping
 check for each encounter and any later withdrawal. These are policy diagnostics,
@@ -335,84 +333,16 @@ reported October 17 scene reproduced that failure. This does not change body
 tracks or establish that their identities are the same. Clear separation resumes
 sampling, and an existing locked identity is not revoked by this warning alone.
 
-The October 16 pose study compared eight reference strategies, all distinct
-seed-pose pairs in six guided enrollments, arrival-order changes and imposed
-wrong admissions. A fixed average recovered ten source-pose comparisons that
-the fixed pair missed, but added no live encounter joins. Growing references
-added one live encounter join; pose chains and adaptive averages could also
-spread imposed wrong admissions. Front-preferred seeds added no live joins,
-and only 4 of 29 retained eligible encounters had two center-view images.
-Keep the stable pair and three coverage views for this pilot. A fixed average
-is a simpler candidate than an angle hierarchy, but changes the acceptance
-region and needs independent return and hard-negative evidence before adoption.
-These selected encounters and same-session probes do not measure visitor recall
-or identity accuracy. See the pose study in the existing receipt below.
-
-Keep uncertain encounters separate; avoiding mixed-person groups takes priority
-over reducing card count. The October 20 entity assignments were confirmed to
-come from AdaFace reference comparisons and centroid clustering, not complete
-visual identity review. Their original rows remain in `diagnostic-labels.jsonl`;
-canonical labels are unknown. The earlier grouping comparisons measure agreement
-with those hypotheses and cannot establish identity errors or select a rule.
-The completed `output/passive-review-20261019/human-identity-review-20261020`
-packet has 491 human-attested labels and eight uncertain crops; the later
-`output/holdout-review-20261021/human-review` has 171 labels and seven uncertain
-crops, with neither packet pending. The completed 106-crop reconciliation changed
-55 old labels; the three later cross-packet comparisons corrected six more.
-Development now has 43 codes, and the combined set has 52. Retire earlier person
-counts and conflict reports superseded by those corrections. Historical responses
-and frozen predictions remain unchanged. Attestation does not establish correctness.
-
-The frozen fixed-encounter-mean/complete-link trial at 0.75 reduces 74 later
-profiles to 70, but recovers 67 correct crop-pair joins while losing 69. After
-the cross-packet and source-video corrections, all 677 sources yield 319 current
-profiles or 289 trial profiles; neither has a mixed group in the labeled subset.
-The final suspected mixed encounter was one physical person with a wrong crop
-label, not an established track/body association failure. Same-person crop-pair
-recall is only 20.54%/21.30%, not physical-return recall.
-Do not adopt or tune this trial on the inspected labels. An optimistic diagnostic
-with human-grouped references and five selected views matches 112 of 181
-multi-source encounters correctly, chooses a different label for nine and
-abstains on 60. Later references are allowed; this is not an automatic proposal.
-
-The October 27 trace attributes 188 final failures to insufficient distinct
-sources, 89 to the fixed-pair floor and 28 to competition; 23 of those 28 have
-same-person human labels on both leading roots. This is diagnosis, not authority
-to ignore a competitor. Selecting higher-quality or existing-view reference pairs
-instead of the original pair removes only one combined profile; keep that trial
-out of runtime. `output/baseline-20261027` owns these receipts, the 1,244-source
-fresh snapshot and a 520-source unreviewed later reserve. The earlier reviewed
-sets are development evidence after repeated inspection. Its source-continuity
-task is complete: only one label changed, and no person switch was found.
-October 26's 193 reserved sources (112 whole encounters, 97 provisional groups)
-were selected before labels or scores and reviewed in `oct26-human-review`:
-188 person labels, five uncertain crops, 58 codes, no pending crops and no
-conflicting labels within that day. Twenty-three people span groups; same-label
-crop-pair recall is 51.84%. The frozen 870-source combined grouping has 405
-profiles and five cross-packet label conflicts (42 differently labeled joined
-crop pairs). Source values and earlier capture order match; these are unresolved
-identity comparisons, not yet verified false merges. `oct26-cross-packet-recheck`
-owns 29 exact target crops and the current human references. The other 327
-reserved sources stay outside tuning. All 193 have source-clock-matched context in 89 preserved
-recordings, prepared by the existing review transport; the context index marks
-57 exact exposures and 136 nearby observations separately. Raw source files are
-verified under `recording/data`, so context does not depend on device retention.
-The submitted 110 visit rows bind exact encounter source sets and describe 108
-visits. Their 24 correct versus 80 missed return pairs remain conditional on
-human physical-boundary judgments. Two opposite-camera different-visit pairs
-only 5–7 source seconds apart are nominated for visual boundary checks; timing
-cannot resolve them. The same targeted packet owns these checks. Unresolved
-boundaries must be omitted from visit scoring without discarding crop labels.
-October 27 reserve media is also preserved
-where source clocks match; 87 reserve crops have no verified context mapping.
-An aggressive complete-link encounter-mean probe at the existing
-0.50 floor yields 174 groups but 29 supplied-label mixed groups; it removes other
-admission requirements and is rejected. A smaller card count does not earn adoption.
-Re-embedding all 677 exact PNGs matched stored vectors
-above 0.9995 cosine, supporting pixel/vector binding, not identity or track
-association. Numerical disagreement can nominate review cases, not overrule
-human labels. Retained observations do not establish physical-visit independence
-or missed-visitor coverage; production acceptance still needs those checks.
+Current feasibility evidence and work order are in [plan.md](../plan.md).
+Historical source-bound receipts remain under `recognition/output/baseline-20261027`
+and the earlier audit outputs. The old 870-crop combined grouping has severe
+fragmentation and five conflicting human codes; it does not establish an
+end-to-end half-enrollment result. The user requested a fresh contextual review
+rather than more patches to those labels. Use the locally preserved October 26
+face/person/scene evidence first, with available full-enrollment references,
+while keeping the 327 other reserved crops outside tuning. The old 29-crop
+cross-packet reconciliation is superseded as the active review path. Preserve
+old source pixels and labels; do not copy their assignments into fresh truth.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
@@ -421,7 +351,7 @@ appear under **Show excluded profiles** and cannot seed a group or be published
 as enrollment. The [quality and exposure receipt](../jetson/receipts/face-capture-quality-20261016.json)
 retains the real-crop audit, guided-pose comparison, operating settings and limits.
 
-The dashboard's **Unnamed profiles** page suggests groups across encounters without changing the explicit review graph or official identity state. Every retained query face must match both fixed seed faces at the pilot 0.50 similarity floor and independently favor that same root over every rival by 0.06. Do not compute the competitor margin from query-wide minima: one source's low rival score can hide another source that strongly favors that rival. Added encounters never become new references. Compare all compatible roots before applying physical or explicit different-person exclusions: those constraints can veto a join, but cannot hide a close rival and promote another match. Recheck automatic admissions against all original roots established during the rebuild; a later competitor can withdraw an earlier uncertain join. Withdrawn encounters remain separate and do not seed or move to another group during that pass. Presence checks compare each encounter's actual capture interval, not a continuous envelope across separate visits. A single favorable score or A≈B≈C chain cannot authorize a group. Keep the reference size fixed: taking the best match over a growing gallery favors larger profiles, while median or mean scores can hide a minority of wrong faces. Only eligible vectors enter the shared comparison matrix; excluded evidence stays inspectable. These rules bound the poisoning path; their real identity error rate is still unmeasured.
+The dashboard's **Unnamed profiles** page suggests groups across encounters without changing the explicit review graph or official identity state. Every retained query face must match both fixed seed faces at the pilot 0.50 similarity floor and independently favor that same root over every rival by 0.06. Do not compute the competitor margin from query-wide minima: one source's low rival score can hide another source that strongly favors that rival. Added encounters never become new references. Compare all compatible roots before applying physical or explicit different-person exclusions: those constraints can veto a join, but cannot hide a close rival and promote another match. Recheck automatic admissions against all original roots established during the rebuild; a later competitor can withdraw an earlier uncertain join. Withdrawn encounters remain separate and do not seed or move to another group during that pass. Presence checks compare each encounter's actual capture interval, not a continuous envelope across separate visits. A single favorable score or A≈B≈C chain cannot authorize a group. The current fixed reference size limits a poisoning path, but also fragments returns. Only eligible vectors enter its comparison matrix. Test a simpler bounded update/match rule against independent labels; immutable references are not a product requirement. Real identity error rates remain unmeasured.
 
 Each profile shows its best observed views, native pixel counts, selection scores, defects and source encounters. The three cards are coverage summaries, not a lifetime source limit: the store retains up to five images per encounter and groups can contain multiple encounters. Once an encounter has all three observed views at selection score 0.70 or better, it stops saving additions. Profile-wide completion and replacement across visits are not implemented. An administrator can name a useful partial set after inspecting at least two distinct exact source images; rare views do not block assisted enrollment. The selected source snapshot stays fixed during review. Separate, Same person, clear separation and delete remain explicit recovery tools; routine reliance on them fails the product goal. Same person confirms all included encounters atomically; a conflicting different-person decision rejects the whole correction.
 
@@ -486,17 +416,15 @@ sources within encounters as well as returns across people, cameras and days;
 include missed captures through an independent visit count. Score the state
 available at each visit, not future evidence or a manually repaired gallery.
 Report admission counts and uncertainty at the visit/person level: frame pairs
-are correlated. For scale, zero failures in 100 independent trials still gives
-about a 3% one-sided 95% upper error bound; about 2,995 independent zero-error
-trials are needed to bound 0.1% ([exact binomial limits](https://itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm)). These are binomial examples, not a claim that
-recording rows or repeated visits satisfy independence. The prefix replay cannot
+are correlated. A small inspected sample cannot establish a 0.1% population error
+bound. The prefix replay cannot
 recover evicted/replaced historical pixels or people with no captures. An
 independent live holdout, capture coverage, held-out named recognition and
 loaded collection remain separate evidence.
 
 The [October 15 pilot receipt](../jetson/receipts/face-profile-pilot-20261015.json) keeps the source-footprint reproduction, full loaded regression and native capture audit. On Jetson, a 1,500-capture/512-dimension synthetic grouping check took about 253 ms median on one BLAS thread; review caches this work off the inference path. No real cross-visit identity-accuracy claim is established.
 
-After ordinary collection, run `python -m pipeline.recognition.pilot_gallery_eval compare data/runtime/candidate_faces.sqlite3 --registry data/runtime/enrollment_registry.json --output pipeline/recognition/output/comparison-YYYY-MM-DD.json`; optional `--day YYYY-MM-DD` restricts that comparison to one day's captures. The private report compares saved vectors through the production matcher and configured thresholds, without model inference or registry writes. Profile verdicts use eligible sources only; rejected images retain individual scores for inspection. Aggregate outcomes separate below-threshold, ambiguous, incompatible and reused-source cases. Possible duplicates include partial profiles with a clear eligible reference vote, and still require review. Source-bound attendance journal events add context only. Grouping is reconstructed without named references or manual links, so existing enrollment cannot teach the passive collection the expected answer. The report excludes old crop contracts and reused enrollment source pixels and identifies its registry by hash. Similarity agreement is useful diagnosis, not independent identity accuracy or a percentage of website-enrollment quality. No class schedule is required.
+After ordinary collection, run `python -m pipeline.recognition.pilot_gallery_eval compare data/runtime/candidate_faces.sqlite3 --registry data/runtime/enrollment_registry.json --output pipeline/recognition/output/comparison-YYYY-MM-DD.json`; optional `--day YYYY-MM-DD` restricts that comparison to one day's captures. The private report compares saved vectors through the production matcher and configured thresholds, without model inference or registry writes. Profile verdicts use eligible sources only; rejected images retain individual scores for inspection. Aggregate outcomes separate below-threshold, ambiguous, incompatible and reused-source cases. Possible duplicates include partial profiles with a clear eligible reference vote, and still require review. Source-bound attendance journal events add context only. This diagnostic reconstructs the anonymous pilot without enrolled references or manual links; it does not test the required full/half identity routing. Existing full-enrollment references are legitimate matcher inputs, while reviewed capture labels remain evaluation truth only. The report excludes old crop contracts and reused enrollment source pixels and identifies its registry by hash. Similarity agreement is useful diagnosis, not independent identity accuracy or a percentage of website-enrollment quality. No class schedule is required.
 
 ## Enrollment
 

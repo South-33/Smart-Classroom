@@ -1048,6 +1048,26 @@ def test_human_review_packet_freezes_all_exact_pixels_and_resumes_without_source
         audit_labels(packet)
 
 
+def test_review_batches_do_not_reveal_automatic_identity_joins(tmp_path) -> None:
+    from pipeline.recognition.label_audit import prepare_review
+
+    source = tmp_path / "candidates.sqlite3"
+    store = _store(source)
+    for track in (1, 2):
+        for index in (1, 2):
+            assert _record(store, track_id=track, frame_index=track * 10 + index,
+                           timestamp_ms=track * 10000 + index * 1000,
+                           vector=[1, 0], face_value=track * 30 + index)
+    store.close()
+    packet = tmp_path / "review"
+    result = prepare_review(source, packet)
+    assert result["groups"] == 1 and result["batches"] == 2
+    display = json.loads((packet / "review-index.json").read_bytes())
+    assert [group["code"] for group in display["groups"]] == ["B001", "B002"]
+    assert all(len({item["encounter_id"] for item in group["items"]}) == 1 for group in display["groups"])
+    assert all(item["quality"] is None for item in json.loads((packet / "answers.json").read_bytes())["decisions"])
+
+
 def test_capture_progress_counts_distinct_eligible_pixels_not_rows_or_people(tmp_path) -> None:
     from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
 
