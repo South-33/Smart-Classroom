@@ -17,22 +17,27 @@ capture and matching cannot meet the bar, recommend against production use.
 
 ## Current verdict: not production ready
 
-Two frozen packets now contain **677 images**, with 662 human-attested person
-labels and 15 uncertain crops. The completed 106-crop reconciliation changed
-55 old labels; the development packet has 41 person codes, with 34 spanning
-multiple automatic cards. Person codes and tracker epochs are not physical
-visit labels. The earlier 33-person interpretation is superseded.
+The reviewed development evidence contains **677 images**, with 662 person
+labels, 15 uncertain crops and 52 combined person codes. The completed 106-crop
+reconciliation changed 55 old labels, and three subsequent cross-packet comparisons
+corrected six more. Development alone has 43 codes. Earlier people counts and
+mixed-group reports superseded by these corrections must not drive decisions.
+These inspected packets are development evidence, not a clean final holdout.
 
-Frozen current grouping produces **319 profiles and three supplied-label mixed
-groups** on the combined gallery; the fixed-encounter-mean/complete-link trial
-produces **289 profiles and four mixed groups**. One mixed group is already
-inside a tracked encounter. Three cross-packet comparisons, covering 17 crops,
-need human resolution before distinguishing wrong joins from inconsistent codes.
-The prepared task is in the recognition output owner's
-`holdout-review-20261021/cross-packet-recheck-20261021/review-prompt.txt`.
-Do not adopt the trial or tune it on these validation labels. No runtime grouping
-change has been accepted. Retained crops do not measure missed visitors, clear
-physical returns, third-visit completion or loaded capture success.
+Unchanged grouping produces **319 profiles and one supplied-label mixed tracker
+encounter**; the fixed-mean/complete-link trial gives **289 and the same mixed
+encounter**. Same-person crop-pair recall is only 20.45%/21.22%, not physical
+return recall. Better saved reference-pair selection removes only one current
+profile. Neither trial earns a runtime change.
+
+The October 27 trace finds 188 encounters with insufficient distinct sources,
+89 blocked by fixed-pair similarity and 28 blocked by competition. In 23 of those
+28, both leading roots carry the same human identity code. Diagnose acquisition
+and fixed-reference coverage before adding another clustering layer. These
+counts do not authorize ignoring rivals or forcing uncertain faces into groups.
+`pipeline/recognition/output/baseline-20261027` preserves a fresh 1,244-crop snapshot and
+520 unreviewed later crops for future validation. Retained observations do not
+measure missed visitors, clear physical returns or third-visit completion.
 
 The separate historical 1,286-image snapshot has 429 eligible images and 220
 usable provisional groups under the corrected policy. Its original audit found
@@ -113,8 +118,8 @@ and no native recall/capacity gain was established. Do not deploy that schedulin
 change from this evidence; no live schedule was changed.
 Human labels now establish fragmentation within the reviewed sample. An
 optimistic diagnostic supplying reviewed person groups and allowing five selected
-reference images correctly matches 110 of 181 multi-source encounters, chooses
-a different label for ten and abstains on 61. It excludes each query encounter
+reference images correctly matches 112 of 181 multi-source encounters, chooses
+a different label for nine and abstains on 60. It excludes each query encounter
 from its references but can use later observations; it is not physical-return
 validation. Independently reviewed usable crops also leave substantial errors
 and abstentions. Reference expansion alone has not earned a runtime change.
@@ -163,16 +168,18 @@ Do not trade hidden grouping changes for a smaller gallery.
 1. Preserve automatic results before naming or repairs. Keep human crop labels
    separate from normal naming confirmations; both bind exact source hashes.
    Partial confirmations remain unknown, and conflicting names do not become
-   truth. Resolve the three prepared cross-packet comparisons before treating
-   the combined label codes as a consistent identity benchmark.
+   truth. The three cross-packet comparisons are resolved. The remaining mixed
+   encounter needs source-video judgment to distinguish an association failure
+   from a crop-label error. The three-crop task and preceding context are in
+   `pipeline/recognition/output/baseline-20261027/source-continuity-review`.
    Evaluation is agent-owned. Do not add a human-labeling workflow unless
    explicitly requested. Existing trusted encounter/visit labels
    must bind every reviewed source hash; missing hashes or later source changes
    reject the audit rather than extending truth to unseen pixels.
    The user requested human-supplied label entry. `label_audit` prepares exact
    PNG review packets, imports attested decisions and scores source-bound group
-   and crop-pair errors. Both original packets have no pending crops; the new
-   17-crop task checks specific cross-packet discrepancies. Identity judgments
+   and crop-pair errors. Both original packets have no pending crops; the separate
+   three-crop task checks physical continuity using preserved video. Identity judgments
    remain human-owned, and crop labels do not supply physical visit boundaries.
 2. Score confirmed mixed groups and duplicate fragments, then diagnose return
    failures on the same frozen inputs. Existing trusted visit-label JSONL can

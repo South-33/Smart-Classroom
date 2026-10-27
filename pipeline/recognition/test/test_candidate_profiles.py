@@ -111,6 +111,14 @@ def test_grouping_diagnostics_explain_checks_without_changing_profiles(angles, v
     decision = next(item for item in decisions if item["encounter_ids"] == ["query"] and item["phase"] == "admission")
     assert decision["reason"] == reason
     assert decision["target_profile_id"] == ("candidate-a" if reason == "matched" else None)
+    preferences = decision["source_preferences"]
+    if reason == "insufficient_distinct_sources":
+        assert preferences == []
+    else:
+        assert [item["capture_id"] for item in preferences] == [f"query-{i}" for i in range(len(angles))]
+        assert all(item["roots"][0]["profile_id"] == "candidate-a" for item in preferences)
+        assert all(item["roots"][0]["reference_capture_ids"] == ["a-0", "a-1"] for item in preferences)
+        assert all(np.isfinite(item["roots"][0]["similarity"]) for item in preferences)
 
 
 @pytest.mark.parametrize(("rival_angles", "reason"), [
@@ -125,6 +133,11 @@ def test_grouping_diagnostics_include_withdrawn_admissions(rival_angles, reason)
     assert [(item["phase"], item["reason"]) for item in query] == [
         ("admission", "matched"), ("recheck", reason),
     ]
+    for preference in query[-1]["source_preferences"]:
+        assert {root["profile_id"] for root in preference["roots"]} == {"candidate-a", "candidate-b"}
+        for root in preference["roots"]:
+            encounter = root["profile_id"].removeprefix("candidate-")
+            assert root["reference_capture_ids"] == [f"{encounter}-0", f"{encounter}-1"]
 
 
 def test_grouping_diagnostics_preserve_source_and_review_exclusions() -> None:

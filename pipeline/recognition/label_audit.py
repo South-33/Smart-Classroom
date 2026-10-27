@@ -85,16 +85,54 @@ def _labels(packet: Path, items: list[dict[str, str]], manifest_hash: str) -> di
     return labels
 
 
-def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = None) -> dict[str, Any]:
+def _review_inputs(packet: Path) -> tuple[list[dict[str, str]], dict[str, dict[str, Any]], dict[str, Any]]:
+    items, manifest_hash = _packet(packet)
+    labels = _labels(packet, items, manifest_hash)
+    label_path = packet / "labels.jsonl"
+    label_hash = _sha256(label_path) if label_path.exists() else None
+    evidence = {"origin": "unverified", "human_review_attested": False}
+    provenance = packet / "label-evidence.json"
+    if provenance.exists():
+        evidence = json.loads(provenance.read_bytes())
+        if (not isinstance(evidence, dict) or evidence.get("manifest_sha256") != manifest_hash
+                or evidence.get("labels_sha256") != label_hash):
+            raise ValueError("Label evidence does not match the current labels or manifest")
+        if evidence.get("origin") == "human_visual_attested":
+            digest = evidence.get("response_sha256")
+            if (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                    or evidence.get("human_review_attested") is not True):
+                raise ValueError("Invalid human-review provenance")
+            if _sha256(packet / "responses" / (digest + ".json")) != digest:
+                raise ValueError("Human review response changed")
+    return items, labels, {"path": str(packet.resolve()), "manifest_sha256": manifest_hash,
+                           "labels_sha256": label_hash if labels else None, "label_evidence": evidence}
+
+
+def audit_labels(packet: Path | list[Path], *, assignments: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """Score frozen groups or new predictions for the exact same source set.
 
     Supplied predictions use manifest item metadata, never replacement labels.
     Crop labels do not supply visit boundaries or prove reviewer independence.
+    Multiple packets need disjoint sources, shared person codes and complete
+    predictions for the combined gallery; their earlier groups are not one snapshot.
     """
-    items, manifest_hash = _packet(packet)
-    labels = _labels(packet, items, manifest_hash)
+    packets = [packet] if isinstance(packet, Path) else packet
+    if not packets:
+        raise ValueError("At least one label packet is required")
+    if len(packets) > 1 and assignments is None:
+        raise ValueError("Multiple label packets require combined grouping predictions")
+    items, labels, sources = [], {}, []
+    identifiers: set[str] = set()
+    for source in packets:
+        source_items, source_labels, metadata = _review_inputs(source)
+        if any(item["item_id"] in identifiers for item in source_items):
+            raise ValueError("Label packets contain overlapping source items")
+        identifiers.update(item["item_id"] for item in source_items)
+        items.extend(source_items)
+        labels.update(source_labels)
+        sources.append(metadata)
     if assignments is not None:
-        sources = {item["item_id"]: item["source_sha256"] for item in items}
+        expected_sources = {item["item_id"]: item["source_sha256"] for item in items}
         predicted = {}
         for item in assignments:
             if not isinstance(item, dict) or set(item) != {"item_id", "group_id", "source_sha256"}:
@@ -102,10 +140,10 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
             if any(not isinstance(value, str) or not value.strip() for value in item.values()):
                 raise ValueError("Prediction metadata must contain nonempty strings")
             identifier = item["item_id"]
-            if identifier in predicted or sources.get(identifier) != item["source_sha256"]:
+            if identifier in predicted or expected_sources.get(identifier) != item["source_sha256"]:
                 raise ValueError("Predictions repeat an item or differ from frozen source images")
             predicted[identifier] = item
-        if predicted.keys() != sources.keys():
+        if predicted.keys() != expected_sources.keys():
             raise ValueError("Predictions must include the complete frozen source set")
         items = [predicted[item["item_id"]] for item in items]
     groups: dict[str, list[str]] = defaultdict(list)
@@ -137,26 +175,17 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
     resolved = len(labels) - unknown
     different_pairs = resolved * (resolved - 1) // 2 - same_pairs
     wrong_joined = all_joined - same_joined
-    evidence = {"origin": "unverified", "human_review_attested": False}
-    provenance = packet / "label-evidence.json"
-    if provenance.exists():
-        evidence = json.loads(provenance.read_bytes())
-        if (not isinstance(evidence, dict) or evidence.get("manifest_sha256") != manifest_hash
-                or evidence.get("labels_sha256") != _sha256(packet / "labels.jsonl")):
-            raise ValueError("Label evidence does not match the current labels or manifest")
-        if evidence.get("origin") == "human_visual_attested":
-            digest = evidence.get("response_sha256")
-            if (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
-                    or evidence.get("human_review_attested") is not True):
-                raise ValueError("Invalid human-review provenance")
-            response = packet / "responses" / (digest + ".json")
-            if _sha256(response) != evidence.get("response_sha256"):
-                raise ValueError("Human review response changed")
-    return {
-        "manifest_sha256": manifest_hash,
+    evidence = sources[0]["label_evidence"] if len(sources) == 1 else {
+        "origin": "combined_source_packets",
+        "human_review_attested": all(source["label_evidence"].get("human_review_attested") is True for source in sources),
+        "scope": "Attestation status summarizes the original packets; no new human attestation is created. "
+                 "The caller must supply consistent person codes across packets.",
+    }
+    result = {
+        "manifest_sha256": sources[0]["manifest_sha256"] if len(sources) == 1 else None,
         "assignment_basis": "current_predictions" if assignments is not None else "frozen_packet",
         "assignments_sha256": hashlib.sha256(json.dumps(items, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
-        "labels_sha256": _sha256(packet / "labels.jsonl") if labels else None,
+        "labels_sha256": sources[0]["labels_sha256"] if len(sources) == 1 else None,
         "label_evidence": evidence,
         "review_status": "complete" if len(labels) - unknown == len(items) else "partial" if labels else "unreviewed",
         "items": len(items), "groups": len(groups),
@@ -183,6 +212,9 @@ def audit_labels(packet: Path, *, assignments: list[dict[str, str]] | None = Non
                  "Crop labels do not supply visit boundaries. "
                  "This is not an identity-recognition or population-accuracy result.",
     }
+    if len(sources) > 1:
+        result["source_packets"] = sources
+    return result
 
 
 def prepare_review(source: Path, packet: Path) -> dict[str, Any]:

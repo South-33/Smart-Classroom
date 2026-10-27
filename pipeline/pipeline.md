@@ -284,11 +284,17 @@ not verified false splits or predicted gains from relaxing that check. The trace
 comes from the production grouping function, without a second rule implementation.
 Add `--crop-labels <packet>` to score current automatic groups against the
 existing supplied-label packet. Every capture ID and source hash must match the
-complete frozen set; labels and frozen assignments stay unchanged. The crop audit
+complete frozen set; labels and frozen assignments stay unchanged. Supply several
+packet paths after `--crop-labels` to score one combined gallery with shared human
+person codes. Sources must be disjoint; each packet keeps its own provenance.
+The crop audit
 also lists `mixed_encounters`: conflicting supplied identities already inside a
 tracker encounter, before cross-encounter grouping. Changing which encounters
 join cannot repair that source unit. Crop labels
 do not establish independent visual review, visit boundaries or return accuracy.
+The private trace records each source's two leading roots, their fixed source
+IDs and similarities. These explain competition without changing the matcher;
+model scores nominate diagnosis cases, not identity labels.
 
 Optional external crop-quality review uses frozen PNG hashes and JSONL rows with
 `capture_id`, `source_face_sha256`, `verdict` (`usable`, `reject`, `uncertain`),
@@ -341,25 +347,33 @@ with those hypotheses and cannot establish identity errors or select a rule.
 The completed `output/passive-review-20261019/human-identity-review-20261020`
 packet has 491 human-attested labels and eight uncertain crops; the later
 `output/holdout-review-20261021/human-review` has 171 labels and seven uncertain
-crops, with neither packet pending. Reconciliation of 106 old crops changed
-exactly 55 labels, retained the four clerically miscited sources and left all
-later decisions unchanged. The old packet now has 41 codes, 34 fragmented across
-groups; retire the earlier 33-person interpretation. Historical responses and
-frozen predictions remain unchanged. Attestation does not establish correctness.
+crops, with neither packet pending. The completed 106-crop reconciliation changed
+55 old labels; the three later cross-packet comparisons corrected six more.
+Development now has 43 codes, and the combined set has 52. Retire earlier person
+counts and conflict reports superseded by those corrections. Historical responses
+and frozen predictions remain unchanged. Attestation does not establish correctness.
 
 The frozen fixed-encounter-mean/complete-link trial at 0.75 reduces 74 later
-profiles to 70, but recovers 67 correct crop-pair joins while losing 69. On all
-677 sources, current grouping yields 319 profiles and three supplied-label
-mixed groups; the trial yields 289 and four. One mixed encounter is already
-inside a tracker epoch. Three cross-packet comparisons (17 crops) need human
-resolution in `output/holdout-review-20261021/cross-packet-recheck-20261021` to
-distinguish wrong joins from inconsistent codes. Do not adopt or tune the trial
-on these labels. An optimistic diagnostic supplying human-grouped references
-and allowing five existing selected views matched only 110 of 181 multi-source
-encounters correctly, chose a different label for ten and abstained on 61.
-References could come from later observations; this is not visit recall or an
-automatic grouping proposal. Larger reference banks alone are not supported.
-The comparison and source checks remain in the existing output owners.
+profiles to 70, but recovers 67 correct crop-pair joins while losing 69. After
+the cross-packet corrections, all 677 sources yield 319 current profiles or
+289 trial profiles; both retain one supplied-label mixed tracker encounter.
+Same-person crop-pair recall is only 20.45%/21.22%, not physical-return recall.
+Do not adopt or tune this trial on the inspected labels. An optimistic diagnostic
+with human-grouped references and five selected views matches 112 of 181
+multi-source encounters correctly, chooses a different label for nine and
+abstains on 60. Later references are allowed; this is not an automatic proposal.
+
+The October 27 trace attributes 188 final failures to insufficient distinct
+sources, 89 to the fixed-pair floor and 28 to competition; 23 of those 28 have
+same-person human labels on both leading roots. This is diagnosis, not authority
+to ignore a competitor. Selecting higher-quality or existing-view reference pairs
+instead of the original pair removes only one combined profile; keep that trial
+out of runtime. `output/baseline-20261027` owns these receipts, the 1,244-source
+fresh snapshot and a 520-source unreviewed later reserve. The earlier reviewed
+sets are development evidence after repeated inspection. Its
+`source-continuity-review/review-prompt.txt` requests human judgment of the three
+mixed-encounter crops using source video and three preceding context crops.
+That source-association finding is needed before choosing an acquisition fix.
 Re-embedding all 677 exact PNGs matched stored vectors
 above 0.9995 cosine, supporting pixel/vector binding, not identity or track
 association. Numerical disagreement can nominate review cases, not overrule
@@ -499,6 +513,16 @@ claiming that two adjacent unnamed observations belong to the same physical
 person. Different cameras are never joined.
 
 ## Recording and telemetry
+
+Writer shutdown is independent of frame-queue capacity. A stop request persists
+through a caller timeout, drains accepted pairs and blocks further submissions.
+Automatic recording retains a draining writer and its session metadata until
+closure succeeds; it must not start another writer behind a timed-out one.
+The October 27 fix removed an abandoned encoder pair while the engine stayed
+running. Its exact interrupted-session files were preserved before recovery in
+`recording/output/stop-timeout-20261027`. This does not resolve arbitrary storage
+stalls or establish loaded capacity. The recorder's 64-task ceiling includes
+FFmpeg control threads in addition to its single codec thread.
 
 - **Current:** a separate recorder reads paired recording IPC, encodes one MPEG-4 video per camera and saves exact-frame metadata. Transient IPC metadata uses MessagePack v2; the reader still accepts legacy JSON v1, so a reader-first rollout is safe. The production config is its only policy source; startup and the device benchmark use the same reader.
 - **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.

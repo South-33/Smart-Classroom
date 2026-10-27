@@ -139,11 +139,13 @@ def test_predictions_require_exact_complete_source_bindings(tmp_path, change):
         audit_labels(packet, assignments=items)
 
 
-def _human_response(tmp_path):
+def _human_response(tmp_path, prefix=""):
     packet = _packet(tmp_path)
     manifest = packet / "manifest.json"
     document = json.loads(manifest.read_bytes())
     document["review_protocol"] = "human_visual_v1"
+    for item in document["items"]:
+        item["item_id"] = prefix + item["item_id"]
     manifest.write_text(json.dumps(document), encoding="utf-8")
     response = {"version": 1, "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
                 "review_method": "human_visual", "human_attestation": True,
@@ -151,6 +153,52 @@ def _human_response(tmp_path):
                                "status": "pending", "label": None, "note": ""} for item in document["items"]]}
     path = tmp_path / "human-review-progress.json"
     return packet, response, path
+
+
+def test_combined_packets_find_cross_packet_joins_and_keep_each_provenance(tmp_path):
+    packets = []
+    predictions = []
+    for index, codes in enumerate((("P001", "P001", "P002", "P002"), ("P003", "P003", None, "pending"))):
+        folder = tmp_path / str(index)
+        folder.mkdir()
+        packet, response, path = _human_response(folder, prefix=f"{index}-")
+        for row, label in zip(response["decisions"], codes, strict=True):
+            row.update(status="pending" if label == "pending" else "uncertain" if label is None else "person",
+                       label=label if label not in (None, "pending") else None)
+        path.write_text(json.dumps(response))
+        assert not import_review(packet, path)["mixed_groups"]
+        packets.append(packet)
+        for item in json.loads((packet / "manifest.json").read_bytes())["items"]:
+            predictions.append({**item, "group_id": "cross-packet-join" if item["group_id"] == "group-a" else f"{index}-other"})
+    before = [{str(p.relative_to(packet)): p.read_bytes() for p in packet.rglob("*") if p.is_file()} for packet in packets]
+    report = audit_labels(packets, assignments=predictions)
+    assert report["items"] == 8 and report["labeled_items"] == 6
+    assert report["unknown_items"] == 1 and report["pending_items"] == ["1-item-3"]
+    assert report["mixed_groups"] == [{"group_id": "cross-packet-join", "labels": ["P001", "P003"], "unresolved_items": 0}]
+    assert report["labeled_crop_pairs"] == {"same_label_joined": 3, "same_label_separated": 0,
+                                            "different_labels_joined": 4, "different_labels_separated": 8}
+    assert report["manifest_sha256"] is None and report["labels_sha256"] is None
+    assert len(report["source_packets"]) == 2
+    assert report["label_evidence"]["human_review_attested"] is True
+    assert all(p["label_evidence"]["origin"] == "human_visual_attested" for p in report["source_packets"])
+    assert audit_labels(packets[0]) == audit_labels([packets[0]])
+    assert [{str(p.relative_to(packet)): p.read_bytes() for p in packet.rglob("*") if p.is_file()} for packet in packets] == before
+    with pytest.raises(ValueError, match="combined grouping"):
+        audit_labels(packets)
+    with pytest.raises(ValueError, match="overlapping"):
+        audit_labels([packets[0], packets[0]], assignments=predictions)
+    with pytest.raises(ValueError, match="complete frozen source set"):
+        audit_labels(packets, assignments=predictions[:-1])
+    with pytest.raises(ValueError, match="At least one"):
+        audit_labels([])
+    response_path = next((packets[1] / "responses").iterdir())
+    original_response = response_path.read_bytes()
+    response_path.write_bytes(original_response + b"\n")
+    with pytest.raises(ValueError, match="response changed"):
+        audit_labels(packets, assignments=predictions)
+    response_path.write_bytes(original_response)
+    (packets[1] / "label-evidence.json").unlink()
+    assert audit_labels(packets, assignments=predictions)["label_evidence"]["human_review_attested"] is False
 
 
 def test_human_review_import_preserves_pending_uncertainty_corrections_and_receipts(tmp_path):

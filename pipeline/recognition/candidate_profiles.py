@@ -251,6 +251,7 @@ def build_candidate_profiles(
         seeds = eligible_seeds.get(namespace, [])
         captures = [rows[position] for position in positions]
         distinct_sources = len({str(row["face_sha256"]) for row in captures})
+        source_preferences: list[dict[str, Any]] = []
 
         def finish(reason: str, group: _Group | None = None) -> _Group | None:
             if decisions is not None:
@@ -262,6 +263,7 @@ def build_candidate_profiles(
                     "compatible_roots": len(seeds),
                     "reason": "different_root" if group is not None and original is not None and group is not original else reason,
                     "target_profile_id": "candidate-" + str(rows[group.seed[0]]["encounter_id"]) if group else None,
+                    "source_preferences": source_preferences,
                 })
             return group
 
@@ -276,6 +278,22 @@ def build_candidate_profiles(
         query_positions = [local_position[position] for position in positions]
         seed_positions = [local_position[position] for group in seeds for position in group.seed]
         source_scores = matrix[np.ix_(query_positions, seed_positions)].reshape(len(positions), len(seeds), 2).min(axis=2)
+        if decisions is not None:
+            for row, scores in zip(captures, source_scores, strict=True):
+                best_index = int(np.argmax(scores))
+                ranked = [best_index]
+                if len(scores) > 1:
+                    rivals = scores.copy()
+                    rivals[best_index] = -np.inf
+                    ranked.append(int(np.argmax(rivals)))
+                source_preferences.append({
+                    "capture_id": str(row["capture_id"]),
+                    "roots": [{
+                        "profile_id": "candidate-" + str(rows[seeds[index].seed[0]]["encounter_id"]),
+                        "reference_capture_ids": [str(rows[position]["capture_id"]) for position in seeds[index].seed],
+                        "similarity": float(scores[index]),
+                    } for index in ranked],
+                })
         # Every source must independently favor the same root. A minimum over
         # the whole query can hide one source's rival behind another's low score.
         best = matching_root(source_scores)

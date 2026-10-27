@@ -1124,7 +1124,7 @@ def candidate_diagnostics(
     labels: Path | None = None,
     *,
     quality_reviews: Path | None = None,
-    crop_labels: Path | None = None,
+    crop_labels: Path | list[Path] | None = None,
 ) -> dict[str, Any]:
     """Audit native capture and optional independent, visit-separated labels.
 
@@ -1509,7 +1509,7 @@ def main() -> None:
     candidates.add_argument("path", type=Path, help="native candidate SQLite store")
     candidates.add_argument("--labels", type=Path, help="private independently reviewed encounter/person/visit JSONL")
     candidates.add_argument("--quality-reviews", type=Path, help="exact-source crop-quality JSONL; never identity labels")
-    candidates.add_argument("--crop-labels", type=Path, help="frozen supplied-label packet; scores encounters and current groups without inventing visits")
+    candidates.add_argument("--crop-labels", type=Path, nargs="+", help="source-bound packets with shared person codes; scores encounters and groups without inventing visits")
     comparison = subcommands.add_parser("compare", help="Privately compare anonymous collected faces with existing enrollments")
     comparison.add_argument("path", type=Path, help="native face collection SQLite store")
     comparison.add_argument("--registry", type=Path, required=True, help="saved enrollment registry; never modified")
