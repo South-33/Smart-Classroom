@@ -104,7 +104,7 @@ def _human_response(tmp_path, prefix=""):
         item["item_id"] = prefix + item["item_id"]
     manifest.write_text(json.dumps(document), encoding="utf-8")
     response = {"version": 1, "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
-                "review_method": "human_visual", "human_attestation": True,
+                "review_method": "visual_only", "human_attestation": True,
                 "decisions": [{"item_id": item["item_id"], "source_sha256": item["source_sha256"],
                                "status": "pending", "label": None, "note": ""} for item in document["items"]]}
     path = tmp_path / "human-review-progress.json"
@@ -136,7 +136,8 @@ def test_combined_packets_find_cross_packet_joins_and_keep_each_provenance(tmp_p
     assert report["manifest_sha256"] is None and report["labels_sha256"] is None
     assert len(report["source_packets"]) == 2
     assert report["label_evidence"]["human_review_attested"] is True
-    assert all(p["label_evidence"]["origin"] == "human_visual_attested" for p in report["source_packets"])
+    assert report["label_evidence"]["independent_visual_review_attested"] is True
+    assert all(p["label_evidence"]["origin"] == "human_review_attested" for p in report["source_packets"])
     assert audit_labels(packets[0]) == audit_labels([packets[0]])
     assert [{str(p.relative_to(packet)): p.read_bytes() for p in packet.rglob("*") if p.is_file()} for packet in packets] == before
     with pytest.raises(ValueError, match="combined grouping"):
@@ -155,6 +156,7 @@ def test_combined_packets_find_cross_packet_joins_and_keep_each_provenance(tmp_p
     response_path.write_bytes(original_response)
     (packets[1] / "label-evidence.json").unlink()
     assert audit_labels(packets, assignments=predictions)["label_evidence"]["human_review_attested"] is False
+    assert audit_labels(packets, assignments=predictions)["label_evidence"]["independent_visual_review_attested"] is False
 
 
 def test_human_review_import_preserves_pending_uncertainty_corrections_and_receipts(tmp_path):
@@ -167,7 +169,7 @@ def test_human_review_import_preserves_pending_uncertainty_corrections_and_recei
     assert result["pending_items"] == ["item-2", "item-3"]
     assert result["complete_single_label_groups"] == 0
     assert result["label_evidence"]["human_review_attested"] is True
-    assert result["label_evidence"]["origin"] == "human_visual_attested"
+    assert result["label_evidence"]["origin"] == "human_review_attested"
     assert result["crop_quality_reviews"] == {"usable": 1, "reject": 1, "unreviewed": 2}
     quality = packet / "quality-reviews.jsonl"
     assert [json.loads(line)["verdict"] for line in quality.read_text().splitlines()] == ["usable", "reject"]
@@ -220,6 +222,28 @@ def test_human_review_import_rejects_unbound_or_invented_review_data(tmp_path, c
     assert not (packet / "labels.jsonl").exists()
     assert not (packet / "label-evidence.json").exists()
     assert not (packet / "responses").exists()
+
+
+@pytest.mark.parametrize("method", ["visual_only", "model_assisted", "human_visual"])
+def test_review_attestation_separates_independence_from_human_authorship(tmp_path, method):
+    packet, response, path = _human_response(tmp_path)
+    response["review_method"] = method
+    response["decisions"][0].update(status="person", label="P001", quality="usable")
+    path.write_text(json.dumps(response), encoding="utf-8")
+    report = import_review(packet, path)
+    assert report["label_evidence"]["human_review_attested"] is True
+    assert report["label_evidence"]["independent_visual_review_attested"] is (method == "visual_only")
+    # Changing metadata alone cannot upgrade a previously assisted or legacy response.
+    evidence_path = packet / "label-evidence.json"
+    evidence = json.loads(evidence_path.read_bytes())
+    evidence["review_method"] = "model_assisted" if method == "visual_only" else "visual_only"
+    evidence["independent_visual_review_attested"] = True
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    assert audit_labels(packet)["label_evidence"]["independent_visual_review_attested"] is False
+    saved = packet / "responses" / (evidence["response_sha256"] + ".json")
+    saved.write_bytes(saved.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="response changed"):
+        audit_labels(packet)
 
 
 def _context_packet(tmp_path, monkeypatch):
