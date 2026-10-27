@@ -81,6 +81,10 @@ struct Track {
     std::array<float, 8> velocity{};
     std::array<HistoryBox, 4> history{};
     int history_size = 0;
+    int association_stage = 1;  // new, main, unconfirmed
+    float association_cost = std::numeric_limits<float>::quiet_NaN();
+    float association_margin = std::numeric_limits<float>::quiet_NaN();
+    bool association_reciprocal = false;
 };
 
 std::int64_t g_next_id = 0;
@@ -358,6 +362,25 @@ struct MatchResult {
     std::vector<int> unmatched_dets;
 };
 
+void record_association(Track& track, const CostMatrix& cost, int row, int col, int stage) {
+    const float chosen = cost.at(row, col);
+    float rival = std::numeric_limits<float>::infinity();
+    int best_col = 0;
+    for (int j = 0; j < cost.cols; ++j) {
+        if (cost.at(row, j) < cost.at(row, best_col)) best_col = j;
+        if (j != col) rival = std::min(rival, cost.at(row, j));
+    }
+    int best_row = 0;
+    for (int i = 0; i < cost.rows; ++i) {
+        if (cost.at(i, col) < cost.at(best_row, col)) best_row = i;
+        if (i != row) rival = std::min(rival, cost.at(i, col));
+    }
+    track.association_stage = stage;
+    track.association_cost = chosen;
+    track.association_margin = rival - chosen;
+    track.association_reciprocal = best_col == col && best_row == row;
+}
+
 MatchResult iterative_associate(CostMatrix cost, float threshold, float reduce_step) {
     MatchResult result;
     if (cost.rows == 0 || cost.cols == 0) {
@@ -486,6 +509,8 @@ public:
         for (const auto& [track_idx, det_idx] : main_matches.matches) {
             Track* track = pool[track_idx];
             Detection* det = all_dets[det_idx];
+            // Use the original matrix, before iterative matching removes rivals.
+            record_association(*track, main_cost, track_idx, det_idx, 2);
             if (track->state == kTracked) {
                 update_track(*track, *det);
                 activated.push_back(track);
@@ -512,6 +537,7 @@ public:
             auto uc_matches = iterative_associate(uc_cost, config_.match_thresh, config_.reduce_step);
             for (const auto& [track_idx, det_idx] : uc_matches.matches) {
                 Track* track = unconfirmed[track_idx];
+                record_association(*track, uc_cost, track_idx, det_idx, 3);
                 update_track(*track, *leftover[det_idx]);
                 activated.push_back(track);
             }
@@ -570,11 +596,16 @@ public:
         return output_count;
     }
 
-    int copy_tracked_state(std::int64_t* ids, std::uint8_t* activated, int capacity) const {
+    int copy_tracked_state(std::int64_t* ids, std::uint8_t* activated, float* associations, int capacity) const {
         if (static_cast<int>(tracked_.size()) > capacity) return -2;
         for (std::size_t i = 0; i < tracked_.size(); ++i) {
             ids[i] = tracked_[i]->id;
             activated[i] = tracked_[i]->is_activated ? 1 : 0;
+            const Track& track = *tracked_[i];
+            associations[i * 4] = static_cast<float>(track.association_stage);
+            associations[i * 4 + 1] = track.association_cost;
+            associations[i * 4 + 2] = track.association_margin;
+            associations[i * 4 + 3] = track.association_reciprocal ? 1.0F : 0.0F;
         }
         return static_cast<int>(tracked_.size());
     }
@@ -839,7 +870,7 @@ private:
 extern "C" {
 
 TT_API int tt_abi_version() {
-    return 1;
+    return 2;
 }
 
 struct TTConfig {
@@ -1018,11 +1049,12 @@ TT_API int tt_copy_tracked_state(
     void* handle,
     std::int64_t* ids,
     std::uint8_t* activated,
+    float* associations,
     int capacity
 ) {
     if (handle == nullptr || capacity < 0) return -1;
-    if (capacity > 0 && (ids == nullptr || activated == nullptr)) return -1;
-    return static_cast<NativeTracker*>(handle)->copy_tracked_state(ids, activated, capacity);
+    if (capacity > 0 && (ids == nullptr || activated == nullptr || associations == nullptr)) return -1;
+    return static_cast<NativeTracker*>(handle)->copy_tracked_state(ids, activated, associations, capacity);
 }
 
 TT_API int tt_copy_lost_ids(void* handle, std::int64_t* output, int capacity) {

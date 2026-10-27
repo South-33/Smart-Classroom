@@ -102,6 +102,15 @@ at the source-time interval described below. Ordinary continuity retains the nam
 between checks. Both acquisition and rechecks can feed anonymous face collection;
 there is no per-frame recognition loop for confirmed tracks.
 
+The native tracker exports match cost, competing row/column margin and mutual
+nearest status from the original association matrix. Iterative removal of rivals
+must not make a later match appear unambiguous. Existing recognition logic uses
+these fields to defer collection and start a new evidence epoch after ambiguous
+continuity; assignments and tracked/lost ordering are unchanged. The October 21
+Jetson replay of 1,798 recorded frames kept those outputs exact and added about
+0.01 ms median per update. Its receipt is in `tracking/output`; recorded cadence
+does not reproduce every live association or establish physical identity accuracy.
+
 Fixed cameras do not need global motion compensation. Offline tracker comparisons stay in `tracking/benchmark`; the live factory does not import them. Reusable copied source clips live in `benchmark/data`, while generated caches, reports and review sheets live in `benchmark/output`. Replay identical detector rows when comparing trackers.
 
 A confirmed name follows its physical track ID, including short lost states. Missing faces or turning away do not clear it. A real ID swap can carry a name to the wrong person. Recognition retention does not prove tracking accuracy.

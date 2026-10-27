@@ -110,6 +110,59 @@ def test_native_core_matches_crossing_with_dropout() -> None:
     _compare_sequence(sequence)
 
 
+@pytest.mark.parametrize(("warmup", "stage"), [(0, "unconfirmed"), (2, "main")])
+def test_native_reports_original_competition_after_iterative_assignment(warmup, stage) -> None:
+    from pipeline.runtime.types import PersonTrack, track_association_is_ambiguous
+
+    first = [[100, 100, 200, 350, .9, 0], [160, 100, 260, 350, .9, 0]]
+    second = [[100, 100, 200, 350, .9, 0], [120, 100, 220, 350, .9, 0]]
+    _compare_sequence([first] * (warmup + 1) + [second])
+    native = NativeTrackTrack(_config())
+    native.reset()
+    try:
+        native.update(_boxes(first))
+        assert all(t.association_stage == "new" and t.association_cost is None for t in native.tracked_stracks)
+        for _ in range(warmup):
+            native.update(_boxes(first))
+        native.update(_boxes(second))
+        states = {t.track_id: t for t in native.tracked_stracks}
+        assert states[1].association_stage == states[2].association_stage == stage
+        assert states[1].association_reciprocal is True
+        assert states[1].association_margin > 0
+        assert states[2].association_reciprocal is False
+        assert states[2].association_margin < 0
+        assert states[2].association_cost >= 0
+        # The native assignment stays intact; existing face-epoch protection
+        # can now see that the later match originally preferred another track.
+        track = PersonTrack(2, (120, 100, 220, 350), .9,
+                            association_stage=states[2].association_stage,
+                            association_margin=states[2].association_margin,
+                            association_reciprocal=states[2].association_reciprocal)
+        assert track_association_is_ambiguous(track, minimum_margin=0)
+    finally:
+        native.close()
+
+
+def test_native_reports_confirmation_and_no_rival_without_nonfinite_json() -> None:
+    import json
+    from dataclasses import asdict
+
+    native = NativeTrackTrack(_config())
+    native.reset()
+    try:
+        native.update(_boxes([]))
+        native.update(_boxes([[100, 100, 200, 350, .9, 0]]))
+        native.update(_boxes([[101, 100, 201, 350, .9, 0]]))
+        state = native.tracked_stracks[0]
+        assert state.association_stage == "unconfirmed"
+        assert state.association_reciprocal is True
+        assert state.association_margin is None
+        assert state.association_cost >= 0
+        json.dumps(asdict(state), allow_nan=False)
+    finally:
+        native.close()
+
+
 def test_native_core_bounds_retired_track_storage() -> None:
     config = _config()
     config.track_buffer = 1

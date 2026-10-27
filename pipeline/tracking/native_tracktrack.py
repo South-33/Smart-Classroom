@@ -7,6 +7,7 @@ from __future__ import annotations
 import ctypes
 from dataclasses import dataclass
 import hashlib
+from math import isfinite
 import os
 from pathlib import Path
 import platform
@@ -18,7 +19,8 @@ from typing import Any
 import numpy as np
 
 
-_ABI_VERSION = 1
+_ABI_VERSION = 2
+_ASSOCIATION_STAGES = {1: "new", 2: "main", 3: "unconfirmed"}
 _SOURCE = Path(__file__).with_suffix(".cpp")
 _OUTPUT_DIR = Path(__file__).resolve().parent / "output" / "native-tracktrack"
 _DLL_CACHE: dict[Path, ctypes.CDLL] = {}
@@ -161,6 +163,7 @@ def _load_library() -> tuple[ctypes.CDLL, Path]:
         ctypes.c_void_p,
         int64_p,
         uint8_p,
+        float_p,
         ctypes.c_int,
     ]
     dll.tt_copy_tracked_state.restype = ctypes.c_int
@@ -277,6 +280,7 @@ class NativeTrackTrack:
         self._output = np.empty((self._output_capacity, 8), dtype=np.float32)
         self._id_buffer = np.empty(self._state_capacity, dtype=np.int64)
         self._activation_buffer = np.empty(self._state_capacity, dtype=np.uint8)
+        self._association_buffer = np.empty((self._state_capacity, 4), dtype=np.float32)
         self.tracked_stracks: tuple[NativeTrackState, ...] = ()
         self.lost_stracks: tuple[NativeTrackState, ...] = ()
         self.removed_stracks: tuple[NativeTrackState, ...] = ()
@@ -311,10 +315,12 @@ class NativeTrackTrack:
     def _refresh_state(self) -> None:
         int64_p = ctypes.POINTER(ctypes.c_int64)
         uint8_p = ctypes.POINTER(ctypes.c_uint8)
+        float_p = ctypes.POINTER(ctypes.c_float)
         tracked_count = self._dll.tt_copy_tracked_state(
             self._handle,
             ctypes.cast(self._id_buffer.ctypes.data, int64_p),
             ctypes.cast(self._activation_buffer.ctypes.data, uint8_p),
+            ctypes.cast(self._association_buffer.ctypes.data, float_p),
             len(self._id_buffer),
         )
         if tracked_count < 0:
@@ -322,10 +328,17 @@ class NativeTrackTrack:
                 f"Native TrackTrack tracked-state copy failed: {tracked_count}"
             )
         self.tracked_stracks = tuple(
-            NativeTrackState(int(track_id), bool(activated))
-            for track_id, activated in zip(
+            NativeTrackState(
+                int(track_id), bool(activated),
+                association_stage=_ASSOCIATION_STAGES[int(association[0])],
+                association_cost=association[1] if isfinite(association[1]) else None,
+                association_margin=association[2] if isfinite(association[2]) else None,
+                association_reciprocal=bool(association[3]) if association[0] != 1 else None,
+            )
+            for track_id, activated, association in zip(
                 self._id_buffer[:tracked_count],
                 self._activation_buffer[:tracked_count],
+                self._association_buffer[:tracked_count].tolist(),
                 strict=True,
             )
         )

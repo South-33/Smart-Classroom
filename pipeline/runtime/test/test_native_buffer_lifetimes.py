@@ -84,9 +84,10 @@ def test_tracker_borrows_rows_and_state_buffers_without_pointer_cycles(monkeypat
         assert count == 1 and rows[0] == 3.0
         output[0] = 9.0
         return 1
-    def tracked(_handle, ids, activated, _capacity):
+    def tracked(_handle, ids, activated, associations, _capacity):
         gc.collect()
         ids[0], activated[0] = 42, 1
+        associations[0], associations[1], associations[2], associations[3] = 2, .25, -.125, 0
         return 1
     def filtering(rows, count, *_args):
         gc.collect()
@@ -109,6 +110,6 @@ def test_tracker_borrows_rows_and_state_buffers_without_pointer_cycles(monkeypat
     )
     result = tracker.update(rows)
     assert result.shape == (1, 8) and result[0, 0] == 9.0
-    assert tracker.tracked_stracks == (owner.NativeTrackState(42, True),)
+    assert tracker.tracked_stracks == (owner.NativeTrackState(42, True, "main", .25, -.125, False),)
     assert all(values.shape == (0, 6) for values in filtered)
     tracker.close()
