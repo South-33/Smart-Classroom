@@ -281,8 +281,18 @@ def write_media_status(ipc_dir: Path, payload: dict[str, Any]) -> None:
         "published_at_monotonic_ns": time.monotonic_ns(),
         **payload,
     }
-    temporary.write_text(json.dumps(document, separators=(",", ":")), encoding="utf-8")
-    temporary.replace(target)
+    serialized = json.dumps(document, separators=(",", ":"))
+    temporary.write_text(serialized, encoding="utf-8")
+    try:
+        temporary.replace(target)
+    except PermissionError:
+        # Windows can briefly deny replacement while another thread has the
+        # status file open for reading.  Status is advisory and readers already
+        # tolerate a transient partial/invalid document, so fall back to an
+        # in-place write instead of losing the update.  Linux keeps the atomic
+        # replace path used in production.
+        target.write_text(serialized, encoding="utf-8")
+        temporary.unlink(missing_ok=True)
 
 
 def read_media_status(

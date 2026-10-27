@@ -904,16 +904,15 @@ class RemoteServer:
         first_item: EncodedPreview | None = None
         deadline = time.monotonic() + 5.0
         while first_item is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return self._json({"error": "preview unavailable"}, status_code=503)
             first_item = await run_in_threadpool(
                 self.previews.snapshot,
                 slot_id,
-                wait_seconds=1.0,
+                wait_seconds=min(1.0, remaining),
             )
-            if await request.is_disconnected():
-                return Response(status_code=499)
-            if slot_id == "TERMINAL" and first_item is None and (
-                self.previews.terminal_error or time.monotonic() >= deadline
-            ):
+            if slot_id == "TERMINAL" and first_item is None and self.previews.terminal_error:
                 return self._json({"error": "Jetson screen unavailable"}, status_code=503)
         generation = first_item.generation_key
 
