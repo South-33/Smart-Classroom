@@ -5,13 +5,11 @@ units=(
   smartcampus-telemetry.service
   smartcampus-engine.service
   smartcampus-recorder.service
+  smartcampus-media.service
   smartcampus-remote.service
-  smartcampus-portal.service
+  smartcampus-shared.service
   smartcampus-terminal.service
 )
-if [[ -f "$HOME/.config/smartcampus/portal-tunnel.yml" ]]; then
-  units+=(smartcampus-portal-tunnel.service)
-fi
 
 echo '=== deep stack/resource diagnostic ==='
 echo '=== clock ==='
@@ -110,7 +108,9 @@ journalctl --user \
   -u smartcampus-telemetry.service \
   -u smartcampus-engine.service \
   -u smartcampus-recorder.service \
+  -u smartcampus-media.service \
   -u smartcampus-remote.service \
+  -u smartcampus-shared.service \
   -u smartcampus-terminal.service \
   --since '4 hours ago' --no-pager -o short-iso | tail -240 || true
 

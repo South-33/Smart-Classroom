@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import http.client
+import json
+from pathlib import Path
+import threading
+import time
+
+import pytest
+
+from pipeline.preview.ipc import write_status
+from pipeline.recording.library import RecordingFrame
+from ui.dashboard.server.server import RemoteServer
+
+
+def _server(tmp_path: Path) -> tuple[RemoteServer, str]:
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        profile="shared",
+        shared_access_path=tmp_path / "shared-access.json",
+        recordings_root=tmp_path / "recordings",
+        dashboard_dir=tmp_path / "dist",
+    )
+    return server, server.shared_access.issue()
+
+
+def _start(server: RemoteServer) -> threading.Thread:
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return thread
+
+
+def _request(
+    port: int,
+    method: str,
+    path: str,
+    *,
+    token: str | None = None,
+) -> tuple[int, dict[str, str], bytes]:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    headers = {"Cookie": f"smartcampus_share={token}"} if token else {}
+    try:
+        connection.request(method, path, headers=headers)
+        response = connection.getresponse()
+        return response.status, {key.lower(): value for key, value in response.getheaders()}, response.read()
+    finally:
+        connection.close()
+
+
+def test_shared_profile_requires_loopback(tmp_path) -> None:
+    with pytest.raises(ValueError, match="loopback"):
+        RemoteServer(
+            host="0.0.0.0",
+            port=0,
+            ipc_dir=tmp_path,
+            profile="shared",
+            shared_access_path=tmp_path / "access.json",
+        )
+
+
+def test_share_link_is_hashed_once_and_exchanged_for_secure_cookie(tmp_path) -> None:
+    server, token = _server(tmp_path)
+    stored = (tmp_path / "shared-access.json").read_text(encoding="utf-8")
+    assert token not in stored
+    assert "token_sha256" in stored
+    thread = _start(server)
+    try:
+        status, headers, _body = _request(
+            server.httpd.server_port,
+            "GET",
+            f"/share/{token}",
+        )
+        assert status == 303
+        assert headers["location"] == "/"
+        cookie = headers["set-cookie"].lower()
+        assert "smartcampus_share=" in cookie
+        assert "httponly" in cookie
+        assert "secure" in cookie
+        assert "samesite=strict" in cookie
+        assert token not in headers["location"]
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def test_shared_route_table_is_read_only_and_admin_routes_do_not_exist(tmp_path) -> None:
+    server, token = _server(tmp_path)
+    thread = _start(server)
+    try:
+        status, _headers, body = _request(server.httpd.server_port, "GET", "/api/v1/bootstrap")
+        assert status == 200
+        bootstrap = json.loads(body)
+        assert bootstrap["profile"] == "shared"
+        assert bootstrap["pages"] == ["attendance", "recordings"]
+
+        status, _headers, body = _request(
+            server.httpd.server_port,
+            "GET",
+            "/api/v1/room",
+            token=token,
+        )
+        assert status == 404
+        assert json.loads(body) == {"error": "not found"}
+
+        status, headers, body = _request(
+            server.httpd.server_port,
+            "POST",
+            "/api/v1/service",
+            token=token,
+        )
+        assert status == 405
+        assert headers["allow"] == "GET, HEAD"
+        assert json.loads(body) == {"error": "shared dashboard is read-only"}
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
+    server, token = _server(tmp_path)
+    write_status(
+        {
+            "state": "running",
+            "pid": 999,
+            "streams": {
+                "A": {
+                    "camera": {"role": "inside_cam", "secret": "no"},
+                    "detector_signal": {"enabled": True, "usable": False, "raw": 1},
+                    "processed": {"current_2s": 29.5},
+                    "tracks": [{"track_id": 17}],
+                },
+                "B": {
+                    "camera": {"role": "outside_cam"},
+                    "processed": {"current_2s": 30.0},
+                },
+            },
+            "health": {"private": "no"},
+            "enrollment": {
+                "identity_states": [
+                    {
+                        "label": "Student One",
+                        "roles": ["student"],
+                        "enabled": True,
+                        "embedding": [1, 2, 3],
+                    }
+                ]
+            },
+            "recognition": {"raw_ids": [1, 2]},
+        },
+        ipc_dir=tmp_path,
+    )
+    thread = _start(server)
+    try:
+        status, _headers, body = _request(
+            server.httpd.server_port,
+            "GET",
+            "/api/v1/status",
+            token=token,
+        )
+        assert status == 200
+        payload = json.loads(body)
+        assert payload["state"] == "running"
+        assert payload["enrollment"]["identity_states"] == [
+            {"label": "Student One", "roles": ["student"], "enabled": True}
+        ]
+        serialized = json.dumps(payload)
+        for forbidden in ("track_id", "embedding", "recognition", '"pid"', "host_resources", "remote_transport"):
+            assert forbidden not in serialized
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def _frame() -> RecordingFrame:
+    return RecordingFrame(
+        jpeg=b"\xff\xd8\xff\xd9",
+        at_seconds=1.25,
+        duration_seconds=3.0,
+        source_fps=2.0,
+        width=10,
+        height=8,
+        track_count=0,
+        sample_index=2,
+        encoded_at_seconds=1.0,
+        camera_at_seconds=1.0,
+        pair_skew_ms=0.0,
+        timing_quality="exact",
+    )
+
+
+def test_shared_identical_frames_coalesce_and_distinct_burst_sheds(tmp_path, monkeypatch) -> None:
+    server, token = _server(tmp_path)
+    calls = 0
+    call_lock = threading.Lock()
+
+    def slow_frame(*_args, **_kwargs) -> RecordingFrame:
+        nonlocal calls
+        with call_lock:
+            calls += 1
+        time.sleep(0.20)
+        return _frame()
+
+    monkeypatch.setattr(server.recordings, "frame", slow_frame)
+    thread = _start(server)
+    try:
+        same_path = "/api/v1/recordings/session-1/frame/A?at=1.250"
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            same = list(
+                executor.map(
+                    lambda _index: _request(
+                        server.httpd.server_port,
+                        "GET",
+                        same_path,
+                        token=token,
+                    ),
+                    range(12),
+                )
+            )
+        assert [status for status, _headers, _body in same] == [200] * 12
+        assert calls == 1
+
+        calls = 0
+        with ThreadPoolExecutor(max_workers=20) as executor:
+            distinct = list(
+                executor.map(
+                    lambda index: _request(
+                        server.httpd.server_port,
+                        "GET",
+                        f"/api/v1/recordings/session-{index}/frame/A?at={index / 10:.3f}",
+                        token=token,
+                    ),
+                    range(20),
+                )
+            )
+        statuses = [status for status, _headers, _body in distinct]
+        assert 200 in statuses
+        assert 429 in statuses
+        assert calls < len(distinct)
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)

@@ -337,7 +337,7 @@ function Invoke-Verify {
         & $runStep "Backend types" {
             Invoke-NativeChecked "pnpm" @("--dir", "backend", "typecheck") "Backend typecheck failed"
         }
-        foreach ($project in @("ui/web", "ui/dashboard", "ui/portal")) {
+        foreach ($project in @("ui/web", "ui/dashboard")) {
             Write-Host "Checking $project tests and build (including typechecks)..."
             & $runStep "$project tests" {
                 Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"

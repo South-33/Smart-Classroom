@@ -113,45 +113,52 @@ The appliance normally runs:
 | --- | --- |
 | `smartcampus-engine.service` | cameras, live models, tracking/recognition state, IPC |
 | `smartcampus-recorder.service` | automatic recording from engine IPC |
-| `smartcampus-remote.service` | Tailscale dashboard, API, preview transport, and room control |
-| `smartcampus-portal.service` | localhost-only read-only stakeholder portal |
-| `smartcampus-portal-tunnel.service` | optional locally managed Cloudflare Tunnel pinned to the stakeholder portal |
+| `smartcampus-media.service` | one demand-driven encoded browser-preview owner |
+| `smartcampus-remote.service` | private operator dashboard and control API over Tailscale |
+| `smartcampus-shared.service` | localhost-only shared dashboard with read/view routes |
 | `smartcampus-terminal.service` | physical terminal UI |
 | `smartcampus-telemetry.service` | bounded engine health history |
 
 Only the engine may open production cameras or own live inference models. Everything else is a client.
 
-The stakeholder portal is intentionally separate from the operator service. It
-always listens on `127.0.0.1:8766`; never change it to a LAN, Tailscale or wildcard
-bind. For Internet access, use a **locally managed** Cloudflare Tunnel so the
-origin choice remains pinned on the Jetson instead of being remotely editable.
-Create a Cloudflare Access self-hosted application for the exact stakeholder
-identities, then create the local tunnel with `cloudflared tunnel login` and
-`cloudflared tunnel create smartcampus-portal`. Route its DNS name with
-`cloudflared tunnel route dns <UUID> <hostname>`.
+The operator and shared listeners serve the same `ui/dashboard` build. Authority
+is fixed by process: `smartcampus-remote` registers the full operator route set,
+while `smartcampus-shared` always binds `127.0.0.1:8766`, accepts GET/HEAD only,
+and never registers control, enrollment, room/door, face-gallery, display,
+service-control or other admin routes. Do not change the shared listener to a
+LAN, Tailscale or wildcard bind.
 
-`cloudflared tunnel login` creates the account-wide `~/.cloudflared/cert.pem`,
-which can manage every tunnel in the Cloudflare account. The running portal
-tunnel does not need that certificate; it needs only its tunnel-specific JSON
-credential. After tunnel creation and DNS routing are complete, remove the
-account certificate from the Jetson (or revoke its API token) so the appliance
-retains only the credential that can run this one tunnel.
+Create a revocable viewer link on the Jetson with:
 
-Copy [portal_tunnel.example.yml](deploy/portal_tunnel.example.yml) to
-`~/.config/smartcampus/portal-tunnel.yml`, fill its tunnel UUID, credentials path,
-exact hostname, Zero Trust team name and Access application AUD tag, then `chmod
-600` the config and tunnel credentials JSON. The only ingress rule points that
-exact hostname to `http://127.0.0.1:8766`, requires `cloudflared` to validate the
-Access JWT, and ends in the required `http_status:404` catch-all. Do not add the
-operator port, SSH, RDP or a wildcard service to this config. The installed
-tunnel launcher validates the ingress file before every start. With no config
-file, the localhost portal remains healthy and the tunnel service stays inactive.
+```bash
+smartcampus-share issue
+```
 
-Check the boundary with `dev.ps1 jetson health`: the portal must be reachable on
-loopback, and when tunnel config is present the tunnel unit must be active.
-Cloudflare account policy and stakeholder membership remain cloud-side
-configuration; do not copy the local tunnel config, credentials, Access details
-or other account-specific values into tracked files.
+The command stores only the token digest under
+`~/.config/smartcampus/shared-access.json`. Use the printed token once in
+`https://<public-host>/share/<token>`; the service exchanges it for a Secure
+HttpOnly cookie and redirects to a clean URL. Run `smartcampus-share revoke` to
+invalidate the current link and cookie, or `smartcampus-share issue` again to
+rotate it.
+
+`smartcampus-media.service` reads the existing raw preview IPC and owns the one
+demand-driven browser JPEG representation. Operator and shared listeners read
+that encoded IPC and fan it to clients; neither listener encodes camera frames.
+This preserves latest-frame-wins behavior while avoiding duplicate work when
+both surfaces or many viewers are active.
+
+Public ingress is intentionally not installed as a SmartCampus service. Point
+one HTTPS ingress at `http://127.0.0.1:8766` only. Tailscale Funnel is the first
+thing to test because it needs little setup, but its relay/bandwidth behavior is
+not an application contract. If direct public HTTPS is later preferable, swap
+the ingress without changing the dashboard. Never point public ingress at port
+8765.
+
+Check the local boundary with `dev.ps1 jetson health`: the operator listener,
+media owner and shared loopback listener must all be active. Old
+`smartcampus-portal` and `smartcampus-portal-tunnel` units are disabled and
+removed by deployment. Existing account-specific Cloudflare credentials or
+configuration files on the device are deliberately left untouched.
 
 ### Whole-appliance performance budget
 
@@ -224,12 +231,12 @@ The **current October 14 closeout** supersedes those older throughput references
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session
 and idle behavior; the fullscreen terminal restores the saved display-power
-mode on startup. Dashboard → LCD has Auto and manual Screen on/off controls.
+mode on startup. Dashboard â†’ LCD has Auto and manual Screen on/off controls.
 Auto uses admitted outside person detections and a five-second hold; unavailable
 outside inference keeps the terminal visible. The saved choice
 lives in `~/.config/smartcampus/display.json`; `/api/v1/display` also supports GET
 and POST `{ "on": true|false }` through the existing dashboard access boundary.
-Dashboard LCD also offers Daytime: keep the panel on 07:00–19:00 campus time
+Dashboard LCD also offers Daytime: keep the panel on 07:00â€“19:00 campus time
 (UTC+7), then follow outside-person Auto. This runs in the terminal's existing
 poll and survives restart; manual On/Off and all-day Auto remain explicit choices.
 Opening dashboard LCD only reads the display and should not be needed to wake it.
@@ -1116,7 +1123,7 @@ sequential paired writer. The [OpenCV worker screen](receipts/opencv-current-wor
 also did not earn a settings change. Do not compare diagnostic FPS as capacity.
 
 Dense pose-face geometry uses one native C++/OpenCV batch for B4+ eligible
-tracks. B1–B3, unsupported calibration and build/load failures keep the scalar
+tracks. B1â€“B3, unsupported calibration and build/load failures keep the scalar
 path. [Native geometry acceptance](receipts/native-pose-geometry-dense-acceptance-20261012.json)
 retains exact Jetson pixel/geometry parity and matched dense-scene checks;
 Python batching alone did not retain that gain. Warm the library before camera

@@ -132,7 +132,7 @@ function Test-SyncSourceAllowed {
     # Browser dist trees are controlled generated deployment artifacts. They are
     # the ignored trees allowed into a normal payload so the Jetson never needs
     # Node/pnpm just to serve static UI bytes.
-    if ($path.StartsWith("ui/dashboard/dist/") -or $path.StartsWith("ui/portal/dist/")) { return $true }
+    if ($path.StartsWith("ui/dashboard/dist/")) { return $true }
     if (
         $IncludeUntracked -and
         $Only -and
@@ -213,18 +213,6 @@ function Test-SyncExcluded {
         )
         if (-not $dashboardRuntimePath) { return $true }
     }
-    # The stakeholder portal ships only its Python server and built browser
-    # assets. Source/tooling stay on the development laptop.
-    if ($dirPath.StartsWith("ui/portal/")) {
-        $portalRuntimePath = (
-            $path -eq "ui/portal" -or
-            $path -eq "ui/portal/__init__.py" -or
-            $path -eq "ui/portal/server.py" -or
-            $dirPath.StartsWith("ui/portal/dist/")
-        )
-        if (-not $portalRuntimePath) { return $true }
-    }
-
     $alwaysExcludedPrefixes = @(
         ".agent/",
         ".agents/",
@@ -458,6 +446,7 @@ try {
         }
         $requiredRuntimePaths = @(
             "ui/dashboard/__init__.py",
+            "ui/dashboard/server/media.py",
             "ui/dashboard/server/server.py",
             "ui/dashboard/terminal/app.py"
         )

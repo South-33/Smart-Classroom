@@ -244,6 +244,8 @@ export function RecordingsPage({
   previewHost,
   onRequestReview,
   onReturnLive,
+  canEditIdentity = true,
+  showStorageDetails = true,
 }: {
   active: boolean;
   pageActive?: boolean;
@@ -256,6 +258,8 @@ export function RecordingsPage({
   previewHost?: HTMLElement | null;
   onRequestReview?: (atMs: number, autoplay: boolean) => void;
   onReturnLive?: () => void;
+  canEditIdentity?: boolean;
+  showStorageDetails?: boolean;
 }) {
   const catalogActive = live || (pageActive ?? active);
   const [date, setDate] = useState(siteDayValue);
@@ -405,8 +409,20 @@ export function RecordingsPage({
         if (!silent) setCatalogLoading(false);
         return true;
       }
-      rememberCatalog(catalogCache.current, date, next);
-      setPayload(next);
+      const incoming = next.recordings ?? [];
+      const previous = cached?.recordings ?? [];
+      const merged = previous.length > incoming.length
+        ? {
+            ...next,
+            recordings: [
+              ...incoming,
+              ...previous.filter((oldItem) => !incoming.some((newItem) => newItem.session_id === oldItem.session_id)),
+            ],
+            next_before: cached?.next_before ?? next.next_before,
+          }
+        : next;
+      rememberCatalog(catalogCache.current, date, merged);
+      setPayload(merged);
       setCatalogError(null);
       if (!silent) setCatalogLoading(false);
       return true;
@@ -417,6 +433,35 @@ export function RecordingsPage({
       return false;
     }
   }, [date]);
+
+  const loadOlder = useCallback(async () => {
+    const before = payload?.next_before;
+    if (!before) return;
+    setCatalogLoading(true);
+    try {
+      const older = await apiGet<RecordingsPayload>(
+        `/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review&before=${encodeURIComponent(before)}`,
+      );
+      const current = cachedCatalog(catalogCache.current, date) ?? payload;
+      const currentItems = current?.recordings ?? [];
+      const olderItems = older.recordings ?? [];
+      const merged: RecordingsPayload = {
+        ...(current ?? {}),
+        ...older,
+        recordings: [
+          ...currentItems,
+          ...olderItems.filter((item) => !currentItems.some((existing) => existing.session_id === item.session_id)),
+        ],
+      };
+      rememberCatalog(catalogCache.current, date, merged);
+      setPayload(merged);
+      setCatalogError(null);
+    } catch (error) {
+      setCatalogError(recordingError(error));
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, [date, payload]);
 
   useEffect(() => {
     const pendingOpenRequest = Boolean(openRequest && handledOpenRequest.current !== openRequest.id);
@@ -1249,7 +1294,7 @@ export function RecordingsPage({
             </footer>
           </section>
 
-          <section className="card">
+          {showStorageDetails && <section className="card">
             <header className="card-h"><b>Storage</b><span className="card-m">{recorderRetention.storage_pressure === true ? "pressure" : storageHeadroom == null ? "recorder" : `${formatBytes(storageHeadroom)} headroom`}</span></header>
             <div className="hl-body">
               <div className="stack" role="img" aria-label="Footage by retention class">
@@ -1264,7 +1309,7 @@ export function RecordingsPage({
               <div className="hl-line"><span>Free</span><b className="mono">{formatBytes(diskFree)}</b></div>
               <div className="hl-line"><span>Protected reserve</span><b className="mono">{formatBytes(diskReserve)}</b></div>
             </div>
-          </section>
+          </section>}
         </div>
 
         <section className="card recordings-review-card">
@@ -1321,6 +1366,13 @@ export function RecordingsPage({
                   {!visibleEvents.length ? <div className="empty">{passageFilter === "unconfirmed" ? "Nothing needs review." : "No events match this view."}</div> : null}
                 </>
               )}
+              {payload?.next_before ? (
+                <button className="item" type="button" disabled={catalogLoading} onClick={() => void loadOlder()}>
+                  <span className="mono">Older</span>
+                  <b>{catalogLoading ? "Loading..." : "Load older footage"}</b>
+                  <span className="muted">24 at a time</span>
+                </button>
+              ) : null}
             </div>
 
             {mode === "events" && selectedEvent ? (
@@ -1333,7 +1385,7 @@ export function RecordingsPage({
                 {selectedPassageConfidence ? <div className="row"><span className="label">Confidence</span><span>{selectedPassageConfidence}</span></div> : null}
                 {!selectedPassageConfirmed && selectedPassageReason ? <div className="row row--note"><span className="muted">{selectedPassageReason}</span></div> : null}
                 <div className="row"><span className="label">Cameras</span><span>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</span></div>
-                {selectedPassage ? (
+                {selectedPassage && canEditIdentity ? (
                   <div className="row">
                     <span className="label">{selectedPassageIdentity ? "Correct identity" : "Identify person"}</span>
                     <span style={{ display: "flex", gap: 8, alignItems: "center" }}>

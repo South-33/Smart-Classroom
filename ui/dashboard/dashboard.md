@@ -348,48 +348,54 @@ not double-counted.
 
 ## Access, browser security and distribution
 
-The Jetson dashboard is a **private device service**. Keep direct operator access
-inside the tailnet. Tailscale Serve + ACLs is the preferred HTTPS browser front
-when tailnet HTTPS is configured; do not use Tailscale Funnel to publish this
-sensitive service. The current device has no Serve configuration, so enabling it
-is an explicit tailnet/admin operation rather than a repository side effect.
+The Jetson has one dashboard build and two fixed authority listeners. The private
+`operator` listener normally binds to the Jetson Tailscale address on port 8765.
+The `shared` listener always binds to `127.0.0.1:8766`. Both serve the same Vite
+build. A small `/api/v1/bootstrap` profile removes unavailable tabs and controls
+from the common React tree. The security boundary is still the server route
+table: admin and control routes are not registered by the shared process.
 
-The optional device bearer token is a service credential, not a public user
-session. The browser keeps it only in session storage. Static/API responses set
-CSP, frame, referrer, content-type, same-origin resource and permissions headers.
-Hashed Vite assets are immutable-cacheable; the HTML shell revalidates; APIs and
-media remain no-store/private as appropriate.
+The optional operator bearer token is a service credential, not a public user
+session. The browser keeps it only in session storage. Static and API responses
+set CSP, frame, referrer, content-type, same-origin resource and permissions
+headers. Hashed Vite assets are immutable-cacheable; the HTML shell revalidates;
+APIs and media remain no-store/private as appropriate.
 
-Stakeholder Internet access is a different application, `ui/portal`. Its
-Starlette service binds only to `127.0.0.1:8766`; a locally managed Cloudflare
-Tunnel is the only intended Internet ingress and Cloudflare Access owns viewer
-authentication. Keeping ingress configuration local pins the connector to the
-portal origin instead of giving cloud-side tunnel configuration authority over
-other Jetson services. The portal does not proxy this operator API. It reads the existing attendance,
-recording and bounded telemetry owners directly, projects an explicit small
-allowlist, and rejects every HTTP method except GET/HEAD before routing. It has
-no control socket, room/door owner, enrollment mutation, face-gallery owner or
-service-control dependency.
+Shared access uses one revocable high-entropy secret. `smartcampus-share issue`
+stores only its SHA-256 digest and prints the token once. A request to
+`/share/<token>` exchanges it for a Secure, HttpOnly, SameSite=Strict cookie and
+redirects to `/`, so the secret does not remain in the browser address bar.
+Reissuing or revoking the token invalidates old links and cookies. There is no
+account, password-reset, SSO or general RBAC layer.
 
-The stakeholder frontend is plain Vite/TypeScript with no runtime framework or
-external assets. It does not stream live cameras or continuously play saved
-footage. Metadata reads use short shared TTL caches with concurrent-request
-coalescing. Recording lists are newest-first cursor pages, so one viewer never
-forces a whole busy day of session summaries into every browser. Stakeholder
-attendance uses the indexed SQLite journal only; it does not run recording
-recovery or footage-link discovery on page load. The operator dashboard keeps
-the heavier journal-plus-recording recovery path. Identical saved-frame requests
-share one result, and all saved-frame decode runs through one low-priority lane
-so viewer bursts cannot create parallel decode work on the Jetson. Sensitive API
-and saved-frame responses remain `private, no-store`; the process-local caches
-provide the shared-compute savings.
-Hashed static assets are the only public-cacheable portal responses and can be
-served from Cloudflare's edge.
+The shared API keeps the useful protections proven by the retired stakeholder
+portal: GET/HEAD-only handling, safe response projections, finite numeric
+telemetry, short request-coalescing caches, a two-read historical-I/O budget,
+newest-first 24-session recording pages, and a bounded one-worker saved-frame
+lane. At most eight distinct frame jobs are admitted; excess work gets HTTP 429
+instead of building an unbounded Python queue. Identical saved-frame requests
+share one decode and cached result.
 
-Do not point a public tunnel, proxy or Funnel at the operator service on port
-8765. If stakeholder requirements later need always-available history or public-
-scale video, replicate a separate safe read model/media copy to cloud storage;
-do not widen the portal or operator authority to get there.
+`smartcampus-media.service` is the one internal browser-media owner. The engine
+still publishes its raw latest preview for the physical terminal. The media owner
+watches short demand leases from both authority listeners, JPEG-encodes each new
+camera preview once only while somebody is watching, and publishes the encoded
+latest frame through internal shared memory. Both listeners fan those same bytes
+to their viewers. Slow viewers never create a frame backlog. LCD capture uses the
+same media owner but a separate demand lane.
+
+Operator diagnostics cannot be enabled while a shared live viewer is connected,
+and shared live refuses to start if diagnostics were already active. This keeps
+raw tracker/debug IDs out of the common pixels exposed to shared viewers without
+creating a second streaming implementation.
+
+Public ingress is replaceable plumbing. Application code knows only the loopback
+shared listener. Tailscale Funnel is the first low-setup option to test when an
+Internet link is needed; it is not a media or authentication dependency. If its
+relay limits are unsuitable and the site has direct public reachability, direct
+HTTPS can replace it without changing SmartCampus. Do not expose the operator
+listener on port 8765 through public ingress, and do not add WebRTC, HLS, an SFU
+or another relay stack unless measured viewer load requires it.
 
 Distribution keeps one web application and a thin Windows shell. The
 `smartcampus` command opens the configured Jetson URL in a standalone Tauri
@@ -397,7 +403,6 @@ window because the operator UX requires an app window without normal browser
 chrome. The shell does not bundle a second dashboard build, API client, cache or
 updater. No service worker/PWA cache is used; one Jetson-served web release path
 avoids stale application/API/biometric state.
-
 
 ## Final qualification
 

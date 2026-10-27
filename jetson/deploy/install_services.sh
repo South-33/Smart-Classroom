@@ -134,6 +134,14 @@ export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
 exec $(printf '%q' "$python") -m pipeline.recording.recorder
 EOF
 
+cat >"$bin_dir/smartcampus-media" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+cd $(printf '%q' "$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
+exec $(printf '%q' "$python") -m ui.dashboard.server.media
+EOF
+
 cat >"$bin_dir/smartcampus-remote" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -146,38 +154,29 @@ if [[ -f "\$settings" ]]; then
   set +a
 fi
 exec $(printf '%q' "$python") -m ui.dashboard.server.server \\
+  --profile operator \\
   --host "\${SMARTCAMPUS_REMOTE_HOST:-tailscale}" \\
   --port "\${SMARTCAMPUS_REMOTE_PORT:-8765}" \\
   --tuya-env-file "\${SMARTCAMPUS_TUYA_ENV_FILE:-\$HOME/.config/smartcampus/tuya.env}"
 EOF
 
-cat >"$bin_dir/smartcampus-portal" <<EOF
+cat >"$bin_dir/smartcampus-shared" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
-exec $(printf '%q' "$python") -m ui.portal.server --port 8766
+exec $(printf '%q' "$python") -m ui.dashboard.server.server \\
+  --profile shared \\
+  --host 127.0.0.1 \\
+  --port 8766
 EOF
 
-cat >"$bin_dir/smartcampus-portal-tunnel" <<'EOF'
+cat >"$bin_dir/smartcampus-share" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-config="$HOME/.config/smartcampus/portal-tunnel.yml"
-if [[ ! -r "$config" ]]; then
-  echo "Cloudflare tunnel config is missing: $config" >&2
-  exit 78
-fi
-if [[ -n "$(find "$config" -maxdepth 0 -perm /077 -print -quit)" ]]; then
-  echo "Cloudflare tunnel config permissions are too broad; require chmod 600" >&2
-  exit 77
-fi
-cloudflared=$(command -v cloudflared || true)
-if [[ -z "$cloudflared" ]]; then
-  echo "cloudflared is not installed" >&2
-  exit 69
-fi
-"$cloudflared" tunnel --config "$config" ingress validate
-exec "$cloudflared" tunnel --config "$config" run
+cd $(printf '%q' "$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
+exec $(printf '%q' "$python") -m ui.dashboard.server.shared_access "\$@"
 EOF
 
 cat >"$bin_dir/smartcampus-terminal" <<EOF
@@ -202,9 +201,10 @@ chmod 0755 \
   "$bin_dir/smartcampus-telemetry" \
   "$bin_dir/smartcampus-engine" \
   "$bin_dir/smartcampus-recorder" \
+  "$bin_dir/smartcampus-media" \
   "$bin_dir/smartcampus-remote" \
-  "$bin_dir/smartcampus-portal" \
-  "$bin_dir/smartcampus-portal-tunnel" \
+  "$bin_dir/smartcampus-shared" \
+  "$bin_dir/smartcampus-share" \
   "$bin_dir/smartcampus-terminal"
 
 # Recording policy lives in pipeline/runtime/config.json.
@@ -325,11 +325,38 @@ UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
 WantedBy=default.target
 EOF
 
+cat >"$unit_dir/smartcampus-media.service" <<EOF
+[Unit]
+Description=SmartCampus shared preview media owner
+After=smartcampus-engine.service
+Wants=smartcampus-engine.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=$bin_dir/smartcampus-media
+Restart=always
+RestartSec=3
+TimeoutStopSec=5
+MemoryHigh=192M
+MemoryMax=256M
+Nice=15
+OOMScoreAdjust=800
+UMask=0077
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/run/user/%U/gdm/Xauthority
+Environment=PYTHONUNBUFFERED=1
+Environment=MALLOC_ARENA_MAX=2
+
+[Install]
+WantedBy=default.target
+EOF
+
 cat >"$unit_dir/smartcampus-remote.service" <<EOF
 [Unit]
-Description=SmartCampus Tailscale UI bridge
-After=network-online.target smartcampus-engine.service
-Wants=network-online.target smartcampus-engine.service
+Description=SmartCampus private operator dashboard
+After=network-online.target smartcampus-engine.service smartcampus-media.service
+Wants=network-online.target smartcampus-engine.service smartcampus-media.service
 StartLimitIntervalSec=0
 
 [Service]
@@ -350,15 +377,16 @@ Environment=MALLOC_ARENA_MAX=2
 WantedBy=default.target
 EOF
 
-cat >"$unit_dir/smartcampus-portal.service" <<EOF
+cat >"$unit_dir/smartcampus-shared.service" <<EOF
 [Unit]
-Description=SmartCampus localhost stakeholder portal
-After=network-online.target smartcampus-telemetry.service smartcampus-recorder.service
+Description=SmartCampus localhost shared dashboard
+After=network-online.target smartcampus-engine.service smartcampus-media.service smartcampus-recorder.service
+Wants=smartcampus-engine.service smartcampus-media.service smartcampus-recorder.service
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=$bin_dir/smartcampus-portal
+ExecStart=$bin_dir/smartcampus-shared
 Restart=always
 RestartSec=3
 TimeoutStopSec=5
@@ -371,35 +399,6 @@ UMask=0077
 NoNewPrivileges=true
 Environment=PYTHONUNBUFFERED=1
 Environment=MALLOC_ARENA_MAX=2
-UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
-
-[Install]
-WantedBy=default.target
-EOF
-
-cat >"$unit_dir/smartcampus-portal-tunnel.service" <<EOF
-[Unit]
-Description=SmartCampus stakeholder Cloudflare Tunnel
-After=network-online.target smartcampus-portal.service
-Wants=network-online.target smartcampus-portal.service
-ConditionPathExists=%h/.config/smartcampus/portal-tunnel.yml
-StartLimitIntervalSec=0
-
-[Service]
-Type=simple
-ExecStart=$bin_dir/smartcampus-portal-tunnel
-Restart=on-failure
-RestartPreventExitStatus=69 77 78
-RestartSec=5
-TimeoutStopSec=5
-MemoryHigh=96M
-MemoryMax=128M
-TasksMax=32
-Nice=15
-OOMScoreAdjust=975
-UMask=0077
-NoNewPrivileges=true
-Environment=HOME=%h
 UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
 
 [Install]
@@ -441,23 +440,27 @@ for dropin_dir in "$runtime_control_dir"/smartcampus-*.service.d; do
 done
 
 systemctl --user daemon-reload
+for legacy_unit in smartcampus-portal.service smartcampus-portal-tunnel.service; do
+  systemctl --user disable --now "$legacy_unit" >/dev/null 2>&1 || true
+  rm -f -- "$unit_dir/$legacy_unit"
+done
+rm -f -- "$bin_dir/smartcampus-portal" "$bin_dir/smartcampus-portal-tunnel"
+systemctl --user daemon-reload
 systemctl --user enable \
   smartcampus-telemetry.service \
   smartcampus-engine.service \
   smartcampus-recorder.service \
+  smartcampus-media.service \
   smartcampus-remote.service \
-  smartcampus-portal.service \
-  smartcampus-portal-tunnel.service \
+  smartcampus-shared.service \
   smartcampus-terminal.service
 if [[ "$restart_services" -eq 1 ]]; then
   systemctl --user restart smartcampus-telemetry.service
   systemctl --user restart smartcampus-engine.service
   systemctl --user restart smartcampus-recorder.service
+  systemctl --user restart smartcampus-media.service
   systemctl --user restart smartcampus-remote.service
-  systemctl --user restart smartcampus-portal.service
-  if [[ -f "$settings_dir/portal-tunnel.yml" ]]; then
-    systemctl --user restart smartcampus-portal-tunnel.service
-  fi
+  systemctl --user restart smartcampus-shared.service
   if [[ "$restart_clients" -eq 1 ]]; then
     systemctl --user restart smartcampus-terminal.service
   fi
@@ -469,7 +472,7 @@ echo "Installed the detached SmartCampus stack."
 echo "Telemetry: systemctl --user status smartcampus-telemetry.service"
 echo "Engine:    systemctl --user status smartcampus-engine.service"
 echo "Recorder:  systemctl --user status smartcampus-recorder.service"
-echo "Remote:    systemctl --user status smartcampus-remote.service"
-echo "Portal:    systemctl --user status smartcampus-portal.service"
-echo "Tunnel:    systemctl --user status smartcampus-portal-tunnel.service"
+echo "Media:     systemctl --user status smartcampus-media.service"
+echo "Operator:  systemctl --user status smartcampus-remote.service"
+echo "Shared:    systemctl --user status smartcampus-shared.service"
 echo "Terminal:  systemctl --user status smartcampus-terminal.service"

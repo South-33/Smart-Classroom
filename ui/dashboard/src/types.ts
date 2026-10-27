@@ -279,6 +279,7 @@ export interface RecordingsPayload extends UnknownRecord {
     coverage_seconds: number;
   }>;
   recordings?: RecordingItem[];
+  next_before?: string | null;
   recorder?: RecordingRecorderState | null;
   error?: string;
 }

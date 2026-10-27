@@ -1,7 +1,6 @@
 packages:
   - backend
   - ui/dashboard
-  - ui/portal
   - ui/web
 allowBuilds:
   esbuild: true

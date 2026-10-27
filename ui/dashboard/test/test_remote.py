@@ -16,6 +16,8 @@ from pipeline.runtime.ipc_contracts import ControlResponse
 from pipeline.attendance.store import AttendanceStore
 from pipeline.recognition.candidate_gallery import CandidateFaceStore
 from ui.dashboard.client.client import RemoteClient
+from ui.dashboard.server.media import RemotePreviewEncoder
+from ui.dashboard.server.media_ipc import MediaDemand
 from ui.dashboard.server.server import RemoteServer
 from ui.dashboard.terminal.power import DisplayPower
 from pipeline.preview.ipc import PreviewStreamWriter, write_status
@@ -44,10 +46,10 @@ def _server_thread(server: RemoteServer) -> threading.Thread:
 
 def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_path):
     from PIL import Image
-    from ui.dashboard.server import server as owner
+    from ui.dashboard.server import media as owner
     encoder = owner.RemotePreviewEncoder(ipc_dir=tmp_path)
     assert encoder.metrics_snapshot()["terminal"]["source_size"] is None
-    encoder._terminal_demand_until = float("inf")
+    MediaDemand(ipc_dir=tmp_path, consumer="test").request("terminal")
     capture_kwargs = {}
 
     def grab(**kwargs):
@@ -69,6 +71,8 @@ def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_
 
 def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
     writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
+    media = RemotePreviewEncoder(ipc_dir=tmp_path, fps=30.0, jpeg_quality=80)
+    media.start()
     control = (
         ControlServer(
             tmp_path / "control.sock",
@@ -129,9 +133,18 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         assert preview.frame.shape == (48, 64, 3)
         assert preview.age_seconds < 1.0
 
-        streamed_status = client.get_status()
-        assert streamed_status is not None
-        transport = streamed_status["remote_transport"]
+        deadline = time.monotonic() + 2.0
+        transport = {}
+        while time.monotonic() < deadline:
+            streamed_status = client.get_status()
+            assert streamed_status is not None
+            transport = streamed_status["remote_transport"]
+            if (
+                transport.get("active") is True
+                and transport.get("metrics", {}).get("encode_A_ms", {}).get("lifetime_count", 0) >= 1
+            ):
+                break
+            time.sleep(0.05)
         assert transport["active"] is True
         assert transport["output_fps"]["A"]["lifetime_count"] >= 1
         assert transport["metrics"]["encode_A_ms"]["lifetime_count"] >= 1
@@ -151,11 +164,14 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
             server_thread.join(timeout=3.0)
         if control is not None:
             control.stop()
+        media.close()
         writer.close(unlink=True)
 
 
 def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
     writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
+    media = RemotePreviewEncoder(ipc_dir=tmp_path, fps=30.0, jpeg_quality=80)
+    media.start()
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
@@ -185,6 +201,7 @@ def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
         if server_thread.is_alive():
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+        media.close()
         writer.close(unlink=True)
 
 

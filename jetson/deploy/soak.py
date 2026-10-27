@@ -26,8 +26,9 @@ SERVICES = {
     "telemetry": "smartcampus-telemetry.service",
     "engine": "smartcampus-engine.service",
     "recorder": "smartcampus-recorder.service",
+    "media": "smartcampus-media.service",
     "remote": "smartcampus-remote.service",
-    "portal": "smartcampus-portal.service",
+    "shared": "smartcampus-shared.service",
     "terminal": "smartcampus-terminal.service",
 }
 

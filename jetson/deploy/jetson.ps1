@@ -587,15 +587,11 @@ switch ($Action) {
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
         if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-            throw "pnpm is required to build the browser apps before deployment."
+            throw "pnpm is required to build the dashboard before deployment."
         }
         & pnpm --dir (Join-Path $repoRoot "ui\dashboard") build
         if ($LASTEXITCODE -ne 0) {
             throw "Dashboard build failed."
-        }
-        & pnpm --dir (Join-Path $repoRoot "ui\portal") build
-        if ($LASTEXITCODE -ne 0) {
-            throw "Stakeholder portal build failed."
         }
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithModels explicitly when a new
@@ -627,25 +623,20 @@ echo '[5/$phaseCount] Preparing device-local runtime artifacts from pipeline/run
 # the service between CUDA-heavy deployment phases.
 bash jetson/deploy/prepare_models.sh
 # Telemetry is CPU-only and should be current before the production engine is
-# restarted. Recorder/remote/portal/terminal wait until the engine is proven healthy.
+# restarted. Recorder/media/operator/shared/terminal wait until the engine is proven healthy.
 systemctl --user restart smartcampus-telemetry.service
 restart_before=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
 echo '[6/$phaseCount] Starting and checking the production services'
 systemctl --user start "`$service"
-systemctl --user restart smartcampus-recorder.service smartcampus-remote.service smartcampus-portal.service smartcampus-terminal.service
-if [[ -f "`$HOME/.config/smartcampus/portal-tunnel.yml" ]]; then
-  systemctl --user restart smartcampus-portal-tunnel.service
-fi
+systemctl --user restart smartcampus-recorder.service smartcampus-media.service smartcampus-remote.service smartcampus-shared.service smartcampus-terminal.service
 bash jetson/deploy/configure_terminal_session.sh --activate
 systemctl --user is-active --quiet smartcampus-telemetry.service
 systemctl --user is-active --quiet smartcampus-engine.service
 systemctl --user is-active --quiet smartcampus-recorder.service
 systemctl --user is-active --quiet smartcampus-terminal.service
+systemctl --user is-active --quiet smartcampus-media.service
 systemctl --user is-active --quiet smartcampus-remote.service
-systemctl --user is-active --quiet smartcampus-portal.service
-if [[ -f "`$HOME/.config/smartcampus/portal-tunnel.yml" ]]; then
-  systemctl --user is-active --quiet smartcampus-portal-tunnel.service
-fi
+systemctl --user is-active --quiet smartcampus-shared.service
 python jetson/deploy/check_production_runtime.py --wait-seconds 120 --summary
 restart_after=`$(systemctl --user show "`$service" -p NRestarts --value 2>/dev/null || echo 0)
 if [[ "`$restart_before" =~ ^[0-9]+$ && "`$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then

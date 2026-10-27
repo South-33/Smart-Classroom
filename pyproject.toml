@@ -43,7 +43,7 @@ package-dir = {"" = "."}
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["pipeline*", "jetson*", "classroom*", "ui.dashboard*", "ui.portal*"]
+include = ["pipeline*", "jetson*", "classroom*", "ui.dashboard*"]
 namespaces = false
 
 [tool.setuptools.package-data]

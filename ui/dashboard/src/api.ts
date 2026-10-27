@@ -5,6 +5,20 @@ export interface LaunchConfig {
   token: string;
 }
 
+export interface DashboardBootstrap {
+  profile: "operator" | "shared";
+  pages: string[];
+  capabilities: {
+    live: boolean;
+    live_overlays: boolean;
+    recording_overlays: boolean;
+    recording_identity_edit: boolean;
+    storage_details: boolean;
+    lcd: boolean;
+    service_control: boolean;
+  };
+}
+
 export interface PreviewPacket {
   jpeg: Uint8Array<ArrayBuffer>;
   generation: string;

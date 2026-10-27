@@ -1,5 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { apiGet, getLaunchConfig, sendControl, serviceAction, setConnection } from "./api";
+import {
+  apiGet,
+  getLaunchConfig,
+  sendControl,
+  serviceAction,
+  setConnection,
+  type DashboardBootstrap,
+} from "./api";
 import { CameraPreview } from "./components/CameraPreview";
 import { DisplayControls } from "./components/DisplayControls";
 import { Switch } from "./components/Controls";
@@ -35,6 +42,7 @@ interface ConnectionForm {
 
 export default function App() {
   const [page, setPage] = useState<Page>("health");
+  const [bootstrap, setBootstrap] = useState<DashboardBootstrap | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => (
     window.localStorage.getItem("smartcampus.theme") === "dark" ? "dark" : "light"
   ));
@@ -143,8 +151,15 @@ export default function App() {
     let cancelled = false;
     async function initialize() {
       const launch = await getLaunchConfig();
+      let detectedProfile: DashboardBootstrap | null = null;
       if (cancelled) return;
       try {
+        const profile = await apiGet<DashboardBootstrap>("/api/v1/bootstrap");
+        detectedProfile = profile;
+        if (cancelled) return;
+        setBootstrap(profile);
+        const firstPage = profile.pages.find((value): value is Page => nav.some((item) => item.page === value));
+        if (firstPage && !profile.pages.includes(page)) setPage(firstPage);
         const normalized = await setConnection(launch.remoteUrl, launch.token);
         if (cancelled) return;
         connectionGeneration.current += 1;
@@ -154,7 +169,7 @@ export default function App() {
       } catch (error) {
         setConnectionError(error instanceof Error ? error.message : String(error));
         setConnectionForm(launch);
-        setConnectionOpen(true);
+        setConnectionOpen(detectedProfile?.profile !== "shared");
       }
     }
     void initialize();
@@ -186,6 +201,10 @@ export default function App() {
   }, [toast]);
 
   const running = text(status?.state).toLowerCase() === "running";
+  const allowedPages = bootstrap?.pages ?? nav.map((item) => item.page);
+  const availableNav = nav.filter((item) => allowedPages.includes(item.page));
+  const capability = bootstrap?.capabilities;
+  const pageAllowed = (value: Page) => allowedPages.includes(value);
   const streams = record(status?.streams);
   const health = record(status?.health);
   const overlays = record(health.preview_overlays);
@@ -349,7 +368,8 @@ export default function App() {
           </div>
           <div className={`recording-rail-host ${reviewing ? "" : "is-live"}`} ref={setRecordingPreviewHost} />
 
-          <div className="rail-toggles" aria-label={reviewing ? "Recording overlays" : "Preview overlays"}>
+          {(reviewing ? capability?.recording_overlays !== false : capability?.live_overlays !== false) && (
+            <div className="rail-toggles" aria-label={reviewing ? "Recording overlays" : "Preview overlays"}>
             <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={!reviewing && !running} />
             <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={!reviewing && !running} />
             <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={!reviewing && !running} />
@@ -363,11 +383,12 @@ export default function App() {
               />
             )}
           </div>
+          )}
         </aside>
 
         <section className="stage">
           <nav className="nav" ref={navRoot} role="tablist" aria-label="Sections">
-            {nav.map((item) => {
+            {availableNav.map((item) => {
               const short = shortLabel(item.page);
               const selected = page === item.page;
               return (
@@ -383,13 +404,13 @@ export default function App() {
                   onKeyDown={(event) => {
                     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                     event.preventDefault();
-                    const current = nav.findIndex((entry) => entry.page === page);
+                    const current = availableNav.findIndex((entry) => entry.page === page);
                     const next = event.key === "Home"
                       ? 0
                       : event.key === "End"
-                        ? nav.length - 1
-                        : (current + (event.key === "ArrowRight" ? 1 : -1) + nav.length) % nav.length;
-                    const nextPage = nav[next].page;
+                        ? availableNav.length - 1
+                        : (current + (event.key === "ArrowRight" ? 1 : -1) + availableNav.length) % availableNav.length;
+                    const nextPage = availableNav[next].page;
                     setPage(nextPage);
                     window.requestAnimationFrame(() => document.getElementById(`tab-${nextPage}`)?.focus());
                   }}
@@ -409,38 +430,55 @@ export default function App() {
               >
                 {theme === "dark" ? "Light" : "Dark"}
               </button>
-              <button type="button" onClick={() => setLcdOpen(true)}>LCD</button>
-              <button className="nav-issue" type="button" onClick={() => setPage("health")} title={statusError ?? undefined}>
-                <i className={`dot ${issueCount ? "dot--warn dot--live" : "dot--live"}`} />
-                {issueCount ? `${issueCount} issue${issueCount === 1 ? "" : "s"}` : "Running"}
-              </button>
-              <details className="engine-menu">
+              {capability?.lcd !== false && <button type="button" onClick={() => setLcdOpen(true)}>LCD</button>}
+              {pageAllowed("health") ? (
+                <button className="nav-issue" type="button" onClick={() => setPage("health")} title={statusError ?? undefined}>
+                  <i className={`dot ${issueCount ? "dot--warn dot--live" : "dot--live"}`} />
+                  {issueCount ? `${issueCount} issue${issueCount === 1 ? "" : "s"}` : "Running"}
+                </button>
+              ) : (
+                <span className="nav-issue"><i className="dot dot--live" />{running ? "Running" : "Unavailable"}</span>
+              )}
+              {capability?.service_control !== false && <details className="engine-menu">
                 <summary>Engine</summary>
                 <div className="popover-menu">
                   <button onClick={() => void runService("start")} disabled={serviceWorking}>Start</button>
                   <button onClick={() => void runService("restart")} disabled={serviceWorking}>Restart</button>
                   <button className="danger" onClick={() => void runService("stop")} disabled={serviceWorking}>Stop</button>
                 </div>
-              </details>
+              </details>}
             </div>
           </nav>
 
           <main ref={mainRoot} className="main page-stack" role="tabpanel" aria-labelledby={`tab-${page}`}>
-            <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
+            {bootstrap?.profile === "shared" && !connectionReady && (
+              <div className="page-pane active">
+                <section className="card">
+                  <header className="card-h"><b>Shared access</b><span className="card-m">Link required</span></header>
+                  <div className="hl-body">
+                    <div className="empty">
+                      This share link is invalid, expired, or has been revoked. Ask the SmartCampus operator for a new link.
+                      {connectionError ? <small>{connectionError}</small> : null}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+            {pageAllowed("health") && <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
               {page === "health" && <HealthPage status={status} loading={status == null && statusError == null} />}
-            </div>
+            </div>}
             {connectionReady && (
               <>
-                <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
+                {pageAllowed("attendance") && <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
                   <AttendancePage key={`attendance-${connectionRevision}`} status={status} active={visible && page === "attendance"} onOpenRecording={openAttendanceFootage} />
-                </div>
-                <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
+                </div>}
+                {pageAllowed("room") && <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
                   <RoomPage key={`room-${connectionRevision}`} active={visible && page === "room"} />
-                </div>
-                <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
+                </div>}
+                {pageAllowed("cameras") && <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
                   <CamerasPage key={`cameras-${connectionRevision}`} status={status} active={visible && page === "cameras"} />
-                </div>
-                <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
+                </div>}
+                {pageAllowed("recordings") && <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
                   <RecordingsPage
                     key={`recordings-${connectionRevision}`}
                     active={visible && connectionReady}
@@ -454,21 +492,23 @@ export default function App() {
                     previewHost={recordingPreviewHost}
                     onRequestReview={reviewAtTime}
                     onReturnLive={() => setReviewing(false)}
+                    canEditIdentity={capability?.recording_identity_edit !== false}
+                    showStorageDetails={capability?.storage_details !== false}
                   />
-                </div>
-                <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
+                </div>}
+                {pageAllowed("enrollment") && <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
                   <EnrollmentPage key={`enrollment-${connectionRevision}`} status={status} />
-                </div>
-                <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
+                </div>}
+                {pageAllowed("profiles") && <div className={`page-pane ${page === "profiles" ? "active" : ""}`} aria-hidden={page !== "profiles"}>
                   <CandidateProfilesPage key={`profiles-${connectionRevision}`} active={visible && page === "profiles"} status={status} />
-                </div>
+                </div>}
               </>
             )}
           </main>
         </section>
       </div>
 
-      {connectionOpen && (
+      {connectionOpen && bootstrap?.profile !== "shared" && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && connectionReady) setConnectionOpen(false); }}>
           <form className="connection-modal" onSubmit={(event) => void saveConnection(event)}>
             <h2>Connect to SmartCampus</h2>

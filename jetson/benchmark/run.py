@@ -1786,7 +1786,8 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                         process["role"] = role
                 previous_processes, previous_at = processes, processes_at
                 service_units = {
-                    "portal": "smartcampus-portal.service",
+                    "media": "smartcampus-media.service",
+                    "shared": "smartcampus-shared.service",
                     "terminal": "smartcampus-terminal.service",
                     "telemetry": "smartcampus-telemetry.service",
                 }

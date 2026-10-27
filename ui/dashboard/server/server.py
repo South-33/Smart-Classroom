@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
 import hmac
-from io import BytesIO
 import ipaddress
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import socket
@@ -16,15 +16,12 @@ import subprocess
 import threading
 import time
 from typing import Any
-from uuid import uuid4
 
-import cv2
-from PIL import Image, ImageGrab
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 import uvicorn
@@ -37,10 +34,10 @@ from pipeline.runtime.ipc_contracts import (
 from pipeline.attendance.store import (
     default_attendance_path,
     read_attendance_day,
+    read_attendance_journal_day,
 )
 from pipeline.attendance.calendar import AttendanceCalendar
 from pipeline.runtime.control_ipc import send_control_request
-from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
 from pipeline.recording.status import read_recorder_status
 from pipeline.recording.library import RecordingLibrary
 from pipeline.recognition.candidate_gallery import (
@@ -49,10 +46,20 @@ from pipeline.recognition.candidate_gallery import (
     candidate_review_payload,
 )
 from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
+from ui.dashboard.server.media_ipc import EncodedPreview
+from ui.dashboard.server.media_ipc import media_consumer_active
+from ui.dashboard.server.media_source import SharedPreviewSource
 from ui.dashboard.server.resources import HostResourceSampler
-from ui.dashboard.terminal.power import DisplayPower, REMOTE_DISPLAY_PREVIEW_FPS
+from ui.dashboard.server.shared_access import COOKIE_NAME, DEFAULT_ACCESS_PATH, SharedAccess
+from ui.dashboard.server.shared_view import (
+    AsyncTtlLru,
+    shared_attendance,
+    shared_recordings,
+    shared_status,
+)
+from ui.dashboard.terminal.power import DisplayPower
 from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
-from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
+from pipeline.preview.ipc import default_ipc_dir, read_status
 
 from classroom.control import RoomController
 from classroom.automation import RoomAutomation
@@ -65,10 +72,11 @@ DEFAULT_JPEG_QUALITY = PreviewPolicy().jpeg_quality
 DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
-LCD_MAX_WIDTH = 540
-LCD_JPEG_QUALITY = 75
 logger = logging.getLogger(__name__)
 DEFAULT_FACE_CANDIDATE_DB = Path("data/runtime/candidate_faces.sqlite3")
+SHARED_RECORDING_PAGE_SIZE = 24
+SHARED_HISTORY_CONCURRENCY = 2
+SHARED_FRAME_QUEUE_LIMIT = 8
 
 
 def _path_revision(path: Path) -> str:
@@ -83,305 +91,6 @@ def _candidate_review_revision(path: Path) -> str:
     source = Path(path).resolve()
     return f"{_path_revision(source)}:{_path_revision(Path(str(source) + '-wal'))}"
 
-
-@dataclass(frozen=True, slots=True)
-class EncodedPreview:
-    slot_id: str
-    generation_key: str
-    sequence: int
-    frame_index: int
-    captured_at_ns: int
-    published_at_ns: int
-    jpeg: bytes
-
-
-class RemotePreviewEncoder:
-    """Encode the existing bounded IPC previews once for all remote viewers."""
-
-    def __init__(
-        self,
-        *,
-        ipc_dir: Path,
-        slot_ids: tuple[str, ...] = ("A", "B"),
-        fps: float = DEFAULT_PREVIEW_FPS,
-        jpeg_quality: int = DEFAULT_JPEG_QUALITY,
-    ) -> None:
-        self.ipc_dir = Path(ipc_dir)
-        self.slot_ids = tuple(str(slot).upper() for slot in slot_ids)
-        self.fps = max(1.0, min(30.0, float(fps)))
-        self.jpeg_quality = max(35, min(90, int(jpeg_quality)))
-        self._cpu_timing = os.environ.get("SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING") == "1"
-        self.readers = {
-            slot_id: PreviewStreamReader(slot_id, ipc_dir=self.ipc_dir)
-            for slot_id in self.slot_ids
-        }
-        self._last_sequences: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
-        self._last_published_ns: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
-        self._stream_generations: dict[str, int] = {slot_id: 0 for slot_id in self.slot_ids}
-        self._instance_id = uuid4().hex
-        self._latest: dict[str, EncodedPreview] = {}
-        self._terminal_sequence = 0
-        self._terminal_demand_until = 0.0
-        self._terminal_error: str | None = None
-        self._terminal_source_size: tuple[int, int] | None = None
-        self._display = os.environ.get("DISPLAY", ":0")
-        self._metrics = MetricSet(
-            tuple(
-                name
-                for slot_id in (*self.slot_ids, "TERMINAL")
-                for name in (
-                    f"encode_{slot_id}_ms",
-                    f"encode_{slot_id}_cpu_ms",
-                    f"work_{slot_id}_cpu_ms",
-                    f"jpeg_{slot_id}_kib",
-                )
-            )
-        )
-        self._output_rates = {
-            slot_id: RollingRate() for slot_id in (*self.slot_ids, "TERMINAL")
-        }
-        self._condition = threading.Condition()
-        self._demand_until = 0.0
-        self._stop = threading.Event()
-        self._thread = threading.Thread(
-            target=self._run,
-            name="remote-preview-encoder",
-            daemon=True,
-        )
-        self._terminal_thread = threading.Thread(
-            target=self._terminal_run,
-            name="remote-terminal-grabber",
-            daemon=True,
-        )
-
-    def start(self) -> None:
-        if not self._thread.is_alive():
-            self._thread.start()
-        if not self._terminal_thread.is_alive():
-            self._terminal_thread.start()
-
-    def close(self) -> None:
-        self._stop.set()
-        with self._condition:
-            self._condition.notify_all()
-        if self._thread.ident is not None:
-            self._thread.join(timeout=2.0)
-        if self._terminal_thread.ident is not None:
-            self._terminal_thread.join(timeout=2.0)
-        for reader in self.readers.values():
-            reader.close()
-
-    def snapshot(
-        self,
-        slot_id: str,
-        *,
-        after_sequence: int | None = None,
-        after_generation: str | None = None,
-        wait_seconds: float = 0.0,
-        max_age_seconds: float = DEFAULT_PREVIEW_MAX_AGE_SECONDS,
-    ) -> EncodedPreview | None:
-        slot = str(slot_id).upper()
-        deadline = time.monotonic() + max(0.0, min(2.0, float(wait_seconds)))
-        max_age_ns = int(max(0.0, float(max_age_seconds)) * 1_000_000_000)
-        with self._condition:
-            # Do not spend CPU JPEG-encoding when nobody is watching. A
-            # request keeps the encoder warm briefly so normal long-polling
-            # remains smooth without an always-on background encode tax.
-            now = time.monotonic()
-            if slot == "TERMINAL":
-                self._terminal_demand_until = max(self._terminal_demand_until, now + 2.0)
-            else:
-                self._demand_until = max(self._demand_until, now + 2.0)
-            self._condition.notify_all()
-            while not self._stop.is_set():
-                item = self._latest.get(slot)
-                if item is not None:
-                    source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
-                    fresh = max_age_ns > 0 and source_age_ns <= max_age_ns
-                    changed = (
-                        after_sequence is None
-                        or item.sequence != after_sequence
-                        or (
-                            after_generation is not None
-                            and item.generation_key != after_generation
-                        )
-                    )
-                    if fresh and changed:
-                        return item
-                remaining = deadline - time.monotonic()
-                if remaining <= 0.0:
-                    return None
-                self._condition.wait(timeout=remaining)
-        return None
-
-    def metrics_snapshot(self) -> dict[str, Any]:
-        now = time.monotonic()
-        with self._condition:
-            active = now < self._demand_until
-            terminal_active = now < self._terminal_demand_until
-        return {
-            "target_fps": self.fps,
-            "jpeg_quality": self.jpeg_quality,
-            "active": active,
-            "terminal": {
-                "active": terminal_active,
-                "target_fps": REMOTE_DISPLAY_PREVIEW_FPS,
-                "max_width": LCD_MAX_WIDTH,
-                "jpeg_quality": LCD_JPEG_QUALITY,
-                "error": self._terminal_error,
-                "source_size": self._terminal_source_size,
-            },
-            "metrics": self._metrics.snapshot(now=now),
-            "output_fps": {
-                slot_id: rate.snapshot(now=now)
-                for slot_id, rate in self._output_rates.items()
-            },
-        }
-
-    def _run(self) -> None:
-        interval = 1.0 / self.fps
-        # Poll somewhat faster than the target cadence so a 30 Hz encoder does
-        # not phase-lock against a 30 Hz camera and repeatedly sample just
-        # before one slot publishes its next frame. Reads that see the same
-        # sequence stop at the IPC header and do not copy the image payload.
-        poll_seconds = min(0.005, interval / 4.0)
-        next_encode = {slot_id: time.monotonic() for slot_id in self.slot_ids}
-        encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), self.jpeg_quality]
-
-        while not self._stop.is_set():
-            with self._condition:
-                if time.monotonic() >= self._demand_until:
-                    self._condition.wait(timeout=0.5)
-                    now = time.monotonic()
-                    next_encode = {slot_id: now for slot_id in self.slot_ids}
-                    continue
-            now = time.monotonic()
-            encoded_any = False
-            for slot_id, reader in self.readers.items():
-                if now < next_encode[slot_id]:
-                    continue
-                work_cpu_started = time.thread_time() if self._cpu_timing else None
-                previous_sequence = self._last_sequences[slot_id]
-                previous_published_ns = self._last_published_ns[slot_id]
-                frame = reader.read(
-                    after_sequence=previous_sequence,
-                    after_published_at_ns=previous_published_ns,
-                )
-                if frame is None:
-                    continue
-                scheduled_at = next_encode[slot_id]
-                if previous_sequence is not None and frame.sequence <= previous_sequence:
-                    self._stream_generations[slot_id] += 1
-                self._last_sequences[slot_id] = frame.sequence
-                self._last_published_ns[slot_id] = frame.published_at_ns
-                encode_started = time.perf_counter()
-                encode_cpu_started = time.thread_time() if self._cpu_timing else None
-                ok, encoded = cv2.imencode(".jpg", frame.frame, encode_params)
-                encode_ms = (time.perf_counter() - encode_started) * 1000.0
-                if not ok:
-                    continue
-                encoded_any = True
-                self._metrics.add(f"encode_{slot_id}_ms", encode_ms)
-                if encode_cpu_started is not None:
-                    self._metrics.add(
-                        f"encode_{slot_id}_cpu_ms",
-                        (time.thread_time() - encode_cpu_started) * 1000.0,
-                    )
-                self._metrics.add(f"jpeg_{slot_id}_kib", encoded.nbytes / 1024.0)
-                self._output_rates[slot_id].mark()
-                next_encode[slot_id] = max(
-                    scheduled_at + interval,
-                    time.monotonic(),
-                )
-                item = EncodedPreview(
-                    slot_id=slot_id,
-                    generation_key=(
-                        f"{self._instance_id}{self._stream_generations[slot_id]:016x}"
-                    ),
-                    sequence=frame.sequence,
-                    frame_index=frame.frame_index,
-                    captured_at_ns=frame.captured_at_ns,
-                    published_at_ns=frame.published_at_ns,
-                    jpeg=encoded.tobytes(),
-                )
-                with self._condition:
-                    self._latest[slot_id] = item
-                    self._condition.notify_all()
-                if work_cpu_started is not None:
-                    self._metrics.add(
-                        f"work_{slot_id}_cpu_ms",
-                        (time.thread_time() - work_cpu_started) * 1000.0,
-                    )
-
-            # Even when one slot encoded, the other camera may publish a few
-            # milliseconds later. A short bounded poll avoids phase aliasing
-            # without busy-spinning or adding meaningful idle CPU cost.
-            self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
-
-    def _terminal_run(self) -> None:
-        interval = 1.0 / REMOTE_DISPLAY_PREVIEW_FPS
-        while not self._stop.is_set():
-            with self._condition:
-                self._condition.wait_for(
-                    lambda: self._stop.is_set() or time.monotonic() < self._terminal_demand_until
-                )
-            if self._stop.is_set():
-                return
-            started = time.monotonic()
-            work_cpu_started = time.thread_time() if self._cpu_timing else None
-            captured_at_ns = time.monotonic_ns()
-            try:
-                # Capture the actual X11 display, including its native dimensions.
-                # Explicit xdisplay avoids Pillow spawning screenshot fallbacks.
-                frame = ImageGrab.grab(xdisplay=self._display)
-                source_size = frame.size
-                frame.thumbnail(
-                    (LCD_MAX_WIDTH, round(LCD_MAX_WIDTH * frame.height / frame.width)),
-                    Image.Resampling.BILINEAR,
-                )
-                encode_cpu_started = time.thread_time() if self._cpu_timing else None
-                with BytesIO() as buffer:
-                    frame.save(buffer, format="JPEG", quality=LCD_JPEG_QUALITY)
-                    jpeg = buffer.getvalue()
-            except Exception as exc:
-                error = str(exc) or type(exc).__name__
-                with self._condition:
-                    if error != self._terminal_error:
-                        logger.warning("LCD capture unavailable: %s", error)
-                    self._terminal_error = error
-                    self._condition.notify_all()
-                self._stop.wait(1.0)
-                continue
-
-            elapsed = time.monotonic() - started
-            self._metrics.add("encode_TERMINAL_ms", elapsed * 1000.0)
-            if encode_cpu_started is not None:
-                self._metrics.add(
-                    "encode_TERMINAL_cpu_ms",
-                    (time.thread_time() - encode_cpu_started) * 1000.0,
-                )
-            if work_cpu_started is not None:
-                self._metrics.add(
-                    "work_TERMINAL_cpu_ms",
-                    (time.thread_time() - work_cpu_started) * 1000.0,
-                )
-            self._metrics.add("jpeg_TERMINAL_kib", len(jpeg) / 1024.0)
-            self._output_rates["TERMINAL"].mark()
-            with self._condition:
-                self._terminal_sequence += 1
-                self._terminal_error = None
-                self._terminal_source_size = source_size
-                self._latest["TERMINAL"] = EncodedPreview(
-                    slot_id="TERMINAL",
-                    generation_key=f"{self._instance_id}{0:016x}",
-                    sequence=self._terminal_sequence,
-                    frame_index=self._terminal_sequence,
-                    captured_at_ns=captured_at_ns,
-                    published_at_ns=time.monotonic_ns(),
-                    jpeg=jpeg,
-                )
-                self._condition.notify_all()
-            self._stop.wait(max(0.0, interval - elapsed))
 
 class _ServerHandle:
     def __init__(self, owner: "RemoteServer", server_port: int) -> None:
@@ -413,12 +122,22 @@ class RemoteServer:
         dashboard_dir: Path | None = None,
         production_config_path: Path | None = None,
         face_candidate_db_path: Path | None = None,
+        profile: str = "operator",
+        shared_access_path: Path | None = None,
     ) -> None:
+        del preview_fps, jpeg_quality
+        normalized_profile = str(profile).strip().lower()
+        if normalized_profile not in {"operator", "shared"}:
+            raise ValueError("dashboard profile must be operator or shared")
+        if normalized_profile == "shared" and host not in {"127.0.0.1", "::1"}:
+            raise ValueError("shared dashboard must bind only to loopback")
+        self.profile = normalized_profile
         self.host = host
         self.port = int(port)
         self.ipc_dir = Path(ipc_dir)
         self.control_path = self.ipc_dir / "control.sock"
         self.token = str(token or "")
+        self.shared_access = SharedAccess(shared_access_path or DEFAULT_ACCESS_PATH)
         self.recorder_status_path = recorder_status_path
         self.attendance_path = (
             default_attendance_path() if attendance_path is None else Path(attendance_path)
@@ -432,55 +151,67 @@ class RemoteServer:
         ).expanduser().resolve()
         self._face_gallery_mutation_lock = asyncio.Lock()
         self.room_error = ""
-        if room_controller is AUTO_ROOM_CONTROLLER:
-            try:
-                self.room_controller = RoomController.from_env(
-                    tuya_env_file or Path("~/.config/smartcampus/tuya.env")
+        if self.profile == "operator":
+            if room_controller is AUTO_ROOM_CONTROLLER:
+                try:
+                    self.room_controller = RoomController.from_env(
+                        tuya_env_file or Path("~/.config/smartcampus/tuya.env")
+                    )
+                except Exception as exc:
+                    self.room_controller = None
+                    self.room_error = str(exc)
+            else:
+                self.room_controller = room_controller
+            self.room_automation = (
+                None
+                if self.room_controller is None
+                else RoomAutomation(
+                    self.room_controller,
+                    status_reader=lambda: read_status(
+                        ipc_dir=self.ipc_dir,
+                        max_age_seconds=3.0,
+                    ),
+                    config_path=(
+                        room_automation_path
+                        or Path("~/.config/smartcampus/room-automation.json")
+                    ),
                 )
-            except Exception as exc:
-                self.room_controller = None
-                self.room_error = str(exc)
-        else:
-            self.room_controller = room_controller
-        self.room_automation = (
-            None
-            if self.room_controller is None
-            else RoomAutomation(
-                self.room_controller,
+            )
+            self.door_access: DoorAccess | None = DoorAccess(
+                door_actuator if door_actuator is not None else LogicalDoorActuator(),
                 status_reader=lambda: read_status(
                     ipc_dir=self.ipc_dir,
                     max_age_seconds=3.0,
                 ),
                 config_path=(
-                    room_automation_path
-                    or Path("~/.config/smartcampus/room-automation.json")
+                    door_access_path
+                    or Path("~/.config/smartcampus/door-access.json")
                 ),
             )
-        )
-        self.door_access = DoorAccess(
-            door_actuator if door_actuator is not None else LogicalDoorActuator(),
-            status_reader=lambda: read_status(
-                ipc_dir=self.ipc_dir,
-                max_age_seconds=3.0,
-            ),
-            config_path=(
-                door_access_path
-                or Path("~/.config/smartcampus/door-access.json")
-            ),
-        )
-        self.previews = RemotePreviewEncoder(
+        else:
+            self.room_controller = None
+            self.room_automation = None
+            self.door_access = None
+        self.previews = SharedPreviewSource(
             ipc_dir=self.ipc_dir,
-            fps=preview_fps,
-            jpeg_quality=jpeg_quality,
+            consumer=self.profile,
         )
         self.recordings = RecordingLibrary(
             root=recordings_root,
             recorder_status_path=self.recorder_status_path,
             attendance_path=self.attendance_path,
         )
-        self.resources = HostResourceSampler()
-        self.display_power = DisplayPower()
+        self.resources = HostResourceSampler() if self.profile == "operator" else None
+        self.display_power = DisplayPower() if self.profile == "operator" else None
         self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)
+        self._shared_cache = AsyncTtlLru(max_entries=64)
+        self._shared_history_slots = asyncio.Semaphore(SHARED_HISTORY_CONCURRENCY)
+        self._shared_frame_slots = asyncio.Semaphore(SHARED_FRAME_QUEUE_LIMIT)
+        self._shared_frame_executor = (
+            ThreadPoolExecutor(max_workers=1, thread_name_prefix="smartcampus-shared-frame")
+            if self.profile == "shared"
+            else None
+        )
         self._shutdown_requested = threading.Event()
         self._uvicorn: uvicorn.Server | None = None
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -491,11 +222,19 @@ class RemoteServer:
         self.app = Starlette(routes=self._routes())
         self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._security_headers)
 
-    @staticmethod
-    async def _security_headers(request: Request, call_next: Any) -> Response:
-        response = await call_next(request)
+    async def _security_headers(self, request: Request, call_next: Any) -> Response:
+        if self.profile == "shared" and request.method not in {"GET", "HEAD"}:
+            response: Response = JSONResponse(
+                {"error": "shared dashboard is read-only"},
+                status_code=405,
+                headers={"Allow": "GET, HEAD"},
+            )
+        else:
+            response = await call_next(request)
         if request.url.path.startswith("/assets/") and response.status_code == 200:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "private, no-store"
         elif (
             request.url.path == "/"
             or request.url.path.endswith(".html")
@@ -521,16 +260,37 @@ class RemoteServer:
         return response
 
     def _routes(self) -> list[Any]:
-        return [
+        common = [
             Route("/api/v1/ping", self._ping, methods=["GET"]),
+            Route("/api/v1/bootstrap", self._bootstrap, methods=["GET"]),
             Route("/api/v1/status", self._status, methods=["GET"]),
-            Route("/api/v1/room", self._room, methods=["GET"]),
-            Route("/api/v1/display", self._display, methods=["GET", "POST"]),
             Route("/api/v1/attendance/calendar", self._attendance_calendar, methods=["GET"]),
             Route("/api/v1/attendance/unnamed", self._attendance_unnamed, methods=["GET"]),
             Route("/api/v1/attendance", self._attendance, methods=["GET"]),
             Route("/api/v1/recordings/calendar", self._recordings_calendar, methods=["GET"]),
             Route("/api/v1/recordings", self._recordings, methods=["GET"]),
+            Route(
+                "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
+                self._recording_frame,
+                methods=["GET"],
+            ),
+            Route("/api/v1/stream/{slot_id:str}", self._preview_stream, methods=["GET"]),
+        ]
+        if self.profile == "shared":
+            return [
+                Route("/share/{token:str}", self._share_exchange, methods=["GET"]),
+                *common,
+                Route("/api/v1/{path:path}", self._api_not_found, methods=["GET"]),
+                Mount(
+                    "/",
+                    app=StaticFiles(directory=str(self.dashboard_dir), html=True, check_dir=False),
+                    name="dashboard",
+                ),
+            ]
+        return [
+            *common,
+            Route("/api/v1/room", self._room, methods=["GET"]),
+            Route("/api/v1/display", self._display, methods=["GET", "POST"]),
             Route("/api/v1/face-gallery/review", self._face_gallery_review, methods=["GET"]),
             Route(
                 "/api/v1/face-gallery/review/action",
@@ -542,12 +302,6 @@ class RemoteServer:
                 self._face_gallery_capture_image,
                 methods=["GET"],
             ),
-            Route(
-                "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
-                self._recording_frame,
-                methods=["GET"],
-            ),
-            Route("/api/v1/stream/{slot_id:str}", self._preview_stream, methods=["GET"]),
             Route("/api/v1/control", self._control, methods=["POST"]),
             Route("/api/v1/room/control", self._room_control, methods=["POST"]),
             Route("/api/v1/room/automation", self._room_automation_update, methods=["POST"]),
@@ -562,6 +316,63 @@ class RemoteServer:
             ),
         ]
 
+    async def _bootstrap(self, request: Request) -> Response:
+        if self.profile == "shared":
+            return self._json(
+                {
+                    "profile": "shared",
+                    "pages": ["attendance", "recordings"],
+                    "capabilities": {
+                        "live": True,
+                        "live_overlays": False,
+                        "recording_overlays": True,
+                        "recording_identity_edit": False,
+                        "storage_details": False,
+                        "lcd": False,
+                        "service_control": False,
+                    },
+                }
+            )
+        return self._json(
+            {
+                "profile": "operator",
+                "pages": [
+                    "health",
+                    "cameras",
+                    "room",
+                    "attendance",
+                    "recordings",
+                    "enrollment",
+                    "profiles",
+                ],
+                "capabilities": {
+                    "live": True,
+                    "live_overlays": True,
+                    "recording_overlays": True,
+                    "recording_identity_edit": True,
+                    "storage_details": True,
+                    "lcd": True,
+                    "service_control": True,
+                },
+            }
+        )
+
+    async def _share_exchange(self, request: Request) -> Response:
+        token = str(request.path_params.get("token") or "")
+        if not self.shared_access.validate(token):
+            return self._json({"error": "invalid or revoked share link"}, status_code=404)
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(
+            COOKIE_NAME,
+            token,
+            httponly=True,
+            secure=True,
+            samesite="strict",
+            path="/",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     async def _ping(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
@@ -573,6 +384,8 @@ class RemoteServer:
         return self._json({"error": "not found"}, status_code=404)
 
     def _authorized(self, request: Request) -> bool:
+        if self.profile == "shared":
+            return self.shared_access.validate(request.cookies.get(COOKIE_NAME, ""))
         if not self.token:
             return True
         return hmac.compare_digest(
@@ -620,7 +433,10 @@ class RemoteServer:
         )
         if status is None:
             return self._json({"error": "engine status unavailable or stale"}, status_code=503)
+        if self.profile == "shared":
+            return self._json(shared_status(status))
         status = dict(status)
+        assert self.resources is not None
         status["host_resources"] = await run_in_threadpool(self.resources.snapshot)
         status["remote_transport"] = self.previews.metrics_snapshot()
         recorder = await run_in_threadpool(
@@ -692,7 +508,17 @@ class RemoteServer:
             or self.recordings.site_day(time.time())[:7]
         )
         try:
-            payload = await run_in_threadpool(self.attendance_calendar.month, month)
+            if self.profile == "shared":
+                async def load() -> dict[str, Any]:
+                    async with self._shared_history_slots:
+                        return await run_in_threadpool(self.attendance_calendar.month, month)
+                payload = await self._shared_cache.get(
+                    ("attendance-calendar", month),
+                    ttl_seconds=30.0,
+                    loader=load,
+                )
+            else:
+                payload = await run_in_threadpool(self.attendance_calendar.month, month)
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         return self._json(payload)
@@ -705,9 +531,24 @@ class RemoteServer:
             or self.recordings.site_day(time.time())
         ).strip()
         try:
-            payload = await read_attendance_day(
-                day, path=self.attendance_path, recordings=self.recordings,
-            )
+            if self.profile == "shared":
+                async def load() -> dict[str, Any]:
+                    async with self._shared_history_slots:
+                        raw = await run_in_threadpool(
+                            read_attendance_journal_day,
+                            day,
+                            path=self.attendance_path,
+                        )
+                    return shared_attendance(raw)
+                payload = await self._shared_cache.get(
+                    ("attendance", day),
+                    ttl_seconds=15.0,
+                    loader=load,
+                )
+            else:
+                payload = await read_attendance_day(
+                    day, path=self.attendance_path, recordings=self.recordings,
+                )
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         return self._json(payload)
@@ -721,7 +562,17 @@ class RemoteServer:
         ).strip()
         requested_revision = str(request.query_params.get("revision") or "").strip()
         try:
-            payload = await run_in_threadpool(self.recordings.unnamed_activity, day)
+            if self.profile == "shared":
+                async def load() -> dict[str, Any]:
+                    async with self._shared_history_slots:
+                        return await run_in_threadpool(self.recordings.unnamed_activity, day)
+                payload = await self._shared_cache.get(
+                    ("attendance-unnamed", day),
+                    ttl_seconds=15.0,
+                    loader=load,
+                )
+            else:
+                payload = await run_in_threadpool(self.recordings.unnamed_activity, day)
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         if requested_revision and requested_revision == str(payload.get("revision") or ""):
@@ -745,6 +596,25 @@ class RemoteServer:
         requested_revision = str(request.query_params.get("revision") or "").strip()
         include_days = str(request.query_params.get("include_days") or "true").lower() != "false"
         try:
+            if self.profile == "shared":
+                before = str(request.query_params.get("before") or "").strip()
+
+                async def load() -> dict[str, Any]:
+                    async with self._shared_history_slots:
+                        raw = await run_in_threadpool(
+                            self.recordings.list_day_page,
+                            day,
+                            before=before,
+                            limit=SHARED_RECORDING_PAGE_SIZE,
+                        )
+                    return shared_recordings(raw)
+
+                payload = await self._shared_cache.get(
+                    ("recordings", day, before),
+                    ttl_seconds=15.0,
+                    loader=load,
+                )
+                return self._json(payload)
             payload = await run_in_threadpool(
                 self.recordings.list_day,
                 day,
@@ -768,10 +638,29 @@ class RemoteServer:
         if error := self._auth_error(request):
             return error
         requested_revision = str(request.query_params.get("revision") or "").strip()
-        payload = await run_in_threadpool(
-            self.recordings.day_summaries_payload,
-            requested_revision=requested_revision,
-        )
+        if self.profile == "shared":
+            async def load() -> dict[str, Any]:
+                async with self._shared_history_slots:
+                    return await run_in_threadpool(
+                        self.recordings.day_summaries_payload,
+                        requested_revision="",
+                    )
+            payload = await self._shared_cache.get(
+                "recording-calendar",
+                ttl_seconds=30.0,
+                loader=load,
+            )
+            if requested_revision and requested_revision == str(payload.get("revision") or ""):
+                payload = {
+                    "available": payload.get("available"),
+                    "revision": payload.get("revision"),
+                    "unchanged": True,
+                }
+        else:
+            payload = await run_in_threadpool(
+                self.recordings.day_summaries_payload,
+                requested_revision=requested_revision,
+            )
         return self._json(payload)
 
     async def _face_gallery_review(self, request: Request) -> Response:
@@ -887,27 +776,83 @@ class RemoteServer:
             at_seconds = float(request.query_params.get("at") or "0")
         except ValueError:
             return self._json({"error": "recording time must be numeric"}, status_code=400)
+        if not math.isfinite(at_seconds) or at_seconds < 0.0:
+            return self._json(
+                {"error": "recording time must be finite and non-negative"},
+                status_code=400,
+            )
 
         def query_flag(name: str) -> bool:
             return str(request.query_params.get(name) or "0").strip().casefold() in {
                 "1", "true", "yes", "on",
             }
 
+        show_boxes = query_flag("boxes")
+        show_pose = query_flag("pose")
+        show_labels = query_flag("labels")
         try:
-            item = await run_in_threadpool(
-                self.recordings.frame,
-                session_id,
-                slot_id,
-                at_seconds=at_seconds,
-                show_boxes=query_flag("boxes"),
-                show_pose=query_flag("pose"),
-                show_labels=query_flag("labels"),
-            )
+            if self.profile == "shared":
+                executor = self._shared_frame_executor
+                assert executor is not None
+                key = (
+                    "recording-frame",
+                    session_id,
+                    slot_id.upper(),
+                    round(at_seconds, 3),
+                    show_boxes,
+                    show_pose,
+                    show_labels,
+                )
+
+                async def load_frame() -> Any:
+                    try:
+                        await asyncio.wait_for(
+                            self._shared_frame_slots.acquire(),
+                            timeout=0.05,
+                        )
+                    except TimeoutError as exc:
+                        raise RuntimeError("shared frame queue is busy") from exc
+                    try:
+                        loop = asyncio.get_running_loop()
+                        return await loop.run_in_executor(
+                            executor,
+                            lambda: self.recordings.frame(
+                                session_id,
+                                slot_id,
+                                at_seconds=at_seconds,
+                                show_boxes=show_boxes,
+                                show_pose=show_pose,
+                                show_labels=show_labels,
+                            ),
+                        )
+                    finally:
+                        self._shared_frame_slots.release()
+
+                item = await self._shared_cache.get(
+                    key,
+                    ttl_seconds=120.0,
+                    loader=load_frame,
+                )
+            else:
+                item = await run_in_threadpool(
+                    self.recordings.frame,
+                    session_id,
+                    slot_id,
+                    at_seconds=at_seconds,
+                    show_boxes=show_boxes,
+                    show_pose=show_pose,
+                    show_labels=show_labels,
+                )
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         except FileNotFoundError as exc:
             return self._json({"error": str(exc)}, status_code=404)
         except RuntimeError as exc:
+            if str(exc) == "shared frame queue is busy":
+                return self._json(
+                    {"error": "recording frame capacity is busy; retry shortly"},
+                    status_code=429,
+                )
             return self._json({"error": str(exc)}, status_code=422)
 
         headers = {
@@ -934,6 +879,28 @@ class RemoteServer:
         slot_id = str(request.path_params["slot_id"]).upper()
         if slot_id not in self.previews.slot_ids and slot_id != "TERMINAL":
             return self._json({"error": "unknown preview slot"}, status_code=404)
+        if self.profile == "shared":
+            if slot_id == "TERMINAL":
+                return self._json({"error": "unknown preview slot"}, status_code=404)
+            # Mark shared demand before checking diagnostics. Operator control
+            # rejects enabling diagnostics while this lease is active, so raw
+            # tracker/debug IDs cannot race into the shared stream.
+            self.previews.request(slot_id)
+            status = await run_in_threadpool(
+                read_status,
+                ipc_dir=self.ipc_dir,
+                max_age_seconds=3.0,
+            )
+            overlays = (
+                status.get("health", {}).get("preview_overlays", {})
+                if isinstance(status, dict)
+                else {}
+            )
+            if isinstance(overlays, dict) and overlays.get("diagnostics") is True:
+                return self._json(
+                    {"error": "live view is temporarily unavailable during operator diagnostics"},
+                    status_code=503,
+                )
         first_item: EncodedPreview | None = None
         deadline = time.monotonic() + 5.0
         while first_item is None:
@@ -945,7 +912,7 @@ class RemoteServer:
             if await request.is_disconnected():
                 return Response(status_code=499)
             if slot_id == "TERMINAL" and first_item is None and (
-                self.previews._terminal_error or time.monotonic() >= deadline
+                self.previews.terminal_error or time.monotonic() >= deadline
             ):
                 return self._json({"error": "Jetson screen unavailable"}, status_code=503)
         generation = first_item.generation_key
@@ -1006,6 +973,16 @@ class RemoteServer:
         try:
             payload = await self._payload(request)
             control_request = ControlRequest.from_payload(payload)
+            if (
+                control_request.action == "preview.overlay.set"
+                and str(control_request.params.get("name") or "").casefold() == "diagnostics"
+                and control_request.params.get("enabled") is True
+                and media_consumer_active(self.ipc_dir, "camera", "shared")
+            ):
+                return self._json(
+                    {"error": "diagnostics are unavailable while a shared live viewer is connected"},
+                    status_code=409,
+                )
             try:
                 async def forward_control() -> ControlResponse:
                     return await run_in_threadpool(
@@ -1145,14 +1122,16 @@ class RemoteServer:
     def serve_forever(self, *, poll_interval: float = 0.5) -> None:
         del poll_interval
         self.previews.start()
-        self.door_access.start()
+        if self.door_access is not None:
+            self.door_access.start()
         if self.room_automation is not None:
             self.room_automation.start()
-        threading.Thread(
-            target=self._warm_recording_metadata,
-            name="recording-metadata-warmup",
-            daemon=True,
-        ).start()
+        if self.profile == "operator":
+            threading.Thread(
+                target=self._warm_recording_metadata,
+                name="recording-metadata-warmup",
+                daemon=True,
+            ).start()
         config = uvicorn.Config(
             self.app,
             log_level="warning",
@@ -1175,9 +1154,12 @@ class RemoteServer:
                 pass
             self.previews.close()
             self.recordings.close()
-            self.door_access.close()
+            if self.door_access is not None:
+                self.door_access.close()
             if self.room_automation is not None:
                 self.room_automation.close()
+            if self._shared_frame_executor is not None:
+                self._shared_frame_executor.shutdown(wait=False, cancel_futures=True)
 
 
 def _service_action(action: str) -> dict[str, str]:
@@ -1224,8 +1206,9 @@ def resolve_bind_host(value: str) -> str:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Serve the SmartCampus dashboard and API over the Jetson Tailscale interface."
+        description="Serve one fixed SmartCampus operator or shared dashboard authority."
     )
+    parser.add_argument("--profile", choices=("operator", "shared"), default="operator")
     parser.add_argument("--host", default="tailscale")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
@@ -1236,6 +1219,11 @@ def parse_args() -> argparse.Namespace:
         default=DEFAULT_FACE_CANDIDATE_DB,
     )
     parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
+    parser.add_argument(
+        "--shared-access-path",
+        type=Path,
+        default=DEFAULT_ACCESS_PATH,
+    )
     parser.add_argument(
         "--attendance-path",
         type=Path,
@@ -1276,10 +1264,11 @@ def main() -> int:
         tuya_env_file=args.tuya_env_file.expanduser(),
         room_automation_path=args.room_automation_path.expanduser(),
         door_access_path=args.door_access_path.expanduser(),
+        profile=args.profile,
+        shared_access_path=args.shared_access_path.expanduser(),
     )
     print(
-        f"SmartCampus dashboard listening on http://{host}:{args.port} "
-        f"({preview.fps:g} fps, JPEG {preview.jpeg_quality})",
+        f"SmartCampus {args.profile} dashboard listening on http://{host}:{args.port}",
         flush=True,
     )
     server.serve_forever()
