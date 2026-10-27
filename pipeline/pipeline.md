@@ -355,9 +355,11 @@ and frozen predictions remain unchanged. Attestation does not establish correctn
 
 The frozen fixed-encounter-mean/complete-link trial at 0.75 reduces 74 later
 profiles to 70, but recovers 67 correct crop-pair joins while losing 69. After
-the cross-packet corrections, all 677 sources yield 319 current profiles or
-289 trial profiles; both retain one supplied-label mixed tracker encounter.
-Same-person crop-pair recall is only 20.45%/21.22%, not physical-return recall.
+the cross-packet and source-video corrections, all 677 sources yield 319 current
+profiles or 289 trial profiles; neither has a mixed group in the labeled subset.
+The final suspected mixed encounter was one physical person with a wrong crop
+label, not an established track/body association failure. Same-person crop-pair
+recall is only 20.54%/21.30%, not physical-return recall.
 Do not adopt or tune this trial on the inspected labels. An optimistic diagnostic
 with human-grouped references and five selected views matches 112 of 181
 multi-source encounters correctly, chooses a different label for nine and
@@ -370,10 +372,22 @@ to ignore a competitor. Selecting higher-quality or existing-view reference pair
 instead of the original pair removes only one combined profile; keep that trial
 out of runtime. `output/baseline-20261027` owns these receipts, the 1,244-source
 fresh snapshot and a 520-source unreviewed later reserve. The earlier reviewed
-sets are development evidence after repeated inspection. Its
-`source-continuity-review/review-prompt.txt` requests human judgment of the three
-mixed-encounter crops using source video and three preceding context crops.
-That source-association finding is needed before choosing an acquisition fix.
+sets are development evidence after repeated inspection. Its source-continuity
+task is complete: only one label changed, and no person switch was found.
+October 26's 193 reserved sources (112 whole encounters, 97 provisional groups)
+form the next diagnostic packet in `oct26-human-review`; 327 other reserved
+sources stay outside tuning. Select by source date/encounter before labels or
+scores, and use retained source context to resolve ambiguous identities and
+physical visits. All 193 have source-clock-matched context in 89 preserved
+recordings, prepared by the existing review transport; the context index marks
+57 exact exposures and 136 nearby observations separately. Raw source files are
+verified under `recording/data`, so context does not depend on device retention.
+Optional independent physical-visit rows reuse the existing `--labels` contract;
+unresolved boundaries remain omitted. October 27 reserve media is also preserved
+where source clocks match; 87 reserve crops have no verified context mapping.
+An aggressive complete-link encounter-mean probe at the existing
+0.50 floor yields 174 groups but 29 supplied-label mixed groups; it removes other
+admission requirements and is rejected. A smaller card count does not earn adoption.
 Re-embedding all 677 exact PNGs matched stored vectors
 above 0.9995 cosine, supporting pixel/vector binding, not identity or track
 association. Numerical disagreement can nominate review cases, not overrule

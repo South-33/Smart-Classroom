@@ -24,9 +24,10 @@ corrected six more. Development alone has 43 codes. Earlier people counts and
 mixed-group reports superseded by these corrections must not drive decisions.
 These inspected packets are development evidence, not a clean final holdout.
 
-Unchanged grouping produces **319 profiles and one supplied-label mixed tracker
-encounter**; the fixed-mean/complete-link trial gives **289 and the same mixed
-encounter**. Same-person crop-pair recall is only 20.45%/21.22%, not physical
+Source-video review confirms the last suspected mixed encounter is one person;
+one earlier crop label was wrong. Unchanged grouping produces **319 profiles and
+zero mixed groups in the labeled subset**; the fixed-mean/complete-link trial
+gives **289 and zero**. Same-person crop-pair recall is only 20.54%/21.30%, not physical
 return recall. Better saved reference-pair selection removes only one current
 profile. Neither trial earns a runtime change.
 
@@ -36,7 +37,12 @@ The October 27 trace finds 188 encounters with insufficient distinct sources,
 and fixed-reference coverage before adding another clustering layer. These
 counts do not authorize ignoring rivals or forcing uncertain faces into groups.
 `pipeline/recognition/output/baseline-20261027` preserves a fresh 1,244-crop snapshot and
-520 unreviewed later crops for future validation. Retained observations do not
+520 later crops. October 26's 193 crops (112 encounters) are selected as the next
+diagnostic sample without labels or similarity scores; 327 remain reserved.
+The frozen `oct26-human-review` packet has 97 provisional groups and starts with
+all decisions pending. Use available source video for ambiguous identities and
+physical visit boundaries rather than repeating crop-only correction rounds.
+Retained observations do not
 measure missed visitors, clear physical returns or third-visit completion.
 
 The separate historical 1,286-image snapshot has 429 eligible images and 220
@@ -168,18 +174,18 @@ Do not trade hidden grouping changes for a smaller gallery.
 1. Preserve automatic results before naming or repairs. Keep human crop labels
    separate from normal naming confirmations; both bind exact source hashes.
    Partial confirmations remain unknown, and conflicting names do not become
-   truth. The three cross-packet comparisons are resolved. The remaining mixed
-   encounter needs source-video judgment to distinguish an association failure
-   from a crop-label error. The three-crop task and preceding context are in
-   `pipeline/recognition/output/baseline-20261027/source-continuity-review`.
+   truth. The cross-packet and source-continuity tasks are complete; neither
+   establishes a remaining wrong-person group. Review the selected October 26
+   diagnostic packet with exact crops and source video, keeping the later reserve
+   outside tuning. Capture epochs do not supply physical visit boundaries.
    Evaluation is agent-owned. Do not add a human-labeling workflow unless
    explicitly requested. Existing trusted encounter/visit labels
    must bind every reviewed source hash; missing hashes or later source changes
    reject the audit rather than extending truth to unseen pixels.
    The user requested human-supplied label entry. `label_audit` prepares exact
    PNG review packets, imports attested decisions and scores source-bound group
-   and crop-pair errors. Both original packets have no pending crops; the separate
-   three-crop task checks physical continuity using preserved video. Identity judgments
+   and crop-pair errors. The old packets have no pending crops; the October 26
+   packet is unreviewed. Identity judgments
    remain human-owned, and crop labels do not supply physical visit boundaries.
 2. Score confirmed mixed groups and duplicate fragments, then diagnose return
    failures on the same frozen inputs. Existing trusted visit-label JSONL can
