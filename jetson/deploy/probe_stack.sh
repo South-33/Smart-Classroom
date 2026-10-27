@@ -69,6 +69,10 @@ import json
 from urllib.request import urlopen
 
 try:
+    with urlopen("http://127.0.0.1:8766/", timeout=2.0) as response:
+        shell = response.read(512)
+        if response.status != 200 or b"SmartCampus" not in shell:
+            raise RuntimeError("portal HTML shell is unavailable")
     with urlopen("http://127.0.0.1:8766/api/v1/health", timeout=2.0) as response:
         payload = json.load(response)
 except Exception as exc:
