@@ -342,6 +342,7 @@ MemoryHigh=192M
 MemoryMax=256M
 Nice=15
 OOMScoreAdjust=700
+UMask=0077
 Environment=PYTHONUNBUFFERED=1
 Environment=MALLOC_ARENA_MAX=2
 
@@ -364,9 +365,7 @@ TimeoutStopSec=5
 MemoryHigh=192M
 MemoryMax=256M
 TasksMax=32
-Nice=19
-CPUSchedulingPolicy=idle
-IOSchedulingClass=idle
+Nice=15
 OOMScoreAdjust=950
 UMask=0077
 NoNewPrivileges=true
@@ -396,9 +395,7 @@ TimeoutStopSec=5
 MemoryHigh=96M
 MemoryMax=128M
 TasksMax=32
-Nice=19
-CPUSchedulingPolicy=idle
-IOSchedulingClass=idle
+Nice=15
 OOMScoreAdjust=975
 UMask=0077
 NoNewPrivileges=true

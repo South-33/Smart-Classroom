@@ -822,10 +822,14 @@ The qualified user systemd manager exposes only the `memory` and `pids` cgroup
 controllers. `CPUQuota`, `CPUWeight`, and `IOWeight` are therefore not installed
 on SmartCampus user units: systemd accepts those properties but cannot create
 the corresponding kernel controller files on this image. The recorder's real
-contention policy is `SCHED_IDLE`, nice 19 and idle I/O scheduling; remote,
-terminal and telemetry use their installed nice levels. Memory and task limits
-remain cgroup-enforced. Verify controller delegation before adding cgroup CPU or
-I/O policy instead of assuming a successful `systemctl show` value is active.
+contention policy is `SCHED_IDLE`, nice 19 and idle I/O scheduling. Remote,
+portal, portal tunnel, terminal and telemetry use normal CPU scheduling with
+their installed nice levels. The portal and tunnel stay at nice 15 with normal
+I/O scheduling: their archive/frame concurrency is already bounded, so scheduler
+starvation must not turn authenticated HTTP reads into multi-second timeouts.
+Memory and task limits remain cgroup-enforced. Verify controller delegation
+before adding cgroup CPU or I/O policy instead of assuming a successful
+`systemctl show` value is active.
 
 The October 6 package update installed the standard board firmware and lowered
 the available clocks. On October 8, the matching installed **Super firmware
