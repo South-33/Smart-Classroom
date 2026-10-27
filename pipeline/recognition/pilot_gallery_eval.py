@@ -41,7 +41,7 @@ from pipeline.recognition.candidate_gallery import (
 )
 from pipeline.recognition.candidate_profiles import (
     CAPTURE_CONTRACT, PROFILE_MATCH_THRESHOLD, PROFILE_MATCH_MARGIN,
-    build_candidate_profiles, capture_quality, matching_root, sample_quality,
+    build_candidate_profiles, capture_quality, matching_root, sample_quality, select_capture_ids,
 )
 from pipeline.recognition.identity import EnrollmentStore
 from pipeline.recognition.label_audit import audit_labels
@@ -57,6 +57,71 @@ def _unit(values: Any, *, dimension: int | None = None) -> np.ndarray:
     if norm <= 0:
         raise ValueError("Cannot compare zero-length embeddings")
     return vector / norm
+
+
+def replay_half_enrollment(
+    rows: list[dict[str, Any]], initial_references: dict[str, list[np.ndarray]], *,
+    minimum_embedding_norm: float | None = 20.0,
+    forced_admission: tuple[int, str] | None = None,
+) -> tuple[list[dict[str, str]], dict[str, list[int]], list[dict[str, Any]]]:
+    """Causal candidate replay over retained sources, not the live person store.
+
+    Initial full-enrollment IDs start with full:. Half IDs use the first source's
+    immutable ID. No capture labels or reviewer quality enter this function.
+    The optional forced admission is an explicit offline poisoning stress case.
+    Full matcher references stay fixed; half references use at most five current
+    quality/view representatives. Retained photos do not rename earlier sources.
+    """
+    if len({(row["backend_id"], row["embedding_dim"]) for row in rows}) > 1:
+        raise ValueError("Half-enrollment replay requires one embedding namespace")
+    if not rows:
+        return [], {}, []
+    vectors, references = [], {}
+    for person, embeddings in initial_references.items():
+        references[person] = list(range(len(vectors), len(vectors) + len(embeddings)))
+        vectors.extend(_unit(vector) for vector in embeddings)
+    offset = len(vectors)
+    vectors.extend(_unit(np.frombuffer(row["embedding"], dtype="<f4")) for row in rows)
+    matrix = np.stack(vectors)
+    similarities = matrix @ matrix.T
+    qualities = [capture_quality(row) for row in rows]
+    by_id = {row["capture_id"]: i for i, row in enumerate(rows)}
+    retained, bindings, assignments, trace = {}, {}, [], []
+    for i, row in enumerate(rows):
+        ranked = sorted(((person, float(similarities[offset + i, refs].max()))
+                         for person, refs in references.items()), key=lambda item: (-item[1], item[0]))
+        best, score = ranked[0] if ranked else (None, -float("inf"))
+        margin = score - ranked[1][1] if len(ranked) > 1 else float("inf")
+        binding = bindings.get(row["encounter_id"])
+        target, reason = None, "quality"
+        eligible = qualities[i]["eligible"] and (
+            minimum_embedding_norm is None or float(row["embedding_norm"] or 0) >= minimum_embedding_norm)
+        if eligible:
+            if forced_admission is not None and i == forced_admission[0]:
+                target, reason = forced_admission[1], "forced_stress_admission"
+            elif score >= PROFILE_MATCH_THRESHOLD and margin >= PROFILE_MATCH_MARGIN:
+                if binding is None or best == binding:
+                    target, reason = best, "match"
+                else:
+                    reason = "track_contradiction"
+            elif score >= PROFILE_MATCH_THRESHOLD:
+                reason = "ambiguous"
+            elif binding is not None:
+                reason = "track_face_below_floor"
+            else:
+                target, reason = "half:" + row["capture_id"], "new"
+        if target is not None:
+            bindings[row["encounter_id"]] = target
+            options = retained.get(target, []) + [i]
+            kept = select_capture_ids([rows[j] for j in options], maximum=5)
+            retained[target] = [by_id[capture] for capture in kept]
+            if target.startswith("half:"):
+                references[target] = [offset + j for j in retained[target]]
+        assignments.append({"item_id": row["capture_id"], "source_sha256": row["face_sha256"],
+                            "group_id": target or "unresolved:" + row["capture_id"]})
+        trace.append({"capture_id": row["capture_id"], "target": target, "reason": reason,
+                      "best": ranked[:2], "scores": ranked})
+    return assignments, retained, trace
 
 
 def _quantiles(values: list[float]) -> dict[str, float | int | None]:

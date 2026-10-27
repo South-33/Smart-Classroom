@@ -286,6 +286,19 @@ binds supplementary evidence and any existing full-enrollment reference images.
 It does not change native crops or prior decisions. Old reviewed datasets remain
 historical evidence; a fresh review does not inherit their person assignments.
 
+`pilot_gallery_eval.replay_half_enrollment(rows, initial_references)` owns the
+small causal candidate replay used for feasibility. It accepts one embedding
+namespace, full matcher templates and retained sources; it receives no capture
+identity labels or reviewer quality. It uses one full/half competition, existing
+similarity/margin settings, five selected half references and a development-fit
+feature-norm floor of 20. Full templates stay immutable. Rejected quality,
+ambiguous matches and same-epoch identity contradictions do not create new cards.
+Its forced-admission input is an offline poisoning stress test, not a runtime
+option. This replay is not the live persistent person lifecycle or native-video
+capture coverage. [Plan](../plan.md#current-state) owns the result and next check.
+Feature norm is a quality proxy in [AdaFace](https://github.com/mk-minchul/AdaFace);
+this checkpoint's cutoff still needs independent validation.
+
 `pilot_gallery_eval candidates` also reports the first failed automatic grouping
 check for each encounter and any later withdrawal. These are policy diagnostics,
 not verified false splits or predicted gains from relaxing that check. The trace
@@ -334,15 +347,14 @@ tracks or establish that their identities are the same. Clear separation resumes
 sampling, and an existing locked identity is not revoked by this warning alone.
 
 Current feasibility evidence and work order are in [plan.md](../plan.md).
-Historical source-bound receipts remain under `recognition/output/baseline-20261027`
-and the earlier audit outputs. The old 870-crop combined grouping has severe
-fragmentation and five conflicting human codes; it does not establish an
-end-to-end half-enrollment result. The user requested a fresh contextual review
-rather than more patches to those labels. Use the locally preserved October 26
-face/person/scene evidence first, with available full-enrollment references,
-while keeping the 327 other reserved crops outside tuning. The old 29-crop
-cross-packet reconciliation is superseded as the active review path. Preserve
-old source pixels and labels; do not copy their assignments into fresh truth.
+`recognition/output/half-enrollment-20261028` owns the current independent-code
+review and numerical comparison. Historical baselines remain under their existing
+output owners; source pixels and labels are durable. The older cross-packet
+reconciliation is superseded. The fresh 193-crop review is complete; the candidate
+and next-day predictions are frozen. `holdout-review` selects 59 whole-batch
+sources with retained scene context from 147 next-day inputs, using availability
+rather than model scores. The other sources remain outside fitting; missing
+context is an evidence limit, not a negative identity label.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
