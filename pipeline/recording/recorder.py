@@ -1578,6 +1578,8 @@ class AutomaticRecorder:
         validation_audit: bool = False,
     ) -> None:
         closed = self._close_session()
+        if self.recorder is not None:
+            return
         if closed is not None and _retention_class(load_manifest(closed)) == RETENTION_BACKGROUND:
             self._remember_pre_roll(closed)
         if self._event_group_id is None:
@@ -1602,6 +1604,8 @@ class AutomaticRecorder:
         validation_audit: bool = False,
     ) -> None:
         self._close_session()
+        if self.recorder is not None:
+            return
         self.event_reasons.clear()
         self._event_group_id = None
         self.mode = "background"
@@ -1620,6 +1624,8 @@ class AutomaticRecorder:
         validation_audit: bool = False,
     ) -> None:
         closed = self._close_session()
+        if self.recorder is not None:
+            return
         if closed is not None:
             self._remember_pre_roll(closed)
         self._start_session(
@@ -1669,6 +1675,8 @@ class AutomaticRecorder:
         validation_audit: bool = False,
     ) -> None:
         self._close_session()
+        if self.recorder is not None:
+            return
         self._start_session(
             now,
             RETENTION_EVENT,
@@ -1684,6 +1692,10 @@ class AutomaticRecorder:
         fps: float | None = None,
         validation_audit: bool = False,
     ) -> None:
+        # A prior writer can still be draining after its stop deadline. Keep
+        # ownership until it stops instead of leaking it behind a new session.
+        if self.recorder is not None:
+            return
         status = self.latest_status or {}
         if fps is None:
             fps = (
@@ -1757,13 +1769,13 @@ class AutomaticRecorder:
         recorder = self.recorder
         session = self.current_session
         validation_audit = self._session_validation_audit
-        self.recorder = None
-        self.current_session = None
-        self._session_validation_audit = False
         if recorder is None:
             return session
         try:
             completed = recorder.stop()
+            self.recorder = None
+            self.current_session = None
+            self._session_validation_audit = False
             if recorder.error:
                 self._last_error = recorder.error
             if completed is not None:
@@ -1800,7 +1812,7 @@ class AutomaticRecorder:
         except Exception as exc:
             self._last_error = f"{type(exc).__name__}: {exc}"
             print(f"automatic recorder stop error: {self._last_error}", flush=True)
-            return session
+            return None
 
     def _event_link_metadata(self, retention_class: str) -> dict[str, Any]:
         return {

@@ -2119,6 +2119,45 @@ def test_failed_writer_does_not_publish_generic_completion_marker(tmp_path):
     assert json.loads((tmp_path / "status.json").read_text())["last_error"] == "encoder failed"
 
 
+def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatch):
+    session = tmp_path / "recordings" / "slow-session"
+    session.mkdir(parents=True)
+    (session / "manifest.json").write_text(json.dumps({"metadata": {"retention_class": "background"}}))
+
+    class SlowWriter:
+        error = None
+        active = True
+        written_pairs = 2
+        dropped_pairs = 0
+
+        def stop(self):
+            if self.active:
+                raise RuntimeError("Recording writer did not stop cleanly")
+            return session
+
+    recorder = AutomaticRecorder(_policy(tmp_path / "recordings"), ipc_dir=tmp_path / "ipc", status_path=tmp_path / "status.json")
+    writer = SlowWriter()
+    recorder.recorder = writer
+    recorder.current_session = session
+    recorder.mode = "event"
+    recorder.event_reasons.add("existing-trigger")
+    recorder._event_group_id = "existing-group"
+    assert recorder._close_session() is None
+    assert recorder.recorder is writer and recorder.current_session == session
+    assert not (session / RECORDING_COMPLETE_MARKER).exists()
+    monkeypatch.setattr("pipeline.recording.recorder.ValidationAuditRecorder", lambda *a, **kw: pytest.fail("must not replace a draining writer"))
+    recorder._start_session(1.0, RETENTION_BACKGROUND)
+    assert recorder.recorder is writer
+    recorder._enter_background(2.0)
+    assert recorder.mode == "event"
+    assert recorder._event_group_id == "existing-group"
+    assert recorder.event_reasons == {"existing-trigger"}
+    writer.active = False
+    assert recorder._close_session() == session
+    assert recorder.recorder is None and recorder.current_session is None
+    assert (session / RECORDING_COMPLETE_MARKER).is_file()
+
+
 def test_validation_audit_splits_an_existing_event_without_changing_event_group(tmp_path):
     policy = _policy(
         tmp_path / "recordings",

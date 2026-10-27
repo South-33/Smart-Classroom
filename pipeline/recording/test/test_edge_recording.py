@@ -137,16 +137,49 @@ def test_queue_peak_survives_immediate_consumer_dequeue():
     assert work_queue.peak == 1
 
 
-def test_queue_peak_ignores_shutdown_sentinel():
-    from pipeline.recording.writer import _PeakQueue
+def test_full_queue_keeps_stop_request_after_caller_times_out(tmp_path, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+    recorder = DualPreviewRecorder(tmp_path, queue_size=1)
 
-    work_queue = _PeakQueue(maxsize=2)
-    work_queue.put_nowait(None)
-    assert work_queue.peak == 0
-    assert work_queue.get_nowait() is None
-    work_queue.put_nowait("pair")
-    work_queue.put_nowait(None)
-    assert work_queue.peak == 1
+    class DelayedWriter:
+        def write(self, _frame):
+            entered.set()
+            assert release.wait(3)
+
+        def close_input(self):
+            pass
+
+        def release(self):
+            pass
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return DelayedWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    monkeypatch.setattr(recording_writer, "RECORDER_THREAD_STOP_TIMEOUT_SECONDS", 0.02)
+    recorder.start()
+    try:
+        assert recorder.submit(_preview("A", 1, 1000), _preview("B", 1, 1100))
+        assert entered.wait(1)
+        assert recorder.submit(_preview("A", 2, 2000), _preview("B", 2, 2100))
+        with pytest.raises(RuntimeError, match="did not stop cleanly"):
+            recorder.stop()
+        assert not recorder.submit(_preview("A", 3, 3000), _preview("B", 3, 3100))
+        release.set()
+        recorder._thread.join(timeout=1)
+        assert not recorder.active
+        recorder.stop()
+        assert recorder.written_pairs == 2
+        assert recorder.error is None
+        assert load_manifest(recorder.session_dir)["paired_samples"] == 2
+    finally:
+        release.set()
+        if recorder._thread is not None:
+            recorder._thread.join(timeout=1)
+            recorder.stop()
 
 
 def test_queue_pressure_reads_peak_before_submit_counter_catches_up(tmp_path):

@@ -67,9 +67,7 @@ class _PeakQueue(queue.Queue):
 
     def _put(self, item: Any) -> None:
         super()._put(item)
-        # The stop sentinel is control traffic, not a queued recording pair.
-        if item is not None:
-            self.peak = max(self.peak, self._qsize())
+        self.peak = max(self.peak, self._qsize())
 
 
 class _DurabilitySyncWorker:
@@ -768,9 +766,10 @@ class DualPreviewRecorder:
             self.output_size = None
         self._queue_size = max(1, int(queue_size))
         self._queue: queue.Queue[
-            tuple[RecordableFrame, RecordableFrame, dict[str, Any]] | None
+            tuple[RecordableFrame, RecordableFrame, dict[str, Any]]
         ] | None = None
         self._thread: threading.Thread | None = None
+        self._stopping = threading.Event()
         self._session_dir: Path | None = None
         self._manifest: dict[str, Any] | None = None
         self._started_monotonic = 0.0
@@ -879,6 +878,7 @@ class DualPreviewRecorder:
         self._error = None
         self._review_summary = RecordingReviewSummary(self.fps)
         self._timing_rows = []
+        self._stopping.clear()
         self._thread = threading.Thread(
             target=self._write_loop,
             name="dataset-recorder",
@@ -902,7 +902,7 @@ class DualPreviewRecorder:
         run over rendered overlays.
         """
         work_queue = self._queue
-        if not self.active or work_queue is None:
+        if not self.active or work_queue is None or self._stopping.is_set():
             return False
         sequences = (camera_a.sequence, camera_b.sequence)
         if self._last_sequences is not None:
@@ -933,12 +933,9 @@ class DualPreviewRecorder:
         work_queue = self._queue
         if thread is None or work_queue is None:
             return self._session_dir
-        if thread.is_alive():
-            try:
-                work_queue.put(None, timeout=2.0)
-            except queue.Full:
-                with self._lock:
-                    self._error = self._error or "Recording queue did not drain"
+        # Shutdown is control state, not another item competing with frames
+        # for a full queue. A timed-out caller must still leave a stop request.
+        self._stopping.set()
         thread.join(timeout=RECORDER_THREAD_STOP_TIMEOUT_SECONDS)
         if thread.is_alive():
             raise RuntimeError("Recording writer did not stop cleanly")
@@ -961,10 +958,13 @@ class DualPreviewRecorder:
                 (self._session_dir / TIMING_INDEX_FILENAME).open("w", encoding="utf-8") as timing,
             ):
                 while True:
-                    pair = self._queue.get()
+                    try:
+                        pair = self._queue.get(timeout=0.1)
+                    except queue.Empty:
+                        if self._stopping.is_set():
+                            break
+                        continue
                     durability.check()
-                    if pair is None:
-                        break
                     camera_a, camera_b, tracks = pair
                     frames = (camera_a, camera_b)
                     if not writers:
