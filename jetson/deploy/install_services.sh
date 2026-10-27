@@ -382,7 +382,7 @@ cat >"$unit_dir/smartcampus-portal-tunnel.service" <<EOF
 Description=SmartCampus stakeholder Cloudflare Tunnel
 After=network-online.target smartcampus-portal.service
 Wants=network-online.target smartcampus-portal.service
-ConditionPathExists=%h/.config/smartcampus/portal-tunnel.env
+ConditionPathExists=%h/.config/smartcampus/portal-tunnel.yml
 StartLimitIntervalSec=0
 
 [Service]
