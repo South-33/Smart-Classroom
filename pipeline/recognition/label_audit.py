@@ -11,6 +11,7 @@ import argparse
 from collections import Counter, defaultdict
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -33,6 +34,30 @@ def _atomic_write(path: Path, text: str) -> None:
         os.replace(temporary, path)
     finally:
         Path(temporary).unlink(missing_ok=True)
+
+
+def _review_context(packet: Path, manifest_hash: str) -> tuple[dict[str, Any], str | None]:
+    path = packet / "review-context.json"
+    if not path.exists():
+        return {}, None
+    document = json.loads(path.read_bytes())
+    if document.get("manifest_sha256") != manifest_hash:
+        raise ValueError("Review context belongs to a different crop packet")
+    for name, digest in document["files"].items():
+        source = (packet / name).resolve()
+        if not source.is_relative_to(packet.resolve()) or _sha256(source) != digest:
+            raise ValueError("Review context pixels or source bindings changed")
+    for name, digest in document.get("reference_sources", {}).items():
+        if _sha256(Path(name)) != digest:
+            raise ValueError("Human reference pixels changed")
+    return document, _sha256(path)
+
+
+def _write_viewer(packet: Path, payload: dict[str, Any]) -> None:
+    template = Path(__file__).with_name("label_review.html").read_text(encoding="utf-8")
+    viewer = template.replace("__REVIEW_DATA__", json.dumps(payload).replace("<", "\\u003c"))
+    _atomic_write(packet / "review-index.json", json.dumps(payload, indent=2) + "\n")
+    _atomic_write(packet / "review.html", viewer)
 
 
 def _packet(packet: Path) -> tuple[list[dict[str, str]], str]:
@@ -104,6 +129,9 @@ def _review_inputs(packet: Path) -> tuple[list[dict[str, str]], dict[str, dict[s
                 raise ValueError("Invalid human-review provenance")
             if _sha256(packet / "responses" / (digest + ".json")) != digest:
                 raise ValueError("Human review response changed")
+            if evidence.get("context_sha256") is not None:
+                if _review_context(packet, manifest_hash)[1] != evidence["context_sha256"]:
+                    raise ValueError("Human review context changed")
     return items, labels, {"path": str(packet.resolve()), "manifest_sha256": manifest_hash,
                            "labels_sha256": label_hash if labels else None, "label_evidence": evidence}
 
@@ -276,12 +304,156 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
                            "status": "pending", "label": None, "note": ""} for item in items],
         }
         (staging / "answers.json").write_text(json.dumps(answers, indent=2) + "\n", encoding="utf-8")
-        template = Path(__file__).with_name("label_review.html").read_text(encoding="utf-8")
-        viewer = template.replace("__REVIEW_DATA__", json.dumps(payload).replace("<", "\\u003c"))
-        (staging / "review.html").write_text(viewer, encoding="utf-8")
-        (staging / "review-index.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        _write_viewer(staging, payload)
         staging.rename(packet)
     return {"packet": str(packet.resolve()), "groups": len(display), "crops": len(items), "manifest_sha256": manifest_hash}
+
+
+def attach_review_context(source: Path, packet: Path) -> dict[str, Any]:
+    """Add recorded person/scene views without changing frozen crops or decisions.
+
+    context-index.json supplies source-clock nominations from preserved review
+    packages. A recorded track box is a navigation hint, never an identity label.
+    """
+    from contextlib import ExitStack, closing
+    import cv2
+    import numpy as np
+    from pipeline.recording.library import RecordingLibrary
+    from pipeline.recording.timing import TimingIndex
+
+    packet = packet.resolve()
+    items, manifest_hash = _packet(packet)
+    _review_context(packet, manifest_hash)
+    expected = {item["item_id"]: item["source_sha256"] for item in items}
+    index_path = packet / "context-index.json"
+    nominations = json.loads(index_path.read_bytes())["sources"]
+    seen = set()
+    for row in nominations:
+        identifier = row["capture_id"]
+        if identifier in seen or expected.get(identifier) != row["source_sha256"]:
+            raise ValueError("Context nomination repeats or changes a frozen crop")
+        seen.add(identifier)
+    with closing(sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)) as database:
+        database.row_factory = sqlite3.Row
+        columns = "capture_id,face_sha256,run_id,slot_id,track_id,frame_index,timestamp_ms"
+        captures = {row["capture_id"]: dict(row) for row in database.execute(f"SELECT {columns} FROM captures")
+                    if row["capture_id"] in expected}
+    if any(captures.get(key, {}).get("face_sha256") != digest for key, digest in expected.items()):
+        raise ValueError("Context database differs from the frozen crop sources")
+
+    files, contexts, raw_sources = {"context-index.json": _sha256(index_path)}, {}, {}
+    sessions = {}
+    output = packet / "context-images"
+    output.mkdir(exist_ok=True)
+
+    def bind(path: Path) -> str:
+        relative = path.resolve().relative_to(packet).as_posix()
+        if relative not in files:
+            files[relative] = _sha256(path)
+        return relative
+
+    # One existing reader owns source-time selection, decoding and JPEG output.
+    libraries = {}
+    with ExitStack() as readers:
+        for row in sorted(nominations, key=lambda row: (row["session_id"], row["recording_sample_index"], row["camera_slot"])):
+            capture = captures[row["capture_id"]]
+            package_path = Path(row["package"])
+            if package_path not in sessions:
+                package = json.loads(package_path.read_bytes())
+                session = Path(package["source_session"])
+                manifest = json.loads((session / "manifest.json").read_bytes())
+                timing = TimingIndex.load(session, manifest)
+                sessions[package_path] = package, session, manifest, timing
+                bind(package_path)
+                bind(package_path.parent / package["timing"]["source_clock"])
+                for path in (session / "manifest.json", session / manifest["timing"]["index_file"],
+                             session / manifest.get("samples_file", "samples.jsonl")):
+                    raw_sources[str(path)] = _sha256(path)
+                for video in package["sources"].values():
+                    path = Path(video["path"])
+                    digest = _sha256(path)
+                    if digest != video["sha256"]:
+                        raise ValueError("Recorded source video changed")
+                    raw_sources[str(path)] = digest
+            package, session, manifest, timing = sessions[package_path]
+            if session.parent not in libraries:
+                libraries[session.parent] = readers.enter_context(closing(RecordingLibrary(root=session.parent)))
+            library = libraries[session.parent]
+            slot, index = row["camera_slot"], row["recording_sample_index"]
+            observation = next((value for value in timing.rows if value.get("sample_index") == index), None)
+            recorded_key = (observation or {}).get("cameras", {}).get(slot, {}).get("frame_key")
+            prefix = f"{capture['run_id']}:{capture['slot_id']}:"
+            if (slot != capture["slot_id"] or not isinstance(recorded_key, str)
+                    or not recorded_key.startswith(prefix) or recorded_key != row["recorded_frame_key"]):
+                raise ValueError("Context frame key does not match the captured camera/run")
+            exact = recorded_key == prefix + str(capture["frame_index"])
+            delta_ms = float(row["source_clock_delta_ms"])
+            actual_delta = (int(manifest["timing"]["anchor"]["monotonic_ns"]) / 1_000_000
+                            + observation["cameras"][slot]["source_offset_ms"] - capture["timestamp_ms"])
+            if (exact != row["exact_engine_frame"] or not math.isfinite(delta_ms) or abs(actual_delta) > 500
+                    or not math.isclose(abs(actual_delta), abs(delta_ms), abs_tol=1)):
+                raise ValueError("Context exposure match or source-clock distance is invalid")
+            frame = library.frame(session.name, slot, at_seconds=timing.sample_time_seconds(index))
+            if frame.sample_index != index:
+                raise ValueError("Recording reader selected a different source sample")
+            scene = output / f"{session.name}-{slot}-{index:06d}.jpg"
+            scene.write_bytes(frame.jpeg)
+            context = {"source_sha256": row["source_sha256"], "scene": bind(scene),
+                       "camera_slot": slot, "sample_index": index, "exact_exposure": exact,
+                       "source_clock_delta_ms": delta_ms, "recorded_frame_key": recorded_key,
+                       "video": bind(Path(row["video"])), "video_seconds": row["review_player_seconds"],
+                       "track_id": capture["track_id"]}
+            tracks, size = library._sample_tracks(session, manifest, slot, index)
+            track = next((track for track in tracks if track.get("track_id") == capture["track_id"]
+                          and track.get("frame_index") == int(recorded_key.rsplit(":", 1)[1])), None)
+            # Only the recorded observation supplies the person box. Do not move
+            # an old capture box onto a nearby exposure when its track is absent.
+            box = track.get("bbox") if track else None
+            if isinstance(box, (list, tuple)) and len(box) == 4 and all(math.isfinite(float(v)) for v in box):
+                x1, y1, x2, y2 = [min(1.0, max(0.0, float(v) / size[i % 2])) for i, v in enumerate(box)]
+                if x2 > x1 and y2 > y1:
+                    context["box"] = [x1, y1, x2 - x1, y2 - y1]
+                    pixels = cv2.imdecode(np.frombuffer(frame.jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+                    left, right = max(0, math.floor((x1 - .05) * frame.width)), min(frame.width, math.ceil((x2 + .05) * frame.width))
+                    top, bottom = max(0, math.floor((y1 - .05) * frame.height)), min(frame.height, math.ceil((y2 + .05) * frame.height))
+                    person = output / f"{row['crop_code']}-person.png"
+                    if not cv2.imwrite(str(person), pixels[top:bottom, left:right]):
+                        raise RuntimeError("Could not save recorded person view")
+                    context["person"] = bind(person)
+            contexts[row["capture_id"]] = context
+    references, reference_sources = {}, {}
+    reference_index = packet / "person-reference-index.json"
+    if reference_index.exists():
+        bind(reference_index)
+        for code, views in json.loads(reference_index.read_bytes())["people"].items():
+            references[code] = []
+            for view in views:
+                path = Path(view["image"]).resolve()
+                if _sha256(path) != view["source_sha256"]:
+                    raise ValueError("Human reference pixels changed")
+                reference_sources[str(path)] = view["source_sha256"]
+                references[code].append({"code": f"{view['source_packet']}/{view['crop_code']}",
+                                         "image": Path(os.path.relpath(path, packet)).as_posix()})
+    document = {"manifest_sha256": manifest_hash, "files": files, "items": contexts,
+                "recording_sources": raw_sources, "reference_sources": reference_sources,
+                "scope": "Recorded context; nearby exposures and tracker boxes are hints, not identity proof."}
+    _atomic_write(packet / "review-context.json", json.dumps(document, indent=2, sort_keys=True) + "\n")
+    context_hash = _review_context(packet, manifest_hash)[1]
+    payload = json.loads((packet / "review-index.json").read_bytes())
+    payload["context_sha256"] = context_hash
+    payload["references"] = references
+    for group in payload["groups"]:
+        for item in group["items"]:
+            item.pop("context", None)
+            if item["item_id"] in contexts:
+                item["context"] = contexts[item["item_id"]]
+    _write_viewer(packet, payload)
+    answers = json.loads((packet / "answers.json").read_bytes())
+    if answers.get("context_sha256") != context_hash:
+        answers.update(context_sha256=context_hash, human_attestation=False)
+        _atomic_write(packet / "answers.json", json.dumps(answers, indent=2) + "\n")
+    return {"crops": len(items), "context_images": len(contexts),
+            "person_views": sum("person" in value for value in contexts.values()), "context_sha256": context_hash}
 
 
 def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
@@ -298,6 +470,9 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
             or response.get("human_attestation") is not True
             or not isinstance(response.get("decisions"), list)):
         raise ValueError("Expected a source-bound response with an explicit human-review attestation")
+    context_hash = _review_context(packet, manifest_hash)[1]
+    if response.get("context_sha256") != context_hash:
+        raise ValueError("Human review response does not bind the current recorded context")
     sources = {item["item_id"]: item["source_sha256"] for item in items}
     decisions = {}
     for row in response["decisions"]:
@@ -330,6 +505,7 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
         "origin": "human_visual_attested", "human_review_attested": True,
         "manifest_sha256": manifest_hash, "labels_sha256": _sha256(packet / "labels.jsonl"),
         "response_sha256": digest,
+        "context_sha256": context_hash,
         "scope": "Human review is attested by the submitter, not verified by software. "
                  "This is development evidence, not independent held-out production accuracy.",
     }, indent=2, sort_keys=True) + "\n")
@@ -375,6 +551,9 @@ def main() -> None:
     prepare = commands.add_parser("prepare", help="Copy exact source PNGs into an offline human review viewer")
     prepare.add_argument("source", type=Path)
     prepare.add_argument("packet", type=Path)
+    context = commands.add_parser("context", help="Attach person and full-scene views from a source-clock context index")
+    context.add_argument("source", type=Path)
+    context.add_argument("packet", type=Path)
     ingest = commands.add_parser("import", help="Validate and import a human review progress export")
     ingest.add_argument("packet", type=Path)
     ingest.add_argument("response", type=Path)
@@ -387,6 +566,9 @@ def main() -> None:
     try:
         if args.command == "prepare":
             print(json.dumps(prepare_review(args.source, args.packet), sort_keys=True))
+            return
+        if args.command == "context":
+            print(json.dumps(attach_review_context(args.source, args.packet), sort_keys=True))
             return
         if args.command == "import":
             import_review(args.packet, args.response)

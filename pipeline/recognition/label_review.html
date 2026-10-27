@@ -13,32 +13,41 @@
   .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding:12px 24px; position:sticky; top:0; z-index:2; background:#14202e; border-bottom:1px solid #304256 }
   #progress { font-weight:650; margin-right:auto } #message { padding:8px 24px; min-height:36px; color:#9ed7f4 }
   main { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; padding:0 24px 24px }
-  #groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:16px; align-content:start }
+  #groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(350px,1fr)); gap:16px; align-content:start }
   .group { border:1px solid #3c5267; border-radius:10px; padding:14px; background:#152232; scroll-margin-top:85px }
   .group h2 { font-size:18px; margin:0 } .group-heading { display:flex; gap:8px; align-items:center; justify-content:space-between }
   .bulk { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 } .bulk input[type=text] { width:92px }
   .confirm { display:block; margin:10px 0; font-size:13px; color:#c5d7e6 }
   .crops { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start }
-  .crop { width:224px; max-width:100%; border:1px solid #42566b; border-radius:7px; padding:7px }
-  .crop img { width:100%; height:auto; display:block; image-rendering:pixelated; cursor:zoom-in; background:#080e16 }
+  .crop { width:320px; max-width:100%; border:1px solid #42566b; border-radius:7px; padding:9px }
+  .evidence img { max-width:100%; display:block; cursor:zoom-in; background:#080e16 }
+  .portraits { display:flex; gap:10px; align-items:start } .portraits figure { margin:0; flex:1; min-width:0 }
+  .portraits .face { width:112px; image-rendering:pixelated } .portraits .person { max-height:180px; width:auto }
+  .evidence figcaption,.context-caption { font-size:12px; line-height:1.4; color:#b5c4d5; margin:5px 0 }
+  .scene { position:relative; margin-top:8px } .scene img { width:100% }
+  .track-box { position:absolute; border:2px solid #64d5ff; pointer-events:none }
+  .context-actions { display:flex; gap:6px; margin:6px 0 } .context-actions button { font-size:12px; padding:6px }
   .crop label { display:block; font-size:13px; margin-top:8px } .crop input { width:100%; margin-top:5px }
   .crop .actions { display:flex; gap:5px; margin-top:7px } .crop .actions button { font-size:12px; padding:6px }
   .crop[data-status=person] { border-color:#5eb9a2 } .crop[data-status=uncertain] { border-color:#d4b45f }
   .status { font-size:12px; color:#bfd0e2; margin:6px 0 } input:invalid { outline:2px solid #e68181 }
   aside { position:sticky; top:95px; align-self:start; max-height:calc(100vh - 110px); overflow:auto; border:1px solid #3c5267; padding:14px; border-radius:10px; background:#152232 }
   aside h2 { font-size:18px; margin:0 0 10px } .reference { margin-top:14px; padding-top:12px; border-top:1px solid #40566a }
-  .reference img { width:112px; image-rendering:pixelated; cursor:zoom-in; display:block }
-  .reference-images { display:flex; flex-wrap:wrap; gap:8px } .reference figure { margin:8px 0; font-size:12px }
+  .reference-images { display:flex; flex-wrap:wrap; gap:8px } .reference-images > figure { margin:8px 0; font-size:12px; width:100% }
+  .reference .scene { display:none }
   #person-reference { width:100% } #file-input { display:none }
   dialog { background:#152232; border:1px solid #7dc5e8; border-radius:10px; color:inherit; max-width:95vw }
-  dialog::backdrop { background:#000c } #zoom-image { width:448px; max-width:80vw; image-rendering:pixelated; display:block }
-  @media(max-width:800px) { main { grid-template-columns:1fr; padding:0 12px 12px } aside { position:static; max-height:none; grid-row:1 } header,.toolbar { padding:12px } .toolbar { position:static } .crop { width:196px } }
+  dialog::backdrop { background:#000c } #zoom-visual { position:relative; width:fit-content }
+  #zoom-image { width:auto; max-width:84vw; max-height:75vh; display:block } #zoom-image.face { width:448px; image-rendering:pixelated }
+  #zoom-video { max-width:84vw; max-height:75vh }
+  [hidden] { display:none !important }
+  @media(max-width:800px) { main { grid-template-columns:1fr; padding:0 12px 12px } #groups { grid-template-columns:minmax(0,1fr) } aside { position:static; max-height:none; grid-row:1 } header,.toolbar { padding:12px } .toolbar { position:static } }
 </style>
 <header>
   <h1>Human crop review</h1>
   <p>Check every face. These automatic groups may contain different people, or split one person across several groups.</p>
   <p>Use anonymous codes such as <strong>P001</strong>. Reuse a code across groups only when a <strong>human reviewer</strong> decides they show the same person. Choose <strong>Uncertain</strong> when the evidence is not enough.</p>
-  <small>All source crops are included. Images are exact saved PNGs. Click an image to enlarge it. No generated identity guesses, names, embeddings or similarity scores are shown.</small>
+  <small>Each face is the exact saved PNG. Recorded person and scene views add clothing, body and surroundings where available. Use those with face and motion evidence to connect sightings. Click any image to enlarge it.</small>
 </header>
 <div class="toolbar">
   <span id="progress" aria-live="polite"></span>
@@ -62,7 +71,7 @@
   </aside>
 </main>
 <datalist id="person-codes"></datalist>
-<dialog id="zoom"><button id="close-zoom">Close</button><p id="zoom-caption"></p><img id="zoom-image" alt="Enlarged source crop"></dialog>
+<dialog id="zoom"><button id="close-zoom">Close</button><p id="zoom-caption"></p><div id="zoom-visual"><img id="zoom-image" alt="Enlarged review evidence"><div id="zoom-box" class="track-box" hidden></div></div><video id="zoom-video" controls preload="metadata" hidden></video></dialog>
 <script id="review-data" type="application/json">__REVIEW_DATA__</script>
 <script>
   "use strict";
@@ -81,7 +90,7 @@
   function decision(item) { return answers[item.item_id] || {status:"pending",label:null,note:""}; }
   function notify(text) { $("message").textContent = text; }
   function snapshot() {
-    return {version:1,manifest_sha256:packet.manifest_sha256,review_method:"human_visual",human_attestation:$("attest").checked,
+    return {version:1,manifest_sha256:packet.manifest_sha256,...(packet.context_sha256?{context_sha256:packet.context_sha256}:{}),review_method:"human_visual",human_attestation:$("attest").checked,
       decisions:items.map(item => ({item_id:item.item_id,source_sha256:item.source_sha256,...decision(item)}))};
   }
   function validate(response, requireAttestation) {
@@ -102,7 +111,7 @@
     updateSummary();
     renderReferences();
   }
-  function codes() { return [...new Set(Object.values(answers).filter(a=>a.status==="person").map(a=>a.label))].sort(); }
+  function codes() { return [...new Set([...Object.keys(packet.references||{}),...Object.values(answers).filter(a=>a.status==="person").map(a=>a.label)])].sort(); }
   function updateSummary() {
     const person = items.filter(i=>decision(i).status==="person").length;
     const uncertain = items.filter(i=>decision(i).status==="uncertain").length;
@@ -118,9 +127,33 @@
     return "P" + String(nextCode++).padStart(3,"0");
   }
   function image(item) {
-    const img = el("img"); img.src=item.image; img.alt=`Source crop ${item.code}`; img.loading="lazy";
-    img.addEventListener("click",()=>{$("zoom-image").src=item.image;$("zoom-caption").textContent=item.code+" · exact 112×112 source enlarged with pixel duplication";$("zoom").showModal();});
+    const img = el("img",undefined,"face"); img.src=item.image; img.alt=`Source crop ${item.code}`; img.loading="lazy";
+    img.addEventListener("click",()=>showImage(item.image,item.code+" · exact saved face crop",null,true));
     return img;
+  }
+  function positionBox(node,box) {
+    node.hidden=!box;
+    if(box){const [x,y,w,h]=box;Object.assign(node.style,{left:x*100+"%",top:y*100+"%",width:w*100+"%",height:h*100+"%"});}
+  }
+  function showImage(source,caption,box=null,face=false) {
+    $("zoom-video").pause();$("zoom-video").hidden=true;$("zoom-visual").hidden=false;
+    $("zoom-image").src=source;$("zoom-image").className=face?"face":"";
+    $("zoom-caption").textContent=caption;positionBox($("zoom-box"),box);$("zoom").showModal();
+  }
+  function evidence(item) {
+    const view=el("div",undefined,"evidence"), portraits=el("div",undefined,"portraits"), face=el("figure");
+    face.append(image(item),el("figcaption","Exact face · "+item.code));portraits.append(face);view.append(portraits);
+    const c=item.context;
+    if(!c){view.append(el("p","Wider context unavailable","context-caption"));return view;}
+    const match=c.exact_exposure?"same recorded exposure":`nearby exposure · ${Math.abs(c.source_clock_delta_ms).toFixed(0)} ms apart`;
+    const caption=`${item.code} · camera ${c.camera_slot} · F ${c.sample_index} · ${match}`;
+    if(c.person){const figure=el("figure"),img=el("img",undefined,"person");img.src=c.person;img.loading="lazy";img.alt="Recorded person view for "+item.code;img.addEventListener("click",()=>showImage(c.person,caption+" · recorded track hint"));figure.append(img,el("figcaption","Person · track hint"));portraits.append(figure);}
+    const scene=el("div",undefined,"scene"),img=el("img"),box=el("div",undefined,"track-box");
+    img.src=c.scene;img.loading="lazy";img.alt="Full recorded scene for "+item.code;img.addEventListener("click",()=>showImage(c.scene,caption+" · box is a track hint",c.box));positionBox(box,c.box);scene.append(img,box);view.append(scene,el("p",match,"context-caption"));
+    const actions=el("div",undefined,"context-actions"),full=el("button","Full scene"),video=el("button","Video context");
+    full.addEventListener("click",()=>showImage(c.scene,caption+" · box is a track hint",c.box));
+    video.addEventListener("click",()=>{$("zoom-visual").hidden=true;$("zoom-video").hidden=false;$("zoom-caption").textContent=caption+" · joined intervals can contain gaps";$("zoom-video").src=c.video;$("zoom-video").onloadedmetadata=()=>{$("zoom-video").currentTime=c.video_seconds;};$("zoom").showModal();});
+    actions.append(full,video);view.append(actions);return view;
   }
   function refreshCrop(tile,item) {
     const a=decision(item);tile.dataset.status=a.status;
@@ -128,7 +161,7 @@
     tile.querySelector("input[data-person]").value=a.label || "";
   }
   function crop(item) {
-    const tile=el("div",undefined,"crop"); tile.append(image(item));
+    const tile=el("div",undefined,"crop"); tile.append(evidence(item));
     tile.append(el("div",item.code,"muted"),el("div","","status"));
     const label=el("label","Anonymous person code");
     const input=el("input"); input.dataset.person="";input.placeholder="P001";input.pattern="P[0-9]{3,}";input.setAttribute("list","person-codes");input.setAttribute("aria-label",item.code+" person code");
@@ -169,15 +202,16 @@
     $("references").replaceChildren();
     const person=$("person-reference").value;
     const groups=packet.groups.filter(g=>pinned.includes(g.code));
-    if(person)groups.unshift({code:person+" · human-assigned references",items:items.filter(i=>decision(i).label===person)});
-    for(const group of groups){const section=el("section",undefined,"reference");section.append(el("strong",group.code));const list=el("div",undefined,"reference-images");for(const item of group.items){const figure=el("figure");figure.append(image(item),el("figcaption",item.code+" · "+(decision(item).label||decision(item).status)));list.append(figure);}section.append(list);$("references").append(section);}
+    if(person)groups.unshift({code:person+" · human-assigned references",items:[...(packet.references?.[person]||[]),...items.filter(i=>decision(i).label===person)]});
+    for(const group of groups){const section=el("section",undefined,"reference");section.append(el("strong",group.code));const list=el("div",undefined,"reference-images");for(const item of group.items){const figure=el("figure");figure.append(item.item_id?evidence(item):image(item),el("figcaption",item.code+(item.item_id?" · "+(decision(item).label||decision(item).status):" · prior human assignment")));list.append(figure);}section.append(list);$("references").append(section);}
   }
   $("search").addEventListener("input",renderGroups);$("filter").addEventListener("change",renderGroups);$("person-reference").addEventListener("change",renderReferences);
   $("next").addEventListener("click",()=>{const group=packet.groups.find(g=>g.items.some(i=>decision(i).status==="pending"));if(!group){notify("Every crop has a review decision. Uncertain identities remain unresolved.");return;}$("search").value="";$("filter").value="all";renderGroups();$(group.code).scrollIntoView({behavior:"smooth",block:"start"});});
   $("load").addEventListener("click",()=>$("file-input").click());
-  $("file-input").addEventListener("change",async event=>{const file=event.target.files[0];if(!file)return;try{answers=validate(JSON.parse(await file.text()),true);nextCode=1;$("attest").checked=false;save();renderGroups();notify("Answers loaded. The export still needs a human attestation before download.");}catch(error){notify(error.message);}event.target.value="";});
+  $("file-input").addEventListener("change",async event=>{const file=event.target.files[0];if(!file)return;try{answers=validate(JSON.parse(await file.text()),false);nextCode=1;$("attest").checked=false;save();renderGroups();notify("Answers loaded. Check the current evidence and attest before exporting.");}catch(error){notify(error.message);}event.target.value="";});
   $("download").addEventListener("click",()=>{if(!$("attest").checked){notify("A human reviewer must confirm the identity-decision declaration before export.");return;}for(const input of document.querySelectorAll("input[data-person]")){if(!input.checkValidity()){input.reportValidity();return;}}const blob=new Blob([JSON.stringify(snapshot(),null,2)+"\n"],{type:"application/json"});const url=URL.createObjectURL(blob),link=el("a");link.href=url;link.download="human-review-progress.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify("Answers downloaded. Import this file with the packet's label_audit import command.");});
   $("close-zoom").addEventListener("click",()=>$("zoom").close());
+  $("zoom").addEventListener("close",()=>$("zoom-video").pause());
   try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved){answers=validate(saved.response,false);nextCode=Number.isInteger(saved.nextCode)&&saved.nextCode>0?saved.nextCode:1;pinned=Array.isArray(saved.pinned)?saved.pinned.filter(code=>packet.groups.some(g=>g.code===code)).slice(0,4):[];notify("Browser progress restored. Download answers to keep a portable copy.");}}catch{notify("Saved browser progress could not be read. Resume from an exported answers file.");}
   updateSummary();renderGroups();renderReferences();
 </script>

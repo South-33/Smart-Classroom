@@ -277,6 +277,16 @@ labels save atomically, and changed provenance rejects evaluation. Attestation
 does not certify reviewer correctness or create visit labels or a live holdout.
 For a tool-based review, use `review-index.json` to locate exact PNGs, edit the
 prepared `answers.json`, then import it and run `report`; the browser is optional.
+When source-clock context is available, `label_audit context <snapshot.sqlite3>
+<packet>` adds recorded person and full-camera stills beside the exact face,
+with direct video access. It consumes the packet's `context-index.json` and
+preserved recording packages through the existing recording reader; no extra
+live frame store is introduced. Exact and nearby exposures stay distinct, and
+only the recorded observation can supply a body-box navigation hint. Missing
+boxes keep the full scene. `review-context.json` binds the supplemental pixels,
+media and existing human references; import/export preserves that hash without
+changing crop IDs, original pixels or decisions. Old crop-only packets remain
+valid. Human reference codes also reserve their numbers in the viewer.
 
 `pilot_gallery_eval candidates` also reports the first failed automatic grouping
 check for each encounter and any later withdrawal. These are policy diagnostics,
