@@ -10,19 +10,14 @@ import {
 type Page = "overview" | "attendance" | "recordings";
 type CameraHealth = {
   processed_fps: number | null;
-  capture_fps: number | null;
   latest_frame_age_ms: number | null;
 };
 type Health = {
-  available: boolean;
   fresh: boolean;
   healthy: boolean;
   measured_at: string | null;
-  telemetry_age_seconds: number | null;
-  engine: { state: string | null; uptime_seconds: number | null; error_present: boolean };
   cameras: Record<"A" | "B", CameraHealth>;
   resources: {
-    memory_available_bytes: number | null;
     cpu_temp_c: number | null;
     gpu_temp_c: number | null;
     board_power_w: number | null;
@@ -30,17 +25,11 @@ type Health = {
   recorder: {
     available: boolean;
     mode: string | null;
-    recording: boolean;
     effective_fps: number | null;
-    writer_drops: number | null;
     health_allowed: boolean | null;
-    health_reasons: string[];
-    error_present: boolean;
-    age_seconds: number | null;
     storage: {
       disk_free_bytes: number | null;
       disk_total_bytes: number | null;
-      reserve_bytes: number | null;
     };
   };
 };
@@ -115,7 +104,6 @@ function shell(content: string): string {
   return `
     <header class="topbar">
       <div class="brand"><span class="brand-mark">SC</span><div><strong>SmartCampus</strong><small>Stakeholder view</small></div></div>
-      <div class="connection ${health?.healthy ? "ok" : "warn"}"><span></span>${health?.healthy ? "System healthy" : health?.fresh ? "Needs attention" : "Status unavailable"}</div>
     </header>
     <div class="layout">
       <nav class="nav" aria-label="Portal sections">
@@ -150,11 +138,11 @@ function renderOverview(): string {
   const recorder = health.recorder;
   const free = recorder.storage.disk_free_bytes;
   const total = recorder.storage.disk_total_bytes;
-  const storagePercent = free && total
+  const storagePercent = free !== null && total !== null && total > 0
     ? Math.max(0, Math.min(100, ((total - free) / total) * 100))
     : null;
   return `
-    <section class="page-head"><div><p class="eyebrow">Campus system</p><h1>Overview</h1><p>Read-only operational health. Updated from the device telemetry already produced by SmartCampus.</p></div><button class="button secondary" id="refresh-health" type="button">Refresh</button></section>
+    <section class="page-head"><div><p class="eyebrow">Campus system</p><h1>Overview</h1><p>Read-only operational health. Updated from the device telemetry already produced by SmartCampus.</p></div></section>
     <section class="hero-status ${health.healthy ? "healthy" : "stale"}">
       <div><span class="status-dot"></span><strong>${health.healthy ? "Operating normally" : health.fresh ? "System needs attention" : "Latest status is stale"}</strong></div>
       <small>${health.measured_at ? `Measured ${escapeHtml(formatCampusTime(health.measured_at))}` : "No telemetry available"}</small>
@@ -215,7 +203,7 @@ function recordingCard(item: Recording): string {
 
 function frame(slot: "A" | "B", available: boolean): string {
   const role = slot === "A" ? "inside" : "outside";
-  return `<figure><div class="frame-shell ${available ? "" : "unavailable"}">${available ? `<img id="frame-${slot}" alt="Saved ${role} camera frame" />` : `<span>No saved camera</span>`}</div><figcaption>${slot === "A" ? "Inside" : "Outside"}</figcaption></figure>`;
+  return `<figure><div class="frame-shell">${available ? `<img id="frame-${slot}" alt="Saved ${role} camera frame" />` : `<span>No saved camera</span>`}</div><figcaption>${slot === "A" ? "Inside" : "Outside"}</figcaption></figure>`;
 }
 
 function renderViewer(): string {
@@ -272,7 +260,6 @@ function bind(): void {
   app.querySelectorAll<HTMLButtonElement>("[data-page]").forEach((button) => {
     button.addEventListener("click", () => void setPage(button.dataset.page as Page));
   });
-  app.querySelector<HTMLButtonElement>("#refresh-health")?.addEventListener("click", () => void loadHealth(true));
   app.querySelector<HTMLInputElement>("#attendance-date")?.addEventListener("change", (event) => {
     attendanceDate = (event.currentTarget as HTMLInputElement).value;
     attendance = null;
@@ -327,9 +314,9 @@ function updateHealthTimer(): void {
     : null;
 }
 
-async function loadHealth(force = false): Promise<void> {
+async function loadHealth(): Promise<void> {
   try {
-    health = await api<Health>(`/api/v1/health${force ? `?refresh=${Date.now()}` : ""}`);
+    health = await api<Health>("/api/v1/health");
   } catch {
     health = null;
   }
@@ -378,8 +365,8 @@ async function loadRecordings(append = false): Promise<Recordings | null> {
     } else {
       recordings = next;
     }
-    if (selectedRecording) {
-      selectedRecording = next.recordings.find(
+    if (selectedRecording && recordings) {
+      selectedRecording = recordings.recordings.find(
         (item) => item.session_id === selectedRecording?.session_id,
       ) ?? null;
     }
@@ -394,6 +381,7 @@ async function loadRecordings(append = false): Promise<Recordings | null> {
     };
   }
   if (page === "recordings") render();
+  if (page === "recordings" && selectedRecording) void loadFrames();
   return recordings;
 }
 

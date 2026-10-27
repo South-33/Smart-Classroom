@@ -30,14 +30,10 @@ DEFAULT_PORT = 8766
 MAX_TELEMETRY_TAIL_BYTES = 512 * 1024
 FRAME_QUEUE_LIMIT = 8
 RECORDING_PAGE_SIZE = 24
-ARCHIVE_QUERY_CONCURRENCY = 2
+HISTORY_QUERY_CONCURRENCY = 2
 HEALTH_CACHE_SECONDS = 10.0
 METADATA_CACHE_SECONDS = 30.0
 _T = TypeVar("_T")
-
-
-class PortalBusy(RuntimeError):
-    pass
 
 
 class _AsyncTtlLru:
@@ -96,6 +92,8 @@ class _AsyncTtlLru:
 def _number(value: Any) -> float | int | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     return value
 
 
@@ -124,36 +122,6 @@ def _latest_jsonl_record(path: Path) -> tuple[dict[str, Any] | None, float | Non
     return None, max(0.0, time.time() - stat.st_mtime)
 
 
-def _safe_recorder_status(raw: Mapping[str, Any] | None) -> dict[str, Any]:
-    status = _mapping(raw)
-    retention = _mapping(status.get("retention"))
-    mode = str(status.get("mode") or "").strip()
-    return {
-        "available": bool(status),
-        "mode": mode or None,
-        "recording": mode not in {"", "idle", "stopped", "disabled"},
-        "effective_fps": _number(status.get("effective_fps")),
-        "writer_drops": _number(status.get("writer_drops")),
-        "health_allowed": (
-            status.get("health_allowed")
-            if isinstance(status.get("health_allowed"), bool)
-            else None
-        ),
-        "health_reasons": [
-            str(value)
-            for value in status.get("health_reasons") or []
-            if str(value).strip()
-        ],
-        "error_present": bool(status.get("last_error")),
-        "age_seconds": _number(status.get("age_seconds")),
-        "storage": {
-            "disk_free_bytes": _number(retention.get("disk_free_bytes")),
-            "disk_total_bytes": _number(retention.get("disk_total_bytes")),
-            "reserve_bytes": _number(retention.get("reserve_bytes")),
-        },
-    }
-
-
 def _safe_health(
     raw: Mapping[str, Any] | None,
     telemetry_age_seconds: float | None,
@@ -164,46 +132,53 @@ def _safe_health(
     engine = _mapping(record.get("engine"))
     resources = _mapping(record.get("resources"))
     streams = _mapping(record.get("streams"))
+    recorder_status = _mapping(recorder)
+    retention = _mapping(recorder_status.get("retention"))
+    recorder_mode = str(recorder_status.get("mode") or "").strip()
+    recorder_health_allowed = (
+        recorder_status.get("health_allowed")
+        if isinstance(recorder_status.get("health_allowed"), bool)
+        else None
+    )
 
     def camera(slot: str) -> dict[str, Any]:
         item = _mapping(streams.get(slot))
         return {
             "processed_fps": _number(item.get("processed_fps_2s")),
-            "capture_fps": _number(item.get("capture_fps_2s")),
             "latest_frame_age_ms": _number(item.get("latest_frame_age_ms")),
         }
 
     source_fresh = status.get("availability") == "fresh"
     transport_fresh = telemetry_age_seconds is not None and telemetry_age_seconds <= 30.0
-    recorder_status = _safe_recorder_status(recorder)
     fresh = bool(record) and source_fresh and transport_fresh
     healthy = (
         fresh
         and engine.get("state") == "running"
         and not bool(engine.get("error_present"))
-        and recorder_status["available"]
-        and recorder_status["health_allowed"] is not False
-        and not recorder_status["error_present"]
+        and bool(recorder_status)
+        and recorder_health_allowed is not False
+        and not bool(recorder_status.get("last_error"))
     )
     return {
-        "available": bool(record),
         "fresh": fresh,
         "healthy": healthy,
         "measured_at": str(record.get("recorded_at_utc") or "") or None,
-        "telemetry_age_seconds": telemetry_age_seconds,
-        "engine": {
-            "state": str(engine.get("state") or "") or None,
-            "uptime_seconds": _number(engine.get("uptime_seconds")),
-            "error_present": bool(engine.get("error_present")),
-        },
         "cameras": {"A": camera("A"), "B": camera("B")},
         "resources": {
-            "memory_available_bytes": _number(resources.get("memory_available_bytes")),
             "cpu_temp_c": _number(resources.get("cpu_temp_c")),
             "gpu_temp_c": _number(resources.get("gpu_temp_c")),
             "board_power_w": _number(resources.get("board_power_w")),
         },
-        "recorder": recorder_status,
+        "recorder": {
+            "available": bool(recorder_status),
+            "mode": recorder_mode or None,
+            "effective_fps": _number(recorder_status.get("effective_fps")),
+            "health_allowed": recorder_health_allowed,
+            "storage": {
+                "disk_free_bytes": _number(retention.get("disk_free_bytes")),
+                "disk_total_bytes": _number(retention.get("disk_total_bytes")),
+            },
+        },
     }
 
 
@@ -328,7 +303,7 @@ class PortalServer:
         )
         self._metadata_cache = _AsyncTtlLru(max_entries=32)
         self._frame_cache = _AsyncTtlLru(max_entries=64)
-        self._archive_slots = asyncio.Semaphore(ARCHIVE_QUERY_CONCURRENCY)
+        self._history_slots = asyncio.Semaphore(HISTORY_QUERY_CONCURRENCY)
         self._frame_executor = ThreadPoolExecutor(
             max_workers=1,
             thread_name_prefix="smartcampus-portal-frame",
@@ -367,7 +342,7 @@ class PortalServer:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; base-uri 'none'; object-src 'none'; "
             "frame-ancestors 'none'; form-action 'none'; connect-src 'self'; "
-            "img-src 'self' blob: data:; script-src 'self'; style-src 'self'; font-src 'self'"
+            "img-src 'self' blob:; script-src 'self'; style-src 'self'; font-src 'self'"
         )
         return response
 
@@ -416,12 +391,13 @@ class PortalServer:
         ).strip()
 
         async def load() -> dict[str, Any]:
-            payload = await run_in_threadpool(
-                read_attendance_journal_day,
-                day,
-                path=self.attendance_path,
-            )
-            return _safe_attendance(payload)
+            async with self._history_slots:
+                payload = await run_in_threadpool(
+                    read_attendance_journal_day,
+                    day,
+                    path=self.attendance_path,
+                )
+                return _safe_attendance(payload)
 
         try:
             payload = await self._metadata_cache.get(
@@ -438,7 +414,7 @@ class PortalServer:
         before = str(request.query_params.get("before") or "").strip()
 
         async def load() -> dict[str, Any]:
-            async with self._archive_slots:
+            async with self._history_slots:
                 payload = await run_in_threadpool(
                     self.recordings.list_day_page,
                     day,
@@ -463,10 +439,7 @@ class PortalServer:
         slot_id: str,
         at_seconds: float,
     ) -> RecordingFrame:
-        try:
-            await asyncio.wait_for(self._frame_slots.acquire(), timeout=0.05)
-        except asyncio.TimeoutError as exc:
-            raise PortalBusy("recording review is busy") from exc
+        await asyncio.wait_for(self._frame_slots.acquire(), timeout=0.05)
         try:
             loop = asyncio.get_running_loop()
             return await loop.run_in_executor(
@@ -502,7 +475,7 @@ class PortalServer:
                 ttl_seconds=120.0,
                 loader=lambda: self._decode_frame(session_id, slot_id, at_seconds),
             )
-        except PortalBusy:
+        except asyncio.TimeoutError:
             return JSONResponse(
                 {"error": "recording review is busy; retry shortly"},
                 status_code=429,
@@ -559,20 +532,8 @@ def main() -> int:
         description="Serve the localhost-only SmartCampus stakeholder portal."
     )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--attendance-path", type=Path, default=default_attendance_path())
-    parser.add_argument(
-        "--recorder-status-path",
-        type=Path,
-        default=default_recorder_status_path(),
-    )
-    parser.add_argument("--telemetry-path", type=Path, default=default_telemetry_path())
     args = parser.parse_args()
-    server = PortalServer(
-        port=args.port,
-        attendance_path=args.attendance_path.expanduser(),
-        recorder_status_path=args.recorder_status_path.expanduser(),
-        telemetry_path=args.telemetry_path.expanduser(),
-    )
+    server = PortalServer(port=args.port)
     print(
         f"SmartCampus stakeholder portal listening on http://127.0.0.1:{server.httpd.server_port}",
         flush=True,

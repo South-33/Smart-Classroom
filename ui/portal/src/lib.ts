@@ -1,12 +1,18 @@
 const CAMPUS_TIME_ZONE = "Asia/Phnom_Penh";
+const CAMPUS_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: CAMPUS_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const CAMPUS_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: CAMPUS_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 export function campusDate(value = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: CAMPUS_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(value);
+  const parts = CAMPUS_DATE_FORMATTER.formatToParts(value);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((item) => item.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
@@ -16,11 +22,7 @@ export function formatCampusTime(value: string | number | null | undefined): str
   if (value === null || value === undefined || value === "") return "—";
   const date = typeof value === "number" ? new Date(value * 1000) : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: CAMPUS_TIME_ZONE,
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return CAMPUS_TIME_FORMATTER.format(date);
 }
 
 export function formatDuration(seconds: number | null | undefined): string {
@@ -35,8 +37,10 @@ export function formatDuration(seconds: number | null | undefined): string {
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
-  const value = Number(bytes ?? 0);
-  if (!Number.isFinite(value) || value <= 0) return "—";
+  if (bytes === null || bytes === undefined) return "—";
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value < 0) return "—";
+  if (value === 0) return "0 MB";
   if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(1)} GB`;
   return `${Math.round(value / 1024 ** 2)} MB`;
 }

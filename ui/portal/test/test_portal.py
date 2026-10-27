@@ -74,6 +74,7 @@ def test_portal_is_loopback_only_and_rejects_every_mutating_method(tmp_path) -> 
         assert status == 200
         assert headers["x-frame-options"] == "DENY"
         assert "form-action 'none'" in headers["content-security-policy"]
+        assert "data:" not in headers["content-security-policy"]
     finally:
         server.shutdown()
         thread.join(timeout=3)
@@ -96,7 +97,7 @@ def test_health_api_is_an_allowlisted_projection(tmp_path) -> None:
                 },
                 "resources": {
                     "memory_available_bytes": 2_000_000_000,
-                    "cpu_temp_c": 50.5,
+                    "cpu_temp_c": float("nan"),
                     "gpu_temp_c": 49.0,
                     "board_power_w": 13.4,
                     "pytorch_cuda_allocated_bytes": 123,
@@ -149,10 +150,17 @@ def test_health_api_is_an_allowlisted_projection(tmp_path) -> None:
         payload = json.loads(body)
         serialized = json.dumps(payload)
         assert payload["healthy"] is True
-        assert payload["engine"]["state"] == "running"
         assert payload["cameras"]["A"]["processed_fps"] == 29.5
+        assert payload["resources"]["cpu_temp_c"] is None
         assert payload["recorder"]["storage"]["disk_total_bytes"] == 2000
         for forbidden in (
+            "engine",
+            "telemetry_age_seconds",
+            "memory_available_bytes",
+            "capture_fps",
+            "writer_drops",
+            "health_reasons",
+            "reserve_bytes",
             "config_sha256",
             "run_id",
             "pytorch_cuda_allocated_bytes",
@@ -417,7 +425,7 @@ def test_concurrent_attendance_requests_share_one_journal_read(tmp_path, monkeyp
         thread.join(timeout=3)
 
 
-def test_distinct_recording_queries_never_fan_out_beyond_two_archive_reads(
+def test_distinct_history_queries_never_fan_out_beyond_two_disk_reads(
     tmp_path,
     monkeypatch,
 ) -> None:
@@ -440,10 +448,27 @@ def test_distinct_recording_queries_never_fan_out_beyond_two_archive_reads(
             with state_lock:
                 active -= 1
 
+    def fake_journal(day: str, *, path: Path) -> dict:
+        nonlocal active, peak
+        assert path == server.attendance_path
+        with state_lock:
+            active += 1
+            peak = max(peak, active)
+        try:
+            time.sleep(0.06)
+            return {"available": True, "date": day, "complete": True, "events": []}
+        finally:
+            with state_lock:
+                active -= 1
+
     monkeypatch.setattr(server.recordings, "list_day_page", fake_list_day_page)
+    monkeypatch.setattr(portal_owner, "read_attendance_journal_day", fake_journal)
     thread = _start(server)
     try:
-        paths = [f"/api/v1/recordings?date=2026-10-{day:02d}" for day in range(1, 13)]
+        paths = [
+            f"/api/v1/{'recordings' if day % 2 else 'attendance'}?date=2026-10-{day:02d}"
+            for day in range(1, 13)
+        ]
         with ThreadPoolExecutor(max_workers=12) as executor:
             results = list(
                 executor.map(

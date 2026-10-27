@@ -14,6 +14,7 @@ describe("portal display helpers", () => {
 
   it("formats storage without pretending missing values are zero", () => {
     expect(formatBytes(undefined)).toBe("—");
+    expect(formatBytes(0)).toBe("0 MB");
     expect(formatBytes(2 * 1024 ** 3)).toBe("2.0 GB");
   });
 });
