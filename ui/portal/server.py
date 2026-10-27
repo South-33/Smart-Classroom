@@ -465,7 +465,7 @@ class PortalServer:
     ) -> RecordingFrame:
         try:
             await asyncio.wait_for(self._frame_slots.acquire(), timeout=0.05)
-        except TimeoutError as exc:
+        except asyncio.TimeoutError as exc:
             raise PortalBusy("recording review is busy") from exc
         try:
             loop = asyncio.get_running_loop()
