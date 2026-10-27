@@ -810,7 +810,7 @@ class RemoteServer:
                             self._shared_frame_slots.acquire(),
                             timeout=0.05,
                         )
-                    except TimeoutError as exc:
+                    except asyncio.TimeoutError as exc:
                         raise RuntimeError("shared frame queue is busy") from exc
                     try:
                         loop = asyncio.get_running_loop()
