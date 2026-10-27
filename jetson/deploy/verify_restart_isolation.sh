@@ -6,6 +6,7 @@ units=(
   smartcampus-engine.service
   smartcampus-recorder.service
   smartcampus-remote.service
+  smartcampus-portal.service
   smartcampus-terminal.service
 )
 
@@ -67,6 +68,7 @@ PY
 engine_before=$(service_pid smartcampus-engine.service)
 recorder_before=$(service_pid smartcampus-recorder.service)
 remote_before=$(service_pid smartcampus-remote.service)
+portal_before=$(service_pid smartcampus-portal.service)
 terminal_before=$(service_pid smartcampus-terminal.service)
 
 systemctl --user restart smartcampus-engine.service
@@ -75,14 +77,17 @@ engine_after=$(service_pid smartcampus-engine.service)
 [[ "$engine_after" != 0 && "$engine_after" != "$engine_before" ]]
 [[ "$(service_pid smartcampus-recorder.service)" == "$recorder_before" ]]
 [[ "$(service_pid smartcampus-remote.service)" == "$remote_before" ]]
+[[ "$(service_pid smartcampus-portal.service)" == "$portal_before" ]]
 [[ "$(service_pid smartcampus-terminal.service)" == "$terminal_before" ]]
 echo "PASS: engine restarted $engine_before->$engine_after without restarting clients"
 
 frame_before=$(frame_total)
 for unit in \
   smartcampus-remote.service \
+  smartcampus-portal.service \
   smartcampus-terminal.service; do
   remote_pid_before=$(service_pid smartcampus-remote.service)
+  portal_pid_before=$(service_pid smartcampus-portal.service)
   systemctl --user restart "$unit"
   sleep 3
   systemctl --user is-active --quiet "$unit"
@@ -90,6 +95,9 @@ for unit in \
   [[ "$(service_pid smartcampus-recorder.service)" == "$recorder_before" ]]
   if [[ "$unit" != smartcampus-remote.service ]]; then
     [[ "$(service_pid smartcampus-remote.service)" == "$remote_pid_before" ]]
+  fi
+  if [[ "$unit" != smartcampus-portal.service ]]; then
+    [[ "$(service_pid smartcampus-portal.service)" == "$portal_pid_before" ]]
   fi
   wait_engine_ready
   echo "PASS: $unit restarted without restarting the engine"

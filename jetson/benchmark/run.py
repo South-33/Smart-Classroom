@@ -34,7 +34,10 @@ from pipeline.preview.ipc import default_ipc_dir, read_status
 from pipeline.runtime.timing_trace import stage_marker
 
 
-UNITS = [f"smartcampus-{name}.service" for name in ("engine", "recorder", "remote", "terminal", "telemetry")]
+UNITS = [
+    f"smartcampus-{name}.service"
+    for name in ("engine", "recorder", "remote", "portal", "terminal", "telemetry")
+]
 SERVICE_USER_ENV = "SMARTCAMPUS_BENCHMARK_SERVICE_USER"
 CLIENT_RESOURCE_PROPERTIES = (
     "MemoryHigh",
@@ -1783,6 +1786,7 @@ def monitor(engine, scene: Scene, trace: Trace, root: Path, port: int, stop: thr
                         process["role"] = role
                 previous_processes, previous_at = processes, processes_at
                 service_units = {
+                    "portal": "smartcampus-portal.service",
                     "terminal": "smartcampus-terminal.service",
                     "telemetry": "smartcampus-telemetry.service",
                 }

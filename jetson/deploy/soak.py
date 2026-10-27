@@ -27,6 +27,7 @@ SERVICES = {
     "engine": "smartcampus-engine.service",
     "recorder": "smartcampus-recorder.service",
     "remote": "smartcampus-remote.service",
+    "portal": "smartcampus-portal.service",
     "terminal": "smartcampus-terminal.service",
 }
 
@@ -654,6 +655,7 @@ def run_soak(
         "engine": 256.0,
         "recorder": 64.0,
         "remote": 96.0,
+        "portal": 64.0,
         "terminal": 128.0,
     }
     service_memory_growth_ok = all(

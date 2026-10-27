@@ -360,12 +360,32 @@ CSP, frame, referrer, content-type, same-origin resource and permissions headers
 Hashed Vite assets are immutable-cacheable; the HTML shell revalidates; APIs and
 media remain no-store/private as appropriate.
 
-If internet access is later required, put a separate identity-aware gateway in
-front with OIDC, secure server-side sessions, CSRF/origin checks, role checks,
-rate/concurrency limits and audit logs. The gateway reaches the Jetson privately
-over the tailnet/tunnel. Live media may be relayed/transcoded off-device when
-viewer scale warrants it. Never make the current Jetson service or empty-token
-mode public.
+Stakeholder Internet access is a different application, `ui/portal`. Its
+Starlette service binds only to `127.0.0.1:8766`; a locally managed Cloudflare
+Tunnel is the only intended Internet ingress and Cloudflare Access owns viewer
+authentication. Keeping ingress configuration local pins the connector to the
+portal origin instead of giving cloud-side tunnel configuration authority over
+other Jetson services. The portal does not proxy this operator API. It reads the existing attendance,
+recording and bounded telemetry owners directly, projects an explicit small
+allowlist, and rejects every HTTP method except GET/HEAD before routing. It has
+no control socket, room/door owner, enrollment mutation, face-gallery owner or
+service-control dependency.
+
+The stakeholder frontend is plain Vite/TypeScript with no runtime framework or
+external assets. It does not stream live cameras or continuously play saved
+footage. Metadata reads use short shared TTL caches with concurrent-request
+coalescing. Identical saved-frame requests share one result, and all saved-frame
+decode runs through one low-priority lane so viewer bursts cannot create parallel
+decode work on the Jetson. Browser caches may reuse a selected saved frame; API
+decode work on the Jetson. Sensitive API and saved-frame responses remain
+`private, no-store`; the process-local caches provide the shared-compute savings.
+Hashed static assets are the only public-cacheable portal responses and can be
+served from Cloudflare's edge.
+
+Do not point a public tunnel, proxy or Funnel at the operator service on port
+8765. If stakeholder requirements later need always-available history or public-
+scale video, replicate a separate safe read model/media copy to cloud storage;
+do not widen the portal or operator authority to get there.
 
 Distribution keeps one web application and a thin Windows shell. The
 `smartcampus` command opens the configured Jetson URL in a standalone Tauri

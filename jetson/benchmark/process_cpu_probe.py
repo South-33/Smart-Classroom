@@ -18,6 +18,7 @@ SERVICE_UNITS = {
     "engine": "smartcampus-engine.service",
     "recorder": "smartcampus-recorder.service",
     "remote": "smartcampus-remote.service",
+    "portal": "smartcampus-portal.service",
     "terminal": "smartcampus-terminal.service",
 }
 

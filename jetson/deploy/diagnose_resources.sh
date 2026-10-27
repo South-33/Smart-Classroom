@@ -6,8 +6,12 @@ units=(
   smartcampus-engine.service
   smartcampus-recorder.service
   smartcampus-remote.service
+  smartcampus-portal.service
   smartcampus-terminal.service
 )
+if [[ -f "$HOME/.config/smartcampus/portal-tunnel.yml" ]]; then
+  units+=(smartcampus-portal-tunnel.service)
+fi
 
 echo '=== deep stack/resource diagnostic ==='
 echo '=== clock ==='

@@ -54,7 +54,7 @@ function Show-Help {
     Write-Host "  smartcampus                    Open the SmartCampus app globally (after ui/dashboard/client/install_command.ps1)"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "      Example: .\dev.ps1 test pipeline/passage/benchmark/test/test_production_replay.py -q"
-    Write-Host "  .\dev.ps1 verify              Check Python, both web frontends, and the desktop shell"
+    Write-Host "  .\dev.ps1 verify              Check Python, browser apps, and the desktop shell"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
     Write-Host "  .\dev.ps1 link status         Show offline Jetson link adapters"
@@ -306,7 +306,7 @@ function Invoke-Verify {
     if ($ActionArgs.Count) { throw "Usage: .\dev.ps1 verify (use test for targeted pytest arguments)" }
     Require-VenvPython
 
-    # Python and the two browser frontends are independent verification domains. A
+    # Python and the browser frontends are independent verification domains. A
     # failure in one should not hide the others and force another full slow run
     # just to discover the next problem. Report
     # all failures together at the end.
@@ -337,7 +337,7 @@ function Invoke-Verify {
         & $runStep "Backend types" {
             Invoke-NativeChecked "pnpm" @("--dir", "backend", "typecheck") "Backend typecheck failed"
         }
-        foreach ($project in @("ui/web", "ui/dashboard")) {
+        foreach ($project in @("ui/web", "ui/dashboard", "ui/portal")) {
             Write-Host "Checking $project tests and build (including typechecks)..."
             & $runStep "$project tests" {
                 Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
@@ -437,7 +437,7 @@ function Invoke-Doctor {
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
     $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
-    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\portal\dist", "ui\dashboard\desktop\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }

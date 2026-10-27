@@ -7,11 +7,17 @@ units=(
   smartcampus-engine.service
   smartcampus-recorder.service
   smartcampus-remote.service
+  smartcampus-portal.service
   smartcampus-terminal.service
 )
+portal_tunnel_config="$HOME/.config/smartcampus/portal-tunnel.yml"
+if [[ -f "$portal_tunnel_config" ]]; then
+  units+=(smartcampus-portal-tunnel.service)
+fi
 service_failures=0
 production_failures=0
 telemetry_failures=0
+portal_failures=0
 
 echo '--- units ---'
 for unit in "${units[@]}"; do
@@ -50,6 +56,54 @@ printf 'OpenSSH: '
 systemctl is-active ssh 2>/dev/null || systemctl is-active sshd 2>/dev/null || true
 printf 'remote bridge port: '
 ss -ltn '( sport = :8765 )' 2>/dev/null | tail -n +2 | grep -q . && echo listening || echo unavailable
+printf 'stakeholder portal port: '
+portal_socket=$(ss -ltnH '( sport = :8766 )' 2>/dev/null || true)
+if [[ "$portal_socket" == *"127.0.0.1:8766"* ]]; then
+  echo 'loopback-only'
+else
+  echo 'missing or not loopback-only'
+  portal_failures=1
+fi
+python - <<'PY'
+import json
+from urllib.request import urlopen
+
+try:
+    with urlopen("http://127.0.0.1:8766/api/v1/health", timeout=2.0) as response:
+        payload = json.load(response)
+except Exception as exc:
+    print(f"stakeholder portal API: unavailable ({type(exc).__name__})")
+    raise SystemExit(1)
+print(
+    "stakeholder portal API: "
+    + ("fresh" if payload.get("fresh") else "reachable")
+)
+PY
+if [[ "$?" -ne 0 ]]; then
+  portal_failures=1
+fi
+if [[ -f "$portal_tunnel_config" ]]; then
+  printf 'stakeholder tunnel: '
+  if systemctl --user is-active --quiet smartcampus-portal-tunnel.service; then
+    echo 'active'
+  else
+    echo 'unavailable'
+    portal_failures=1
+  fi
+  if [[ -n "$(find "$portal_tunnel_config" -perm /077 -print -quit 2>/dev/null)" ]]; then
+    echo 'stakeholder tunnel config permissions are too broad; require chmod 600' >&2
+    portal_failures=1
+  fi
+  if ! command -v cloudflared >/dev/null 2>&1; then
+    echo 'cloudflared is missing' >&2
+    portal_failures=1
+  elif ! cloudflared tunnel --config "$portal_tunnel_config" ingress validate >/dev/null; then
+    echo 'stakeholder tunnel config is invalid' >&2
+    portal_failures=1
+  fi
+else
+  echo 'stakeholder tunnel: not configured (localhost portal remains available)'
+fi
 echo '--- IPC ---'
 ls -lh /dev/shm/smartcampus 2>/dev/null || true
 python jetson/deploy/check_production_runtime.py --summary
@@ -57,7 +111,7 @@ if [[ "$?" -ne 0 ]]; then
   production_failures=1
 fi
 echo '--- processes (ps %cpu is lifetime average; use jetson diagnose for interval CPU) ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline.runtime.run|automatic_recording|remote_server|ui.dashboard.terminal.app' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline.runtime.run|pipeline.recording.recorder|ui.dashboard.server.server|ui.portal.server|ui.dashboard.terminal.app|cloudflared' | grep -v grep || true
 echo '--- memory ---'
 free -h
 
@@ -109,19 +163,20 @@ print_recent_logs() {
   fi
 }
 
-if (( service_failures != 0 || production_failures != 0 || telemetry_failures != 0 )); then
+if (( service_failures != 0 || production_failures != 0 || telemetry_failures != 0 || portal_failures != 0 )); then
   echo '--- recent failure logs ---'
   print_recent_logs smartcampus-telemetry.service 15
   print_recent_logs smartcampus-engine.service 35
   print_recent_logs smartcampus-recorder.service 20
   print_recent_logs smartcampus-remote.service 20
+  print_recent_logs smartcampus-portal.service 20
   print_recent_logs smartcampus-terminal.service 15
 fi
 echo '--- summary ---'
-if (( service_failures == 0 && production_failures == 0 && telemetry_failures == 0 )); then
-  echo 'health: PASS (core services active, engine running, remote bridge available, telemetry and recorder current)'
+if (( service_failures == 0 && production_failures == 0 && telemetry_failures == 0 && portal_failures == 0 )); then
+  echo 'health: PASS (core services active, engine running, private remote and localhost portal available, telemetry and recorder current)'
 else
-  echo "health: FAIL (inactive_services=$service_failures, production_not_ready=$production_failures, telemetry_not_ready=$telemetry_failures)"
+  echo "health: FAIL (inactive_services=$service_failures, production_not_ready=$production_failures, telemetry_not_ready=$telemetry_failures, portal_not_ready=$portal_failures)"
 fi
 echo "probe_duration_seconds=$((SECONDS - started_seconds))"
-exit "$([[ $service_failures -eq 0 && $production_failures -eq 0 && $telemetry_failures -eq 0 ]] && echo 0 || echo 1)"
+exit "$([[ $service_failures -eq 0 && $production_failures -eq 0 && $telemetry_failures -eq 0 && $portal_failures -eq 0 ]] && echo 0 || echo 1)"

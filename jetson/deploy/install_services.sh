@@ -151,6 +151,35 @@ exec $(printf '%q' "$python") -m ui.dashboard.server.server \\
   --tuya-env-file "\${SMARTCAMPUS_TUYA_ENV_FILE:-\$HOME/.config/smartcampus/tuya.env}"
 EOF
 
+cat >"$bin_dir/smartcampus-portal" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+cd $(printf '%q' "$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/.:$repo_root")
+exec $(printf '%q' "$python") -m ui.portal.server --port 8766
+EOF
+
+cat >"$bin_dir/smartcampus-portal-tunnel" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+config="$HOME/.config/smartcampus/portal-tunnel.yml"
+if [[ ! -r "$config" ]]; then
+  echo "Cloudflare tunnel config is missing: $config" >&2
+  exit 78
+fi
+if [[ -n "$(find "$config" -maxdepth 0 -perm /077 -print -quit)" ]]; then
+  echo "Cloudflare tunnel config permissions are too broad; require chmod 600" >&2
+  exit 77
+fi
+cloudflared=$(command -v cloudflared || true)
+if [[ -z "$cloudflared" ]]; then
+  echo "cloudflared is not installed" >&2
+  exit 69
+fi
+"$cloudflared" tunnel --config "$config" ingress validate
+exec "$cloudflared" tunnel --config "$config" run
+EOF
+
 cat >"$bin_dir/smartcampus-terminal" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -174,6 +203,8 @@ chmod 0755 \
   "$bin_dir/smartcampus-engine" \
   "$bin_dir/smartcampus-recorder" \
   "$bin_dir/smartcampus-remote" \
+  "$bin_dir/smartcampus-portal" \
+  "$bin_dir/smartcampus-portal-tunnel" \
   "$bin_dir/smartcampus-terminal"
 
 # Recording policy lives in pipeline/runtime/config.json.
@@ -318,6 +349,66 @@ Environment=MALLOC_ARENA_MAX=2
 WantedBy=default.target
 EOF
 
+cat >"$unit_dir/smartcampus-portal.service" <<EOF
+[Unit]
+Description=SmartCampus localhost stakeholder portal
+After=network-online.target smartcampus-telemetry.service smartcampus-recorder.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=$bin_dir/smartcampus-portal
+Restart=always
+RestartSec=3
+TimeoutStopSec=5
+MemoryHigh=192M
+MemoryMax=256M
+TasksMax=32
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+OOMScoreAdjust=950
+UMask=0077
+NoNewPrivileges=true
+Environment=PYTHONUNBUFFERED=1
+Environment=MALLOC_ARENA_MAX=2
+UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
+
+[Install]
+WantedBy=default.target
+EOF
+
+cat >"$unit_dir/smartcampus-portal-tunnel.service" <<EOF
+[Unit]
+Description=SmartCampus stakeholder Cloudflare Tunnel
+After=network-online.target smartcampus-portal.service
+Wants=network-online.target smartcampus-portal.service
+ConditionPathExists=%h/.config/smartcampus/portal-tunnel.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=$bin_dir/smartcampus-portal-tunnel
+Restart=on-failure
+RestartPreventExitStatus=69 77 78
+RestartSec=5
+TimeoutStopSec=5
+MemoryHigh=96M
+MemoryMax=128M
+TasksMax=32
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+OOMScoreAdjust=975
+UMask=0077
+NoNewPrivileges=true
+Environment=HOME=%h
+UnsetEnvironment=DISPLAY XAUTHORITY WAYLAND_DISPLAY QT_QPA_PLATFORM
+
+[Install]
+WantedBy=default.target
+EOF
+
 cat >"$unit_dir/smartcampus-terminal.service" <<EOF
 [Unit]
 Description=SmartCampus physical terminal UI
@@ -358,12 +449,18 @@ systemctl --user enable \
   smartcampus-engine.service \
   smartcampus-recorder.service \
   smartcampus-remote.service \
+  smartcampus-portal.service \
+  smartcampus-portal-tunnel.service \
   smartcampus-terminal.service
 if [[ "$restart_services" -eq 1 ]]; then
   systemctl --user restart smartcampus-telemetry.service
   systemctl --user restart smartcampus-engine.service
   systemctl --user restart smartcampus-recorder.service
   systemctl --user restart smartcampus-remote.service
+  systemctl --user restart smartcampus-portal.service
+  if [[ -f "$settings_dir/portal-tunnel.yml" ]]; then
+    systemctl --user restart smartcampus-portal-tunnel.service
+  fi
   if [[ "$restart_clients" -eq 1 ]]; then
     systemctl --user restart smartcampus-terminal.service
   fi
@@ -376,4 +473,6 @@ echo "Telemetry: systemctl --user status smartcampus-telemetry.service"
 echo "Engine:    systemctl --user status smartcampus-engine.service"
 echo "Recorder:  systemctl --user status smartcampus-recorder.service"
 echo "Remote:    systemctl --user status smartcampus-remote.service"
+echo "Portal:    systemctl --user status smartcampus-portal.service"
+echo "Tunnel:    systemctl --user status smartcampus-portal-tunnel.service"
 echo "Terminal:  systemctl --user status smartcampus-terminal.service"

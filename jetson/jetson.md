@@ -114,10 +114,44 @@ The appliance normally runs:
 | `smartcampus-engine.service` | cameras, live models, tracking/recognition state, IPC |
 | `smartcampus-recorder.service` | automatic recording from engine IPC |
 | `smartcampus-remote.service` | Tailscale dashboard, API, preview transport, and room control |
+| `smartcampus-portal.service` | localhost-only read-only stakeholder portal |
+| `smartcampus-portal-tunnel.service` | optional locally managed Cloudflare Tunnel pinned to the stakeholder portal |
 | `smartcampus-terminal.service` | physical terminal UI |
 | `smartcampus-telemetry.service` | bounded engine health history |
 
 Only the engine may open production cameras or own live inference models. Everything else is a client.
+
+The stakeholder portal is intentionally separate from the operator service. It
+always listens on `127.0.0.1:8766`; never change it to a LAN, Tailscale or wildcard
+bind. For Internet access, use a **locally managed** Cloudflare Tunnel so the
+origin choice remains pinned on the Jetson instead of being remotely editable.
+Create a Cloudflare Access self-hosted application for the exact stakeholder
+identities, then create the local tunnel with `cloudflared tunnel login` and
+`cloudflared tunnel create smartcampus-portal`. Route its DNS name with
+`cloudflared tunnel route dns <UUID> <hostname>`.
+
+`cloudflared tunnel login` creates the account-wide `~/.cloudflared/cert.pem`,
+which can manage every tunnel in the Cloudflare account. The running portal
+tunnel does not need that certificate; it needs only its tunnel-specific JSON
+credential. After tunnel creation and DNS routing are complete, remove the
+account certificate from the Jetson (or revoke its API token) so the appliance
+retains only the credential that can run this one tunnel.
+
+Copy [portal_tunnel.example.yml](deploy/portal_tunnel.example.yml) to
+`~/.config/smartcampus/portal-tunnel.yml`, fill its tunnel UUID, credentials path,
+exact hostname, Zero Trust team name and Access application AUD tag, then `chmod
+600` the config and tunnel credentials JSON. The only ingress rule points that
+exact hostname to `http://127.0.0.1:8766`, requires `cloudflared` to validate the
+Access JWT, and ends in the required `http_status:404` catch-all. Do not add the
+operator port, SSH, RDP or a wildcard service to this config. The installed
+tunnel launcher validates the ingress file before every start. With no config
+file, the localhost portal remains healthy and the tunnel service stays inactive.
+
+Check the boundary with `dev.ps1 jetson health`: the portal must be reachable on
+loopback, and when tunnel config is present the tunnel unit must be active.
+Cloudflare account policy and stakeholder membership remain cloud-side
+configuration; do not copy the local tunnel config, credentials, Access details
+or other account-specific values into tracked files.
 
 ### Whole-appliance performance budget
 
