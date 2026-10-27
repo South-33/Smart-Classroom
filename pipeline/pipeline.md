@@ -385,15 +385,25 @@ fresh snapshot and a 520-source unreviewed later reserve. The earlier reviewed
 sets are development evidence after repeated inspection. Its source-continuity
 task is complete: only one label changed, and no person switch was found.
 October 26's 193 reserved sources (112 whole encounters, 97 provisional groups)
-form the next diagnostic packet in `oct26-human-review`; 327 other reserved
-sources stay outside tuning. Select by source date/encounter before labels or
-scores, and use retained source context to resolve ambiguous identities and
-physical visits. All 193 have source-clock-matched context in 89 preserved
+were selected before labels or scores and reviewed in `oct26-human-review`:
+188 person labels, five uncertain crops, 58 codes, no pending crops and no
+conflicting labels within that day. Twenty-three people span groups; same-label
+crop-pair recall is 51.84%. The frozen 870-source combined grouping has 405
+profiles and five cross-packet label conflicts (42 differently labeled joined
+crop pairs). Source values and earlier capture order match; these are unresolved
+identity comparisons, not yet verified false merges. `oct26-cross-packet-recheck`
+owns 29 exact target crops and the current human references. The other 327
+reserved sources stay outside tuning. All 193 have source-clock-matched context in 89 preserved
 recordings, prepared by the existing review transport; the context index marks
 57 exact exposures and 136 nearby observations separately. Raw source files are
 verified under `recording/data`, so context does not depend on device retention.
-Optional independent physical-visit rows reuse the existing `--labels` contract;
-unresolved boundaries remain omitted. October 27 reserve media is also preserved
+The submitted 110 visit rows bind exact encounter source sets and describe 108
+visits. Their 24 correct versus 80 missed return pairs remain conditional on
+human physical-boundary judgments. Two opposite-camera different-visit pairs
+only 5–7 source seconds apart are nominated for visual boundary checks; timing
+cannot resolve them. The same targeted packet owns these checks. Unresolved
+boundaries must be omitted from visit scoring without discarding crop labels.
+October 27 reserve media is also preserved
 where source clocks match; 87 reserve crops have no verified context mapping.
 An aggressive complete-link encounter-mean probe at the existing
 0.50 floor yields 174 groups but 29 supplied-label mixed groups; it removes other
