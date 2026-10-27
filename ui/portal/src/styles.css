@@ -89,6 +89,8 @@ main { min-width: 0; padding: 34px 34px 70px; border-left: 1px solid #e1e3dd; mi
 .recording-card > div { display: flex; justify-content: space-between; gap: 12px; }
 .recording-card p { margin: 7px 0 5px; color: #4e554e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recording-card span, .recording-card small { color: #777d75; font-size: 12px; }
+.load-more { width: 100%; border: 1px solid #dde0d9; background: #fbfcf9; color: #276346; border-radius: 10px; padding: 12px 14px; cursor: pointer; font-weight: 800; }
+.load-more:disabled { color: #777d75; cursor: wait; }
 .viewer { position: sticky; top: 96px; border: 1px solid #dce0d8; border-radius: 14px; background: #fafbf8; padding: 14px; min-height: 330px; }
 .viewer-head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 12px; }
 .viewer-head small, .viewer-head strong { display: block; }

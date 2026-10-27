@@ -373,21 +373,21 @@ def test_distinct_recording_queries_never_fan_out_beyond_two_archive_reads(
     peak = 0
     state_lock = threading.Lock()
 
-    def fake_list_day(day: str, *, include_days: bool = True):
+    def fake_list_day_page(day: str, *, before: str = "", limit: int = 24):
         nonlocal active, peak
-        assert include_days is False
+        assert before == ""
+        assert limit == 24
         with state_lock:
             active += 1
             peak = max(peak, active)
         try:
             time.sleep(0.06)
-            return {"date": day, "recordings": []}
+            return {"available": True, "date": day, "recordings": [], "next_before": None}
         finally:
             with state_lock:
                 active -= 1
 
-    monkeypatch.setattr(server.recordings, "list_day", fake_list_day)
-    monkeypatch.setattr(server.recordings, "root", lambda: tmp_path)
+    monkeypatch.setattr(server.recordings, "list_day_page", fake_list_day_page)
     thread = _start(server)
     try:
         paths = [f"/api/v1/recordings?date=2026-10-{day:02d}" for day in range(1, 13)]
@@ -427,16 +427,17 @@ def test_concurrent_identical_recording_queries_share_one_catalog_read(tmp_path,
     calls = 0
     call_lock = threading.Lock()
 
-    def fake_list_day(day: str, *, include_days: bool = True) -> dict:
+    def fake_list_day_page(day: str, *, before: str = "", limit: int = 24) -> dict:
         nonlocal calls
         assert day == "2026-10-27"
-        assert include_days is False
+        assert before == ""
+        assert limit == 24
         with call_lock:
             calls += 1
         time.sleep(0.08)
-        return {"available": True, "date": day, "recordings": []}
+        return {"available": True, "date": day, "recordings": [], "next_before": None}
 
-    monkeypatch.setattr(server.recordings, "list_day", fake_list_day)
+    monkeypatch.setattr(server.recordings, "list_day_page", fake_list_day_page)
     thread = _start(server)
     try:
         path = "/api/v1/recordings?date=2026-10-27"

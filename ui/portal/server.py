@@ -29,6 +29,7 @@ from pipeline.recording.status import default_recorder_status_path, read_recorde
 DEFAULT_PORT = 8766
 MAX_TELEMETRY_TAIL_BYTES = 512 * 1024
 FRAME_QUEUE_LIMIT = 8
+RECORDING_PAGE_SIZE = 24
 ARCHIVE_QUERY_CONCURRENCY = 2
 HEALTH_CACHE_SECONDS = 10.0
 METADATA_CACHE_SECONDS = 30.0
@@ -291,6 +292,11 @@ def _safe_recordings(payload: Mapping[str, Any]) -> dict[str, Any]:
             for value in payload.get("recordings") or []
             if isinstance(value, Mapping)
         ],
+        "next_before": (
+            str(payload.get("next_before"))
+            if payload.get("next_before") not in (None, "")
+            else None
+        ),
         **({"error": str(payload.get("error"))} if payload.get("error") else {}),
     }
 
@@ -387,6 +393,11 @@ class PortalServer:
                 self._recording_frame,
                 methods=["GET"],
             ),
+            Route(
+                "/api/v1/recordings/{session_id:str}",
+                self._recording_item,
+                methods=["GET"],
+            ),
             Route("/api/v1/{path:path}", self._api_not_found, methods=["GET"]),
             Mount(
                 "/",
@@ -442,23 +453,46 @@ class PortalServer:
         day = str(
             request.query_params.get("date") or self.recordings.site_day(time.time())
         ).strip()
+        before = str(request.query_params.get("before") or "").strip()
 
         async def load() -> dict[str, Any]:
             async with self._archive_slots:
                 payload = await run_in_threadpool(
-                    self.recordings.list_day,
+                    self.recordings.list_day_page,
                     day,
-                    include_days=False,
+                    before=before,
+                    limit=RECORDING_PAGE_SIZE,
                 )
-                payload["available"] = self.recordings.root().is_dir()
                 return _safe_recordings(payload)
 
         try:
             payload = await self._metadata_cache.get(
-                ("recordings", day), ttl_seconds=METADATA_CACHE_SECONDS, loader=load
+                ("recordings", day, before),
+                ttl_seconds=METADATA_CACHE_SECONDS,
+                loader=load,
             )
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
+        return self._json(payload)
+
+    async def _recording_item(self, request: Request) -> Response:
+        session_id = str(request.path_params.get("session_id") or "").strip()
+
+        async def load() -> dict[str, Any]:
+            async with self._archive_slots:
+                item = await run_in_threadpool(self.recordings.recording_item, session_id)
+                return _safe_recording(item)
+
+        try:
+            payload = await self._metadata_cache.get(
+                ("recording", session_id),
+                ttl_seconds=METADATA_CACHE_SECONDS,
+                loader=load,
+            )
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        except FileNotFoundError:
+            return self._json({"error": "recording not found"}, status_code=404)
         return self._json(payload)
 
     async def _decode_frame(

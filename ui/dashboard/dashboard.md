@@ -374,11 +374,13 @@ service-control dependency.
 The stakeholder frontend is plain Vite/TypeScript with no runtime framework or
 external assets. It does not stream live cameras or continuously play saved
 footage. Metadata reads use short shared TTL caches with concurrent-request
-coalescing. Identical saved-frame requests share one result, and all saved-frame
-decode runs through one low-priority lane so viewer bursts cannot create parallel
-decode work on the Jetson. Browser caches may reuse a selected saved frame; API
-decode work on the Jetson. Sensitive API and saved-frame responses remain
-`private, no-store`; the process-local caches provide the shared-compute savings.
+coalescing. Recording lists are newest-first cursor pages, so one viewer never
+forces a whole busy day of session summaries into every browser; attendance
+evidence can fetch its one recording directly. Identical saved-frame requests
+share one result, and all saved-frame decode runs through one low-priority lane
+so viewer bursts cannot create parallel decode work on the Jetson. Sensitive API
+and saved-frame responses remain `private, no-store`; the process-local caches
+provide the shared-compute savings.
 Hashed static assets are the only public-cacheable portal responses and can be
 served from Cloudflare's edge.
 

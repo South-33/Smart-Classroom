@@ -1296,6 +1296,47 @@ def test_recording_paths_cannot_escape_library(tmp_path) -> None:
         library.close()
 
 
+def test_recording_day_page_is_stable_and_only_catalogs_visible_items(tmp_path, monkeypatch) -> None:
+    sessions = [
+        _make_recording(tmp_path, f"20260825_12000{index}_page{index}")
+        for index in range(4)
+    ]
+    library = RecordingLibrary(root=tmp_path)
+    original = library._catalog_item
+    cataloged: list[str] = []
+
+    def counted(session_dir, manifest, **kwargs):
+        cataloged.append(session_dir.name)
+        return original(session_dir, manifest, **kwargs)
+
+    monkeypatch.setattr(library, "_catalog_item", counted)
+    try:
+        first = library.list_day_page("2026-08-25", limit=2)
+        assert [item["session_id"] for item in first["recordings"]] == [
+            sessions[3].name,
+            sessions[2].name,
+        ]
+        assert first["next_before"] == sessions[2].name
+        assert cataloged == [sessions[3].name, sessions[2].name]
+
+        cataloged.clear()
+        second = library.list_day_page(
+            "2026-08-25",
+            before=first["next_before"],
+            limit=2,
+        )
+        assert [item["session_id"] for item in second["recordings"]] == [
+            sessions[1].name,
+            sessions[0].name,
+        ]
+        assert second["next_before"] is None
+        assert cataloged == [sessions[1].name, sessions[0].name]
+
+        assert library.recording_item(sessions[0].name)["session_id"] == sessions[0].name
+    finally:
+        library.close()
+
+
 def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) -> None:
     first = _make_recording(tmp_path, "20260825_120000_first")
     second = _make_recording(tmp_path, "20260825_120100_second")

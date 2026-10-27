@@ -472,6 +472,74 @@ class RecordingLibrary:
                 self._catalog_cache.popitem(last=False)
         return payload
 
+    def list_day_page(
+        self,
+        day: str,
+        *,
+        before: str = "",
+        limit: int = 24,
+    ) -> dict[str, Any]:
+        """Return one stable newest-first page without building the full catalog."""
+
+        normalized_day = self._validate_day(day)
+        cursor = str(before or "").strip()
+        if cursor and (not SESSION_RE.fullmatch(cursor) or cursor in {".", ".."}):
+            raise ValueError("invalid recording cursor")
+        page_size = int(limit)
+        if page_size < 1 or page_size > 100:
+            raise ValueError("recording page size must be between 1 and 100")
+
+        snapshot = self._day_snapshot(normalized_day)
+        corrections, _correction_revision = self._manual_identity_state()
+        day_start, day_end = self.day_bounds(normalized_day)
+        recordings: list[dict[str, Any]] = []
+        has_more = False
+
+        for session_dir, manifest in sorted(
+            snapshot.manifests,
+            key=lambda item: item[0].name,
+            reverse=True,
+        ):
+            if cursor and session_dir.name >= cursor:
+                continue
+            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+            duration = max(0.0, self._coverage_duration(manifest))
+            if started_at is None or duration <= 0.0:
+                continue
+            if started_at + duration <= day_start or started_at >= day_end:
+                continue
+            if len(recordings) >= page_size:
+                has_more = True
+                break
+            try:
+                recordings.append(
+                    self._catalog_item(
+                        session_dir,
+                        manifest,
+                        manual_corrections=corrections,
+                    )
+                )
+            except (OSError, ValueError, TypeError):
+                continue
+
+        return {
+            "available": snapshot.root_available,
+            "date": normalized_day,
+            "recordings": recordings,
+            "next_before": recordings[-1]["session_id"] if has_more and recordings else None,
+        }
+
+    def recording_item(self, session_id: str) -> dict[str, Any]:
+        """Return one catalog item for a saved recording session."""
+
+        session_dir, manifest = self._session(session_id)
+        corrections, _correction_revision = self._manual_identity_state()
+        return self._catalog_item(
+            session_dir,
+            manifest,
+            manual_corrections=corrections,
+        )
+
     def unnamed_activity(self, day: str) -> dict[str, Any]:
         """Project saved anonymous-presence intervals without treating tracks as people."""
         normalized_day = self._validate_day(day)

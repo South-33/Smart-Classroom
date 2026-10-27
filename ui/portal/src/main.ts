@@ -78,6 +78,7 @@ type Recordings = {
   available: boolean;
   date: string;
   recordings: Recording[];
+  next_before: string | null;
   error?: string;
 };
 const portalRoot = document.querySelector<HTMLDivElement>("#app");
@@ -252,11 +253,14 @@ function renderRecordings(): string {
   } else if (!items.length) {
     body = empty("No retained recordings", "There is no saved footage for this date.");
   } else {
-    body = `<div class="recording-layout"><section class="recording-list">${items.map(recordingCard).join("")}</section>${renderViewer()}</div>`;
+    const more = recordings?.next_before
+      ? `<button class="load-more" id="load-more-recordings" type="button">Load older recordings</button>`
+      : "";
+    body = `<div class="recording-layout"><section class="recording-list">${items.map(recordingCard).join("")}${more}</section>${renderViewer()}</div>`;
   }
   return `
     <section class="page-head"><div><p class="eyebrow">Saved evidence</p><h1>Recordings</h1><p>Review retained footage on demand. The portal does not run live camera streams or continuous background playback.</p></div></section>
-    <section class="toolbar"><label>Date<input id="recording-date" type="date" value="${escapeHtml(recordingDate)}" max="${campusDate()}" /></label><span class="toolbar-meta">${items.length} retained session${items.length === 1 ? "" : "s"}</span></section>
+    <section class="toolbar"><label>Date<input id="recording-date" type="date" value="${escapeHtml(recordingDate)}" max="${campusDate()}" /></label><span class="toolbar-meta">${items.length}${recordings?.next_before ? "+" : ""} retained session${items.length === 1 ? "" : "s"}</span></section>
     ${body}`;
 }
 
@@ -299,6 +303,12 @@ function bind(): void {
       ) ?? null;
       selectRecording(item);
     });
+  });
+  app.querySelector<HTMLButtonElement>("#load-more-recordings")?.addEventListener("click", (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    button.textContent = "Loading...";
+    void loadRecordings(true);
   });
   app.querySelectorAll<HTMLButtonElement>("[data-evidence-session]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -364,14 +374,27 @@ async function loadAttendance(): Promise<void> {
   if (page === "attendance") render();
 }
 
-async function loadRecordings(): Promise<Recordings | null> {
+async function loadRecordings(append = false): Promise<Recordings | null> {
   const id = ++listRequestId;
   try {
+    const cursor = append ? recordings?.next_before : null;
+    if (append && !cursor) return recordings;
     const next = await api<Recordings>(
-      `/api/v1/recordings?date=${encodeURIComponent(recordingDate)}`,
+      `/api/v1/recordings?date=${encodeURIComponent(recordingDate)}${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`,
     );
     if (id !== listRequestId) return null;
-    recordings = next;
+    if (append && recordings?.date === next.date) {
+      const seen = new Set(recordings.recordings.map((item) => item.session_id));
+      recordings = {
+        ...next,
+        recordings: [
+          ...recordings.recordings,
+          ...next.recordings.filter((item) => !seen.has(item.session_id)),
+        ],
+      };
+    } else {
+      recordings = next;
+    }
     if (selectedRecording) {
       selectedRecording = next.recordings.find(
         (item) => item.session_id === selectedRecording?.session_id,
@@ -383,6 +406,7 @@ async function loadRecordings(): Promise<Recordings | null> {
       available: false,
       date: recordingDate,
       recordings: [],
+      next_before: null,
       error: error instanceof Error ? error.message : String(error),
     };
   }
@@ -403,8 +427,11 @@ async function openEvidence(sessionId: string, atSeconds: number): Promise<void>
   recordingDate = attendanceDate;
   recordings = null;
   render();
-  const current = await loadRecordings();
-  const item = current?.recordings.find(
+  const [current, direct] = await Promise.all([
+    loadRecordings(),
+    api<Recording>(`/api/v1/recordings/${encodeURIComponent(sessionId)}`).catch(() => null),
+  ]);
+  const item = direct ?? current?.recordings.find(
     (recording) => recording.session_id === sessionId,
   ) ?? null;
   if (item) selectRecording(item, atSeconds);
