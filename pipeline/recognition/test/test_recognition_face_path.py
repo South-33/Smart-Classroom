@@ -396,8 +396,8 @@ def test_deferred_faces_share_owned_same_frame_scene_after_camera_buffers_change
 
 def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -> None:
     target: dict[int, object] = {}
-    first = SimpleNamespace(score=0.4, pad_status="untested")
-    better = SimpleNamespace(score=0.8, pad_status="untested")
+    first = SimpleNamespace(capture_rank=(False, 0.4), pad_status="untested")
+    better = SimpleNamespace(capture_rank=(False, 0.8), pad_status="untested")
     assert RecognitionPipeline._store_best_face(target, 7, first) == ("added", None)
     assert RecognitionPipeline._store_best_face(target, 7, better) == ("existing", None)
     assert target[7] is better
@@ -440,6 +440,31 @@ def test_full_face_queue_does_not_copy_pixels_for_rejected_tracks(monkeypatch) -
     assert len(copied) == 8
     assert pipeline.pending_face_count() == 8
     assert pipeline.progress_snapshot(now_ms=66.0)["admission_rejections"] == 24
+
+
+@pytest.mark.parametrize("frontal_first", [True, False])
+@pytest.mark.parametrize("frontal_quality", ["useful", "weak_landmarks", "small"])
+def test_same_track_queue_prefers_capture_sized_frontal_evidence(frontal_first, frontal_quality) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source))
+    frontal = _track()
+    points = np.asarray(frontal.pose_keypoints)
+    if frontal_quality == "weak_landmarks":
+        points[:3, 2] = .7
+    elif frontal_quality == "small":
+        points[1, 0], points[2, 0] = 310, 330
+    frontal = replace(frontal, pose_keypoints=tuple(map(tuple, points)))
+    points = np.asarray(_track().pose_keypoints)
+    points[1, 0], points[2, 0], points[0, 0] = 250, 390, 370
+    side = replace(_track(), pose_keypoints=tuple(map(tuple, points)))
+    ordered = [frontal, side] if frontal_first else [side, frontal]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    for index, track in enumerate(ordered, 1):
+        pipeline.prepare(frame, [track], frame_index=index, timestamp_ms=index * 100)
+    selected = pipeline.pop_pending_candidate()
+    assert selected is not None
+    expected = frontal if frontal_quality == "useful" else side
+    assert selected.frame_index == next(i for i, track in enumerate(ordered, 1) if track is expected)
 
 
 def test_full_face_queue_eventually_admits_every_persistent_unknown_track() -> None:

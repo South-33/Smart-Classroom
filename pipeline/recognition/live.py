@@ -11,6 +11,7 @@ import cv2
 from pipeline.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.runtime.config import AntiSpoofPolicy, AppConfig
 from pipeline.recognition.anti_spoof import AntiSpoofResult, expanded_face_crop
+from pipeline.recognition.candidate_profiles import capture_rank
 from pipeline.recognition.identity import EnrollmentStore
 from pipeline.recognition.pose_face_crop import ambiguous_pose_face_tracks
 from pipeline.pose.body_pose import PoseKeypoints
@@ -223,6 +224,11 @@ class PendingFace:
     pad_status: str = "untested"
     pad_live_score: float | None = None
     scene: CaptureScene | None = None
+
+    @property
+    def capture_rank(self) -> tuple[bool, float]:
+        source = self.opportunity if self.opportunity is not None else self.detection
+        return capture_rank(source, self.face_bbox, self.score)
 
 
 @dataclass(slots=True)
@@ -742,7 +748,7 @@ class RecognitionPipeline:
                                 getattr(auxiliary, "class_name", "display")
                             )
                 existing = self._pending_faces.get(track.track_id)
-                if existing is not None and score <= existing.score:
+                if existing is not None and capture_rank(geometry, bbox, score) <= existing.capture_rank:
                     continue
                 if existing is None and len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM:
                     state.admission_rejections += 1
@@ -883,9 +889,9 @@ class RecognitionPipeline:
     ) -> tuple[str, PendingFace | None]:
         existing = target.get(track_id)
         if existing is not None:
-            # Prefer a live-approved crop over an ambiguous one before using
-            # geometric size/confidence. Untested acquisition keeps its order.
-            if (pending.pad_status == "live", pending.score) > (existing.pad_status == "live", existing.score):
+            # PAD approval comes first; within that class prefer useful frontal
+            # evidence, then geometric size/confidence. Tracks keep their slots.
+            if (pending.pad_status == "live", pending.capture_rank) > (existing.pad_status == "live", existing.capture_rank):
                 target[track_id] = pending
             return "existing", None
         if len(target) >= MAX_PENDING_FACES_PER_STREAM:

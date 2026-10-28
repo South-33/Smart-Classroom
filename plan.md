@@ -81,7 +81,7 @@ across visits. Naming can release candidate evidence and a later known-person
 capture can create another anonymous card. This is not the required lifecycle.
 
 The current 252-crop audit has 240 resolved person rows, 12 unknown identities
-and 67 person codes. Quality remains 195 usable, 45 reject and 12 uncertain.
+and 64 person codes. Quality remains 195 usable, 45 reject and 12 uncertain.
 Direct user identification corrected the earlier R01 reference assignments:
 14 of 19 currently labeled enrolled-person crops route to the correct full
 identity, five create half-enrolled duplicates, and none route to a wrong full
@@ -112,12 +112,26 @@ usable sources. Private receipts `admission-rule-comparison.json` and
 `simple-loop-comparison.json` preserve the diagnostics; they are not calibrated
 settings or native capture-recall measurements. Trial code was removed.
 
-Six remaining disputed components have an 18-crop `focused-identity-checks/`
-packet under that output owner. Use local same/different/uncertain partitions
-with existing face, body, scene and video evidence; completed adjudications and
-direct user decisions are excluded. Pending judgments remain unknown. Compare
-coverage as well as purity before another rule; encoded video cannot establish
-missed native opportunities. Similarity cannot overturn supported human decisions.
+The six focused comparisons are complete. Seven crop labels were corrected;
+whole person codes and crop-quality verdicts were not merged or replaced. C06
+confirms another wrong-person join. `focused-adjudication-assessment.json` owns
+the exact changes and scores of the frozen trials. Do not request another full
+review to replace these decisions.
+
+A new frontal-first probe uses a fixed initial frontal reference and stricter
+side admission. It avoids wrong joins in the reviewed relations but accepts only
+75 of 195 usable sources and represents 36 of 64 provisional codes. Raising its
+quality floors reduces that to 45 usable sources. This is not an accepted match
+policy. The pair diagnosis supports frontal preference, but its small correlated
+sample cannot establish calibrated accuracy. `frontal-anchor-comparison.json`
+and `adjudicated-score-separability.json` preserve the limits.
+
+Improve acquisition before adding more matching rules: queued capture-sized,
+confident frontal geometry now outranks a larger side view of that same track.
+PAD and per-person queue fairness keep priority. Native image-quality gates still
+apply after materialization. Measure the resulting source crops and missed native
+opportunities during an occupied period; encoded recordings cannot establish
+native capture recall. Similarity cannot overturn supported human decisions.
 
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces

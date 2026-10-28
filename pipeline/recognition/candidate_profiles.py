@@ -18,6 +18,9 @@ PROFILE_MATCH_THRESHOLD = 0.5
 PROFILE_MATCH_MARGIN = 0.06
 SAMPLE_IMPROVEMENT = 0.05
 CAPTURE_CONTRACT = "native-alignment-footprint-v2"
+MIN_CAPTURE_FACE_SIDE_PX = 80
+MIN_CAPTURE_EYE_SPAN_PX = 32
+MIN_CAPTURE_LANDMARK_CONFIDENCE = 0.8
 
 
 def sample_quality(
@@ -75,9 +78,9 @@ def sample_quality(
         defects.append("Low sharpness")
     if value("aligned_chroma_noise_ratio") > 4:
         defects.append("Color noise")
-    if size < 80 or eye_span < 32:
+    if size < MIN_CAPTURE_FACE_SIDE_PX or eye_span < MIN_CAPTURE_EYE_SPAN_PX:
         defects.append("Small native face")
-    if not np.isfinite(confidence) or confidence < 0.8:
+    if not np.isfinite(confidence) or confidence < MIN_CAPTURE_LANDMARK_CONFIDENCE:
         defects.append("Uncertain landmarks")
     if max(black, white) > 0.1:
         defects.append("Clipped lighting")
@@ -108,6 +111,21 @@ def capture_view(landmarks: np.ndarray | None) -> str:
     midpoint = (points[0] + points[1]) * 0.5
     offset = float(np.dot(points[2] - midpoint, eye_delta) / (span * span))
     return "left" if offset < -0.15 else "right" if offset > 0.15 else "center"
+
+
+def capture_rank(source: Any, bbox: Sequence[int], score: float) -> tuple[bool, float]:
+    """Prefer a capture-sized frontal opportunity, before copying its pixels.
+
+    This is queue preference, not quality admission. Pixel quality, PAD and
+    identity checks still apply after materialization.
+    """
+    points = getattr(source, "source_landmarks", None)
+    frontal = capture_view(points) == "center"
+    confidence = float(getattr(source, "confidence", 0.0))
+    useful = (frontal and np.isfinite(confidence) and confidence >= MIN_CAPTURE_LANDMARK_CONFIDENCE
+              and min(bbox[2] - bbox[0], bbox[3] - bbox[1]) >= MIN_CAPTURE_FACE_SIDE_PX
+              and float(np.linalg.norm(np.asarray(points)[1] - np.asarray(points)[0])) >= MIN_CAPTURE_EYE_SPAN_PX)
+    return bool(useful), score
 
 
 def capture_quality(row: Mapping[str, Any]) -> dict[str, Any]:
