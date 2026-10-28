@@ -77,7 +77,6 @@ from classroom.door import DoorAccess, LogicalDoorActuator
 
 
 DEFAULT_PORT = 8765
-DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
 logger = logging.getLogger(__name__)

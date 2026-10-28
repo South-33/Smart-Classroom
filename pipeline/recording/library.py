@@ -219,9 +219,6 @@ class RecordingLibrary:
                 return Path(value).expanduser().resolve()
         return default_automatic_recordings_dir().expanduser().resolve()
 
-    def list_days(self, *, limit: int = 120) -> list[str]:
-        return [item["date"] for item in self.list_day_summaries(limit=limit)]
-
     def day_summaries_payload(
         self,
         *,
