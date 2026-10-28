@@ -2377,7 +2377,8 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
             for at in (1_100_000_000,1_600_000_000,2_100_000_000):
                 marker = {"wall_ns":at,"thread_cpu_ns":0}
                 events.append({"stage":"preview_delivery","phase":"normal","slot":slot,"viewer":viewer,
-                               "bytes":100,"source_age_ms":25,"start":marker,"end":marker,"count":1})
+                               "bytes":100,"source_age_ms":25,"start":marker,"end":marker,
+                               "count":15 if (slot, viewer) == ("A", 0) else 1})
     for phase_name, at in (("warmup",900_000_000),("normal",1_500_000_000),("normal",3_500_000_000)):
         marker = {"wall_ns":at,"thread_cpu_ns":0}
         events.append({"stage":"client_failure","phase":phase_name,"client":"status",
@@ -2403,7 +2404,9 @@ def test_preview_coverage_requires_each_viewer_and_keeps_older_runs_unknown(tmp_
             "They are kept separate from per-phase client_failures and do not imply measured-phase instability."
         ),
     }
-    assert phase["preview"]["A_0"]["fps"] == 1.5
+    assert phase["preview"]["A_0"]["frames"] == 45
+    assert phase["preview"]["A_0"]["packets"] == 3
+    assert phase["preview"]["A_0"]["fps"] == 22.5
     assert phase["preview"]["A_0"]["bytes"] == 300
     assert phase["preview"]["A_0"]["gap_ms"]["max"] == 900  # Includes the phase end.
     assert phase["preview"]["A_0"]["source_age_ms"]["mean"] == 25

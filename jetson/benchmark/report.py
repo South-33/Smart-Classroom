@@ -833,19 +833,21 @@ def summarize(root: Path) -> tuple[dict,list,list]:
                             ("B", definition.get("viewers", 0)),
                             ("TERMINAL", definition.get("lcd_viewers", 0))):
             for viewer in range(count):
-                frames = sorted(deliveries[slot,viewer],key=lambda event:event["end"]["wall_ns"])
-                times = [phase_start]+[event["end"]["wall_ns"] for event in frames]+[phase_end]
-                amount = sum(event["bytes"] for event in frames)
+                packets = sorted(deliveries[slot,viewer],key=lambda event:event["end"]["wall_ns"])
+                times = [phase_start]+[event["end"]["wall_ns"] for event in packets]+[phase_end]
+                amount = sum(event["bytes"] for event in packets)
+                frame_count = sum(max(1, int(event.get("count") or 1)) for event in packets)
                 key = f"{slot}_{viewer}"
                 known = bool(result.get("viewer_delivery_trace"))
-                preview[key] = {"known":known,"frames":len(frames) if known else None,
-                    "fps":len(frames)/duration if known and duration > 0 else None,
+                preview[key] = {"known":known,"frames":frame_count if known else None,
+                    "packets":len(packets) if known else None,
+                    "fps":frame_count/duration if known and duration > 0 else None,
                     "bytes":amount if known else None,
                     "mbps":amount*8/duration/1e6 if known and duration > 0 else None,
                     "gap_ms":stats((b-a)/1e6 for a,b in zip(times,times[1:])) if known else stats([]),
-                    "source_age_ms":stats(event.get("source_age_ms") for event in frames)}
+                    "source_age_ms":stats(event.get("source_age_ms") for event in packets)}
                 if known:
-                    checks[f"preview_{key}"] = bool(frames)
+                    checks[f"preview_{key}"] = bool(packets)
         for slot in ("A","B"):
             # A few frames at phase start must not hide a later camera failure.
             checks[f"camera_{slot}"] = bool(phase) and all(
