@@ -223,7 +223,6 @@ function Test-SyncExcluded {
         "ui/web/",
         "backend/",
         "classroom/private/",
-        "classroom/reference/",
         "output/",
         "tmp/",
         "Arducam Noise/",

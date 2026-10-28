@@ -574,7 +574,7 @@ The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and oper
 evidence view for read-only stakeholder traffic. It reads the indexed SQLite
 journal and confirmed manual corrections only; it deliberately does not scan the
 recording archive or discover footage links. Keep that distinction explicit so
-many portal viewers cannot turn an attendance page load into archive work.
+many shared viewers cannot turn an attendance page load into archive work.
 
 The recording day catalog and attendance calendar reuse cached manifests on
 ordinary dashboard polls. Once per minute, when requested, they recheck file

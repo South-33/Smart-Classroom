@@ -172,6 +172,3 @@ Real credentials and identifiers stay out of Git:
 [`tuya.env.example`](tuya.env.example) documents variable names. Never copy
 values into root config, tracked Markdown, `AGENTS.md`, or Git history.
 
-The prior team's 13-page handoff is preserved at
-[`reference/smart-classroom-num-veal-sbov.pdf`](reference/smart-classroom-num-veal-sbov.pdf)
-(SHA-256 `17cd32436a99a26af462aa139a3412503a6656cbbfa88f79615e1dc2987f43bb`).

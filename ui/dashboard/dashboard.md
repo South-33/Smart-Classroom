@@ -368,7 +368,7 @@ Reissuing or revoking the token invalidates old links and cookies. There is no
 account, password-reset, SSO or general RBAC layer.
 
 The shared API keeps the useful protections proven by the retired stakeholder
-portal: GET/HEAD-only handling, safe response projections, finite numeric
+access path: GET/HEAD-only handling, safe response projections, finite numeric
 telemetry, short request-coalescing caches, a two-read historical-I/O budget,
 newest-first 24-session recording pages, and a bounded one-worker saved-frame
 lane. At most eight distinct frame jobs are admitted; excess work gets HTTP 429

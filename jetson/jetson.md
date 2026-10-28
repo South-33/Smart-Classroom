@@ -81,7 +81,7 @@ and checks that the recorder was not restarted.
 
 Recorder deployment accepts runtime Python files directly under `pipeline/recording`, including its policy reader. It follows the owner folder rather than a second filename list. Use normal `deploy` when changing the shared production config.
 
-`pipeline/recording/ipc.py` is shared by the engine writer and recorder reader. Its v2 reader accepts legacy v1 JSON metadata. For a selective IPC protocol rollout, deploy the backward-compatible recorder reader first, verify health, then deploy the engine writer. A normal full deploy can update both together.
+`pipeline/recording/ipc.py` is shared by the engine writer and recorder reader. Both sides use the current MessagePack v2 protocol; stale or mismatched transient streams fail closed and are recreated when their owner restarts. Use a normal full deploy when changing this shared protocol.
 
 For read-only investigation:
 
