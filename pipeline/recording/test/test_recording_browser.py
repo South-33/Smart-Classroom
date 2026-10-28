@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from pipeline.recording.library import RecordingLibrary
-from pipeline.recording.writer import DualPreviewRecorder
+from pipeline.recording.writer import DualPreviewRecorder, publish_recording_attendance_index
 
 
 def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
@@ -272,8 +272,52 @@ def test_footage_links_do_not_claim_legacy_recorder_time_is_exact(tmp_path) -> N
         links = library.footage_links("2026-08-25", [base + 0.75])
     finally:
         library.close()
-
     assert links == [None]
+
+
+def test_footage_links_probe_nearby_timestamped_sessions_before_full_day(tmp_path, monkeypatch) -> None:
+    sessions = []
+    for minute in range(10):
+        session = _make_recording(
+            tmp_path,
+            f"20260825_12{minute:02d}00_fast{minute}",
+        )
+        started = f"2026-08-25T05:{minute:02d}:00.000+00:00"
+        manifest_path = session / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["started_at"] = started
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        _add_source_timing(
+            session,
+            offsets_ms=[0, 250, 500, 750, 1000, 1250, 1500, 1750],
+            coverage_started_at=started,
+        )
+        sessions.append(session)
+
+    library = RecordingLibrary(root=tmp_path)
+    opened: list[str] = []
+    original = library._cached_manifest
+
+    def counted(path, **kwargs):
+        opened.append(path.parent.name)
+        return original(path, **kwargs)
+
+    monkeypatch.setattr(library, "_cached_manifest", counted)
+    monkeypatch.setattr(
+        library,
+        "_day_snapshot",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("normal timestamped links must not scan the full day")
+        ),
+    )
+    try:
+        epoch = datetime.fromisoformat("2026-08-25T05:05:00+00:00").timestamp() + 0.5
+        link = library.footage_links("2026-08-25", [epoch])[0]
+        assert link is not None
+        assert link["session_id"] == sessions[5].name
+        assert len(opened) <= 5
+    finally:
+        library.close()
 
 
 def test_source_indexed_catalog_uses_actual_footage_start_duration_and_gaps(tmp_path) -> None:
@@ -446,6 +490,43 @@ def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -
     # occurrence at 1.75 seconds.
     expected = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp() + 0.75
     assert recovered["occurred_at"] == pytest.approx(expected)
+
+
+def test_attendance_evidence_uses_sparse_complete_session_index(tmp_path, monkeypatch) -> None:
+    evidence = _make_recording(tmp_path, "20260825_120000_evidence")
+    ordinary = _make_recording(tmp_path, "20260825_120100_ordinary")
+    ordinary_manifest_path = ordinary / "manifest.json"
+    ordinary_manifest = json.loads(ordinary_manifest_path.read_text(encoding="utf-8"))
+    ordinary_manifest["metadata"]["linked_event_ids"] = []
+    ordinary_manifest["metadata"]["linked_events"] = []
+    ordinary_manifest["review_summary"]["known_labels"] = []
+    ordinary_manifest["review_summary"]["known_count"] = 0
+    ordinary_manifest["review_summary"]["passage_events"] = []
+    ordinary_manifest_path.write_text(json.dumps(ordinary_manifest), encoding="utf-8")
+    assert publish_recording_attendance_index(tmp_path, {evidence.name})
+
+    library = RecordingLibrary(root=tmp_path)
+    opened: list[str] = []
+    original = library._cached_manifest
+
+    def counted(path, **kwargs):
+        opened.append(path.parent.name)
+        return original(path, **kwargs)
+
+    monkeypatch.setattr(library, "_cached_manifest", counted)
+    monkeypatch.setattr(
+        library,
+        "_day_snapshot",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("complete attendance index must not scan ordinary sessions")
+        ),
+    )
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+        assert [event["identity_label"] for event in payload["events"]] == ["Alice"]
+        assert set(opened) == {evidence.name}
+    finally:
+        library.close()
 
 
 def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_path) -> None:

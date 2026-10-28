@@ -43,6 +43,8 @@ from pipeline.recording.writer import (
     build_recording_review_summary,
     iter_recordings,
     load_manifest,
+    manifest_has_attendance_evidence,
+    publish_recording_attendance_index,
     recover_fragmented_recording,
     update_recording_metadata,
 )
@@ -496,6 +498,7 @@ class RecordingRetention:
                     "passage_direct": _has_passage_evidence(manifest),
                     "recognized_event": retention_class != RETENTION_BACKGROUND
                     and bool((manifest.get("review_summary") or {}).get("known_presence")),
+                    "attendance_evidence": manifest_has_attendance_evidence(manifest),
                     "started_at": str(manifest.get("started_at") or ""),
                     "day_segments": RecordingLibrary._manifest_day_segments(manifest),
                     "bytes": (
@@ -663,6 +666,14 @@ class RecordingRetention:
                 else:
                     background_bytes += int(item["bytes"])
                     background_count += 1
+        publish_recording_attendance_index(
+            root,
+            {
+                Path(item["path"]).name
+                for item in surviving
+                if item.get("attendance_evidence")
+            },
+        )
         try:
             disk = shutil.disk_usage(root)
             free_bytes = int(disk.free)

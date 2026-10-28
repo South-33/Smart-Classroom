@@ -33,6 +33,8 @@ from pipeline.runtime.site_time import SITE_TIME_ZONE
 
 
 SCHEMA_VERSION = 2
+ATTENDANCE_INDEX_DIRNAME = ".attendance-sessions"
+ATTENDANCE_INDEX_COMPLETE_MARKER = ".complete"
 DEFAULT_RECORDING_FPS = 10.0
 REVIEW_SUMMARY_VERSION = 9
 RECORDER_THREAD_STOP_TIMEOUT_SECONDS = 7.0
@@ -653,10 +655,68 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def manifest_has_attendance_evidence(manifest: Mapping[str, Any]) -> bool:
+    """Return whether one recording can contribute recovered attendance."""
+
+    metadata = manifest.get("metadata")
+    metadata = metadata if isinstance(metadata, Mapping) else {}
+    if any(isinstance(event, Mapping) for event in metadata.get("linked_events") or ()):
+        return True
+    if any(str(value).strip() for value in metadata.get("linked_event_ids") or ()):
+        return True
+    review = manifest.get("review_summary")
+    review = review if isinstance(review, Mapping) else {}
+    return bool(
+        review.get("known_labels")
+        or review.get("known_presence")
+        or review.get("passage_events")
+    )
+
+
+def _sync_attendance_marker(session_dir: Path, manifest: Mapping[str, Any]) -> None:
+    index_dir = Path(session_dir).parent / ATTENDANCE_INDEX_DIRNAME
+    marker = index_dir / Path(session_dir).name
+    try:
+        if manifest_has_attendance_evidence(manifest):
+            index_dir.mkdir(parents=True, exist_ok=True)
+            marker.touch(exist_ok=True)
+        elif index_dir.is_dir():
+            marker.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def publish_recording_attendance_index(root: Path, session_ids: set[str]) -> bool:
+    """Mark a complete sparse index after retention has scanned the archive."""
+
+    root = Path(root)
+    index_dir = root / ATTENDANCE_INDEX_DIRNAME
+    complete = index_dir / ATTENDANCE_INDEX_COMPLETE_MARKER
+    try:
+        index_dir.mkdir(parents=True, exist_ok=True)
+        complete.unlink(missing_ok=True)
+        with os.scandir(index_dir) as entries:
+            for entry in entries:
+                if entry.name == ATTENDANCE_INDEX_COMPLETE_MARKER:
+                    continue
+                if not (root / entry.name / "manifest.json").is_file():
+                    Path(entry.path).unlink(missing_ok=True)
+        for session_id in session_ids:
+            if Path(session_id).name == session_id:
+                (index_dir / session_id).touch(exist_ok=True)
+        complete.touch(exist_ok=True)
+        return True
+    except OSError:
+        complete.unlink(missing_ok=True)
+        return False
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
+    if path.name == "manifest.json":
+        _sync_attendance_marker(path.parent, payload)
 
 
 def load_manifest(session_dir: Path) -> dict[str, Any]:

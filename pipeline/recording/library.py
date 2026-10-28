@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -19,7 +20,11 @@ from pipeline.pose.body_pose import COCO_SKELETON
 from pipeline.runtime.site_time import SITE_TIME_ZONE
 from pipeline.recording.policy import default_automatic_recordings_dir
 from pipeline.recording.status import read_recorder_status
-from pipeline.recording.writer import load_manifest
+from pipeline.recording.writer import (
+    ATTENDANCE_INDEX_COMPLETE_MARKER,
+    ATTENDANCE_INDEX_DIRNAME,
+    load_manifest,
+)
 from pipeline.recording.sidecars import open_jsonl_binary, open_jsonl_text
 from pipeline.recording.timing import TimingIndex
 
@@ -559,6 +564,47 @@ class RecordingLibrary:
                 self._day_cache.popitem(last=False)
         return snapshot
 
+    def _attendance_snapshot(self, day: str) -> _DaySnapshot:
+        """Load only recordings that can contribute recovered attendance."""
+
+        root = self.root()
+        index_dir = root / ATTENDANCE_INDEX_DIRNAME
+        if not (index_dir / ATTENDANCE_INDEX_COMPLETE_MARKER).is_file():
+            return self._day_snapshot(day)
+        center = datetime.strptime(day, "%Y-%m-%d")
+        prefixes = {
+            (center + timedelta(days=offset)).strftime("%Y%m%d")
+            for offset in (-1, 0)
+        }
+        try:
+            with os.scandir(index_dir) as entries:
+                manifest_paths = [
+                    root / entry.name / "manifest.json"
+                    for entry in entries
+                    if entry.name != ATTENDANCE_INDEX_COMPLETE_MARKER
+                    and SESSION_RE.fullmatch(entry.name)
+                    and entry.name[:8] in prefixes
+                ]
+        except OSError:
+            return self._day_snapshot(day)
+        revision, inventory = self._manifest_inventory(manifest_paths)
+        manifests: list[tuple[Path, dict[str, Any]]] = []
+        for manifest_path, signature in inventory:
+            try:
+                manifests.append(self._cached_manifest(manifest_path, signature=signature))
+            except (OSError, ValueError, TypeError):
+                continue
+        return _DaySnapshot(
+            generation=f"attendance-index:{revision}",
+            revision=f"{root}:attendance-index:{revision}",
+            root_available=root.is_dir(),
+            manifests=tuple(manifests),
+            signatures=tuple(
+                (manifest_path.parent.name, signature)
+                for manifest_path, signature in inventory
+            ),
+        )
+
     def list_day(self, day: str, *, include_days: bool = True) -> dict[str, Any]:
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
@@ -1061,7 +1107,7 @@ class RecordingLibrary:
         """
 
         normalized_day = self._validate_day(day)
-        snapshot = self._day_snapshot(normalized_day)
+        snapshot = self._attendance_snapshot(normalized_day)
         if manual_corrections is None:
             corrections, correction_revision = self._manual_identity_state()
         else:
@@ -1252,73 +1298,105 @@ class RecordingLibrary:
         """
 
         normalized_day = self._validate_day(day)
-        snapshot = self._day_snapshot(normalized_day)
-        windows: list[tuple[float, float, int, int, float, str, float, str]] = []
         priority = {"background": 0, "context": 1, "event": 2}
-        for session_dir, manifest in snapshot.manifests:
-            if self._source_timing(manifest) is None:
-                # Legacy manifests only know recorder lifetime. They remain
-                # useful for manual review, but cannot prove that an arbitrary
-                # Attendance epoch maps to an exact saved source frame.
-                continue
-            started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
-            if started_at is None:
-                continue
-            metadata = manifest.get("metadata")
-            metadata = metadata if isinstance(metadata, Mapping) else {}
-            retention_class = str(metadata.get("retention_class") or "background")
-            class_priority = priority.get(retention_class, 0)
-            fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
-            quality = self._timing_quality(manifest)
-            quality_priority = 1 if quality == "source_indexed" else 0
-            for interval in self._coverage_intervals(manifest):
-                start = started_at + max(0.0, float(interval["start_seconds"]))
-                end = started_at + max(0.0, float(interval["end_seconds"]))
-                if end <= start:
-                    continue
-                windows.append(
-                    (
-                        start,
-                        end,
-                        quality_priority,
-                        class_priority,
-                        fps,
-                        session_dir.name,
-                        started_at,
-                        quality,
-                    )
-                )
 
-        links: list[dict[str, Any] | None] = []
+        def coverage_windows(
+            manifests: Sequence[tuple[Path, Mapping[str, Any]]],
+        ) -> list[tuple[float, float, int, int, float, str, float, str]]:
+            windows: list[tuple[float, float, int, int, float, str, float, str]] = []
+            for session_dir, manifest in manifests:
+                if self._source_timing(manifest) is None:
+                    continue
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                if started_at is None:
+                    continue
+                metadata = manifest.get("metadata")
+                metadata = metadata if isinstance(metadata, Mapping) else {}
+                class_priority = priority.get(
+                    str(metadata.get("retention_class") or "background"),
+                    0,
+                )
+                fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
+                quality = self._timing_quality(manifest)
+                quality_priority = 1 if quality == "source_indexed" else 0
+                for interval in self._coverage_intervals(manifest):
+                    start = started_at + max(0.0, float(interval["start_seconds"]))
+                    end = started_at + max(0.0, float(interval["end_seconds"]))
+                    if end > start:
+                        windows.append((
+                            start,
+                            end,
+                            quality_priority,
+                            class_priority,
+                            fps,
+                            session_dir.name,
+                            started_at,
+                            quality,
+                        ))
+            return windows
+
+        epochs: list[float] = []
         for raw in occurred_at:
             try:
                 epoch = float(raw) if raw is not None else float("nan")
             except (TypeError, ValueError):
                 epoch = float("nan")
+            epochs.append(epoch)
+
+        root = self.root()
+        session_names = sorted(self._day_session_names(root, normalized_day))
+        candidate_names: set[str] = set()
+        for epoch in epochs:
             if not math.isfinite(epoch):
-                links.append(None)
                 continue
-            candidates = [
-                window
-                for window in windows
-                if window[0] <= epoch <= window[1]
-            ]
-            if not candidates:
-                links.append(None)
+            key = datetime.fromtimestamp(epoch, tz=SITE_TIME_ZONE).strftime("%Y%m%d_%H%M%S")
+            same_start = bisect_right(session_names, key)
+            same_end = bisect_right(session_names, f"{key}\uffff")
+            candidate_names.update(session_names[max(0, same_start - 3):same_end + 1])
+
+        manifests: list[tuple[Path, Mapping[str, Any]]] = []
+        for session_id in sorted(candidate_names):
+            try:
+                manifests.append(self._cached_manifest(root / session_id / "manifest.json"))
+            except (OSError, ValueError, TypeError):
                 continue
-            selected = max(
-                candidates,
-                key=lambda item: (item[2], item[3], item[4]),
-            )
-            _, _, _, _, _, session_id, started_at, quality = selected
-            links.append(
-                {
+
+        def resolve(
+            windows: Sequence[tuple[float, float, int, int, float, str, float, str]],
+        ) -> list[dict[str, Any] | None]:
+            links: list[dict[str, Any] | None] = []
+            for epoch in epochs:
+                if not math.isfinite(epoch):
+                    links.append(None)
+                    continue
+                candidates = [
+                    window
+                    for window in windows
+                    if window[0] <= epoch <= window[1]
+                ]
+                if not candidates:
+                    links.append(None)
+                    continue
+                selected = max(
+                    candidates,
+                    key=lambda item: (item[2], item[3], item[4]),
+                )
+                _, _, _, _, _, session_id, started_at, quality = selected
+                links.append({
                     "session_id": session_id,
                     "at_seconds": max(0.0, epoch - started_at),
                     "timing_quality": quality,
-                }
-            )
-        return links
+                })
+            return links
+
+        links = resolve(coverage_windows(manifests))
+        if all(link is not None or not math.isfinite(epoch) for link, epoch in zip(links, epochs, strict=True)):
+            return links
+
+        # Gaps, legacy names, and unusual overlapping imports keep the strict
+        # historical fallback. Normal appliance sessions take the small path.
+        snapshot = self._day_snapshot(normalized_day)
+        return resolve(coverage_windows(snapshot.manifests))
 
     @staticmethod
     def _recording_presence_evidence(
