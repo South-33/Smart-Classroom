@@ -1406,6 +1406,28 @@ class RecordingLibrary:
         if all(link is not None or not math.isfinite(epoch) for link, epoch in zip(links, epochs, strict=True)):
             return links
 
+        # Retention publishes a complete sparse index of sessions that carry
+        # attendance evidence.  Once that index exists, combine it with the
+        # nearby timestamp probe instead of reopening every manifest in the
+        # day merely to confirm a real recording gap.  Nearby ordinary
+        # background sessions still provide links even when they are not in
+        # the sparse evidence index; long/overlapping evidence sessions are
+        # supplied by the index.  Archives without a complete index keep the
+        # historical full-day fallback below.
+        index_complete = (
+            root / ATTENDANCE_INDEX_DIRNAME / ATTENDANCE_INDEX_COMPLETE_MARKER
+        ).is_file()
+        if index_complete:
+            sparse = self._attendance_snapshot(normalized_day)
+            if sparse.generation.startswith("attendance-index:"):
+                combined = {
+                    session_dir.name: (session_dir, manifest)
+                    for session_dir, manifest in manifests
+                }
+                for session_dir, manifest in sparse.manifests:
+                    combined.setdefault(session_dir.name, (session_dir, manifest))
+                return resolve(coverage_windows(tuple(combined.values())))
+
         # Gaps, legacy names, and unusual overlapping imports keep the strict
         # historical fallback. Normal appliance sessions take the small path.
         snapshot = self._day_snapshot(normalized_day)
