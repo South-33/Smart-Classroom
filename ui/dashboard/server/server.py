@@ -82,7 +82,7 @@ ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
 logger = logging.getLogger(__name__)
 DEFAULT_FACE_CANDIDATE_DB = Path("data/runtime/candidate_faces.sqlite3")
-SHARED_RECORDING_PAGE_SIZE = 24
+RECORDING_PAGE_SIZE = 24
 SHARED_HISTORY_CONCURRENCY = 2
 SHARED_FRAME_QUEUE_LIMIT = 8
 
@@ -606,36 +606,28 @@ class RemoteServer:
                 before = str(request.query_params.get("before") or "").strip()
                 focus = str(request.query_params.get("focus") or "").strip()
 
-                async def load() -> dict[str, Any]:
-                    if self.profile == "shared":
-                        async with self._shared_history_slots:
-                            raw = await run_in_threadpool(
-                                self.recordings.list_day_page,
-                                day,
-                                before=before,
-                                limit=SHARED_RECORDING_PAGE_SIZE,
-                                focus_session=focus,
-                                requested_revision=requested_revision,
-                            )
-                        return shared_recordings(raw)
-                    raw = await run_in_threadpool(
+                async def load_page() -> dict[str, Any]:
+                    return await run_in_threadpool(
                         self.recordings.list_day_page,
                         day,
                         before=before,
-                        limit=SHARED_RECORDING_PAGE_SIZE,
+                        limit=RECORDING_PAGE_SIZE,
                         focus_session=focus,
                         requested_revision=requested_revision,
                     )
-                    return self.recordings.compact_review_catalog(raw)
 
                 if self.profile == "shared":
+                    async def load_shared() -> dict[str, Any]:
+                        async with self._shared_history_slots:
+                            return shared_recordings(await load_page())
+
                     payload = await self._shared_cache.get(
                         ("recordings", day, before, focus, requested_revision),
                         ttl_seconds=15.0,
-                        loader=load,
+                        loader=load_shared,
                     )
                 else:
-                    payload = await load()
+                    payload = self.recordings.compact_review_catalog(await load_page())
                 return self._json(payload)
             payload = await run_in_threadpool(
                 self.recordings.list_day,

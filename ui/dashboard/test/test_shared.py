@@ -174,6 +174,70 @@ def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
         thread.join(timeout=3)
 
 
+def test_shared_recording_revision_cache_does_not_hide_catalog_from_fresh_viewer(
+    tmp_path, monkeypatch,
+) -> None:
+    server, token = _server(tmp_path)
+
+    def page(
+        day: str,
+        *,
+        before: str = "",
+        limit: int = 24,
+        focus_session: str = "",
+        requested_revision: str = "",
+    ) -> dict:
+        del before, limit, focus_session
+        if requested_revision == "r1":
+            return {
+                "available": True,
+                "date": day,
+                "revision": "r1",
+                "unchanged": True,
+            }
+        return {
+            "available": True,
+            "date": day,
+            "revision": "r1",
+            "recordings": [{
+                "session_id": "20261028_120000_test",
+                "started_at": "2026-10-28T12:00:00+07:00",
+                "duration_seconds": 30.0,
+                "videos": {"A": True, "B": True},
+                "playable": True,
+            }],
+            "next_before": None,
+        }
+
+    monkeypatch.setattr(server.recordings, "list_day_page", page)
+    thread = _start(server)
+    try:
+        status, _headers, body = _request(
+            server.httpd.server_port,
+            "GET",
+            "/api/v1/recordings?date=2026-10-28&view=review&revision=r1",
+            token=token,
+        )
+        assert status == 200
+        assert json.loads(body)["unchanged"] is True
+
+        status, _headers, body = _request(
+            server.httpd.server_port,
+            "GET",
+            "/api/v1/recordings?date=2026-10-28&view=review",
+            token=token,
+        )
+        assert status == 200
+        payload = json.loads(body)
+        assert payload["unchanged"] is False
+        assert [item["session_id"] for item in payload["recordings"]] == [
+            "20261028_120000_test"
+        ]
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
 def _frame() -> RecordingFrame:
     return RecordingFrame(
         jpeg=b"\xff\xd8\xff\xd9",
