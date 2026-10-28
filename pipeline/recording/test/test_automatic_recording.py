@@ -719,6 +719,41 @@ def test_retention_keeps_continuous_background_without_storage_pressure(tmp_path
     assert result["pre_roll_chunk_seconds"] == 30.0
 
 
+def test_retention_publishes_union_coverage_by_campus_day(tmp_path, monkeypatch):
+    first = _session(
+        tmp_path,
+        "20260101_000000_first",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:00:00+07:00",
+        8_000,
+    )
+    second = _session(
+        tmp_path,
+        "20260101_003000_second",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:30:00+07:00",
+        8_000,
+    )
+    for session in (first, second):
+        manifest_path = session / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["duration_seconds"] = 3600.0
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    class Disk:
+        total = 100_000
+        free = 50_000
+
+    monkeypatch.setattr("pipeline.recording.recorder.shutil.disk_usage", lambda _path: Disk())
+    result = RecordingRetention(
+        _policy(tmp_path, recording_reserve_bytes=0)
+    ).enforce()
+
+    assert result["day_summaries"] == [
+        {"date": "2026-01-01", "coverage_seconds": 5400.0}
+    ]
+
+
 @pytest.mark.parametrize("working_bytes", [0, 200, None])
 def test_retention_refills_working_room_with_background_before_event_evidence(tmp_path, monkeypatch, working_bytes):
     old_event = _session(

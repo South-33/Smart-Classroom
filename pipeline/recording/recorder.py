@@ -32,6 +32,7 @@ from pipeline.recording.ipc import (
     RecordingStreamReader,
     request_recording_pair,
 )
+from pipeline.recording.library import RecordingLibrary
 from pipeline.recording.status import default_recorder_status_path
 from pipeline.recording.writer import (
     DualPreviewRecorder,
@@ -420,6 +421,7 @@ class RecordingRetention:
         root = self.policy.root
         usage = {name: 0 for name in RETENTION_CLASSES}
         counts = {name: 0 for name in RETENTION_CLASSES}
+        day_segments: list[tuple[str, float, float]] = []
         background_bytes = 0
         background_count = 0
         validation_audit_bytes = 0
@@ -429,6 +431,7 @@ class RecordingRetention:
                 retention_class = _retention_class(manifest)
                 if retention_class is None:
                     continue
+                day_segments.extend(RecordingLibrary._manifest_day_segments(manifest))
                 session_bytes = _directory_size(session_dir)
                 usage[retention_class] += session_bytes
                 counts[retention_class] += 1
@@ -460,6 +463,7 @@ class RecordingRetention:
             "pre_roll_chunks": int(self.policy.pre_roll_chunks),
             "validation_audit_bytes": validation_audit_bytes,
             "validation_audit_count": validation_audit_count,
+            "day_summaries": RecordingLibrary._summarize_day_segments(day_segments),
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
         }
 
@@ -493,6 +497,7 @@ class RecordingRetention:
                     "recognized_event": retention_class != RETENTION_BACKGROUND
                     and bool((manifest.get("review_summary") or {}).get("known_presence")),
                     "started_at": str(manifest.get("started_at") or ""),
+                    "day_segments": RecordingLibrary._manifest_day_segments(manifest),
                     "bytes": (
                         int(cached_bytes)
                         if isinstance(cached_bytes, int) and cached_bytes >= 0
@@ -639,6 +644,7 @@ class RecordingRetention:
         passage_evidence_count = 0
         saved_review_bytes = 0
         saved_review_count = 0
+        day_segments: list[tuple[str, float, float]] = []
         for item in surviving:
             retention_class = str(item["class"])
             usage[retention_class] += int(item["bytes"])
@@ -649,6 +655,7 @@ class RecordingRetention:
             if item.get("passage_evidence"):
                 passage_evidence_bytes += int(item["bytes"])
                 passage_evidence_count += 1
+            day_segments.extend(item.get("day_segments") or ())
             if retention_class == RETENTION_BACKGROUND:
                 if item.get("validation_audit"):
                     validation_audit_bytes += int(item["bytes"])
@@ -681,6 +688,7 @@ class RecordingRetention:
             "passage_evidence_count": passage_evidence_count,
             "saved_review_bytes": saved_review_bytes,
             "saved_review_count": saved_review_count,
+            "day_summaries": RecordingLibrary._summarize_day_segments(day_segments),
             "storage_pressure": free_bytes < self.policy.recording_reserve_bytes,
             "deleted": deleted,
         }
