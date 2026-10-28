@@ -460,10 +460,17 @@ export async function recordingFramePair(
   includeA: boolean,
   includeB: boolean,
   overlays: RecordingOverlayOptions,
+  onFrame?: (slot: "A" | "B", frame: RecordingFramePacket | null) => void,
 ): Promise<RecordingFramePairPacket> {
+  const load = (slot: "A" | "B", included: boolean) => included
+    ? recordingFrame(sessionId, slot, atSeconds, overlays).then((frame) => {
+        onFrame?.(slot, frame);
+        return frame;
+      })
+    : Promise.resolve(null);
   const [cameraA, cameraB] = await Promise.all([
-    includeA ? recordingFrame(sessionId, "A", atSeconds, overlays) : Promise.resolve(null),
-    includeB ? recordingFrame(sessionId, "B", atSeconds, overlays) : Promise.resolve(null),
+    load("A", includeA),
+    load("B", includeB),
   ]);
   const reference = cameraA ?? cameraB;
   if ((includeA || includeB) && !reference) {

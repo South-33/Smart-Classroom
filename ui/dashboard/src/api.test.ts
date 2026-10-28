@@ -150,6 +150,40 @@ it("still displays retained footage when only one camera frame is missing", asyn
   expect(packet.cameraB?.dataUrl).toMatch(/^data:image\/jpeg;base64,/);
 });
 
+it("reports the first saved camera frame before the pair finishes", async () => {
+  const frameResponse = () => {
+    const response = new Response(null, {
+      headers: { "X-SmartCampus-At-Seconds": "3" },
+    });
+    vi.spyOn(response, "blob").mockResolvedValue(
+      new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
+    );
+    return response;
+  };
+  let resolveB!: (response: Response) => void;
+  vi.spyOn(globalThis, "fetch").mockImplementation((path) => (
+    String(path).includes("/frame/A?")
+      ? Promise.resolve(frameResponse())
+      : new Promise((resolve) => { resolveB = resolve; })
+  ));
+  const seen: string[] = [];
+  let settled = false;
+  const pair = recordingFramePair(
+    "session",
+    3,
+    true,
+    true,
+    { boxes: false, pose: false, labels: false },
+    (slot, frame) => { if (frame) seen.push(slot); },
+  ).finally(() => { settled = true; });
+
+  await vi.waitFor(() => expect(seen).toEqual(["A"]));
+  expect(settled).toBe(false);
+  resolveB(frameResponse());
+  await pair;
+  expect(seen).toEqual(["A", "B"]);
+});
+
 it("parses fragmented binary preview frames from one streaming request", async () => {
   const bytes = new Uint8Array(55);
   bytes.set([0x53, 0x43, 0x4a, 0x46, 2], 0);

@@ -544,6 +544,8 @@ export function RecordingsPage({
     const requestedLocal = Math.max(0, Number(openRequest.atSeconds));
     positionRef.current = openRequest.atMs;
     setPositionMs(openRequest.atMs);
+    setFrameA(null);
+    setFrameB(null);
     setFrameLoading(true);
     const cacheKey = recordingFrameCacheKey(
       openRequest.sessionId,
@@ -563,6 +565,11 @@ export function RecordingsPage({
           true,
           true,
           { boxes: showBoxes, pose: showPose, labels: showLabels },
+          (slot, frame) => {
+            if (frameRequest.current !== requestId || !frame) return;
+            if (slot === "A") setFrameA(frame.dataUrl);
+            else setFrameB(frame.dataUrl);
+          },
         ).then((packet) => {
           rememberFrame(frameCache.current, cacheKey, packet);
           return packet;

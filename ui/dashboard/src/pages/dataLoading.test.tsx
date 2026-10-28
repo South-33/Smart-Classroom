@@ -232,6 +232,7 @@ it("starts an exact attendance frame before its recording catalog finishes loadi
     true,
     true,
     { boxes: false, pose: false, labels: false },
+    expect.any(Function),
   );
   resolveCatalog({
     available: true,
