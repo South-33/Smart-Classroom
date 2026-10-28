@@ -318,6 +318,38 @@ def _context_packet(tmp_path, monkeypatch):
     return source, packet
 
 
+def test_recorded_video_does_not_replace_a_saved_capture_scene(tmp_path, monkeypatch):
+    from pipeline.recognition.label_audit import _review_context
+    source, packet = _context_packet(tmp_path, monkeypatch)
+    attach_review_context(source, packet)
+    manifest = json.loads((packet / 'manifest.json').read_bytes())
+    context = json.loads((packet / 'review-context.json').read_bytes())
+    saved = {**context['items']['item-1'], 'origin': 'capture', 'exact_exposure': True,
+             'source_clock_delta_ms': 0, 'recorded_frame_key': 'run:A:99'}
+    # Keep the exact capture's pixel binding when a later video attachment
+    # nominates a different source exposure.
+    manifest['capture_context'] = {'item-1': saved}
+    (packet / 'manifest.json').write_text(json.dumps(manifest))
+    digest = hashlib.sha256((packet / 'manifest.json').read_bytes()).hexdigest()
+    context['manifest_sha256'] = digest
+    context['items']['item-1'] = saved
+    (packet / 'review-context.json').write_text(json.dumps(context))
+    viewer = json.loads((packet / 'review-index.json').read_bytes())
+    viewer['manifest_sha256'] = digest
+    (packet / 'review-index.json').write_text(json.dumps(viewer))
+    attach_review_context(source, packet)
+    result, _ = _review_context(packet, digest)
+    actual = result['items']['item-1']
+    assert all(actual[key] == value for key, value in saved.items())
+    assert actual['video_recorded_frame_key'] == 'run:A:100'
+    assert actual['video_source_clock_delta_ms'] == 33
+    assert actual['exact_exposure'] is True
+    result['items']['item-1']['recorded_frame_key'] = 'run:A:100'
+    (packet / 'review-context.json').write_text(json.dumps(result))
+    with pytest.raises(ValueError, match='Saved capture context changed'):
+        _review_context(packet, digest)
+
+
 def test_recorded_context_keeps_native_sources_and_decisions_and_binds_review(tmp_path, monkeypatch):
     source, packet = _context_packet(tmp_path, monkeypatch)
     before = {name: (packet / name).read_bytes() for name in ("manifest.json", "context-index.json")}

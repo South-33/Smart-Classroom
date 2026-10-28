@@ -41,7 +41,7 @@ from pipeline.recognition.candidate_profiles import (
 from pipeline.runtime.types import track_association_is_ambiguous
 
 if TYPE_CHECKING:
-    from pipeline.recognition.live import FaceCandidate
+    from pipeline.recognition.live import CaptureScene, FaceCandidate
     from pipeline.runtime.types import FaceObservation
 
 
@@ -92,6 +92,7 @@ class _PendingCapture:
     track_bbox_json: str
     quality_json: str
     replaces_capture_id: str | None = None
+    scene: CaptureScene | None = None
 
 
 def _unit(values: np.ndarray) -> np.ndarray:
@@ -404,6 +405,22 @@ class CandidateFaceStore:
                 )
                 """
             )
+            database.executescript("""
+                CREATE TABLE IF NOT EXISTS capture_scenes (
+                    run_id TEXT NOT NULL, slot_id TEXT NOT NULL, frame_index INTEGER NOT NULL,
+                    source_width INTEGER NOT NULL, source_height INTEGER NOT NULL,
+                    jpeg BLOB NOT NULL, sha256 TEXT NOT NULL,
+                    PRIMARY KEY (run_id,slot_id,frame_index)
+                );
+                CREATE TRIGGER IF NOT EXISTS release_capture_scene AFTER DELETE ON captures
+                BEGIN
+                    DELETE FROM capture_scenes
+                    WHERE run_id=OLD.run_id AND slot_id=OLD.slot_id AND frame_index=OLD.frame_index
+                    AND NOT EXISTS (SELECT 1 FROM captures
+                        WHERE run_id=OLD.run_id AND slot_id=OLD.slot_id AND frame_index=OLD.frame_index);
+                END;
+                CREATE INDEX IF NOT EXISTS idx_capture_source_frame ON captures(run_id,slot_id,frame_index);
+            """)
             database.execute(
                 """
                 CREATE TABLE IF NOT EXISTS review_actions (
@@ -604,6 +621,7 @@ class CandidateFaceStore:
                 "body_pose_direction": candidate.track.pose_direction,
             },
             association_ambiguous=track_association_is_ambiguous(candidate.track, minimum_margin=0.0),
+            scene=candidate.scene,
         )
         state.face_capture = {
             "source_frame_index": candidate.frame_index,
@@ -637,6 +655,7 @@ class CandidateFaceStore:
         track_bbox: tuple[int, int, int, int],
         quality_metrics: Mapping[str, Any] | None,
         association_ambiguous: bool,
+        scene: CaptureScene | None = None,
     ) -> CaptureDecision:
         """Reuse an exact live AdaFace input, independent of named recognition."""
         if str(pad_status or "") != "live":
@@ -803,6 +822,7 @@ class CandidateFaceStore:
                         sort_keys=True,
                     ),
                     replaces_capture_id=replacement_target,
+                    scene=scene,
                 )
             )
             if replacement:
@@ -869,6 +889,14 @@ class CandidateFaceStore:
             return 0
         try:
             rows = [self._encoded_row(item) for item in batch]
+            scenes = {}
+            for item in batch:
+                if item.scene is not None:
+                    key = (item.run_id, item.slot_id, item.frame_index)
+                    if key not in scenes:
+                        jpeg = item.scene.jpeg()
+                        height, width = item.scene.source_shape
+                        scenes[key] = (*key, width, height, jpeg, hashlib.sha256(jpeg).hexdigest())
             with _connect(self.path) as database:
                 database.execute("BEGIN IMMEDIATE")
                 deleted = {str(row[0]) for row in database.execute("SELECT encounter_id FROM deleted_encounters")}
@@ -878,6 +906,12 @@ class CandidateFaceStore:
                 database.executemany(
                     "DELETE FROM captures WHERE capture_id=?",
                     [(item.replaces_capture_id,) for item, _row in retained if item.replaces_capture_id],
+                )
+                scene_keys = {(item.run_id, item.slot_id, item.frame_index) for item, _row in retained if item.scene is not None}
+                database.executemany(
+                    "INSERT OR IGNORE INTO capture_scenes "
+                    "(run_id,slot_id,frame_index,source_width,source_height,jpeg,sha256) VALUES (?,?,?,?,?,?,?)",
+                    [scenes[key] for key in scene_keys],
                 )
                 database.executemany(
                     """

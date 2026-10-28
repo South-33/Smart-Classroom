@@ -30,6 +30,9 @@ keep ambiguity unresolved and do not let a wrong admission recruit more people.
 Use one identity competition across full and half references; state determines
 the action. Replacing an image must not change the person's identity or silently
 reassign earlier observations.
+Prefer a clear, well-lit, roughly frontal face for creation and identity matching.
+Side views are optional supporting evidence with less influence, not mandatory
+cards or equally reliable identity votes. Calibrate gates against useful coverage.
 Uncertain observations are evidence, not a fourth person state or an automatic
 new person card for every tracker epoch.
 
@@ -77,52 +80,62 @@ against fixed original references, and does not maintain profile-wide replacemen
 across visits. Naming can release candidate evidence and a later known-person
 capture can create another anonymous card. This is not the required lifecycle.
 
-The combined visual re-audit covers 252 crops in 147 source batches: 242 person
-labels, ten unknowns and 69 reviewed identities. Quality is 195 usable, 45 reject
-and 12 uncertain. Visual-only review is submitter-attested and its source,
-context and response bindings validate. This reuses previously exposed sources;
-it is a feasibility audit, not a pristine untouched holdout. Older model-assisted
-submissions remain diagnostic history.
+The current 252-crop audit has 240 resolved person rows, 12 unknown identities
+and 67 person codes. Quality remains 195 usable, 45 reject and 12 uncertain.
+Direct user identification corrected the earlier R01 reference assignments:
+14 of 19 currently labeled enrolled-person crops route to the correct full
+identity, five create half-enrolled duplicates, and none route to a wrong full
+identity in that set. The previous wrong-full-routing conclusion was a label
+error and is superseded. Counts are not a population-accuracy certificate.
 
-A simple chronological candidate in `pilot_gallery_eval.replay_half_enrollment`
-competes existing full templates and bounded half references together. The
-existing 0.50 cosine floor and 0.06 margin stay unchanged; half references use
-at most five quality/view representatives. Ambiguity and a contradictory later
-face in the same tracker epoch are deferred. Full matching templates stay fixed;
-the replay can select new photos without modifying official enrollment.
+The user confirms R04 as different people, which the frozen candidate joins.
+The user leans different for R05 after wider context; the matcher separates
+those crops. Its earlier same-person split finding is superseded. Keep the
+explicit pair decision while leaving the second crop's full-gallery identity
+unknown. Other global identity labels remain provisional. Preserve original
+responses and apply only supported crop corrections; similarity cannot replace
+human truth. `current-visual-assessment.json` under
+`pipeline/recognition/output/half-enrollment-20261028` owns the current result.
 
-Its provisional feature-norm floor is 20. Against the new visual labels, the
-frozen candidate fails: 12 profiles mix reviewed identities (13 conflicts when
-official full seeds count), 11 people span multiple accepted profiles, and only
-six of 15 reviewed known-person crops route to the correct full enrollment.
-Five create duplicate half-enrolled evidence and four route to another full
-identity. It retains 13 reviewer-rejected crops. The older frozen grouping also
-fails, with two mixed profiles and 27 fragmented reviewed people.
+The offline chronological candidate still competes full and bounded half
+references together, using the existing 0.50 cosine floor, 0.06 margin, five
+half representatives and provisional norm floor 20. Full templates stay fixed.
+Do not deploy it: R04 is a supported wrong-person admission. The earlier
+five-point and alternative-descriptor probes were targeted diagnostics, not
+production model selection; their conclusions must follow the corrected labels.
 
-Keep the candidate and predictions frozen; do not deploy or tune away these
-errors before resolving the decision-relevant contradictions. Numerical receipts
-remain in `pipeline/recognition/output/half-enrollment-20261028`, with
-`frozen-visual-assessment.json` owning this result. The replay uses
-193 development crops followed by all 147 October 27 crops. Of the next-day
-inputs, 59 have complete contextual review and 88 do not. Report that coverage
-and unknown profile members rather than claiming whole-gallery purity.
+The simple replay probes remain unaccepted. Averaging three photos or fixing
+the creation reference still joins R04. Frontal-weighted matching with a frontal
+seed and raised quality floors keeps 84 of 195 usable sources and excludes 43
+of 45 rejected sources, but still joins R04. A 0.80 half-match floor defers 102
+usable sources. Private receipts `admission-rule-comparison.json` and
+`simple-loop-comparison.json` preserve the diagnostics; they are not calibrated
+settings or native capture-recall measurements. Trial code was removed.
 
-All 340 frozen predictions and retained selections reproduce exactly. Eleven
-selected native crops re-embed with cosine above 0.9999 to their stored vectors;
-portrait files also match the indexed registry labels. These checks rule out a
-simple lookup or pixel/vector mismatch in the tested cases, not human mistakes
-or inconsistent enrollment material.
+Six remaining disputed components have an 18-crop `focused-identity-checks/`
+packet under that output owner. Use local same/different/uncertain partitions
+with existing face, body, scene and video evidence; completed adjudications and
+direct user decisions are excluded. Pending judgments remain unknown. Compare
+coverage as well as purity before another rule; encoded video cannot establish
+missed native opportunities. Similarity cannot overturn supported human decisions.
 
-The next human input is six targeted adjudications in
-`visual-audit/decision-checks.json`: 25 crops and three official reference
-anchors, with no scores or passive assignments shown. They test reference
-conflicts, joined different-label crops and separated same-label crops. Use the
-existing images and context; preserve canonical labels until decisions return.
-Then reconcile only supported corrections and rescore the same frozen replay.
-If the conflicts stand, reject this candidate and use the confirmed failure to
-choose one acquisition or matching change. Do not call source-batch consistency
-cross-batch identity accuracy or claim that a failed candidate proves all face
-recognition technology unsuitable.
+Capture now retains one same-exposure scene overview shared by faces from a
+source frame. It reuses the prepared detector image, copies it once when faces
+enter the bounded queue, and JPEG-encodes it on the existing gallery writer.
+Scene bytes are stored once per camera/run/frame and released with the last
+retained capture. Exact native face pixels are unchanged. Review preparation
+extracts the person view from that saved scene and freezes source bindings.
+Recorded video adds motion/context without replacing exact capture evidence;
+nearby exposures and body boxes remain explicit hints. Older crops still depend
+on whatever recordings survive; missing original frames cannot be reconstructed.
+
+The engine change is deployed; full local verification and the isolated Jetson
+scene-persistence smoke pass, and health recovered after synchronizing a partial
+interface rollout. Quiet health does not establish loaded capacity. Continue
+with the corrected benchmark and a small capture–rate–match–update rule. Review
+must inspect the face, hair, clothing, carried items and motion, give a brief
+reason for difficult decisions, and retain uncertainty. Do not add models or
+change thresholds to fit an unverified identity relation.
 
 ## Production acceptance after feasibility
 

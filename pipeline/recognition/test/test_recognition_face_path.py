@@ -375,6 +375,25 @@ def test_unchanged_full_face_queue_does_not_recopy_pixels(monkeypatch) -> None:
     assert pipeline.pending_face_count() == 8
 
 
+def test_deferred_faces_share_owned_same_frame_scene_after_camera_buffers_change():
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pipeline = RecognitionPipeline(AppConfig(), EnrollmentStore(), PoseKeypointFaceEmbedder(source),
+                                   anti_spoof_policy=AntiSpoofPolicy(enabled=False),
+                                   collection_interval=lambda *_: 0.)
+    tracks = [_track(), replace(_track(), track_id=8, pose_keypoints=_pose_points(offset_x=300))]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    overview = np.full((180, 320, 3), 37, dtype=np.uint8)
+    pipeline.prepare(frame, tracks, frame_index=1, timestamp_ms=33., context_frame=overview)
+    overview[:] = 255
+    frame[:] = 255
+    candidates = [pipeline.pop_pending_candidate(), pipeline.pop_pending_candidate()]
+    assert all(candidate is not None and candidate.frame_index == 1 for candidate in candidates)
+    assert candidates[0].scene is candidates[1].scene
+    assert candidates[0].scene.source_shape == (720, 1280)
+    assert np.all(candidates[0].scene.image == 37)
+    pipeline.close()
+
+
 def test_face_queue_keeps_best_crop_for_owner_without_evicting_another_track() -> None:
     target: dict[int, object] = {}
     first = SimpleNamespace(score=0.4, pad_status="untested")

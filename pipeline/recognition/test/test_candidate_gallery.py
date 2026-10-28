@@ -44,6 +44,7 @@ def _record(
     ambiguous: bool = False,
     quality_metrics: dict | None = None,
     face: np.ndarray | None = None,
+    scene=None,
 ) -> CaptureDecision:
     return store.record(
         run_id=run_id,
@@ -64,6 +65,7 @@ def _record(
         track_bbox=(0, 0, 120, 280),
         quality_metrics={"inter_eye_distance_px": 40, **(quality_metrics or {})},
         association_ambiguous=ambiguous,
+        scene=scene,
     )
 
 
@@ -75,6 +77,52 @@ def _store(path) -> CandidateFaceStore:
         max_captures=100,
         max_captures_per_encounter=3,
     )
+
+
+def test_saved_scene_is_shared_exported_and_released_with_its_last_capture(tmp_path, monkeypatch):
+    import weakref
+    from pipeline.recognition.live import CaptureScene
+    from pipeline.recognition.label_audit import prepare_review, audit_labels
+
+    path = tmp_path / 'faces.sqlite3'
+    store = _store(path)
+    scene = CaptureScene(np.full((180, 320, 3), 73, dtype=np.uint8), (720, 1280))
+    raw_scene = weakref.ref(scene.image)
+    encode = cv2.imencode
+    jpeg_calls = []
+
+    def counted_encode(extension, *args):
+        if extension == '.jpg':
+            jpeg_calls.append(extension)
+        return encode(extension, *args)
+
+    monkeypatch.setattr(cv2, 'imencode', counted_encode)
+    for track in (1, 2):
+        assert _record(store, track_id=track, frame_index=25, timestamp_ms=1000,
+                       vector=[1, 0], face_value=60 + track, scene=scene)
+    assert jpeg_calls == []
+    assert store.flush() == 2
+    assert jpeg_calls == ['.jpg']
+    assert raw_scene() is None
+    with sqlite3.connect(path) as database:
+        saved = database.execute('SELECT source_width,source_height,jpeg FROM capture_scenes').fetchall()
+        assert len(saved) == 1 and saved[0][:2] == (1280, 720)
+        assert np.allclose(cv2.imdecode(np.frombuffer(saved[0][2], dtype=np.uint8), 1), 73, atol=1)
+    packet = tmp_path / 'review'
+    assert prepare_review(path, packet)['context_images'] == 2
+    viewer = json.loads((packet / 'review-index.json').read_bytes())
+    contexts = [item['context'] for group in viewer['groups'] for item in group['items']]
+    assert contexts[0]['scene'] == contexts[1]['scene']
+    assert all(c['exact_exposure'] and c['recorded_frame_key'] == 'run-1:A:25' for c in contexts)
+    assert all((packet / c['person']).is_file() for c in contexts)
+    assert len(audit_labels(packet)['pending_items']) == 2
+    with sqlite3.connect(path) as database:
+        first = database.execute('SELECT capture_id FROM captures LIMIT 1').fetchone()[0]
+        database.execute('DELETE FROM captures WHERE capture_id=?', (first,))
+        assert database.execute('SELECT COUNT(*) FROM capture_scenes').fetchone()[0] == 1
+        database.execute('DELETE FROM captures')
+        assert database.execute('SELECT COUNT(*) FROM capture_scenes').fetchone()[0] == 0
+    store.close()
 
 
 @pytest.mark.parametrize("source_timestamp", [None, 2000.0])

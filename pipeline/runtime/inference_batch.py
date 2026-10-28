@@ -27,6 +27,7 @@ from pipeline.recognition.live import (
     RecognitionPipeline,
     RecognitionSnapshot,
 )
+from pipeline.preview.publish import prepared_detector_content
 
 
 PRODUCTION_BATCH_EXECUTION_CONTRACT = "tracker.observe.recognize/v2"
@@ -507,6 +508,8 @@ def process_model_batch(
             "frame_index": int(frame_indices[index]),
             "timestamp_ms": float(timestamps_ms[index]),
         }
+        if detector_frames is not None and getattr(pipeline, "collection_interval", None) is not None:
+            prepare_kwargs["context_frame"] = prepared_detector_content(detector_frames[index], frames[index].shape)[0]
         auxiliary_detections = getattr(tracked[index], "auxiliary_detections", ())
         if auxiliary_detections:
             prepare_kwargs["auxiliary_detections"] = auxiliary_detections
