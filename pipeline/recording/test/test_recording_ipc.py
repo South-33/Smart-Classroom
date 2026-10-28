@@ -6,7 +6,6 @@ import msgpack
 import numpy as np
 
 from pipeline.recording.ipc import (
-    VERSION,
     RecordingStreamReader,
     RecordingStreamWriter,
     _decode_metadata,
