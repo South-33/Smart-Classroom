@@ -1623,6 +1623,29 @@ def test_day_refresh_reuses_unchanged_parsed_manifests(tmp_path, monkeypatch):
         library.close()
 
 
+def test_recording_calendar_refresh_reuses_unchanged_parsed_manifests(tmp_path, monkeypatch):
+    from pipeline.recording import library as recording_library
+
+    root = tmp_path / "recordings"
+    _make_recording(root, "20260825_120000_first")
+    clock = [120.0]
+    monkeypatch.setattr(recording_library, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    library = RecordingLibrary(root=root)
+    try:
+        first = library.list_day_summaries()
+        original_load_manifest = recording_library.load_manifest
+
+        def fail_reparse(_session_dir):
+            raise AssertionError("unchanged calendar manifest was reparsed")
+
+        monkeypatch.setattr(recording_library, "load_manifest", fail_reparse)
+        clock[0] += 60.0
+        assert library.list_day_summaries() == first
+        monkeypatch.setattr(recording_library, "load_manifest", original_load_manifest)
+    finally:
+        library.close()
+
+
 def test_compact_calendar_joins_journal_without_event_details_and_recovers_corrupt_cache(tmp_path):
     import sqlite3
     from pipeline.attendance.store import AttendanceStore

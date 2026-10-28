@@ -683,16 +683,31 @@ async def read_attendance_day(
     """Resolve journal and recording evidence with exact covered footage links."""
     day = recordings._validate_day(day)
     start_epoch, end_epoch = recordings.day_bounds(day)
-    journal, recording = await asyncio.gather(
-        asyncio.to_thread(
-            read_attendance_events,
-            path=path,
-            start_epoch=start_epoch,
-            end_epoch=end_epoch,
-            limit=20_000,
-        ),
-        asyncio.to_thread(recordings.attendance_evidence, day),
+    journal = await asyncio.to_thread(
+        read_attendance_events,
+        path=path,
+        start_epoch=start_epoch,
+        end_epoch=end_epoch,
+        limit=20_000,
     )
+    journal_available = bool(journal.get("available", True))
+    journal_complete = journal_available and bool(journal.get("complete", True))
+    if journal_complete:
+        try:
+            recording_available = await asyncio.to_thread(
+                lambda: recordings.root().is_dir()
+            )
+        except OSError:
+            recording_available = False
+        recording = {
+            "available": recording_available,
+            "events": [],
+            "presence_events": [],
+            "review_events": [],
+        }
+    else:
+        recording = await asyncio.to_thread(recordings.attendance_evidence, day)
+        recording_available = bool(recording.get("available", False))
     journal_events = journal.get("events")
     if isinstance(journal_events, list) and journal_events:
         links = await asyncio.to_thread(
@@ -714,9 +729,6 @@ async def read_attendance_day(
             event["recording_timing_quality"] = link["timing_quality"]
             enriched.append(event)
         journal = {**journal, "events": enriched}
-    journal_available = bool(journal.get("available", True))
-    journal_complete = journal_available and bool(journal.get("complete", True))
-    recording_available = bool(recording.get("available", False))
     corrections = (
         await asyncio.to_thread(read_manual_passage_corrections, path=path)
         if journal_available
@@ -756,6 +768,13 @@ async def read_attendance_day(
         for payload in (journal, recording)
         if payload.get("available") is False and str(payload.get("error") or "").strip()
     ]
+    movement_summary = recording.get("movement_summary")
+    if not isinstance(movement_summary, dict):
+        movement_summary = {
+            "entries": sum(event.get("kind") == "entered" for event in events),
+            "exits": sum(event.get("kind") == "exited" for event in events),
+            "needs_review": 0,
+        }
     return {
         "available": available,
         "date": day,
@@ -763,11 +782,7 @@ async def read_attendance_day(
         "journal_complete": journal_complete,
         "recording_available": recording_available,
         "events": events,
-        "movement_summary": recording.get("movement_summary") or {
-            "entries": 0,
-            "exits": 0,
-            "needs_review": 0,
-        },
+        "movement_summary": movement_summary,
         "review_events": recording.get("review_events") or [],
         **({"error": "; ".join(errors)} if errors and not available else {}),
     }

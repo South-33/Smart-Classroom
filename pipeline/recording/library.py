@@ -249,7 +249,7 @@ class RecordingLibrary:
                 if not child.is_dir() or not manifest_path.is_file():
                     continue
                 try:
-                    manifest = load_manifest(child)
+                    _session_dir, manifest = self._cached_manifest(manifest_path)
                 except (OSError, ValueError, TypeError):
                     continue
                 started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
