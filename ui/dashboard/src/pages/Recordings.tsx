@@ -654,6 +654,11 @@ export function RecordingsPage({
           includeA,
           includeB,
           { boxes: showBoxes, pose: showPose, labels: showLabels },
+          (slot, frame) => {
+            if (frameRequest.current !== requestId || !frame) return;
+            if (slot === "A") setFrameA(frame.dataUrl);
+            else setFrameB(frame.dataUrl);
+          },
         );
         rememberFrame(frameCache.current, cacheKey, packet);
       }

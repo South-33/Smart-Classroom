@@ -363,6 +363,8 @@ it("keeps play or pause intent across skips and timeline scrubs", async () => {
       previewHost={previewHost}
     />,
   ));
+  expect(recordingFramePair).toHaveBeenCalled();
+  expect(vi.mocked(recordingFramePair).mock.calls.at(-1)?.[5]).toEqual(expect.any(Function));
 
   const play = previewHost.querySelector<HTMLButtonElement>(".tl-btn--play")!;
   const forward = previewHost.querySelector<HTMLButtonElement>('[aria-label="Forward 10 seconds"]')!;
