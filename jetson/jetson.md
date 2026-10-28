@@ -141,11 +141,12 @@ HttpOnly cookie and redirects to a clean URL. Run `smartcampus-share revoke` to
 invalidate the current link and cookie, or `smartcampus-share issue` again to
 rotate it.
 
-`smartcampus-media.service` reads the existing raw preview IPC and owns the one
-demand-driven browser JPEG representation. Operator and shared listeners read
-that encoded IPC and fan it to clients; neither listener encodes camera frames.
-This preserves latest-frame-wins behavior while avoiding duplicate work when
-both surfaces or many viewers are active.
+`smartcampus-media.service` reads the existing raw preview IPC and owns one
+demand-driven H.264/fMP4 representation per camera. Operator and shared
+listeners read that encoded IPC and fan the same fragments to clients; neither
+listener encodes camera frames. Terminal screen sharing stays JPEG because it is
+low-rate and separate from camera video. This avoids duplicate camera encoding
+when both surfaces or many viewers are active.
 
 Public ingress is intentionally not installed as a SmartCampus service. Point
 one HTTPS ingress at `http://127.0.0.1:8766` only. Tailscale Funnel is the first

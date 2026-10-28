@@ -378,11 +378,12 @@ share one decode and cached result.
 
 `smartcampus-media.service` is the one internal browser-media owner. The engine
 still publishes its raw latest preview for the physical terminal. The media owner
-watches short demand leases from both authority listeners, JPEG-encodes each new
-camera preview once only while somebody is watching, and publishes the encoded
-latest frame through internal shared memory. Both listeners fan those same bytes
-to their viewers. Slow viewers never create a frame backlog. LCD capture uses the
-same media owner but a separate demand lane.
+watches short demand leases from both authority listeners, software-encodes one
+H.264/fMP4 camera representation per camera only while somebody is watching, and
+publishes the latest keyframe fragment through internal shared memory. Both
+listeners fan those same fragments to their viewers, so adding viewers does not
+add camera encoders. LCD capture stays low-rate JPEG in the same media owner but
+uses a separate demand lane.
 
 Operator diagnostics cannot be enabled while a shared live viewer is connected,
 and shared live refuses to start if diagnostics were already active. This keeps
