@@ -49,8 +49,8 @@ class AutomaticRecordingPolicy:
     background_fps: float = 2.0
     event_fps: float = 15.0
     degraded_event_fps: float = 5.0
-    background_chunk_seconds: float = 30.0
-    pre_roll_chunks: int = 2
+    background_chunk_seconds: float = 60.0
+    pre_roll_chunks: int = 1
     event_chunk_seconds: float = 60.0
     event_post_roll_seconds: float = 10.0
     validation_audit_interval_seconds: float = 900.0

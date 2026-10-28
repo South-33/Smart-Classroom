@@ -716,7 +716,7 @@ def test_retention_keeps_continuous_background_without_storage_pressure(tmp_path
     assert result["validation_audit_count"] == 0
     assert result["validation_audit_bytes"] == 0
     assert result["pre_roll_chunks"] == 2
-    assert result["pre_roll_chunk_seconds"] == 30.0
+    assert result["pre_roll_chunk_seconds"] == 60.0
 
 
 def test_retention_publishes_union_coverage_by_campus_day(tmp_path, monkeypatch):
