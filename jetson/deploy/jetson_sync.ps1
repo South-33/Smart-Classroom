@@ -256,7 +256,6 @@ function Test-SyncExcluded {
         if (-not $WithDataBenchmarks -and $dirPath.StartsWith("data/benchmarks/")) { return $true }
         if (-not $WithDataJobs -and $dirPath.StartsWith("data/jobs/")) { return $true }
         if ($dirPath.StartsWith("data/runtime/")) { return $true }
-        if ($dirPath.StartsWith("data/student_enrollment_sessions/")) { return $true }
         if ($dirPath.StartsWith("data/trackers/")) { return $true }
     }
     elseif ($dirPath.StartsWith("data/")) {
@@ -530,7 +529,6 @@ try {
         "/*.onnx",
         "/*.pt",
         "/data/runtime/",
-        "/data/student_enrollment_sessions/",
         "/data/trackers/",
         "/Arducam Noise/",
         "/data/scenes/classroom_doorway_lidar/",

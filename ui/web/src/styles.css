@@ -2,11 +2,9 @@
   color: #f5f2ea;
   background: #070909;
   font-family: "Segoe UI", system-ui, sans-serif;
-  --panel: #111514;
   --line: rgba(245, 242, 234, .12);
   --muted: rgba(245, 242, 234, .62);
   --green: #64f28c;
-  --blue: #78c7ff;
   --red: #ff775f;
 }
 
@@ -146,54 +144,15 @@ button:focus-visible, input:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.face-target {
-  /*
-   * This box = the desired on-screen size of the FACE SKETCH LINES.
-   * The PNG has transparent padding — the actual face drawing is ~58% of
-   * the PNG canvas. The img is scaled up below to compensate.
-   */
-  --face-w: min(82vw, 56svh, 520px);
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: 44%;
-  width: var(--face-w);
-  height: calc(var(--face-w) * 1.3);
-  transform: translate(-50%, -50%);
-  overflow: visible;
-}
-.pose-guide-img {
-  /*
-   * Scale up ~1.75× so the drawn face fills .face-target.
-   * Transparent PNG padding overflows harmlessly outside.
-   */
-  position: absolute;
-  width: 175%;
-  height: 175%;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  object-fit: contain;
-  mix-blend-mode: screen;
-  opacity: 0.3;
-  pointer-events: none;
-  animation: pose-fade-in 0.35s ease;
-}
 @keyframes pose-fade-in {
   from { opacity: 0; transform: translate(-50%, -50%) scale(0.97); }
   to   { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
 }
 /* Landscape: height-constrained (tablet/laptop) */
 @media (orientation: landscape) {
-  .face-target {
-    --face-w: min(38vw, 66vh, 440px);
-  }
 }
 /* Larger portrait screens (tablet portrait, big phones) */
 @media (min-width: 430px) and (orientation: portrait) {
-  .face-target {
-    --face-w: min(68vw, 50vh, 500px);
-  }
 }
 .capture-frame {
   --frame-w: min(74vw, 42svh, 470px);
@@ -290,33 +249,6 @@ button:focus-visible, input:focus-visible {
   border-left: 2px solid var(--capture-color);
   border-radius: 0 0 0 12px;
 }
-.distance-ring {
-  position: absolute;
-  top: 38%;
-  left: 50%;
-  width: 56%;
-  aspect-ratio: 1;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity .4s ease, border-color .4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .4s ease;
-}
-.distance-ring.visible {
-  opacity: 1;
-  border-color: rgba(255,250,240,.25);
-}
-.distance-ring.ok {
-  border-color: rgba(100,242,140,.42);
-  box-shadow: 0 0 32px rgba(100,242,140,.12), inset 0 0 32px rgba(100,242,140,.04);
-}
-.distance-ring.far {
-  animation: ring-breathe-in 2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-}
-.distance-ring.close {
-  animation: ring-breathe-out 2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-}
 @keyframes ring-breathe-in {
   0%, 100% {
     transform: translate(-50%, -50%) scale(1);
@@ -351,7 +283,6 @@ button:focus-visible, input:focus-visible {
     --frame-w: min(70vw, 44vh, 480px);
   }
 }
-.target-overlay,
 .tracker-overlay {
   position: absolute;
   z-index: 3;
@@ -360,47 +291,6 @@ button:focus-visible, input:focus-visible {
   height: 100%;
   pointer-events: none;
   overflow: visible;
-}
-.target-overlay { filter: drop-shadow(0 0 8px rgba(0,0,0,.42)); z-index: 4; }
-.target-line,
-.live-line,
-.mesh-line {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.target-line {
-  stroke: rgba(255, 250, 240, .42);
-  stroke-width: 1.35px;
-  stroke-dasharray: 9 12;
-}
-.tessellation-mesh {
-  fill: none;
-  stroke: rgba(120, 199, 255, .08);
-  stroke-width: .2px;
-  vector-effect: non-scaling-stroke;
-}
-.mesh-line {
-  stroke: rgba(120, 199, 255, .25);
-  stroke-width: .4px;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 2 4;
-}
-.live-line {
-  stroke: rgba(120, 199, 255, .1);
-  stroke-width: .8px;
-  stroke-dasharray: 1 6;
-}
-.tracker-dot {
-  fill: rgba(120, 199, 255, .45);
-  stroke: none;
-}
-.tracker-anchor {
-  fill: #fff;
-  stroke: rgba(120, 199, 255, .8);
-  stroke-width: .15;
-  vector-effect: non-scaling-stroke;
 }
 .student-guidance {
   position: absolute;
@@ -417,138 +307,6 @@ button:focus-visible, input:focus-visible {
 .student-guidance.idle {
   top: auto;
   bottom: 14px;
-}
-.pose-meter {
-  width: min(52vw, 220px);
-  padding: 4px 0;
-}
-.pose-meter.vertical {
-  width: 34px;
-  height: 160px;
-  padding: 0;
-}
-.pose-meter-track {
-  position: relative;
-  display: block;
-  height: 18px;
-}
-.pose-meter.vertical .pose-meter-track {
-  width: 34px;
-  height: 160px;
-}
-.pose-meter-track::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255,250,240,.52), rgba(255,250,240,.34));
-  transform: translateY(-50%);
-  box-shadow: 0 2px 14px rgba(0,0,0,.38);
-}
-.pose-meter.vertical .pose-meter-track::before {
-  left: 50%;
-  right: auto;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  height: auto;
-  transform: translateX(-50%);
-}
-.pose-meter-zone {
-  position: absolute;
-  top: 50%;
-  height: 8px;
-  min-width: 22px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #7af5a0, #54e87a);
-  transform: translateY(-50%);
-  box-shadow: 0 0 18px rgba(100,242,140,.4), inset 0 1px 0 rgba(255,255,255,.22);
-}
-.pose-meter.vertical .pose-meter-zone {
-  left: 50%;
-  width: 8px;
-  min-width: 0;
-  min-height: 22px;
-  transform: translateX(-50%);
-}
-.pose-meter-center {
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 999px;
-  background: rgba(255,250,240,.66);
-  transform: translateX(-50%);
-}
-.pose-meter.vertical .pose-meter-center {
-  left: 2px;
-  right: 2px;
-  top: auto;
-  bottom: 0;
-  width: auto;
-  height: 2px;
-  transform: none;
-}
-.pose-meter-marker {
-  position: absolute;
-  top: 50%;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  aspect-ratio: 1;
-  border: 2px solid rgba(5,5,5,.18);
-  border-radius: 999px;
-  color: #050505;
-  background: var(--marker-color, #ff3f32);
-  box-shadow: 0 0 0 3px var(--marker-glow, rgba(255,63,50,.28)), 0 8px 18px rgba(0,0,0,.34);
-  font-size: 16px;
-  font-style: normal;
-  font-weight: 950;
-  line-height: 1;
-  padding-bottom: 1px;
-  transform: translate(-50%, -50%);
-  transition: background .15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .15s ease, border-color .15s ease;
-  will-change: left;
-}
-.pose-meter.vertical .pose-meter-marker {
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-.pose-meter.guide-ok .pose-meter-marker {
-  border-color: rgba(216,255,225,.9);
-}
-.pose-meter.matched .pose-meter-marker {
-  box-shadow: 0 0 22px var(--marker-glow, rgba(100,242,140,.5)), 0 8px 18px rgba(0,0,0,.28);
-}
-.hold-arc {
-  position: absolute;
-  inset: -5px;
-  width: calc(100% + 10px);
-  height: calc(100% + 10px);
-  pointer-events: none;
-  transform: rotate(-90deg);
-}
-.hold-arc circle {
-  fill: none;
-  stroke: #64f28c;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 6px rgba(100,242,140,.55));
-}
-.pose-meter-label {
-  display: block;
-  color: rgba(255,250,240,.45);
-  font-size: 9px;
-  font-weight: 850;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  text-align: center;
-  margin-top: 2px;
-  text-shadow: 0 2px 8px rgba(0,0,0,.6);
 }
 .student-guidance span {
   padding: 8px 18px;
@@ -586,55 +344,12 @@ button:focus-visible, input:focus-visible {
 .student-guidance b {
   display: none;
 }
-.student-guidance.nose-match {
-  top: 38px;
-}
-.student-guidance.nose-match span {
-  color: rgba(255,250,240,.72);
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  padding: 2px 0;
-}
-.student-guidance.nose-match .guidance-secondary {
-  display: none;
-}
 .guidance-secondary {
   color: rgba(255,250,240,.55);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .02em;
   text-shadow: 0 2px 12px rgba(0,0,0,.7);
-}
-.progress-dots {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  flex-wrap: nowrap;
-  min-height: 9px;
-}
-.progress-dots i {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255,250,240,.35);
-  background: transparent;
-  font-style: normal;
-  transition: all .25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.progress-dots i.done {
-  border-color: #64f28c;
-  background: #64f28c;
-  box-shadow: 0 0 6px rgba(100,242,140,.3);
-}
-.progress-dots i.active {
-  border-color: var(--capture-color);
-  background: var(--capture-color);
-  box-shadow: 0 0 10px var(--capture-glow);
-  transform: scale(1.2);
 }
 .sweep-pose-map {
   position: relative;
@@ -711,88 +426,6 @@ button:focus-visible, input:focus-visible {
   18% { opacity: .88; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.035); }
 }
-.student-sheet {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px 12px;
-  background: rgba(16, 16, 16, .96);
-}
-.student-status-copy {
-  display: grid;
-  gap: 4px;
-}
-.student-status-copy strong {
-  color: #fffaf0;
-  font-size: 16px;
-  line-height: 1.1;
-}
-.student-status-copy span {
-  max-width: 560px;
-  color: rgba(245, 242, 234, .68);
-  font-size: 13px;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.student-status-copy em {
-  color: rgba(120, 199, 255, .78);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 850;
-  letter-spacing: .04em;
-}
-.student-sheet label {
-  display: grid;
-  gap: 5px;
-}
-.student-sheet label span {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.student-sheet input {
-  min-height: 42px;
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: 12px;
-  padding: 0 14px;
-  color: #f5f2ea;
-  background: rgba(255,255,255,.06);
-}
-.pose-row {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-.pose-row em {
-  padding: 5px 8px;
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-.pose-row em.active {
-  color: #06120a;
-  background: var(--green);
-  border-color: var(--green);
-}
-.pose-row em.done {
-  color: #dfffe6;
-  border-color: rgba(100,242,140,.42);
-  background: rgba(100,242,140,.12);
-}
-.student-error {
-  padding: 13px;
-  border: 1px solid rgba(255,119,95,.36);
-  border-radius: 14px;
-  color: #ffd7cf;
-  background: rgba(255,119,95,.12);
-}
 .upload-progress {
   display: grid;
   gap: 7px;
@@ -846,21 +479,6 @@ button:focus-visible, input:focus-visible {
 }
 .upload-progress.failed i {
   background: var(--red);
-}
-.student-primary {
-  min-height: 48px;
-  border: 0;
-  border-radius: 999px;
-  color: #050505;
-  background: #fffaf0;
-  cursor: pointer;
-  font-weight: 950;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.student-primary:disabled {
-  opacity: .55;
-  cursor: not-allowed;
 }
 .name-gate {
   position: absolute;
@@ -965,27 +583,11 @@ button:focus-visible, input:focus-visible {
 }
 
 @media (max-width: 860px) {
-  .station-header, .hero-panel, .active-session, .session-title-row, .section-head {
-    grid-template-columns: 1fr;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .active-session { grid-template-columns: 1fr; }
-  .coverage-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero-side { justify-content: flex-start; }
-  .guidance-panel { display: none; }
 }
 
 @media (max-height: 720px) {
   .capture-frame {
     --frame-w: min(74vw, 40svh, 440px);
-  }
-  .student-sheet {
-    gap: 8px;
-    padding: 12px;
-  }
-  .guidance-panel {
-    display: none;
   }
 }
 
