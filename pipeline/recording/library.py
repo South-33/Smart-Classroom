@@ -173,6 +173,15 @@ class RecordingLibrary:
         self._day_cache: OrderedDict[str, _DaySnapshot] = OrderedDict()
         self._day_summary_lock = threading.Lock()
         self._day_summary_cache: tuple[str, list[dict[str, Any]]] | None = None
+        self._day_summary_sessions: dict[
+            str,
+            tuple[
+                tuple[int, int],
+                float | None,
+                float,
+                tuple[tuple[float, float], ...],
+            ],
+        ] = {}
 
     def close(self) -> None:
         with self._decoder_lock:
@@ -190,6 +199,7 @@ class RecordingLibrary:
             self._day_cache.clear()
         with self._day_summary_lock:
             self._day_summary_cache = None
+            self._day_summary_sessions.clear()
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -234,62 +244,84 @@ class RecordingLibrary:
             cached = self._day_summary_cache
             if cached is not None and cached[0] == generation:
                 return [dict(item) for item in cached[1][: max(1, int(limit))]]
-        if not root.is_dir():
-            return []
-        days: set[str] = set()
-        coverage_by_day: dict[str, list[tuple[float, float]]] = {}
-        try:
-            entries = root.iterdir()
-            for child in entries:
-                name = child.name
-                stamp = name[:8]
-                if len(name) >= 9 and name[8] == "_" and stamp.isdigit():
+            if not root.is_dir():
+                return []
+            days: set[str] = set()
+            coverage_by_day: dict[str, list[tuple[float, float]]] = {}
+            seen: set[str] = set()
+            try:
+                with os.scandir(root) as sessions:
+                    names = [session.name for session in sessions]
+                for name in names:
+                    stamp = name[:8]
+                    if len(name) < 9 or name[8] != "_" or not stamp.isdigit():
+                        continue
+                    seen.add(name)
                     days.add(f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}")
-                manifest_path = child / "manifest.json"
-                if not child.is_dir() or not manifest_path.is_file():
-                    continue
-                try:
-                    _session_dir, manifest = self._cached_manifest(manifest_path)
-                except (OSError, ValueError, TypeError):
-                    continue
-                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
-                duration = self._coverage_duration(manifest)
-                if started_at is None or duration <= 0.0:
-                    continue
-                start_day = datetime.fromisoformat(self.site_day(started_at)).date()
-                end_day = datetime.fromisoformat(
-                    self.site_day(max(started_at, started_at + duration - 0.001))
-                ).date()
-                current = start_day
-                while current <= end_day:
-                    day_value = current.isoformat()
-                    days.add(day_value)
-                    day_start, day_end = self.day_bounds(day_value)
-                    for interval in self._coverage_intervals(manifest):
-                        interval_start = started_at + max(0.0, float(interval["start_seconds"]))
-                        interval_end = started_at + max(0.0, float(interval["end_seconds"]))
-                        clipped_start = max(day_start, interval_start)
-                        clipped_end = min(day_end, interval_end)
-                        if clipped_end > clipped_start:
-                            coverage_by_day.setdefault(day_value, []).append((clipped_start, clipped_end))
-                    current += timedelta(days=1)
-        except OSError:
-            return []
-        summaries: list[dict[str, Any]] = []
-        for day_value in sorted(days, reverse=True)[: max(1, int(limit))]:
-            merged: list[list[float]] = []
-            for start, end in sorted(coverage_by_day.get(day_value, [])):
-                if merged and start <= merged[-1][1]:
-                    merged[-1][1] = max(merged[-1][1], end)
-                else:
-                    merged.append([start, end])
-            summaries.append({
-                "date": day_value,
-                "coverage_seconds": round(sum(end - start for start, end in merged), 3),
-            })
-        with self._day_summary_lock:
+                    manifest_path = root / name / "manifest.json"
+                    try:
+                        stat = manifest_path.stat()
+                        signature = (int(stat.st_mtime_ns), int(stat.st_size))
+                    except OSError:
+                        continue
+                    compact = self._day_summary_sessions.get(name)
+                    if compact is None or compact[0] != signature:
+                        try:
+                            manifest = load_manifest(manifest_path.parent)
+                        except (OSError, ValueError, TypeError):
+                            continue
+                        started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                        duration = self._coverage_duration(manifest)
+                        intervals = tuple(
+                            (
+                                max(0.0, float(interval["start_seconds"])),
+                                max(0.0, float(interval["end_seconds"])),
+                            )
+                            for interval in self._coverage_intervals(manifest)
+                        )
+                        compact = (signature, started_at, duration, intervals)
+                        self._day_summary_sessions[name] = compact
+                    _signature, started_at, duration, intervals = compact
+                    if started_at is None or duration <= 0.0:
+                        continue
+                    start_day = datetime.fromisoformat(self.site_day(started_at)).date()
+                    end_day = datetime.fromisoformat(
+                        self.site_day(max(started_at, started_at + duration - 0.001))
+                    ).date()
+                    current = start_day
+                    while current <= end_day:
+                        day_value = current.isoformat()
+                        days.add(day_value)
+                        day_start, day_end = self.day_bounds(day_value)
+                        for interval_start_seconds, interval_end_seconds in intervals:
+                            interval_start = started_at + interval_start_seconds
+                            interval_end = started_at + interval_end_seconds
+                            clipped_start = max(day_start, interval_start)
+                            clipped_end = min(day_end, interval_end)
+                            if clipped_end > clipped_start:
+                                coverage_by_day.setdefault(day_value, []).append((clipped_start, clipped_end))
+                        current += timedelta(days=1)
+            except OSError:
+                return []
+            self._day_summary_sessions = {
+                name: compact
+                for name, compact in self._day_summary_sessions.items()
+                if name in seen
+            }
+            summaries: list[dict[str, Any]] = []
+            for day_value in sorted(days, reverse=True)[: max(1, int(limit))]:
+                merged: list[list[float]] = []
+                for start, end in sorted(coverage_by_day.get(day_value, [])):
+                    if merged and start <= merged[-1][1]:
+                        merged[-1][1] = max(merged[-1][1], end)
+                    else:
+                        merged.append([start, end])
+                summaries.append({
+                    "date": day_value,
+                    "coverage_seconds": round(sum(end - start for start, end in merged), 3),
+                })
             self._day_summary_cache = (generation, [dict(item) for item in summaries])
-        return [dict(item) for item in summaries]
+            return [dict(item) for item in summaries]
 
     @staticmethod
     def day_bounds(day: str) -> tuple[float, float]:
@@ -334,12 +366,18 @@ class RecordingLibrary:
             for name in RecordingLibrary._day_session_names(root, day)
         ]
 
-    def _cached_manifest(self, manifest_path: Path) -> tuple[Path, dict[str, Any]]:
+    def _cached_manifest(
+        self,
+        manifest_path: Path,
+        *,
+        signature: tuple[int, int] | None = None,
+    ) -> tuple[Path, dict[str, Any]]:
         """Load one manifest once per on-disk signature."""
 
         session_dir = manifest_path.parent
-        stat = manifest_path.stat()
-        signature = (int(stat.st_mtime_ns), int(stat.st_size))
+        if signature is None:
+            stat = manifest_path.stat()
+            signature = (int(stat.st_mtime_ns), int(stat.st_size))
         session_id = session_dir.name
         with self._session_lock:
             cached = self._session_cache.get(session_id)
@@ -383,6 +421,7 @@ class RecordingLibrary:
             self._day_cache.clear()
         with self._day_summary_lock:
             self._day_summary_cache = None
+            self._day_summary_sessions.clear()
         with self._attendance_lock:
             self._attendance_cache.clear()
 
@@ -396,7 +435,8 @@ class RecordingLibrary:
                 return cached
 
         manifest_paths = self._day_manifest_paths(root, day)
-        revision = f"{root}:{self._manifest_revision(manifest_paths)}"
+        manifest_revision, inventory = self._manifest_inventory(manifest_paths)
+        revision = f"{root}:{manifest_revision}"
         with self._day_lock:
             cached = self._day_cache.get(day)
             if cached is not None and cached.revision == revision:
@@ -411,9 +451,12 @@ class RecordingLibrary:
                 return refreshed
 
         manifests: list[tuple[Path, dict[str, Any]]] = []
-        for manifest_path in manifest_paths:
+        for manifest_path, signature in inventory:
             try:
-                session_dir, manifest = self._cached_manifest(manifest_path)
+                session_dir, manifest = self._cached_manifest(
+                    manifest_path,
+                    signature=signature,
+                )
                 manifests.append((session_dir, manifest))
             except (OSError, ValueError, TypeError):
                 continue
@@ -864,28 +907,32 @@ class RecordingLibrary:
         return corrections, hashlib.sha256(encoded).hexdigest()[:20]
 
     @staticmethod
-    def _manifest_revision(manifest_paths: list[Path]) -> str:
-        """Cheaply fingerprint finalized manifest metadata without parsing it.
+    def _manifest_inventory(
+        manifest_paths: list[Path],
+    ) -> tuple[str, list[tuple[Path, tuple[int, int]]]]:
+        """Fingerprint manifests and retain the signatures for the load pass.
 
         Day/year browsing calls this often. Stat calls are far cheaper than
         reopening and decoding hundreds of JSON manifests, and any finalized
         manifest rewrite changes the revision so the semantic cache remains
-        correct after review-summary backfills.
+        correct after review-summary backfills. Returning the signatures keeps
+        a cold day load from statting every manifest a second time.
         """
 
         digest = hashlib.blake2b(digest_size=8)
         digest.update(f"catalog-v{CATALOG_SEMANTICS_VERSION}".encode("ascii"))
-        count = 0
+        inventory: list[tuple[Path, tuple[int, int]]] = []
         for path in sorted(manifest_paths, key=lambda item: item.parent.name):
             try:
                 stat = path.stat()
             except OSError:
                 continue
-            count += 1
+            signature = (int(stat.st_mtime_ns), int(stat.st_size))
+            inventory.append((path, signature))
             digest.update(path.parent.name.encode("utf-8", errors="replace"))
-            digest.update(int(stat.st_mtime_ns).to_bytes(8, "little", signed=False))
-            digest.update(int(stat.st_size).to_bytes(8, "little", signed=False))
-        return f"{count:x}-{digest.hexdigest()}"
+            digest.update(signature[0].to_bytes(8, "little", signed=False))
+            digest.update(signature[1].to_bytes(8, "little", signed=False))
+        return f"{len(inventory):x}-{digest.hexdigest()}", inventory
 
     def _recorder_snapshot(self) -> dict[str, Any] | None:
         status = read_recorder_status(
