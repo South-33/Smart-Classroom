@@ -358,9 +358,14 @@ output owners; source pixels and labels are durable. The older cross-packet
 reconciliation is superseded. The 193-crop development review has no established
 independence; the 59-crop later reviewer confirmed model-guided labels and
 norm-based quality grading. Both remain diagnostic evidence. The candidate
-and next-day predictions stay frozen. `visual-audit` combines these 252 crops
-with empty decisions and only official full-enrollment references for a fresh
-visual-only review. It audits the frozen replay, not a pristine untouched holdout.
+and next-day predictions stay frozen. The completed `visual-audit` supplies
+submitter-attested visual-only labels for these 252 crops. Against them, the
+candidate has 12 mixed profiles and the older rule has two; neither meets the
+product goal. `frozen-visual-assessment.json` retains the source-bound comparison,
+known-person routes, retained quality and integrity checks. Six targeted visual
+adjudications in the same packet must resolve reference/label contradictions
+before selecting the next change. This audits a frozen replay, not a pristine
+untouched holdout.
 The later packet selected 59 whole-batch
 sources with retained scene context from 147 next-day inputs, using availability
 rather than model scores. The other sources remain outside fitting; missing
