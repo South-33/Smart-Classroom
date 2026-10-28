@@ -57,7 +57,6 @@ type FrameGuidanceMetadata = {
   stability?: number;
   faceCount?: number;
   guideOk?: boolean;
-  holdProgress?: number;
   captureEligible?: boolean;
   poseTrusted?: boolean;
 };
@@ -156,13 +155,11 @@ async function promiseWithTimeout<T>(promise: Promise<T>, timeoutMs: number, lab
   }
 }
 
-function mapCoverPoint(
-  point: { x: number; y: number },
-  video: HTMLVideoElement | null,
-  container: HTMLElement | null
-): { x: number; y: number } {
-  if (!video || !container || !video.videoWidth || !video.videoHeight || !container.clientWidth || !container.clientHeight) {
-    return point;
+type CoverTransform = { xScale: number; xOffset: number; yScale: number; yOffset: number };
+
+function coverTransform(video: HTMLVideoElement, container: HTMLElement | null): CoverTransform {
+  if (!container || !video.videoWidth || !video.videoHeight || !container.clientWidth || !container.clientHeight) {
+    return { xScale: 1, xOffset: 0, yScale: 1, yOffset: 0 };
   }
   const videoAspect = video.videoWidth / video.videoHeight;
   const containerAspect = container.clientWidth / container.clientHeight;
@@ -170,15 +167,19 @@ function mapCoverPoint(
     const renderedWidth = container.clientHeight * videoAspect;
     const cropX = (renderedWidth - container.clientWidth) / 2;
     return {
-      x: (point.x * renderedWidth - cropX) / container.clientWidth,
-      y: point.y,
+      xScale: renderedWidth / container.clientWidth,
+      xOffset: -cropX / container.clientWidth,
+      yScale: 1,
+      yOffset: 0,
     };
   }
   const renderedHeight = container.clientWidth / videoAspect;
   const cropY = (renderedHeight - container.clientHeight) / 2;
   return {
-    x: point.x,
-    y: (point.y * renderedHeight - cropY) / container.clientHeight,
+    xScale: 1,
+    xOffset: 0,
+    yScale: renderedHeight / container.clientHeight,
+    yOffset: -cropY / container.clientHeight,
   };
 }
 
@@ -363,7 +364,6 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
     stability: finiteMetric(guidance.stability),
     faceCount: Number.isFinite(guidance.faceCount) ? guidance.faceCount : undefined,
     guideOk: guidance.guideOk,
-    holdProgress: finiteMetric(guidance.holdProgress),
     captureEligible: qualityOk,
     poseTrusted: qualityOk && poseTrusted,
   };
@@ -584,7 +584,6 @@ function StudentCapture({
   const captureFlashRef = useRef<string | null>(null);
   const startedAtRef = useRef<number>(0);
   const previousLandmarksRef = useRef<any[] | null>(null);
-  const stableSinceRef = useRef<number | null>(null);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
   const uploadingRef = useRef(false);
   const capturingRef = useRef(false);
@@ -904,19 +903,18 @@ function StudentCapture({
         return;
       }
       lastAnalyzedMediaTimeRef.current = mediaTime;
-      void guidanceLoop(displayNow)
-        .then(() => {
-          if (guidanceFailureCountRef.current >= 12) setError(null);
-          guidanceFailureCountRef.current = 0;
-        })
-        .catch((cause) => {
-          guidanceFailureCountRef.current += 1;
-          if (guidanceFailureCountRef.current === 12) {
-            const detail = cause instanceof Error ? `: ${cause.message}` : "";
-            setError(`Face tracker is recovering${detail}`);
-          }
-          scheduleGuidanceLoop();
-        });
+      try {
+        guidanceLoop(displayNow);
+        if (guidanceFailureCountRef.current >= 12) setError(null);
+        guidanceFailureCountRef.current = 0;
+      } catch (cause) {
+        guidanceFailureCountRef.current += 1;
+        if (guidanceFailureCountRef.current === 12) {
+          const detail = cause instanceof Error ? `: ${cause.message}` : "";
+          setError(`Face tracker is recovering${detail}`);
+        }
+        scheduleGuidanceLoop();
+      }
     });
   }
 
@@ -968,7 +966,6 @@ function StudentCapture({
     if (!cameraReady || !modelReady || capturing || uploading) return;
     setAcceptedFrameCount(0);
     previousLandmarksRef.current = null;
-    stableSinceRef.current = null;
     lastAnalyzedMediaTimeRef.current = -1;
     lastGuidanceUiUpdateRef.current = -Infinity;
     guidanceFailureCountRef.current = 0;
@@ -1003,12 +1000,11 @@ function StudentCapture({
     }
   }, [nameConfirmed, cameraReady, modelReady, sweepOnboardingStarted]);
 
-  async function guidanceLoop(now: number) {
+  function guidanceLoop(now: number) {
     const videoElement = videoRef.current;
     const cameraElement = cameraRef.current;
     const landmarker = landmarkerRef.current;
-    const target = POSE_TARGET_BY_BUCKET.frontal;
-    if (!videoElement || !landmarker || !target || videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoElement.videoWidth || !videoElement.videoHeight) {
+    if (!videoElement || !landmarker || videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoElement.videoWidth || !videoElement.videoHeight) {
       scheduleGuidanceLoop();
       return;
     }
@@ -1027,10 +1023,8 @@ function StudentCapture({
     const analysis = analyzeFaceFrame(
       landmarker,
       analysisCanvas,
-      target,
       previousLandmarksRef.current,
-      stableSinceRef.current,
-      now
+      now,
     );
 
     if (overlayCanvasRef.current && capturingRef.current) {
@@ -1048,33 +1042,14 @@ function StudentCapture({
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
         const captureActive = Boolean(captureFlashRef.current);
-        const meshStroke = captureActive ? "rgba(128, 255, 166, 0.34)" : "rgba(120, 199, 255, 0.25)";
         const anchorStroke = captureActive ? "rgba(128, 255, 166, 0.92)" : "rgba(120, 199, 255, 0.8)";
         const anchorFill = captureActive ? "#d9ffe1" : "#fff";
         const pointFill = captureActive ? "rgba(128, 255, 166, 0.62)" : "rgba(120, 199, 255, 0.45)";
+        const cover = coverTransform(videoElement, cameraElement);
 
-        ctx.strokeStyle = meshStroke;
-        ctx.lineWidth = captureActive ? 0.55 : 0.4;
-        ctx.setLineDash([2, 4]);
-        ctx.beginPath();
-        for (const path of analysis.result.meshPaths) {
-          if (!path.points.length) continue;
-          const pt0 = mapCoverPoint(path.points[0], videoElement, cameraElement);
-          ctx.moveTo(pt0.x * w, pt0.y * h);
-          for (let i = 1; i < path.points.length; i++) {
-            const pti = mapCoverPoint(path.points[i], videoElement, cameraElement);
-            ctx.lineTo(pti.x * w, pti.y * h);
-          }
-        }
-        ctx.stroke();
-
-
-
-        ctx.setLineDash([]);
         for (const point of analysis.result.livePoints) {
-          const pt = mapCoverPoint(point, videoElement, cameraElement);
-          const cx = pt.x * w;
-          const cy = pt.y * h;
+          const cx = (point.x * cover.xScale + cover.xOffset) * w;
+          const cy = (point.y * cover.yScale + cover.yOffset) * h;
           ctx.beginPath();
           if (point.emphasis === "anchor") {
             ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
@@ -1097,7 +1072,6 @@ function StudentCapture({
     }
 
     previousLandmarksRef.current = analysis.landmarks;
-    stableSinceRef.current = analysis.stableSince;
     // Keep the canvas tracker at the full analysis rate without forcing React
     // to reconcile a large landmark payload for every camera frame on phones.
     if (now - lastGuidanceUiUpdateRef.current >= 1000 / 15) {

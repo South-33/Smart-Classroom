@@ -8,8 +8,6 @@ export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" |
 
 export type PoseTarget = {
   bucket: PoseBucket;
-  title: string;
-  instruction: string;
   yaw: [number, number];
   pitch: [number, number];
   roll: [number, number];
@@ -18,20 +16,12 @@ export type PoseTarget = {
 type GuidePoint = {
   x: number;
   y: number;
-  kind: "target" | "live";
   emphasis?: "dust" | "anchor";
 };
 
-type GuidePath = {
-  id: string;
-  points: GuidePoint[];
-};
 
 export type FaceGuidanceResult = {
-  ok: boolean;
   guideOk: boolean;
-  prompt: string;
-  holdProgress: number;
   poseBucket: PoseBucket;
   yaw: number;
   pitch: number;
@@ -44,11 +34,6 @@ export type FaceGuidanceResult = {
   stability: number;
   faceCount: number;
   livePoints: GuidePoint[];
-  targetPoints: GuidePoint[];
-  livePaths: GuidePath[];
-  targetPaths: GuidePath[];
-  meshPaths: GuidePath[];
-  allLandmarks: Array<{ x: number; y: number }>;
 };
 
 type FaceFrameSource = HTMLVideoElement | HTMLCanvasElement;
@@ -59,41 +44,32 @@ type FaceQuality = {
   brightnessStd: number;
   blurScore: number;
 };
+type LandmarkBounds = { minX: number; maxX: number; minY: number; maxY: number };
 
 const STABILITY_LANDMARKS = [
   10, 152, 234, 454, 1, 4, 33, 133, 362, 263, 61, 291, 13, 14, 199, 164
 ];
 
-const FACE_WIREFRAME = [
-  { id: "left-brow", indices: [70, 63, 105, 66, 107] },
-  { id: "right-brow", indices: [336, 296, 334, 293, 300] },
-  { id: "left-eye", indices: [33, 160, 158, 133, 153, 144, 33] },
-  { id: "right-eye", indices: [362, 385, 387, 263, 373, 380, 362] },
-  { id: "nose", indices: [168, 6, 197, 195, 5, 4, 1, 2, 98, 97, 2, 327, 326] },
-  { id: "mouth", indices: [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146, 61] },
-  { id: "jaw", indices: [234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 454] },
-];
-
 const TRACKER_DUST_LANDMARKS = [
-  168, 6, 197, 195, 5, 4, 1, 2, 0, 17, 152
+  168, 6, 197, 195, 5, 4, 2, 0, 17
 ];
 
 const TRACKER_LEFT_LANDMARKS = [
-  70, 63, 105, 66, 107, 33, 160, 158, 133, 153, 144,
+  70, 63, 105, 66, 107, 160, 158, 153, 144,
   61, 185, 40, 39, 37, 84, 181, 91, 146
 ];
 
 const TRACKER_RIGHT_LANDMARKS = [
-  336, 296, 334, 293, 300, 362, 385, 387, 263, 373, 380,
+  336, 296, 334, 293, 300, 385, 387, 373, 380,
   267, 269, 270, 409, 291, 375, 321, 405, 314
 ];
 
 const TRACKER_LEFT_OUTER_LANDMARKS = [
-  234, 93, 132, 58, 172, 136, 150, 149, 176, 148
+  93, 132, 58, 172, 136, 150, 149, 176, 148
 ];
 
 const TRACKER_RIGHT_OUTER_LANDMARKS = [
-  377, 400, 378, 379, 365, 397, 288, 361, 323, 454
+  377, 400, 378, 379, 365, 397, 288, 361, 323
 ];
 
 const TRACKER_ANCHOR_CENTER = [10, 1, 152];
@@ -102,65 +78,16 @@ const TRACKER_ANCHOR_RIGHT = [362, 263];
 const TRACKER_ANCHOR_LEFT_OUTER = [234];
 const TRACKER_ANCHOR_RIGHT_OUTER = [454];
 
-type StaticGuidePath = { id: string; points: Array<[number, number]> };
-
-function mirrorGuide(paths: StaticGuidePath[]): StaticGuidePath[] {
-  return paths.map((path) => ({
-    id: path.id,
-    points: path.points.map(([x, y]) => [1 - x, y]),
-  }));
-}
-
-const FRONTAL_GUIDE: StaticGuidePath[] = [
-  { id: "outline", points: [[0.25, 0.25], [0.2, 0.38], [0.21, 0.54], [0.27, 0.7], [0.38, 0.82], [0.5, 0.86], [0.62, 0.82], [0.73, 0.7], [0.79, 0.54], [0.8, 0.38], [0.75, 0.25]] },
-  { id: "left-brow", points: [[0.27, 0.28], [0.36, 0.25], [0.45, 0.27]] },
-  { id: "right-brow", points: [[0.55, 0.27], [0.64, 0.25], [0.73, 0.28]] },
-  { id: "left-eye", points: [[0.3, 0.38], [0.37, 0.35], [0.44, 0.38], [0.37, 0.41], [0.3, 0.38]] },
-  { id: "right-eye", points: [[0.56, 0.38], [0.63, 0.35], [0.7, 0.38], [0.63, 0.41], [0.56, 0.38]] },
-  { id: "nose", points: [[0.5, 0.37], [0.48, 0.5], [0.46, 0.59], [0.5, 0.62], [0.54, 0.59]] },
-  { id: "mouth", points: [[0.37, 0.7], [0.45, 0.67], [0.55, 0.67], [0.63, 0.7], [0.55, 0.74], [0.45, 0.74], [0.37, 0.7]] },
-];
-
-const LEFT_GUIDE: StaticGuidePath[] = [
-  { id: "profile", points: [[0.59, 0.22], [0.49, 0.25], [0.4, 0.35], [0.36, 0.5], [0.39, 0.64], [0.47, 0.78], [0.58, 0.85], [0.7, 0.8], [0.78, 0.68], [0.83, 0.53], [0.82, 0.37], [0.75, 0.27], [0.66, 0.23], [0.59, 0.22]] },
-  { id: "brow", points: [[0.39, 0.31], [0.49, 0.27], [0.6, 0.3]] },
-  { id: "eye-near", points: [[0.42, 0.39], [0.5, 0.36], [0.59, 0.39], [0.5, 0.42], [0.42, 0.39]] },
-  { id: "eye-far", points: [[0.66, 0.39], [0.71, 0.37], [0.76, 0.39], [0.71, 0.41], [0.66, 0.39]] },
-  { id: "nose", points: [[0.56, 0.38], [0.5, 0.51], [0.41, 0.55], [0.49, 0.58], [0.57, 0.56]] },
-  { id: "mouth", points: [[0.44, 0.68], [0.53, 0.65], [0.64, 0.67], [0.56, 0.72], [0.47, 0.71], [0.44, 0.68]] },
-];
-
-const UP_GUIDE: StaticGuidePath[] = [
-  { id: "outline", points: [[0.24, 0.29], [0.2, 0.44], [0.24, 0.62], [0.34, 0.77], [0.5, 0.85], [0.66, 0.77], [0.76, 0.62], [0.8, 0.44], [0.76, 0.29]] },
-  { id: "brows", points: [[0.28, 0.29], [0.39, 0.26], [0.5, 0.28], [0.61, 0.26], [0.72, 0.29]] },
-  { id: "eyes", points: [[0.31, 0.39], [0.39, 0.37], [0.47, 0.39], [0.53, 0.39], [0.61, 0.37], [0.69, 0.39]] },
-  { id: "nose", points: [[0.5, 0.38], [0.43, 0.55], [0.5, 0.61], [0.57, 0.55], [0.5, 0.38]] },
-  { id: "mouth", points: [[0.36, 0.7], [0.45, 0.67], [0.55, 0.67], [0.64, 0.7], [0.55, 0.75], [0.45, 0.75], [0.36, 0.7]] },
-];
-
-const POSE_GUIDE_PATHS: Record<PoseBucket, StaticGuidePath[]> = {
-  frontal: FRONTAL_GUIDE,
-  left_34: LEFT_GUIDE,
-  right_34: mirrorGuide(LEFT_GUIDE),
-  left: LEFT_GUIDE,
-  right: mirrorGuide(LEFT_GUIDE),
-  up: UP_GUIDE,
-  down: UP_GUIDE,
-};
-
 const POSE_TARGETS: PoseTarget[] = [
-  { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
-  { bucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn", yaw: [-30, -14], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [16, 28], roll: [-12, 12] },
-  { bucket: "down", title: "Lower chin slightly", instruction: "Use a small, comfortable chin drop", yaw: [-16, 16], pitch: [-20, -14], roll: [-12, 12] },
+  { bucket: "frontal", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
+  { bucket: "left_34", yaw: [-30, -14], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right_34", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "left", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "up", yaw: [-16, 16], pitch: [16, 28], roll: [-12, 12] },
+  { bucket: "down", yaw: [-16, 16], pitch: [-20, -14], roll: [-12, 12] },
 ];
 
-const HOLD_MS = 700;
-const STABILITY_THRESHOLD = 0.007;
-const HARD_SIDE_STABILITY_THRESHOLD = 0.014;
 const TARGET_CENTER = { x: 0.5, y: 0.5 };
 const TARGET_CENTER_TOLERANCE = 0.22;
 const TARGET_FACE_SCALE: [number, number] = [0.32, 0.58];
@@ -202,77 +129,40 @@ export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
   }
 }
 
-function makeTargetPoints(target: PoseTarget): GuidePoint[] {
-  return makeTargetPaths(target).flatMap((path) => path.points);
-}
-
-function makeTargetPaths(target: PoseTarget): GuidePath[] {
-  const paths = POSE_GUIDE_PATHS[target.bucket] ?? POSE_GUIDE_PATHS.frontal;
-  return paths.map((path) => ({
-    id: path.id,
-    points: path.points.map(([x, y]) => ({ x, y, kind: "target" })),
-  }));
-}
-
 export function analyzeFaceFrame(
   landmarker: FaceLandmarker,
   frame: FaceFrameSource,
-  target: PoseTarget,
   previousLandmarks: Landmark[] | null,
-  stableSince: number | null,
-  now: number
-): { result: FaceGuidanceResult; landmarks: Landmark[] | null; stableSince: number | null } {
+  now: number,
+): { result: FaceGuidanceResult; landmarks: Landmark[] | null } {
   const detection = landmarker.detectForVideo(frame, now);
   const faceCount = detection.faceLandmarks.length;
-  const targetPoints = makeTargetPoints(target);
-  const targetPaths = makeTargetPaths(target);
-
   if (faceCount !== 1) {
-    return {
-      landmarks: null,
-      stableSince: null,
-      result: emptyGuidance(target, targetPoints, targetPaths, faceCount, faceCount > 1 ? "Only one face should be visible." : "Move your face into the guide."),
-    };
+    return { landmarks: null, result: emptyGuidance(faceCount) };
   }
 
   const landmarks = detection.faceLandmarks[0] as Landmark[];
   const matrix = detection.facialTransformationMatrixes?.[0];
   const { yaw, pitch, roll } = extractEulerAngles(matrix);
-  const quality = computeFaceQuality(frame, landmarks);
-  const livePaths = landmarkPaths(landmarks);
-  const meshPaths = livePaths;
-  const livePoints = trackerPoints(landmarks, yaw);
-  const allLandmarks = landmarks.map((pt) => ({ x: 1 - pt.x, y: pt.y }));
-  const faceBounds = faceBoundingBox(landmarks);
-  const scale = faceBounds.height;
-  const faceCenter = faceBounds.center;
-  const centerOffset = Math.hypot(faceCenter.x - TARGET_CENTER.x, faceCenter.y - TARGET_CENTER.y);
-  const poseOk = inRange(yaw, target.yaw) && inRange(pitch, target.pitch) && inRange(roll, target.roll);
-  const centerOk = centerOffset < TARGET_CENTER_TOLERANCE;
+  const bounds = landmarkBounds(landmarks);
+  const quality = computeFaceQuality(frame, bounds);
+  const scale = bounds.maxY - bounds.minY;
+  const centerOffset = Math.hypot(
+    1 - (bounds.minX + bounds.maxX) / 2 - TARGET_CENTER.x,
+    (bounds.minY + bounds.maxY) / 2 - TARGET_CENTER.y,
+  );
   const scaleRange = scaleRangeForPose(yaw, pitch);
-  const scaleOk = scale >= scaleRange[0] && scale <= scaleRange[1];
-  const guideOk = centerOk && scaleOk;
-  const lightOk = quality.brightnessMean >= 65 && quality.brightnessMean <= 215 && quality.brightnessStd >= 18;
-  const blurOk = quality.blurScore >= 28;
-
+  const guideOk = centerOffset < TARGET_CENTER_TOLERANCE
+    && scale >= scaleRange[0]
+    && scale <= scaleRange[1];
   const stability = previousLandmarks ? landmarkRmse(landmarks, previousLandmarks) : 999;
-  const stable = stability < stabilityThresholdForTarget(target);
-  const readyToHold = poseOk && guideOk && lightOk && blurOk;
-  const nextStableSince = (stable && readyToHold) ? stableSince ?? now : null;
-  const holdProgress = nextStableSince ? Math.min(1, (now - nextStableSince) / HOLD_MS) : 0;
-
-  const ok = readyToHold && holdProgress >= 1;
-  const prompt = guidancePrompt({ poseOk, centerOk, scaleOk, lightOk, blurOk, stable, quality, scale, yaw, pitch, target });
 
   return {
     landmarks,
-    stableSince: nextStableSince,
     result: {
-      ok,
       guideOk,
-      prompt,
-      holdProgress,
-      poseBucket: target.bucket,
+      // Captured frames replace this with the selected sweep bucket before upload.
+      poseBucket: "frontal",
       yaw,
       pitch,
       roll,
@@ -283,23 +173,15 @@ export function analyzeFaceFrame(
       blurScore: quality.blurScore,
       stability,
       faceCount,
-      livePoints,
-      targetPoints,
-      livePaths: [],
-      targetPaths,
-      meshPaths,
-      allLandmarks,
+      livePoints: trackerPoints(landmarks, yaw),
     },
   };
 }
 
-function emptyGuidance(target: PoseTarget, targetPoints: GuidePoint[], targetPaths: GuidePath[], faceCount: number, prompt: string): FaceGuidanceResult {
+function emptyGuidance(faceCount: number): FaceGuidanceResult {
   return {
-    ok: false,
     guideOk: false,
-    prompt,
-    holdProgress: 0,
-    poseBucket: target.bucket,
+    poseBucket: "frontal",
     yaw: 0,
     pitch: 0,
     roll: 0,
@@ -311,67 +193,42 @@ function emptyGuidance(target: PoseTarget, targetPoints: GuidePoint[], targetPat
     stability: 999,
     faceCount,
     livePoints: [],
-    targetPoints,
-    livePaths: [],
-    targetPaths,
-    meshPaths: [],
-    allLandmarks: [],
   };
-}
-
-function landmarkPaths(landmarks: Landmark[]): GuidePath[] {
-  return FACE_WIREFRAME.map((path) => ({
-    id: path.id,
-    points: path.indices
-      .map((index) => landmarks[index])
-      .filter(Boolean)
-      .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" as const })),
-  })).filter((path) => path.points.length > 1);
 }
 
 function trackerPoints(landmarks: Landmark[], yaw: number): GuidePoint[] {
-  const showLeftOuter = yaw < 34;
-  const showRightOuter = yaw > -34;
-  const dustIndices = [
-    ...TRACKER_DUST_LANDMARKS,
-    ...TRACKER_LEFT_LANDMARKS,
-    ...TRACKER_RIGHT_LANDMARKS,
-    ...(showLeftOuter ? TRACKER_LEFT_OUTER_LANDMARKS : []),
-    ...(showRightOuter ? TRACKER_RIGHT_OUTER_LANDMARKS : []),
-  ];
-  const anchorIndices = [
-    ...TRACKER_ANCHOR_CENTER,
-    ...TRACKER_ANCHOR_LEFT,
-    ...TRACKER_ANCHOR_RIGHT,
-    ...(showLeftOuter ? TRACKER_ANCHOR_LEFT_OUTER : []),
-    ...(showRightOuter ? TRACKER_ANCHOR_RIGHT_OUTER : []),
-  ];
-  const dust = dustIndices
-    .map((index) => landmarks[index])
-    .filter(Boolean)
-    .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" as const, emphasis: "dust" as const }));
-  const anchors = anchorIndices
-    .map((index) => landmarks[index])
-    .filter(Boolean)
-    .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" as const, emphasis: "anchor" as const }));
-  return [...dust, ...anchors];
+  const points: GuidePoint[] = [];
+  const add = (indices: number[], emphasis: "dust" | "anchor") => {
+    for (const index of indices) {
+      const point = landmarks[index];
+      if (point) points.push({ x: 1 - point.x, y: point.y, emphasis });
+    }
+  };
+  add(TRACKER_DUST_LANDMARKS, "dust");
+  add(TRACKER_LEFT_LANDMARKS, "dust");
+  add(TRACKER_RIGHT_LANDMARKS, "dust");
+  if (yaw < 34) add(TRACKER_LEFT_OUTER_LANDMARKS, "dust");
+  if (yaw > -34) add(TRACKER_RIGHT_OUTER_LANDMARKS, "dust");
+  add(TRACKER_ANCHOR_CENTER, "anchor");
+  add(TRACKER_ANCHOR_LEFT, "anchor");
+  add(TRACKER_ANCHOR_RIGHT, "anchor");
+  if (yaw < 34) add(TRACKER_ANCHOR_LEFT_OUTER, "anchor");
+  if (yaw > -34) add(TRACKER_ANCHOR_RIGHT_OUTER, "anchor");
+  return points;
 }
 
-function faceBoundingBox(landmarks: Landmark[]): { center: { x: number; y: number }; width: number; height: number } {
-  const xs = landmarks.map((point) => 1 - point.x);
-  const ys = landmarks.map((point) => point.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  return {
-    center: {
-      x: (minX + maxX) / 2,
-      y: (minY + maxY) / 2,
-    },
-    width: maxX - minX,
-    height: maxY - minY,
-  };
+function landmarkBounds(landmarks: Landmark[]): LandmarkBounds {
+  let minX = 1;
+  let maxX = 0;
+  let minY = 1;
+  let maxY = 0;
+  for (const point of landmarks) {
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
+  }
+  return { minX, maxX, minY, maxY };
 }
 
 function extractEulerAngles(matrix: unknown): { yaw: number; pitch: number; roll: number } {
@@ -401,10 +258,12 @@ function extractEulerAngles(matrix: unknown): { yaw: number; pitch: number; roll
   };
 }
 
+const QUALITY_SIZE = 180;
 const qualityCanvas = document.createElement("canvas");
-qualityCanvas.width = 180;
-qualityCanvas.height = 180;
+qualityCanvas.width = QUALITY_SIZE;
+qualityCanvas.height = QUALITY_SIZE;
 const qualityCtx = qualityCanvas.getContext("2d", { willReadFrequently: true });
+const qualityLuminance = new Float32Array(QUALITY_SIZE * QUALITY_SIZE);
 
 function frameSize(frame: FaceFrameSource): { width: number; height: number } {
   return frame instanceof HTMLVideoElement
@@ -412,17 +271,14 @@ function frameSize(frame: FaceFrameSource): { width: number; height: number } {
     : { width: frame.width, height: frame.height };
 }
 
-function computeFaceQuality(frame: FaceFrameSource, landmarks: Landmark[]): FaceQuality {
+function computeFaceQuality(frame: FaceFrameSource, bounds: LandmarkBounds): FaceQuality {
   if (!qualityCtx) return { brightnessMean: 0, brightnessStd: 0, blurScore: 0 };
-  const width = 180;
-  const height = 180;
-
-  const xs = landmarks.map((point) => point.x);
-  const ys = landmarks.map((point) => point.y);
-  const minX = clamp(Math.min(...xs) - 0.12, 0, 1);
-  const maxX = clamp(Math.max(...xs) + 0.12, 0, 1);
-  const minY = clamp(Math.min(...ys) - 0.12, 0, 1);
-  const maxY = clamp(Math.max(...ys) + 0.12, 0, 1);
+  const width = QUALITY_SIZE;
+  const height = QUALITY_SIZE;
+  const minX = clamp(bounds.minX - 0.12, 0, 1);
+  const maxX = clamp(bounds.maxX + 0.12, 0, 1);
+  const minY = clamp(bounds.minY - 0.12, 0, 1);
+  const maxY = clamp(bounds.maxY + 0.12, 0, 1);
   const source = frameSize(frame);
   const sx = minX * source.width;
   const sy = minY * source.height;
@@ -431,7 +287,7 @@ function computeFaceQuality(frame: FaceFrameSource, landmarks: Landmark[]): Face
   qualityCtx.drawImage(frame, sx, sy, sw, sh, 0, 0, width, height);
 
   const { data } = qualityCtx.getImageData(0, 0, width, height);
-  const luminance = new Float32Array(width * height);
+  const luminance = qualityLuminance;
   let total = 0;
   for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
     const y = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
@@ -476,57 +332,6 @@ function landmarkRmse(current: Landmark[], previous: Landmark[]): number {
   return count ? Math.sqrt(total / count) : 999;
 }
 
-function guidancePrompt(input: {
-  poseOk: boolean;
-  centerOk: boolean;
-  scaleOk: boolean;
-  lightOk: boolean;
-  blurOk: boolean;
-  stable: boolean;
-  quality: FaceQuality;
-  scale: number;
-  yaw: number;
-  pitch: number;
-  target: PoseTarget;
-}): string {
-  if (!input.lightOk) {
-    if (input.quality.brightnessMean < 65) return "Move to brighter light.";
-    if (input.quality.brightnessMean > 215) return "Reduce harsh light.";
-    return "Face the light source.";
-  }
-  if (!input.blurOk) return "Hold still. The frame is soft.";
-  if (!input.scaleOk) {
-    const scaleRange = scaleRangeForPose(input.yaw, input.pitch);
-    return input.scale < scaleRange[0] ? "Move closer." : "Move back.";
-  }
-  if (!input.centerOk) return "Move your face into the guide.";
-  if (!input.poseOk) {
-    if (input.target.bucket === "left" || input.target.bucket === "left_34") {
-      if (input.yaw > input.target.yaw[1]) return "Turn farther left.";
-      if (input.yaw < input.target.yaw[0]) return "Turn slightly back.";
-    }
-    if (input.target.bucket === "right" || input.target.bucket === "right_34") {
-      if (input.yaw < input.target.yaw[0]) return "Turn farther right.";
-      if (input.yaw > input.target.yaw[1]) return "Turn slightly back.";
-    }
-    if (input.target.bucket === "up") {
-      if (input.pitch < input.target.pitch[0]) return "Lift your chin slightly.";
-      if (input.pitch > input.target.pitch[1]) return "Lower slightly.";
-    }
-    if (input.target.bucket === "down") {
-      if (input.pitch > input.target.pitch[1]) return "Lower your chin slightly.";
-      if (input.pitch < input.target.pitch[0]) return "Lift slightly.";
-    }
-    return "Look straight ahead.";
-  }
-  if (!input.stable) return "Hold still.";
-  return "Locked. Keep holding.";
-}
-
-function inRange(value: number, range: [number, number]): boolean {
-  return value >= range[0] && value <= range[1];
-}
-
 export function scaleRangeForPose(yaw: number, pitch: number): [number, number] {
   const yawAllowance = Math.min(Math.abs(yaw) / 58, 1);
   const pitchAllowance = Math.min(Math.abs(pitch) / 36, 1);
@@ -534,14 +339,6 @@ export function scaleRangeForPose(yaw: number, pitch: number): [number, number] 
     TARGET_FACE_SCALE[0] - yawAllowance * 0.08 - pitchAllowance * 0.09,
     TARGET_FACE_SCALE[1] + yawAllowance * 0.10 + pitchAllowance * 0.035,
   ];
-}
-
-function isHardSideTarget(target: PoseTarget): boolean {
-  return target.bucket === "left" || target.bucket === "right";
-}
-
-function stabilityThresholdForTarget(target: PoseTarget): number {
-  return isHardSideTarget(target) ? HARD_SIDE_STABILITY_THRESHOLD : STABILITY_THRESHOLD;
 }
 
 function clamp(value: number, min: number, max: number): number {
