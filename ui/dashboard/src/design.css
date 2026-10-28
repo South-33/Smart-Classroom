@@ -522,7 +522,7 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 #root{display:contents}
 .cam-frame .camera-preview,.cam-frame .camera-image-wrap{position:absolute;inset:0;width:100%;height:100%;margin:0}
 .cam-frame .camera-image-wrap{aspect-ratio:auto;background:#101010;display:grid;place-items:center}
-.cam-frame .camera-image-wrap img{width:100%;height:100%;display:block;object-fit:cover}
+.cam-frame .camera-image-wrap img,.cam-frame .camera-image-wrap video{width:100%;height:100%;display:block;object-fit:cover}
 .cam-frame .camera-empty{color:#8c8c86;font-size:11px}
 .cam-frame .camera-stale,.cam-frame .camera-notice{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(0,0,0,.68);color:#fff;padding:4px 7px;font-size:10.5px}
 .cam-frame .camera-error{position:absolute;left:8px;right:8px;bottom:8px;color:#fff;background:rgba(140,47,39,.85);padding:4px 7px;font-size:10.5px}

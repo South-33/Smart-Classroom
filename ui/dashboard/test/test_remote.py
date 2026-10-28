@@ -17,13 +17,13 @@ from pipeline.attendance.store import AttendanceStore
 from pipeline.recognition.candidate_gallery import CandidateFaceStore
 from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.media import RemotePreviewEncoder
-from ui.dashboard.server.media_ipc import MediaDemand
+from ui.dashboard.server.media_ipc import EncodedPreviewStreamReader, MediaDemand
 from ui.dashboard.server.server import RemoteServer
 from ui.dashboard.terminal.power import DisplayPower
 from pipeline.preview.ipc import PreviewStreamWriter, write_status
 
 
-def _wait_for_preview(reader, *, timeout: float = 3.0):
+def _wait_for_preview(reader, *, timeout: float = 4.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         item = reader.read()
@@ -31,6 +31,19 @@ def _wait_for_preview(reader, *, timeout: float = 3.0):
             return item
         time.sleep(0.02)
     raise AssertionError("remote preview did not arrive")
+
+
+def _publish_preview_frames(
+    writer: PreviewStreamWriter,
+    *,
+    count: int = 90,
+    start_index: int = 1,
+) -> None:
+    for offset in range(count):
+        frame = np.zeros((48, 64, 3), dtype=np.uint8)
+        frame[:, :, 1] = 160 + (offset % 40)
+        writer.publish(frame, frame_index=start_index + offset)
+        time.sleep(1 / 30)
 
 
 def _server_thread(server: RemoteServer) -> threading.Thread:
@@ -62,16 +75,22 @@ def test_lcd_metrics_keep_native_capture_size_before_thumbnail(monkeypatch, tmp_
         encoder._terminal_run()
         assert capture_kwargs == {"xdisplay": encoder._display}
         assert encoder.metrics_snapshot()["terminal"]["source_size"] == (1080, 1920)
+        reader = EncodedPreviewStreamReader("TERMINAL", ipc_dir=tmp_path)
         from io import BytesIO
-        with Image.open(BytesIO(encoder._latest["TERMINAL"].jpeg)) as image:
-            assert image.size == (540, 960)
+        try:
+            item = reader.read()
+            assert item is not None
+            with Image.open(BytesIO(item.jpeg)) as image:
+                assert image.size == (540, 960)
+        finally:
+            reader.close()
     finally:
         encoder.close()
 
 
 def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
     writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
-    media = RemotePreviewEncoder(ipc_dir=tmp_path, fps=30.0, jpeg_quality=80)
+    media = RemotePreviewEncoder(ipc_dir=tmp_path, fps=30.0, video_bitrate_kbps=900)
     media.start()
     control = (
         ControlServer(
@@ -85,12 +104,11 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path,
-        preview_fps=30.0,
-        jpeg_quality=80,
         recorder_status_path=tmp_path / "recorder-status.json",
     )
     server_thread = _server_thread(server)
     reader = None
+    publisher = None
     try:
         if control is not None:
             control.start()
@@ -106,9 +124,6 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
             ),
             encoding="utf-8",
         )
-        frame = np.zeros((48, 64, 3), dtype=np.uint8)
-        frame[:, :, 1] = 180
-        writer.publish(frame, frame_index=7)
         server_thread.start()
 
         client = RemoteClient(
@@ -126,12 +141,20 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         assert status["recorder"]["effective_fps"] == 2.0
         assert status["recorder"]["age_seconds"] < 1.0
 
-        reader = client.preview_reader("A")
+        reader = client.video_reader("A")
+        publisher = threading.Thread(
+            target=_publish_preview_frames,
+            args=(writer,),
+            kwargs={"start_index": 7},
+            daemon=True,
+        )
+        publisher.start()
         preview = _wait_for_preview(reader)
         assert preview.slot_id == "A"
-        assert preview.frame_index == 7
-        assert preview.frame.shape == (48, 64, 3)
-        assert preview.age_seconds < 1.0
+        assert preview.frame_index >= 7
+        assert preview.frame_count > 0
+        assert preview.payload_bytes > 0
+        assert preview.source_age_ms < 1_500
 
         deadline = time.monotonic() + 2.0
         transport = {}
@@ -141,14 +164,15 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
             transport = streamed_status["remote_transport"]
             if (
                 transport.get("active") is True
-                and transport.get("metrics", {}).get("encode_A_ms", {}).get("lifetime_count", 0) >= 1
+                and transport.get("metrics", {}).get("fragment_A_kib", {}).get("lifetime_count", 0) >= 1
             ):
                 break
             time.sleep(0.05)
         assert transport["active"] is True
         assert transport["output_fps"]["A"]["lifetime_count"] >= 1
-        assert transport["metrics"]["encode_A_ms"]["lifetime_count"] >= 1
-        assert transport["metrics"]["jpeg_A_kib"]["lifetime_count"] >= 1
+        assert transport["codec"] == "h264"
+        assert transport["video_bitrate_kbps"] == 900
+        assert transport["metrics"]["fragment_A_kib"]["lifetime_count"] >= 1
 
         if control is not None:
             result = client.send_control("camera.controls.get", {"slot_id": "A"})
@@ -164,32 +188,36 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
             server_thread.join(timeout=3.0)
         if control is not None:
             control.stop()
+        if publisher is not None:
+            publisher.join(timeout=4.0)
         media.close()
         writer.close(unlink=True)
 
 
 def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
     writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
-    media = RemotePreviewEncoder(ipc_dir=tmp_path, fps=30.0, jpeg_quality=80)
+    media = RemotePreviewEncoder(ipc_dir=tmp_path, fps=30.0, video_bitrate_kbps=900)
     media.start()
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path,
-        preview_fps=30.0,
-        jpeg_quality=80,
     )
     server_thread = _server_thread(server)
     reader = None
+    publisher = None
     try:
-        frame = np.zeros((48, 64, 3), dtype=np.uint8)
-        frame[:, :, 1] = 180
-        writer.publish(frame, frame_index=1)
         server_thread.start()
         reader = RemoteClient(
             f"http://127.0.0.1:{server.httpd.server_port}"
-        ).preview_reader("A")
-        assert _wait_for_preview(reader).frame_index == 1
+        ).video_reader("A")
+        publisher = threading.Thread(
+            target=_publish_preview_frames,
+            args=(writer,),
+            daemon=True,
+        )
+        publisher.start()
+        assert _wait_for_preview(reader).frame_index >= 1
 
         server.shutdown()
         server_thread.join(timeout=3.0)
@@ -201,6 +229,8 @@ def test_remote_bridge_shutdown_closes_active_preview_stream(tmp_path) -> None:
         if server_thread.is_alive():
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+        if publisher is not None:
+            publisher.join(timeout=4.0)
         media.close()
         writer.close(unlink=True)
 

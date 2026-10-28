@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { apiGet, getLaunchConfig, recordingFramePair, setConnection, streamPreview } from "./api";
+import {
+  apiGet,
+  getLaunchConfig,
+  recordingFramePair,
+  setConnection,
+  streamCameraVideo,
+  streamPreview,
+  type VideoPacket,
+} from "./api";
 
 const jsonResponse = (payload: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(payload), {
@@ -169,7 +177,7 @@ it("parses fragmented binary preview frames from one streaming request", async (
   const controller = new AbortController();
   const frames: Array<{ sequence: number; frameIndex: number; sourceAgeMs: number; jpeg: Uint8Array }> = [];
 
-  await streamPreview("A", controller.signal, (packet) => {
+  await streamPreview("TERMINAL", controller.signal, (packet) => {
     frames.push(packet);
     controller.abort();
   });
@@ -180,6 +188,61 @@ it("parses fragmented binary preview frames from one streaming request", async (
     capturedAtNs: "9007199254740993", publishedAtNs: "9007199255240993",
   });
   expect(Array.from(frames[0]!.jpeg)).toEqual([0xff, 0xd8, 0xff]);
+});
+
+it("parses camera video init and fragment packets from one streaming request", async () => {
+  const init = new Uint8Array(52);
+  init.set([0x53, 0x43, 0x56, 0x46, 1, 0], 0);
+  new DataView(init.buffer).setUint32(44, 4, false);
+  init.set([0x66, 0x74, 0x79, 0x70], 48);
+
+  const fragment = new Uint8Array(51);
+  fragment.set([0x53, 0x43, 0x56, 0x46, 1, 1], 0);
+  const view = new DataView(fragment.buffer);
+  view.setBigUint64(8, 7n, false);
+  view.setBigUint64(16, 42n, false);
+  view.setBigUint64(24, 9_007_199_254_740_993n, false);
+  view.setBigUint64(32, 12_000_000n, false);
+  view.setUint32(40, 15, false);
+  view.setUint32(44, 3, false);
+  fragment.set([0x01, 0x02, 0x03], 48);
+
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(init.subarray(0, 11));
+      controller.enqueue(init.subarray(11));
+      controller.enqueue(fragment.subarray(0, 47));
+      controller.enqueue(fragment.subarray(47));
+      controller.close();
+    },
+  });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, {
+    status: 200,
+    headers: {
+      "X-SmartCampus-Generation": "abcdef",
+      "X-SmartCampus-Codec": 'video/mp4; codecs="avc1.42C01E"',
+    },
+  }));
+  const controller = new AbortController();
+  const packets: VideoPacket[] = [];
+
+  await streamCameraVideo("A", controller.signal, (packet) => {
+    packets.push(packet);
+    if (packet.kind === "fragment") controller.abort();
+  });
+
+  expect(packets).toHaveLength(2);
+  expect(packets[0]).toMatchObject({ kind: "init", sequence: 0, frameCount: 0 });
+  expect(Array.from(packets[0]!.data)).toEqual([0x66, 0x74, 0x79, 0x70]);
+  expect(packets[1]).toMatchObject({
+    kind: "fragment",
+    sequence: 7,
+    frameIndex: 42,
+    capturedAtNs: "9007199254740993",
+    sourceAgeMs: 12,
+    frameCount: 15,
+  });
+  expect(Array.from(packets[1]!.data)).toEqual([0x01, 0x02, 0x03]);
 });
 
 it("cancels a stalled partial frame without aborting the viewer", async () => {
@@ -193,7 +256,7 @@ it("cancels a stalled partial frame without aborting the viewer", async () => {
     headers: { "X-SmartCampus-Generation": "abcdef" },
   }));
   const viewer = new AbortController();
-  const result = streamPreview("A", viewer.signal, vi.fn());
+  const result = streamPreview("TERMINAL", viewer.signal, vi.fn());
   const assertion = expect(result).rejects.toThrow("Preview stopped sending frames");
   await vi.advanceTimersByTimeAsync(5_000);
   await assertion;
@@ -229,7 +292,7 @@ it("keeps a healthy stream open beyond the inactivity deadline", async () => {
   }), { headers: { "X-SmartCampus-Generation": "abcdef" } }));
   const viewer = new AbortController();
   const frames = vi.fn();
-  const result = streamPreview("A", viewer.signal, frames);
+  const result = streamPreview("TERMINAL", viewer.signal, frames);
   for (let i = 0; i < 3; i++) {
     await vi.advanceTimersByTimeAsync(4_000);
     source.enqueue(bytes);

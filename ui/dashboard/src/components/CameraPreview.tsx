@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { streamPreview } from "../api";
+import { playLiveCameraVideo } from "../lib/liveVideo";
 
 export function CameraPreview({
   slot,
@@ -29,6 +30,7 @@ export function CameraPreview({
   const [unavailable, setUnavailable] = useState(false);
   const liveUrls = useRef<[string | null, string | null]>([null, null]);
   const liveImages = useRef<[HTMLImageElement | null, HTMLImageElement | null]>([null, null]);
+  const liveVideo = useRef<HTMLVideoElement | null>(null);
   const visibleBuffer = useRef<0 | 1>(0);
   const pendingBuffer = useRef<0 | 1 | null>(null);
   const loadGeneration = useRef(0);
@@ -62,10 +64,39 @@ export function CameraPreview({
     let cancelled = false;
     const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
+    if (slot !== "TERMINAL") {
+      const cameraSlot: "A" | "B" = slot;
+      const video = liveVideo.current;
+      if (!video) return clearFrame;
+      async function runVideo() {
+        while (!cancelled) {
+          try {
+            await playLiveCameraVideo(cameraSlot, video!, controller.signal, () => {
+              if (cancelled) return;
+              setHasLiveFrame(true);
+              setUnavailable(false);
+              setError(null);
+            });
+          } catch (reason) {
+            if (cancelled || controller.signal.aborted) return;
+            setUnavailable(true);
+            setError(reason instanceof Error ? reason.message : String(reason));
+            await delay(700);
+          }
+        }
+      }
+      void runVideo();
+      return () => {
+        cancelled = true;
+        controller.abort();
+        clearFrame();
+      };
+    }
+
     async function run() {
       while (!cancelled) {
         try {
-          await streamPreview(slot, controller.signal, (packet) => {
+          await streamPreview("TERMINAL", controller.signal, (packet) => {
             if (cancelled) return;
             if (pendingBuffer.current !== null) return;
             const nextBuffer = (visibleBuffer.current === 0 ? 1 : 0) as 0 | 1;
@@ -143,6 +174,15 @@ export function CameraPreview({
       <div className="camera-image-wrap" role={!supplied ? "img" : undefined} aria-label={!supplied ? imageLabel : undefined}>
         {supplied ? (
           <img src={displaySrc ?? undefined} alt={imageLabel} hidden={!hasFrame} decoding="async" />
+        ) : slot !== "TERMINAL" ? (
+          <video
+            ref={liveVideo}
+            aria-label={imageLabel}
+            hidden={!hasFrame}
+            muted
+            autoPlay
+            playsInline
+          />
         ) : (
           <>
             <img ref={(node) => { liveImages.current[0] = node; }} alt="" aria-hidden="true" hidden decoding="async" />

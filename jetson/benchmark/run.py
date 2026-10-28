@@ -1422,7 +1422,7 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
         media = RemotePreviewEncoder(
             ipc_dir=ipc,
             fps=selected.preview.fps,
-            jpeg_quality=selected.preview.jpeg_quality,
+            video_bitrate_kbps=selected.preview.video_bitrate_kbps,
         )
         shutdown_requested = threading.Event()
         signal.signal(signal.SIGTERM, lambda *_: shutdown_requested.set())
@@ -1435,8 +1435,6 @@ def worker(kind: str, config: Path, root: Path, ipc: Path, port: int) -> None:
     else:
         from ui.dashboard.server.server import RemoteServer
         server = RemoteServer(host="127.0.0.1",port=port,ipc_dir=ipc,
-            preview_fps=selected.preview.fps,
-            jpeg_quality=selected.preview.jpeg_quality,
             attendance_path=root/"attendance.sqlite",recordings_root=root/"recordings",
             recorder_status_path=root/"recorder.json",room_controller=None,
             door_access_path=root/"door.json")
@@ -1608,24 +1606,60 @@ def enroll(engine, scene: Scene, trace: Trace, stop: threading.Event, errors: li
 
 
 def viewer(url: str, slot: str, viewer_index: int, scene: Scene, stop: threading.Event, trace: Trace) -> None:
-    from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION, read_exact
+    from ui.dashboard.server.protocol import (
+        STREAM_HEADER,
+        STREAM_MAGIC,
+        STREAM_VERSION,
+        VIDEO_PACKET_FRAGMENT,
+        VIDEO_PACKET_INIT,
+        VIDEO_STREAM_HEADER,
+        VIDEO_STREAM_MAGIC,
+        VIDEO_STREAM_VERSION,
+        read_exact,
+    )
     while not stop.is_set():
         try:
             with urlopen(url,timeout=2) as response:
+                video_init_seen = False
                 while not stop.is_set():
-                    fields = STREAM_HEADER.unpack(read_exact(response, STREAM_HEADER.size))
-                    if fields[0:2] != (STREAM_MAGIC, STREAM_VERSION) or not 0 < fields[-1] <= 4*1024*1024:
-                        raise ValueError("Invalid preview frame")
-                    read_exact(response, fields[-1])
+                    if slot == "TERMINAL":
+                        fields = STREAM_HEADER.unpack(read_exact(response, STREAM_HEADER.size))
+                        if fields[0:2] != (STREAM_MAGIC, STREAM_VERSION) or not 0 < fields[-1] <= 4*1024*1024:
+                            raise ValueError("Invalid preview frame")
+                        read_exact(response, fields[-1])
+                        sequence = fields[2]
+                        frame_index = fields[3]
+                        captured_at_ns = fields[4]
+                        frame_count = 1
+                        packet_bytes = fields[-1] + STREAM_HEADER.size
+                    else:
+                        fields = VIDEO_STREAM_HEADER.unpack(read_exact(response, VIDEO_STREAM_HEADER.size))
+                        if fields[0:2] != (VIDEO_STREAM_MAGIC, VIDEO_STREAM_VERSION) or not 0 < fields[-1] <= 4*1024*1024:
+                            raise ValueError("Invalid video packet")
+                        read_exact(response, fields[-1])
+                        if fields[2] == VIDEO_PACKET_INIT:
+                            if fields[3] != 0 or fields[-2] != 0:
+                                raise ValueError("Invalid video init packet")
+                            video_init_seen = True
+                            trace.add("preview_bytes", fields[-1] + VIDEO_STREAM_HEADER.size)
+                            continue
+                        if fields[2] != VIDEO_PACKET_FRAGMENT or not video_init_seen or fields[-2] <= 0:
+                            raise ValueError("Invalid video fragment")
+                        sequence = fields[3]
+                        frame_index = fields[4]
+                        captured_at_ns = fields[5]
+                        frame_count = fields[-2]
+                        packet_bytes = fields[-1] + VIDEO_STREAM_HEADER.size
                     received = stage_marker()
                     trace.put({"stage":"preview_delivery","phase":scene.phase()["name"],
-                               "slot":slot,"viewer":viewer_index,"sequence":fields[2],"frame_index":fields[3],
-                               "source_captured_monotonic_ns":fields[4],
-                               "bytes":fields[-1]+STREAM_HEADER.size,
-                               "source_age_ms":(time.monotonic_ns()-fields[4])/1e6 if fields[4] else None,
-                               "start":received,"end":received,"count":1})
-                    trace.add(f"preview_frames_{slot}")
-                    trace.add("preview_bytes", fields[-1] + STREAM_HEADER.size)
+                               "slot":slot,"viewer":viewer_index,"sequence":sequence,"frame_index":frame_index,
+                               "source_captured_monotonic_ns":captured_at_ns,
+                               "bytes":packet_bytes,
+                               "source_age_ms":(time.monotonic_ns()-captured_at_ns)/1e6 if captured_at_ns else None,
+                               "start":received,"end":received,"count":frame_count})
+                    for _ in range(frame_count):
+                        trace.add(f"preview_frames_{slot}")
+                    trace.add("preview_bytes", packet_bytes)
         except (OSError, ValueError, EOFError, http.client.HTTPException) as exc:
             if stop.is_set():
                 break

@@ -29,6 +29,18 @@ export interface PreviewPacket {
   sourceAgeMs: number;
 }
 
+export interface VideoPacket {
+  kind: "init" | "fragment";
+  data: Uint8Array<ArrayBuffer>;
+  generation: string;
+  codec: string;
+  sequence: number;
+  frameIndex: number;
+  capturedAtNs: string;
+  sourceAgeMs: number;
+  frameCount: number;
+}
+
 interface RecordingFramePacket {
   dataUrl: string;
   atSeconds: number;
@@ -63,6 +75,12 @@ const PREVIEW_HEADER_BYTES = 52;
 const PREVIEW_MAGIC = [0x53, 0x43, 0x4a, 0x46];
 const PREVIEW_VERSION = 2;
 const MAX_PREVIEW_JPEG_BYTES = 4 * 1024 * 1024;
+const VIDEO_HEADER_BYTES = 48;
+const VIDEO_MAGIC = [0x53, 0x43, 0x56, 0x46];
+const VIDEO_VERSION = 1;
+const VIDEO_PACKET_INIT = 0;
+const VIDEO_PACKET_FRAGMENT = 1;
+const MAX_VIDEO_PACKET_BYTES = 4 * 1024 * 1024;
 
 let token = window.sessionStorage.getItem(TOKEN_KEY) ?? "";
 const pendingGets = new Map<string, Promise<unknown>>();
@@ -216,7 +234,7 @@ function u64(view: DataView, offset: number): number {
 }
 
 export async function streamPreview(
-  slot: "A" | "B" | "TERMINAL",
+  slot: "TERMINAL",
   signal: AbortSignal,
   onFrame: (packet: PreviewPacket) => void,
 ): Promise<void> {
@@ -282,6 +300,96 @@ export async function streamPreview(
     }
   } catch (reason) {
     if (stalled) throw new Error("Preview stopped sending frames; reconnecting");
+    if (!signal.aborted) throw reason;
+  } finally {
+    clearTimeout(deadline);
+    signal.removeEventListener("abort", abort);
+    connection.abort();
+    bytes?.cancel();
+  }
+}
+
+export async function streamCameraVideo(
+  slot: "A" | "B",
+  signal: AbortSignal,
+  onPacket: (packet: VideoPacket) => void,
+): Promise<void> {
+  const connection = new AbortController();
+  let bytes: StreamBytes | undefined;
+  let stalled = false;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const abort = () => {
+    connection.abort();
+    bytes?.cancel();
+  };
+  const armDeadline = () => {
+    clearTimeout(deadline);
+    deadline = setTimeout(() => {
+      stalled = true;
+      abort();
+    }, 5_000);
+  };
+  signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) abort();
+  armDeadline();
+  try {
+    const response = await request(`/api/v1/stream/${slot}`, {
+      signal: connection.signal,
+      headers: { Accept: "application/x-smartcampus-video" },
+    });
+    const generation = response.headers.get("X-SmartCampus-Generation") ?? "";
+    const codec = response.headers.get("X-SmartCampus-Codec") ?? "";
+    if (!generation || !/^[0-9a-f]+$/i.test(generation)) {
+      throw new Error("Camera stream returned an invalid generation");
+    }
+    if (!codec.startsWith("video/mp4")) {
+      throw new Error("Camera stream returned an invalid codec");
+    }
+    if (!response.body) throw new Error("Camera streaming is unavailable in this browser");
+
+    bytes = new StreamBytes(response.body);
+    while (!signal.aborted) {
+      const header = await bytes.read(VIDEO_HEADER_BYTES);
+      if (
+        VIDEO_MAGIC.some((value, index) => header[index] !== value)
+        || header[4] !== VIDEO_VERSION
+      ) {
+        throw new Error("Camera stream returned an invalid packet header");
+      }
+      const kind = header[5];
+      const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+      const sequence = u64(view, 8);
+      const frameIndex = u64(view, 16);
+      const capturedAtNs = view.getBigUint64(24, false);
+      const sourceAgeNs = u64(view, 32);
+      const frameCount = view.getUint32(40, false);
+      const payloadBytes = view.getUint32(44, false);
+      const validInit = kind === VIDEO_PACKET_INIT && sequence === 0 && frameCount === 0;
+      const validFragment = (
+        kind === VIDEO_PACKET_FRAGMENT
+        && sequence > 0
+        && capturedAtNs > 0n
+        && frameCount > 0
+      );
+      if ((!validInit && !validFragment) || payloadBytes <= 0 || payloadBytes > MAX_VIDEO_PACKET_BYTES) {
+        throw new Error("Camera stream returned invalid packet metadata");
+      }
+      const data = await bytes.read(payloadBytes);
+      armDeadline();
+      onPacket({
+        kind: validInit ? "init" : "fragment",
+        data,
+        generation,
+        codec,
+        sequence,
+        frameIndex,
+        capturedAtNs: String(capturedAtNs),
+        sourceAgeMs: sourceAgeNs / 1_000_000,
+        frameCount,
+      });
+    }
+  } catch (reason) {
+    if (stalled) throw new Error("Camera stream stopped sending video; reconnecting");
     if (!signal.aborted) throw reason;
   } finally {
     clearTimeout(deadline);

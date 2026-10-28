@@ -45,8 +45,18 @@ from pipeline.recognition.candidate_gallery import (
     candidate_face_image,
     candidate_review_payload,
 )
-from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
-from ui.dashboard.server.media_ipc import EncodedPreview
+from ui.dashboard.server.protocol import (
+    STREAM_HEADER,
+    STREAM_MAGIC,
+    STREAM_VERSION,
+    VIDEO_MIME,
+    VIDEO_PACKET_FRAGMENT,
+    VIDEO_PACKET_INIT,
+    VIDEO_STREAM_HEADER,
+    VIDEO_STREAM_MAGIC,
+    VIDEO_STREAM_VERSION,
+)
+from ui.dashboard.server.media_ipc import EncodedPreview, EncodedVideoFragment
 from ui.dashboard.server.media_ipc import media_consumer_active
 from ui.dashboard.server.media_source import SharedPreviewSource
 from ui.dashboard.server.resources import HostResourceSampler
@@ -58,7 +68,7 @@ from ui.dashboard.server.shared_view import (
     shared_status,
 )
 from ui.dashboard.terminal.power import DisplayPower
-from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
+from pipeline.runtime.config import PRODUCTION_CONFIG_PATH
 from pipeline.preview.ipc import default_ipc_dir, read_status
 
 from classroom.control import RoomController
@@ -67,8 +77,6 @@ from classroom.door import DoorAccess, LogicalDoorActuator
 
 
 DEFAULT_PORT = 8765
-DEFAULT_PREVIEW_FPS = PreviewPolicy().fps
-DEFAULT_JPEG_QUALITY = PreviewPolicy().jpeg_quality
 DEFAULT_PREVIEW_MAX_AGE_SECONDS = 1.0
 ENGINE_SERVICE = "smartcampus-engine.service"
 AUTO_ROOM_CONTROLLER = object()
@@ -108,8 +116,6 @@ class RemoteServer:
         host: str,
         port: int,
         ipc_dir: Path,
-        preview_fps: float = DEFAULT_PREVIEW_FPS,
-        jpeg_quality: int = DEFAULT_JPEG_QUALITY,
         token: str = "",
         recorder_status_path: Path | None = None,
         attendance_path: Path | None = None,
@@ -125,7 +131,6 @@ class RemoteServer:
         profile: str = "operator",
         shared_access_path: Path | None = None,
     ) -> None:
-        del preview_fps, jpeg_quality
         normalized_profile = str(profile).strip().lower()
         if normalized_profile not in {"operator", "shared"}:
             raise ValueError("dashboard profile must be operator or shared")
@@ -901,17 +906,24 @@ class RemoteServer:
                     {"error": "live view is temporarily unavailable during operator diagnostics"},
                     status_code=503,
                 )
-        first_item: EncodedPreview | None = None
+        first_item: EncodedPreview | EncodedVideoFragment | None = None
         deadline = time.monotonic() + 5.0
         while first_item is None:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 return self._json({"error": "preview unavailable"}, status_code=503)
-            first_item = await run_in_threadpool(
-                self.previews.snapshot,
-                slot_id,
-                wait_seconds=min(1.0, remaining),
-            )
+            if slot_id == "TERMINAL":
+                first_item = await run_in_threadpool(
+                    self.previews.snapshot,
+                    slot_id,
+                    wait_seconds=min(1.0, remaining),
+                )
+            else:
+                first_item = await run_in_threadpool(
+                    self.previews.video_snapshot,
+                    slot_id,
+                    wait_seconds=min(1.0, remaining),
+                )
             if slot_id == "TERMINAL" and first_item is None and self.previews.terminal_error:
                 return self._json({"error": "Jetson screen unavailable"}, status_code=503)
         generation = first_item.generation_key
@@ -922,9 +934,9 @@ class RemoteServer:
                 uvicorn_server is not None and uvicorn_server.should_exit
             )
 
-        def frames():
+        def jpeg_frames():
             sequence: int | None = None
-            item: EncodedPreview | None = first_item
+            item = first_item if isinstance(first_item, EncodedPreview) else None
             while not server_stopping():
                 if item is None:
                     item = self.previews.snapshot(
@@ -957,8 +969,61 @@ class RemoteServer:
                 sequence = item.sequence
                 item = None
 
+        def video_fragments():
+            sequence: int | None = None
+            item = first_item if isinstance(first_item, EncodedVideoFragment) else None
+            init_sent = False
+            while not server_stopping():
+                if item is None:
+                    item = self.previews.video_snapshot(
+                        slot_id,
+                        after_sequence=sequence,
+                        after_generation=generation,
+                        wait_seconds=1.0,
+                    )
+                    continue
+                if server_stopping() or item.generation_key != generation:
+                    return
+                if not init_sent:
+                    yield VIDEO_STREAM_HEADER.pack(
+                        VIDEO_STREAM_MAGIC,
+                        VIDEO_STREAM_VERSION,
+                        VIDEO_PACKET_INIT,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        len(item.init_segment),
+                    ) + item.init_segment
+                    init_sent = True
+                source_age_ns = max(0, time.monotonic_ns() - item.captured_at_ns)
+                yield VIDEO_STREAM_HEADER.pack(
+                    VIDEO_STREAM_MAGIC,
+                    VIDEO_STREAM_VERSION,
+                    VIDEO_PACKET_FRAGMENT,
+                    item.sequence,
+                    item.frame_index,
+                    item.captured_at_ns,
+                    source_age_ns,
+                    item.frame_count,
+                    len(item.fragment),
+                ) + item.fragment
+                sequence = item.sequence
+                item = None
+
+        if slot_id != "TERMINAL":
+            return StreamingResponse(
+                video_fragments(),
+                media_type="application/x-smartcampus-video",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-SmartCampus-Generation": generation,
+                    "X-SmartCampus-Codec": VIDEO_MIME,
+                },
+            )
         return StreamingResponse(
-            frames(),
+            jpeg_frames(),
             media_type="application/x-smartcampus-preview",
             headers={
                 "Cache-Control": "no-store",
@@ -1248,14 +1313,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    preview = load_production_config(args.config).preview
     host = resolve_bind_host(args.host)
     server = RemoteServer(
         host=host,
         port=args.port,
         ipc_dir=args.ipc_dir.expanduser().resolve(),
-        preview_fps=preview.fps,
-        jpeg_quality=preview.jpeg_quality,
         token=args.token,
         production_config_path=args.config.expanduser(),
         face_candidate_db_path=args.face_candidate_db.expanduser(),

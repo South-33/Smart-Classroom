@@ -53,7 +53,8 @@ p { margin-top: 0; }
   place-items: center;
   overflow: hidden;
 }
-.camera-image-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.camera-image-wrap img,
+.camera-image-wrap video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .camera-stale { position: absolute; inset: auto 8px 8px; padding: 8px; border-radius: 6px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
 .camera-notice { position: absolute; inset: auto 8px 8px; padding: 8px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
 .camera-empty { color: #85857f; font-size: 11px; }

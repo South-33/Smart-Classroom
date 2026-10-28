@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import http.client
+import subprocess
 import threading
 import time
 
@@ -9,54 +10,77 @@ from PIL import Image, ImageGrab
 
 from pipeline.preview.ipc import PreviewStreamWriter
 from ui.dashboard.server.media import RemotePreviewEncoder
-from ui.dashboard.server.media_ipc import EncodedPreview, EncodedPreviewStreamWriter
+from ui.dashboard.server.video_encoder import _ffmpeg_executable
+from ui.dashboard.server.media_ipc import (
+    EncodedVideoFragment,
+    EncodedVideoStreamWriter,
+)
 from ui.dashboard.server.media_source import SharedPreviewSource
-from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
+from ui.dashboard.server.protocol import (
+    STREAM_HEADER,
+    STREAM_MAGIC,
+    STREAM_VERSION,
+    VIDEO_PACKET_FRAGMENT,
+    VIDEO_PACKET_INIT,
+    VIDEO_STREAM_HEADER,
+    VIDEO_STREAM_MAGIC,
+    VIDEO_STREAM_VERSION,
+)
 from ui.dashboard.server.server import RemoteServer
 
 
-def _item(*, generation: str = "a" * 48, sequence: int = 2, age_seconds: float = 0.0) -> EncodedPreview:
+def _video_item(
+    *, generation: str = "a" * 48, sequence: int = 2, age_seconds: float = 0.0,
+) -> EncodedVideoFragment:
     captured_at_ns = time.monotonic_ns() - int(age_seconds * 1_000_000_000)
-    return EncodedPreview(
+    return EncodedVideoFragment(
         slot_id="A",
         generation_key=generation,
         sequence=sequence,
         frame_index=1,
         captured_at_ns=captured_at_ns,
         published_at_ns=captured_at_ns + 1,
-        jpeg=b"jpeg",
+        frame_count=15,
+        init_segment=b"init",
+        fragment=b"fragment",
     )
 
 
 def test_snapshot_rejects_stale_cached_first_frame(tmp_path):
-    writer = EncodedPreviewStreamWriter("A", ipc_dir=tmp_path)
+    writer = EncodedVideoStreamWriter("A", ipc_dir=tmp_path)
     source = SharedPreviewSource(ipc_dir=tmp_path, consumer="test", slot_ids=("A",))
     try:
-        writer.publish(_item(age_seconds=2.0))
-        assert source.snapshot("A", wait_seconds=0.0, max_age_seconds=1.0) is None
+        writer.begin_generation("a" * 48, b"init")
+        writer.publish(_video_item(age_seconds=2.0))
+        assert source.video_snapshot("A", wait_seconds=0.0, max_age_seconds=1.0) is None
 
-        fresh = _item(age_seconds=0.01)
+        fresh = _video_item(age_seconds=0.01)
         writer.publish(fresh)
-        assert source.snapshot("A", wait_seconds=0.0, max_age_seconds=1.0) == fresh
+        actual = source.video_snapshot("A", wait_seconds=0.0, max_age_seconds=1.0)
+        assert actual is not None
+        assert actual.sequence == fresh.sequence
+        assert actual.fragment == fresh.fragment
     finally:
         source.close()
         writer.close(unlink=True)
 
 
 def test_snapshot_allows_sequence_reset_only_with_new_generation(tmp_path):
-    writer = EncodedPreviewStreamWriter("A", ipc_dir=tmp_path)
+    writer = EncodedVideoStreamWriter("A", ipc_dir=tmp_path)
     source = SharedPreviewSource(ipc_dir=tmp_path, consumer="test", slot_ids=("A",))
     try:
-        restarted = _item(generation="b" * 48, sequence=2, age_seconds=0.01)
+        writer.begin_generation("b" * 48, b"new-init")
+        restarted = _video_item(generation="b" * 48, sequence=2, age_seconds=0.01)
         writer.publish(restarted)
 
-        assert source.snapshot(
+        actual = source.video_snapshot(
             "A",
             after_sequence=2,
             after_generation="a" * 48,
             wait_seconds=0.0,
-        ) == restarted
-        assert source.snapshot(
+        )
+        assert actual is not None and actual.generation_key == "b" * 48
+        assert source.video_snapshot(
             "A",
             after_sequence=2,
             after_generation="b" * 48,
@@ -67,9 +91,12 @@ def test_snapshot_allows_sequence_reset_only_with_new_generation(tmp_path):
         writer.close(unlink=True)
 
 
-def test_stream_route_sends_v2_frame_and_generation(tmp_path):
-    media = RemotePreviewEncoder(ipc_dir=tmp_path)
-    media.start()
+def test_stream_route_sends_video_init_fragment_and_generation(tmp_path):
+    writer = EncodedVideoStreamWriter("A", ipc_dir=tmp_path)
+    generation = "a" * 48
+    writer.begin_generation(generation, b"mp4-init")
+    item = _video_item(generation=generation, sequence=7, age_seconds=0.01)
+    writer.publish(item)
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
@@ -78,8 +105,7 @@ def test_stream_route_sends_v2_frame_and_generation(tmp_path):
         recordings_root=tmp_path / "recordings",
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
-    with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8) as writer:
-        writer.publish(np.full((8, 8, 3), 50, dtype=np.uint8), frame_index=9)
+    try:
         thread.start()
         connection = http.client.HTTPConnection(
             "127.0.0.1",
@@ -90,32 +116,24 @@ def test_stream_route_sends_v2_frame_and_generation(tmp_path):
             connection.request("GET", "/api/v1/stream/A")
             response = connection.getresponse()
             assert response.status == 200
-            assert response.getheader("X-SmartCampus-Generation")
-            header = response.read(STREAM_HEADER.size)
-            (
-                magic,
-                version,
-                sequence,
-                frame_index,
-                captured_at_ns,
-                published_at_ns,
-                source_age_ns,
-                jpeg_length,
-            ) = STREAM_HEADER.unpack(header)
-            assert magic == STREAM_MAGIC
-            assert version == STREAM_VERSION
-            assert sequence > 0
-            assert frame_index == 9
-            assert captured_at_ns > 0
-            assert published_at_ns > 0
-            assert source_age_ns >= 0
-            assert jpeg_length > 0
-            assert len(response.read(jpeg_length)) == jpeg_length
+            assert response.getheader("X-SmartCampus-Generation") == generation
+            assert response.getheader("X-SmartCampus-Codec").startswith("video/mp4")
+            init_header = VIDEO_STREAM_HEADER.unpack(response.read(VIDEO_STREAM_HEADER.size))
+            assert init_header[:3] == (VIDEO_STREAM_MAGIC, VIDEO_STREAM_VERSION, VIDEO_PACKET_INIT)
+            assert response.read(init_header[-1]) == b"mp4-init"
+            fragment_header = VIDEO_STREAM_HEADER.unpack(response.read(VIDEO_STREAM_HEADER.size))
+            assert fragment_header[:3] == (
+                VIDEO_STREAM_MAGIC, VIDEO_STREAM_VERSION, VIDEO_PACKET_FRAGMENT,
+            )
+            assert fragment_header[3] == 7
+            assert fragment_header[-2] == 15
+            assert response.read(fragment_header[-1]) == b"fragment"
         finally:
             connection.close()
             server.httpd.shutdown()
             thread.join(timeout=3.0)
-            media.close()
+    finally:
+        writer.close(unlink=True)
 
 
 def test_stream_route_sends_terminal_stream(tmp_path, monkeypatch):
@@ -134,8 +152,7 @@ def test_stream_route_sends_terminal_stream(tmp_path, monkeypatch):
         recordings_root=tmp_path / "recordings",
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
-    with PreviewStreamWriter("B", ipc_dir=tmp_path, max_width=16, max_height=9) as writer:
-        writer.publish(np.full((9, 16, 3), 120, dtype=np.uint8), frame_index=1)
+    try:
         thread.start()
         connection = http.client.HTTPConnection(
             "127.0.0.1",
@@ -170,7 +187,68 @@ def test_stream_route_sends_terminal_stream(tmp_path, monkeypatch):
             connection.close()
             server.httpd.shutdown()
             thread.join(timeout=3.0)
-            media.close()
+    finally:
+        media.close()
+
+
+def _publish_camera_frames(writer: PreviewStreamWriter, *, count: int = 60) -> None:
+    for index in range(count):
+        frame = np.full((48, 64, 3), 40 + (index % 20), dtype=np.uint8)
+        writer.publish(frame, frame_index=index + 1)
+        time.sleep(1 / 30)
+
+
+def test_later_video_fragment_decodes_without_earlier_fragments(tmp_path):
+    media = RemotePreviewEncoder(ipc_dir=tmp_path, slot_ids=("A",), fps=30.0)
+    source = SharedPreviewSource(ipc_dir=tmp_path, consumer="test", slot_ids=("A",))
+    media.start()
+    try:
+        with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48) as writer:
+            source.request("A")
+            publisher = threading.Thread(
+                target=_publish_camera_frames,
+                args=(writer,),
+                kwargs={"count": 90},
+                daemon=True,
+            )
+            publisher.start()
+            first = source.video_snapshot("A", wait_seconds=3.0)
+            assert first is not None
+            second = source.video_snapshot(
+                "A",
+                after_sequence=first.sequence,
+                after_generation=first.generation_key,
+                wait_seconds=2.0,
+            )
+            assert second is not None
+            publisher.join(timeout=4.0)
+
+        avcc = second.init_segment.find(b"avcC")
+        assert avcc >= 0
+        assert second.init_segment[avcc + 4 : avcc + 8] == bytes.fromhex("0142c01e")
+        sample = tmp_path / "latest-only.mp4"
+        sample.write_bytes(second.init_segment + second.fragment)
+        decoded = subprocess.run(
+            [
+                _ffmpeg_executable(),
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                str(sample),
+                "-frames:v",
+                "1",
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            timeout=10,
+        )
+        assert decoded.returncode == 0, decoded.stderr.decode(errors="replace")
+    finally:
+        source.close()
+        media.close()
 
 
 def test_slow_lcd_capture_does_not_block_camera_encoder(tmp_path, monkeypatch):
@@ -178,7 +256,7 @@ def test_slow_lcd_capture_does_not_block_camera_encoder(tmp_path, monkeypatch):
     release = threading.Event()
     def grab(**_kwargs):
         capturing.set()
-        assert release.wait(2.0)
+        assert release.wait(5.0)
         return Image.new("RGB", (1080, 1920), "gray")
     monkeypatch.setattr(ImageGrab, "grab", grab)
     encoder = RemotePreviewEncoder(ipc_dir=tmp_path, slot_ids=("A",))
@@ -188,9 +266,13 @@ def test_slow_lcd_capture_does_not_block_camera_encoder(tmp_path, monkeypatch):
         assert not capturing.is_set()
         source.request("TERMINAL")
         assert capturing.wait(1.0)
-        with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8) as writer:
-            writer.publish(np.full((8, 8, 3), 50, dtype=np.uint8), frame_index=9)
-            assert source.snapshot("A", wait_seconds=.5) is not None
+        with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48) as writer:
+            source.request("A")
+            time.sleep(0.35)
+            publisher = threading.Thread(target=_publish_camera_frames, args=(writer,), daemon=True)
+            publisher.start()
+            assert source.video_snapshot("A", wait_seconds=3.0) is not None
+            publisher.join(timeout=2.0)
     finally:
         release.set()
         source.close()
@@ -217,9 +299,13 @@ def test_lcd_failure_is_visible_without_breaking_camera_preview(tmp_path, monkey
         response = connection.getresponse()
         assert response.status == 503
         assert server.previews.terminal_error == "display disconnected"
-        with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8) as writer:
-            writer.publish(np.full((8, 8, 3), 50, dtype=np.uint8), frame_index=9)
-            assert server.previews.snapshot("A", wait_seconds=.5) is not None
+        with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48) as writer:
+            server.previews.request("A")
+            time.sleep(0.35)
+            publisher = threading.Thread(target=_publish_camera_frames, args=(writer,), daemon=True)
+            publisher.start()
+            assert server.previews.video_snapshot("A", wait_seconds=3.0) is not None
+            publisher.join(timeout=2.0)
     finally:
         connection.close()
         server.httpd.shutdown()

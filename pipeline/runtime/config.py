@@ -587,14 +587,16 @@ class AntiSpoofPolicy:
 @dataclass(frozen=True, slots=True)
 class PreviewPolicy:
     fps: float = 15.0
-    jpeg_quality: int = 72
+    video_bitrate_kbps: int = 900
     max_width: int = 640
     max_height: int = 360
     bbox_smoothing_beta: float = 0.45
 
     def __post_init__(self) -> None:
-        if not 1 <= self.fps <= 30 or not 35 <= self.jpeg_quality <= 90:
-            raise ValueError("preview fps must be in [1, 30] and jpeg_quality in [35, 90]")
+        if not 1 <= self.fps <= 30 or not 256 <= self.video_bitrate_kbps <= 4_000:
+            raise ValueError(
+                "preview fps must be in [1, 30] and video_bitrate_kbps in [256, 4000]"
+            )
         if not 320 <= self.max_width <= 1920 or not 180 <= self.max_height <= 1080:
             raise ValueError("preview dimensions must fit 320x180 through 1920x1080")
         if not 0.05 <= self.bbox_smoothing_beta <= 1:

@@ -204,7 +204,7 @@
   },
   "preview": {
     "fps": 30,
-    "jpeg_quality": 72,
+    "video_bitrate_kbps": 900,
     "max_width": 640,
     "max_height": 360,
     "bbox_smoothing_beta": 0.45

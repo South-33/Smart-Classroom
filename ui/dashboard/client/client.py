@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import http.client
 import json
 import socket
@@ -8,12 +9,15 @@ import time
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-import cv2
-import numpy as np
-
 from pipeline.runtime.ipc_contracts import ControlRequest, ControlResponse
-from ui.dashboard.server.protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION, read_exact
-from pipeline.preview.ipc import PreviewFrame
+from ui.dashboard.server.protocol import (
+    VIDEO_PACKET_FRAGMENT,
+    VIDEO_PACKET_INIT,
+    VIDEO_STREAM_HEADER,
+    VIDEO_STREAM_MAGIC,
+    VIDEO_STREAM_VERSION,
+    read_exact,
+)
 
 
 DEFAULT_REMOTE_PORT = 8765
@@ -43,8 +47,8 @@ class RemoteClient:
         self.token = str(token or "")
         self._parsed = urlsplit(self.base_url)
 
-    def preview_reader(self, slot_id: str) -> "RemotePreviewStreamReader":
-        return RemotePreviewStreamReader(self.base_url, slot_id, token=self.token)
+    def video_reader(self, slot_id: str) -> "RemoteVideoStreamReader":
+        return RemoteVideoStreamReader(self.base_url, slot_id, token=self.token)
 
     def get_status(self) -> dict[str, Any] | None:
         status, payload = self._json_request("GET", "/api/v1/status", timeout=3.0)
@@ -256,29 +260,46 @@ class RemoteClient:
         return decoded
 
 
-class RemotePreviewStreamReader:
-    """Background stream reader with the same non-blocking read shape as IPC."""
+@dataclass(frozen=True, slots=True)
+class RemoteVideoFragment:
+    slot_id: str
+    sequence: int
+    frame_index: int
+    captured_at_ns: int
+    source_age_ms: float
+    frame_count: int
+    payload_bytes: int
+    received_at_ns: int
+
+
+class RemoteVideoStreamReader:
+    """Background metadata reader for the canonical camera video stream."""
 
     def __init__(self, base_url: str, slot_id: str, *, token: str = "") -> None:
         self.base_url = normalize_remote_url(base_url)
         self.slot_id = str(slot_id).upper()
-        if self.slot_id not in {"A", "B", "TERMINAL"}:
-            raise ValueError("preview slot_id must be A, B or TERMINAL")
+        if self.slot_id not in {"A", "B"}:
+            raise ValueError("video slot_id must be A or B")
         self.token = str(token or "")
         self._parsed = urlsplit(self.base_url)
-        self._latest: PreviewFrame | None = None
+        self._latest: RemoteVideoFragment | None = None
         self._lock = threading.Lock()
         self._connection_lock = threading.Lock()
         self._active_socket: socket.socket | None = None
         self._stop = threading.Event()
         self._thread = threading.Thread(
             target=self._run,
-            name=f"remote-preview-{self.slot_id}",
+            name=f"remote-video-{self.slot_id}",
             daemon=True,
         )
         self._thread.start()
 
-    def read(self, *, retries: int = 2, after_sequence: int | None = None) -> PreviewFrame | None:
+    def read(
+        self,
+        *,
+        retries: int = 2,
+        after_sequence: int | None = None,
+    ) -> RemoteVideoFragment | None:
         del retries
         with self._lock:
             item = self._latest
@@ -309,7 +330,7 @@ class RemotePreviewStreamReader:
                 connection.close()
                 return
             try:
-                headers = {"Accept": "application/x-smartcampus-preview"}
+                headers = {"Accept": "application/x-smartcampus-video"}
                 if self.token:
                     headers["Authorization"] = f"Bearer {self.token}"
                 connection.request(
@@ -324,40 +345,45 @@ class RemotePreviewStreamReader:
                 response = connection.getresponse()
                 if response.status != 200:
                     raise http.client.HTTPException(
-                        f"preview stream failed with status {response.status}"
+                        f"video stream failed with status {response.status}"
                     )
+                init_seen = False
                 while not self._stop.is_set():
-                    header = read_exact(response, STREAM_HEADER.size)
+                    header = read_exact(response, VIDEO_STREAM_HEADER.size)
                     (
                         magic,
                         version,
+                        packet_kind,
                         sequence,
                         frame_index,
                         captured_at_ns,
-                        _published_at_ns,
-                        _source_age_ns,
-                        jpeg_length,
-                    ) = STREAM_HEADER.unpack(header)
-                    if magic != STREAM_MAGIC or version != STREAM_VERSION:
-                        raise http.client.HTTPException("invalid preview stream header")
-                    if jpeg_length <= 0 or jpeg_length > 4 * 1024 * 1024:
-                        raise http.client.HTTPException("invalid preview frame size")
-                    body = read_exact(response, jpeg_length)
-                    decoded = cv2.imdecode(
-                        np.frombuffer(body, dtype=np.uint8),
-                        cv2.IMREAD_COLOR,
-                    )
-                    if decoded is None:
+                        source_age_ns,
+                        frame_count,
+                        payload_length,
+                    ) = VIDEO_STREAM_HEADER.unpack(header)
+                    if magic != VIDEO_STREAM_MAGIC or version != VIDEO_STREAM_VERSION:
+                        raise http.client.HTTPException("invalid video stream header")
+                    if payload_length <= 0 or payload_length > 4 * 1024 * 1024:
+                        raise http.client.HTTPException("invalid video packet size")
+                    read_exact(response, payload_length)
+                    if packet_kind == VIDEO_PACKET_INIT:
+                        if sequence != 0 or frame_count != 0:
+                            raise http.client.HTTPException("invalid video init packet")
+                        init_seen = True
                         continue
-                    item = PreviewFrame(
+                    if packet_kind != VIDEO_PACKET_FRAGMENT or not init_seen:
+                        raise http.client.HTTPException("invalid video fragment packet")
+                    if sequence <= 0 or captured_at_ns <= 0 or frame_count <= 0:
+                        raise http.client.HTTPException("invalid video fragment metadata")
+                    item = RemoteVideoFragment(
                         slot_id=self.slot_id,
                         sequence=sequence,
                         frame_index=frame_index,
                         captured_at_ns=captured_at_ns,
-                        # Jetson monotonic timestamps are not comparable with
-                        # the laptop clock; freshness starts on receipt.
-                        published_at_ns=time.monotonic_ns(),
-                        frame=decoded,
+                        source_age_ms=source_age_ns / 1_000_000.0,
+                        frame_count=frame_count,
+                        payload_bytes=payload_length,
+                        received_at_ns=time.monotonic_ns(),
                     )
                     with self._lock:
                         self._latest = item
@@ -382,11 +408,11 @@ def _error_message(payload: dict[str, Any], fallback: str) -> str:
 
 
 def main() -> None:
-    """Exercise the ordinary remote preview client without persisting images."""
+    """Exercise both ordinary camera video streams without decoding pixels."""
     import argparse
     from pathlib import Path
 
-    parser = argparse.ArgumentParser(description="Measure both remote previews while a Jetson soak checks device contention")
+    parser = argparse.ArgumentParser(description="Measure both remote camera streams while a Jetson soak checks device contention")
     parser.add_argument("--url", required=True)
     parser.add_argument("--duration", type=float, default=120.0)
     parser.add_argument("--output", type=Path)
@@ -394,7 +420,7 @@ def main() -> None:
     if not 0 < args.duration <= 600:
         parser.error("duration must be between 0 and 600 seconds")
     client = RemoteClient(args.url)
-    readers = {slot: client.preview_reader(slot) for slot in ("A", "B")}
+    readers = {slot: client.video_reader(slot) for slot in ("A", "B")}
     counts = {slot: 0 for slot in readers}
     sequences = {slot: None for slot in readers}
     started = time.monotonic()
@@ -404,7 +430,7 @@ def main() -> None:
                 item = reader.read(after_sequence=sequences[slot])
                 if item is not None:
                     sequences[slot] = item.sequence
-                    counts[slot] += 1
+                    counts[slot] += item.frame_count
             time.sleep(0.003)
         elapsed = time.monotonic() - started
     finally:
@@ -414,7 +440,7 @@ def main() -> None:
         "duration_seconds": round(elapsed, 3),
         "received_frames": counts,
         "received_fps": {slot: round(count / elapsed, 3) for slot, count in counts.items()},
-        "scope": "Normal remote client receiving both previews; no saved pixels. Pair with a Jetson soak for device CPU/thermal evidence.",
+        "scope": "Normal remote client receiving both H.264 camera streams without decode or saved pixels. Pair with a Jetson soak for device CPU/thermal evidence.",
     }
     text = json.dumps(result, indent=2)
     print(text)
@@ -422,7 +448,7 @@ def main() -> None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text + "\n", encoding="utf-8")
     if not all(counts.values()):
-        raise SystemExit("One or both remote previews produced no frames")
+        raise SystemExit("One or both remote camera streams produced no frames")
 
 
 if __name__ == "__main__":

@@ -76,7 +76,8 @@ function status(): SmartCampusStatus {
     },
     remote_transport: {
       active: true,
-      jpeg_quality: 72,
+      codec: "h264",
+      video_bitrate_kbps: 900,
       output_fps: { A: { current_2s: 30 }, B: { current_2s: 30 } },
     },
   };

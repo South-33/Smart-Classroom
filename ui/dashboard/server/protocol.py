@@ -9,6 +9,15 @@ STREAM_VERSION = 2
 # source age at server send time, jpeg bytes
 STREAM_HEADER = struct.Struct("!4sB3xQQQQQI")
 
+VIDEO_STREAM_MAGIC = b"SCVF"
+VIDEO_STREAM_VERSION = 1
+VIDEO_PACKET_INIT = 0
+VIDEO_PACKET_FRAGMENT = 1
+# magic, version, packet kind, fragment sequence, last frame index,
+# last captured ns, source age at server send time, frame count, payload bytes
+VIDEO_STREAM_HEADER = struct.Struct("!4sBB2xQQQQII")
+VIDEO_MIME = 'video/mp4; codecs="avc1.42C01E"'
+
 
 def read_exact(response, size: int) -> bytes:
     """Read one complete header or frame from a streamed response."""

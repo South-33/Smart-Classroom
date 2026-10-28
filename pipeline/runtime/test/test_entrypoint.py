@@ -39,7 +39,7 @@ def test_live_entrypoint_accepts_a_compatible_model_without_a_filename_gate(tmp_
     payload = json.loads((ROOT / "pipeline/runtime/config.json").read_text())
     payload["model"]["yolo_model"] = str(tmp_path / "another-detector.pt")
     payload["model"]["topdown_pose_model"] = str(tmp_path / "another-pose.pt")
-    payload["preview"].update(fps=9, jpeg_quality=65)
+    payload["preview"].update(fps=9, video_bitrate_kbps=750)
     calibration = tmp_path / "pose-calibration.json"
     calibration.write_text("{}")
     payload["recognition"].update(
@@ -53,7 +53,7 @@ def test_live_entrypoint_accepts_a_compatible_model_without_a_filename_gate(tmp_
     assert selected.app.model.yolo_model == str(tmp_path / "another-detector.pt")
     assert selected.app.model.topdown_pose_model == str(tmp_path / "another-pose.pt")
     assert selected.preview.fps == 9
-    assert selected.preview.jpeg_quality == 65
+    assert selected.preview.video_bitrate_kbps == 750
     assert selected.recognition.pose_calibration_path == str(calibration)
     assert selected.recognition.pose_max_calibration_disagreement_ratio == 0.2
     assert selected.anti_spoof.model_path == str(tmp_path / "custom-pad.onnx")

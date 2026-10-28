@@ -17,12 +17,23 @@ SLOT_COUNT = 2
 MAX_JPEG_BYTES = 4 * 1024 * 1024
 MEDIA_STATUS_FILENAME = "media-status.json"
 STREAM_FILENAME = "encoded_preview_{slot_id}.shm"
+VIDEO_MAGIC = b"SCVM"
+VIDEO_VERSION = 1
+VIDEO_MAX_INIT_BYTES = 64 * 1024
+VIDEO_MAX_FRAGMENT_BYTES = 512 * 1024
+VIDEO_STREAM_FILENAME = "encoded_video_{slot_id}.bin"
 DEMAND_PREFIX = "media-demand-"
 
 # magic, version, header size, publication sequence, active slot,
 # generation bytes, source sequence, frame index, captured ns, published ns,
 # jpeg byte count
 _HEADER = struct.Struct("<4sHHQI24sQQQQI")
+# magic, version, header size, generation bytes, fragment sequence,
+# last source frame index, last capture ns, publication ns, frame count,
+# init bytes, fragment bytes. Atomic file replacement makes an additional
+# publication sequence/double buffer unnecessary for these 0.5 s fragments.
+_VIDEO_HEADER = struct.Struct("<4sHH24sQQQQIII")
+VIDEO_HEADER_SIZE = _VIDEO_HEADER.size
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +219,160 @@ class EncodedPreviewStreamReader:
                 )
         except (FileNotFoundError, OSError, ValueError):
             self.close()
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class EncodedVideoFragment:
+    slot_id: str
+    generation_key: str
+    sequence: int
+    frame_index: int
+    captured_at_ns: int
+    published_at_ns: int
+    frame_count: int
+    init_segment: bytes
+    fragment: bytes
+
+
+class EncodedVideoStreamWriter:
+    """Atomically publish the latest independently-decodable MP4 fragment."""
+
+    def __init__(self, slot_id: str, *, ipc_dir: Path) -> None:
+        self.slot_id = str(slot_id).upper()
+        self.ipc_dir = Path(ipc_dir)
+        self.ipc_dir.mkdir(parents=True, exist_ok=True)
+        self.path = self.ipc_dir / VIDEO_STREAM_FILENAME.format(slot_id=self.slot_id)
+        self._generation = b"\0" * 24
+        self._init_segment = b""
+        self._temporary = self.path.with_suffix(f".{os.getpid()}.tmp")
+        self.path.unlink(missing_ok=True)
+        self._temporary.unlink(missing_ok=True)
+
+    @staticmethod
+    def _generation_bytes(generation_key: str) -> bytes:
+        try:
+            generation = bytes.fromhex(generation_key)
+        except ValueError as exc:
+            raise ValueError("encoded video generation must be hexadecimal") from exc
+        if len(generation) != 24:
+            raise ValueError("encoded video generation must be 24 bytes")
+        return generation
+
+    def begin_generation(self, generation_key: str, init_segment: bytes) -> None:
+        init = bytes(init_segment)
+        if not init or len(init) > VIDEO_MAX_INIT_BYTES:
+            raise ValueError("encoded video init segment size is invalid")
+        self._generation = self._generation_bytes(generation_key)
+        self._init_segment = init
+        # Do not let a reader serve the previous encoder generation while the
+        # first fragment of the new generation is still being produced.
+        self.path.unlink(missing_ok=True)
+
+    def publish(self, item: EncodedVideoFragment) -> None:
+        fragment = bytes(item.fragment)
+        if not fragment or len(fragment) > VIDEO_MAX_FRAGMENT_BYTES:
+            raise ValueError("encoded video fragment size is invalid")
+        if item.frame_count <= 0:
+            raise ValueError("encoded video fragment frame count must be positive")
+        generation = self._generation_bytes(item.generation_key)
+        if generation != self._generation or not self._init_segment:
+            raise ValueError("encoded video fragment generation is not initialized")
+        header = _VIDEO_HEADER.pack(
+            VIDEO_MAGIC,
+            VIDEO_VERSION,
+            VIDEO_HEADER_SIZE,
+            self._generation,
+            int(item.sequence),
+            int(item.frame_index),
+            int(item.captured_at_ns),
+            int(item.published_at_ns),
+            int(item.frame_count),
+            len(self._init_segment),
+            len(fragment),
+        )
+        self._temporary.write_bytes(header + self._init_segment + fragment)
+        for attempt in range(5):
+            try:
+                self._temporary.replace(self.path)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.002)
+
+    def close(self, *, unlink: bool = False) -> None:
+        self._temporary.unlink(missing_ok=True)
+        if unlink:
+            self.path.unlink(missing_ok=True)
+
+
+class EncodedVideoStreamReader:
+    """Read and cache the atomically-published latest video fragment."""
+
+    def __init__(self, slot_id: str, *, ipc_dir: Path) -> None:
+        self.slot_id = str(slot_id).upper()
+        self.path = Path(ipc_dir) / VIDEO_STREAM_FILENAME.format(slot_id=self.slot_id)
+        self._stamp: tuple[int, int, int] | None = None
+        self._latest: EncodedVideoFragment | None = None
+
+    def close(self) -> None:
+        self._stamp = None
+        self._latest = None
+
+    def read(self) -> EncodedVideoFragment | None:
+        try:
+            stat = self.path.stat()
+            path_stamp = (int(stat.st_ino), int(stat.st_mtime_ns), int(stat.st_size))
+            if path_stamp == self._stamp:
+                return self._latest
+            with self.path.open("rb", buffering=0) as stream:
+                opened = os.fstat(stream.fileno())
+                stamp = (int(opened.st_ino), int(opened.st_mtime_ns), int(opened.st_size))
+                payload = stream.read()
+            if len(payload) < VIDEO_HEADER_SIZE:
+                return None
+            (
+                magic,
+                version,
+                header_size,
+                generation,
+                fragment_sequence,
+                frame_index,
+                captured_at_ns,
+                published_at_ns,
+                frame_count,
+                init_count,
+                fragment_count,
+            ) = _VIDEO_HEADER.unpack(payload[:VIDEO_HEADER_SIZE])
+            if (
+                magic != VIDEO_MAGIC
+                or version != VIDEO_VERSION
+                or header_size != VIDEO_HEADER_SIZE
+                or fragment_sequence <= 0
+                or frame_count <= 0
+                or not 0 < init_count <= VIDEO_MAX_INIT_BYTES
+                or not 0 < fragment_count <= VIDEO_MAX_FRAGMENT_BYTES
+                or len(payload) != VIDEO_HEADER_SIZE + init_count + fragment_count
+            ):
+                return None
+            init_end = VIDEO_HEADER_SIZE + init_count
+            latest = EncodedVideoFragment(
+                slot_id=self.slot_id,
+                generation_key=generation.hex(),
+                sequence=int(fragment_sequence),
+                frame_index=int(frame_index),
+                captured_at_ns=int(captured_at_ns),
+                published_at_ns=int(published_at_ns),
+                frame_count=int(frame_count),
+                init_segment=payload[VIDEO_HEADER_SIZE:init_end],
+                fragment=payload[init_end:],
+            )
+            self._stamp = stamp
+            self._latest = latest
+            return latest
+        except (FileNotFoundError, OSError, ValueError):
+            return None
         return None
 
 

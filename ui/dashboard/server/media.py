@@ -9,10 +9,9 @@ import threading
 import time
 from uuid import uuid4
 
-import cv2
 from PIL import Image, ImageGrab
 
-from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir
+from pipeline.preview.ipc import default_ipc_dir
 from pipeline.runtime.config import PRODUCTION_CONFIG_PATH, PreviewPolicy, load_production_config
 from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
 from ui.dashboard.server.media_ipc import (
@@ -21,11 +20,12 @@ from ui.dashboard.server.media_ipc import (
     media_demand_active,
     write_media_status,
 )
+from ui.dashboard.server.video_encoder import CameraVideoEncoder, VIDEO_SEGMENT_SECONDS
 from ui.dashboard.terminal.power import REMOTE_DISPLAY_PREVIEW_FPS
 
 
 DEFAULT_PREVIEW_FPS = PreviewPolicy().fps
-DEFAULT_JPEG_QUALITY = PreviewPolicy().jpeg_quality
+DEFAULT_VIDEO_BITRATE_KBPS = PreviewPolicy().video_bitrate_kbps
 LCD_MAX_WIDTH = 540
 LCD_JPEG_QUALITY = 75
 logger = logging.getLogger(__name__)
@@ -40,51 +40,60 @@ class RemotePreviewEncoder:
         ipc_dir: Path,
         slot_ids: tuple[str, ...] = ("A", "B"),
         fps: float = DEFAULT_PREVIEW_FPS,
-        jpeg_quality: int = DEFAULT_JPEG_QUALITY,
+        video_bitrate_kbps: int = DEFAULT_VIDEO_BITRATE_KBPS,
     ) -> None:
         self.ipc_dir = Path(ipc_dir)
         self.slot_ids = tuple(str(slot).upper() for slot in slot_ids)
         self.fps = max(1.0, min(30.0, float(fps)))
-        self.jpeg_quality = max(35, min(90, int(jpeg_quality)))
+        self.video_bitrate_kbps = max(256, min(4_000, int(video_bitrate_kbps)))
         self._cpu_timing = os.environ.get("SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING") == "1"
-        self.readers = {
-            slot_id: PreviewStreamReader(slot_id, ipc_dir=self.ipc_dir)
-            for slot_id in self.slot_ids
-        }
-        self.writers = {
-            slot_id: EncodedPreviewStreamWriter(slot_id, ipc_dir=self.ipc_dir)
-            for slot_id in (*self.slot_ids, "TERMINAL")
-        }
-        self._last_sequences: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
-        self._last_published_ns: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
-        self._stream_generations: dict[str, int] = {slot_id: 0 for slot_id in self.slot_ids}
+        self._terminal_writer = EncodedPreviewStreamWriter("TERMINAL", ipc_dir=self.ipc_dir)
         self._instance_id = uuid4().hex
-        self._latest: dict[str, EncodedPreview] = {}
         self._terminal_sequence = 0
         self._terminal_error: str | None = None
         self._terminal_source_size: tuple[int, int] | None = None
+        self._status_wake = threading.Event()
         self._display = os.environ.get("DISPLAY", ":0")
         self._metrics = MetricSet(
             tuple(
-                name
-                for slot_id in (*self.slot_ids, "TERMINAL")
-                for name in (
-                    f"encode_{slot_id}_ms",
-                    f"encode_{slot_id}_cpu_ms",
-                    f"work_{slot_id}_cpu_ms",
-                    f"jpeg_{slot_id}_kib",
-                )
+                [
+                    name
+                    for slot_id in self.slot_ids
+                    for name in (f"work_{slot_id}_cpu_ms", f"fragment_{slot_id}_kib")
+                ]
+                + [
+                    "encode_TERMINAL_ms",
+                    "encode_TERMINAL_cpu_ms",
+                    "work_TERMINAL_cpu_ms",
+                    "jpeg_TERMINAL_kib",
+                ]
             )
         )
         self._output_rates = {
             slot_id: RollingRate() for slot_id in (*self.slot_ids, "TERMINAL")
         }
         self._stop = threading.Event()
-        self._thread = threading.Thread(
-            target=self._run,
-            name="remote-preview-encoder",
-            daemon=True,
-        )
+        self._video_encoders = {
+            slot_id: CameraVideoEncoder(
+                slot_id=slot_id,
+                ipc_dir=self.ipc_dir,
+                fps=self.fps,
+                bitrate_kbps=self.video_bitrate_kbps,
+                metrics=self._metrics,
+                output_rate=self._output_rates[slot_id],
+                stop_event=self._stop,
+                cpu_timing=self._cpu_timing,
+            )
+            for slot_id in self.slot_ids
+        }
+        self._video_threads = {
+            slot_id: threading.Thread(
+                target=encoder.run,
+                name=f"remote-video-encoder-{slot_id}",
+                daemon=True,
+            )
+            for slot_id, encoder in self._video_encoders.items()
+        }
         self._terminal_thread = threading.Thread(
             target=self._terminal_run,
             name="remote-terminal-grabber",
@@ -97,8 +106,9 @@ class RemotePreviewEncoder:
         )
 
     def start(self) -> None:
-        if not self._thread.is_alive():
-            self._thread.start()
+        for thread in self._video_threads.values():
+            if not thread.is_alive():
+                thread.start()
         if not self._terminal_thread.is_alive():
             self._terminal_thread.start()
         if not self._status_thread.is_alive():
@@ -106,20 +116,26 @@ class RemotePreviewEncoder:
 
     def close(self) -> None:
         self._stop.set()
-        for thread in (self._thread, self._terminal_thread, self._status_thread):
+        for thread in (*self._video_threads.values(), self._terminal_thread, self._status_thread):
             if thread.ident is not None:
-                thread.join(timeout=2.0)
-        for reader in self.readers.values():
-            reader.close()
-        for writer in self.writers.values():
-            writer.close()
+                thread.join(timeout=6.0)
+        for encoder in self._video_encoders.values():
+            encoder.close()
+        self._terminal_writer.close()
 
     def metrics_snapshot(self) -> dict[str, object]:
         now = time.monotonic()
         return {
             "target_fps": self.fps,
-            "jpeg_quality": self.jpeg_quality,
+            "codec": "h264",
+            "video_bitrate_kbps": self.video_bitrate_kbps,
+            "segment_seconds": VIDEO_SEGMENT_SECONDS,
             "active": media_demand_active(self.ipc_dir, "camera"),
+            "camera_errors": {
+                slot_id: encoder.error
+                for slot_id, encoder in self._video_encoders.items()
+                if encoder.error
+            },
             "terminal": {
                 "active": media_demand_active(self.ipc_dir, "terminal"),
                 "target_fps": REMOTE_DISPLAY_PREVIEW_FPS,
@@ -134,77 +150,6 @@ class RemotePreviewEncoder:
                 for slot_id, rate in self._output_rates.items()
             },
         }
-
-    def _publish(self, item: EncodedPreview) -> None:
-        self._latest[item.slot_id] = item
-        self.writers[item.slot_id].publish(item)
-
-    def _run(self) -> None:
-        interval = 1.0 / self.fps
-        poll_seconds = min(0.005, interval / 4.0)
-        next_encode = {slot_id: time.monotonic() for slot_id in self.slot_ids}
-        encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), self.jpeg_quality]
-
-        while not self._stop.is_set():
-            if not media_demand_active(self.ipc_dir, "camera"):
-                self._stop.wait(0.25)
-                now = time.monotonic()
-                next_encode = {slot_id: now for slot_id in self.slot_ids}
-                continue
-            now = time.monotonic()
-            encoded_any = False
-            for slot_id, reader in self.readers.items():
-                if now < next_encode[slot_id]:
-                    continue
-                work_cpu_started = time.thread_time() if self._cpu_timing else None
-                previous_sequence = self._last_sequences[slot_id]
-                previous_published_ns = self._last_published_ns[slot_id]
-                frame = reader.read(
-                    after_sequence=previous_sequence,
-                    after_published_at_ns=previous_published_ns,
-                )
-                if frame is None:
-                    continue
-                scheduled_at = next_encode[slot_id]
-                if previous_sequence is not None and frame.sequence <= previous_sequence:
-                    self._stream_generations[slot_id] += 1
-                self._last_sequences[slot_id] = frame.sequence
-                self._last_published_ns[slot_id] = frame.published_at_ns
-                encode_started = time.perf_counter()
-                encode_cpu_started = time.thread_time() if self._cpu_timing else None
-                ok, encoded = cv2.imencode(".jpg", frame.frame, encode_params)
-                encode_ms = (time.perf_counter() - encode_started) * 1000.0
-                if not ok:
-                    continue
-                encoded_any = True
-                self._metrics.add(f"encode_{slot_id}_ms", encode_ms)
-                if encode_cpu_started is not None:
-                    self._metrics.add(
-                        f"encode_{slot_id}_cpu_ms",
-                        (time.thread_time() - encode_cpu_started) * 1000.0,
-                    )
-                self._metrics.add(f"jpeg_{slot_id}_kib", encoded.nbytes / 1024.0)
-                self._output_rates[slot_id].mark()
-                next_encode[slot_id] = max(scheduled_at + interval, time.monotonic())
-                self._publish(
-                    EncodedPreview(
-                        slot_id=slot_id,
-                        generation_key=(
-                            f"{self._instance_id}{self._stream_generations[slot_id]:016x}"
-                        ),
-                        sequence=frame.sequence,
-                        frame_index=frame.frame_index,
-                        captured_at_ns=frame.captured_at_ns,
-                        published_at_ns=frame.published_at_ns,
-                        jpeg=encoded.tobytes(),
-                    )
-                )
-                if work_cpu_started is not None:
-                    self._metrics.add(
-                        f"work_{slot_id}_cpu_ms",
-                        (time.thread_time() - work_cpu_started) * 1000.0,
-                    )
-            self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
 
     def _terminal_run(self) -> None:
         interval = 1.0 / REMOTE_DISPLAY_PREVIEW_FPS
@@ -231,6 +176,7 @@ class RemotePreviewEncoder:
                 if error != self._terminal_error:
                     logger.warning("LCD capture unavailable: %s", error)
                 self._terminal_error = error
+                self._status_wake.set()
                 self._stop.wait(1.0)
                 continue
 
@@ -249,9 +195,11 @@ class RemotePreviewEncoder:
             self._metrics.add("jpeg_TERMINAL_kib", len(jpeg) / 1024.0)
             self._output_rates["TERMINAL"].mark()
             self._terminal_sequence += 1
-            self._terminal_error = None
+            if self._terminal_error is not None:
+                self._terminal_error = None
+                self._status_wake.set()
             self._terminal_source_size = source_size
-            self._publish(
+            self._terminal_writer.publish(
                 EncodedPreview(
                     slot_id="TERMINAL",
                     generation_key=f"{self._instance_id}{0:016x}",
@@ -270,7 +218,8 @@ class RemotePreviewEncoder:
                 write_media_status(self.ipc_dir, self.metrics_snapshot())
             except OSError:
                 logger.exception("Could not publish media status")
-            self._stop.wait(1.0)
+            self._status_wake.wait(1.0)
+            self._status_wake.clear()
 
 
 def parse_args() -> argparse.Namespace:
@@ -288,11 +237,11 @@ def main() -> int:
     encoder = RemotePreviewEncoder(
         ipc_dir=args.ipc_dir.expanduser().resolve(),
         fps=preview.fps,
-        jpeg_quality=preview.jpeg_quality,
+        video_bitrate_kbps=preview.video_bitrate_kbps,
     )
     encoder.start()
     print(
-        f"SmartCampus media owner ready ({preview.fps:g} fps, JPEG {preview.jpeg_quality})",
+        f"SmartCampus media owner ready ({preview.fps:g} fps, H.264 {preview.video_bitrate_kbps} kbps/camera)",
         flush=True,
     )
     try:

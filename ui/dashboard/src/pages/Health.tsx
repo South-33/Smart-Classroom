@@ -405,7 +405,8 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
               details={[
                 { label: "Camera A", value: previewA == null ? "--" : `${previewA.toFixed(1)} FPS` },
                 { label: "Camera B", value: previewB == null ? "--" : `${previewB.toFixed(1)} FPS` },
-                { label: "JPEG quality", value: fmt(remote.jpeg_quality, 0) },
+                { label: "Codec", value: String(remote.codec || "--").toUpperCase() },
+                { label: "Bitrate / camera", value: remote.video_bitrate_kbps == null ? "--" : `${fmt(remote.video_bitrate_kbps, 0)} kbps` },
               ]}
             />
           </div>
