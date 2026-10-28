@@ -436,18 +436,20 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
         attendance_path=attendance_path,
         recordings_root=recordings_root,
     )
-    monkeypatch.setattr(
-        server.recordings,
-        "footage_links",
-        lambda _day, occurred_at: [
+    located: list[tuple[str, list[float]]] = []
+
+    def locate(day: str, occurred_at: list[float]):
+        located.append((day, list(occurred_at)))
+        return [
             {
                 "session_id": "20261001_120000_test",
                 "at_seconds": 12.5,
                 "timing_quality": "source_indexed",
             }
             for _ in occurred_at
-        ],
-    )
+        ]
+
+    monkeypatch.setattr(server.recordings, "footage_links", locate)
     server_thread = _server_thread(server)
     try:
         server_thread.start()
@@ -464,9 +466,23 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
         assert len(payload["events"]) == 1
         assert payload["events"][0]["subject_id"] == "known:Alice"
         assert payload["events"][0]["kind"] == "seen_inside"
-        assert payload["events"][0]["recording_session_id"] == "20261001_120000_test"
-        assert payload["events"][0]["recording_at_seconds"] == 12.5
-        assert payload["events"][0]["recording_timing_quality"] == "source_indexed"
+        assert "recording_session_id" not in payload["events"][0]
+        assert located == []
+
+        occurred_at = float(payload["events"][0]["occurred_at"])
+        connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
+        connection.request("GET", f"/api/v1/recordings/locate?at={occurred_at}")
+        response = connection.getresponse()
+        location = json.loads(response.read().decode("utf-8"))
+        connection.close()
+        assert response.status == 200
+        assert location == {
+            "available": True,
+            "session_id": "20261001_120000_test",
+            "at_seconds": 12.5,
+            "timing_quality": "source_indexed",
+        }
+        assert located == [(server.recordings.site_day(occurred_at), [occurred_at])]
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

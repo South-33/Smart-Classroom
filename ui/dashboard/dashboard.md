@@ -21,7 +21,7 @@ One React/Vite app runs in a browser engine. The existing Jetson remote service 
 
 The installed `smartcampus` command opens that same URL in a thin Tauri window on the operator laptop. The shell owns only the native window and same-origin navigation boundary; dashboard state, camera streaming, APIs and assets remain owned by the Jetson-served web app.
 
-The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves the evidence and footage links. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
+The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves journal and recovered recording evidence. Exact retained footage is located only when a viewer opens that moment, then the recording frame is fetched directly without waiting for the day catalog. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
 
 Saved-footage frame requests have a ten-second timeout. A stalled decode or
 connection releases playback's one pending request so its existing retry logic
@@ -212,7 +212,7 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Live camera pixels | Shared framed `/api/v1/stream/{slot}` | Source identity/freshness; independent camera arrival is not synchronization. |
 | Camera/model state | `/api/v1/status` | Capture and processed rates, tracks, recognition decisions/quality/PAD, exposure, model and queue health; latest state, not complete history. |
 | Current presence | `status.presence` from usable inside tracks | Availability, named/anonymous counts; not an entry-minus-exit ledger. Unavailable is not empty. |
-| Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...` | Sighting times/camera/source/certainty and exact covered footage links. Outside sightings do not establish entry. |
+| Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...`; exact moment lookup through `/api/v1/recordings/locate?at=...` | Sighting times/camera/source/certainty. Footage is resolved only on demand and only when that timestamp remains covered. Outside sightings do not establish entry. |
 | Month calendar | `/api/v1/attendance/calendar?month=...` | Distinct inside-evidence labels per day; no formal schedule or historical roster. |
 | Unnamed attendance activity | `/api/v1/attendance/unnamed?date=...` | Recording-owner periods where at least one unnamed track was present, with exact saved-footage links. Same-camera intervals are coalesced with a 30-second inactivity boundary before this API is returned, absorbing file rotation and short detector/tracker holes. These are activity periods, not people; cameras are never joined and legacy recordings without interval timing are reported incomplete rather than guessed. |
 | Saved footage coverage | `/api/v1/recordings?date=...&include_days=false`; optional `view=review` | Sessions, source coverage, gaps, video availability, acquisition reasons and predictions. Compact view reduces payload after full catalog construction. |

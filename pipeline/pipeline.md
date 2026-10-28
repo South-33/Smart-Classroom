@@ -573,15 +573,16 @@ keep these source records unchanged; laptop download time is not capture time.
 Playback and Passage review use the same timing reader. Neither browser arrival
 order nor encoded FPS replaces source timing.
 
-The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Attendance and recording day boundaries are explicitly the campus day at UTC+07:00, so Python, SQLite queries and browsers in other timezones resolve the same date. Monotonic source timing preserves media order across clock corrections. Attendance links to footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
+The Jetson owns recorded wall time. Keep its `Asia/Phnom_Penh` timezone and operating-system NTP. Attendance and recording day boundaries are explicitly the campus day at UTC+07:00, so Python, SQLite queries and browsers in other timezones resolve the same date. Monotonic source timing preserves media order across clock corrections. Attendance opens footage only when its exact timestamp remains covered; a nearby clip is not a substitute.
 
-`attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence, adds exact footage links and applies journal precedence. The dashboard route calls it. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
+`attendance/store.py:read_attendance_day` owns the resolved day query. It reads journal and recording evidence and applies journal precedence without resolving optional footage for every observation. A missing archive does not erase journal history; incomplete or unavailable sources remain explicit.
 
 `attendance/store.py:read_attendance_journal_day` owns the cheaper primary-
 evidence view for read-only stakeholder traffic. It reads the indexed SQLite
 journal and confirmed manual corrections only; it deliberately does not scan the
-recording archive or discover footage links. Keep that distinction explicit so
-many shared viewers cannot turn an attendance page load into archive work.
+recording archive. Both dashboard profiles resolve one exact retained recording
+only when a viewer opens that moment, so ordinary attendance page loads cannot
+turn into archive-wide footage-link work.
 
 The recording day catalog and attendance calendar reuse cached manifests on
 ordinary dashboard polls. Once per minute, when requested, they recheck file

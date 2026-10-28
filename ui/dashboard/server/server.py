@@ -274,6 +274,7 @@ class RemoteServer:
             Route("/api/v1/attendance", self._attendance, methods=["GET"]),
             Route("/api/v1/recordings/calendar", self._recordings_calendar, methods=["GET"]),
             Route("/api/v1/recordings", self._recordings, methods=["GET"]),
+            Route("/api/v1/recordings/locate", self._recording_locate, methods=["GET"]),
             Route(
                 "/api/v1/recordings/{session_id:str}/frame/{slot_id:str}",
                 self._recording_frame,
@@ -539,7 +540,13 @@ class RemoteServer:
                             day,
                             path=self.attendance_path,
                         )
-                    return shared_attendance(raw)
+                        recording_available = await run_in_threadpool(
+                            lambda: self.recordings.root().is_dir()
+                        )
+                    return shared_attendance({
+                        **raw,
+                        "recording_available": recording_available,
+                    })
                 payload = await self._shared_cache.get(
                     ("attendance", day),
                     ttl_seconds=15.0,
@@ -585,6 +592,30 @@ class RemoteServer:
                 "legacy_sessions_without_timing": payload.get("legacy_sessions_without_timing"),
             })
         return self._json(payload)
+
+    async def _recording_locate(self, request: Request) -> Response:
+        if error := self._auth_error(request):
+            return error
+        try:
+            occurred_at = float(request.query_params.get("at") or "nan")
+            if not math.isfinite(occurred_at) or occurred_at <= 0.0:
+                raise ValueError("at must be a positive epoch timestamp")
+            day = self.recordings.site_day(occurred_at)
+            if self.profile == "shared":
+                async with self._shared_history_slots:
+                    links = await run_in_threadpool(
+                        self.recordings.footage_links, day, [occurred_at]
+                    )
+            else:
+                links = await run_in_threadpool(
+                    self.recordings.footage_links, day, [occurred_at]
+                )
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, status_code=400)
+        link = links[0] if links else None
+        if link is None:
+            return self._json({"available": False})
+        return self._json({"available": True, **link})
 
     async def _recordings(self, request: Request) -> Response:
         if error := self._auth_error(request):

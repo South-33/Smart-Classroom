@@ -285,20 +285,42 @@ export default function App() {
     }
   }
 
-  function openAttendanceFootage(
+  async function openAttendanceFootage(
     person: string,
     occurredAt: number,
     recording?: { sessionId?: string | null; atSeconds?: number | null },
   ) {
     if (!Number.isFinite(occurredAt) || occurredAt <= 0) return;
-    recordingRequestId.current += 1;
+    const id = ++recordingRequestId.current;
+    let sessionId = String(recording?.sessionId ?? "").trim();
+    let atSeconds = Number(recording?.atSeconds);
+    if (!sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) {
+      try {
+        const located = await apiGet<{
+          available: boolean;
+          session_id?: string;
+          at_seconds?: number;
+        }>(`/api/v1/recordings/locate?at=${encodeURIComponent(String(occurredAt))}`);
+        if (recordingRequestId.current !== id) return;
+        sessionId = String(located.session_id ?? "").trim();
+        atSeconds = Number(located.at_seconds);
+        if (!located.available || !sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) {
+          setToast("Footage for this attendance event is no longer retained.");
+          return;
+        }
+      } catch (error) {
+        if (recordingRequestId.current !== id) return;
+        setToast(error instanceof Error ? error.message : String(error));
+        return;
+      }
+    }
     setRecordingOpenRequest({
-      id: recordingRequestId.current,
+      id,
       exact: true,
       person,
       atMs: occurredAt * 1000,
-      sessionId: recording?.sessionId || undefined,
-      atSeconds: recording?.atSeconds ?? undefined,
+      sessionId,
+      atSeconds,
     });
     setReviewing(true);
   }

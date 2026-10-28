@@ -577,6 +577,8 @@ export function AttendancePage({
                 <SelectionBar index={secondarySelectionIndex} />
                 {selectedTimeline.map((moment) => {
                   const link = recordingLink(moment.event);
+                  const occurredAt = number(moment.event.occurred_at);
+                  const canOpen = occurredAt > 0 && (Boolean(link) || recordingEvidenceAvailable !== false);
                   const selectedMomentId = expandedTimelineMoment === moment.id;
                   return (
                     <button
@@ -586,9 +588,9 @@ export function AttendancePage({
                       aria-pressed={selectedMomentId}
                       onClick={() => {
                         setExpandedTimelineMoment(moment.id);
-                        if (link && number(moment.event.occurred_at) > 0) onOpenRecording?.(selected.label, number(moment.event.occurred_at), link);
+                        if (canOpen) void onOpenRecording?.(selected.label, occurredAt, link ?? undefined);
                       }}
-                      title={link ? "Open exact retained evidence" : "Footage for this moment is no longer retained"}
+                      title={canOpen ? "Open exact retained evidence" : "Recording evidence is unavailable"}
                     >
                       <span className="mono">{clock(moment.startAt)}</span>
                       <span className="where"><i className={`dot ${moment.side === "outside" ? "dot--muted" : ""}`} />{moment.side === "inside" ? "Inside" : moment.side === "outside" ? "Outside" : "Doorway"}</span>
@@ -644,6 +646,8 @@ export function AttendancePage({
               <div className="list">
                 {selectedMoment.events.map((event, index) => {
                   const link = recordingLink(event);
+                  const occurredAt = number(event.occurred_at);
+                  const canOpen = occurredAt > 0 && (Boolean(link) || recordingEvidenceAvailable !== false);
                   const title = index === 0 ? selectedMoment.title : attendanceTimelineChildTitle(event, selectedMoment.events[index - 1]);
                   const camera = String(event.camera_role ?? "").toLowerCase().includes("inside") || event.kind === "seen_inside" || event.kind === "entered" ? "A" : "B";
                   return (
@@ -651,9 +655,9 @@ export function AttendancePage({
                       className="item"
                       type="button"
                       key={event.event_id ?? `${event.kind}-${event.occurred_at}-${index}`}
-                      disabled={!link}
-                      onClick={() => link && selected && onOpenRecording?.(selected.label, number(event.occurred_at), link)}
-                      title={link ? "Open exact retained evidence" : "Footage no longer retained"}
+                      disabled={!canOpen}
+                      onClick={() => canOpen && selected && void onOpenRecording?.(selected.label, occurredAt, link ?? undefined)}
+                      title={canOpen ? "Open exact retained evidence" : "Recording evidence is unavailable"}
                     >
                       <span className="mono">{clock(event.occurred_at)}</span>
                       <b>{title}</b>

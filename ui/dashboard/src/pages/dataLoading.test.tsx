@@ -91,6 +91,48 @@ it("requests a compact calendar and only one day of detailed attendance", async 
   expect(new URL(dayRequests[0], "http://test").searchParams.get("date")).toBeTruthy();
 });
 
+
+it("opens an unlinked journal observation through on-demand recording lookup", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const occurredAt = new Date("2026-10-19T12:34:56+07:00").getTime() / 1000;
+  const openRecording = vi.fn();
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/attendance/calendar?")) return { available: true, month: "2026-10", days: [] };
+    return {
+      available: true,
+      date: "2026-10-19",
+      journal_available: true,
+      journal_complete: true,
+      recording_available: true,
+      events: [{
+        event_id: "journal:alice",
+        occurred_at: occurredAt,
+        kind: "seen_inside",
+        subject_id: "known:Alice",
+        identity_label: "Alice",
+        camera_role: "inside",
+      }],
+      movement_summary: { entries: 0, exits: 0, needs_review: 0 },
+      review_events: [],
+    };
+  });
+  const status = {
+    enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] },
+  } as never;
+
+  await act(async () => root.render(
+    <AttendancePage status={status} active onOpenRecording={openRecording} />,
+  ));
+  const student = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")]
+    .find((button) => button.textContent?.includes("Alice"))!;
+  await act(async () => student.click());
+  const moment = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")]
+    .find((button) => button.textContent?.includes("Inside"))!;
+  expect(moment.disabled).toBe(false);
+  await act(async () => moment.click());
+  expect(openRecording).toHaveBeenCalledWith("Alice", occurredAt, undefined);
+});
+
 it("drills unnamed activity by hour, block, and period without treating tracks as people", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const openRecording = vi.fn();

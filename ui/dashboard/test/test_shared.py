@@ -86,8 +86,21 @@ def test_share_link_is_hashed_once_and_exchanged_for_secure_cookie(tmp_path) -> 
         thread.join(timeout=3)
 
 
-def test_shared_route_table_is_read_only_and_admin_routes_do_not_exist(tmp_path) -> None:
+def test_shared_route_table_is_read_only_and_admin_routes_do_not_exist(tmp_path, monkeypatch) -> None:
     server, token = _server(tmp_path)
+    (tmp_path / "recordings").mkdir()
+    monkeypatch.setattr(
+        server.recordings,
+        "footage_links",
+        lambda _day, occurred_at: [
+            {
+                "session_id": "20261028_120000_test",
+                "at_seconds": 7.25,
+                "timing_quality": "source_indexed",
+            }
+            for _ in occurred_at
+        ],
+    )
     thread = _start(server)
     try:
         status, _headers, body = _request(server.httpd.server_port, "GET", "/api/v1/bootstrap")
@@ -114,9 +127,34 @@ def test_shared_route_table_is_read_only_and_admin_routes_do_not_exist(tmp_path)
         assert status == 405
         assert headers["allow"] == "GET, HEAD"
         assert json.loads(body) == {"error": "shared dashboard is read-only"}
+
+        status, _headers, body = _request(
+            server.httpd.server_port,
+            "GET",
+            "/api/v1/attendance?date=2026-10-28",
+            token=token,
+        )
+        assert status == 200
+        assert json.loads(body)["recording_available"] is True
+
+        occurred_at = time.time()
+        status, _headers, body = _request(
+            server.httpd.server_port,
+            "GET",
+            f"/api/v1/recordings/locate?at={occurred_at}",
+            token=token,
+        )
+        assert status == 200
+        assert json.loads(body) == {
+            "available": True,
+            "session_id": "20261028_120000_test",
+            "at_seconds": 7.25,
+            "timing_quality": "source_indexed",
+        }
     finally:
         server.shutdown()
         thread.join(timeout=3)
+
 
 
 def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:

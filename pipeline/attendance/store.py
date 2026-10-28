@@ -616,9 +616,8 @@ def read_attendance_journal_day(day: str, *, path: Path) -> dict[str, Any]:
     """Read the indexed attendance journal without scanning saved recordings.
 
     This is the fast primary-evidence view used by read-only stakeholders.
-    Recording recovery and exact footage links remain owned by
-    :func:`read_attendance_day` for operator workflows that explicitly need
-    those heavier semantics.
+    Recording recovery remains owned by :func:`read_attendance_day`; exact
+    retained footage is resolved only when a viewer requests that moment.
     """
 
     value = str(day).strip()
@@ -680,7 +679,7 @@ def read_attendance_journal_day(day: str, *, path: Path) -> dict[str, Any]:
 async def read_attendance_day(
     day: str, *, path: Path, recordings: RecordingLibrary,
 ) -> dict[str, Any]:
-    """Resolve journal and recording evidence with exact covered footage links."""
+    """Resolve journal and recovered recording evidence for one site day."""
     day = recordings._validate_day(day)
     start_epoch, end_epoch = recordings.day_bounds(day)
     journal, recording = await asyncio.gather(
@@ -693,27 +692,6 @@ async def read_attendance_day(
         ),
         asyncio.to_thread(recordings.attendance_evidence, day),
     )
-    journal_events = journal.get("events")
-    if isinstance(journal_events, list) and journal_events:
-        links = await asyncio.to_thread(
-            recordings.footage_links,
-            day,
-            [
-                event.get("occurred_at") if isinstance(event, dict) else None
-                for event in journal_events
-            ],
-        )
-        enriched: list[Any] = []
-        for raw_event, link in zip(journal_events, links, strict=True):
-            if not isinstance(raw_event, dict) or link is None:
-                enriched.append(raw_event)
-                continue
-            event = dict(raw_event)
-            event["recording_session_id"] = link["session_id"]
-            event["recording_at_seconds"] = link["at_seconds"]
-            event["recording_timing_quality"] = link["timing_quality"]
-            enriched.append(event)
-        journal = {**journal, "events": enriched}
     journal_available = bool(journal.get("available", True))
     journal_complete = journal_available and bool(journal.get("complete", True))
     recording_available = bool(recording.get("available", False))
