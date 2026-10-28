@@ -44,6 +44,9 @@ def _review_context(packet: Path, manifest_hash: str) -> tuple[dict[str, Any], s
     document = json.loads(path.read_bytes())
     if document.get("manifest_sha256") != manifest_hash:
         raise ValueError("Review context belongs to a different crop packet")
+    for identifier, saved in json.loads((packet / "manifest.json").read_bytes()).get("capture_context", {}).items():
+        if any(document.get("items", {}).get(identifier, {}).get(key) != value for key, value in saved.items()):
+            raise ValueError("Saved capture context changed")
     for name, digest in document["files"].items():
         source = (packet / name).resolve()
         if not source.is_relative_to(packet.resolve()) or _sha256(source) != digest:
@@ -71,19 +74,20 @@ def _write_viewer(packet: Path, payload: dict[str, Any]) -> None:
             context = item.get("context")
             details = '<p class="muted">Wider context unavailable.</p>'
             if context:
-                if context.get("person"):
-                    pictures += image(context["person"], "Recorded person · track hint", "person")
                 match = "same exposure" if context["exact_exposure"] else f'nearby exposure · {abs(context["source_clock_delta_ms"]):.0f} ms apart'
+                if context.get("person"):
+                    pictures += image(context["person"], f"Person box · {match} · track hint", "person")
                 marker = ""
                 if context.get("box"):
                     x, y, width, height = [float(value) * 100 for value in context["box"]]
                     marker = f'<span class="box" style="left:{x}%;top:{y}%;width:{width}%;height:{height}%"></span>'
                 scene_path = html.escape(context["scene"], quote=True)
-                caption = html.escape(f'Camera {context["camera_slot"]} · F {context["sample_index"]} · {match}')
+                frame = context["recorded_frame_key"].rsplit(":", 1)[-1]
+                caption = html.escape(f'Camera {context["camera_slot"]} · source F {frame} · {match}')
+                video = ('<p><a href="' + html.escape(context["video"], quote=True)
+                         + f'#t={float(context["video_seconds"]):.6f}">Video context</a></p>') if context.get("video") else ''
                 details = (f'<div class="scene"><a href="{scene_path}"><img src="{scene_path}" loading="lazy" alt="{caption}"></a>{marker}</div>'
-                           f'<p class="muted">{caption}</p><p><a href="'
-                           f'{html.escape(context["video"], quote=True)}#t={float(context["video_seconds"]):.6f}">Video context</a>'
-                           ' · blue box is a recorded track hint.</p>')
+                           f'<p class="muted">{caption} · blue box is a track hint.</p>{video}')
             cards.append(f'<article><div class="portraits">{pictures}</div>{details}</article>')
         sections.append(f'<section><h2>{html.escape(group["code"])} · {len(group["items"])} crops</h2>'
                         f'<div class="crops">{"".join(cards)}</div></section>')
@@ -297,6 +301,8 @@ def audit_labels(packet: Path | list[Path], *, assignments: list[dict[str, str]]
 def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
     """Freeze exact pixels in chronological source batches without model grouping."""
     from contextlib import closing
+    import cv2
+    import numpy as np
 
     if packet.exists():
         raise ValueError("Review output already exists; resume it instead of overwriting")
@@ -308,9 +314,13 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
         database.execute("BEGIN")
         rows = database.execute(
             "SELECT capture_id,encounter_id,face_sha256,slot_id,frame_index,timestamp_ms,"
-            "face_bbox_json,track_bbox_json FROM captures ORDER BY rowid"
+            "face_bbox_json,track_bbox_json,run_id,track_id FROM captures ORDER BY rowid"
         ).fetchall()
         pixels = {row[0]: bytes(row[1]) for row in database.execute("SELECT capture_id,face_png FROM captures")}
+        scenes = {}
+        if database.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='capture_scenes'").fetchone():
+            scenes = {(row['run_id'], row['slot_id'], row['frame_index']): row
+                      for row in database.execute("SELECT * FROM capture_scenes")}
     if not rows:
         raise ValueError("No retained crops to review")
     # A source batch is a navigation unit, never a predicted permanent person.
@@ -321,7 +331,7 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix=".human-review-", dir=packet.parent) as temporary:
         staging = Path(temporary) / "packet"
         (staging / "images").mkdir(parents=True)
-        items, display, sources = [], [], {}
+        items, display, sources, contexts, decoded = [], [], {}, {}, {}
         for group_number, group in enumerate(order, 1):
             card = {"code": f"B{group_number:03d}", "items": []}
             for row in grouped[group]:
@@ -333,6 +343,33 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
                 relative = f"images/{code}.png"
                 (staging / relative).write_bytes(png)
                 sources[relative] = digest
+                scene_key = (row['run_id'], row['slot_id'], row['frame_index'])
+                if scene_key in scenes:
+                    saved = scenes[scene_key]
+                    if hashlib.sha256(saved['jpeg']).hexdigest() != saved['sha256']:
+                        raise ValueError("Saved capture scene hash changed")
+                    scene = f"context-images/{saved['sha256']}.jpg"
+                    if scene not in sources:
+                        (staging / 'context-images').mkdir(exist_ok=True)
+                        (staging / scene).write_bytes(saved['jpeg'])
+                        sources[scene] = saved['sha256']
+                        decoded[scene] = cv2.imdecode(np.frombuffer(saved['jpeg'], dtype=np.uint8), cv2.IMREAD_COLOR)
+                    if decoded[scene] is None:
+                        raise ValueError("Saved capture scene is not a JPEG image")
+                    context = {"origin": "capture", "source_sha256": digest, "scene": scene,
+                               "camera_slot": row['slot_id'], "exact_exposure": True,
+                               "source_clock_delta_ms": 0, "track_id": row['track_id'],
+                               "recorded_frame_key": f"{row['run_id']}:{row['slot_id']}:{row['frame_index']}"}
+                    box = json.loads(row['track_bbox_json'])
+                    size = [saved['source_width'], saved['source_height']]
+                    x1, y1, x2, y2 = [min(1., max(0., value / size[i % 2])) for i, value in enumerate(box)]
+                    if x2 > x1 and y2 > y1:
+                        context['box'] = [x1, y1, x2 - x1, y2 - y1]
+                        person = f"context-images/{code}-person.png"
+                        _write_person_view(decoded[scene], context['box'], staging / person)
+                        context['person'] = person
+                        sources[person] = _sha256(staging / person)
+                    contexts[identifier] = context
                 items.append({"item_id": identifier, "group_id": group, "source_sha256": digest})
                 card["items"].append({"item_id": identifier, "source_sha256": digest, "code": code, "image": relative,
                                       "encounter_id": group, "camera_slot": str(row["slot_id"]),
@@ -340,10 +377,13 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
                                       "source_timestamp_ms": float(row["timestamp_ms"]),
                                       "face_box": json.loads(row["face_bbox_json"]),
                                       "person_box": json.loads(row["track_bbox_json"])})
+                if identifier in contexts:
+                    card['items'][-1]['context'] = contexts[identifier]
             display.append(card)
         document = {
             "version": 1, "review_protocol": "human_visual_v1", "sources": sources, "items": items,
             "grouping_basis": "source_encounters",
+            "capture_context": contexts,
             "scope": "Visual review of all retained crops. Source batches are not identity labels or model predictions. "
                      "Human identity decisions only; no names, model suggestions, visit labels or holdout claim.",
         }
@@ -357,11 +397,30 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
             "decisions": [{"item_id": item["item_id"], "source_sha256": item["source_sha256"],
                            "status": "pending", "label": None, "quality": None, "note": ""} for item in items],
         }
+        if contexts:
+            _atomic_write(staging / 'review-context.json', json.dumps({
+                'manifest_sha256': manifest_hash, 'items': contexts,
+                'files': {name: digest for name, digest in sources.items() if name.startswith('context-images/')},
+                'recording_sources': {}, 'reference_sources': {},
+                'scope': 'Same-exposure saved capture overviews. Person boxes nominate a body; they do not establish face ownership.',
+            }, indent=2, sort_keys=True) + '\n')
+            answers['context_sha256'] = payload['context_sha256'] = _sha256(staging / 'review-context.json')
         (staging / "answers.json").write_text(json.dumps(answers, indent=2) + "\n", encoding="utf-8")
         _write_viewer(staging, payload)
         staging.rename(packet)
     return {"packet": str(packet.resolve()), "groups": len(display), "batches": len(display),
-            "crops": len(items), "manifest_sha256": manifest_hash}
+            "crops": len(items), "context_images": len(contexts), "manifest_sha256": manifest_hash}
+
+
+def _write_person_view(pixels: Any, box: list[float], output: Path) -> None:
+    import cv2
+
+    height, width = pixels.shape[:2]
+    x, y, w, h = box
+    left, right = max(0, math.floor((x - .05) * width)), min(width, math.ceil((x + w + .05) * width))
+    top, bottom = max(0, math.floor((y - .05) * height)), min(height, math.ceil((y + h + .05) * height))
+    if not cv2.imwrite(str(output), pixels[top:bottom, left:right]):
+        raise RuntimeError("Could not save person view")
 
 
 def attach_review_context(source: Path, packet: Path) -> dict[str, Any]:
@@ -378,7 +437,7 @@ def attach_review_context(source: Path, packet: Path) -> dict[str, Any]:
 
     packet = packet.resolve()
     items, manifest_hash = _packet(packet)
-    _review_context(packet, manifest_hash)
+    existing, _ = _review_context(packet, manifest_hash)
     expected = {item["item_id"]: item["source_sha256"] for item in items}
     index_path = packet / "context-index.json"
     nominations = json.loads(index_path.read_bytes())["sources"]
@@ -396,7 +455,8 @@ def attach_review_context(source: Path, packet: Path) -> dict[str, Any]:
     if any(captures.get(key, {}).get("face_sha256") != digest for key, digest in expected.items()):
         raise ValueError("Context database differs from the frozen crop sources")
 
-    files, contexts, raw_sources = {"context-index.json": _sha256(index_path)}, {}, {}
+    files = {**existing.get('files', {}), "context-index.json": _sha256(index_path)}
+    contexts, raw_sources = dict(existing.get('items', {})), dict(existing.get('recording_sources', {}))
     sessions = {}
     output = packet / "context-images"
     output.mkdir(exist_ok=True)
@@ -469,12 +529,13 @@ def attach_review_context(source: Path, packet: Path) -> dict[str, Any]:
                 if x2 > x1 and y2 > y1:
                     context["box"] = [x1, y1, x2 - x1, y2 - y1]
                     pixels = cv2.imdecode(np.frombuffer(frame.jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
-                    left, right = max(0, math.floor((x1 - .05) * frame.width)), min(frame.width, math.ceil((x2 + .05) * frame.width))
-                    top, bottom = max(0, math.floor((y1 - .05) * frame.height)), min(frame.height, math.ceil((y2 + .05) * frame.height))
-                    person = output / f"{row['crop_code']}-person.png"
-                    if not cv2.imwrite(str(person), pixels[top:bottom, left:right]):
-                        raise RuntimeError("Could not save recorded person view")
+                    person = output / f"{row['crop_code']}-recorded-person.png"
+                    _write_person_view(pixels, context['box'], person)
                     context["person"] = bind(person)
+            original = contexts.get(row['capture_id'], {})
+            if original.get('origin') == 'capture':
+                context = {**original, 'video': context['video'], 'video_seconds': context['video_seconds'],
+                           'video_source_clock_delta_ms': delta_ms, 'video_recorded_frame_key': recorded_key}
             contexts[row["capture_id"]] = context
     references, reference_sources = {}, {}
     reference_index = packet / "person-reference-index.json"

@@ -6,6 +6,7 @@ import time
 from typing import Any, Callable
 
 import numpy as np
+import cv2
 
 from pipeline.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.runtime.config import AntiSpoofPolicy, AppConfig
@@ -169,6 +170,28 @@ class RecognitionSnapshot:
 
 
 @dataclass(slots=True)
+class CaptureScene:
+    """One owned source-frame overview, shared by its queued faces.
+
+    The gallery writer encodes it once, after capture admission.
+    """
+    image: np.ndarray | None
+    source_shape: tuple[int, int]
+    _jpeg: bytes | None = field(default=None, init=False, repr=False)
+
+    def jpeg(self) -> bytes:
+        if self._jpeg is None:
+            if self.image is None:
+                raise RuntimeError("Capture scene pixels were released before encoding")
+            ok, encoded = cv2.imencode(".jpg", self.image, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if not ok:
+                raise RuntimeError("Could not encode capture scene")
+            self._jpeg = encoded.tobytes()
+            self.image = None
+        return self._jpeg
+
+
+@dataclass(slots=True)
 class FaceCandidate:
     track: PersonTrack
     evidence: IdentityEvidence
@@ -179,6 +202,7 @@ class FaceCandidate:
     track_epoch_frame_index: int | None = None
     pad_status: str = "untested"
     pad_live_score: float | None = None
+    scene: CaptureScene | None = None
 
 
 @dataclass(slots=True)
@@ -198,6 +222,7 @@ class PendingFace:
     anti_spoof_priority: float = 0.0
     pad_status: str = "untested"
     pad_live_score: float | None = None
+    scene: CaptureScene | None = None
 
 
 @dataclass(slots=True)
@@ -505,8 +530,10 @@ class RecognitionPipeline:
         timestamp_ms: float,
         auxiliary_detections: Any = (),
         lost_track_ids: tuple[int, ...] = (),
+        context_frame: np.ndarray | None = None,
     ) -> PreparedRecognition:
         started_at = time.perf_counter()
+        capture_scene = None
         self._sequence += 1
         try:
             has_auxiliary = len(auxiliary_detections) > 0
@@ -722,6 +749,9 @@ class RecognitionPipeline:
                     continue
                 copy_started = time.perf_counter()
                 opportunity = copy_opportunity(frame, geometry)
+                if (opportunity is not None and capture_scene is None
+                        and context_frame is not None and self.collection_interval is not None):
+                    capture_scene = CaptureScene(context_frame.copy(), frame.shape[:2])
                 copy_ms = (time.perf_counter() - copy_started) * 1000.0
                 face_candidate_ms += copy_ms
                 face_path_metrics["pose_face_ms"] += copy_ms
@@ -755,6 +785,7 @@ class RecognitionPipeline:
                         track_epoch_frame_index=state.gallery_epoch_frame_index,
                         anti_spoof_crop=anti_spoof_crop,
                         anti_spoof_priority=anti_spoof_priority,
+                        scene=capture_scene,
                     ),
                 )
             return PreparedRecognition(
@@ -815,6 +846,8 @@ class RecognitionPipeline:
             state.last_face_track_bbox = track.bbox
             state.last_face_frame_index = frame_index
             state.last_face_rejection = None
+            if capture_scene is None and context_frame is not None and self.collection_interval is not None:
+                capture_scene = CaptureScene(context_frame.copy(), frame.shape[:2])
             candidates.append(
                 FaceCandidate(
                     track=track,
@@ -826,6 +859,7 @@ class RecognitionPipeline:
                     frame_index=frame_index,
                     timestamp_ms=timestamp_ms,
                     track_epoch_frame_index=state.gallery_epoch_frame_index,
+                    scene=capture_scene,
                 )
             )
 
@@ -1100,6 +1134,7 @@ class RecognitionPipeline:
                     track_epoch_frame_index=pending.track_epoch_frame_index,
                     pad_status=pending.pad_status,
                     pad_live_score=pending.pad_live_score,
+                    scene=pending.scene,
                 )
             opportunity = pending.opportunity
             materialize = getattr(self.face_embedder, "materialize_opportunity", None)
@@ -1126,6 +1161,7 @@ class RecognitionPipeline:
                 track_epoch_frame_index=pending.track_epoch_frame_index,
                 pad_status=pending.pad_status,
                 pad_live_score=pending.pad_live_score,
+                scene=pending.scene,
             )
         return None
 

@@ -267,10 +267,22 @@ groups or reading vectors/norms. `review.html` is a static contact
 sheet; `review-index.json` exposes exact evidence paths for batch tools. There
 is no browser editor, browser progress store or separate interactive entry CLI.
 
+New captures retain one clean scene overview per camera/run/frame, shared by
+that frame's admitted faces. Recognition copies the existing unpadded detector
+view once when queuing faces; the gallery writer JPEG-encodes it once and
+releases its raw array. `capture_scenes` uses the existing source key, original
+frame dimensions and pixel hash. Its row is deleted atomically with the last
+referencing capture. This preserves bounded, same-exposure context without
+holding camera leases. The native 112×112 face input stays unchanged. `prepare`
+automatically freezes the scene and derives body views from its saved boxes.
+
 The human edits `answers.json`: source-bound item ID/hash, `status`
 (`person`, `uncertain`, `pending`), anonymous `label`, optional crop `quality`
 (`usable`, `reject`, `uncertain`) and a short `note`. Identity and usefulness are
 separate judgments: a recognizable person can have a poor enrollment crop.
+Compare face details, hair, clothing, carried items and motion across views;
+check face/body ownership and give a short reason for difficult decisions.
+Appearance across different days can mislead; unsupported identity stays unknown.
 `import <packet> <answers.json>` preserves the response and produces labels and
 quality-review JSONL for the existing evaluator. `report <packet>` checks source
 bindings and reports mixed groups, fragments and crop-pair outcomes. Missing
@@ -288,6 +300,8 @@ It adds recorded person and full-camera images with direct video access. Exact
 and nearby exposures are distinct; only the recorded observation supplies a
 body-box navigation hint. Missing boxes keep the scene. `review-context.json`
 binds supplementary evidence and any existing full-enrollment reference images.
+An attached recording cannot replace an exact saved capture scene or person
+view; its separate frame key and source-clock gap remain available with the link.
 It does not change native crops or prior decisions. Old reviewed datasets remain
 historical evidence; a fresh review does not inherit their person assignments.
 
@@ -360,12 +374,13 @@ independence; the 59-crop later reviewer confirmed model-guided labels and
 norm-based quality grading. Both remain diagnostic evidence. The candidate
 and next-day predictions stay frozen. The completed `visual-audit` supplies
 submitter-attested visual-only labels for these 252 crops. Against them, the
-candidate has 12 mixed profiles and the older rule has two; neither meets the
-product goal. `frozen-visual-assessment.json` retains the source-bound comparison,
-known-person routes, retained quality and integrity checks. Six targeted visual
-adjudications in the same packet must resolve reference/label contradictions
-before selecting the next change. This audits a frozen replay, not a pristine
-untouched holdout.
+initial findings were revised by direct user context checks: R01's wrong-full
+routes were annotation errors, R04 remains a supported wrong-person join, and
+the user's R05 different-person decision supersedes its former false-split
+finding. `current-visual-assessment.json` owns the corrected source-bound result;
+original responses remain preserved. Do not tune around an unsupported relation
+or treat an attestation as proof that every human label is correct. This audits
+a frozen replay, not a pristine untouched holdout.
 The later packet selected 59 whole-batch
 sources with retained scene context from 147 next-day inputs, using availability
 rather than model scores. The other sources remain outside fitting; missing

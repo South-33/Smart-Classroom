@@ -122,6 +122,29 @@ def test_shared_batch_path_does_not_call_embedder_for_empty_candidate_batch() ->
     ]
 
 
+def test_capture_context_reuses_unpadded_detector_pixels():
+    events = []
+
+    class Tracker(_Tracker):
+        def track_frames(self, frames, *, stream_indices, detector_frames=None):
+            return super().track_frames(frames, stream_indices=stream_indices)
+
+    class Collector(_Pipeline):
+        collection_interval = staticmethod(lambda *_: 0.)
+
+        def prepare(self, frame, tracks, *, context_frame, **kwargs):
+            self.scene = context_frame.copy()
+            return super().prepare(frame, tracks, **kwargs)
+
+    collector = Collector(events, 0)
+    detector = np.zeros((8, 8, 3), dtype=np.uint8)
+    detector[2:6] = 71
+    process_model_batch(Tracker(events), [np.zeros((4, 8, 3), dtype=np.uint8)], [0],
+                        [collector], _Embedder(events), [5], [50.], detector_frames=[detector])
+    assert collector.scene.shape == (4, 8, 3)
+    assert np.all(collector.scene == 71)
+
+
 def test_dark_stream_skips_detector_and_recognition_without_blocking_peer() -> None:
     events: list[str] = []
     result = process_model_batch(
