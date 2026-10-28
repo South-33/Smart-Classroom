@@ -73,30 +73,30 @@ def test_day_query_keeps_journal_without_footage_and_reports_unavailable_sources
     assert "error" not in payload
 
 
-def test_complete_journal_does_not_rebuild_attendance_from_recording_history(
-    tmp_path, monkeypatch,
-) -> None:
+def test_empty_complete_journal_still_recovers_recording_history(tmp_path, monkeypatch) -> None:
     path = tmp_path / "attendance.sqlite3"
-    store = AttendanceStore(path, run_id="complete-journal")
-    store.record_presence(
-        label="Alice", camera_role="inside", track_id=1,
-        timestamp_ms=time.monotonic() * 1000, confidence=0.9,
-    )
-    store.flush()
+    AttendanceStore(path, run_id="empty-journal")
     recordings_root = tmp_path / "recordings"
     recordings_root.mkdir()
     recordings = RecordingLibrary(root=recordings_root)
+    recovered = {
+        "event_id": "recording:old-entry",
+        "occurred_at": time.time(),
+        "kind": "entered",
+        "subject_id": "known:Alice",
+        "identity_label": "Alice",
+        "passage_event_id": "old-entry",
+    }
     monkeypatch.setattr(
         recordings,
         "attendance_evidence",
-        lambda _day: (_ for _ in ()).throw(
-            AssertionError("complete journal must not rebuild recording attendance")
-        ),
-    )
-    monkeypatch.setattr(
-        recordings,
-        "footage_links",
-        lambda _day, occurred_at: [None for _ in occurred_at],
+        lambda _day: {
+            "available": True,
+            "events": [recovered],
+            "presence_events": [],
+            "movement_summary": {"entries": 1, "exits": 0, "needs_review": 0},
+            "review_events": [],
+        },
     )
 
     payload = asyncio.run(
@@ -108,7 +108,7 @@ def test_complete_journal_does_not_rebuild_attendance_from_recording_history(
     )
 
     assert payload["journal_complete"] is True
-    assert [event["identity_label"] for event in payload["events"]] == ["Alice"]
+    assert payload["events"] == [recovered]
 
 
 def test_confirmed_manual_correction_survives_footage_deletion(tmp_path) -> None:
