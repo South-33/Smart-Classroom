@@ -30,6 +30,9 @@ keep ambiguity unresolved and do not let a wrong admission recruit more people.
 Use one identity competition across full and half references; state determines
 the action. Replacing an image must not change the person's identity or silently
 reassign earlier observations.
+Prefer a clear, well-lit, roughly frontal face for creation and identity matching.
+Side views are optional supporting evidence with less influence, not mandatory
+cards or equally reliable identity votes. Calibrate gates against useful coverage.
 Uncertain observations are evidence, not a fourth person state or an automatic
 new person card for every tracker epoch.
 
@@ -100,6 +103,21 @@ half representatives and provisional norm floor 20. Full templates stay fixed.
 Do not deploy it: R04 is a supported wrong-person admission. The earlier
 five-point and alternative-descriptor probes were targeted diagnostics, not
 production model selection; their conclusions must follow the corrected labels.
+
+The simple replay probes remain unaccepted. Averaging three photos or fixing
+the creation reference still joins R04. Frontal-weighted matching with a frontal
+seed and raised quality floors keeps 84 of 195 usable sources and excludes 43
+of 45 rejected sources, but still joins R04. A 0.80 half-match floor defers 102
+usable sources. Private receipts `admission-rule-comparison.json` and
+`simple-loop-comparison.json` preserve the diagnostics; they are not calibrated
+settings or native capture-recall measurements. Trial code was removed.
+
+Six remaining disputed components have an 18-crop `focused-identity-checks/`
+packet under that output owner. Use local same/different/uncertain partitions
+with existing face, body, scene and video evidence; completed adjudications and
+direct user decisions are excluded. Pending judgments remain unknown. Compare
+coverage as well as purity before another rule; encoded video cannot establish
+missed native opportunities. Similarity cannot overturn supported human decisions.
 
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces
