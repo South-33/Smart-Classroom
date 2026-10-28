@@ -21,7 +21,6 @@ type GuidePoint = {
 
 
 export type FaceGuidanceResult = {
-  guideOk: boolean;
   poseBucket: PoseBucket;
   yaw: number;
   pitch: number;
@@ -89,7 +88,6 @@ const POSE_TARGETS: PoseTarget[] = [
 ];
 
 const TARGET_CENTER = { x: 0.5, y: 0.5 };
-const TARGET_CENTER_TOLERANCE = 0.22;
 const TARGET_FACE_SCALE: [number, number] = [0.32, 0.58];
 
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
@@ -151,16 +149,11 @@ export function analyzeFaceFrame(
     1 - (bounds.minX + bounds.maxX) / 2 - TARGET_CENTER.x,
     (bounds.minY + bounds.maxY) / 2 - TARGET_CENTER.y,
   );
-  const scaleRange = scaleRangeForPose(yaw, pitch);
-  const guideOk = centerOffset < TARGET_CENTER_TOLERANCE
-    && scale >= scaleRange[0]
-    && scale <= scaleRange[1];
   const stability = previousLandmarks ? landmarkRmse(landmarks, previousLandmarks) : 999;
 
   return {
     landmarks,
     result: {
-      guideOk,
       // Captured frames replace this with the selected sweep bucket before upload.
       poseBucket: "frontal",
       yaw,
@@ -180,7 +173,6 @@ export function analyzeFaceFrame(
 
 function emptyGuidance(faceCount: number): FaceGuidanceResult {
   return {
-    guideOk: false,
     poseBucket: "frontal",
     yaw: 0,
     pitch: 0,

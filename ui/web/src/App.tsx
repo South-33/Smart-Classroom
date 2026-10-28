@@ -351,6 +351,7 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
   const normalizedBucket = uploadPoseBucket(guidance.poseBucket);
   const qualityOk = sweepFrameQualityOk(guidance);
   const poseTrusted = sweepPoseMatches(guidance).some((match) => uploadPoseBucket(match.bucket) === normalizedBucket);
+  const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
   const metadata: FrameGuidanceMetadata = {
     poseBucket: normalizedBucket,
     yaw: finiteMetric(guidance.yaw),
@@ -363,7 +364,9 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
     blurScore: finiteMetric(guidance.blurScore),
     stability: finiteMetric(guidance.stability),
     faceCount: Number.isFinite(guidance.faceCount) ? guidance.faceCount : undefined,
-    guideOk: guidance.guideOk,
+    guideOk: guidance.centerOffset < 0.22
+      && guidance.scale >= scaleRange[0]
+      && guidance.scale <= scaleRange[1],
     captureEligible: qualityOk,
     poseTrusted: qualityOk && poseTrusted,
   };
