@@ -27,12 +27,12 @@ def test_saved_power_survives_a_new_terminal_owner(tmp_path, monkeypatch):
     monkeypatch.setattr(DisplayPower, "_xset", staticmethod(xset))
     path = tmp_path / "settings" / "display.json"
     power = DisplayPower(path)
-    assert power.set_power(False) == display_state("off", False)
+    assert power.set_mode("off") == display_state("off", False)
     state["on"] = True  # A new X11 session starts awake.
     DisplayPower(path).restore()
     assert state["on"] is False
     assert DisplayPower(path).snapshot() == display_state("off", False)
-    assert power.set_power(True) == display_state("on", True)
+    assert power.set_mode("on") == display_state("on", True)
     assert json.loads(path.read_text()) == {"mode": "on"}
     assert list(path.parent.iterdir()) == [path]
 
@@ -51,16 +51,6 @@ def test_display_read_does_not_change_power_or_create_settings(tmp_path, monkeyp
     assert not path.exists()
 
 
-@pytest.mark.parametrize("on", ["false", 0, None])
-def test_invalid_power_request_does_not_touch_display(tmp_path, monkeypatch, on):
-    def unexpected(*args):
-        pytest.fail("Invalid request touched X11")
-
-    monkeypatch.setattr(DisplayPower, "_xset", staticmethod(unexpected))
-    with pytest.raises(ValueError, match="boolean"):
-        DisplayPower(tmp_path / "display.json").set_power(on)
-
-
 def test_failed_power_command_keeps_saved_choice(tmp_path, monkeypatch):
     path = tmp_path / "display.json"
     path.write_text('{"on": false}')
@@ -72,7 +62,7 @@ def test_failed_power_command_keeps_saved_choice(tmp_path, monkeypatch):
 
     monkeypatch.setattr(DisplayPower, "_xset", staticmethod(xset))
     with pytest.raises(RuntimeError, match="Cannot open display"):
-        DisplayPower(path).set_power(True)
+        DisplayPower(path).set_mode("on")
     assert json.loads(path.read_text()) == {"on": False}
 
 
@@ -80,7 +70,7 @@ def test_unavailable_power_management_is_not_reported_as_off(tmp_path, monkeypat
     monkeypatch.setattr(DisplayPower, "_xset", staticmethod(lambda *args: "DPMS extension not supported"))
     path = tmp_path / "display.json"
     with pytest.raises(RuntimeError, match="support"):
-        DisplayPower(path).set_power(False)
+        DisplayPower(path).set_mode("off")
     assert not path.exists()
 
 

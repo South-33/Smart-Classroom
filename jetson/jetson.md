@@ -156,10 +156,8 @@ the ingress without changing the dashboard. Never point public ingress at port
 8765.
 
 Check the local boundary with `dev.ps1 jetson health`: the operator listener,
-media owner and shared loopback listener must all be active. Old
-`smartcampus-portal` and `smartcampus-portal-tunnel` units are disabled and
-removed by deployment. Existing account-specific Cloudflare credentials or
-configuration files on the device are deliberately left untouched.
+media owner and shared loopback listener must all be active. Deployment leaves
+external ingress credentials and configuration untouched.
 
 ### Whole-appliance performance budget
 
@@ -235,8 +233,8 @@ and idle behavior; the fullscreen terminal restores the saved display-power
 mode on startup. Dashboard â†’ LCD has Auto and manual Screen on/off controls.
 Auto uses admitted outside person detections and a five-second hold; unavailable
 outside inference keeps the terminal visible. The saved choice
-lives in `~/.config/smartcampus/display.json`; `/api/v1/display` also supports GET
-and POST `{ "on": true|false }` through the existing dashboard access boundary.
+lives in `~/.config/smartcampus/display.json`; `/api/v1/display` supports GET and
+POST `{ "mode": "daytime"|"auto"|"on"|"off" }` through the existing dashboard access boundary.
 Dashboard LCD also offers Daytime: keep the panel on 07:00â€“19:00 campus time
 (UTC+7), then follow outside-person Auto. This runs in the terminal's existing
 poll and survives restart; manual On/Off and all-day Auto remain explicit choices.
@@ -830,12 +828,9 @@ The qualified user systemd manager exposes only the `memory` and `pids` cgroup
 controllers. `CPUQuota`, `CPUWeight`, and `IOWeight` are therefore not installed
 on SmartCampus user units: systemd accepts those properties but cannot create
 the corresponding kernel controller files on this image. The recorder's real
-contention policy is `SCHED_IDLE`, nice 19 and idle I/O scheduling. Remote,
-portal, portal tunnel, terminal and telemetry use normal CPU scheduling with
-their installed nice levels. The portal and tunnel stay at nice 15 with normal
-I/O scheduling: their archive/frame concurrency is already bounded, so scheduler
-starvation must not turn authenticated HTTP reads into multi-second timeouts.
-Memory and task limits remain cgroup-enforced. Verify controller delegation
+contention policy is `SCHED_IDLE`, nice 19 and idle I/O scheduling. Media, remote,
+shared, terminal and telemetry use normal CPU scheduling with their installed
+nice levels. Memory and task limits remain cgroup-enforced. Verify controller delegation
 before adding cgroup CPU or I/O policy instead of assuming a successful
 `systemctl show` value is active.
 

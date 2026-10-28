@@ -459,14 +459,9 @@ class RemoteServer:
         try:
             if request.method == "POST":
                 payload = await self._payload(request)
-                if "mode" in payload and "on" in payload:
-                    raise ValueError("Choose mode or on, not both")
-                if "mode" in payload:
-                    result = await run_in_threadpool(self.display_power.set_mode, payload["mode"])
-                elif type(payload.get("on")) is bool:
-                    result = await run_in_threadpool(self.display_power.set_power, payload["on"])
-                else:
-                    raise ValueError("on must be a boolean")
+                if set(payload) != {"mode"}:
+                    raise ValueError("display request must contain only mode")
+                result = await run_in_threadpool(self.display_power.set_mode, payload["mode"])
             else:
                 result = await run_in_threadpool(self.display_power.snapshot)
             return self._json(result)

@@ -1,6 +1,6 @@
 # Dashboard
 
-The dashboard is the responsive operator UI built from the approved in-repo HTML reference. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
+The dashboard is the responsive React/Vite UI for both operator and shared access. [Pipeline](../../pipeline/pipeline.md) owns live models, attendance meaning and recording evidence. [Jetson](../../jetson/jetson.md) owns service operation.
 
 Service CPU needs two readable counters from the same sampling period. A missing
 counter clears its history; recovery starts with unknown CPU rather than a spike
@@ -114,8 +114,7 @@ does not yet earn a dependency plus geometry/reconnect handling; it has no
 full-appliance throughput qualification.
 
 The LCD panel controls physical screen power through `/api/v1/display` (GET,
-POST `{ "mode": "daytime"|"auto"|"on"|"off" }`; older `{ "on": true|false }` requests
-remain manual overrides). Auto wakes for any admitted outside-camera person box
+POST `{ "mode": "daytime"|"auto"|"on"|"off" }`). Auto wakes for any admitted outside-camera person box
 and sleeps five source seconds after the last detection. Brief detections are
 latched by the engine; no face, gaze, identity or tracker confirmation is needed.
 The terminal reads those timestamps with its existing status poll. Missing or

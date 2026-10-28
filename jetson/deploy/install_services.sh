@@ -440,12 +440,6 @@ for dropin_dir in "$runtime_control_dir"/smartcampus-*.service.d; do
 done
 
 systemctl --user daemon-reload
-for legacy_unit in smartcampus-portal.service smartcampus-portal-tunnel.service; do
-  systemctl --user disable --now "$legacy_unit" >/dev/null 2>&1 || true
-  rm -f -- "$unit_dir/$legacy_unit"
-done
-rm -f -- "$bin_dir/smartcampus-portal" "$bin_dir/smartcampus-portal-tunnel"
-systemctl --user daemon-reload
 systemctl --user enable \
   smartcampus-telemetry.service \
   smartcampus-engine.service \

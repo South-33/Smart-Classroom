@@ -17,7 +17,6 @@ from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
 from ui.dashboard.server.media_ipc import (
     EncodedPreview,
     EncodedPreviewStreamWriter,
-    STREAM_FILENAME as LEGACY_JPEG_STREAM_FILENAME,
     media_demand_active,
     write_media_status,
 )
@@ -45,10 +44,6 @@ class RemotePreviewEncoder:
     ) -> None:
         self.ipc_dir = Path(ipc_dir)
         self.slot_ids = tuple(str(slot).upper() for slot in slot_ids)
-        for slot_id in self.slot_ids:
-            (self.ipc_dir / LEGACY_JPEG_STREAM_FILENAME.format(slot_id=slot_id)).unlink(
-                missing_ok=True
-            )
         self.fps = max(1.0, min(30.0, float(fps)))
         self.video_bitrate_kbps = max(256, min(4_000, int(video_bitrate_kbps)))
         self._cpu_timing = os.environ.get("SMARTCAMPUS_BENCHMARK_REMOTE_CPU_TIMING") == "1"

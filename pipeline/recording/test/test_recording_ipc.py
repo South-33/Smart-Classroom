@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import math
-import json
 
 import msgpack
 import numpy as np
 
 from pipeline.recording.ipc import (
-    LEGACY_JSON_VERSION,
     VERSION,
     RecordingStreamReader,
     RecordingStreamWriter,
@@ -148,7 +146,7 @@ def test_recording_ipc_v2_metadata_roundtrip_preserves_python_scalars() -> None:
         "positive_infinity": float("inf"),
         "negative_infinity": float("-inf"),
     }
-    decoded = _decode_metadata(VERSION, _encode_metadata(metadata))
+    decoded = _decode_metadata(_encode_metadata(metadata))
     assert decoded["unicode"] == metadata["unicode"]
     assert decoded["none"] is None
     assert decoded["bool"] is True
@@ -158,15 +156,6 @@ def test_recording_ipc_v2_metadata_roundtrip_preserves_python_scalars() -> None:
     assert math.isnan(decoded["nan"])
     assert decoded["positive_infinity"] == float("inf")
     assert decoded["negative_infinity"] == float("-inf")
-
-
-def test_recording_ipc_reader_keeps_v1_json_metadata_compatibility() -> None:
-    metadata = {"label": "legacy", "nan": float("nan"), "points": [1.0, 2.0]}
-    payload = json.dumps(metadata, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    decoded = _decode_metadata(LEGACY_JSON_VERSION, payload)
-    assert decoded["label"] == "legacy"
-    assert math.isnan(decoded["nan"])
-    assert decoded["points"] == [1.0, 2.0]
 
 
 def test_recording_ipc_msgpack_payload_is_regular_messagepack() -> None:

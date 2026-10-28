@@ -44,13 +44,6 @@ class _FrameMeta:
     published_at_ns: int
 
 
-def _box_header_size(box: bytes) -> int:
-    if len(box) < 8:
-        return 0
-    size = int.from_bytes(box[:4], "big")
-    return 16 if size == 1 else 8
-
-
 def _iter_boxes(payload: bytes, *, start: int = 0):
     offset = int(start)
     total = len(payload)

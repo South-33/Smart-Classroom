@@ -651,14 +651,10 @@ def run_soak(
     )
     pair_rate_values = [value for _elapsed, value in pair_rate_samples]
     available_memory_mib = [value / (1024**2) for value in available_memory]
-    service_memory_growth_limits_mib = {
-        "telemetry": 32.0,
-        "engine": 256.0,
-        "recorder": 64.0,
-        "remote": 96.0,
-        "portal": 64.0,
-        "terminal": 128.0,
-    }
+    service_memory_growth_limits_mib = {name: 96.0 for name in SERVICES}
+    service_memory_growth_limits_mib.update(
+        telemetry=32.0, engine=256.0, recorder=64.0, terminal=128.0,
+    )
     service_memory_growth_ok = all(
         isinstance(service_memory_summary.get(name), dict)
         and isinstance(service_memory_summary[name].get("growth_mib"), (int, float))

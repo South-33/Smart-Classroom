@@ -153,11 +153,6 @@ class DisplayPower:
             self._refresh_on = on
             self._refresh_checked_at = time.monotonic()
 
-    def set_power(self, on: bool) -> dict[str, Any]:
-        if type(on) is not bool:
-            raise ValueError("on must be a boolean")
-        return self.set_mode("on" if on else "off")
-
     def set_mode(self, mode: str) -> dict[str, Any]:
         if mode not in ("auto", "daytime", "on", "off"):
             raise ValueError("mode must be auto, daytime, on or off")
