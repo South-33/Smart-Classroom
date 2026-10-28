@@ -324,35 +324,55 @@ def test_footage_links_probe_nearby_timestamped_sessions_before_full_day(tmp_pat
         library.close()
 
 
-def test_footage_links_complete_attendance_index_confirms_gap_without_full_day(tmp_path, monkeypatch) -> None:
-    for minute in range(10):
-        session = _make_recording(
+def test_footage_links_complete_attendance_index_keeps_overlapping_import_fallback(tmp_path) -> None:
+    imported = _make_recording(tmp_path, "20260825_080000_imported")
+    imported_manifest_path = imported / "manifest.json"
+    imported_manifest = json.loads(imported_manifest_path.read_text(encoding="utf-8"))
+    imported_started = "2026-08-25T05:05:00.000+00:00"
+    imported_manifest["started_at"] = imported_started
+    imported_manifest["metadata"]["linked_event_ids"] = []
+    imported_manifest["metadata"]["linked_events"] = []
+    imported_manifest["review_summary"]["known_labels"] = []
+    imported_manifest["review_summary"]["known_count"] = 0
+    imported_manifest["review_summary"]["known_presence"] = []
+    imported_manifest["review_summary"]["passage_events"] = []
+    imported_manifest_path.write_text(json.dumps(imported_manifest), encoding="utf-8")
+    _add_source_timing(
+        imported,
+        offsets_ms=list(range(0, 60_001, 250)),
+        coverage_started_at=imported_started,
+        recorder_elapsed_seconds=60.0,
+    )
+
+    for minute in range(1, 11):
+        ordinary = _make_recording(
             tmp_path,
-            f"20260825_12{minute:02d}00_gap{minute}",
+            f"20260825_12{minute:02d}00_background{minute}",
         )
         started = f"2026-08-25T05:{minute:02d}:00.000+00:00"
-        manifest_path = session / "manifest.json"
+        manifest_path = ordinary / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["started_at"] = started
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         _add_source_timing(
-            session,
-            offsets_ms=[0, 250, 500, 750, 1000, 1250, 1500, 1750],
+            ordinary,
+            offsets_ms=[0, 250, 500, 750, 1000],
             coverage_started_at=started,
+            recorder_elapsed_seconds=1.0,
         )
 
+    # The sparse attendance index is complete but intentionally empty because
+    # this imported clip has no embedded attendance evidence.  It can still be
+    # the exact footage for an authoritative journal timestamp.
     assert publish_recording_attendance_index(tmp_path, set())
     library = RecordingLibrary(root=tmp_path)
-    monkeypatch.setattr(
-        library,
-        "_day_snapshot",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("complete attendance index must not scan the full day for a gap")
-        ),
-    )
     try:
-        gap = datetime.fromisoformat("2026-08-25T05:05:30+00:00").timestamp()
-        assert library.footage_links("2026-08-25", [gap]) == [None]
+        event = datetime.fromisoformat("2026-08-25T05:05:30+00:00").timestamp()
+        assert library.footage_links("2026-08-25", [event]) == [{
+            "session_id": imported.name,
+            "at_seconds": 30.0,
+            "timing_quality": "source_indexed",
+        }]
     finally:
         library.close()
 
