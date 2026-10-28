@@ -320,6 +320,20 @@ def test_footage_links_probe_nearby_timestamped_sessions_before_full_day(tmp_pat
         library.close()
 
 
+def test_footage_links_with_no_timestamps_does_not_touch_archive(tmp_path, monkeypatch) -> None:
+    library = RecordingLibrary(root=tmp_path)
+    monkeypatch.setattr(
+        library,
+        "root",
+        lambda: (_ for _ in ()).throw(AssertionError("empty links must not inspect recordings")),
+    )
+    try:
+        assert library.footage_links("2026-08-25", []) == []
+        assert library.footage_links("2026-08-25", [None, float("nan")]) == [None, None]
+    finally:
+        library.close()
+
+
 def test_source_indexed_catalog_uses_actual_footage_start_duration_and_gaps(tmp_path) -> None:
     session = _make_recording(tmp_path)
     _add_source_timing(

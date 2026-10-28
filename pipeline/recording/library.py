@@ -1343,6 +1343,9 @@ class RecordingLibrary:
                 epoch = float("nan")
             epochs.append(epoch)
 
+        if not any(math.isfinite(epoch) for epoch in epochs):
+            return [None for _ in epochs]
+
         root = self.root()
         session_names = sorted(self._day_session_names(root, normalized_day))
         candidate_names: set[str] = set()
