@@ -77,12 +77,12 @@ against fixed original references, and does not maintain profile-wide replacemen
 across visits. Naming can release candidate evidence and a later known-person
 capture can create another anonymous card. This is not the required lifecycle.
 
-The fresh contextual development review covers 193 crops: 189 person labels,
-four unknown identities and 51 person codes. Quality ratings are 178 usable,
-11 reject and four uncertain. The existing grouping makes 97 source profiles,
-splits 24 reviewed people and joins 55.36% of same-person usable-crop pairs.
-There are no conflicting labels in that isolated sample. These are crop-level
-development results, not physical-return or population accuracy.
+The combined visual re-audit covers 252 crops in 147 source batches: 242 person
+labels, ten unknowns and 69 reviewed identities. Quality is 195 usable, 45 reject
+and 12 uncertain. Visual-only review is submitter-attested and its source,
+context and response bindings validate. This reuses previously exposed sources;
+it is a feasibility audit, not a pristine untouched holdout. Older model-assisted
+submissions remain diagnostic history.
 
 A simple chronological candidate in `pilot_gallery_eval.replay_half_enrollment`
 competes existing full templates and bounded half references together. The
@@ -91,31 +91,38 @@ at most five quality/view representatives. Ambiguity and a contradictory later
 face in the same tracker epoch are deferred. Full matching templates stay fixed;
 the replay can select new photos without modifying official enrollment.
 
-Its one quality refinement uses the already recorded feature norm, with a
-provisional floor of 20 for this checkpoint. This development-fit cutoff rejects
-nine of 11 reviewer-rejected crops and none of 178 rated usable; it is not a
-visibility detector or a validated general cutoff. The candidate produces 55
-active profiles, three split identities and no conflicting reviewed people.
-Usable-crop pair recall rises to 92.02%. All 14 accepted labeled known-person
-crops reuse full enrollment; the fifteenth is rejected for quality and creates
-no duplicate card. One rejected and one uncertain-quality retained crop remain.
-A forced wrong half admission mixes its two people but recruits no third person
-in this replay; the rule does not repair that injected mistake.
+Its provisional feature-norm floor is 20. Against the new visual labels, the
+frozen candidate fails: 12 profiles mix reviewed identities (13 conflicts when
+official full seeds count), 11 people span multiple accepted profiles, and only
+six of 15 reviewed known-person crops route to the correct full enrollment.
+Five create duplicate half-enrolled evidence and four route to another full
+identity. It retains 13 reviewer-rejected crops. The older frozen grouping also
+fails, with two mixed profiles and 27 fragmented reviewed people.
 
-This earns a held-out check, not deployment or a new model. Numerical receipts
-are in `pipeline/recognition/output/half-enrollment-20261028`. The candidate and
-all next-day predictions are frozen before validation labels. The replay uses
-193 development crops followed by all 147 October 27 crops. The independent
-contextual review selects 59 crops in 35 complete source batches; 88 next-day
-inputs lack a complete contextual review. Report that coverage and unknown
-profile members rather than claiming whole-gallery purity. All 327 reserved
-sources remain outside policy fitting; 268 are not requested for labels.
+Keep the candidate and predictions frozen; do not deploy or tune away these
+errors before resolving the decision-relevant contradictions. Numerical receipts
+remain in `pipeline/recognition/output/half-enrollment-20261028`, with
+`frozen-visual-assessment.json` owning this result. The replay uses
+193 development crops followed by all 147 October 27 crops. Of the next-day
+inputs, 59 have complete contextual review and 88 do not. Report that coverage
+and unknown profile members rather than claiming whole-gallery purity.
 
-`scene-review` is the completed development packet and `holdout-review` is the
-next review. Both use the fresh person-code namespace; do not combine old review
-codes. Full enrollment references include marked derived portraits and exact
-recovered source originals where available. Old data and labels stay historical;
-the patch-by-patch cross-packet reconciliation is retired as the active path.
+All 340 frozen predictions and retained selections reproduce exactly. Eleven
+selected native crops re-embed with cosine above 0.9999 to their stored vectors;
+portrait files also match the indexed registry labels. These checks rule out a
+simple lookup or pixel/vector mismatch in the tested cases, not human mistakes
+or inconsistent enrollment material.
+
+The next human input is six targeted adjudications in
+`visual-audit/decision-checks.json`: 25 crops and three official reference
+anchors, with no scores or passive assignments shown. They test reference
+conflicts, joined different-label crops and separated same-label crops. Use the
+existing images and context; preserve canonical labels until decisions return.
+Then reconcile only supported corrections and rescore the same frozen replay.
+If the conflicts stand, reject this candidate and use the confirmed failure to
+choose one acquisition or matching change. Do not call source-batch consistency
+cross-batch identity accuracy or claim that a failed candidate proves all face
+recognition technology unsuitable.
 
 ## Production acceptance after feasibility
 

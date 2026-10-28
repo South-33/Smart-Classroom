@@ -262,8 +262,8 @@ optional input for existing trusted labels, not a separate human-labeling job.
 
 The review harness has one answers format. `python -m
 pipeline.recognition.label_audit prepare <snapshot.sqlite3> <new-packet>` freezes
-exact native PNGs and automatic predictions, but presents chronological source
-batches without predicted identity groups. `review.html` is a static contact
+exact native PNGs in chronological source batches without computing identity
+groups or reading vectors/norms. `review.html` is a static contact
 sheet; `review-index.json` exposes exact evidence paths for batch tools. There
 is no browser editor, browser progress store or separate interactive entry CLI.
 
@@ -276,6 +276,11 @@ quality-review JSONL for the existing evaluator. `report <packet>` checks source
 bindings and reports mixed groups, fragments and crop-pair outcomes. Missing
 judgments stay unknown. Attestation does not certify reviewer correctness or
 supply physical-visit boundaries or production accuracy.
+`review_method: visual_only` attests identity and quality judgments made from
+visual evidence without identity-model outputs, norm rules or old passive labels.
+`model_assisted` records diagnostic review; legacy `human_visual` leaves
+independence unspecified. Reports distinguish human authorship from visual-only
+attestation; neither a fresh file nor an attestation erases prior exposure.
 
 `label_audit context <snapshot.sqlite3> <packet>` consumes its source-clock
 `context-index.json` and preserved recording packages through the existing reader.
@@ -347,11 +352,21 @@ tracks or establish that their identities are the same. Clear separation resumes
 sampling, and an existing locked identity is not revoked by this warning alone.
 
 Current feasibility evidence and work order are in [plan.md](../plan.md).
-`recognition/output/half-enrollment-20261028` owns the current independent-code
+`recognition/output/half-enrollment-20261028` owns the current source-bound
 review and numerical comparison. Historical baselines remain under their existing
 output owners; source pixels and labels are durable. The older cross-packet
-reconciliation is superseded. The fresh 193-crop review is complete; the candidate
-and next-day predictions are frozen. `holdout-review` selects 59 whole-batch
+reconciliation is superseded. The 193-crop development review has no established
+independence; the 59-crop later reviewer confirmed model-guided labels and
+norm-based quality grading. Both remain diagnostic evidence. The candidate
+and next-day predictions stay frozen. The completed `visual-audit` supplies
+submitter-attested visual-only labels for these 252 crops. Against them, the
+candidate has 12 mixed profiles and the older rule has two; neither meets the
+product goal. `frozen-visual-assessment.json` retains the source-bound comparison,
+known-person routes, retained quality and integrity checks. Six targeted visual
+adjudications in the same packet must resolve reference/label contradictions
+before selecting the next change. This audits a frozen replay, not a pristine
+untouched holdout.
+The later packet selected 59 whole-batch
 sources with retained scene context from 147 next-day inputs, using availability
 rather than model scores. The other sources remain outside fitting; missing
 context is an evidence limit, not a negative identity label.

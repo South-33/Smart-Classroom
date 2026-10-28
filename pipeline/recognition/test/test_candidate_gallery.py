@@ -1061,7 +1061,10 @@ def test_review_batches_do_not_reveal_automatic_identity_joins(tmp_path) -> None
     store.close()
     packet = tmp_path / "review"
     result = prepare_review(source, packet)
-    assert result["groups"] == 1 and result["batches"] == 2
+    assert result["groups"] == 2 and result["batches"] == 2
+    manifest = json.loads((packet / "manifest.json").read_bytes())
+    assert manifest["grouping_basis"] == "source_encounters"
+    assert len({item["group_id"] for item in manifest["items"]}) == 2
     display = json.loads((packet / "review-index.json").read_bytes())
     assert [group["code"] for group in display["groups"]] == ["B001", "B002"]
     assert all(len({item["encounter_id"] for item in group["items"]}) == 1 for group in display["groups"])

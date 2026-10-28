@@ -19,5 +19,6 @@ summary { cursor:pointer; padding:12px 0 }
 <p>Review the source batches within and across scenes. A batch or track box is a navigation hint, not a permanent person identity.</p>
 <p>Click images for the full view and use video for continuity. Face, body, clothing, surroundings and motion can support a human judgment; uncertain cases can stay unresolved.</p>
 <p>Edit <a href="answers.json">answers.json</a>. Use <a href="review-index.json">review-index.json</a> for batch tools and exact evidence paths. Record person codes, crop quality and notes, then import the answers. Predictions and model scores are not shown.</p>
+<p>A visual-only review uses the images and motion to decide identity and crop usefulness. Do not compute or consult face embeddings, similarity scores, feature norms, predicted identities or previous passive labels. If these guide your decisions, declare <code>review_method: model_assisted</code>.</p>
 __REVIEW_BODY__
 </html>

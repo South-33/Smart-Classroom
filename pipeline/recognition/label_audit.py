@@ -149,25 +149,31 @@ def _review_inputs(packet: Path) -> tuple[list[dict[str, str]], dict[str, dict[s
     label_path = packet / "labels.jsonl"
     label_hash = _sha256(label_path) if label_path.exists() else None
     evidence = {"origin": "unverified", "human_review_attested": False}
+    independent = False
     provenance = packet / "label-evidence.json"
     if provenance.exists():
         evidence = json.loads(provenance.read_bytes())
         if (not isinstance(evidence, dict) or evidence.get("manifest_sha256") != manifest_hash
                 or evidence.get("labels_sha256") != label_hash):
             raise ValueError("Label evidence does not match the current labels or manifest")
-        if evidence.get("origin") == "human_visual_attested":
+        if evidence.get("origin") in ("human_visual_attested", "human_review_attested"):
             digest = evidence.get("response_sha256")
             if (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
                     or evidence.get("human_review_attested") is not True):
                 raise ValueError("Invalid human-review provenance")
-            if _sha256(packet / "responses" / (digest + ".json")) != digest:
+            response_path = packet / "responses" / (digest + ".json")
+            if _sha256(response_path) != digest:
                 raise ValueError("Human review response changed")
+            response = json.loads(response_path.read_bytes())
+            independent = (evidence.get("review_method") == "visual_only"
+                           and response.get("review_method") == "visual_only")
             if evidence.get("context_sha256") is not None:
                 if _review_context(packet, manifest_hash)[1] != evidence["context_sha256"]:
                     raise ValueError("Human review context changed")
             if evidence.get("quality_reviews_sha256") is not None:
                 if _sha256(packet / "quality-reviews.jsonl") != evidence["quality_reviews_sha256"]:
                     raise ValueError("Human crop quality evidence changed")
+    evidence["independent_visual_review_attested"] = independent
     return items, labels, {"path": str(packet.resolve()), "manifest_sha256": manifest_hash,
                            "labels_sha256": label_hash if labels else None, "label_evidence": evidence}
 
@@ -242,6 +248,7 @@ def audit_labels(packet: Path | list[Path], *, assignments: list[dict[str, str]]
     evidence = sources[0]["label_evidence"] if len(sources) == 1 else {
         "origin": "combined_source_packets",
         "human_review_attested": all(source["label_evidence"].get("human_review_attested") is True for source in sources),
+        "independent_visual_review_attested": all(source["label_evidence"]["independent_visual_review_attested"] for source in sources),
         "scope": "Attestation status summarizes the original packets; no new human attestation is created. "
                  "The caller must supply consistent person codes across packets.",
     }
@@ -288,10 +295,8 @@ def audit_labels(packet: Path | list[Path], *, assignments: list[dict[str, str]]
 
 
 def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
-    """Freeze predictions, but show chronological source batches without identity guesses."""
+    """Freeze exact pixels in chronological source batches without model grouping."""
     from contextlib import closing
-    from pipeline.recognition.candidate_gallery import _capture_rows, replay_review_topology
-    from pipeline.recognition.candidate_profiles import build_candidate_profiles
 
     if packet.exists():
         raise ValueError("Review output already exists; resume it instead of overwriting")
@@ -301,12 +306,13 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
     with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
         database.execute("BEGIN")
-        rows = _capture_rows(database)
+        rows = database.execute(
+            "SELECT capture_id,encounter_id,face_sha256,slot_id,frame_index,timestamp_ms,"
+            "face_bbox_json,track_bbox_json FROM captures ORDER BY rowid"
+        ).fetchall()
         pixels = {row[0]: bytes(row[1]) for row in database.execute("SELECT capture_id,face_png FROM captures")}
     if not rows:
         raise ValueError("No retained crops to review")
-    profiles = build_candidate_profiles(rows, replay_review_topology({row["encounter_id"] for row in rows}, []))
-    group_of = {member: profile["profile_id"] for profile in profiles for member in profile["encounter_ids"]}
     # A source batch is a navigation unit, never a predicted permanent person.
     grouped: dict[str, list[Any]] = defaultdict(list)
     for row in rows:
@@ -327,7 +333,7 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
                 relative = f"images/{code}.png"
                 (staging / relative).write_bytes(png)
                 sources[relative] = digest
-                items.append({"item_id": identifier, "group_id": group_of[group], "source_sha256": digest})
+                items.append({"item_id": identifier, "group_id": group, "source_sha256": digest})
                 card["items"].append({"item_id": identifier, "source_sha256": digest, "code": code, "image": relative,
                                       "encounter_id": group, "camera_slot": str(row["slot_id"]),
                                       "source_frame_index": int(row["frame_index"]),
@@ -337,7 +343,8 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
             display.append(card)
         document = {
             "version": 1, "review_protocol": "human_visual_v1", "sources": sources, "items": items,
-            "scope": "Development review of all retained crops. Source batches are not identity labels; predictions are frozen separately from presentation. "
+            "grouping_basis": "source_encounters",
+            "scope": "Visual review of all retained crops. Source batches are not identity labels or model predictions. "
                      "Human identity decisions only; no names, model suggestions, visit labels or holdout claim.",
         }
         manifest = staging / "manifest.json"
@@ -345,7 +352,7 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
         manifest_hash = _sha256(manifest)
         payload = {"manifest_sha256": manifest_hash, "groups": display}
         answers = {
-            "version": 1, "manifest_sha256": manifest_hash, "review_method": "human_visual",
+            "version": 1, "manifest_sha256": manifest_hash, "review_method": "visual_only",
             "human_attestation": False,
             "decisions": [{"item_id": item["item_id"], "source_sha256": item["source_sha256"],
                            "status": "pending", "label": None, "quality": None, "note": ""} for item in items],
@@ -353,7 +360,7 @@ def prepare_review(source: Path, packet: Path) -> dict[str, Any]:
         (staging / "answers.json").write_text(json.dumps(answers, indent=2) + "\n", encoding="utf-8")
         _write_viewer(staging, payload)
         staging.rename(packet)
-    return {"packet": str(packet.resolve()), "groups": len(profiles), "batches": len(display),
+    return {"packet": str(packet.resolve()), "groups": len(display), "batches": len(display),
             "crops": len(items), "manifest_sha256": manifest_hash}
 
 
@@ -514,7 +521,7 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
     response = json.loads(raw)
     if (not isinstance(response, dict) or type(response.get("version")) is not int or response.get("version") != 1
             or response.get("manifest_sha256") != manifest_hash
-            or response.get("review_method") != "human_visual"
+            or response.get("review_method") not in ("visual_only", "model_assisted", "human_visual")
             or response.get("human_attestation") is not True
             or not isinstance(response.get("decisions"), list)):
         raise ValueError("Expected a source-bound response with an explicit human-review attestation")
@@ -557,13 +564,16 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
         for item in items if decisions[item["item_id"]].get("quality") is not None)
     _atomic_write(packet / "quality-reviews.jsonl", quality)
     _atomic_write(packet / "label-evidence.json", json.dumps({
-        "origin": "human_visual_attested", "human_review_attested": True,
+        "origin": "human_review_attested", "human_review_attested": True,
+        "review_method": response["review_method"],
+        "independent_visual_review_attested": response["review_method"] == "visual_only",
         "manifest_sha256": manifest_hash, "labels_sha256": _sha256(packet / "labels.jsonl"),
         "response_sha256": digest,
         "context_sha256": context_hash,
         "quality_reviews_sha256": _sha256(packet / "quality-reviews.jsonl"),
         "scope": "Human review is attested by the submitter, not verified by software. "
-                 "This is development evidence, not independent held-out production accuracy.",
+                 "Only visual_only attests judgments made without identity-model outputs or model-based quality rules. "
+                 "Legacy human_visual leaves independence unspecified. Attestation does not establish an untouched holdout or population accuracy.",
     }, indent=2, sort_keys=True) + "\n")
     return audit_labels(packet)
 
@@ -571,7 +581,7 @@ def import_review(packet: Path, response_path: Path) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    prepare = commands.add_parser("prepare", help="Freeze predictions and chronological face/person/scene review batches")
+    prepare = commands.add_parser("prepare", help="Freeze exact crops in chronological face/person/scene source batches")
     prepare.add_argument("source", type=Path)
     prepare.add_argument("packet", type=Path)
     context = commands.add_parser("context", help="Attach person and full-scene views from a source-clock context index")
