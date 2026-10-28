@@ -29,7 +29,6 @@ import { startSerialPoll } from "../lib/serialPoll";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   RecordingCalendarPayload,
-  RecordingItem,
   RecordingOpenRequest,
   RecordingsPayload,
   SmartCampusStatus,
@@ -194,7 +193,7 @@ function rememberCatalog(
 }
 
 function recordingFrameCacheKey(
-  item: RecordingItem,
+  sessionId: string,
   localSeconds: number,
   includeA: boolean,
   includeB: boolean,
@@ -204,7 +203,7 @@ function recordingFrameCacheKey(
 ): string {
   // Saved samples have source timestamps; nominal writer FPS is not a seek index.
   const frameIndex = Math.max(0, Math.round(localSeconds * 1000));
-  return `${item.session_id}:${frameIndex}:${includeA ? 1 : 0}${includeB ? 1 : 0}:${showBoxes ? 1 : 0}${showPose ? 1 : 0}${showLabels ? 1 : 0}`;
+  return `${sessionId}:${frameIndex}:${includeA ? 1 : 0}${includeB ? 1 : 0}:${showBoxes ? 1 : 0}${showPose ? 1 : 0}${showLabels ? 1 : 0}`;
 }
 
 function cachedFrame(
@@ -383,6 +382,11 @@ export function RecordingsPage({
     return totals;
   }, { entries: 0, exits: 0, needsReview: 0 }), [passageEvents]);
 
+  const focusedSession = openRequest?.sessionId
+    && siteDayValue(new Date(openRequest.atMs)) === date
+    ? openRequest.sessionId
+    : "";
+
   const loadCatalog = useCallback(async (force = false, silent = false): Promise<boolean> => {
     const cached = cachedCatalog(catalogCache.current, date);
     if (!force && cached) {
@@ -395,7 +399,8 @@ export function RecordingsPage({
     if (!silent) setCatalogLoading(true);
     try {
       const revision = cached?.revision ? `&revision=${encodeURIComponent(cached.revision)}` : "";
-      const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review${revision}`);
+      const focus = focusedSession ? `&focus=${encodeURIComponent(focusedSession)}` : "";
+      const next = await apiGet<RecordingsPayload>(`/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review${focus}${revision}`);
       if (catalogRequest.current !== requestId) return false;
       if (next.unchanged && cached) {
         const merged: RecordingsPayload = {
@@ -432,7 +437,7 @@ export function RecordingsPage({
       if (!silent) setCatalogLoading(false);
       return false;
     }
-  }, [date]);
+  }, [date, focusedSession]);
 
   const loadOlder = useCallback(async () => {
     const before = payload?.next_before;
@@ -513,6 +518,77 @@ export function RecordingsPage({
     setDate(currentDay);
   }, [date, live]);
 
+  useEffect(() => {
+    if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
+    if (!openRequest.sessionId || !Number.isFinite(openRequest.atSeconds)) return;
+    const requestDate = siteDayValue(new Date(openRequest.atMs));
+    setMode("all");
+    setPlaying(openRequest.autoplay === true);
+    seekingRef.current = true;
+    setSeeking(true);
+    if (eventJumpTimer.current !== null) {
+      window.clearTimeout(eventJumpTimer.current);
+      eventJumpTimer.current = null;
+    }
+    if (date !== requestDate) {
+      setSelectedEventId("");
+      setDate(requestDate);
+      return;
+    }
+
+    handledOpenRequest.current = openRequest.id;
+    initializedDate.current = requestDate;
+    setSelectedEventId("");
+    const seekId = ++seekRequest.current;
+    const requestId = ++frameRequest.current;
+    const requestedLocal = Math.max(0, Number(openRequest.atSeconds));
+    positionRef.current = openRequest.atMs;
+    setPositionMs(openRequest.atMs);
+    setFrameLoading(true);
+    const cacheKey = recordingFrameCacheKey(
+      openRequest.sessionId,
+      requestedLocal,
+      true,
+      true,
+      showBoxes,
+      showPose,
+      showLabels,
+    );
+    const cached = cachedFrame(frameCache.current, cacheKey);
+    const request = cached
+      ? Promise.resolve(cached)
+      : recordingFramePair(
+          openRequest.sessionId,
+          requestedLocal,
+          true,
+          true,
+          { boxes: showBoxes, pose: showPose, labels: showLabels },
+        ).then((packet) => {
+          rememberFrame(frameCache.current, cacheKey, packet);
+          return packet;
+        });
+    void request.then((packet) => {
+      if (frameRequest.current !== requestId) return;
+      setFrameA(packet.cameraA?.dataUrl ?? null);
+      setFrameB(packet.cameraB?.dataUrl ?? null);
+      const actualLocal = Number.isFinite(packet.atSeconds) ? packet.atSeconds : requestedLocal;
+      const actualMs = openRequest.atMs + (actualLocal - requestedLocal) * 1000;
+      positionRef.current = actualMs;
+      setPositionMs(actualMs);
+      setViewerError(null);
+    }).catch((error) => {
+      if (frameRequest.current !== requestId || isSupersededRecordingRequest(error)) return;
+      setViewerError(recordingError(error));
+      setPlaying(false);
+    }).finally(() => {
+      if (frameRequest.current === requestId) setFrameLoading(false);
+      if (seekRequest.current === seekId) {
+        seekingRef.current = false;
+        setSeeking(false);
+      }
+    });
+  }, [active, date, openRequest, showBoxes, showLabels, showPose]);
+
   const showAt = useCallback(async (
     requestedMs: number,
     direction: "nearest" | "forward" | "exact" = "nearest",
@@ -553,7 +629,7 @@ export function RecordingsPage({
 
     const requestId = ++frameRequest.current;
     const cacheKey = recordingFrameCacheKey(
-      segment.item,
+      segment.item.session_id,
       localSeconds,
       includeA,
       includeB,
@@ -686,6 +762,7 @@ export function RecordingsPage({
 
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
+    if (openRequest.sessionId && Number.isFinite(openRequest.atSeconds)) return;
     const exactRequest = openRequest.exact !== false;
     const requestedPlaying = openRequest.autoplay === true;
     const requestDate = siteDayValue(new Date(openRequest.atMs));

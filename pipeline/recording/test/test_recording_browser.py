@@ -1343,6 +1343,45 @@ def test_recording_day_page_is_stable_and_only_catalogs_visible_items(tmp_path, 
         library.close()
 
 
+def test_recording_day_page_does_not_probe_following_day_and_can_focus_older_session(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    selected = [
+        _make_recording(tmp_path, f"20260825_12000{index}_selected{index}")
+        for index in range(4)
+    ]
+    for index in range(6):
+        _make_recording(tmp_path, f"20260826_12000{index}_following{index}")
+
+    library = RecordingLibrary(root=tmp_path)
+    original = library._cached_manifest
+    opened: list[str] = []
+
+    def selected_day_only(path):
+        opened.append(path.parent.name)
+        if path.parent.name.startswith("20260826_"):
+            raise AssertionError("paged browse must not inspect following-day manifests")
+        return original(path)
+
+    monkeypatch.setattr(library, "_cached_manifest", selected_day_only)
+    try:
+        payload = library.list_day_page(
+            "2026-08-25",
+            limit=2,
+            focus_session=selected[0].name,
+        )
+        assert [item["session_id"] for item in payload["recordings"]] == [
+            selected[3].name,
+            selected[2].name,
+            selected[0].name,
+        ]
+        assert payload["next_before"] == selected[2].name
+        assert all(not name.startswith("20260826_") for name in opened)
+    finally:
+        library.close()
+
+
 def test_manual_passage_identity_is_group_wide_and_feeds_attendance(tmp_path) -> None:
     first = _make_recording(tmp_path, "20260825_120000_first")
     second = _make_recording(tmp_path, "20260825_120100_second")

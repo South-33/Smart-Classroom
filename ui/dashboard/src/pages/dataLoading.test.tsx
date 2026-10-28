@@ -191,6 +191,57 @@ it("opens attendance evidence at its exact wall-clock time instead of a nearby r
   expect(atSeconds).toBeCloseTo(74.155, 3);
 });
 
+it("starts an exact attendance frame before its recording catalog finishes loading", async () => {
+  vi.setSystemTime(new Date("2026-09-25T08:00:00Z"));
+  let resolveCatalog!: (value: unknown) => void;
+  const catalog = new Promise((resolve) => { resolveCatalog = resolve; });
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path === "/api/v1/recordings/calendar") {
+      return { available: true, revision: "calendar", days: [] };
+    }
+    return catalog;
+  });
+  vi.mocked(recordingFramePair).mockResolvedValue({
+    cameraA: null,
+    cameraB: null,
+    atSeconds: 74.155,
+    durationSeconds: 180,
+    sampleIndex: 296,
+  });
+
+  const atMs = new Date("2026-09-25T14:17:49.352+07:00").getTime();
+  await act(async () => root.render(
+    <RecordingsPage
+      active
+      status={null}
+      showBoxes={false}
+      showLabels={false}
+      showPose={false}
+      openRequest={{
+        id: 1,
+        atMs,
+        sessionId: "20260925_141635_test",
+        atSeconds: 74.155,
+      }}
+    />,
+  ));
+
+  expect(recordingFramePair).toHaveBeenCalledWith(
+    "20260925_141635_test",
+    74.155,
+    true,
+    true,
+    { boxes: false, pose: false, labels: false },
+  );
+  resolveCatalog({
+    available: true,
+    date: "2026-09-25",
+    revision: "catalog",
+    recordings: [],
+  });
+  await act(async () => Promise.resolve());
+});
+
 it("does not snap an uncovered attendance timestamp to the nearest recording", async () => {
   const recordingStart = new Date("2026-09-25T14:21:57.697+07:00").getTime();
   const evidenceTime = new Date("2026-09-25T14:17:49.352+07:00").getTime();

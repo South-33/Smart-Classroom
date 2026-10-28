@@ -600,33 +600,48 @@ class RemoteServer:
         )
         requested_revision = str(request.query_params.get("revision") or "").strip()
         include_days = str(request.query_params.get("include_days") or "true").lower() != "false"
+        review_view = str(request.query_params.get("view") or "").strip().casefold() == "review"
         try:
-            if self.profile == "shared":
+            if self.profile == "shared" or review_view:
                 before = str(request.query_params.get("before") or "").strip()
+                focus = str(request.query_params.get("focus") or "").strip()
 
                 async def load() -> dict[str, Any]:
-                    async with self._shared_history_slots:
-                        raw = await run_in_threadpool(
-                            self.recordings.list_day_page,
-                            day,
-                            before=before,
-                            limit=SHARED_RECORDING_PAGE_SIZE,
-                        )
-                    return shared_recordings(raw)
+                    if self.profile == "shared":
+                        async with self._shared_history_slots:
+                            raw = await run_in_threadpool(
+                                self.recordings.list_day_page,
+                                day,
+                                before=before,
+                                limit=SHARED_RECORDING_PAGE_SIZE,
+                                focus_session=focus,
+                                requested_revision=requested_revision,
+                            )
+                        return shared_recordings(raw)
+                    raw = await run_in_threadpool(
+                        self.recordings.list_day_page,
+                        day,
+                        before=before,
+                        limit=SHARED_RECORDING_PAGE_SIZE,
+                        focus_session=focus,
+                        requested_revision=requested_revision,
+                    )
+                    return self.recordings.compact_review_catalog(raw)
 
-                payload = await self._shared_cache.get(
-                    ("recordings", day, before),
-                    ttl_seconds=15.0,
-                    loader=load,
-                )
+                if self.profile == "shared":
+                    payload = await self._shared_cache.get(
+                        ("recordings", day, before, focus, requested_revision),
+                        ttl_seconds=15.0,
+                        loader=load,
+                    )
+                else:
+                    payload = await load()
                 return self._json(payload)
             payload = await run_in_threadpool(
                 self.recordings.list_day,
                 day,
                 include_days=include_days,
             )
-            if str(request.query_params.get("view") or "").strip().casefold() == "review":
-                payload = self.recordings.compact_review_catalog(payload)
             if requested_revision and requested_revision == str(payload.get("revision") or ""):
                 payload = {
                     "available": True,

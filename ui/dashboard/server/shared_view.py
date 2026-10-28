@@ -265,6 +265,8 @@ def shared_recordings(payload: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "available": bool(payload.get("available")),
         "date": str(payload.get("date") or ""),
+        "revision": str(payload.get("revision") or "") or None,
+        "unchanged": bool(payload.get("unchanged")),
         "recordings": recordings,
         "next_before": (
             str(payload.get("next_before"))

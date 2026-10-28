@@ -29,6 +29,7 @@ from pipeline.recording.timing import (
     TimingIndex,
     timing_row,
 )
+from pipeline.runtime.site_time import SITE_TIME_ZONE
 
 
 SCHEMA_VERSION = 2
@@ -827,7 +828,7 @@ class DualPreviewRecorder:
         if self.active:
             raise RuntimeError("A recording is already active")
         self.root.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(SITE_TIME_ZONE).strftime("%Y%m%d_%H%M%S")
         session_id = f"{timestamp}_{uuid4().hex[:8]}"
         session_dir = self.root / session_id
         session_dir.mkdir()

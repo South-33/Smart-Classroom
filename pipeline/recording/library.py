@@ -302,19 +302,57 @@ class RecordingLibrary:
         return datetime.fromtimestamp(float(epoch_seconds), tz=SITE_TIME_ZONE).date().isoformat()
 
     @staticmethod
-    def _day_manifest_paths(root: Path, day: str) -> list[Path]:
+    def _day_session_names(root: Path, day: str) -> list[str]:
+        """Return session names that can overlap a campus day.
+
+        Recording session ids use the campus-local day.  A clip can begin on
+        the previous day and cross midnight, but a session that begins on the
+        following day cannot cover the requested day.  Keep discovery to names
+        only; callers should stat/open just the manifests they actually need.
+        """
+
         center = datetime.strptime(day, "%Y-%m-%d")
         prefixes = {
             (center + timedelta(days=offset)).strftime("%Y%m%d")
-            for offset in (-1, 0, 1)
+            for offset in (-1, 0)
         }
         if not root.is_dir():
             return []
         with os.scandir(root) as sessions:
-            paths = [Path(session.path) / "manifest.json" for session in sessions
-                     if len(session.name) > 8 and session.name[8] == "_"
-                     and session.name[:8] in prefixes]
-        return [path for path in paths if path.is_file()]
+            return [
+                session.name
+                for session in sessions
+                if len(session.name) > 8
+                and session.name[8] == "_"
+                and session.name[:8] in prefixes
+            ]
+
+    @staticmethod
+    def _day_manifest_paths(root: Path, day: str) -> list[Path]:
+        return [
+            root / name / "manifest.json"
+            for name in RecordingLibrary._day_session_names(root, day)
+        ]
+
+    def _cached_manifest(self, manifest_path: Path) -> tuple[Path, dict[str, Any]]:
+        """Load one manifest once per on-disk signature."""
+
+        session_dir = manifest_path.parent
+        stat = manifest_path.stat()
+        signature = (int(stat.st_mtime_ns), int(stat.st_size))
+        session_id = session_dir.name
+        with self._session_lock:
+            cached = self._session_cache.get(session_id)
+            if cached is not None and cached[0] == signature:
+                self._session_cache.move_to_end(session_id)
+                return cached[1], cached[2]
+        manifest = load_manifest(session_dir)
+        with self._session_lock:
+            self._session_cache[session_id] = (signature, session_dir, manifest)
+            self._session_cache.move_to_end(session_id)
+            while len(self._session_cache) > SESSION_CACHE_SIZE:
+                self._session_cache.popitem(last=False)
+        return session_dir, manifest
 
     def _store_generation(self, root: Path) -> str:
         """Cheap store generation with a bounded check for in-place manifest edits.
@@ -375,28 +413,7 @@ class RecordingLibrary:
         manifests: list[tuple[Path, dict[str, Any]]] = []
         for manifest_path in manifest_paths:
             try:
-                session_dir = manifest_path.parent
-                stat = manifest_path.stat()
-                signature = (int(stat.st_mtime_ns), int(stat.st_size))
-                session_id = session_dir.name
-                with self._session_lock:
-                    cached_session = self._session_cache.get(session_id)
-                    if cached_session is not None and cached_session[0] == signature:
-                        self._session_cache.move_to_end(session_id)
-                        manifest = cached_session[2]
-                    else:
-                        manifest = None
-                if manifest is None:
-                    manifest = load_manifest(session_dir)
-                    with self._session_lock:
-                        self._session_cache[session_id] = (
-                            signature,
-                            session_dir,
-                            manifest,
-                        )
-                        self._session_cache.move_to_end(session_id)
-                        while len(self._session_cache) > SESSION_CACHE_SIZE:
-                            self._session_cache.popitem(last=False)
+                session_dir, manifest = self._cached_manifest(manifest_path)
                 manifests.append((session_dir, manifest))
             except (OSError, ValueError, TypeError):
                 continue
@@ -478,6 +495,8 @@ class RecordingLibrary:
         *,
         before: str = "",
         limit: int = 24,
+        focus_session: str = "",
+        requested_revision: str = "",
     ) -> dict[str, Any]:
         """Return one stable newest-first page without building the full catalog."""
 
@@ -485,26 +504,48 @@ class RecordingLibrary:
         cursor = str(before or "").strip()
         if cursor and (not SESSION_RE.fullmatch(cursor) or cursor in {".", ".."}):
             raise ValueError("invalid recording cursor")
+        focus = str(focus_session or "").strip()
+        if focus and (not SESSION_RE.fullmatch(focus) or focus in {".", ".."}):
+            raise ValueError("invalid focused recording session")
         page_size = int(limit)
         if page_size < 1 or page_size > 100:
             raise ValueError("recording page size must be between 1 and 100")
 
         root = self.root()
-        corrections, _correction_revision = self._manual_identity_state()
+        corrections, correction_revision = self._manual_identity_state()
+        revision_source = "|".join((
+            self._store_generation(root),
+            normalized_day,
+            cursor,
+            str(page_size),
+            focus,
+            correction_revision,
+            "page-v1",
+        ))
+        revision = hashlib.sha256(revision_source.encode("utf-8")).hexdigest()[:20]
+        recorder = self._recorder_snapshot()
+        if requested_revision and requested_revision == revision:
+            return {
+                "available": root.is_dir(),
+                "date": normalized_day,
+                "revision": revision,
+                "unchanged": True,
+                "recorder": recorder,
+            }
         day_start, day_end = self.day_bounds(normalized_day)
         recordings: list[dict[str, Any]] = []
         has_more = False
 
-        for manifest_path in sorted(
-            self._day_manifest_paths(root, normalized_day),
-            key=lambda path: path.parent.name,
+        for session_id in sorted(
+            self._day_session_names(root, normalized_day),
             reverse=True,
         ):
-            session_dir = manifest_path.parent
-            if cursor and session_dir.name >= cursor:
+            if cursor and session_id >= cursor:
                 continue
             try:
-                manifest = load_manifest(session_dir)
+                session_dir, manifest = self._cached_manifest(
+                    root / session_id / "manifest.json"
+                )
             except (OSError, ValueError, TypeError):
                 continue
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
@@ -527,11 +568,44 @@ class RecordingLibrary:
             except (OSError, ValueError, TypeError):
                 continue
 
+        next_before = (
+            recordings[-1]["session_id"]
+            if has_more and recordings
+            else None
+        )
+        if focus and not cursor and all(
+            item.get("session_id") != focus for item in recordings
+        ):
+            try:
+                session_dir, manifest = self._session(focus)
+                started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
+                duration = max(0.0, self._coverage_duration(manifest))
+                if (
+                    started_at is not None
+                    and duration > 0.0
+                    and started_at + duration > day_start
+                    and started_at < day_end
+                ):
+                    recordings.append(
+                        self._catalog_item(
+                            session_dir,
+                            manifest,
+                            manual_corrections=corrections,
+                        )
+                    )
+            except (FileNotFoundError, OSError, ValueError, TypeError):
+                pass
+
+        self._enrich_event_groups(recordings)
+        recordings.sort(key=lambda item: str(item.get("started_at") or ""), reverse=True)
+
         return {
             "available": root.is_dir(),
             "date": normalized_day,
+            "revision": revision,
             "recordings": recordings,
-            "next_before": recordings[-1]["session_id"] if has_more and recordings else None,
+            "next_before": next_before,
+            "recorder": recorder,
         }
 
     def unnamed_activity(self, day: str) -> dict[str, Any]:
@@ -1873,28 +1947,12 @@ class RecordingLibrary:
         root = self.root()
         session_dir = (root / value).resolve()
         manifest_path = session_dir / "manifest.json"
-        if session_dir.parent != root or not manifest_path.is_file():
+        if session_dir.parent != root:
             raise FileNotFoundError("recording session not found")
         try:
-            stat = manifest_path.stat()
-            signature = (int(stat.st_mtime_ns), int(stat.st_size))
-        except OSError as exc:
-            raise FileNotFoundError("recording manifest is unavailable") from exc
-        with self._session_lock:
-            cached = self._session_cache.get(value)
-            if cached is not None and cached[0] == signature:
-                self._session_cache.move_to_end(value)
-                return cached[1], cached[2]
-        try:
-            manifest = load_manifest(session_dir)
+            return self._cached_manifest(manifest_path)
         except (OSError, ValueError, TypeError) as exc:
             raise FileNotFoundError("recording manifest is unavailable") from exc
-        with self._session_lock:
-            self._session_cache[value] = (signature, session_dir, manifest)
-            self._session_cache.move_to_end(value)
-            while len(self._session_cache) > SESSION_CACHE_SIZE:
-                self._session_cache.popitem(last=False)
-        return session_dir, manifest
 
     @staticmethod
     def _video_path(session_dir: Path, manifest: Mapping[str, Any], slot: str) -> Path:
