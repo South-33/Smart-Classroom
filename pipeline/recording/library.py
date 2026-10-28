@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Any, BinaryIO, Mapping, Sequence
+from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 
 import cv2
 
@@ -129,6 +129,7 @@ class _DaySnapshot:
     revision: str
     root_available: bool
     manifests: tuple[tuple[Path, dict[str, Any]], ...]
+    signatures: tuple[tuple[str, tuple[int, int]], ...]
 
 
 class RecordingLibrary:
@@ -177,9 +178,7 @@ class RecordingLibrary:
             str,
             tuple[
                 tuple[int, int],
-                float | None,
-                float,
-                tuple[tuple[float, float], ...],
+                tuple[tuple[str, float, float], ...],
             ],
         ] = {}
 
@@ -206,7 +205,7 @@ class RecordingLibrary:
             return self._explicit_root.expanduser().resolve()
         status = read_recorder_status(
             path=self.recorder_status_path,
-            max_age_seconds=None,
+            max_age_seconds=5.0,
         )
         if status is not None:
             value = str(status.get("root") or "").strip()
@@ -224,6 +223,20 @@ class RecordingLibrary:
         requested_revision: str = "",
     ) -> dict[str, Any]:
         root = self.root()
+        retained = self._retention_day_summaries(root, limit=limit)
+        if retained is not None:
+            revision, days = retained
+            if requested_revision and requested_revision == revision:
+                return {
+                    "available": root.is_dir(),
+                    "revision": revision,
+                    "unchanged": True,
+                }
+            return {
+                "available": root.is_dir(),
+                "revision": revision,
+                "days": days,
+            }
         revision = self._store_generation(root)
         if requested_revision and requested_revision == revision:
             return {
@@ -239,6 +252,9 @@ class RecordingLibrary:
 
     def list_day_summaries(self, *, limit: int = 120) -> list[dict[str, Any]]:
         root = self.root()
+        retained = self._retention_day_summaries(root, limit=limit)
+        if retained is not None:
+            return retained[1]
         generation = self._store_generation(root)
         with self._day_summary_lock:
             cached = self._day_summary_cache
@@ -247,7 +263,7 @@ class RecordingLibrary:
             if not root.is_dir():
                 return []
             days: set[str] = set()
-            coverage_by_day: dict[str, list[tuple[float, float]]] = {}
+            segments: list[tuple[str, float, float]] = []
             seen: set[str] = set()
             try:
                 with os.scandir(root) as sessions:
@@ -270,37 +286,9 @@ class RecordingLibrary:
                             manifest = load_manifest(manifest_path.parent)
                         except (OSError, ValueError, TypeError):
                             continue
-                        started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
-                        duration = self._coverage_duration(manifest)
-                        intervals = tuple(
-                            (
-                                max(0.0, float(interval["start_seconds"])),
-                                max(0.0, float(interval["end_seconds"])),
-                            )
-                            for interval in self._coverage_intervals(manifest)
-                        )
-                        compact = (signature, started_at, duration, intervals)
+                        compact = (signature, self._manifest_day_segments(manifest))
                         self._day_summary_sessions[name] = compact
-                    _signature, started_at, duration, intervals = compact
-                    if started_at is None or duration <= 0.0:
-                        continue
-                    start_day = datetime.fromisoformat(self.site_day(started_at)).date()
-                    end_day = datetime.fromisoformat(
-                        self.site_day(max(started_at, started_at + duration - 0.001))
-                    ).date()
-                    current = start_day
-                    while current <= end_day:
-                        day_value = current.isoformat()
-                        days.add(day_value)
-                        day_start, day_end = self.day_bounds(day_value)
-                        for interval_start_seconds, interval_end_seconds in intervals:
-                            interval_start = started_at + interval_start_seconds
-                            interval_end = started_at + interval_end_seconds
-                            clipped_start = max(day_start, interval_start)
-                            clipped_end = min(day_end, interval_end)
-                            if clipped_end > clipped_start:
-                                coverage_by_day.setdefault(day_value, []).append((clipped_start, clipped_end))
-                        current += timedelta(days=1)
+                    segments.extend(compact[1])
             except OSError:
                 return []
             self._day_summary_sessions = {
@@ -308,18 +296,11 @@ class RecordingLibrary:
                 for name, compact in self._day_summary_sessions.items()
                 if name in seen
             }
-            summaries: list[dict[str, Any]] = []
-            for day_value in sorted(days, reverse=True)[: max(1, int(limit))]:
-                merged: list[list[float]] = []
-                for start, end in sorted(coverage_by_day.get(day_value, [])):
-                    if merged and start <= merged[-1][1]:
-                        merged[-1][1] = max(merged[-1][1], end)
-                    else:
-                        merged.append([start, end])
-                summaries.append({
-                    "date": day_value,
-                    "coverage_seconds": round(sum(end - start for start, end in merged), 3),
-                })
+            summaries = self._summarize_day_segments(
+                segments,
+                days=days,
+                limit=limit,
+            )
             self._day_summary_cache = (generation, [dict(item) for item in summaries])
             return [dict(item) for item in summaries]
 
@@ -332,6 +313,93 @@ class RecordingLibrary:
     @staticmethod
     def site_day(epoch_seconds: float) -> str:
         return datetime.fromtimestamp(float(epoch_seconds), tz=SITE_TIME_ZONE).date().isoformat()
+
+    @classmethod
+    def _manifest_day_segments(
+        cls,
+        manifest: Mapping[str, Any],
+    ) -> tuple[tuple[str, float, float], ...]:
+        started_at = cls._epoch_from_iso(cls._coverage_started_at(manifest))
+        if started_at is None or cls._coverage_duration(manifest) <= 0.0:
+            return ()
+        segments: list[tuple[str, float, float]] = []
+        for interval in cls._coverage_intervals(manifest):
+            start = started_at + max(0.0, float(interval["start_seconds"]))
+            end = started_at + max(0.0, float(interval["end_seconds"]))
+            while end > start:
+                day = cls.site_day(start)
+                _day_start, day_end = cls.day_bounds(day)
+                clipped_end = min(end, day_end)
+                if clipped_end > start:
+                    segments.append((day, start, clipped_end))
+                start = clipped_end
+        return tuple(segments)
+
+    @staticmethod
+    def _summarize_day_segments(
+        segments: Sequence[tuple[str, float, float]],
+        *,
+        days: Iterable[str] = (),
+        limit: int = 120,
+    ) -> list[dict[str, Any]]:
+        coverage_by_day: dict[str, list[tuple[float, float]]] = {}
+        known_days = {str(day) for day in days}
+        for day, start, end in segments:
+            known_days.add(day)
+            if end > start:
+                coverage_by_day.setdefault(day, []).append((start, end))
+        summaries: list[dict[str, Any]] = []
+        for day in sorted(known_days, reverse=True)[: max(1, int(limit))]:
+            merged: list[list[float]] = []
+            for start, end in sorted(coverage_by_day.get(day, [])):
+                if merged and start <= merged[-1][1]:
+                    merged[-1][1] = max(merged[-1][1], end)
+                else:
+                    merged.append([start, end])
+            summaries.append({
+                "date": day,
+                "coverage_seconds": round(sum(end - start for start, end in merged), 3),
+            })
+        return summaries
+
+    def _retention_day_summaries(
+        self,
+        root: Path,
+        *,
+        limit: int,
+    ) -> tuple[str, list[dict[str, Any]]] | None:
+        status = read_recorder_status(
+            path=self.recorder_status_path,
+            max_age_seconds=None,
+        )
+        if not isinstance(status, Mapping):
+            return None
+        try:
+            status_root = Path(str(status.get("root") or "")).expanduser().resolve()
+        except (OSError, ValueError):
+            return None
+        if status_root != root:
+            return None
+        retention = status.get("retention")
+        retention = retention if isinstance(retention, Mapping) else {}
+        raw_days = retention.get("day_summaries")
+        if not isinstance(raw_days, list):
+            return None
+        days: list[dict[str, Any]] = []
+        for raw in raw_days:
+            if not isinstance(raw, Mapping):
+                return None
+            day = str(raw.get("date") or "")
+            coverage = _optional_number(raw.get("coverage_seconds"))
+            if not DATE_RE.fullmatch(day) or coverage is None or coverage < 0.0:
+                return None
+            days.append({"date": day, "coverage_seconds": float(coverage)})
+        days.sort(key=lambda item: item["date"], reverse=True)
+        days = days[: max(1, int(limit))]
+        revision = hashlib.sha256(
+            json.dumps(days, separators=(",", ":"), sort_keys=True).encode("utf-8")
+        ).hexdigest()[:20]
+        return revision, days
 
     @staticmethod
     def _day_session_names(root: Path, day: str) -> list[str]:
@@ -437,6 +505,7 @@ class RecordingLibrary:
         manifest_paths = self._day_manifest_paths(root, day)
         manifest_revision, inventory = self._manifest_inventory(manifest_paths)
         revision = f"{root}:{manifest_revision}"
+        previous: _DaySnapshot | None = None
         with self._day_lock:
             cached = self._day_cache.get(day)
             if cached is not None and cached.revision == revision:
@@ -445,13 +514,26 @@ class RecordingLibrary:
                     revision=revision,
                     root_available=root.is_dir(),
                     manifests=cached.manifests,
+                    signatures=cached.signatures,
                 )
                 self._day_cache[day] = refreshed
                 self._day_cache.move_to_end(day)
                 return refreshed
+            previous = cached
 
         manifests: list[tuple[Path, dict[str, Any]]] = []
+        previous_manifests = (
+            {session_dir.name: (session_dir, manifest) for session_dir, manifest in previous.manifests}
+            if previous is not None
+            else {}
+        )
+        previous_signatures = dict(previous.signatures) if previous is not None else {}
         for manifest_path, signature in inventory:
+            session_id = manifest_path.parent.name
+            reused = previous_manifests.get(session_id)
+            if reused is not None and previous_signatures.get(session_id) == signature:
+                manifests.append(reused)
+                continue
             try:
                 session_dir, manifest = self._cached_manifest(
                     manifest_path,
@@ -465,6 +547,10 @@ class RecordingLibrary:
             revision=revision,
             root_available=root.is_dir(),
             manifests=tuple(manifests),
+            signatures=tuple(
+                (manifest_path.parent.name, signature)
+                for manifest_path, signature in inventory
+            ),
         )
         with self._day_lock:
             self._day_cache[day] = snapshot

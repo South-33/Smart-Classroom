@@ -1601,6 +1601,11 @@ def test_day_refresh_reuses_unchanged_parsed_manifests(tmp_path, monkeypatch):
         assert [item["session_id"] for item in initial["recordings"]] == [first.name]
 
         second = _make_recording(root, "20260825_130000_second")
+        # Day refresh must reuse its own prior snapshot. The general manifest
+        # LRU is deliberately smaller than a busy production day and cannot be
+        # the correctness or performance mechanism for rotation refreshes.
+        with library._session_lock:
+            library._session_cache.clear()
         original_load_manifest = recording_library.load_manifest
         opened: list[str] = []
 
@@ -1642,6 +1647,49 @@ def test_recording_calendar_refresh_reuses_unchanged_parsed_manifests(tmp_path, 
         clock[0] += 60.0
         assert library.list_day_summaries() == first
         monkeypatch.setattr(recording_library, "load_manifest", original_load_manifest)
+    finally:
+        library.close()
+
+
+def test_recording_calendar_prefers_recorder_retention_summary_without_manifest_scan(
+    tmp_path, monkeypatch,
+):
+    root = tmp_path / "recordings"
+    root.mkdir()
+    status_path = tmp_path / "recorder-status.json"
+    status_path.write_text(
+        json.dumps({
+            "root": str(root.resolve()),
+            "retention": {
+                "day_summaries": [
+                    {"date": "2026-10-28", "coverage_seconds": 123.5},
+                    {"date": "2026-10-27", "coverage_seconds": 456.0},
+                ]
+            },
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "pipeline.recording.library.load_manifest",
+        lambda _session: (_ for _ in ()).throw(
+            AssertionError("recorder-owned calendar must not scan manifests")
+        ),
+    )
+    library = RecordingLibrary(root=root, recorder_status_path=status_path)
+    try:
+        payload = library.day_summaries_payload()
+        assert payload["days"] == [
+            {"date": "2026-10-28", "coverage_seconds": 123.5},
+            {"date": "2026-10-27", "coverage_seconds": 456.0},
+        ]
+        unchanged = library.day_summaries_payload(
+            requested_revision=payload["revision"]
+        )
+        assert unchanged == {
+            "available": True,
+            "revision": payload["revision"],
+            "unchanged": True,
+        }
     finally:
         library.close()
 
