@@ -11,7 +11,11 @@ import numpy as np
 import pytest
 
 from pipeline.recording.library import RecordingLibrary
-from pipeline.recording.writer import DualPreviewRecorder, publish_recording_attendance_index
+from pipeline.recording.writer import (
+    REVIEW_SUMMARY_VERSION,
+    DualPreviewRecorder,
+    publish_recording_attendance_index,
+)
 
 
 def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
@@ -504,6 +508,52 @@ def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -
     # occurrence at 1.75 seconds.
     expected = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp() + 0.75
     assert recovered["occurred_at"] == pytest.approx(expected)
+
+
+def test_current_review_summary_does_not_reopen_samples_for_attendance(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    from pipeline.recording import library as recording_library
+
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["samples_file"] = "samples.jsonl"
+    manifest["metadata"]["linked_event_ids"] = []
+    manifest["metadata"]["linked_events"] = []
+    manifest["review_summary"]["version"] = REVIEW_SUMMARY_VERSION
+    manifest["review_summary"]["known_presence"] = []
+    manifest["review_summary"]["passage_events"] = [{
+        "event_id": "event-current",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "confidence": 0.92,
+        "arrival_role": "inside",
+        "at_seconds": 0.75,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").write_text("{}\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        recording_library,
+        "open_jsonl_text",
+        lambda _path: (_ for _ in ()).throw(
+            AssertionError("current compact attendance must not reopen samples")
+        ),
+    )
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    started = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    assert len(payload["events"]) == 1
+    assert payload["events"][0]["occurred_at"] == pytest.approx(started + 0.75)
+    assert payload["events"][0]["recording_at_seconds"] == pytest.approx(0.75)
+    assert payload["presence_events"] == []
 
 
 def test_attendance_evidence_uses_sparse_complete_session_index(tmp_path, monkeypatch) -> None:

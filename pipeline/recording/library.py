@@ -23,6 +23,7 @@ from pipeline.recording.status import read_recorder_status
 from pipeline.recording.writer import (
     ATTENDANCE_INDEX_COMPLETE_MARKER,
     ATTENDANCE_INDEX_DIRNAME,
+    REVIEW_SUMMARY_VERSION,
     load_manifest,
 )
 from pipeline.recording.sidecars import open_jsonl_binary, open_jsonl_text
@@ -1198,8 +1199,17 @@ class RecordingLibrary:
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             if started_at is None:
                 continue
-            exact_occurrence = self._passage_occurrence_epoch(session_dir, manifest, event_id)
-            occurred_at = fallback_at if exact_occurrence is None else exact_occurrence
+            review = manifest.get("review_summary")
+            review = review if isinstance(review, Mapping) else {}
+            if int(review.get("version") or 0) >= REVIEW_SUMMARY_VERSION:
+                occurred_at = fallback_at
+            else:
+                exact_occurrence = self._passage_occurrence_epoch(
+                    session_dir,
+                    manifest,
+                    event_id,
+                )
+                occurred_at = fallback_at if exact_occurrence is None else exact_occurrence
             if occurred_at < day_start or occurred_at >= day_end:
                 continue
             events.append(
@@ -1487,6 +1497,9 @@ class RecordingLibrary:
                         }
                     )
             return recovered
+
+        if int(review.get("version") or 0) >= REVIEW_SUMMARY_VERSION:
+            return []
 
         samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
         if not samples_name or Path(samples_name).name != samples_name:
