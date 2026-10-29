@@ -484,14 +484,28 @@ avoids stale application/API/biometric state.
 
 ## Final qualification
 
-The selected dashboard architecture is qualified by
-[dashboard-redesign-qualification-20261020.json](../../jetson/receipts/dashboard-redesign-qualification-20261020.json).
-The final whole-appliance run used three live viewers per camera during busy and
+The October 20 [redesign qualification](../../jetson/receipts/dashboard-redesign-qualification-20261020.json)
+is historical evidence for the earlier JPEG stream, not the selected H.264 path.
+Its whole-appliance run used three live viewers per camera during busy and
 overload phases. Busy viewer delivery stayed around 29.4 FPS with no preview,
 status or attendance client failures. Under overload, the engine itself
 saturated around 24.4 processed FPS and all six viewers followed that produced
 rate instead of building stale queues. The recorder wrote 1,384 pairs with zero
 writer drops; all eight sessions completed and sealed.
+
+The [October 30 H.264 qualification](../../jetson/receipts/dashboard-h264-loaded-20261030.json)
+uses the unchanged full-device scenario with the current 960x540 YUV420/x264
+stream. Busy processing and minimum viewer delivery were 27.89/28.0 FPS;
+overload was 21.73/21.5 FPS, respectively, with no measured-phase client
+failures. Viewer source-age p95 stayed under 210 ms, six recording sessions
+sealed with zero drops, and recovery reached about 30 FPS. Strict capacity
+**failed**: 18 aggregated camera-loss/replacement reports and less than 30 FPS under load.
+The media stream followed produced frames without additional backlog; a
+separate 15 FPS mode or second rendition is not justified by these results.
+This still does not qualify public Funnel throughput or overloaded browser
+decoding. All seven production services recovered and the selected dashboard
+files matched local bytes; the older full-deployment receipt remains stale after
+selective syncs.
 
 A deployed Chrome run showed both live cameras at roughly 30 displayed FPS and
 first paired useful images in about 0.26 seconds on the operator laptop. Restarting

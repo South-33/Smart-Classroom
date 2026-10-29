@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-30",
+  "purpose": "Qualify the selected 960x540 30 FPS shared H.264/YUV420 dashboard stream during the unchanged whole-device benchmark.",
+  "run": "jetson/benchmark/output/dashboard-h264-yuv420-loaded-20261030",
+  "production_commit": "c95929ac",
+  "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+  "duration": {"warmup_seconds": 20, "seconds_per_phase": 30, "phases": 7},
+  "result": {
+    "workload_complete": true,
+    "coverage_complete": false,
+    "loaded_30fps_met": false,
+    "services_restored": true,
+    "capacity_limit_reports": 18,
+    "measured_client_failures": 0,
+    "client_failures_outside_measured_phases": 16,
+    "recording_written_pairs": 1386,
+    "recording_dropped_pairs": 0,
+    "recording_complete_sessions": 6,
+    "recording_unsealed_sessions": 0
+  },
+  "phases": {
+    "quiet": {"processed_fps_per_camera": 29.97, "minimum_viewer_fps": 30.0},
+    "normal": {"processed_fps_per_camera": 29.84, "minimum_viewer_fps": 29.5},
+    "busy": {
+      "people_per_camera": 12,
+      "faces_per_camera": 6,
+      "viewers_per_camera": 3,
+      "processed_fps_per_camera": 27.89,
+      "minimum_viewer_fps": 28.0,
+      "recording_written_fps": 14.83,
+      "viewer_source_age_p95_ms": {"A": 135, "B": 156}
+    },
+    "overload": {
+      "people_per_camera": 30,
+      "faces_per_camera": 20,
+      "viewers_per_camera": 3,
+      "processed_fps_per_camera": 21.73,
+      "minimum_viewer_fps": 21.5,
+      "recording_written_fps": 14.77,
+      "viewer_source_age_p95_ms": {"A": 188, "B": 206}
+    },
+    "recovery": {"processed_fps_per_camera": 29.82, "minimum_viewer_fps": 30.0}
+  },
+  "interpretation": "Under the synthetic busy and overload workload, media delivery followed the lower produced camera rate rather than accumulating a stale queue. Eighteen aggregated capacity-limit reports include missed camera frames and scheduler replacements; full 30 FPS loaded capacity is not met. The workload is synthetic and does not qualify Internet Funnel throughput, browser decoding under overload, or real identity accuracy.",
+  "deployment_check": "All nine selected dashboard/runtime files matched laptop SHA256; full deployment-record alignment remains stale because earlier selective updates are not a recorded full deploy. Post-run Jetson health passed."
+}
