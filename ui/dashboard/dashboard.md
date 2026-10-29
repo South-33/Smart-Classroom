@@ -55,32 +55,15 @@ additional viewers add transport work, not encoders or live models.
 These settings do not change physical camera capture FPS. The access section
 below describes media ownership and the two authority listeners.
 
-Live video uses a fixed 960x540, 30 FPS H.264 stream shared across viewers.
-The selected 1,800 kbps cap replaces 900 kbps to avoid starving detailed
-daytime frames during frequent half-second keyframes; it costs more network
-bandwidth per viewer. Saved playback is different: the recorder uses 2 FPS
-in background or up to 15 FPS during events, larger source frames and
-quality-based encoding, so it cannot be compared
-frame-for-frame with the live preview. The outside camera's night color noise
-is already present in the pre-encoder source; the higher bitrate cannot restore
-detail missing at the sensor. Keep the encoder preset, frame cadence and shared
-media ownership unchanged.
-
-The 960x540 source-size trial preserves more daylight detail at the same bitrate
-without another encoder: on retained 15 FPS Camera B footage repeated to 30 FPS,
-decoded quality relative to the 960x540 recorded source rose from 30.19 to
-32.87 dB PSNR at 1,800 kbps. H.264 baseline level 3.1 is required at this
-frame size and cadence; the declared MIME codec must agree with the encoder.
-The isolated encoder used about 6.4 rather than 3.3 CPU ms per frame on the
-real Jetson. In the running engine, Camera B's 640px detector image cannot
-produce a 960px preview. The preview worker therefore borrows the native YUYV
-capture and uses the **existing** fused 1080p-to-960x540 converter, releasing
-the camera-ring lease afterward. The engine never copies or converts that
-1080p buffer on its inference thread. Camera A and B both decoded at 960x540
-and 30 FPS in Chrome after this change; a quiet four-viewer check delivered
-about 30 FPS/camera with media CPU 59.8% and private listener CPU 6.8% of
-one core, zero stream errors and zero recording drops. This is not full-device
-synthetic-overload or production-Funnel qualification.
+Live video uses a shared 640x360, 30 FPS, 1,800 kbps H.264 baseline stream.
+The 640px detector-prepared image can feed live preview without another
+native-camera conversion. A matched [whole-device resolution comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json)
+found that 960x540 preserved more daylight detail but consumed substantially
+more media CPU and reduced loaded frame coverage. Returning to 640x360 removes
+the extra camera lease/conversion path; H.264 level 3.0 and its advertised codec
+match. Saved playback instead retains clean 960x540 images, at 2 FPS in
+background or up to 15 FPS during events, with quality-based encoding. A
+noisy night sensor source does not gain missing detail from bitrate alone.
 
 The bitrate setting is an encoder target/ceiling, not a total upload budget:
 two live cameras cost about 3.6 Mbps of video **per viewer**, plus overhead.
@@ -88,15 +71,11 @@ The media encoder receives the finished shared BGR preview, including its
 overlays, but converts once to planar YUV420 before its existing FFmpeg x264
 process. Compared with piping BGR24 into FFmpeg for conversion, this halves
 raw pipe bytes and reduced media-process CPU from 72.8% to 68.0% of one core
-in short, quiet four-viewer Jetson A/B checks at 960x540/30 FPS. Chrome still
-decoded both cameras at 30 FPS; recordings remained unaffected. This is not
-heavy-load qualification. The recorder uses separately timed, unannotated
+in short, quiet four-viewer Jetson A/B checks at the earlier 960x540 setting.
+The recorder uses separately timed, unannotated
 frames; sharing the final overlaid preview with recordings would change their
 content and is not an appropriate optimization.
-A quiet October 30 private-Tailscale check at the earlier 640px setting also
-delivered about 30 FPS on both cameras to four simultaneous readers without
-errors (media CPU 38.5%, private server 6.6% of one core). Neither test
-qualifies public Funnel bandwidth.
+Neither private-Tailscale test qualifies public Funnel bandwidth.
 Demand leases only report which server profile needs video, not viewer counts
 or client throughput; Funnel has separate, nonconfigurable bandwidth limits.
 Dividing an unknown uplink capacity by inferred viewer count and restarting
@@ -493,19 +472,17 @@ saturated around 24.4 processed FPS and all six viewers followed that produced
 rate instead of building stale queues. The recorder wrote 1,384 pairs with zero
 writer drops; all eight sessions completed and sealed.
 
-The [October 30 H.264 qualification](../../jetson/receipts/dashboard-h264-loaded-20261030.json)
-uses the unchanged full-device scenario with the current 960x540 YUV420/x264
-stream. Busy processing and minimum viewer delivery were 27.89/28.0 FPS;
-overload was 21.73/21.5 FPS, respectively, with no measured-phase client
-failures. Viewer source-age p95 stayed under 210 ms, six recording sessions
-sealed with zero drops, and recovery reached about 30 FPS. Strict capacity
-**failed**: 18 aggregated camera-loss/replacement reports and less than 30 FPS under load.
-The media stream followed produced frames without additional backlog; a
-separate 15 FPS mode or second rendition is not justified by these results.
-This still does not qualify public Funnel throughput or overloaded browser
-decoding. All seven production services recovered and the selected dashboard
-files matched local bytes; the older full-deployment receipt remains stale after
-selective syncs.
+The [October 30 matched H.264 comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json)
+uses the unchanged full-device scenario at 960x540 and 640x360, with identical
+model, recording and transport settings. The selected 640px run delivered
+28.92 FPS busy and 23.25 FPS overload versus 27.89 and 21.73 at 960px;
+its media CPU was 51.1% versus 71.2% of one core during busy. Both runs
+delivered near their engine output with no measured-phase client failures,
+zero recorder drops and complete session sealing. Both **failed** strict
+30 FPS loaded capacity and camera-frame coverage; no result implies a
+guaranteed 30 FPS in extreme overload. Neither qualifies public Funnel
+throughput or overloaded browser decoding. Do not add another stream rendition
+or fixed 15 FPS fallback without evidence of a separate delivery bottleneck.
 
 A deployed Chrome run showed both live cameras at roughly 30 displayed FPS and
 first paired useful images in about 0.26 seconds on the operator laptop. Restarting

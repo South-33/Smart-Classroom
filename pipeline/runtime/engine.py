@@ -58,7 +58,6 @@ from pipeline.tracking.tracker import AuxiliaryDetection
 from pipeline.detection.prepare import detector_to_original_xyxy
 from pipeline.cameras.adaptive_exposure import AdaptiveExposureController
 from pipeline.cameras.camera_reader_process import CameraReaderProcess
-from pipeline.cameras.yuyv import is_yuyv_frame
 from pipeline.runtime.config import AppConfig
 from pipeline.recognition.identity import EnrollmentRegistry
 from pipeline.recognition.candidate_gallery import CandidateFaceStore
@@ -1411,27 +1410,19 @@ class ProductionEngine:
                 preview_lease = packet.retain()
                 preview_copy_frame = True
                 if packet.detector_frame is not None:
-                    detector_content, detector_scale = prepared_detector_content(
+                    preview_frame, preview_scale = prepared_detector_content(
                         packet.detector_frame,
                         packet.frame.shape,
                     )
-                    if (
-                        detector_content.shape[1] >= min(packet.frame.shape[1], self.preview.max_width)
-                        and detector_content.shape[0] >= min(packet.frame.shape[0], self.preview.max_height)
-                    ):
-                        # The detector's separate frame is enough for this
-                        # preview. Transfer it without copying camera pixels.
-                        preview_frame, preview_scale = detector_content, detector_scale
-                        preview_copy_frame = False
-                        if preview_lease is not None:
-                            preview_lease.release()
-                            preview_lease = None
-                    elif is_yuyv_frame(packet.frame) and preview_lease is not None:
-                        # A 640px detector image cannot supply a 960px live
-                        # preview. Let the worker use the existing native
-                        # YUYV 1080p->960p reducer while its camera lease is
-                        # held; do not copy/convert 1080p on the engine path.
-                        preview_copy_frame = False
+                    # detector_frame is a unique per-capture allocation whose
+                    # model use has completed. Transfer that view directly to
+                    # the preview worker instead of copying ~1.4 MiB per camera
+                    # on the inference thread. The NumPy view keeps its base
+                    # allocation alive after this FramePacket is released.
+                    preview_copy_frame = False
+                    if preview_lease is not None:
+                        preview_lease.release()
+                        preview_lease = None
                 preview_submit_started = time.perf_counter()
                 detector_boxes = ()
                 if self.preview.overlay_options()["diagnostics"]:

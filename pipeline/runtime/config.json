@@ -205,8 +205,8 @@
   "preview": {
     "fps": 30,
     "video_bitrate_kbps": 1800,
-    "max_width": 960,
-    "max_height": 540,
+    "max_width": 640,
+    "max_height": 360,
     "bbox_smoothing_beta": 0.45
   },
   "enrollment": {

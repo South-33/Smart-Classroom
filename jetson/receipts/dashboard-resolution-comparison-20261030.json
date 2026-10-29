@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-30",
+  "purpose": "Decide whether 960x540 live preview detail earns its whole-appliance cost compared with reuse of the existing 640x360 detector-prepared preview.",
+  "runs": {
+    "960x540": "jetson/benchmark/output/dashboard-h264-yuv420-loaded-20261030",
+    "640x360": "jetson/benchmark/output/dashboard-h264-640-loaded-20261030"
+  },
+  "conditions": "Same unchanged seven-phase synthetic workload, 20-second warmup and 30 seconds per phase. Benchmark-only config differed solely in preview.max_width and preview.max_height; production was not altered during either run. Both used the shared x264/YUV420 stream, 30 FPS target, 1,800 kbps target and three dual-camera viewers for busy/overload.",
+  "960x540": {
+    "busy": {"processed_fps": 27.89, "minimum_viewer_fps": 28.0, "media_cpu_percent_one_core": 71.2, "source_age_p95_max_ms": 169.9, "camera_missing_sequences": 23},
+    "overload": {"processed_fps": 21.73, "minimum_viewer_fps": 21.5, "media_cpu_percent_one_core": 63.3, "source_age_p95_max_ms": 209.3, "camera_missing_sequences": 245},
+    "recording_written_pairs": 1386,
+    "recording_dropped_pairs": 0,
+    "recording_completed_sessions": 6,
+    "workload_complete": true,
+    "coverage_complete": false,
+    "services_restored": true
+  },
+  "640x360": {
+    "busy": {"processed_fps": 28.92, "minimum_viewer_fps": 28.5, "media_cpu_percent_one_core": 51.1, "source_age_p95_max_ms": 136.5, "camera_missing_sequences": 10},
+    "overload": {"processed_fps": 23.25, "minimum_viewer_fps": 23.5, "media_cpu_percent_one_core": 49.8, "source_age_p95_max_ms": 192.3, "camera_missing_sequences": 148},
+    "recording_written_pairs": 1382,
+    "recording_dropped_pairs": 0,
+    "recording_completed_sessions": 6,
+    "workload_complete": true,
+    "coverage_complete": false,
+    "services_restored": true
+  },
+  "decision": "Choose 640x360 live preview for the Jetson pilot: it reduces media CPU and camera losses, improves busy and overload throughput and reuses the detector-prepared frame without a second native camera conversion. It loses some daylight detail at enlarged display size; the previous recorded-frame comparison showed 960x540 improved PSNR by approximately 2.7 dB. Neither setting proves strict 30 FPS overloaded capacity or public Internet bandwidth. Keep the separate clean high-quality recording pipeline and shared H.264 encoder; no dynamic quality controller.",
+  "evidence_limit": "One full run per size on the same device and scenario, not a statistical repeatability claim. Benchmark substitutes moving synthetic texture; measured viewer FPS is local HTTP delivery, not physical browser decoding. Historical results are not modified."
+}
