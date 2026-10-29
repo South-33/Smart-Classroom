@@ -356,6 +356,15 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
   expect(onRequestReview.mock.calls[0][1]).toBe(true);
 
   onRequestReview.mockClear();
+  const calendarDay = host.querySelector<HTMLButtonElement>(
+    'section[aria-label="Recording calendar"] button[aria-label^="Oct 19, 2026"]',
+  )!;
+  await act(async () => calendarDay.click());
+  expect(onRequestReview).toHaveBeenCalledTimes(1);
+  expect(siteDayValue(new Date(onRequestReview.mock.calls[0][0]))).toBe("2026-10-19");
+  expect(onRequestReview.mock.calls[0][1]).toBe(true);
+
+  onRequestReview.mockClear();
   const pause = timeline.querySelector<HTMLButtonElement>(".tl-btn--play")!;
   expect(pause.getAttribute("aria-label")).toBe("Pause");
   await act(async () => pause.click());
@@ -510,6 +519,43 @@ it("lists continuous coverage across hour boundaries and separates recording gap
   expect(rows[0].textContent).toContain("10m continuous footage");
   expect(rows[1].textContent).toContain("1m continuous footage");
   expect([...host.querySelectorAll(".recordings-review-card .row--note")].some((row) => row.textContent?.includes("1m gap"))).toBe(true);
+});
+
+it.each([12 * 3600, null])("does not misreport one recording page as the full day (calendar coverage=%s)", async (dayCoverage) => {
+  vi.setSystemTime(new Date("2026-10-29T11:00:00Z"));
+  const date = siteDayValue();
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path === "/api/v1/recordings/calendar") {
+      return {
+        available: true,
+        days: dayCoverage === null ? [] : [{ date, coverage_seconds: dayCoverage }],
+      };
+    }
+    return {
+      available: true,
+      date,
+      revision: "paged-day",
+      recordings: [{
+        session_id: "recent",
+        started_at: `${date}T15:00:00+07:00`,
+        duration_seconds: 360,
+        playable: true,
+        videos: { A: true, B: true },
+      }],
+      next_before: "older-session",
+    };
+  });
+  vi.mocked(recordingFramePair).mockResolvedValue({
+    cameraA: null, cameraB: null, atSeconds: 359, durationSeconds: 360, sampleIndex: null,
+  });
+  await act(async () => root.render(<RecordingsPage active status={null} showBoxes showLabels showPose={false} />));
+  const stats = [...host.querySelectorAll(".grid-2 .stats .stat")].map((item) => item.textContent);
+  expect(stats[0]).toContain("sessions shown");
+  expect(stats[1]).toBe(dayCoverage === null ? "0.1 hshown" : "12.0 hcovered");
+  expect(stats[2]).toContain("events shown");
+  expect(stats[3]).toContain("review shown");
+  expect(host.textContent).toContain("Play shown footage");
+  expect(host.textContent).not.toContain("Play day");
 });
 
 it("does not poll room devices while their page is hidden", async () => {

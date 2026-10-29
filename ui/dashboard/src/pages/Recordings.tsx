@@ -961,6 +961,11 @@ export function RecordingsPage({
 
   const changeDate = (nextDate: string) => {
     if (!nextDate || nextDate === date) return;
+    if (live) {
+      const start = siteDayStartMs(nextDate);
+      if (start != null) onRequestReview?.(start + DAY_MS - 1000, true);
+      return;
+    }
     initializedDate.current = "";
     frameRequest.current += 1;
     if (playing) {
@@ -995,11 +1000,6 @@ export function RecordingsPage({
     if (startMs == null || !Number.isFinite(offsetDays) || offsetDays === 0) return;
     const nextDate = siteDayValue(new Date(startMs + offsetDays * DAY_MS));
     if (!nextDate || nextDate > today || nextDate === playerDate) return;
-    if (live) {
-      const nextStart = siteDayStartMs(nextDate);
-      if (nextStart != null) onRequestReview?.(nextStart + DAY_MS - 1000, true);
-      return;
-    }
     changeDate(nextDate);
   };
 
@@ -1152,6 +1152,9 @@ export function RecordingsPage({
   const dayCoverage = new Map(
     (recordingCalendar.data?.days ?? []).map((summary) => [summary.date, summary.coverage_seconds]),
   );
+  const totalCoverageSeconds = dayCoverage.get(date);
+  const hasMoreSessions = Boolean(payload?.next_before);
+  const shownCoverageSeconds = totalCoverageSeconds ?? coverageSeconds;
   const recorderRetention = record(record(status?.recorder).retention);
   const retentionBytes = record(recorderRetention.bytes);
   const diskFree = typeof recorderRetention.disk_free_bytes === "number" ? recorderRetention.disk_free_bytes : null;
@@ -1372,7 +1375,7 @@ export function RecordingsPage({
           onDayChange={changeDate}
           loading={recordingCalendar.loading}
           ariaLabel="Recording calendar"
-          meta={<span>{formatDayValue(date)} Â· {catalogLoading ? "checkingâ€¦" : catalogError && !payload ? "unavailable" : `${formatSavedDuration(coverageSeconds)} saved`}</span>}
+          meta={<span>{formatDayValue(date)} Â· {catalogLoading ? "checkingâ€¦" : catalogError && !payload ? "unavailable" : `${formatSavedDuration(shownCoverageSeconds)} ${totalCoverageSeconds === undefined && hasMoreSessions ? "shown" : "saved"}`}</span>}
           cell={(dayValue) => {
             const known = knownDays.has(dayValue);
             const hours = (dayCoverage.get(dayValue) ?? (dayValue === date ? coverageSeconds : 0)) / 3600;
@@ -1392,10 +1395,10 @@ export function RecordingsPage({
             </header>
             <div className="hl-body">
               <div className="stats">
-                <div className="stat"><b>{catalogLoading ? "â€¦" : recordings.length}</b><span>sessions</span></div>
-                <div className="stat"><b>{catalogLoading ? "â€¦" : (coverageSeconds / 3600).toFixed(1) + " h"}</b><span>covered</span></div>
-                <div className="stat"><b>{catalogLoading ? "â€¦" : passageEvents.length}</b><span>events</span></div>
-                <div className="stat"><b>{catalogLoading ? "â€¦" : doorStats.needsReview}</b><span>review</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : recordings.length}</b><span>{hasMoreSessions ? "sessions shown" : "sessions"}</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : (shownCoverageSeconds / 3600).toFixed(1) + " h"}</b><span>{totalCoverageSeconds === undefined && hasMoreSessions ? "shown" : "covered"}</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : passageEvents.length}</b><span>{hasMoreSessions ? "events shown" : "events"}</span></div>
+                <div className="stat"><b>{catalogLoading ? "â€¦" : doorStats.needsReview}</b><span>{hasMoreSessions ? "review shown" : "review"}</span></div>
               </div>
               <div className="legend" style={{ marginTop: 6 }}>Passage events by hour Â· click to review</div>
               <div className="hist">
@@ -1415,8 +1418,8 @@ export function RecordingsPage({
               <div className="hist-hours" aria-hidden="true">{hourBuckets.map((bucket) => <span key={bucket.hour}>{bucket.hour > 12 ? bucket.hour - 12 : bucket.hour}</span>)}</div>
             </div>
             <footer className="card-f">
-              <span className="muted" style={{ marginRight: "auto" }}>{catalogError ?? (coveragePeriods.length ? `${coveragePeriods.length} coverage period${coveragePeriods.length === 1 ? "" : "s"}` : "No saved footage")}</span>
-              {coveragePeriods.length ? <button className="btn" type="button" onClick={() => { void jumpToCoverage(coveragePeriods[0].startMs); setPlaying(true); }}>Play day</button> : null}
+              <span className="muted" style={{ marginRight: "auto" }}>{catalogError ?? (coveragePeriods.length ? `${coveragePeriods.length} ${hasMoreSessions ? "shown " : ""}coverage period${coveragePeriods.length === 1 ? "" : "s"}` : "No saved footage")}</span>
+              {coveragePeriods.length ? <button className="btn" type="button" onClick={() => { void jumpToCoverage(coveragePeriods[0].startMs); setPlaying(true); }}>{hasMoreSessions ? "Play shown footage" : "Play day"}</button> : null}
             </footer>
           </section>
 

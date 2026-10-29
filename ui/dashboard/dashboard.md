@@ -34,6 +34,11 @@ resolve an unloaded timestamp through the recording owner's exact coverage
 lookup before fetching its catalog entry. An absent page entry is not a footage
 gap. A real gap stops playback with a visible explanation and retains the last
 image; it must not silently jump to a later recording.
+The recording calendar provides total retained day coverage; the paged catalog
+only counts sessions and passage events loaded so far. The review summary and
+play control must distinguish visible pages from whole-day totals.
+Selecting a recording-calendar day while Live is active enters saved-footage
+review through the existing review request; Live must not reset that day to today.
 
 The private header's issue count opens an explanation at the current page,
 including expected low-light pauses, with a link to Health. Profiles owns
