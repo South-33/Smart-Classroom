@@ -336,15 +336,20 @@ export function AttendancePage({
 
   const changeMonth = (nextMonth: string) => {
     setSelectedMonth(nextMonth);
-    if (selectedDay.startsWith(nextMonth)) return;
-    const candidates = overviewDays
-      .filter((day) => day.date.startsWith(nextMonth) && day.date <= today)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const target = nextMonth === monthValue(today)
-      ? today
-      : candidates[0]?.date ?? `${nextMonth}-01`;
-    changeSelectedDay(target);
   };
+
+  useEffect(() => {
+    if (selectedDay.startsWith(selectedMonth)) return;
+    // The new month's compact calendar loads before we choose a day. Using
+    // the previous month's cells here would always fall back to the first.
+    if (calendar.data?.month !== selectedMonth && !calendar.error) return;
+    const days = calendar.data?.month === selectedMonth ? calendar.data.days : [];
+    const activeDays = days.filter((entry) => entry.date.startsWith(selectedMonth)
+      && entry.date <= today && entry.labels.length > 0);
+    const studentDays = activeDays.filter((entry) => entry.labels.some((label) => studentLabels.has(label)));
+    const latest = (studentDays.length ? studentDays : activeDays).map((entry) => entry.date).sort().at(-1);
+    setSelectedDay(selectedMonth === monthValue(today) ? today : latest ?? `${selectedMonth}-01`);
+  }, [calendar.data, calendar.error, selectedDay, selectedMonth, studentLabels, today]);
 
   const dataError = day.error || calendar.error;
   const unnamedEpisodes = useMemo(

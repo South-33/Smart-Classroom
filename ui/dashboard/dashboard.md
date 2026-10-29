@@ -62,6 +62,10 @@ classes. The dashboard shows the selected campus weekday explicitly and rejects
 an attendance response whose returned day differs from the requested day. A
 formal Friday/Monday class distinction needs a real timetable owner; it must not
 be inferred from sightings.
+Moving to an earlier attendance month selects its latest day with student
+evidence from that month's compact index, or its latest saved-activity day if
+no enrolled students appear. Empty calendar entries do not count as activity.
+A day explicitly selected during the calendar load takes priority.
 
 ## Streaming
 

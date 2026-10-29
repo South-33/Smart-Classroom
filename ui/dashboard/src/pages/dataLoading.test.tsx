@@ -92,6 +92,59 @@ it("requests a compact calendar and only one day of detailed attendance", async 
   expect(new URL(dayRequests[0], "http://test").searchParams.get("date")).toBeTruthy();
 });
 
+it("selects the latest student activity instead of a later guest or empty day in an earlier month", async () => {
+  vi.setSystemTime(new Date("2026-10-30T04:00:00Z"));
+  const requestedDays: string[] = [];
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/attendance/calendar?")) {
+      const month = new URL(path, "http://test").searchParams.get("month");
+      return { available: true, month, days: month === "2026-09"
+        ? [
+            { date: "2026-09-21", labels: ["Alice"] },
+            { date: "2026-09-28", labels: ["Alice"] },
+            { date: "2026-09-29", labels: ["Guest"] },
+            { date: "2026-09-30", labels: [] },
+          ]
+        : [] };
+    }
+    const date = new URL(path, "http://test").searchParams.get("date")!;
+    requestedDays.push(date);
+    return {
+      available: true, date, journal_available: true, journal_complete: true,
+      recording_available: true, events: [], movement_summary: { entries: 0, exits: 0, needs_review: 0 },
+    };
+  });
+  const status = { enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] } } as never;
+  await act(async () => root.render(<AttendancePage status={status} active />));
+  const calendar = host.querySelector('section[aria-label="Student activity calendar"]')!;
+  await act(async () => calendar.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')!.click());
+  const selected = calendar.querySelector<HTMLButtonElement>('.cal-day[aria-pressed="true"]');
+  expect(selected?.getAttribute("aria-label")).toContain("Sep 28, 2026");
+  expect(requestedDays).toEqual(["2026-10-30", "2026-09-28"]);
+});
+
+it("does not override a manually selected day when the month's calendar finishes loading", async () => {
+  vi.setSystemTime(new Date("2026-10-30T04:00:00Z"));
+  let finishSeptember!: (value: unknown) => void;
+  const september = new Promise((resolve) => { finishSeptember = resolve; });
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/attendance/calendar?")) {
+      const month = new URL(path, "http://test").searchParams.get("month");
+      return month === "2026-09" ? september : { available: true, month, days: [] };
+    }
+    const date = new URL(path, "http://test").searchParams.get("date");
+    return { available: true, date, journal_available: true, journal_complete: true, recording_available: true, events: [] };
+  });
+  await act(async () => root.render(<AttendancePage status={null} active />));
+  const calendar = host.querySelector('section[aria-label="Student activity calendar"]')!;
+  await act(async () => calendar.querySelector<HTMLButtonElement>('[aria-label="Previous month"]')!.click());
+  await act(async () => calendar.querySelector<HTMLButtonElement>('[aria-label^="Sep 21, 2026"]')!.click());
+  finishSeptember({ available: true, month: "2026-09", days: [{ date: "2026-09-28", labels: ["Alice"] }] });
+  await act(async () => Promise.resolve());
+  expect(calendar.querySelector<HTMLButtonElement>('.cal-day[aria-pressed="true"]')?.getAttribute("aria-label"))
+    .toContain("Sep 21, 2026");
+});
+
 
 it("opens an unlinked journal observation through on-demand recording lookup", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
