@@ -220,7 +220,7 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Saved frame evidence | Recording owner's `samples.jsonl` and `timing.jsonl` | Detector rows, tracker membership/association, pose, identity/candidate/quality/PAD facts and availability for saved frames; no generic raw-observation endpoint. |
 | Passage and review | Runtime/recording predictions; canonical Passage review state | Predicted crossings, operator identity corrections and visually reviewed truth remain separate. `needs_review` is unconfirmed recorded crossings, not unknown people. |
 | Enrollment | Local registry, hosted sessions/source media; current status identity list | Labels, enabled state, roles, template/sample provenance and source integrity. Desktop list exposes embedding count, not bucket progress or per-person update time. |
-| Unnamed profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | Known and unknown visitors share one anonymous collection. Cards show coarse views, native pixel size, selection scores, defects and source encounters; vectors and identity similarity scores stay server-side. Review freezes the selected sources. Naming and Same person/Separate corrections use the [pipeline's review contract](../../pipeline/pipeline.md#candidate-review-and-promotion); `RemoteClient` uses that same contract. |
+| Profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | Known and unknown visitors share one anonymous collection. Cards show coarse views, native pixel size, selection scores, defects and source encounters; vectors and identity similarity scores stay server-side. Review freezes the selected sources. Naming and Same person/Separate corrections use the [pipeline's review contract](../../pipeline/pipeline.md#candidate-review-and-promotion); `RemoteClient` uses that same contract. |
 | Room | `/api/v1/room`, controller/automation/door owners | Relay readback, AC virtual state, policies/countdowns/action/error. IR has no physical readback; logical door state is not measured lock position. |
 | Health history and diagnostics | Bounded telemetry, service logs and explicit benchmark/trace runs | Sampled resources/exposure/camera health; telemetry excludes identities/pixels. Deep traces are explicit engineering evidence. |
 
@@ -236,7 +236,7 @@ does not establish arrival; no observation does not prove absence. Missing raw
 face crops, embeddings, sensor exposures or physical device readback cannot be
 reconstructed by rearranging existing metadata.
 
-Unnamed profiles show usable capture sets by default. **Show excluded profiles**
+Profiles show usable capture sets by default. **Show excluded profiles**
 keeps earlier poor evidence available for inspection. Naming sends only eligible
 source images and requires two distinct sources; the pipeline owner enforces the
 same rule on the server. Selection rank orders samples after quality checks.

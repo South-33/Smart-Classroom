@@ -188,25 +188,6 @@ recording, preview, capture, inference and desktop work; do not repeat rejected
 trials without new evidence. Preserve camera pixels, recording evidence,
 30-FPS preview policy and existing correctness contracts.
 
-Terminal setup hides the desktop power indicator and stops its existing
-application groups. Hiding autostart alone left 34 old groups with hundreds of
-event-waiting children. The [cleanup check](receipts/desktop-indicator-cleanup-20261011.json)
-reduced process count from 968 to 326 and freed about 897 MiB of available RAM.
-Clocks and OC3 count were unchanged; SmartCampus's own protection remains active.
-The full clean-session reference reached 29.84/25.19/15.88 FPS per camera in
-normal/busy/overload. It completed 176/176 enrollment images without recorder
-drops or measured client failures; source losses remain. Status-sampler CPU
-averaged about 25 ms per call. Models and settings matched the earlier run;
-this single follow-up is not an isolated or repeatable FPS improvement claim.
-
-The [October 12 appliance receipt](receipts/whole-appliance-optimization-20261012.json) retains the earlier measurements. The October 11 handoff is retired in Git history. Direct MJPEG-to-BGR decode and one-chunk remote delivery remain selected. Recorder priority/codec substitutions, native exposure metering and terminal paint changes remain rejected. The old minimal-X rejection depended on graphical recorder state; the headless recorder allowed the qualified display session below. Sustained overload still has visible capture misses and scheduler replacements.
-
-An October 13 [remote async-stream screen](receipts/remote-async-stream-handoff-20261013.json) also keeps the existing one-chunk delivery. Per-viewer and shared-slot async wakeups reduced the remote service by only about two CPU percentage points of one core. In the matched seven-phase run, busy throughput moved 28.61 -> 28.37 FPS/camera and overload 21.89 -> 21.84 while remote CPU fell about 2.39 / 1.81 points; viewer delivery stayed faithful but there was no appliance capacity gain. The async runtime variants were removed; their CPU attribution support remains in the benchmark harness.
-
-Recorder-side OpenCV BGR-to-I420 conversion is also rejected by the October 13 [I420 screen](receipts/recorder-opencv-i420-20261013.json). It shifted color-conversion CPU from FFmpeg into the recorder, saved only about 0.09 ms combined CPU per encoded frame (about 0.27% of one core for both 15-FPS streams), and the decoded output was not exact. The selected recorder therefore still feeds BGR24 to the fragmented MPEG-4 Q3 FFmpeg writers.
-
-The final October 13 [system residual-process audit](receipts/system-residual-process-audit-20261013.json) also samples CPU outside the SmartCampus service cgroups. On a fresh minimal-session boot, Xorg was the only material external user-space cost at about 10.3% of one core; the next entries were low-single-digit UVC camera kernel workers, `systemd --user`, NVIDIA GPU work and Tailscale. GNOME Shell was absent and both AccountsService session selectors were `smartcampus-terminal`. There is no remaining hidden desktop/daemon consumer large enough to justify another platform rewrite.
-
 The October 13 [minimal display-session qualification](receipts/minimal-display-session-accepted-20261013.json) removes GNOME Shell and the desktop compositor while keeping GDM, Xorg and the existing xcb terminal. The matched full 1728 MHz run used identical benchmark/source inputs, completed all intended work, kept OC3 unchanged at 170 and recorded zero writer drops. Busy processing improved from 27.60 to 28.99 FPS/camera and overload from 21.28 to 21.83; busy scheduler replacements fell 82 to 29, overload capture misses fell 363 to 318, and memory use dropped about 0.5 GiB. This is a desktop-work reduction, not a claim that saturated operation is lossless. The custom session adds no window manager or compositor: GDM/Xorg starts, the existing `smartcampus-terminal.service` remains the sole UI owner, and the session stays alive behind it. Direct EGLFS/DRM remains rejected on the installed Qt/NVIDIA stack.
 
 The October 14 [terminal OpenGL qualification](receipts/terminal-opengl-accepted-20261014.json)
@@ -222,8 +203,6 @@ removes full-rate raster repainting while the screen is off. Terminal redraws
 then match the existing LCD stream's 4 FPS; wake restores the configured rate.
 Live interval probes show lower display CPU, continued remote viewing and no
 engine/recorder restart. These short live checks do not establish loaded capacity.
-
-The October 12 [verified closeout](receipts/whole-appliance-optimization-20261012.json) records the later detector/recognition/sampler/recording-IPC work and qualified native YUYV ingest for Camera B. The final unchanged loaded repeat reached about 29.83 normal / 27.16 busy / 18.49 overload FPS per camera, restored services, and kept overload misses/replacements visible. Deployment alignment matched all 604 runtime files at commit `0b300b06dc20`; the following health probe passed with all five services active and zero restarts. Treat this as the close of the current optimization pass, not as a 30-FPS loaded guarantee or a reason to hide the remaining capacity limit.
 
 The **current October 14 closeout** supersedes those older throughput references for the selected runtime. The [final whole-appliance audit](receipts/whole-appliance-final-audit-20261014.json) completed the standard 20-second warmup plus seven 30-second phases, all 21 enrollment requests / 176 images, eight sealed recording sessions, and zero recording drops while keeping real overload misses and scheduler replacements visible. The subsequent [Camera B YUYV startup qualification](receipts/camera-b-yuyv-startup-reopen-accepted-20261014.json) kept native YUYV active in every sampled phase, wrote 1,385 recording pairs with queue high-water 1/8, and reached about 29.56 busy / 26.86 overload FPS per camera. The bounded reopen is startup-only; it does not skip frames, change pixels, loosen thresholds, or add steady-state work. Benchmark reporting now also separates warmup client retries from measured-phase failures and refuses to certify a requested native-YUYV workload if the camera silently fell back to BGR. Loaded 30 FPS remains a goal, not a correctness requirement.
 
@@ -318,384 +297,102 @@ Historical device profiles stay under `benchmark/output`. Large text traces may 
 
 ### Whole-device tracing
 
-Use a short trace when capacity results show a delay that stage timers cannot
-explain. It observes all processes, including capture, recording, streaming,
-desktop and kernel workers. It does not change production settings or stop
-services. A launched command can manage its own services.
+Use untraced compute runs for capacity. Use a short system trace when stage
+timers cannot explain CPU cost, runnable delay or a wait. Capture observes all
+processes without changing production settings; a launched benchmark can manage
+its own services.
 
 ```powershell
-.\dev.ps1 jetson benchmark trace record --seconds 15 --output jetson/benchmark/output/system-check
+.\dev.ps1 jetson benchmark trace record --seconds 15 --output system-check
 .\dev.ps1 jetson benchmark collect system-check
-.\dev.ps1 benchmark trace inspect jetson/benchmark/output/system-check --start 3 --seconds 0.1 --pid 1234 --limit 8
-.\dev.ps1 benchmark trace query jetson/benchmark/output/system-check/system.sqlite "select pid,name from process" --limit 8
 .\dev.ps1 benchmark trace report jetson/benchmark/output/system-check
 .\dev.ps1 benchmark trace inspect jetson/benchmark/output/system-check --events --start 3 --seconds 0.033 --pid 1234 --limit 40
+.\dev.ps1 benchmark trace query jetson/benchmark/output/system-check/system.sqlite "select pid,name from process" --limit 8
 ```
 
-The Jetson needs the official [Perfetto tools](https://perfetto.dev/docs/getting-started/linux-cookbook).
-Install the Perfetto launchers as `~/.local/bin/tracebox` and `~/.local/bin/trace_processor`
-from `https://get.perfetto.dev/tracebox` and
-`https://get.perfetto.dev/trace_processor`, then make them executable. These
-launchers download the matching native binaries. Do not upgrade the OS/driver
-just to install a profiler. Captures save tool versions and the exact native config.
-For native queries on Windows, save the same official `trace_processor` Python
-launcher under `~/.local/bin/trace_processor`. The CLI invokes it with the repo
-Python, handles its first download before reading CSV and reports the parser version.
-Collect verifies closed trace files even when capture checks mark them incomplete.
-Inspect shows closure, completeness and collector health; loss evidence stays usable.
-Hardware samples prefer the recorded monotonic clock so a UTC clock adjustment
-does not move them into a different CPU/GPU time window.
+Install the official [Perfetto launchers](https://perfetto.dev/docs/getting-started/linux-cookbook)
+as `~/.local/bin/tracebox` and `~/.local/bin/trace_processor` on Jetson; the laptop
+reader also uses the official Trace Processor launcher. Do not change OS/drivers
+for a profiler. Captures save tool versions, native config, boot ID and clock
+anchors. Different boots cannot share a monotonic timeline. Hardware samples
+prefer recorded monotonic time over UTC.
 
-Launched commands have a three-second observation buffer before and after them;
-change it with `--buffer-seconds`. This is separate from benchmark warmup and
-measured phases. Command start/end and phase clocks stay in the saved evidence.
-Twenty seconds of workload warmup and the standard thirty-second phases remain
-the capacity default. Shorter phases are diagnostic screens and may not finish
-enrollment or recorder transitions.
+Start with the compact report (`brief.json`). It keeps completed work, loss,
+queue/frame age, protection, clocks and CPU costs beside missing evidence.
+Use its bounded event/job zoom for a selected interval; `diagnosis.json` retains
+full rankings, `timeline.jsonl` sparse counters and `detail.json` selected events.
+`report --html` is an optional human view. Analysis runs on the laptop. Native
+SQL retains original fields; a row limit bounds output, not query cost. Some
+exported views require native Trace Processor functions on `system.pftrace`.
 
-After collection, start with `trace report` on the laptop. The same compact JSON
-is saved in `brief.json`. Columns appear once per table. It shows phase costs,
-delivered FPS, missing frames, queue age, clocks, OC3 and typical call costs.
-The CPU tables keep process demand, top threads and per-core running time separate.
-Core rows also show observed scheduling coverage: missing coverage is not idle.
-The process/thread rankings are bounded; `diagnosis.json` and scheduling events
-retain the wider view. "Percent of one core" is demand, not core placement.
-Process IDs link cost rows to names and sampled memory. CPU cost is per phase;
-memory sample peaks cover the whole capture. Each call's mean, median and p95
-remain separate from the largest outliers. Repeated frame-loss sentences are
-replaced by complete per-camera counts; original reasons stay in the workload
-summary. Missing work, capture loss and unmeasured values remain visible.
-Passive captures also show whole-capture CPU threads. Without camera calls, the
-default zoom selects a p95 active CPU bin inside the launched command, excluding
-its observation buffers. A requested stack PID takes priority; otherwise the
-largest CPU owner is selected. This is a useful starting point, not proof of a
-delay's cause. Wait rankings follow that owner; `inspect` without `--pid` keeps
-the system-wide view. Command duration includes startup; its log retains any
-application-specific timings.
+Choose additional evidence only for a specific question:
 
-Use the printed zoom command for ordered text events. `inspect --events` requires
-`--seconds` and accepts `--pid` and `--limit`. It keeps original integer
-nanosecond starts/durations, owners, streams, slice IDs, recorded CUDA links and
-saved application calls. CPU, states, CUDA APIs, GPU work and links each have
-their own row limit and truncation notice. It omits dormant sleepers from this
-view; all runnable threads and threads doing CPU/CUDA API work in the window
-remain eligible. Linked application calls also show their caller states. Narrow
-the time/PID or increase the limit when a table is truncated. Negative starts
-mean an interval began before the window. Timestamp precision is not a claim of
-nanosecond measurement accuracy.
-
-A **launched benchmark trace** also enables unsampled deferred-job evidence in
-the benchmark child. Normal untraced benchmark runs do not install these observers.
-`deferred_jobs` counts individual face crops, not track IDs: a better crop can
-replace a queued one; admission failures, PAD/identity submission and results,
-and late retirement stay separate. Cohorts use the job's first queue phase, so
-later-phase submissions or terminals do not distort the original phase demand.
-Cross-phase terminals are counted explicitly. Exact submitted crop objects link
-to PAD and AdaFace call rows. `enrollment_gpu_jobs` similarly uses request
-admission phase and follows partial GPU batch claims, caller timeout and terminal
-request outcome. One completed
-GPU batch is not a completed enrollment request or stored identity. Raw point
-records remain in `workload/stages.jsonl` (or the explicit `--work` path).
-Each benchmark enrollment request also has its own request ID. GPU queue jobs
-and enrollment-only pose/AdaFace calls carry that owner ID exactly. The terminal
-`enrollment_requests` row is written after local registry save returns, so it
-separates produced embeddings from committed embeddings. This is request-level
-persistence, not per-image identity accuracy or cloud enrollment delivery.
-The report shows phase counts, observed first-claim wait distributions and
-unresolved jobs. Its bounded `zoom` includes selected job events; use `trace
-report <trace-run> --start <seconds> --seconds <duration>` for another window.
-Native SQL reads Perfetto, not these separate application records. Stage-writer
-loss, missing events and capture boundaries prevent complete lineage claims.
-Application observers add diagnostic work. Matched on/off screens had mixed FPS
-results and different enrollment completion, so they do not establish a constant
-overhead. Use `--no-job-links` only for matched observer-cost controls; normal
-launched traces retain job/output lineage. The [job-lineage receipt](receipts/job-lineage-tracing-20261013.json)
-keeps measured costs, source joins and request-level persistence qualification.
-Use untraced comparisons for capacity.
-
-`output_lineage` checks loopback viewer receipt and sampled preview/recording
-IPC publication against model dispatch using exact slot, source-frame index
-and capture timestamp. Unlinked rows remain unknown. Loopback receipt is not
-external display; recording IPC publication is not completed encoder/disk work.
-`output_delivery` separately reads the recorder's existing timing rows. Its
-`completed_recorded_*` fields also require the existing `recording.complete`
-sentinel written after the writer drains and media handles close. This proves
-completed-session membership, not a per-frame fsync timestamp. Recorder delivery
-and placeholder counts remain separate. Older captures with
-no source timestamp cannot acquire the links retroactively. Passive tracing
-of existing services does not install application job observers. Original
-timestamps retain integer nanoseconds; clock-anchor uncertainty and observer
-timing are separate from timestamp precision.
-
-[Wait/I/O and stack qualification](receipts/wait-io-stack-tracing-20261013.json)
-retains real-device loss checks and evidence for native syscall, stack and PSS
-readers. Long polling/futex intervals show waiting, not its proved cause; shared
-RSS is not exclusive memory ownership. These paths support targeted follow-up
-without another collector.
-
-Text zoom also links recorded CUDA launch flows to wrapped production calls.
-It requires the same caller PID/TID, complete API enclosure within the call,
-verified boot identity and the saved clock-anchor margin. This enclosure is a
-derived call relationship; the API-to-GPU flow is recorded. Detector and pose
-rows carry their dispatch context. Pose input links use the actual selected
-camera indices or a verified view of the shared camera tensor; enrollment-only
-pose has no camera input IDs. Mixed pose keeps its full model item count.
-Unknown mappings remain null, and camera input context is not an enrollment job
-ID or a sensor-exposure timestamp. Truncated windows cannot establish all links.
-
-The default zoom covers 100 ms around a p95 overload camera call; the largest
-outliers are listed separately. `--start <seconds> --seconds 0.033` selects a
-different window. `diagnosis.json` retains full rankings and phase details;
-`timeline.jsonl` retains sparse 100 ms totals and original sampled counters;
-`detail.json` retains original events for the chosen window. Use native
-Perfetto/SQL for deeper reads. Add `report --html` for the human graph. Text,
-joins and graphs run offline and add no Jetson collection work. Shared readers
-serve text and human views. Recorded CUDA span time is a union of intervals, not a sum of concurrent
-streams. Graph envelopes can include internal gaps or host work. Span coverage
-is not SM utilization or proof of full-device idle time.
-
-Choose evidence by the question, not one universal polling rate:
-
-| Question | Evidence | Timing |
-| --- | --- | --- |
-| What used or waited for CPU? | Whole-device scheduling/wakeups, process/thread epochs | Every recorded event; drain period is not sampling |
-| Which GPU operation ran or blocked its caller? | CUDA APIs, graph envelopes, other kernels/copies and recorded links; `--gpu-nodes` for graph internals | Every recorded event; diagnostic cost |
-| Is model execution or completion wait costly? | Compute `run --gpu-timing` | Sampled detector/pose CUDA event timing; not all GPU work |
-| Did protection or clock selection change? | OC1/2/3 latched counts; GPU selected min/max and observed frequency | 10 Hz, with read-start/end bounds |
-| Did load, power or temperature change? | GPU load; INA module power, CPU/EMC clocks and temperature | Load at 10 Hz; other counters at 1 Hz |
-| What holds memory? | Process RSS; optional `--detail memory` PSS | 1 Hz samples, not exact allocation peaks |
-| Which syscall or stack can explain a wait? | `--detail io` or targeted `--detail stacks --pid` | Recorded syscall events or sampled stacks; preserve limits |
-
-Keep the raw capture. Faster polling cannot replace event evidence, prove a wait
-cause or give exact physical memory ownership. The installed Perfetto version
-already uses [compact scheduling encoding](https://perfetto.dev/docs/reference/trace-config-proto#ftraceconfig.compactschedconfig)
-by default; a duplicate encoder or custom kernel collector adds no established
-benefit. Prefer native sources and offline analysis before adding collector code.
-
-Use `--detail` only for the evidence needed:
-
-```powershell
-.\dev.ps1 jetson benchmark trace record --seconds 15 --detail memory io --output jetson/benchmark/output/system-io
-.\dev.ps1 jetson benchmark trace record --seconds 10 --detail stacks --pid 1234 --output jetson/benchmark/output/system-waits
-```
-
-`memory` adds one-second proportional resident memory (PSS), including shared
-page attribution. It is sampled usage, not exact peaks or exclusive ownership.
-`io` adds selected read/write, socket, polling, synchronization and device calls,
-plus block and network events. Syscall wall time can include sleep; packet and
-block events do not establish application byte ownership. Their original fields
-remain queryable in the native trace. `inspect --events` includes the selected
-syscall intervals beside CPU and scheduler states, with a separate row budget
-and truncation notice. The I/O export also retains raw events.
-
-`stacks` targets an existing process: 49 Hz CPU sampling and every eighth
-switch-out of its threads present at capture start. New threads still get CPU
-samples, but are outside that switch-out filter. Inspect shows sample counts,
-partial unwinds and caller chains. Join switch-out samples to thread states to
-separate sleep from preemption. Stack samples are not wait durations; symbols
-and unwinding can be incomplete. Whole-device scheduling remains recorded.
-These details add observer cost; use them for diagnosis, not capacity claims.
-Use either built-in detail or a native config. Missing requested evidence and
-lost events prevent a complete capture claim.
-
-When native stacks cannot name Python functions, use the same command with
-`--detail python --pid <live-Python-PID>`. Install the optional ARM64 profiler
-once on the Jetson with `python -m pip install --prefix "$HOME/.local"
---only-binary=:all: py-spy==0.4.2`. [py-spy](https://github.com/benfred/py-spy)
-reads one selected process at 49 Hz without pausing it; default traces do not
-launch it. The diagnostic reader uses sudo, does not collect locals and stops
-only its own process group. Production service identity and scheduling stay unchanged.
-
-The laptop report shows bounded project callers, their leaf functions and all
-leaf functions separately, with truncation and read-error counts. Classification
-uses the captured source root; framework and out-of-project observations remain
-visible. `python.speedscope.json` and `python-collector.log` retain the wider view.
-Use `benchmark trace inspect <run> --python-thread MainThread` to select profile
-names containing that text. Results list available and selected profiles, so
-waiting viewers do not obscure the inference thread. Frameworks under `.venv`
-stay visible as leaves but are excluded from project callers. This read also
-works on saved Python-only profiles; it does not accept time, PID or job windows.
-These are stack observations, not CPU percentages or exact call durations.
-Nonblocking reads can be inconsistent; Speedscope does not retain individual
-source timestamps and its thread labels can be pthread IDs rather than native
-TIDs. Do not join them to scheduler intervals or invent a Python call timeline.
-
-The [worker-harness receipt](receipts/whole-jetson-agent-harness-20261013.json)
-qualifies the Python reader on a real attendance query and records its observer
-cost. Query durations varied, so those captures do not isolate timing overhead.
-Normal collection remains unchanged; analysis runs on the laptop.
-
-CUDA evidence is explicit because it adds diagnostic cost:
-
-```powershell
-.\dev.ps1 jetson benchmark trace record --gpu --output jetson/benchmark/output/system-gpu-check -- .venv/bin/python -m jetson.benchmark run --phase-seconds 1 --warmup-seconds 1 --allow-oc3-fallback --output jetson/benchmark/output/system-gpu-check/workload
-```
-
-Use `--gpu` first: it records each CUDA graph as one execution envelope and
-keeps kernels/copies outside graphs. All launch links, API spans and allocation
-lifetimes remain available. Use `--gpu-nodes` instead to record graph internals.
-A graph envelope does not reveal internal idle gaps, node copies or host work.
-Neither mode measures SM utilization.
-
-Both paths need a launched command and end when that command exits;
-do not combine it with `--seconds`. It uses the pinned open
-`perfetto-gpu-compute-injection` producer recorded in
-`jetson/benchmark/perfetto_cuda_producer.json`. Install or verify the exact
-qualified binary with `bash jetson/benchmark/install_perfetto_cuda.sh`.
-That installer accepts the qualified installed bytes immediately; rebuilding
-needs Rust/Cargo and refuses a binary whose hash differs from the qualified
-manifest.
-
-Perfetto owns scheduling, wakeups, process lifetime, CPU frequency/idle and
-one-second memory counters. Ordinary sysfs readers collect GPU load every 100 ms
-and selected/observed GPU clocks plus OC1/2/3 counters every 100 ms. INA power,
-CPU/EMC clocks and temperature remain once per second. CUDA mode adds graph
-envelopes or individual nodes, other kernels/copies, runtime/driver API
-intervals, streams/contexts, recorded launch-to-GPU
-flows and logical CUDA allocation/free events to the same Perfetto clock.
-Runtime/driver callbacks are enabled across their full domains. Graph launches
-and synchronization calls belong in the default API categories. Native categories
-control displayed detail; a custom config can enable `cuda_runtime.debug` and
-`cuda_driver.debug` to expose queries and other normally hidden APIs.
-Keep `system.pftrace` for the native viewer; `system.sqlite` supports bounded
-offline reads on the laptop. The SQLite export omits duplicate typed ftrace
-fields; the original trace keeps them.
-
-The default CPU/sysfs trace is the low-overhead first diagnostic. On the same
-10-second normal/busy/overload scenario and service settings, its measured
-processed-FPS deltas versus the untraced control were about **-0.69% / -2.09% /
--3.43%**, with no Perfetto loss rows. This is one screen, not a fixed overhead guarantee. Do not correct FPS from these measurements.
-Collect verifies laptop copies before releasing duplicate collector trace/export
-files and known synthetic-workload media/time rows. It retains device summaries
-and does not infer that an arbitrary launched program's media/JSONL are disposable.
-
-The default read shows busy processes, core time, runnable delay and sampled
-memory. Select a PID for its thread states and recorded wakers. Select a time
-window to zoom. All queries clip intervals to that window; PID reuse stays
-distinct through Perfetto's process IDs. Deep GPU data needs no inferred
-cross-profiler offset because CPU and GPU evidence share one Perfetto trace.
-`query` returns original SQLite columns with a row limit and a truncation flag.
-The limit bounds output, not query cost. Some exported views require native
-Trace Processor functions; use that tool on the original `.pftrace` for those.
-
-To link a compute call to scheduling, use `trace inspect <trace-run> --work
-<compute-run>`. New stage rows record caller PID/TID and a call ID; saved
-monotonic anchors align them with Perfetto. Inspect shows the longest overlapping
-calls and their caller states. IDs describe calls, not source frames or complete
-output lineage. Older rows without IDs, trace drops and clock anchor bounds remain
-explicit. A sampled interval is not all work; GPU ownership needs recorded flows.
-New runs also save the device boot ID: different boots cannot share a monotonic
-timeline. Older pairs report unverified boot identity instead of implying proof.
-
-For a targeted kernel diagnosis, `record --config <file>` accepts a native
-Perfetto config and saves its exact contents. A custom deep-GPU config must keep
-`gpu.renderstages.nv` and `gpu.track_event`; add signals instead of adding a
-new collector.
-
-These are **diagnostic measurements**, not normal capacity FPS. Launched-command
-deep GPU traces are deliberately observer-heavy. Matched screens show material cost; exact runs, completed-frame counts and
-comparison limits belong in the [tracing receipt](receipts/system-tracing-20261012.json). Do not correct those numbers
-or use a deep trace as capacity evidence. NVIDIA CUPTI tracing on Tegra requires
-root/sudo, so the harness runs only the diagnostic child privileged while
-targeting the installed `jetsonnum` user manager for service policy. This is
-not normal application identity.
-
-CUDA capture uses the installed Perfetto v58.2 `TRACE_BUFFER_V2` setting. Its
-older V1 streaming buffer lost three packet sequences in the October 13 screen;
-the same seven-phase V2 screen had zero Perfetto/CUPTI loss. Tool version and the
-native config are saved per run. See [timeline qualification](receipts/system-trace-timeline-20261013.json).
-CUDA activity arrives in batches. An explicit one-second flush keeps new
-records moving; full timestamp sorting prevents the importer from dropping
-delayed packets outside its streaming window. Native queries also use full
-sorting. This happens after measurement; it can use more importer memory.
-The producer keeps the original GPU bounds instead of clamping overlaps.
-
-[Graph-tracing evidence](receipts/gpu-graph-tracing-20261013.json) retains the
-launch-link/loss qualification and matched overhead screens. Graph envelopes
-reduce event volume, but GPU tracing still changes measured throughput. Keep
-the saved tool/config versions; no overhead correction factor is valid.
-
-Use this workflow: untraced compute run for capacity; low-cost system trace for
-CPU/process/clock questions; `--gpu` for CUDA execution and waits;
-`--gpu-nodes` only when graph internals matter. Make a change from diagnostic
-evidence, then compare untraced runs to judge its value. Compare source, models,
-settings, clocks and delivered work. Saved CPU load includes different amounts
-of completed work and is not isolated profiler CPU cost. Never subtract trace
-overhead from FPS or treat a profiler-created stall as a production bottleneck.
-
-Capture completeness is separate from workload completion. Phase FPS must retain
-GPU clock steps and OC counters: a protection fallback changes capacity, so it
-cannot establish collector overhead against a run at different clocks.
-
-The [tracing receipt](receipts/system-tracing-20261012.json) retains full-detail
-capture qualification. The producer's 32 MiB staging buffer and deep trace's
-256 MiB central ring address separate loss points. Every closed trace rechecks
-Perfetto/CUPTI loss and producer warnings. `complete` describes capture closure
-and those checks, not every application task, GPU process or data source.
-
-Memory samples can miss physical peaks and shared pages overlap. CUDA logical
-allocation lifetimes are not RSS/PSS. GPU/API intervals can overlap and must not
-be added. A recorded flow links operations; mere time overlap does not. Signed API-to-GPU
-time differences can be negative when GPU work starts before the API returns;
-these differences are not isolated queue delay. Sleep
-state and a waker do not by themselves identify a lock or driver cause. Kernel
-stacks and exact physical memory ownership remain targeted follow-ups when a
-specific question needs them.
-
-Known limits are physical-exposure-to-output lineage, deferred-job lifecycle in
-ordinary uninstrumented services, per-image enrollment correctness/cloud
-transport, per-frame recorder fsync completion, partial native/Python symbols
-and exact application byte ownership for every packet/block event. The diagnostic
-job/output, wait/I/O, stack, bounded zoom and raw-query paths are qualified on
-real Jetson captures with capture-loss checks and measured observer cost. Extend
-the existing collector only when a concrete diagnosis needs one of the remaining
-limits rather than inferring around it.
-Keep raw traces, clock origin, missing fields and observer cost beside
-the compact results; time overlap alone does not establish cause.
-Source manifests include the actual file launcher, including an active owner
-trial. Inactive experiments and generated trees are pruned before traversal;
-changing unrelated trial code must not look like a runtime source change.
-
-The worker harness is qualified against these finish conditions. They remain the
-review checklist for future changes; a graph or a single trace is never enough:
-
-| Worker question | Required answer |
+| Question | Capture option and limit |
 | --- | --- |
-| What work did the device actually deliver? | Per-camera processing, recording and viewer delivery; losses, queue age and frame age; declared synthetic replacements and omissions |
-| Which resource costs time? | Phase-scoped process/thread CPU, runnable/sleep intervals, CUDA execution/copies/APIs and recorded links; overlapping time kept separate |
-| Which work owns that cost or wait? | Caller/dispatch/frame or job IDs through submission, execution and publication; distinguish recorded ownership from inferred enclosure |
-| Is it queued, executing, blocked or finished? | Job lifecycle times, resource waits and terminal outcomes; unresolved causes must have a useful targeted query/capture path |
-| Did protection or device conditions change? | Hardware OC counts, software clock selection, observed clocks, module power and temperature with their observation bounds |
-| Does memory or I/O explain the delay? | RSS/PSS and logical allocations; syscall/backpressure evidence and targeted stacks; shared ownership and missing symbols explicit |
-| Can another agent reproduce and trust the answer? | Raw evidence, source/settings/model provenance, one clock, loss checks, completed-work checks and observer cost; matched capacity comparison |
-| Can an agent use it without a graph or a data dump? | Compact default diagnosis, bounded text zoom and raw SQL; one reader per evidence path; analysis off the Jetson |
+| Shared memory cost | `--detail memory`: 1 Hz PSS, not exact peaks or exclusive ownership |
+| Blocking I/O or synchronization | `--detail io`: syscall wall time can include sleep; packets do not prove application ownership |
+| Native wait callers | `--detail stacks --pid <pid>`: 49 Hz CPU samples and every eighth switch-out of threads present at start; unwinds can be partial |
+| Python callers | `--detail python --pid <pid>`: optional pinned `py-spy==0.4.2`; no locals; stack observations are not CPU percentages or exact durations |
+| CUDA execution and caller waits | `--gpu` with a launched command: graph envelopes plus other kernels/copies and recorded launch links |
+| CUDA graph internals | `--gpu-nodes` instead of `--gpu`: higher event volume and diagnostic cost |
 
-The current worker workflow is: use the compact report for normal questions,
-bounded event/job zoom for the selected interval, targeted native I/O/stacks for
-an unexplained wait, and read-only SQL for deeper source evidence. Power observations now
-separate hardware protection from software clock response; they do not prove
-the peak electrical waveform. A custom collector or kernel change must provide
-missing evidence or lower measured cost; it is not an upgrade by itself.
+For Python profiles, `trace inspect <run> --python-thread MainThread` selects
+matching profile names. Speedscope lacks individual source timestamps and can
+use pthread IDs; do not invent scheduler joins or a Python call timeline.
+The [worker-harness receipt](receipts/whole-jetson-agent-harness-20261013.json)
+keeps reader qualification and observer costs.
 
-This is intentionally worker-first. `benchmark trace report` is the normal agent
-interface for one device/run and keeps uncertainty, truncation, missing work and
-capture loss beside the answer. `benchmark compare` is the manager layer for a
-candidate versus a reference: it checks scenario/workload comparability before
-reporting deltas instead of aggregating incomparable runs. HTML remains a
-secondary human view; neither manager operation replaces the raw trace, saved
-workload evidence or bounded worker readers. The October 13
-[agent-harness closeout](receipts/whole-jetson-agent-harness-20261013.json)
-maps these finish conditions to qualified Jetson captures and verification.
-
-If the wrapper is killed before cleanup, `result.json` retains its collector
-PID and original kernel settings. Stop that Perfetto PID with `sudo kill -TERM`,
-then restore the saved settings before another trace. Normal completion restores
-the kernel buffer size, clock and tracing state.
-
-```bash
-df -h /
-du -sh pipeline/recording/data
+```powershell
+.\dev.ps1 jetson benchmark trace record --seconds 15 --detail memory io --output system-io
+.\dev.ps1 jetson benchmark trace record --gpu --output system-gpu -- .venv/bin/python -m jetson.benchmark run --phase-seconds 1 --warmup-seconds 1 --allow-oc3-fallback --output jetson/benchmark/output/system-gpu/workload
 ```
+
+GPU capture needs the qualified producer from
+`bash jetson/benchmark/install_perfetto_cuda.sh`. Its manifest pins installed
+bytes; rebuilding requires Rust and rejects a different hash. CUPTI on Tegra
+needs sudo for the diagnostic child, while service policy still targets the
+installed user manager. This is not normal application identity. GPU capture
+requires a launched command and cannot combine with `--seconds`. Observation
+buffers are separate from workload warmup and phases.
+
+Keep `TRACE_BUFFER_V2`, the one-second CUDA flush and full timestamp sorting.
+Earlier V1 buffers lost packets. Producer staging and the central ring address
+different loss points. Closed traces recheck Perfetto/CUPTI loss and warnings;
+closure does not prove all application tasks were observed. See
+[timeline qualification](receipts/system-trace-timeline-20261013.json).
+Custom GPU configs must retain `gpu.renderstages.nv` and `gpu.track_event`.
+
+A launched benchmark trace adds deferred-face and enrollment job observers;
+untraced runs and passive service traces do not. Face counts describe individual
+crops, including replacement and retirement. Enrollment request IDs link partial
+GPU claims to timeout and registry-save completion; an embedding is not a
+committed identity. Cohorts use admission phase; cross-phase completion stays
+explicit. Raw points remain in `workload/stages.jsonl`. Use `--no-job-links` only
+for matched observer-cost controls. [Job-lineage evidence](receipts/job-lineage-tracing-20261013.json)
+retains qualification and limits.
+
+`output_lineage` joins exact slot/frame/capture-time keys. Preview receipt on
+loopback is not external display; recorder IPC publication is not disk completion.
+`output_delivery` also requires saved timing and `recording.complete` after writer
+drain: completed-session membership, not per-frame fsync time. Unknown links stay
+unknown. For separately captured calls, use `trace inspect <trace> --work
+<compute-run>`; boot/clock verification and caller IDs are required. Missing IDs
+cannot be reconstructed by overlap.
+
+CPU states, CUDA APIs and GPU spans overlap and must not be added. Recorded
+API-to-GPU flows establish links; derived call enclosure is weaker evidence.
+Negative API-to-GPU offsets can occur before an API returns. Sleep and a waker do
+not prove a lock cause. GPU envelopes can include gaps and do not measure SM
+utilization. Sampled memory can miss peaks; CUDA allocations are not RSS/PSS.
+Truncation, dropped events, missing symbols and observer costs remain explicit.
+Never correct FPS by subtracting profiler overhead. Compare untraced runs with
+equal source/model/settings/clocks and completed work after a change.
+
+Normal completion restores kernel tracing settings. If the wrapper is killed,
+`result.json` retains the collector PID and original settings: stop only that
+Perfetto PID with TERM and restore those settings before another capture.
+Keep raw evidence. Extend the existing collector only when a concrete diagnosis
+needs missing evidence; a new collector or graph is not an improvement by itself.
 
 ## Health
 

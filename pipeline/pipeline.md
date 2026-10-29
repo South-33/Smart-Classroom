@@ -372,34 +372,13 @@ reported October 17 scene reproduced that failure. This does not change body
 tracks or establish that their identities are the same. Clear separation resumes
 sampling, and an existing locked identity is not revoked by this warning alone.
 
-Current feasibility evidence and work order are in [plan.md](../plan.md).
-`recognition/output/half-enrollment-20261028` owns the source-bound
-review and numerical comparison. After the disk loss, its original 252 native
-crops and registry were reconstructed. Exported reviewer scripts reproduced the
-initial answers byte for byte against the recorded response hash; the recorded
-corrections restored all final identity and quality decisions.
-`recovered-adjudications.json` binds the 98 completed human comparison relations;
-`reconstructed-pair-replay.json` reproduces their recorded outcomes. The regenerated
-assessment and context are not original report bytes or a new independent review.
-[Plan](../plan.md#current-state) distinguishes recovered evidence from missing
-retired-trial reports. No repeat full review is needed for the recovered decisions.
-Historical baselines remain under their existing output owners. The older cross-packet
-reconciliation is superseded. The 193-crop development review has no established
-independence; the 59-crop later reviewer confirmed model-guided labels and
-norm-based quality grading. Both remain diagnostic evidence. The candidate
-and next-day predictions were frozen. The completed `visual-audit` supplied
-submitter-attested visual-only labels for these 252 crops. Against them, the
-initial findings were revised by direct user context checks: R01's wrong-full
-routes were annotation errors, R04 remains a supported wrong-person join, and
-the user's R05 different-person decision supersedes its former false-split
-finding. The regenerated `current-visual-assessment.json` scores the restored
-decisions and preserves their recovery provenance. Do not tune around an unsupported relation
-or treat an attestation as proof that every human label is correct. This audits
-a frozen replay, not a pristine untouched holdout.
-The later packet selected 59 whole-batch
-sources with retained scene context from 147 next-day inputs, using availability
-rather than model scores. The other sources remain outside fitting; missing
-context is an evidence limit, not a negative identity label.
+[plan.md](../plan.md#current-state) owns feasibility results, completed human
+adjudications, recovery provenance and the next occupied-sample check.
+`recognition/output/half-enrollment-20261028` retains the source-bound packet,
+restored decisions and replay. Regenerated context/reports are not original
+bytes or an independent holdout. Do not repeat completed reviews or reuse old
+packet person codes on fresh sources. Supported wrong joins still block matcher
+deployment; historical model-assisted labels remain diagnostic.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
@@ -408,7 +387,7 @@ appear under **Show excluded profiles** and cannot seed a group or be published
 as enrollment. The [quality and exposure receipt](../jetson/receipts/face-capture-quality-20261016.json)
 retains the real-crop audit, guided-pose comparison, operating settings and limits.
 
-The dashboard's **Unnamed profiles** page suggests groups across encounters without changing the explicit review graph or official identity state. Every retained query face must match both fixed seed faces at the pilot 0.50 similarity floor and independently favor that same root over every rival by 0.06. Do not compute the competitor margin from query-wide minima: one source's low rival score can hide another source that strongly favors that rival. Added encounters never become new references. Compare all compatible roots before applying physical or explicit different-person exclusions: those constraints can veto a join, but cannot hide a close rival and promote another match. Recheck automatic admissions against all original roots established during the rebuild; a later competitor can withdraw an earlier uncertain join. Withdrawn encounters remain separate and do not seed or move to another group during that pass. Presence checks compare each encounter's actual capture interval, not a continuous envelope across separate visits. A single favorable score or A≈B≈C chain cannot authorize a group. The current fixed reference size limits a poisoning path, but also fragments returns. Only eligible vectors enter its comparison matrix. Test a simpler bounded update/match rule against independent labels; immutable references are not a product requirement. Real identity error rates remain unmeasured.
+The dashboard's **Profiles** page suggests groups across encounters without changing the explicit review graph or official identity state. Every retained query face must match both fixed seed faces at the pilot 0.50 similarity floor and independently favor that same root over every rival by 0.06. Do not compute the competitor margin from query-wide minima: one source's low rival score can hide another source that strongly favors that rival. Added encounters never become new references. Compare all compatible roots before applying physical or explicit different-person exclusions: those constraints can veto a join, but cannot hide a close rival and promote another match. Recheck automatic admissions against all original roots established during the rebuild; a later competitor can withdraw an earlier uncertain join. Withdrawn encounters remain separate and do not seed or move to another group during that pass. Presence checks compare each encounter's actual capture interval, not a continuous envelope across separate visits. A single favorable score or A≈B≈C chain cannot authorize a group. The current fixed reference size limits a poisoning path, but also fragments returns. Only eligible vectors enter its comparison matrix. Test a simpler bounded update/match rule against independent labels; immutable references are not a product requirement. Real identity error rates remain unmeasured.
 
 Each profile shows its best observed views, native pixel counts, selection scores, defects and source encounters. The three cards are coverage summaries, not a lifetime source limit: the store retains up to five images per encounter and groups can contain multiple encounters. Once an encounter has all three observed views at selection score 0.70 or better, it stops saving additions. Profile-wide completion and replacement across visits are not implemented. An administrator can name a useful partial set after inspecting at least two distinct exact source images; rare views do not block assisted enrollment. The selected source snapshot stays fixed during review. Separate, Same person, clear separation and delete remain explicit recovery tools; routine reliance on them fails the product goal. Same person confirms all included encounters atomically; a conflicting different-person decision rejects the whole correction.
 

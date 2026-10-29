@@ -157,20 +157,10 @@ both GStreamer `nvjpegdec` and the lower-level Multimedia API hardware decoder h
 now failed the physical fidelity/semantic gate, so there is no retained hardware-
 decode branch on this Jetson.
 
-Physical qualification kept the detector canvas byte-exact on 30/30 frames and
-exposure samples/statistics exact on 240/240 regions. Raw face and PAD rectangles
-also match the full-BGR reference exactly. In the matched loaded repeat, Camera B
-capture CPU fell from about 6.65 to 1.47 ms/frame in busy and 6.81 to 1.43 ms/frame
-in overload; the somewhat more expensive exact detector derivation still leaves a
-combined Camera B capture+prepare reduction of about 4.1-4.4 ms/frame. Busy
-throughput stayed effectively flat (26.96 control versus 26.92 repeat) and overload
-moved from 18.39 to 18.59 FPS/camera. Combined child-miss plus scheduler-replacement
-loss stayed 41 versus 42 in busy and 169 versus 169 in overload. Recording remains
-below its 15 FPS loaded target as before; no recording-rate gain is claimed. See the
-[accepted native-YUYV receipt](../../jetson/receipts/outside-native-yuyv-20261012.json),
-plus the earlier [capture](../../jetson/receipts/outside-raw-yuyv-feasibility-20261012.json)
-and [detector-view](../../jetson/receipts/outside-yuyv-detector-exact-20261012.json)
-qualification checks.
+The [native-YUYV acceptance receipt](../../jetson/receipts/outside-native-yuyv-20261012.json)
+retains byte-exact detector, exposure and face/PAD checks plus matched loaded
+costs. Capture CPU fell without an established recording-rate gain. Preserve
+these pixel contracts rather than inferring accuracy from lower CPU cost.
 
 The Oct 14 detector specialization removes another redundant part of that
 qualified path. The exact 1920 -> 640 mapping uses only source centers
@@ -181,35 +171,12 @@ OpenCV 4.12's exact integer YUV422 coefficients and rounding directly to the
 Random 1080p qualification was byte-exact; unsupported/non-contiguous buffers
 and build/load failure keep the existing OpenCV fallback.
 
-On Jetson the isolated operation moved from 4.39 to 0.95 ms median. In the
-deterministic full A/B, Camera B preparation moved from 6.07 to 1.64 ms in
-busy and 5.66 to 1.63 ms in overload. Busy throughput stayed effectively flat
-(29.38 -> 29.35 FPS); overload moved 23.13 -> 23.27 FPS (+0.62%). Visible
-overload capture-miss plus scheduler-replacement counts fell 399 -> 386 and
-Camera B frame-age mean/p95 fell about 32.0/59.4 -> 25.0/54.8 ms. Both runs
-completed the exact 21-request / 176-image enrollment workload, had zero
-recorder drops and sealed all eight recording sessions. Recording cadence
-itself remained effectively unchanged (1,380 -> 1,381 total pairs), so no
-recorder gain is claimed. See
-[the direct-YUYV detector receipt](../../jetson/receipts/outside-native-yuyv-detector-direct-accepted-20261014.json).
-
-A stable-clock repeat pinned both sides to the 612 MHz balanced GPU profile
-with the same deterministic 176-image demand. Busy / overload Camera B
-preparation again fell from about 5.04 / 5.31 to 1.56 / 1.63 ms. Busy
-throughput improved 0.89%; overload was effectively flat (+0.20%), while
-Camera B overload frame-age mean improved from 31.3 to 20.6 ms. Both runs kept
-zero recognition evictions and zero recording drops. Recovery loss counts were
-noisy in the opposite direction, so they are retained as a caveat rather than
-hidden or averaged away.
-
-An isolated trial changed only supported GStreamer decoder/converter thread
-limits (4/4, 2/4, 4/2, 2/2, then 4/4 again). Every variant retained 1080p,
-BGR, the production decoder and direct destination writes at about 30 FPS;
-variation in the repeated default exceeded the apparent CPU reduction. No
-decoder-worker or backend change was accepted. Decoder and conversion costs
-cannot be cleanly separated from this process-wide CPU sample alone. Recheck
-inside image quality under useful room light: an exposure endpoint warning
-is not cleared by good frame delivery.
+The [direct-detector receipt](../../jetson/receipts/outside-native-yuyv-detector-direct-accepted-20261014.json)
+retains exact-pixel and full-device comparisons, including a stable-clock repeat.
+The isolated operation improved substantially; whole-device gains were small
+and recording cadence stayed effectively unchanged. Decoder/converter thread
+trials did not improve repeated controls; keep the selected 4/4 limits. Good
+frame delivery does not clear an exposure or image-quality failure.
 
 ### Direct MJPEG-to-BGR decode
 
@@ -220,17 +187,9 @@ BGR frame contract. Keep `jpegdec max-threads=4`; an interleaved 240-frame repla
 showed no material CPU difference between the explicit setting and the decoder
 default, so removing that setting adds no useful optimization.
 
-The acceptance probe captured 12 real ELP MJPEG frames once and decoded the same
-compressed bytes through the old and direct-BGR paths. Decoded BGR bytes were exact
-on every frame. The matched short appliance A/B reduced inside capture-process CPU
-from about 11.6-11.7 to about 10.9-11.0 ms per delivered frame, increased busy
-throughput from about 25.0 to 26.1 FPS and busy recording from 12.125 to 13.25 FPS,
-while keeping recorded-pair drops at zero. A longer refined confirm using the retained
-`max-threads=4` path completed enrollment, held 25.30 busy / 18.51 overload FPS,
-wrote 13.0 / 11.4 recording FPS, restored services, and produced no OC3 increment.
-Scheduler replacements and capture misses under busy/overload remain real unresolved
-load signals; this change is retained because it removes redundant work, not because
-it hides those signals. See `jetson/receipts/camera-direct-bgr-20261011.json`.
+The [direct-BGR receipt](../../jetson/receipts/camera-direct-bgr-20261011.json)
+retains equal-source byte checks and loaded device measurements. This removes
+redundant conversion; capture misses and scheduler replacements remain visible.
 
 The inside stream has one cheap pre-model darkness gate in the parent capture worker.
 It runs immediately after the raw frame lease and before detector resize, samples a
