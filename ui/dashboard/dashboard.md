@@ -85,6 +85,12 @@ These settings do not change physical camera capture FPS. The access section
 below describes media ownership and the two authority listeners.
 
 Live video uses a shared 640x360, 30 FPS, 1,800 kbps H.264 baseline stream.
+The browser player accepts the same fMP4 fragments through standard MediaSource
+or, when that is absent, Safari's ManagedMediaSource. The latter disables
+remote playback so WebKit can open its source without adding an HLS/AirPlay
+transport. This fallback has a mocked API/lifecycle regression check, but
+still needs playback verification on a physical iPhone. The Windows Playwright
+WebKit build exposes neither API and cannot qualify live Safari video.
 The 640px detector-prepared image can feed live preview without another
 native-camera conversion. A matched [whole-device resolution comparison](../../jetson/receipts/dashboard-resolution-comparison-20261030.json)
 found that 960x540 preserved more daylight detail but consumed substantially

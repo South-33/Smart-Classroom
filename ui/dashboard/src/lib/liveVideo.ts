@@ -8,9 +8,14 @@ export async function playLiveCameraVideo(
   signal: AbortSignal,
   onReady: () => void,
 ): Promise<void> {
-  if (!("MediaSource" in window)) {
+  // iPhone Safari exposes ManagedMediaSource instead of standard MediaSource.
+  // Both accept the same fMP4 fragments; no second stream is necessary.
+  const ManagedMediaSource = (window as Window & { ManagedMediaSource?: typeof MediaSource }).ManagedMediaSource;
+  const Source = typeof window.MediaSource === "function" ? window.MediaSource : ManagedMediaSource;
+  if (typeof Source !== "function") {
     throw new Error("Live video is unavailable in this browser");
   }
+  const managed = Source === ManagedMediaSource;
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal.addEventListener("abort", abort, { once: true });
@@ -71,12 +76,15 @@ export async function playLiveCameraVideo(
 
   const initialize = (codec: string, init: Uint8Array<ArrayBuffer>) => {
     if (mediaSource) return;
-    if (!MediaSource.isTypeSupported(codec)) {
+    if (!Source.isTypeSupported(codec)) {
       fail(new Error(`Live video codec is unavailable in this browser: ${codec}`));
       return;
     }
     pendingInit = init;
-    mediaSource = new MediaSource();
+    mediaSource = new Source();
+    // WebKit does not open ManagedMediaSource without an HLS/AirPlay fallback
+    // or an explicit opt-out from remote playback.
+    if (managed) video.disableRemotePlayback = true;
     objectUrl = URL.createObjectURL(mediaSource);
     video.src = objectUrl;
     mediaSource.addEventListener("sourceopen", () => {
