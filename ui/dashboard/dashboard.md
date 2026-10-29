@@ -55,6 +55,16 @@ additional viewers add transport work, not encoders or live models.
 These settings do not change physical camera capture FPS. The access section
 below describes media ownership and the two authority listeners.
 
+Live video uses a fixed 640x360, 30 FPS H.264 stream shared across viewers.
+The selected 1,800 kbps cap replaces 900 kbps to avoid starving detailed
+daytime frames during frequent half-second keyframes; it costs more network
+bandwidth per viewer. Saved playback is different: the recorder uses 2 FPS,
+larger source frames and quality-based encoding, so it cannot be compared
+frame-for-frame with the live preview. The outside camera's night color noise
+is already present in the pre-encoder source; the higher bitrate cannot restore
+detail missing at the sensor. Keep encoder preset, frame size, frame cadence
+and shared media ownership unchanged pending measured loaded-device acceptance.
+
 Browsers read framed video packets with Fetch/ReadableStream and append them to
 a MediaSource. Each half-second fragment starts with a keyframe; the player
 keeps only the newest pending fragment and bounds buffered playback. The player
