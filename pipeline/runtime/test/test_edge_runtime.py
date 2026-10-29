@@ -1037,6 +1037,67 @@ def test_preview_copies_and_releases_borrowed_frame_before_queueing(tmp_path: Pa
         publisher.close()
 
 
+def test_native_yuyv_preview_borrows_until_960px_conversion_finishes(tmp_path: Path) -> None:
+    released: list[str] = []
+    published: list[np.ndarray] = []
+    source = np.empty((1080, 1920, 2), dtype=np.uint8)
+    source[:, :, 0] = 90
+    source[:, :, 1] = 128
+    lease = FrameLease(source, lambda: released.append("released"))
+    publisher = PreviewPublisher(("B",), ipc_dir=tmp_path, max_width=960, max_height=540)
+    publisher.writers["B"].publish = lambda frame, **_kwargs: published.append(frame.copy())
+    try:
+        publisher.submit(PreviewItem(
+            slot_id="B", frame_index=1, captured_at=1.0,
+            frame=lease.frame, snapshots=(), lease=lease, copy_frame=False,
+        ))
+        assert released == []
+        assert publisher._latest["B"].frame is source
+        publisher.start()
+        deadline = time.monotonic() + 4.0
+        while not published and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len(published) == 1
+        assert published[0].shape == (540, 960, 3)
+        expected = cv2.resize(cv2.cvtColor(source, cv2.COLOR_YUV2BGR_YUY2),
+                              (960, 540), interpolation=cv2.INTER_AREA)
+        np.testing.assert_array_equal(published[0], expected)
+        assert released == ["released"]
+    finally:
+        publisher.close()
+
+
+def test_native_yuyv_preview_releases_replaced_unrendered_camera_lease(tmp_path: Path) -> None:
+    released: list[int] = []
+    publisher = PreviewPublisher(("B",), ipc_dir=tmp_path, max_width=960, max_height=540)
+    for index in (1, 2):
+        frame = np.zeros((1080, 1920, 2), dtype=np.uint8)
+        lease = FrameLease(frame, lambda index=index: released.append(index))
+        publisher.submit(PreviewItem(
+            slot_id="B", frame_index=index, captured_at=float(index),
+            frame=lease.frame, snapshots=(), lease=lease, copy_frame=False,
+        ))
+    assert released == [1]
+    publisher.close()
+    assert released == [1, 2]
+
+
+def test_preview_copies_non_yuyv_camera_lease_even_if_borrow_was_requested(tmp_path: Path) -> None:
+    released: list[str] = []
+    source = np.zeros((4, 6, 3), dtype=np.uint8)
+    lease = FrameLease(source, lambda: released.append("released"))
+    publisher = PreviewPublisher(("A",), ipc_dir=tmp_path, max_width=8, max_height=8)
+    try:
+        publisher.submit(PreviewItem(
+            slot_id="A", frame_index=1, captured_at=1.0,
+            frame=source, snapshots=(), lease=lease, copy_frame=False,
+        ))
+        assert released == ["released"]
+        assert publisher._latest["A"].frame is not source
+    finally:
+        publisher.close()
+
+
 def test_preview_queue_preserves_annotation_scale(tmp_path: Path) -> None:
     publisher = PreviewPublisher(
         ("A",),

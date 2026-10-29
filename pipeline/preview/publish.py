@@ -13,6 +13,8 @@ import numpy as np
 from pipeline.recognition.live import RecognitionSnapshot
 from pipeline.pose.body_pose import COCO_SKELETON
 from pipeline.cameras.frame_lease import FrameLease
+from pipeline.cameras.native_yuyv import prepare_recording_frame_native
+from pipeline.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.preview.ipc import PreviewStreamWriter
 from pipeline.preview.native_area_resize import (
     resize_bgr_1080p_to_640x360_area,
@@ -602,17 +604,16 @@ class PreviewPublisher:
                 item.release()
                 return
 
-        # Borrowed camera-ring pixels must be copied before releasing their
-        # lease. Prepared detector frames, however, are already separately
-        # allocated per capture and have finished model use before submission;
-        # those can transfer directly to the preview worker without another
-        # hot-path memory copy.
-        if not item.copy_frame and item.lease is not None:
-            raise ValueError("non-copying preview items cannot hold a frame lease")
+        # Only native YUYV may carry a camera-ring lease into this worker.
+        # Other borrowed sources are copied and released at submission, even
+        # when the caller requested a direct transfer.
+        copy_frame = item.copy_frame or (item.lease is not None and not is_yuyv_frame(item.frame))
+        borrowed = not copy_frame and item.lease is not None
         try:
-            owned_frame = item.frame.copy(order="C") if item.copy_frame else item.frame
+            owned_frame = item.frame.copy(order="C") if copy_frame else item.frame
         finally:
-            item.release()
+            if not borrowed:
+                item.release()
 
         queued = PreviewItem(
             slot_id=item.slot_id,
@@ -621,7 +622,7 @@ class PreviewPublisher:
             frame=owned_frame,
             snapshots=item.snapshots,
             annotation_scale=item.annotation_scale,
-            lease=None,
+            lease=item.lease if borrowed else None,
             copy_frame=False,
             detector_boxes=item.detector_boxes,
             tracker_lost_ids=item.tracker_lost_ids,
@@ -681,12 +682,32 @@ class PreviewPublisher:
                 try:
                     source_frame = item.frame
                     annotation_scale = item.annotation_scale
-                    preview, resize_scale = resize_preview(
-                        source_frame,
-                        max_width=self.max_width,
-                        max_height=self.max_height,
-                        dst=self._resize_buffers.get(item.slot_id),
-                    )
+                    if is_yuyv_frame(source_frame):
+                        preview = (
+                            prepare_recording_frame_native(
+                                source_frame,
+                                dst=self._resize_buffers.get(item.slot_id),
+                            )
+                            if tuple(source_frame.shape) == (1080, 1920, 2)
+                            and self.max_width == 960 and self.max_height == 540
+                            else None
+                        )
+                        if preview is not None:
+                            resize_scale = 0.5
+                        else:
+                            preview, resize_scale = resize_preview(
+                                yuyv_to_bgr(source_frame),
+                                max_width=self.max_width,
+                                max_height=self.max_height,
+                                dst=self._resize_buffers.get(item.slot_id),
+                            )
+                    else:
+                        preview, resize_scale = resize_preview(
+                            source_frame,
+                            max_width=self.max_width,
+                            max_height=self.max_height,
+                            dst=self._resize_buffers.get(item.slot_id),
+                        )
                     if preview is not source_frame:
                         self._resize_buffers[item.slot_id] = preview
                     presentation_boxes = self._presentation_boxes(

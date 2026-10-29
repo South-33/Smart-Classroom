@@ -170,7 +170,7 @@ class CameraVideoEncoder:
             "-profile:v",
             "baseline",
             "-level:v",
-            "3.0",
+            "3.1",
             "-threads",
             "1",
             "-b:v",

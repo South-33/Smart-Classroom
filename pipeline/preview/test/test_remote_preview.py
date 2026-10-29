@@ -225,7 +225,7 @@ def test_later_video_fragment_decodes_without_earlier_fragments(tmp_path):
 
         avcc = second.init_segment.find(b"avcC")
         assert avcc >= 0
-        assert second.init_segment[avcc + 4 : avcc + 8] == bytes.fromhex("0142c01e")
+        assert second.init_segment[avcc + 4 : avcc + 8] == bytes.fromhex("0142c01f")
         sample = tmp_path / "latest-only.mp4"
         sample.write_bytes(second.init_segment + second.fragment)
         decoded = subprocess.run(

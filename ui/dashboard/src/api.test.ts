@@ -254,7 +254,7 @@ it("parses camera video init and fragment packets from one streaming request", a
     status: 200,
     headers: {
       "X-SmartCampus-Generation": "abcdef",
-      "X-SmartCampus-Codec": 'video/mp4; codecs="avc1.42C01E"',
+      "X-SmartCampus-Codec": 'video/mp4; codecs="avc1.42C01F"',
     },
   }));
   const controller = new AbortController();

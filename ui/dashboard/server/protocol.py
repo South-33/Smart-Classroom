@@ -16,7 +16,7 @@ VIDEO_PACKET_FRAGMENT = 1
 # magic, version, packet kind, fragment sequence, last frame index,
 # last captured ns, source age at server send time, frame count, payload bytes
 VIDEO_STREAM_HEADER = struct.Struct("!4sBB2xQQQQII")
-VIDEO_MIME = 'video/mp4; codecs="avc1.42C01E"'
+VIDEO_MIME = 'video/mp4; codecs="avc1.42C01F"'
 
 
 def read_exact(response, size: int) -> bytes:

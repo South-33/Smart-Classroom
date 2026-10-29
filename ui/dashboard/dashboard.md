@@ -55,21 +55,39 @@ additional viewers add transport work, not encoders or live models.
 These settings do not change physical camera capture FPS. The access section
 below describes media ownership and the two authority listeners.
 
-Live video uses a fixed 640x360, 30 FPS H.264 stream shared across viewers.
+Live video uses a fixed 960x540, 30 FPS H.264 stream shared across viewers.
 The selected 1,800 kbps cap replaces 900 kbps to avoid starving detailed
 daytime frames during frequent half-second keyframes; it costs more network
-bandwidth per viewer. Saved playback is different: the recorder uses 2 FPS,
-larger source frames and quality-based encoding, so it cannot be compared
+bandwidth per viewer. Saved playback is different: the recorder uses 2 FPS
+in background or up to 15 FPS during events, larger source frames and
+quality-based encoding, so it cannot be compared
 frame-for-frame with the live preview. The outside camera's night color noise
 is already present in the pre-encoder source; the higher bitrate cannot restore
-detail missing at the sensor. Keep encoder preset, frame size, frame cadence
-and shared media ownership unchanged pending measured loaded-device acceptance.
+detail missing at the sensor. Keep the encoder preset, frame cadence and shared
+media ownership unchanged.
+
+The 960x540 source-size trial preserves more daylight detail at the same bitrate
+without another encoder: on retained 15 FPS Camera B footage repeated to 30 FPS,
+decoded quality relative to the 960x540 recorded source rose from 30.19 to
+32.87 dB PSNR at 1,800 kbps. H.264 baseline level 3.1 is required at this
+frame size and cadence; the declared MIME codec must agree with the encoder.
+The isolated encoder used about 6.4 rather than 3.3 CPU ms per frame on the
+real Jetson. In the running engine, Camera B's 640px detector image cannot
+produce a 960px preview. The preview worker therefore borrows the native YUYV
+capture and uses the **existing** fused 1080p-to-960x540 converter, releasing
+the camera-ring lease afterward. The engine never copies or converts that
+1080p buffer on its inference thread. Camera A and B both decoded at 960x540
+and 30 FPS in Chrome after this change; a quiet four-viewer check delivered
+about 30 FPS/camera with media CPU 59.8% and private listener CPU 6.8% of
+one core, zero stream errors and zero recording drops. This is not full-device
+synthetic-overload or production-Funnel qualification.
 
 The bitrate setting is an encoder target/ceiling, not a total upload budget:
 two live cameras cost about 3.6 Mbps of video **per viewer**, plus overhead.
-A quiet October 30 private-Tailscale check delivered about 30 FPS on both
-cameras to four simultaneous readers without errors (media CPU 38.5%, private
-server 6.6% of one core). This does not qualify public Funnel bandwidth.
+A quiet October 30 private-Tailscale check at the earlier 640px setting also
+delivered about 30 FPS on both cameras to four simultaneous readers without
+errors (media CPU 38.5%, private server 6.6% of one core). Neither test
+qualifies public Funnel bandwidth.
 Demand leases only report which server profile needs video, not viewer counts
 or client throughput; Funnel has separate, nonconfigurable bandwidth limits.
 Dividing an unknown uplink capacity by inferred viewer count and restarting
