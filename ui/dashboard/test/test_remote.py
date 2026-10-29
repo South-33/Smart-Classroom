@@ -317,7 +317,8 @@ def test_display_control_is_authenticated_and_independent_of_engine(tmp_path, mo
         thread.join(timeout=3)
 
 
-def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:
+@pytest.mark.parametrize("profile", ["operator", "shared"])
+def test_remote_bridge_serves_compiled_dashboard(tmp_path, profile) -> None:
     dashboard = tmp_path / "dashboard"
     dashboard.mkdir()
     (dashboard / "index.html").write_text(
@@ -332,6 +333,8 @@ def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:
         ipc_dir=tmp_path / "ipc",
         dashboard_dir=dashboard,
         room_controller=None,
+        profile=profile,
+        shared_access_path=tmp_path / "shared-access.json",
     )
     server_thread = _server_thread(server)
     try:
@@ -351,6 +354,12 @@ def test_remote_bridge_serves_compiled_dashboard(tmp_path) -> None:
         assert response.getheader("Permissions-Policy") == "camera=(), microphone=(), geolocation=()"
         assert "default-src 'self'" in (response.getheader("Content-Security-Policy") or "")
         assert "frame-ancestors 'none'" in (response.getheader("Content-Security-Policy") or "")
+        policy = dict(
+            directive.strip().split(" ", 1)
+            for directive in response.getheader("Content-Security-Policy").split(";")
+        )
+        # MediaSource playback uses a blob URL in both dashboard profiles.
+        assert set(policy["media-src"].split()) == {"'self'", "blob:"}
         assert "SmartCampus" in body
 
         connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)

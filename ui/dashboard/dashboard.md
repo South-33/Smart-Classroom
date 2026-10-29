@@ -367,6 +367,9 @@ redirects to `/`, so the secret does not remain in the browser address bar.
 Reissuing or revoking the token invalidates old links and cookies. There is no
 account, password-reset, SSO or general RBAC layer.
 
+Both listeners allow `media-src 'self' blob:` in their Content Security Policy;
+the shared H.264 player attaches its MediaSource through a blob URL.
+
 The shared API keeps the useful protections proven by the retired stakeholder
 access path: GET/HEAD-only handling, safe response projections, finite numeric
 telemetry, short request-coalescing caches, a two-read historical-I/O budget,
