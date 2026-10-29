@@ -1,4 +1,5 @@
 import type { MetricWindow, SmartCampusStatus, UnknownRecord } from "../types";
+import { SITE_TIME_ZONE } from "./siteTime";
 
 export const record = (value: unknown): UnknownRecord =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as UnknownRecord) : {};
@@ -34,7 +35,7 @@ export function duration(seconds: unknown): string {
 
 export function clock(epoch: unknown): string {
   if (typeof epoch !== "number" || !Number.isFinite(epoch) || epoch <= 0) return "--";
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(epoch * 1000));
+  return new Intl.DateTimeFormat(undefined, { timeZone: SITE_TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(new Date(epoch * 1000));
 }
 
 export function elapsedBetween(start: number, end = Date.now() / 1000): string {

@@ -13,7 +13,7 @@ import {
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
 import type { IdentityRole } from "../lib/identityRoles";
-import { siteDayKey, siteDayStartMs, siteDayWeekday } from "../lib/siteTime";
+import { SITE_TIME_ZONE, siteDayKey, siteDayStartMs, siteDayWeekday } from "../lib/siteTime";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
 import type {
   AttendanceEvent,
@@ -407,7 +407,7 @@ export function AttendancePage({
   const presencePercent = (epoch: number) => {
     if (!epoch) return 0;
     const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Phnom_Penh",
+      timeZone: SITE_TIME_ZONE,
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",

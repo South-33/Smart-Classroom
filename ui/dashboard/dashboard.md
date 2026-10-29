@@ -39,7 +39,7 @@ The private header's issue count opens an explanation at the current page,
 including expected low-light pauses, with a link to Health. Profiles owns
 reviewed source cards and naming; the shared dashboard has no profile controls.
 
-Attendance and recording dates use the campus `Asia/Phnom_Penh` day, not the browser's local timezone. A remote viewer therefore sees the same day boundary as the Jetson.
+Attendance and recording dates and event/footage clocks use campus `Asia/Phnom_Penh` time, not the browser's local timezone. A remote viewer therefore sees the same day boundary and evidence time as the Jetson.
 Attendance's month cells are daily student-activity evidence, not scheduled
 classes. The dashboard shows the selected campus weekday explicitly and rejects
 an attendance response whose returned day differs from the requested day. A

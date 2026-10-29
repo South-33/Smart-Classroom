@@ -1,4 +1,4 @@
-const SITE_TIME_ZONE = "Asia/Phnom_Penh";
+export const SITE_TIME_ZONE = "Asia/Phnom_Penh";
 const SITE_UTC_OFFSET = "+07:00";
 
 const siteDayFormatter = new Intl.DateTimeFormat("en-US", {

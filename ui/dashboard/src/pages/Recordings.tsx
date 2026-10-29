@@ -10,7 +10,7 @@ import { CameraPreview } from "../components/CameraPreview";
 import { Picker, Segmented } from "../components/Controls";
 import { formatDayValue } from "../components/MonthNavigator";
 import { SiteCalendar } from "../components/SiteCalendar";
-import { siteDayStartMs, siteDayValue } from "../lib/siteTime";
+import { SITE_TIME_ZONE, siteDayStartMs, siteDayValue } from "../lib/siteTime";
 import {
   buildCoveragePeriods,
   buildPassageTimelineEvents,
@@ -51,7 +51,7 @@ function formatTimelineHour(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "--";
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(date);
+  return new Intl.DateTimeFormat(undefined, { timeZone: SITE_TIME_ZONE, hour: "numeric" }).format(date);
 }
 
 function formatClockPrecise(value?: string | number): string {
@@ -59,6 +59,7 @@ function formatClockPrecise(value?: string | number): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "--";
   return new Intl.DateTimeFormat(undefined, {
+    timeZone: SITE_TIME_ZONE,
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -114,7 +115,7 @@ function isSupersededRecordingRequest(error: unknown): boolean {
 }
 
 function eventPeriodLabel(valueMs: number): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(valueMs));
+  return new Intl.DateTimeFormat(undefined, { timeZone: SITE_TIME_ZONE, hour: "numeric" }).format(new Date(valueMs));
 }
 
 function eventPrimaryLabel(event: TimelineEvent): string {
@@ -1166,7 +1167,7 @@ export function RecordingsPage({
     const hour = 8 + index;
     const events = passageEvents.filter((event) => {
       const parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Phnom_Penh",
+        timeZone: SITE_TIME_ZONE,
         hour: "2-digit",
         hourCycle: "h23",
       }).formatToParts(new Date(event.markerMs));

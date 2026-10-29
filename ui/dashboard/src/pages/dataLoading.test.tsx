@@ -41,6 +41,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 it("settles unavailable attendance without infinite spinners or absent-student claims", async () => {
@@ -484,6 +485,7 @@ it.each([true, false])("resolves unloaded playback coverage without jumping to a
 });
 
 it("lists continuous coverage across hour boundaries and separates recording gaps", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
   vi.mocked(apiGet).mockImplementation(async (path) => {
     const date = new URL(path, "http://test").searchParams.get("date");
     return {
@@ -500,6 +502,11 @@ it("lists continuous coverage across hour boundaries and separates recording gap
   await act(async () => footage?.click());
   const rows = host.querySelectorAll(".recordings-review-card .list > div > .item");
   expect(rows).toHaveLength(2);
+  const firstStart = new Date(`${siteDayValue()}T08:58:00+07:00`);
+  const campusClock = new Intl.DateTimeFormat(undefined, {
+    timeZone: "Asia/Phnom_Penh", hour: "numeric", minute: "2-digit", second: "2-digit",
+  }).format(firstStart);
+  expect(rows[0].textContent).toContain(campusClock);
   expect(rows[0].textContent).toContain("10m continuous footage");
   expect(rows[1].textContent).toContain("1m continuous footage");
   expect([...host.querySelectorAll(".recordings-review-card .row--note")].some((row) => row.textContent?.includes("1m gap"))).toBe(true);
