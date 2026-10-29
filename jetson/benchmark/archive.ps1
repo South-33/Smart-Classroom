@@ -12,7 +12,12 @@ if ($MaxRuns -lt 1 -or $MaxGiB -le 0 -or $KeepLatest -lt 1) {
 }
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $front = Join-Path $repoRoot 'dev.ps1'
-$planText = (& $front jetson benchmark retention --limit 1000 --keep-latest $KeepLatest | Out-String)
+# The front door prints tool output to the host, not the pipeline. Use the
+# existing read-only supervised SSH helper to capture JSON without scraping UI.
+. (Join-Path $repoRoot 'jetson/deploy/jetson_env.ps1')
+$safeRoot = $JetsonDefaults.RemotePath.Replace("'", "'\''")
+$command = "cd '$safeRoot' && .venv/bin/python -m jetson.benchmark retention --limit 1000 --keep-latest $KeepLatest"
+$planText = Invoke-JetsonSshScript -ScriptText $command -CaptureOutput
 $plan = $planText | ConvertFrom-Json
 if ($plan.policy -ne 'verified-copy-only') { throw 'Unexpected retention policy; no copies started.' }
 $budgetBytes = [long]($MaxGiB * 1GB)
