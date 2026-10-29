@@ -45,8 +45,6 @@ from pipeline.passage.scene_crossing import (
     LOST_TRACKLET_MAX_AGE_MS,
     LOST_TRACKLET_POLICY,
     LIFECYCLE_EVENT_DIM,
-    LIFECYCLE_EVENT_FEATURE_NAMES,
-    LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
     MOTION_DIM,
     MOTION_HORIZONS_MS,
     MOTION_HISTORY_MAX_STATES,
@@ -58,9 +56,6 @@ from pipeline.passage.scene_crossing import (
     PERSON_DIM,
     PERSON_POOLING,
     PERSON_SET_SLOTS,
-    PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND,
-    RESIDUAL_ADAPTER_KIND,
-    RESIDUAL_ADAPTER_KINDS,
     SAMPLE_HZ,
     SAMPLE_POLICY,
     TEMPORAL_NORMALIZATION,
@@ -70,7 +65,8 @@ from pipeline.passage.scene_crossing import (
     _EndpointTrackSnapshot,
     SceneCrossingFeatureStream,
     SceneCrossingModel,
-    SceneCrossingResidualModel,
+    SceneCrossingDirectionalModel,
+    _model_for_checkpoint,
 )
 from pipeline.passage.settlement import SettledEvent
 
@@ -1055,8 +1051,6 @@ def train_model(
     device: torch.device,
     initial_model: SceneCrossingModel | None = None,
     source_preservation_weight: float = 0.0,
-    residual_adapter_hidden: int | None = None,
-    residual_adapter_kind: str = RESIDUAL_ADAPTER_KIND,
 ) -> tuple[SceneCrossingModel, int, float, list[dict[str, float | int]]]:
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.manual_seed(model_seed)
@@ -1070,38 +1064,7 @@ def train_model(
         raise ValueError("source_preservation_weight must be finite and non-negative")
     if source_preservation_weight > 0.0 and initial_model is None:
         raise ValueError("source function preservation requires an initial model")
-    if residual_adapter_hidden is not None:
-        if residual_adapter_hidden < 1:
-            raise ValueError("residual adapter hidden size must be positive")
-        if residual_adapter_kind not in RESIDUAL_ADAPTER_KINDS:
-            raise ValueError(
-                f"unsupported residual adapter kind: {residual_adapter_kind!r}"
-            )
-        if initial_model is None:
-            raise ValueError("residual adapter training requires an initial model")
-        model = SceneCrossingResidualModel(
-            adapter_hidden=residual_adapter_hidden,
-            adapter_kind=residual_adapter_kind,
-        )
-        incompatible = model.load_state_dict(initial_model.state_dict(), strict=False)
-        adapter_prefixes = (
-            "residual_head.",
-            "pair_input.",
-            "turnover_input.",
-            "turnover_temporal.",
-            "lifecycle_input.",
-            "lifecycle_temporal.",
-        )
-        if incompatible.unexpected_keys or any(
-            not key.startswith(adapter_prefixes) for key in incompatible.missing_keys
-        ):
-            raise ValueError(
-                "residual adapter source state does not match V46 base: "
-                f"missing={incompatible.missing_keys} unexpected={incompatible.unexpected_keys}"
-            )
-        model.freeze_base()
-    else:
-        model = SceneCrossingModel() if initial_model is None else initial_model
+    model = SceneCrossingModel() if initial_model is None else initial_model
     model = model.to(device)
     source_teacher = None
     if source_preservation_weight > 0.0:
@@ -1662,24 +1625,7 @@ def _load_weights_for_decoder_recalibration(
     state_dict = payload.get("state_dict")
     if not isinstance(state_dict, Mapping):
         raise ValueError("scene crossing recalibration source is missing state_dict")
-    adapter_kind = architecture.get("residual_adapter_kind")
-    if adapter_kind is None:
-        model = SceneCrossingModel()
-    elif adapter_kind in RESIDUAL_ADAPTER_KINDS:
-        adapter_hidden = architecture.get("residual_adapter_hidden")
-        if not isinstance(adapter_hidden, int) or adapter_hidden < 1:
-            raise ValueError(
-                "scene crossing residual checkpoint requires a positive "
-                "residual_adapter_hidden"
-            )
-        model = SceneCrossingResidualModel(
-            adapter_hidden=adapter_hidden,
-            adapter_kind=str(adapter_kind),
-        )
-    else:
-        raise ValueError(
-            f"unsupported scene crossing residual adapter kind: {adapter_kind!r}"
-        )
+    model = _model_for_checkpoint(architecture, payload["checkpoint_version"])
     model.load_state_dict(state_dict)
     model.eval()
     return model, dict(payload)
@@ -1779,23 +1725,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         ),
     )
     parser.add_argument(
-        "--residual-adapter-hidden",
-        type=int,
-        help=(
-            "freeze the initialized V46-compatible model and train only a zero-initialized "
-            "residual event MLP with this hidden width"
-        ),
-    )
-    parser.add_argument(
-        "--residual-adapter-kind",
-        choices=RESIDUAL_ADAPTER_KINDS,
-        default=RESIDUAL_ADAPTER_KIND,
-        help=(
-            "residual adapter input representation; hidden-only is the P005 ablation, "
-            "hidden-turnover adds anonymous lifecycle summaries derived from V46 tokens"
-        ),
-    )
-    parser.add_argument(
         "--dataset-workers",
         type=int,
         default=recommended_dataset_workers(),
@@ -1868,16 +1797,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--source-preservation-weight must be finite and non-negative")
     if args.source_preservation_weight > 0.0 and args.init_model is None:
         parser.error("--source-preservation-weight requires --init-model")
-    if args.residual_adapter_hidden is not None:
-        if args.residual_adapter_hidden < 1:
-            parser.error("--residual-adapter-hidden must be positive")
-        if args.init_model is None:
-            parser.error("--residual-adapter-hidden requires --init-model")
-        if args.source_preservation_weight <= 0.0:
-            parser.error(
-                "--residual-adapter-hidden requires positive --source-preservation-weight "
-                "so old synthetic families explicitly preserve the source function"
-            )
     family_specs = load_family_specs(args.family_spec)
     device = torch.device(args.device)
     started = time.perf_counter()
@@ -1947,8 +1866,6 @@ def main(argv: Sequence[str] | None = None) -> None:
             device=device,
             initial_model=initial_model,
             source_preservation_weight=args.source_preservation_weight,
-            residual_adapter_hidden=args.residual_adapter_hidden,
-            residual_adapter_kind=args.residual_adapter_kind,
         )
     else:
         model, source_metadata = _load_weights_for_decoder_recalibration(args.load_model)
@@ -2045,15 +1962,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "weight": args.source_preservation_weight,
                 "source_model": initialization_source,
             },
-            "adaptation": {
-                "kind": (
-                    args.residual_adapter_kind
-                    if args.residual_adapter_hidden is not None
-                    else "shared_parameter_finetune"
-                ),
-                "residual_adapter_hidden": args.residual_adapter_hidden,
-                "base_frozen": args.residual_adapter_hidden is not None,
-            },
+            "adaptation": {"kind": "shared_parameter_finetune"},
             "event_loss": "reusable_two_lane_temporal_heatmap_focal_hard_negative_weighted",
             "event_supervision_policy": args.supervision_policy,
             "event_observability_contract": (
@@ -2141,41 +2050,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "peak_refractory_ms": PEAK_REFRACTORY_MS,
             "peak_prominence": peak_prominence,
             "dilations": list(SceneCrossingModel.DILATIONS),
-            **(
-                {
-                    "residual_adapter_kind": args.residual_adapter_kind,
-                    "residual_adapter_hidden": int(args.residual_adapter_hidden),
-                    **(
-                        {
-                            "pair_interaction_policy": (
-                                "all_inside_x_outside_pairs_sum_mean_max_no_identity"
-                            ),
-                            "pair_interaction_features": (
-                                "encoded_inside_encoded_outside_abs_difference_product"
-                            ),
-                        }
-                        if args.residual_adapter_kind
-                        == PAIR_INTERACTION_RESIDUAL_ADAPTER_KIND
-                        else {}
-                    ),
-                    **(
-                        {
-                            "lifecycle_event_dim": LIFECYCLE_EVENT_DIM,
-                            "lifecycle_event_features": list(
-                                LIFECYCLE_EVENT_FEATURE_NAMES
-                            ),
-                            "lifecycle_event_pooling": (
-                                "camera_role_x_birth_loss_count_plus_mean_endpoint_dynamics"
-                            ),
-                        }
-                        if args.residual_adapter_kind
-                        == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND
-                        else {}
-                    ),
-                }
-                if args.residual_adapter_hidden is not None
-                else {}
-            ),
+            **({"direction_experts": 2} if isinstance(model, SceneCrossingDirectionalModel) else {}),
         },
         "training": training_metadata,
         "training_data_policy": "synthetic_only",

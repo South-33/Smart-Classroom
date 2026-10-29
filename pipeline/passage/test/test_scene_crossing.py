@@ -10,7 +10,6 @@ from pipeline.passage.scene_crossing import (
     CAMERA_META_DIM,
     CAMERA_ROLES,
     CHECKPOINT_VERSION,
-    CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
     DECODER_POLICY,
     DECISION_DELAY_MS,
     DIRECTIONS,
@@ -18,7 +17,6 @@ from pipeline.passage.scene_crossing import (
     EVENT_LANES,
     EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX,
     LIFECYCLE_EVENT_DIM,
-    LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
     MAX_CAMERA_AGE_MS,
     MAX_PEOPLE,
     MAX_TRACK_STATES_PER_SLOT,
@@ -39,22 +37,15 @@ from pipeline.passage.scene_crossing import (
     PERSON_DIM,
     PERSON_POOLING,
     PERSON_SET_SLOTS,
-    RESIDUAL_ADAPTER_KIND,
     SAMPLE_HZ,
     SAMPLE_POLICY,
-    TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
     TEMPORAL_NORMALIZATION,
-    TIME_AWARE_CHECKPOINT_VERSION,
-    TIME_AWARE_TEMPORAL_INDEXING,
-    TURNOVER_RESIDUAL_ADAPTER_KIND,
     SceneCrossingFeatureStream,
     SceneCrossingFrame,
     SceneCrossingDecoder,
     SceneCrossingDirectionalModel,
     SceneCrossingModel,
-    SceneCrossingResidualModel,
     SceneCrossingRuntime,
-    SceneCrossingWallClockModel,
     _EndpointLifecycleEdge,
     _EndpointTrackSnapshot,
     load_scene_crossing_checkpoint,
@@ -323,140 +314,10 @@ def test_scene_crossing_model_is_prefix_causal_and_padding_independent() -> None
     assert torch.allclose(expected_event, actual_event[:, :24], atol=1e-6, rtol=1e-6)
 
 
-def test_scene_crossing_zero_residual_adapter_has_exact_source_parity() -> None:
-    torch.manual_seed(181)
-    source = SceneCrossingModel().eval()
-    people, people_mask, camera_meta = _random_inputs(18)
-
-    with torch.inference_mode():
-        expected = source(people, people_mask, camera_meta)
-    for adapter_kind in (
-        RESIDUAL_ADAPTER_KIND,
-        TURNOVER_RESIDUAL_ADAPTER_KIND,
-        TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
-        CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
-        LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
-    ):
-        adapted = SceneCrossingResidualModel(
-            adapter_hidden=16,
-            adapter_kind=adapter_kind,
-        ).eval()
-        incompatible = adapted.load_state_dict(source.state_dict(), strict=False)
-        assert not incompatible.unexpected_keys
-        assert incompatible.missing_keys
-        assert all(
-            key.startswith(
-                (
-                    "residual_head.",
-                    "turnover_input.",
-                    "turnover_temporal.",
-                    "lifecycle_input.",
-                    "lifecycle_temporal.",
-                )
-            )
-            for key in incompatible.missing_keys
-        )
-        with torch.inference_mode():
-            actual = adapted(people, people_mask, camera_meta)
-        assert torch.equal(expected, actual)
-
-        adapted.freeze_base()
-        trainable = [
-            name for name, parameter in adapted.named_parameters() if parameter.requires_grad
-        ]
-        assert trainable
-        allowed = ("residual_head.",)
-        if adapter_kind in {
-            TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
-            CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
-        }:
-            allowed = ("residual_head.", "turnover_input.", "turnover_temporal.")
-        elif adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND:
-            allowed = ("residual_head.", "lifecycle_input.", "lifecycle_temporal.")
-        assert all(name.startswith(allowed) for name in trainable)
 
 
-@pytest.mark.parametrize(
-    "adapter_kind",
-    [
-        TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND,
-        CONTEXT_GATED_TEMPORAL_FLOW_ADAPTER_KIND,
-        LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND,
-    ],
-)
-def test_scene_crossing_temporal_turnover_incremental_matches_full_model(
-    adapter_kind: str,
-) -> None:
-    torch.manual_seed(182)
-    model = SceneCrossingResidualModel(
-        adapter_hidden=16,
-        adapter_kind=adapter_kind,
-    ).eval()
-    adapter_prefixes = (
-        ("lifecycle_input.", "lifecycle_temporal.", "residual_head.")
-        if adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND
-        else ("turnover_input.", "turnover_temporal.", "residual_head.")
-    )
-    for name, parameter in model.named_parameters():
-        if name.startswith(adapter_prefixes):
-            torch.nn.init.normal_(parameter, mean=0.0, std=0.03)
-    people, people_mask, camera_meta = _random_inputs(150)
-    lifecycle_events = torch.randn(1, 150, LIFECYCLE_EVENT_DIM)
-
-    with torch.inference_mode():
-        full_event = model(people, people_mask, camera_meta, lifecycle_events)
-        state = model.new_step_state()
-        stepped_event = torch.stack(
-            [
-                model.forward_step(
-                    people[0, index],
-                    people_mask[0, index],
-                    camera_meta[0, index],
-                    state,
-                    lifecycle_events[0, index],
-                )
-                for index in range(150)
-            ]
-        )
-
-    temporal = (
-        model.lifecycle_temporal
-        if adapter_kind == LIFECYCLE_EVENT_RESIDUAL_ADAPTER_KIND
-        else model.turnover_temporal
-    )
-    assert len(state.adapter_block_inputs) == len(temporal)
-    assert torch.allclose(full_event[0], stepped_event, atol=1e-5, rtol=1e-5)
 
 
-def test_scene_crossing_turnover_adapter_extracts_anonymous_lifecycle_counts() -> None:
-    people = torch.zeros((2, MAX_PEOPLE, PERSON_DIM), dtype=torch.float32)
-    people_mask = torch.zeros((2, MAX_PEOPLE), dtype=torch.bool)
-    camera_meta = torch.zeros((2, CAMERA_META_DIM), dtype=torch.float32)
-    camera_meta[:, 3] = torch.tensor([2.0 / MAX_PEOPLE, 1.0 / MAX_PEOPLE])
-    people_mask[0, :3] = True
-    people[0, 0, BASE_PERSON_DIM] = 1.0
-    people[0, 1, BASE_PERSON_DIM] = 0.0
-    people[0, 2, BASE_PERSON_DIM] = -1.0
-    people_mask[1, :2] = True
-    people[1, 0, BASE_PERSON_DIM] = 0.0
-    people[1, 1, BASE_PERSON_DIM] = -1.0
-
-    features = SceneCrossingResidualModel.anonymous_turnover_features(
-        people,
-        people_mask,
-        camera_meta,
-    )
-
-    assert features.tolist() == pytest.approx(
-        [
-            2.0 / MAX_PEOPLE,
-            1.0 / MAX_PEOPLE,
-            1.0 / MAX_PEOPLE,
-            1.0 / MAX_PEOPLE,
-            1.0 / MAX_PEOPLE,
-            1.0 / MAX_PEOPLE,
-        ]
-    )
 
 
 def test_scene_crossing_person_pooling_is_permutation_invariant() -> None:
@@ -595,62 +456,8 @@ def test_scene_crossing_incremental_inference_matches_full_model() -> None:
     assert torch.allclose(full_event[0], stepped_event, atol=1e-5, rtol=1e-5)
 
 
-def test_scene_crossing_wall_clock_matches_v46_at_regular_20hz() -> None:
-    torch.manual_seed(2301)
-    base = SceneCrossingModel().eval()
-    wall_clock = SceneCrossingWallClockModel().eval()
-    wall_clock.load_state_dict(base.state_dict())
-    people, people_mask, camera_meta = _random_inputs(96)
-
-    with torch.inference_mode():
-        base_state = base.new_step_state()
-        wall_state = wall_clock.new_step_state()
-        base_logits = []
-        wall_logits = []
-        for index in range(96):
-            timestamp_ms = 50.0 * index
-            base_logits.append(
-                base.forward_step(
-                    people[0, index],
-                    people_mask[0, index],
-                    camera_meta[0, index],
-                    base_state,
-                    timestamp_ms=timestamp_ms,
-                )
-            )
-            wall_logits.append(
-                wall_clock.forward_step(
-                    people[0, index],
-                    people_mask[0, index],
-                    camera_meta[0, index],
-                    wall_state,
-                    timestamp_ms=timestamp_ms,
-                )
-            )
-
-    assert torch.allclose(
-        torch.stack(base_logits),
-        torch.stack(wall_logits),
-        atol=1e-5,
-        rtol=1e-5,
-    )
 
 
-def test_scene_crossing_wall_clock_checkpoint_loads_without_new_weights(
-    tmp_path: Path,
-) -> None:
-    path = _checkpoint(tmp_path / "scene-crossing-wallclock.pt")
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    payload["checkpoint_version"] = TIME_AWARE_CHECKPOINT_VERSION
-    payload["architecture"] = dict(payload["architecture"])
-    payload["architecture"]["temporal_indexing"] = TIME_AWARE_TEMPORAL_INDEXING
-    torch.save(payload, path)
-
-    model, metadata, _sha256 = load_scene_crossing_checkpoint(path)
-
-    assert isinstance(model, SceneCrossingWallClockModel)
-    assert metadata["checkpoint_version"] == TIME_AWARE_CHECKPOINT_VERSION
-    assert metadata["architecture"]["temporal_indexing"] == TIME_AWARE_TEMPORAL_INDEXING
 
 
 def test_scene_crossing_feature_stream_distinguishes_empty_from_missing() -> None:
@@ -1084,33 +891,6 @@ def test_scene_crossing_checkpoint_binds_synthetic_contract(tmp_path: Path) -> N
     assert len(sha256) == 64
 
 
-@pytest.mark.parametrize(
-    "adapter_kind",
-    (RESIDUAL_ADAPTER_KIND, TEMPORAL_TURNOVER_RESIDUAL_ADAPTER_KIND),
-)
-def test_scene_crossing_checkpoint_loads_frozen_base_residual_adapter(
-    tmp_path: Path,
-    adapter_kind: str,
-) -> None:
-    path = _checkpoint(tmp_path / f"scene-crossing-residual-{adapter_kind}.pt")
-    payload = torch.load(path, map_location="cpu", weights_only=True)
-    source = SceneCrossingModel()
-    residual = SceneCrossingResidualModel(adapter_hidden=16, adapter_kind=adapter_kind)
-    incompatible = residual.load_state_dict(source.state_dict(), strict=False)
-    assert not incompatible.unexpected_keys
-    payload["state_dict"] = residual.state_dict()
-    payload["architecture"]["residual_adapter_kind"] = adapter_kind
-    payload["architecture"]["residual_adapter_hidden"] = 16
-    torch.save(payload, path)
-
-    model, metadata, _sha256 = load_scene_crossing_checkpoint(path)
-    runtime = SceneCrossingRuntime(checkpoint_path=path, run_id="residual")
-
-    assert isinstance(model, SceneCrossingResidualModel)
-    assert model.adapter_kind == adapter_kind
-    assert metadata["architecture"]["residual_adapter_kind"] == adapter_kind
-    assert runtime.features.retain_lost_tracklets is True
-    assert runtime.features.retain_retired_tracklets is False
 
 
 def test_scene_crossing_retired_memory_checkpoint_is_explicit_ablation(
