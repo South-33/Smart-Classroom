@@ -1201,7 +1201,30 @@ def candidate_diagnostics(
     """
     with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)) as database:
         database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
         rows = _capture_rows(database)
+        has_scenes = database.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='capture_scenes'"
+        ).fetchone() is not None
+        scene_keys = (
+            {(str(row["run_id"]), str(row["slot_id"]), int(row["frame_index"]))
+             for row in database.execute("SELECT run_id,slot_id,frame_index FROM capture_scenes")}
+            if has_scenes else set()
+        )
+    capture_keys = {
+        (str(row["run_id"]), str(row["slot_id"]), int(row["frame_index"]))
+        for row in rows
+    }
+    scene_captures = [
+        row for row in rows
+        if (str(row["run_id"]), str(row["slot_id"]), int(row["frame_index"])) in scene_keys
+    ]
+    saved_by_site_day = Counter(
+        datetime.fromtimestamp(float(row["created_at"]), SITE_TIME_ZONE).date().isoformat()
+        for row in rows
+    )
+    latest_saved = max((float(row["created_at"]) for row in rows), default=None)
+    latest_scene_saved = max((float(row["created_at"]) for row in scene_captures), default=None)
     encounters = {str(row["encounter_id"]) for row in rows}
     decisions: list[dict[str, Any]] = []
     profiles = build_candidate_profiles(rows, replay_review_topology(encounters, []), decisions=decisions)
@@ -1281,6 +1304,24 @@ def candidate_diagnostics(
     return_pairs = outcomes["correct_return_pairs"] + outcomes["missed_return_pairs"]
     result = {
         "captures": len(captures),
+        "source_coverage": {
+            "latest_retained_save_at": (
+                datetime.fromtimestamp(latest_saved, SITE_TIME_ZONE).isoformat()
+                if latest_saved is not None else None
+            ),
+            "latest_scene_backed_save_at": (
+                datetime.fromtimestamp(latest_scene_saved, SITE_TIME_ZONE).isoformat()
+                if latest_scene_saved is not None else None
+            ),
+            "retained_saves_by_site_day": dict(sorted(saved_by_site_day.items())),
+            "scene_backed_captures": len(scene_captures),
+            "scene_frames": len(scene_keys),
+            "orphan_scene_frames": len(scene_keys - capture_keys),
+            "scope": "Retained rows and matching scene-frame keys only. The date is the gallery save "
+                     "clock, not a camera timestamp or an observed attendance visit. Scene matches are "
+                     "not an image-integrity review; older captures without scenes cannot regain native "
+                     "context from resized crops. No identity accuracy is established.",
+        },
         "quality_eligible_captures": sum(capture["eligible"] for capture in captures),
         "encounters": len(encounters),
         "distinct_eligible_sources_per_encounter": dict(sorted(Counter(

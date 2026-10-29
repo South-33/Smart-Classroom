@@ -125,6 +125,57 @@ def test_saved_scene_is_shared_exported_and_released_with_its_last_capture(tmp_p
     store.close()
 
 
+def test_candidate_audit_reports_retained_source_freshness_and_scene_coverage(tmp_path) -> None:
+    from pipeline.recognition.live import CaptureScene
+    from pipeline.recognition.pilot_gallery_eval import candidate_diagnostics
+    from pipeline.recording.library import SITE_TIME_ZONE
+    from datetime import datetime
+
+    path = tmp_path / "faces.sqlite3"
+    store = _store(path)
+    overview = CaptureScene(np.full((36, 64, 3), 72, dtype=np.uint8), (720, 1280))
+    for track in (1, 2):
+        assert _record(store, track_id=track, frame_index=25, timestamp_ms=1000,
+                       vector=[1, 0], face_value=60 + track, scene=overview)
+    assert _record(store, track_id=3, frame_index=40, timestamp_ms=3000,
+                   vector=[1, 0], face_value=65)
+    store.flush()
+    store.close()
+
+    with sqlite3.connect(path) as database:
+        saved_at = database.execute("SELECT MAX(created_at) FROM captures").fetchone()[0]
+        newest_scene = database.execute(
+            "SELECT MAX(created_at) FROM captures WHERE frame_index=25"
+        ).fetchone()[0]
+    coverage = candidate_diagnostics(path)["source_coverage"]
+    assert coverage["latest_retained_save_at"] == datetime.fromtimestamp(saved_at, SITE_TIME_ZONE).isoformat()
+    assert coverage["latest_scene_backed_save_at"] == datetime.fromtimestamp(newest_scene, SITE_TIME_ZONE).isoformat()
+    assert sum(coverage["retained_saves_by_site_day"].values()) == 3
+    assert coverage["scene_backed_captures"] == 2
+    assert coverage["scene_frames"] == 1
+    assert coverage["orphan_scene_frames"] == 0
+
+    with sqlite3.connect(path) as database:
+        database.execute(
+            "INSERT INTO capture_scenes "
+            "(run_id,slot_id,frame_index,source_width,source_height,jpeg,sha256) "
+            "VALUES (?,?,?,?,?,?,?)",
+            ("stale-run", "B", 900, 64, 36, b"no-image", "not-verified"),
+        )
+    with_orphan = candidate_diagnostics(path)["source_coverage"]
+    assert with_orphan["orphan_scene_frames"] == 1
+    assert with_orphan["scene_backed_captures"] == 2
+
+    # Legacy crop stores can exist without the later scene table. Their crops
+    # remain readable; the report must not claim reconstructed native context.
+    with sqlite3.connect(path) as database:
+        database.execute("DROP TABLE capture_scenes")
+    legacy = candidate_diagnostics(path)["source_coverage"]
+    assert legacy["scene_backed_captures"] == 0
+    assert legacy["scene_frames"] == 0
+    assert legacy["latest_scene_backed_save_at"] is None
+
+
 @pytest.mark.parametrize("source_timestamp", [None, 2000.0])
 def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_path, source_timestamp) -> None:
     from pipeline.recognition.live import FaceCandidate, IdentityEvidence
