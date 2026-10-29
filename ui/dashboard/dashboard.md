@@ -48,9 +48,17 @@ be inferred from sightings.
 
 ## Streaming
 
-The media service encodes one demand-driven H.264/fMP4 preview per camera.
+The media service encodes one demand-driven H.264/fMP4 preview per requested camera.
 Operator and shared listeners deliver the same fragments to their viewers;
 additional viewers add transport work, not encoders or live models.
+Demand leases are **per camera** (A/B) and per listener, not per viewer.
+One-camera mobile views run only their selected H.264 encoder. A short
+2.5-second lease grace period prevents churn while switching views; when
+no camera remains requested, both encoders stop. A Jetson check served
+Camera A alone at 30 FPS with B at 0 FPS and about 24% of one CPU core
+in the media service, versus about 40% with both cameras active. A
+390x844 Chrome check switched A to B, decoded the selected camera and
+confirmed the unselected output stopped without interrupting recording.
 `pipeline/runtime/config.json:preview` owns the selected rate, bitrate and size.
 These settings do not change physical camera capture FPS. The access section
 below describes media ownership and the two authority listeners.
@@ -76,7 +84,7 @@ The recorder uses separately timed, unannotated
 frames; sharing the final overlaid preview with recordings would change their
 content and is not an appropriate optimization.
 Neither private-Tailscale test qualifies public Funnel bandwidth.
-Demand leases only report which server profile needs video, not viewer counts
+Demand leases report which listener needs each camera, not viewer counts
 or client throughput; Funnel has separate, nonconfigurable bandwidth limits.
 Dividing an unknown uplink capacity by inferred viewer count and restarting
 the one encoder on every join/leave penalizes all viewers. Keep 30 FPS until

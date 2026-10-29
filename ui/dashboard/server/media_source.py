@@ -52,7 +52,7 @@ class SharedPreviewSource:
 
     def request(self, slot_id: str) -> None:
         slot = str(slot_id).upper()
-        self._demand.request("terminal" if slot == "TERMINAL" else "camera")
+        self._demand.request("terminal" if slot == "TERMINAL" else f"camera-{slot.lower()}")
 
     @property
     def terminal_error(self) -> str | None:

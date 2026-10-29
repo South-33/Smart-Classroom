@@ -130,7 +130,10 @@ class RemotePreviewEncoder:
             "codec": "h264",
             "video_bitrate_kbps": self.video_bitrate_kbps,
             "segment_seconds": VIDEO_SEGMENT_SECONDS,
-            "active": media_demand_active(self.ipc_dir, "camera"),
+            "active": any(
+                media_demand_active(self.ipc_dir, f"camera-{slot_id.lower()}")
+                for slot_id in self.slot_ids
+            ),
             "camera_errors": {
                 slot_id: encoder.error
                 for slot_id, encoder in self._video_encoders.items()

@@ -124,6 +124,7 @@ class CameraVideoEncoder:
         cpu_timing: bool,
     ) -> None:
         self.slot_id = str(slot_id).upper()
+        self._demand_kind = f"camera-{self.slot_id.lower()}"
         self.ipc_dir = Path(ipc_dir)
         self.fps = max(1.0, min(30.0, float(fps)))
         self.bitrate_kbps = max(256, min(4_000, int(bitrate_kbps)))
@@ -199,7 +200,7 @@ class CameraVideoEncoder:
         ]
 
     def _wait_first_frame(self):
-        while not self.stop_event.is_set() and media_demand_active(self.ipc_dir, "camera"):
+        while not self.stop_event.is_set() and media_demand_active(self.ipc_dir, self._demand_kind):
             item = self.reader.read(
                 after_sequence=self._last_sequence,
                 after_published_at_ns=self._last_published_ns,
@@ -313,7 +314,7 @@ class CameraVideoEncoder:
         next_feed = time.monotonic()
         pending = first
         try:
-            while not self.stop_event.is_set() and media_demand_active(self.ipc_dir, "camera"):
+            while not self.stop_event.is_set() and media_demand_active(self.ipc_dir, self._demand_kind):
                 now = time.monotonic()
                 if now < next_feed:
                     self.stop_event.wait(min(0.002, next_feed - now))
@@ -383,9 +384,9 @@ class CameraVideoEncoder:
 
     def run(self) -> None:
         while not self.stop_event.is_set():
-            if not media_demand_active(self.ipc_dir, "camera"):
+            if not media_demand_active(self.ipc_dir, self._demand_kind):
                 self.stop_event.wait(0.25)
                 continue
             self._run_session()
-            if not self.stop_event.is_set() and media_demand_active(self.ipc_dir, "camera"):
+            if not self.stop_event.is_set() and media_demand_active(self.ipc_dir, self._demand_kind):
                 self.stop_event.wait(0.25)

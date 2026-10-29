@@ -1074,7 +1074,10 @@ class RemoteServer:
                 control_request.action == "preview.overlay.set"
                 and str(control_request.params.get("name") or "").casefold() == "diagnostics"
                 and control_request.params.get("enabled") is True
-                and media_consumer_active(self.ipc_dir, "camera", "shared")
+                and any(
+                    media_consumer_active(self.ipc_dir, f"camera-{slot.lower()}", "shared")
+                    for slot in self.previews.slot_ids
+                )
             ):
                 return self._json(
                     {"error": "diagnostics are unavailable while a shared live viewer is connected"},

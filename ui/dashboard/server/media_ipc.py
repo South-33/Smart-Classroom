@@ -388,8 +388,8 @@ class MediaDemand:
 
     def request(self, kind: str) -> None:
         normalized = str(kind).strip().lower()
-        if normalized not in {"camera", "terminal"}:
-            raise ValueError("media demand kind must be camera or terminal")
+        if normalized not in {"camera-a", "camera-b", "terminal"}:
+            raise ValueError("media demand kind must be camera-a, camera-b or terminal")
         now = time.monotonic()
         if now - self._last_touch.get(normalized, 0.0) < 0.5:
             return
