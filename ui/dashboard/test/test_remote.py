@@ -159,6 +159,10 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         deadline = time.monotonic() + 2.0
         transport = {}
         while time.monotonic() < deadline:
+            # The real engine publishes status continuously. This fixture
+            # otherwise goes stale after three seconds when the encoder's
+            # first fragment starts slowly on a loaded development machine.
+            write_status({"state": "running", "pid": 123, "streams": {}}, ipc_dir=tmp_path)
             streamed_status = client.get_status()
             assert streamed_status is not None
             transport = streamed_status["remote_transport"]
