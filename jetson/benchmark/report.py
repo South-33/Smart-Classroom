@@ -1296,6 +1296,122 @@ def summarize(root: Path) -> tuple[dict,list,list]:
     return summary, resources, events
 
 
+def benchmark_overview(summary: dict) -> str:
+    """Give the saved measurement a readable front page, not another estimate."""
+    target_met = summary.get("compute_target_met")
+    if summary.get("error"):
+        status, kind, explanation = (
+            "Run stopped", "fail", str(summary["error"])
+        )
+    elif target_met is True:
+        status, kind, explanation = (
+            "Capacity target met", "pass",
+            "The workload, frame coverage and loaded processing target all passed."
+        )
+    elif target_met is False:
+        status, kind, explanation = (
+            "Capacity target not met", "fail",
+            "Check processing speed and frame losses below. Finished work alone is not a capacity pass."
+        )
+    else:
+        status, kind, explanation = (
+            "Capacity result unknown", "unknown",
+            "The saved measurements do not establish a pass or fail."
+        )
+
+    def state(value: object, yes: str, no: str) -> str:
+        return yes if value is True else no if value is False else "Unknown"
+
+    def metric(label: str, value: object, explanation: str) -> str:
+        return (
+            '<div class="metric">'
+            f'<span>{html.escape(label)}</span><strong>{html.escape(str(value))}</strong>'
+            f'<small>{html.escape(explanation)}</small></div>'
+        )
+
+    completed = (summary.get("counts") or {}).get("enrollment_completed")
+    expected = (summary.get("expected_enrollment_work") or {}).get("images")
+    metrics = [
+        metric("Requested work", state(summary.get("workload_complete"), "Complete", "Incomplete"),
+               "Did the requested test work finish?"),
+        metric("Camera frame coverage", state(summary.get("coverage_complete"), "Complete", "Loss observed"),
+               "Missing or replaced camera frames"),
+        metric("Enrollment images", f'{completed if completed is not None else "?"} / {expected if expected is not None else "?"}',
+               "Processed / requested"),
+        metric("Recording drops", summary.get("recording_dropped_pairs") if summary.get("recording_dropped_pairs") is not None else "Unknown",
+               "Recorder losses; camera frame losses are separate"),
+        metric("Pilot services", state(summary.get("services_restored"), "Restored", "Not restored"),
+               "Service state after the test"),
+    ]
+    phase_rows = []
+    phases = summary.get("phases") or {}
+    for name, phase in phases.items():
+        requested = phase.get("requested") or {}
+        people, faces = requested.get("people", "?"), requested.get("faces", "?")
+        viewers = requested.get("viewers", "?")
+        demand = f'{people} people and {faces} faces per camera; {viewers} viewers'
+        requests = requested.get("enrollment_requests", 0)
+        if requests:
+            demand += f'; {requests} enrollment requests of {requested.get("enrollment_images", "?")} images'
+        bar_rows = []
+        for slot in ("A", "B"):
+            fps = (phase.get("throughput") or {}).get(slot, {}).get("fps")
+            if not isinstance(fps, (int, float)):
+                bar_rows.append(f'<div class="rate-line"><span>Camera {slot}</span><span>Not measured</span></div>')
+                continue
+            percentage = max(0.0, min(100.0, fps / 35 * 100))
+            tone = "low" if fps < 27 else "near" if fps < 30 else "good"
+            bar_rows.append(
+                f'<div class="rate-line"><span>Camera {slot}</span>'
+                f'<div class="rate-track" role="img" aria-label="Camera {slot}: {fps:.2f} FPS, target 30">'
+                f'<div class="rate-fill {tone}" style="width:{percentage:.2f}%"></div>'
+                '<div class="rate-target"></div></div>'
+                f'<strong>{fps:.2f} FPS</strong></div>'
+            )
+        phase_rows.append(
+            f'<div class="phase-row"><div class="phase-head"><strong>{html.escape(name.replace("_", " ").title())}</strong>'
+            f'<small>{html.escape(demand)}</small></div>{"".join(bar_rows)}</div>'
+        )
+
+    extra = ""
+    if len(phases) == 1:
+        phase = next(iter(phases.values()))
+        model = (phase.get("stages") or {}).get("model_batch", {})
+        model_ms = (model.get("wall_ms") or {}).get("mean")
+        if model_ms is not None:
+            extra += metric("Model batch call", f"{model_ms:.1f} ms", "Average elapsed time per model batch; not GPU-only time")
+        services = phase.get("service_cgroup_resources") or []
+        for service in services:
+            if service.get("service") == "recorder" or service.get("role") == "recorder":
+                cpu = (service.get("cpu_percent_one_core") or {}).get("mean")
+                if cpu is not None:
+                    extra += metric("Recorder CPU", f"{cpu:.0f}%", "100% means one CPU core; not total system usage")
+                break
+        if extra:
+            extra = '<h2>Where time and CPU are spent</h2><div class="metrics">' + extra + '</div>'
+        misses = summary.get("missing_work") or []
+        if misses:
+            extra += (
+                '<h2>Why frame coverage failed</h2><p>These are camera processing losses, '
+                'not necessarily dropped video recordings:</p><ul>'
+                + ''.join(f'<li>{html.escape(str(item))}</li>' for item in misses)
+                + '</ul>'
+            )
+
+    return (
+        f'<div class="result {kind}"><span class="eyebrow">RUN RESULT</span>'
+        f'<h2>{html.escape(status)}</h2><p>{html.escape(explanation)}</p></div>'
+        '<div class="metrics">' + ''.join(metrics) + '</div>'
+        '<h2>Processing speed</h2>'
+        '<p>Longer bars mean more processed frames per second. The white line is the <b>30 FPS target</b>.'
+        ' Both cameras have their own measurements.</p>'
+        + ''.join(phase_rows)
+        + '<p class="guide">These results use synthetic people and faces. FPS includes benchmark overhead; '
+        'this is not an accuracy test or a prediction for every real classroom.</p>'
+        + extra
+    )
+
+
 def report_run(root: Path) -> dict:
     root = root.resolve()
     summary, resources, events = summarize(root)
@@ -1430,25 +1546,45 @@ def report_run(root: Path) -> dict:
         )
     body = r"""<!doctype html><meta charset="utf-8"><title>Compute benchmark</title>
 <style>
-body{font:15px system-ui;margin:24px;background:#111820;color:#e4eaf0;max-width:1500px}
+body{font:15px system-ui;margin:24px auto;padding:0 20px;background:#111820;color:#e4eaf0;max-width:1250px;line-height:1.5}
 canvas{display:block;width:100%;background:#1b2733}#load{height:180px}#stages{min-height:60px}
 .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:15px 0}label{display:flex;flex-direction:column;gap:4px}
 input,select{font:inherit;background:#1b2733;color:#e4eaf0;border:1px solid #66829c;padding:6px}
 input[type=range]{width:min(46vw,420px)}input[type=number]{width:115px}h1{font-size:24px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere}#point{min-height:3em;white-space:pre-wrap}
 table{border-collapse:collapse}th,td{text-align:left;padding:8px 14px;border-bottom:1px solid #66829c}
+.intro{color:#aabed1}.result{border:1px solid #63768a;border-left:5px solid #efb466;padding:17px 20px;border-radius:9px;background:#202d39;margin:18px 0}
+.result.pass{border-left-color:#68cfac}.result.fail{border-left-color:#efb466}.result.unknown{border-left-color:#8aa1bc}
+.result h2{margin:2px 0 3px;font-size:21px}.result p{margin:0;color:#c3d1de}.eyebrow{font-size:12px;font-weight:700;letter-spacing:0.09em;color:#a8bdd0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0 28px}
+.metric{background:#1b2733;border:1px solid #37495a;border-radius:8px;padding:13px 15px;display:flex;flex-direction:column;gap:3px}
+.metric strong{font-size:23px}.metric small{color:#9ab1c5}.metric span{color:#bbcddd}
+.phase-row{border:1px solid #37495a;background:#1b2733;border-radius:9px;padding:16px;margin:10px 0 16px}
+.phase-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.phase-head small{color:#9ab1c5}
+.rate-line{display:grid;grid-template-columns:80px minmax(120px,1fr) 106px;align-items:center;gap:12px;margin-top:12px}
+.rate-track{height:17px;position:relative;background:#344457;border-radius:5px;overflow:hidden}
+.rate-fill{height:100%;background:#76bbf3}.rate-fill.low{background:#e9a66d}.rate-target{position:absolute;left:85.714%;top:0;bottom:0;width:2px;background:#fff}
+.rate-line strong{text-align:right;font-variant-numeric:tabular-nums}.guide{font-size:13px;color:#abc0d1}
+details{border:1px solid #37495a;border-radius:8px;padding:12px 16px;margin:12px 0;background:#17232e}
+details>summary{cursor:pointer;font-weight:650;padding:4px 0}details>summary:hover{color:#90c8ff}
+.advanced{overflow-x:auto}h2{margin-top:30px}h3{margin-top:22px}
 </style>
 <h1>Compute benchmark</h1>
-<p>Synthetic demand measures compute capacity. It does not test detection, tracking or identity accuracy. Use the video benchmark for real results.</p>
+<p class="intro">Synthetic demand measures how much work SmartCampus can process on the Jetson. It does not test detection, tracking or identity accuracy.</p>
+OVERVIEW
+<details><summary>Detailed phase table and measurement notes</summary>
 <p>Saved scenario: SCENARIO_TIMING. Missing durations are shown as None; they are not inferred from current defaults.</p>
 <table><thead><tr><th>Phase</th><th>People / eligible faces per camera</th><th>Enrollment images per request</th><th>Camera / LCD viewers</th><th>Processed FPS A / B</th><th>Inference disabled samples A / B</th><th>Phase work</th></tr></thead><tbody>PHASE_ROWS</tbody></table>
 <p>FPS uses completed-frame counter changes between saved status snapshots inside each phase. The summary records frame counts, observed seconds and excluded edges. Older runs without valid counters fall back to published two-second rates; hover over FPS for its basis. Rolling rates remain in the summary as diagnostics. Zero disabled samples means none were observed in the one-second status samples, not proof that every frame ran inference. Complete phase work does not establish the whole-run target.</p>
 <p>The synthetic registry starts empty. Eligible faces generally remain unknown and keep requesting recognition work; live confirmed names stop that work. Enrollment and extra viewers add demand too. A normal phase is not a claim about an ordinary room.</p>
-<h2>Costs by phase</h2>
+</details>
+<details><summary>Advanced: per-stage timings, CPU usage and viewer delivery</summary>
 <p>Stage values describe individual calls, not total device load. Off CPU is each call's wall time minus its calling-thread CPU time: it includes blocking and scheduling delay, and does not identify the cause. Native worker CPU can run while the caller waits. Nested stages overlap; do not add them. Sampled intervals do not establish total calls or work per second.</p>
 <p>Process CPU includes all threads and can exceed 100% when several cores work. PID and recorded start time keep instances separate; older rows without IDs group matching names. Only the top 20 CPU users are saved per status sample; omitted processes are unknown, not idle. These conditional means are not a complete CPU budget and must not be added to stage CPU.</p>
 <p>Extra detector timing appears only when requested. Runnable delay is part of off-CPU time; completion wait can overlap CUDA intervals. The rows have their own sample counts and must not be added or subtracted to infer a cause or corrected FPS.</p>
 COST_TABLES
+</details>
+<details id="diagnostics"><summary>Advanced: inspect exact calls and device samples (timeline)</summary>
 <p>Zoom into the <b>recorded event times</b> to see overlapping stages and possible idle gaps. This view does not resample CPU or GPU utilization.</p>
 <div class="controls">
 <label>Window <select id="window"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.05">50 ms</option><option value="0.1">100 ms</option><option value="0.5">500 ms</option><option value="1">1 s</option><option value="5" selected>5 s</option><option value="30">30 s</option><option value="0">Full run</option></select></label>
@@ -1461,6 +1597,7 @@ COST_TABLES
 <h2>Stage calls</h2><canvas id="stages"></canvas><p id="point"></p>
 <p>Each bar is a measured call wall interval. The saved measurement method states which stages were fully traced or sampled. Missing intervals do not prove idle time. Orange bars are calls to GPU models; they can include CPU work and GPU waits. Blue bars are other calls. Nested bars and concurrent calls overlap; never sum them to get total CPU/GPU use. Hover to see the call's elapsed time and CPU time on its calling thread. The timeline does not measure CUDA kernels or identify which core/GPU engine ran a stage.</p>
 <p><b>Reported FPS includes benchmark cost.</b> Image generation, controlled outputs, tracing, sampling and on-device viewer clients share compute with production. The moving random texture also changes encoding load. These stress results are not a direct prediction for a real room. Scene counts are per camera. See scene_input, synthetic_* and sampler timings below; they do not capture every measurement cost. Do not subtract their CPU time from frame time to calculate a claimed live FPS.</p>
+</details>
 <details><summary>Phase results, sampler cost and executed work</summary><pre>SUMMARY</pre></details>
 <script>
 const data=DATA,spans=SPANS,canvas=document.querySelector('#load'),ctx=canvas.getContext('2d');
@@ -1510,9 +1647,10 @@ drawReadout(t,visibleSpans(a,a+n))
 canvas.onpointermove=e=>hover(e,canvas,false);stagesCanvas.onpointermove=e=>hover(e,stagesCanvas,true);
 slider.oninput=()=>setStart(+slider.value);exact.onchange=()=>setStart(+exact.value);
 zoom.onchange=()=>setStart(+exact.value);phaseSelect.onchange=()=>setStart(data.find(v=>v.phase===phaseSelect.value)?.t||0);
-window.onresize=draw;setStart(0)
+document.querySelector('#diagnostics').addEventListener('toggle',e=>{if(e.target.open)draw()});
+window.onresize=()=>{if(document.querySelector('#diagnostics').open)draw()};setStart(0)
 </script>"""
-    body = body.replace("SCENARIO_TIMING", html.escape(timing_note)).replace("PHASE_ROWS", "".join(phase_rows)).replace("COST_TABLES", "".join(cost_tables)).replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
+    body = body.replace("OVERVIEW", benchmark_overview(summary)).replace("SCENARIO_TIMING", html.escape(timing_note)).replace("PHASE_ROWS", "".join(phase_rows)).replace("COST_TABLES", "".join(cost_tables)).replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
     (root/"report.html").write_text(body,encoding="utf-8")
     return summary
 
