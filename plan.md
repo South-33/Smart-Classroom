@@ -80,7 +80,17 @@ against fixed original references, and does not maintain profile-wide replacemen
 across visits. Naming can release candidate evidence and a later known-person
 capture can create another anonymous card. This is not the required lifecycle.
 
-The current 252-crop audit has 240 resolved person rows, 12 unknown identities
+After the disk loss, the original 252 native crops, batch order and enrollment
+registry were reconstructed from hash-verified surviving sources. The 98 completed
+comparison relations were recovered from saved human messages; their replay
+matches the recorded pair outcomes. `restoration.json`,
+`recovered-adjudications.json` and `reconstructed-pair-replay.json` under
+`pipeline/recognition/output/half-enrollment-20261028` record that recovery.
+The complete per-crop answers and original assessment reports remain missing.
+The restored packet's pending answers indicate missing files, not a request to
+repeat completed review. Counts below are recorded history, not recovered labels.
+
+The recorded 252-crop audit has 240 resolved person rows, 12 unknown identities
 and 64 person codes. Quality remains 195 usable, 45 reject and 12 uncertain.
 Direct user identification corrected the earlier R01 reference assignments:
 14 of 19 currently labeled enrolled-person crops route to the correct full
