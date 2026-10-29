@@ -38,36 +38,25 @@ be inferred from sightings.
 
 ## Streaming
 
-Each camera preview is JPEG-encoded once at the selected rate. Viewers share the encoded frames. Another viewer adds socket and network work; it does not add a model or encoder. `pipeline/runtime/config.json:preview` owns rate, JPEG quality and size. Server startup and the device benchmark read that same selection. The current selection retains 30 FPS and JPEG quality 72; delivered rate follows available processed frames. These settings do not change camera capture FPS.
+The media service encodes one demand-driven H.264/fMP4 preview per camera.
+Operator and shared listeners deliver the same fragments to their viewers;
+additional viewers add transport work, not encoders or live models.
+`pipeline/runtime/config.json:preview` owns the selected rate, bitrate and size.
+These settings do not change physical camera capture FPS. The access section
+below describes media ownership and the two authority listeners.
 
-On Oct 11, framed camera delivery was simplified from two ASGI body chunks per frame (protocol header, then the already-shared JPEG) to one contiguous body chunk. The byte stream is unchanged and the client still uses exact-length reads; JPEG encoding, quality, dimensions and cadence are unchanged. In the matched short Jetson A/B, `ui/dashboard/server/server.py` was the only source difference: remote-process CPU fell from about 36.9% to 33.3% of one core in busy and 28.4% to 27.2% in overload, while processed throughput rose from about 25.25 to 25.59 FPS/camera busy and 18.56 to 19.09 overload. Recording-pair drops stayed zero. Keep the change as a small protocol-delivery work reduction; it does not remove the remaining overload misses/replacements. Evidence: [remote-onechunk-20261011.json](../../jetson/receipts/remote-onechunk-20261011.json).
+Browsers read framed video packets with Fetch/ReadableStream and append them to
+a MediaSource. Each half-second fragment starts with a keyframe; the player
+keeps only the newest pending fragment and bounds buffered playback. The player
+owns its blob URL and releases it on disconnect. Both listeners must permit
+blob media in their Content Security Policy. Status uses serial 1 Hz requests;
+hidden pages stop page-specific polling. LCD viewing uses the separate shared
+JPEG lane described below.
 
-The installed NVIDIA `nvjpegenc` preview path is also closed by whole-process
-evidence. A persistent hardware pipeline can reduce the Python calling-thread
-time, but that hides native plugin-worker CPU. After correcting JPEG/video range
-and raising hardware quality enough to approach the current q72 decoded fidelity,
-an eight-frame live/synthetic suite used about 1.39x the reference process CPU
-and produced JPEGs about 1.16x as large on average; one live frame still missed
-the strict PSNR parity gate. Keep libjpeg-turbo. Native/hardware encoder trials
-must compare process/cgroup CPU rather than `thread_time` alone. Evidence:
-[remote nvjpeg rejection](../../jetson/receipts/remote-nvjpeg-preview-rejected-20261014.json).
-
-Browsers read the framed HTTP stream with Fetch/ReadableStream. Status uses serial 1 Hz requests. Hidden pages stop page-specific polling.
-
-The stream parser returns JPEG bytes and timing metadata; the camera component
-owns Blob/object-URL lifetime and updates its image element directly. Do not put
-every live image URL through React state. A Chrome 155 A/B on the operator
-laptop kept both 30 FPS streams while reducing five-second main-thread task time
-from about 0.65 seconds to about 0.45-0.49 seconds. Repeated reloads showed the
-first complete camera pair after about 175-196 ms on the current Tailscale path.
-These are client-path measurements, not a universal phone/network latency claim.
-
-Keep software H.264 off the Jetson live path unless a future requirement earns
-the cost. A short off-path libx264 ultrafast/zerolatency CRF 23 probe on the
-published 640x360 preview sustained about 29.5 FPS but used about 42% of one CPU
-core per camera. It greatly reduced bytes, but did not establish equivalent
-visual quality and is too expensive to replace the current shared JPEG encoder
-on this appliance. Public-scale relay/transcoding belongs outside this service.
+Earlier JPEG-stream measurements and the rejected software-H.264 probe describe
+prior implementations, not the selected shared media service or its loaded
+capacity. Preserve those receipts as history; do not use their results to claim
+current throughput or remove the existing media owner.
 
 Live cameras display their latest frames independently; browser arrival does not
 make them a synchronized pair. The stream preserves device timestamps as integer
@@ -209,7 +198,7 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 
 | Data | Owner and current read | Meaning and limits |
 | --- | --- | --- |
-| Live camera pixels | Shared framed `/api/v1/stream/{slot}` | Source identity/freshness; independent camera arrival is not synchronization. |
+| Live camera pixels | Shared H.264/fMP4 packets at `/api/v1/stream/{slot}` | Source identity/freshness; independent camera arrival is not synchronization. |
 | Camera/model state | `/api/v1/status` | Capture and processed rates, tracks, recognition decisions/quality/PAD, exposure, model and queue health; latest state, not complete history. |
 | Current presence | `status.presence` from usable inside tracks | Availability, named/anonymous counts; not an entry-minus-exit ledger. Unavailable is not empty. |
 | Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...`; exact moment lookup through `/api/v1/recordings/locate?at=...` | Sighting times/camera/source/certainty. Footage is resolved only on demand and only when that timestamp remains covered. Outside sightings do not establish entry. |
