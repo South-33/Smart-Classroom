@@ -1,0 +1,67 @@
+{
+  "date": "2026-10-30",
+  "scope": "Deployed Chrome operator/browser playback and isolated authenticated shared viewer; no production credential rotation or streaming configuration change",
+  "build": {
+    "local_and_jetson_index_sha256": "55af324641e321d9457353e83c9f2fc6f27762a24fae67aa3a42a915f6936f26",
+    "byte_match": true
+  },
+  "operator_chrome": {
+    "camera_video": {
+      "slots": ["A", "B"],
+      "resolution": [640, 360],
+      "decoded_frames_per_slot_after_about_six_seconds": [176, 176],
+      "video_errors": 0
+    },
+    "issues": "One issue opened an inline explanation of the expected inside low-light pause",
+    "profiles_navigation": "visible and navigable",
+    "lcd": "Whole-screen viewer displayed a decoded 540x960 JPEG; this is the remote image size, not a native display-size measurement",
+    "attendance_playback": {
+      "day": "2026-10-26",
+      "selected_time": "14:15:33.815",
+      "forward_10_seconds": "14:15:43.846",
+      "back_10_seconds": "14:15:33.815",
+      "after_playing_about_2_2_seconds": "14:15:35.914",
+      "adjacent_source_reached": "20261026_141534_efe68902",
+      "saved_frame_responses": "HTTP 200 from both cameras",
+      "browser_errors": 0
+    }
+  },
+  "shared": {
+    "production_funnel_without_cookie": {
+      "root_status": 200,
+      "bootstrap_profile": "shared",
+      "navigation": ["attendance", "recordings"],
+      "status_recordings_and_stream_status": 401,
+      "write_status": 405,
+      "unauthenticated_browser_result": "Link-required explanation; no engine or LCD controls; no JS errors"
+    },
+    "ephemeral_authenticated_jetson_listener": {
+      "isolation": "Separate loopback-only shared-profile process using production IPC and dist, with a disposable digest-only access file; production share credential untouched",
+      "link_exchange": "Redirected to root; authenticated browser loaded",
+      "navigation": ["attendance", "recordings"],
+      "camera_video_resolution": [640, 360],
+      "decoded_frames_per_slot": [149, 149],
+      "recordings_calendar_loaded": true,
+      "status_route": 200,
+      "room_display_and_profile_admin_routes": 404,
+      "write_route": 405,
+      "browser_errors": 0
+    }
+  },
+  "local_verification": {
+    "command": "dev.ps1 verify",
+    "result": "PASS",
+    "python": "1541 passed, 4 skipped",
+    "dashboard_vitest": "98 passed",
+    "web_vitest": "11 passed",
+    "backend_types_and_both_frontend_builds": "PASS",
+    "desktop_shell": "PASS",
+    "qualification": "A benchmark agent updated its own files during the verify run; this verifies that execution, not an atomic clean-tree snapshot of the later benchmark commit"
+  },
+  "limitations": [
+    "Existing production viewer credential was not available, so authenticated browser travel through the actual public Funnel was not tested",
+    "One authenticated shared viewer and one operator viewer were each tested, but a matched simultaneous multi-viewer CPU/bandwidth and full loaded-appliance comparison was not completed",
+    "Night camera source noise was already present before compression in the earlier source-bound quality screen; this pass selected no new encoder setting",
+    "No native occupied-period face-acquisition evaluation was possible in the early hours of October 30"
+  ]
+}

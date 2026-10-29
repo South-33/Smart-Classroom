@@ -369,6 +369,15 @@ account, password-reset, SSO or general RBAC layer.
 Both listeners allow `media-src 'self' blob:` in their Content Security Policy;
 the shared H.264 player attaches its MediaSource through a blob URL.
 
+The [October 30 deployed browser check](../../jetson/receipts/dashboard-browser-qualification-20261030.json)
+confirmed exact attendance playback and ten-second skips, both live H.264
+decoders, the issue explanation, Profiles and the LCD preview in Chrome.
+An isolated shared-profile Jetson listener with a disposable viewer credential
+also decoded both cameras and rejected admin/write routes. The real public
+Funnel served the shared build and denied unauthenticated access. A valid
+production-link browser session and matched loaded multi-viewer device cost
+remain unverified; no credential or encoder setting changed during this check.
+
 The shared API keeps the useful protections proven by the retired stakeholder
 access path: GET/HEAD-only handling, safe response projections, finite numeric
 telemetry, short request-coalescing caches, a two-read historical-I/O budget,
