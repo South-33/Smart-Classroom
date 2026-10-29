@@ -595,6 +595,91 @@ it.each([12 * 3600, null])("does not misreport one recording page as the full da
   expect(host.textContent).not.toContain("Play day");
 });
 
+it("keeps the first-page revision after loading older footage and drops removed sessions on revision change", async () => {
+  vi.setSystemTime(new Date("2026-10-29T11:00:00Z"));
+  const day = siteDayValue();
+  let revision = "catalog-1";
+  const session = (id: string, hour: number) => ({
+    session_id: id,
+    started_at: `${day}T${String(hour).padStart(2, "0")}:00:00+07:00`,
+    duration_seconds: 60,
+    playable: true,
+    videos: { A: true, B: true },
+  });
+  const catalogRequests: URL[] = [];
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar")) return { available: true, days: [] };
+    const url = new URL(path, "http://test");
+    catalogRequests.push(url);
+    if (url.searchParams.has("before")) {
+      return { available: true, date: day, revision: "older-page-revision", recordings: [session("older", 8)], next_before: null };
+    }
+    if (url.searchParams.get("revision") === revision) {
+      return { available: true, date: day, revision, unchanged: true };
+    }
+    return {
+      available: true, date: day, revision,
+      recordings: revision === "catalog-1" ? [session("newest", 10)] : [],
+      next_before: revision === "catalog-1" ? "newest" : null,
+    };
+  });
+  await act(async () => root.render(<RecordingsPage active status={null} showBoxes={false} showLabels={false} showPose={false} />));
+  const loadOlder = [...host.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.includes("Load older footage"));
+  expect(loadOlder).toBeDefined();
+  await act(async () => loadOlder!.click());
+  expect(host.textContent).toContain("2sessions");
+
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(catalogRequests.at(-1)?.searchParams.get("revision")).toBe("catalog-1");
+  expect(host.textContent).toContain("2sessions");
+
+  revision = "catalog-2"; // Retention removed both sessions while this day was open.
+  await act(async () => vi.advanceTimersByTimeAsync(5000));
+  expect(host.textContent).toContain("No saved footage on this day.");
+  expect(host.textContent).not.toContain("2sessions");
+});
+
+it("ignores an older-footage page that finishes after a day change", async () => {
+  vi.setSystemTime(new Date("2026-10-29T11:00:00Z"));
+  const today = siteDayValue();
+  let finishOlder!: (value: unknown) => void;
+  const older = new Promise((resolve) => { finishOlder = resolve; });
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar")) return { available: true, days: [] };
+    const url = new URL(path, "http://test");
+    const date = url.searchParams.get("date");
+    if (url.searchParams.has("before")) return older;
+    return {
+      available: true, date, revision: `revision-${date}`,
+      recordings: [{
+        session_id: date === today ? "today-recording" : "yesterday-recording",
+        started_at: `${date}T08:00:00+07:00`,
+        duration_seconds: 60,
+        playable: true,
+      }],
+      next_before: date === today ? "today-recording" : null,
+    };
+  });
+  const previewHost = document.createElement("div");
+  document.body.appendChild(previewHost);
+  await act(async () => root.render(<RecordingsPage active status={null} showBoxes={false} showLabels={false} showPose={false} previewHost={previewHost} />));
+  const loadOlder = [...host.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.includes("Load older footage"))!;
+  await act(async () => loadOlder.click());
+  await act(async () => previewHost.querySelector<HTMLButtonElement>('[aria-label="Previous day"]')!.click());
+  expect(host.textContent).toContain("Oct 28");
+  finishOlder({
+    available: true, date: today, revision: "older-revision",
+    recordings: [{ session_id: "late-older", started_at: `${today}T07:00:00+07:00`, duration_seconds: 60, playable: true }],
+  });
+  await act(async () => Promise.resolve());
+  expect(host.textContent).toContain("Oct 28");
+  expect(host.textContent).not.toContain("late-older");
+  expect(host.textContent).not.toContain("Loading footage");
+  previewHost.remove();
+});
+
 it("does not poll room devices while their page is hidden", async () => {
   vi.mocked(apiGet).mockResolvedValue({});
   await act(async () => root.render(<RoomPage active={false} />));

@@ -420,7 +420,10 @@ export function RecordingsPage({
       }
       const incoming = next.recordings ?? [];
       const previous = cached?.recordings ?? [];
-      const merged = previous.length > incoming.length
+      // Older pages are valid only for the inventory revision that loaded them.
+      // Retention can delete footage while the viewer is open; never resurrect
+      // those sessions from an older cache after the server revision changes.
+      const merged = cached?.revision === next.revision && previous.length > incoming.length
         ? {
             ...next,
             recordings: [
@@ -446,17 +449,23 @@ export function RecordingsPage({
   const loadOlder = useCallback(async () => {
     const before = payload?.next_before;
     if (!before) return;
+    const requestId = ++catalogRequest.current;
     setCatalogLoading(true);
     try {
       const older = await apiGet<RecordingsPayload>(
         `/api/v1/recordings?date=${encodeURIComponent(date)}&include_days=false&view=review&before=${encodeURIComponent(before)}`,
       );
+      if (catalogRequest.current !== requestId) return;
+      if (older.date !== date) throw new Error("Recording catalog returned a different day");
       const current = cachedCatalog(catalogCache.current, date) ?? payload;
       const currentItems = current?.recordings ?? [];
       const olderItems = older.recordings ?? [];
       const merged: RecordingsPayload = {
         ...(current ?? {}),
         ...older,
+        // The older-page revision includes its cursor. Keep the first-page
+        // revision so regular refresh can use its unchanged response.
+        revision: current?.revision,
         recordings: [
           ...currentItems,
           ...olderItems.filter((item) => !currentItems.some((existing) => existing.session_id === item.session_id)),
@@ -466,9 +475,10 @@ export function RecordingsPage({
       setPayload(merged);
       setCatalogError(null);
     } catch (error) {
+      if (catalogRequest.current !== requestId) return;
       setCatalogError(recordingError(error));
     } finally {
-      setCatalogLoading(false);
+      if (catalogRequest.current === requestId) setCatalogLoading(false);
     }
   }, [date, payload]);
 
@@ -970,6 +980,7 @@ export function RecordingsPage({
     if (!nextDate || nextDate === date) return;
     if (live) onReviewDay?.();
     initializedDate.current = "";
+    catalogRequest.current += 1;
     frameRequest.current += 1;
     if (playing) {
       dayNavigationPending.current = true;

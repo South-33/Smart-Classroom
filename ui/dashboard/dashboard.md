@@ -34,6 +34,10 @@ resolve an unloaded timestamp through the recording owner's exact coverage
 lookup before fetching its catalog entry. An absent page entry is not a footage
 gap. A real gap stops playback with a visible explanation and retains the last
 image; it must not silently jump to a later recording.
+Loaded older pages keep the first-page revision for unchanged refreshes. When
+retention or another catalog change advances that revision, old page entries
+are discarded instead of presenting footage that no longer exists. A delayed
+older-page response cannot replace a newly selected day's catalog.
 The recording calendar provides total retained day coverage; the paged catalog
 only counts sessions and passage events loaded so far. The review summary and
 play control must distinguish visible pages from whole-day totals.
