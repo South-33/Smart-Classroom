@@ -234,6 +234,8 @@ export default function App() {
   const livePreviewActive = visible && connectionReady && !reviewing;
   const insideSignal = record(record(streams.A).detector_signal);
   const insideLowLight = running && insideSignal.enabled === true && insideSignal.usable === false;
+  const outsideExposure = record(record(streams.B).exposure);
+  const outsideLowLight = running && outsideExposure.adaptive_exposure_firmware_low_light_active === true;
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
@@ -348,7 +350,7 @@ export default function App() {
   const activeOverlayChecked = (name: RecordingOverlayName): boolean => (
     reviewing ? recordingOverlays[name] : overlayChecked(name)
   );
-  const issueCount = (insideLowLight ? 1 : 0) + (statusError ? 1 : 0);
+  const issueCount = (insideLowLight ? 1 : 0) + (outsideLowLight ? 1 : 0) + (statusError ? 1 : 0);
   const shortLabel = (item: Page) => ({
     attendance: "Attend.",
     recordings: "Records",
@@ -381,7 +383,9 @@ export default function App() {
                       showCaption={false}
                       className="design-camera"
                       resetKey={connectionRevision}
-                      notice={slot === "A" && insideLowLight ? "Low light · Inside footage skipped" : undefined}
+                      notice={slot === "A" && insideLowLight
+                        ? "Low light · Inside footage skipped"
+                        : slot === "B" && outsideLowLight ? "Low light · Sensor noise limits detail" : undefined}
                     />
                   </div>
                   <div className="cam-label"><b>Camera {slot}</b><span>{cameraRoles[slot]}</span></div>
@@ -461,6 +465,7 @@ export default function App() {
                   </summary>
                   <div className="popover-menu issue-details" role="status">
                     {insideLowLight && <p><b>Inside camera: low light</b><br />Inside vision and footage capture are paused until the room is bright enough.</p>}
+                    {outsideLowLight && <p><b>Outside camera: low light</b><br />The sensor is using low-light exposure. Colored noise is present before video encoding, so more bitrate cannot recover missing image detail.</p>}
                     {statusError && <p><b>Connection</b><br />{statusError}</p>}
                     {!issueCount && <p>No current camera or connection issues.</p>}
                     <button type="button" onClick={() => setPage("health")}>Open health</button>

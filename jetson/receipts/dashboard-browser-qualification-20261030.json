@@ -118,6 +118,31 @@
     "trial": "hqdn3d light, medium, chroma, strong and heavy. Light-medium variants changed neither PSNR nor frame-to-frame variation meaningfully. The strongest increased output to 1029 kbps with 15.11 dB PSNR versus the same noisy input, which is not a justified visual-quality gain.",
     "decision": "Reject adding a denoise filter from this screen. Source sensor noise, motion/detail retention, and full-device CPU remain unresolved. Do not alter bitrate, exposure, codec or filter on these three-second results."
   },
+  "camera_reconnect_and_low_light_followup": {
+    "deployed_browser_failure_test": {
+      "method": "Chrome client-side Fetch interception closed camera A's first H.264 response after initial decoding, then rejected only camera A reconnects briefly; Jetson services and camera B were not interrupted",
+      "before": "Both cameras decoded real H.264 frames",
+      "during_failure": "Camera A video hidden (decoder released), Preview unavailable and explicit error shown; camera B continued decoding",
+      "after_reconnect": "Camera A resumed decoding; camera B continued; no JavaScript page errors",
+      "test_status": "PASS, with 100 dashboard tests including the new decoder-cleanup regression"
+    },
+    "camera_B_live_source_state": {
+      "local_time": "2026-10-30 approximately 02:05 Asia/Phnom_Penh",
+      "camera": "Arducam B0497 outside",
+      "firmware_low_light_active": true,
+      "gain": 16000,
+      "max_gain": 16000,
+      "shutter_exposure": 180,
+      "max_shutter_exposure": 180,
+      "measured_luma": 26.28,
+      "target_luma": 233.0,
+      "interpretation": "Camera B is already at its configured gain/shutter limits and ambient light is inadequate; sensor noise is present before H.264 encoding. Raising bitrate cannot supply source detail that the camera did not capture."
+    },
+    "private_browser": "Deployed Chrome showed 2 issues with separate inside-pause and outside-sensor explanations; outside camera tile displayed 'Low light · Sensor noise limits detail'; no JavaScript errors",
+    "isolated_authenticated_shared_browser": "Deployed shared-profile application with a disposable cookie displayed the same outside notice, decoded 75 frames per camera, showed only Attendance/Recordings and no admin controls; API projected only adaptive_exposure_firmware_low_light_active=true, not gain or shutter values; no page errors",
+    "security_boundary": "The existing production share credential was never read, rotated, or replaced. Public Funnel login with that credential remains unverified. Temporary shared listener and test credential were cleaned up.",
+    "production_changes": "Dashboard camera failure presentation and low-light explanation plus read-only shared Boolean projection; no camera, exposure, codec, bitrate or media-owner change"
+  },
   "local_verification": {
     "command": "dev.ps1 verify",
     "result": "PASS",

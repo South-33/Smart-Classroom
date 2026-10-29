@@ -84,6 +84,7 @@ def shared_status(raw: Mapping[str, Any]) -> dict[str, Any]:
         stream = _mapping(streams.get(slot))
         camera = _mapping(stream.get("camera"))
         signal = _mapping(stream.get("detector_signal"))
+        exposure = _mapping(stream.get("exposure"))
         processed = _mapping(stream.get("processed"))
         projected_streams[slot] = {
             "camera": {
@@ -92,6 +93,11 @@ def shared_status(raw: Mapping[str, Any]) -> dict[str, Any]:
             "detector_signal": {
                 "enabled": signal.get("enabled") is True,
                 "usable": signal.get("usable") is not False,
+            },
+            "exposure": {
+                "adaptive_exposure_firmware_low_light_active": (
+                    exposure.get("adaptive_exposure_firmware_low_light_active") is True
+                ),
             },
             "processed": {
                 "current_2s": _finite(processed.get("current_2s")),

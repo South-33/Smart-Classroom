@@ -173,6 +173,11 @@ def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
                 "B": {
                     "camera": {"role": "outside_cam"},
                     "processed": {"current_2s": 30.0},
+                    "exposure": {
+                        "adaptive_exposure_firmware_low_light_active": True,
+                        "adaptive_exposure_exposure": 16000,
+                        "adaptive_exposure_shutter_exposure": 180,
+                    },
                 },
             },
             "health": {"private": "no"},
@@ -201,11 +206,14 @@ def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
         assert status == 200
         payload = json.loads(body)
         assert payload["state"] == "running"
+        assert payload["streams"]["B"]["exposure"] == {
+            "adaptive_exposure_firmware_low_light_active": True,
+        }
         assert payload["enrollment"]["identity_states"] == [
             {"label": "Student One", "roles": ["student"], "enabled": True}
         ]
         serialized = json.dumps(payload)
-        for forbidden in ("track_id", "embedding", "recognition", '"pid"', "host_resources", "remote_transport"):
+        for forbidden in ("track_id", "embedding", "recognition", '"pid"', "host_resources", "remote_transport", "adaptive_exposure_exposure", "adaptive_exposure_shutter_exposure"):
             assert forbidden not in serialized
     finally:
         server.shutdown()

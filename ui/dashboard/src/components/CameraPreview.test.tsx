@@ -75,6 +75,19 @@ it("aborts live camera video when the preview stops", async () => {
   expect(host.querySelector<HTMLVideoElement>("video")?.hidden).toBe(true);
 });
 
+it("does not claim a stale camera frame survives video decoder cleanup", async () => {
+  vi.mocked(playLiveCameraVideo).mockImplementationOnce(async (_slot, _video, _signal, onReady) => {
+    onReady();
+    throw new Error("Camera stream ended");
+  });
+  await act(async () => root.render(<CameraPreview slot="B" active />));
+  const video = host.querySelector<HTMLVideoElement>("video");
+  expect(video?.hidden).toBe(true);
+  expect(host.textContent).toContain("Preview unavailable");
+  expect(host.textContent).toContain("Camera stream ended");
+  expect(host.textContent).not.toContain("showing last frame");
+});
+
 it("keeps the displayed LCD frame visible until the replacement JPEG has loaded", async () => {
   await act(async () => root.render(<CameraPreview slot="TERMINAL" active />));
   const images = [...host.querySelectorAll<HTMLImageElement>("img")];

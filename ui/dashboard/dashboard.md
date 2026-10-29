@@ -74,7 +74,15 @@ strings. Source age is measured on the Jetson when sending, so it excludes later
 network and browser delay. Do not subtract a Jetson monotonic timestamp from a
 laptop or browser clock, or call stream duration frame latency.
 
-A stream reconnects after five seconds without a complete frame. A stalled GET expires after ten seconds. Mark the last image as reconnecting so an old frame does not appear live. Compare delivered gaps with engine frame counters before blaming inference.
+The outside preview labels firmware low-light exposure when the camera reports
+it, including on shared access through one projected Boolean. On October 30
+the B0497 reported gain 16000 and shutter 180 with firmware low-light active,
+while the retained native preview already contained heavy colored noise. This
+is a camera-light limit, not proof that the H.264 encoder alone is faulty.
+The notice exposes no camera controls or detailed exposure settings to shared
+viewers; it must not change acquisition or recognition policy.
+
+A stream reconnects after five seconds without a complete frame. A stalled GET expires after ten seconds. Camera video clears its ready state when the MediaSource is released on failure, so a blank decoder does not claim to show the last image. LCD JPEG keeps the last decoded image with a reconnecting indicator. Compare delivered gaps with engine frame counters before blaming inference.
 
 Physical-screen viewing reads the complete X11 `:0` display only while
 requested. That is the same desktop/output surface presented to the physical DP
