@@ -15,6 +15,9 @@ from ui.dashboard.server.media_ipc import (
 )
 
 
+_VIDEO_READ_COALESCE_NS = 10_000_000
+
+
 class SharedPreviewSource:
     """Read the media owner's canonical camera video and terminal JPEG."""
 
@@ -31,6 +34,9 @@ class SharedPreviewSource:
             slot: EncodedVideoStreamReader(slot, ipc_dir=self.ipc_dir)
             for slot in self.slot_ids
         }
+        self._video_read_locks = {slot: threading.Lock() for slot in self.slot_ids}
+        self._video_checked_at_ns = {slot: 0 for slot in self.slot_ids}
+        self._video_cached = {slot: None for slot in self.slot_ids}
         self._terminal_reader = EncodedPreviewStreamReader("TERMINAL", ipc_dir=self.ipc_dir)
         self._demand = MediaDemand(ipc_dir=self.ipc_dir, consumer=consumer)
         self._stop = threading.Event()
@@ -91,6 +97,20 @@ class SharedPreviewSource:
             self._stop.wait(min(0.01, remaining))
         return None
 
+    def _read_video(self, slot: str, reader: EncodedVideoStreamReader, *, force: bool) -> EncodedVideoFragment | None:
+        # Every viewer of a slot shares this source.  Keep the existing 10 ms
+        # polling cadence, but let one reader check the fragment file for all
+        # viewers instead of repeating the same stat/read work per connection.
+        with self._video_read_locks[slot]:
+            checked_at_ns = time.monotonic_ns()
+            previous_check = self._video_checked_at_ns[slot]
+            if not force and previous_check > 0 and checked_at_ns - previous_check < _VIDEO_READ_COALESCE_NS:
+                return self._video_cached[slot]
+            item = reader.read()
+            self._video_checked_at_ns[slot] = checked_at_ns
+            self._video_cached[slot] = item
+            return item
+
     def video_snapshot(
         self,
         slot_id: str,
@@ -108,7 +128,7 @@ class SharedPreviewSource:
         deadline = time.monotonic() + max(0.0, min(2.0, float(wait_seconds)))
         max_age_ns = int(max(0.0, float(max_age_seconds)) * 1_000_000_000)
         while not self._stop.is_set():
-            item = reader.read()
+            item = self._read_video(slot, reader, force=wait_seconds <= 0.0)
             if item is not None:
                 fresh = max_age_ns > 0 and time.monotonic_ns() - item.captured_at_ns <= max_age_ns
                 changed = (
