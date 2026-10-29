@@ -1421,16 +1421,42 @@ def brief_run(summary: dict) -> dict:
         model = (phase.get("stages") or {}).get("model_batch") or {}
         services = phase.get("service_cgroup_resources") or []
         recorder = next((service for service in services if service.get("service") == "recorder"), {})
+        previews = phase.get("preview") or {}
+        viewer_fps = [stream.get("fps") for stream in previews.values()
+                      if isinstance(stream, dict) and isinstance(stream.get("fps"), (int, float))]
+        client_failures = phase.get("client_failures") or {}
         phases[name] = {
             "people_per_camera": requested.get("people"),
             "faces_per_camera": requested.get("faces"),
             "viewers": requested.get("viewers"),
             "fps": {slot: (throughput.get(slot) or {}).get("fps") for slot in ("A", "B")},
             "model_batch_mean_wall_ms": (model.get("wall_ms") or {}).get("mean"),
+            "model_batch_p95_wall_ms": (model.get("wall_ms") or {}).get("p95"),
             "recorder_cpu_percent_one_core": (recorder.get("cpu_percent_one_core") or {}).get("mean"),
+            "recording_target_fps": phase.get("recording_target_fps"),
+            "recording_written_fps": phase.get("recording_written_fps"),
+            "viewer_min_fps": min(viewer_fps) if viewer_fps else None,
+            "measured_client_failures": sum(value for value in client_failures.values()
+                                            if isinstance(value, (int, float)) and not isinstance(value, bool)),
         }
     losses = summary.get("capacity_limits") or []
+    missing_evidence = [item for item in (summary.get("missing_work") or []) if item not in losses]
     failures = summary.get("client_failures_outside_measured_phases") or {}
+    notes = []
+    if summary.get("error"):
+        notes.append("The runner stopped with an error. Check full error details before comparing results.")
+    if summary.get("coverage_complete") is False:
+        notes.append("Strict camera/frame coverage failed; camera losses are different from recorder drops.")
+    if summary.get("loaded_30fps_met") is False:
+        notes.append("At least one loaded camera did not meet the 30 FPS target.")
+    if missing_evidence:
+        notes.append("Some requested evidence is missing; do not treat unknown measurements as zero.")
+    if (summary.get("recording_unsealed_sessions") or 0) > 0 or summary.get("recording_failures"):
+        notes.append("Recorder output is incomplete or has errors; verify session manifests.")
+    if failures.get("total"):
+        notes.append("Viewer/client failures outside measured windows are recorded separately from scored-phase failures.")
+    if not notes:
+        notes.append("No immediate failure signal in the saved decision checks; consult phase measurements before claiming capacity.")
     return {
         "schema_version": 1,
         "scope": summary.get("scope"),
@@ -1458,13 +1484,24 @@ def brief_run(summary: dict) -> dict:
             "failure_count": len(summary.get("recording_failures") or []),
         },
         "capacity_limits": {"count": len(losses), "first": losses[:5]},
+        "missing_evidence": {"count": len(missing_evidence), "first": missing_evidence[:3]},
         "client_failures_outside_measured_phases": failures.get("total"),
+        "interpretation": notes,
         "detail": "See report.html first. For full evidence read summary.json; generate detail.html with 'dev.ps1 benchmark report <run> --detail' only if needed.",
     }
 
 
 def compact_report(summary: dict) -> str:
     """Small standalone human view; never embeds recorded call arrays."""
+    brief = brief_run(summary)
+    notes = ''.join(f'<li>{html.escape(note)}</li>' for note in brief["interpretation"])
+    phase_details = ''.join(
+        f'<tr><td>{html.escape(name.replace("_", " ").title())}</td>'
+        f'<td>{_readable_number(phase["recording_written_fps"])} / {_readable_number(phase["recording_target_fps"])} FPS</td>'
+        f'<td>{_readable_number(phase["viewer_min_fps"])} FPS</td>'
+        f'<td>{phase["measured_client_failures"]}</td></tr>'
+        for name, phase in brief["phases"].items()
+    )
     return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartCampus benchmark</title>
 <style>
 body{font:15px/1.55 system-ui;margin:24px auto;padding:0 18px;max-width:1150px;background:#111820;color:#e4eaf0}
@@ -1483,11 +1520,20 @@ h1{font-size:24px}h2{margin-top:28px}p{color:#bacbda}.intro{color:#b8cee0}
 .rate-line strong{text-align:right;font-variant-numeric:tabular-nums}
 .guide{font-size:13px}.footnote{border-top:1px solid #37495a;margin-top:30px;padding-top:12px}
 code{overflow-wrap:anywhere}ul{padding-left:22px}
+table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #37495a;text-align:left}
+.scroll{overflow-x:auto}
 </style><body><h1>SmartCampus benchmark</h1>
 <p class="intro">One-page result. The test uses synthetic scenes to measure real processing and recording work, not recognition accuracy.</p>
 OVERVIEW
+<h2>What the result means</h2><ul>NOTES</ul>
+<h2>Other workloads</h2><p>Recording FPS is intentionally lower than camera processing FPS. Viewer FPS is the lowest measured viewer delivery rate; missing data stays unknown. Client failures here occur inside the scored test phase.</p>
+<div class="scroll"><table><thead><tr><th>Phase</th><th>Recording: written / requested</th><th>Lowest viewer</th><th>Client failures</th></tr></thead><tbody>PHASE_DETAILS</tbody></table></div>
 <p class="footnote">Need deeper evidence? <code>summary.json</code> has detailed statistics. Raw samples and recordings belong to the saved run, not this report. To generate the optional interactive timeline, run <code>.\\dev.ps1 benchmark report &lt;run&gt; --detail</code> from the repository root and open <code>detail.html</code>.</p>
-</body></html>""".replace("OVERVIEW", benchmark_overview(summary))
+</body></html>""".replace("OVERVIEW", benchmark_overview(summary)).replace("NOTES", notes).replace("PHASE_DETAILS", phase_details)
+
+
+def _readable_number(value: object) -> str:
+    return f"{value:.1f}" if isinstance(value, (int, float)) and not isinstance(value, bool) else "unknown"
 
 
 def report_run(root: Path, *, detail: bool = False) -> dict:

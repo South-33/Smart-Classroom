@@ -70,7 +70,10 @@ def test_brief_is_bounded_and_keeps_camera_loss_separate_from_recording_drops():
     assert brief["phases"]["overload"]["fps"] == {"A": 23.5, "B": 23.4}
     assert brief["phases"]["overload"]["recorder_cpu_percent_one_core"] == 85.3
     assert brief["client_failures_outside_measured_phases"] == 43
+    assert "Strict camera/frame coverage failed" in brief["interpretation"][0]
     page = compact_report(summary)
     assert "23.50 FPS" in page
+    assert "What the result means" in page
+    assert "Other workloads" in page
     assert 'id="stages"' not in page
     assert len(page) < 25_000

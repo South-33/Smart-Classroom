@@ -662,6 +662,16 @@ media, after judging a run complete. Leave original recordings and independent
 review labels untouched. Compact briefs are cheap to retain; bulk evidence needs
 periodic deliberate archival, not a blind automatic folder-count deletion.
 
+`.\dev.ps1 jetson benchmark retention` is a read-only archive plan. The
+conservative default keeps the three most recent runs per exact scenario and
+protects errors, unknown results, named baselines and final audits. An older
+candidate is only released from Jetson after `benchmark collect` has copied and
+SHA-256 verified every source file on the laptop. The bounded
+`jetson/benchmark/archive.ps1` previews up to 3 runs / 2 GiB by default;
+`-Apply` executes that verified process. The laptop copy still needs independent
+backup if the evidence is irreplaceable. Do not automatically delete unknown
+or historic research data merely to meet a folder count.
+
 For `run`, `video`, and `trace record`, a bare `--output <name>` is stored under
 `jetson/benchmark/output/<name>`. An absolute path or a relative path with a
 directory remains explicit. This keeps named runs compatible with

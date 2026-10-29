@@ -5,8 +5,94 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 
 OUTPUT = Path(__file__).resolve().parent / "output"
+
+# These runs often anchor human comparisons or a finding. Archiving them is
+# still possible by name, but never select them as routine batch candidates.
+PROTECTED_NAMES = re.compile(r"(?:^|[-_])(baseline|reference|final|accepted|audit|golden|milestone|regression|failed|failure)(?:[-_]|$)", re.I)
+
+
+def retention_plan(root: Path, *, keep_latest: int = 3, limit: int = 10) -> dict:
+    """Propose *verified laptop collection*, never deletion of raw evidence.
+
+    Missing or ambiguous evidence stays on the device. An accepted candidate
+    is still copied and SHA-256 checked by collect.ps1 before any release.
+    """
+    if keep_latest < 0 or limit < 0:
+        raise ValueError("Retention limits cannot be negative")
+    groups: dict[str, list[dict]] = {}
+    counts = {"closed_uncollected_compute": 0, "protected_error": 0,
+              "protected_unknown": 0, "protected_named": 0,
+              "protected_recent": 0, "archive_candidates": 0}
+    if not root.is_dir():
+        return {"policy": "verified-copy-only", "counts": counts, "candidates": [], "recoverable_bytes": 0}
+
+    def metadata(path: Path) -> dict:
+        try:
+            content = json.loads(path.read_text(encoding="utf-8-sig"))
+            return content if isinstance(content, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    for folder in root.iterdir():
+        if not folder.is_dir() or folder.is_symlink() or folder.name.startswith("."):
+            continue
+        result = metadata(folder / "result.json")
+        services = metadata(folder / "services.json")
+        receipt = metadata(folder / "collection.json")
+        if (result.get("scope") != "full-device synthetic scene"
+                or services.get("restored") is not True or receipt.get("released") is True):
+            continue
+        counts["closed_uncollected_compute"] += 1
+        summary = metadata(folder / "summary.json")
+        if result.get("error") or summary.get("error") or summary.get("workload_complete") is False:
+            counts["protected_error"] += 1
+            continue
+        scenario = summary.get("scenario_sha256")
+        if (summary.get("workload_complete") is not True or not isinstance(scenario, str)
+                or len(scenario) != 64 or summary.get("compute_target_met") is None):
+            counts["protected_unknown"] += 1
+            continue
+        if PROTECTED_NAMES.search(folder.name):
+            counts["protected_named"] += 1
+            continue
+        # Do not follow links or count unverifiable paths as safe candidates.
+        files = list(folder.rglob("*"))
+        if any(file.is_symlink() for file in files):
+            counts["protected_unknown"] += 1
+            continue
+        recoverable = sum(
+            file.stat().st_size for file in files if file.is_file()
+            and file.name.endswith((".mp4", ".jsonl", ".jsonl.gz"))
+        )
+        if not recoverable:
+            counts["protected_unknown"] += 1
+            continue
+        groups.setdefault(scenario, []).append({
+            "name": folder.name, "recoverable_bytes": recoverable,
+            "modified_ns": folder.stat().st_mtime_ns,
+        })
+
+    candidates = []
+    for runs in groups.values():
+        runs.sort(key=lambda item: (item["modified_ns"], item["name"]), reverse=True)
+        counts["protected_recent"] += min(keep_latest, len(runs))
+        candidates.extend(runs[keep_latest:])
+    candidates.sort(key=lambda item: (item["modified_ns"], item["name"]))
+    counts["archive_candidates"] = len(candidates)
+    return {
+        "policy": "verified-copy-only",
+        "note": "These runs are only archive candidates. Run 'jetson benchmark collect <name>' to copy and SHA-256 verify before release. No automatic deletion is performed.",
+        "keep_latest_per_scenario": keep_latest,
+        "counts": counts,
+        "recoverable_bytes": sum(item["recoverable_bytes"] for item in candidates),
+        "candidates": [
+            {"name": item["name"], "recoverable_bytes": item["recoverable_bytes"]}
+            for item in candidates[:limit]
+        ],
+    }
 
 
 def inventory(root: Path, limit: int = 5) -> dict:

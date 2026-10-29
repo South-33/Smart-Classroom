@@ -159,3 +159,42 @@ def test_inventory_is_bounded_and_never_reads_or_changes_evidence(closed, tmp_pa
     archived = collect.inventory(closed.parent)
     assert archived["collected"] == 1
     assert archived["uncollected_closed_compute"] == 0
+
+
+def test_retention_plan_protects_unknown_failures_baselines_and_recent_runs(tmp_path):
+    from jetson.benchmark.collect import retention_plan
+
+    def make_run(name, *, scenario="s" * 64, status=False, error=None, age=1):
+        root = tmp_path / name
+        root.mkdir()
+        (root / "result.json").write_text(json.dumps({"scope": "full-device synthetic scene", "error": error}))
+        (root / "services.json").write_text('{"restored":true}')
+        (root / "summary.json").write_text(json.dumps({
+            "error": error, "scenario_sha256": scenario,
+            "workload_complete": True, "compute_target_met": status,
+        }))
+        (root / "sample.mp4").write_bytes(b"synthetic" * 100)
+        (root / "stages.jsonl").write_text('{"event":true}\n')
+        import os
+        os.utime(root, ns=(age * 1_000_000_000, age * 1_000_000_000))
+        return root
+
+    old = make_run("old-candidate", age=1)
+    make_run("new-candidate", age=5)
+    make_run("recent-candidate", age=9)
+    make_run("accepted-final", age=0)
+    make_run("broken-run", error="model crash", age=0)
+    make_run("unknown-run", status=None, age=0)
+    make_run("other-scenario", scenario="t" * 64, age=1)
+    plan = retention_plan(tmp_path, keep_latest=2, limit=3)
+    assert plan["policy"] == "verified-copy-only"
+    assert plan["counts"] == {
+        "closed_uncollected_compute": 7, "protected_error": 1,
+        "protected_unknown": 1, "protected_named": 1,
+        "protected_recent": 3, "archive_candidates": 1,
+    }
+    assert [row["name"] for row in plan["candidates"]] == ["old-candidate"]
+    assert old.joinpath("sample.mp4").read_bytes() == b"synthetic" * 100
+    assert retention_plan(tmp_path, keep_latest=2, limit=0)["candidates"] == []
+    with pytest.raises(ValueError, match="negative"):
+        retention_plan(tmp_path, keep_latest=-1)
