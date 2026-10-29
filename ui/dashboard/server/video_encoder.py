@@ -10,6 +10,8 @@ import threading
 import time
 from uuid import uuid4
 
+import cv2
+
 from pipeline.preview.ipc import PreviewStreamReader
 from pipeline.runtime.runtime_metrics import MetricSet, RollingRate
 from ui.dashboard.server.media_ipc import (
@@ -153,7 +155,7 @@ class CameraVideoEncoder:
             "-f",
             "rawvideo",
             "-pix_fmt",
-            "bgr24",
+            "yuv420p",
             "-s:v",
             f"{width}x{height}",
             "-r",
@@ -341,7 +343,12 @@ class CameraVideoEncoder:
                 )
                 if process.stdin is None:
                     raise RuntimeError("H.264 encoder stdin is unavailable")
-                process.stdin.write(memoryview(frame.frame).cast("B"))
+                # Preserve one shared BGR preview for overlays and the LCD;
+                # only the H.264 owner needs planar 4:2:0. Supplying it here
+                # avoids FFmpeg's internal color conversion and halves
+                # raw bytes crossing the encoder pipe.
+                encoded_input = cv2.cvtColor(frame.frame, cv2.COLOR_BGR2YUV_I420)
+                process.stdin.write(memoryview(encoded_input).cast("B"))
                 if work_cpu_started is not None:
                     self.metrics.add(
                         f"work_{self.slot_id}_cpu_ms",

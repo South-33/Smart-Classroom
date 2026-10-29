@@ -84,6 +84,15 @@ synthetic-overload or production-Funnel qualification.
 
 The bitrate setting is an encoder target/ceiling, not a total upload budget:
 two live cameras cost about 3.6 Mbps of video **per viewer**, plus overhead.
+The media encoder receives the finished shared BGR preview, including its
+overlays, but converts once to planar YUV420 before its existing FFmpeg x264
+process. Compared with piping BGR24 into FFmpeg for conversion, this halves
+raw pipe bytes and reduced media-process CPU from 72.8% to 68.0% of one core
+in short, quiet four-viewer Jetson A/B checks at 960x540/30 FPS. Chrome still
+decoded both cameras at 30 FPS; recordings remained unaffected. This is not
+heavy-load qualification. The recorder uses separately timed, unannotated
+frames; sharing the final overlaid preview with recordings would change their
+content and is not an appropriate optimization.
 A quiet October 30 private-Tailscale check at the earlier 640px setting also
 delivered about 30 FPS on both cameras to four simultaneous readers without
 errors (media CPU 38.5%, private server 6.6% of one core). Neither test
