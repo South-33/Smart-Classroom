@@ -327,7 +327,7 @@ export function RecordingsPage({
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
-  const passageEvents = useMemo(() => buildPassageTimelineEvents(recordings), [recordings]);
+  const passageEvents = useMemo(() => buildPassageTimelineEvents(recordings, siteDayStartMs(date) ?? undefined), [date, recordings]);
   const today = siteDayValue();
   const playerDate = live ? today : date;
   const playerDayStartMs = siteDayStartMs(playerDate) ?? segments[0]?.startMs ?? Date.now();

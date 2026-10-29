@@ -158,6 +158,26 @@ describe("recording timeline", () => {
     expect(events[0].cameraB).toBe(true);
   });
 
+  it("shows passage events only on their actual campus day when a recording spans midnight", () => {
+    const start = Date.parse("2026-10-29T23:59:50+07:00");
+    const recordingItem = recording({
+      session_id: "cross-midnight",
+      started_at: new Date(start).toISOString(),
+      duration_seconds: 30,
+      passage_events: [
+        { event_id: "before-midnight", status: "confirmed", direction: "entry", at_seconds: 5 },
+        { event_id: "at-midnight", status: "confirmed", direction: "exit", at_seconds: 10 },
+        { event_id: "after-midnight", status: "confirmed", direction: "entry", at_seconds: 15 },
+      ],
+    });
+    const firstDay = Date.parse("2026-10-29T00:00:00+07:00");
+    const secondDay = Date.parse("2026-10-30T00:00:00+07:00");
+    expect(buildPassageTimelineEvents([recordingItem], firstDay).map((event) => event.focusEventId))
+      .toEqual(["before-midnight"]);
+    expect(buildPassageTimelineEvents([recordingItem], secondDay).map((event) => event.focusEventId))
+      .toEqual(["after-midnight", "at-midnight"]);
+  });
+
   it("uses passage timing and its recording as the event jump target", () => {
     const events = buildPassageTimelineEvents([
       recording({

@@ -47,6 +47,8 @@ invent a near-midnight footage timestamp or reset the selected day to today.
 Saved playback stops at the selected campus-day boundary. A recording that
 spans midnight is clipped only in the review timeline: the footage and its
 source-relative timestamps remain unchanged for both days.
+Passage events from an overlapping recording appear only on the campus day
+where their source timestamp occurred; midnight belongs to the new day.
 
 The private header's issue count opens an explanation at the current page,
 including expected low-light pauses, with a link to Health. Profiles owns

@@ -1,5 +1,7 @@
 import type { RecordingItem } from "../types";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export type PassageEvent = NonNullable<RecordingItem["passage_events"]>[number];
 
 interface TimelinePassageMoment {
@@ -109,7 +111,7 @@ export function buildTimelineSegments(recordings: RecordingItem[], dayStartMs?: 
         const startMs = recordingStart + interval.start * 1000;
         const endMs = recordingStart + interval.end * 1000;
         const clippedStart = dayStartMs == null ? startMs : Math.max(startMs, dayStartMs);
-        const clippedEnd = dayStartMs == null ? endMs : Math.min(endMs, dayStartMs + 24 * 60 * 60 * 1000);
+        const clippedEnd = dayStartMs == null ? endMs : Math.min(endMs, dayStartMs + DAY_MS);
         if (clippedStart >= clippedEnd) return [];
         return [{
           item,
@@ -192,7 +194,7 @@ export function timelineGapAt(segments: TimelineSegment[], timeMs: number): Time
   return timelineGaps(segments, 1).find((gap) => timeMs > gap.startMs && timeMs < gap.endMs) ?? null;
 }
 
-export function buildPassageTimelineEvents(recordings: RecordingItem[]): TimelineEvent[] {
+export function buildPassageTimelineEvents(recordings: RecordingItem[], dayStartMs?: number): TimelineEvent[] {
   type EventGroup = {
     recordings: RecordingItem[];
     passage: PassageEvent;
@@ -246,6 +248,7 @@ export function buildPassageTimelineEvents(recordings: RecordingItem[]): Timelin
     // Keep it in the Jetson manifest for diagnostics, but do not invent a UI
     // position from the recording start.
     if (!group.moment) continue;
+    if (dayStartMs != null && (group.moment.markerMs < dayStartMs || group.moment.markerMs >= dayStartMs + DAY_MS)) continue;
     const passage = group.passage;
     const eventId = String(passage.event_id || "").trim();
     const confirmed = String(passage.status || "").toLowerCase() === "confirmed";
