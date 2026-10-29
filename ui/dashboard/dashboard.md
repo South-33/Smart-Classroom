@@ -65,6 +65,18 @@ is already present in the pre-encoder source; the higher bitrate cannot restore
 detail missing at the sensor. Keep encoder preset, frame size, frame cadence
 and shared media ownership unchanged pending measured loaded-device acceptance.
 
+The bitrate setting is an encoder target/ceiling, not a total upload budget:
+two live cameras cost about 3.6 Mbps of video **per viewer**, plus overhead.
+A quiet October 30 private-Tailscale check delivered about 30 FPS on both
+cameras to four simultaneous readers without errors (media CPU 38.5%, private
+server 6.6% of one core). This does not qualify public Funnel bandwidth.
+Demand leases only report which server profile needs video, not viewer counts
+or client throughput; Funnel has separate, nonconfigurable bandwidth limits.
+Dividing an unknown uplink capacity by inferred viewer count and restarting
+the one encoder on every join/leave penalizes all viewers. Keep 30 FPS until
+a sustained measured constraint justifies 15 FPS. Multiple renditions or
+external relay/CDN fanout require evidence of a real scalability bottleneck.
+
 Browsers read framed video packets with Fetch/ReadableStream and append them to
 a MediaSource. Each half-second fragment starts with a keyframe; the player
 keeps only the newest pending fragment and bounds buffered playback. The player
