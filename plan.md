@@ -81,16 +81,19 @@ across visits. Naming can release candidate evidence and a later known-person
 capture can create another anonymous card. This is not the required lifecycle.
 
 After the disk loss, the original 252 native crops, batch order and enrollment
-registry were reconstructed from hash-verified surviving sources. The 98 completed
-comparison relations were recovered from saved human messages; their replay
-matches the recorded pair outcomes. `restoration.json`,
-`recovered-adjudications.json` and `reconstructed-pair-replay.json` under
-`pipeline/recognition/output/half-enrollment-20261028` record that recovery.
-The complete per-crop answers and original assessment reports remain missing.
-The restored packet's pending answers indicate missing files, not a request to
-repeat completed review. Counts below are recorded history, not recovered labels.
+registry were reconstructed from hash-verified surviving sources. Exported reviewer
+scripts recovered the initial 252-crop answers byte for byte against their recorded
+SHA-256. Applying the recorded corrections restored the final decisions below;
+the 98 completed comparison relations also reproduce their historical outcomes.
+`restoration.json`, `recovered-answer-corrections.json` and
+`current-visual-assessment.json` under
+`pipeline/recognition/output/half-enrollment-20261028` record the recovery.
+The current assessment is regenerated, not the original report bytes; reports for
+the retired trial variants remain missing. Regenerated context covers 190 crops,
+with 62 missing source recordings. It has no new review attestation. Preserve the
+original response and correction provenance rather than requesting another full review.
 
-The recorded 252-crop audit has 240 resolved person rows, 12 unknown identities
+The restored 252-crop audit has 240 resolved person rows, 12 unknown identities
 and 64 person codes. Quality remains 195 usable, 45 reject and 12 uncertain.
 Direct user identification corrected the earlier R01 reference assignments:
 14 of 19 currently labeled enrolled-person crops route to the correct full
@@ -124,8 +127,10 @@ settings or native capture-recall measurements. Trial code was removed.
 
 The six focused comparisons are complete. Seven crop labels were corrected;
 whole person codes and crop-quality verdicts were not merged or replaced. C06
-confirms another wrong-person join. `focused-adjudication-assessment.json` owns
-the exact changes and scores of the frozen trials. Do not request another full
+confirms another wrong-person join. `recovered-answer-corrections.json` owns
+the restored source-specific changes; `reconstructed-pair-replay.json` reproduces
+the baseline and candidate comparison outcomes. Other trial numbers below remain
+recorded history. Do not request another full
 review to replace these decisions.
 
 A new frontal-first probe uses a fixed initial frontal reference and stricter

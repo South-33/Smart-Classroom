@@ -375,12 +375,14 @@ sampling, and an existing locked identity is not revoked by this warning alone.
 Current feasibility evidence and work order are in [plan.md](../plan.md).
 `recognition/output/half-enrollment-20261028` owns the source-bound
 review and numerical comparison. After the disk loss, its original 252 native
-crops and registry were reconstructed; `recovered-adjudications.json` binds the
-98 completed human comparison relations, and `reconstructed-pair-replay.json`
-reproduces their recorded outcomes. Full per-crop answers and original reports
-remain missing; the restored packet's pending answers must not be treated as
-lost human decisions or a new review request. [Plan](../plan.md#current-state)
-distinguishes recovered evidence from recorded historical totals.
+crops and registry were reconstructed. Exported reviewer scripts reproduced the
+initial answers byte for byte against the recorded response hash; the recorded
+corrections restored all final identity and quality decisions.
+`recovered-adjudications.json` binds the 98 completed human comparison relations;
+`reconstructed-pair-replay.json` reproduces their recorded outcomes. The regenerated
+assessment and context are not original report bytes or a new independent review.
+[Plan](../plan.md#current-state) distinguishes recovered evidence from missing
+retired-trial reports. No repeat full review is needed for the recovered decisions.
 Historical baselines remain under their existing output owners. The older cross-packet
 reconciliation is superseded. The 193-crop development review has no established
 independence; the 59-crop later reviewer confirmed model-guided labels and
@@ -390,8 +392,8 @@ submitter-attested visual-only labels for these 252 crops. Against them, the
 initial findings were revised by direct user context checks: R01's wrong-full
 routes were annotation errors, R04 remains a supported wrong-person join, and
 the user's R05 different-person decision supersedes its former false-split
-finding. The original `current-visual-assessment.json` recorded that corrected
-result; it has not been recovered. Do not tune around an unsupported relation
+finding. The regenerated `current-visual-assessment.json` scores the restored
+decisions and preserves their recovery provenance. Do not tune around an unsupported relation
 or treat an attestation as proof that every human label is correct. This audits
 a frozen replay, not a pristine untouched holdout.
 The later packet selected 59 whole-batch
