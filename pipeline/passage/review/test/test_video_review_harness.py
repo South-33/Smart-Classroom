@@ -339,7 +339,7 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     whole = map_review_decisions(output, {"media": refined_media, "decisions": [
         {"truth": "no_crossing", "whole_clip": True},
     ]})
-    assert [(row["start_seconds"], row["end_seconds"]) for row in whole["decisions"]] == pytest.approx(
+    np.testing.assert_allclose([(row["start_seconds"], row["end_seconds"]) for row in whole["decisions"]],
         [(row["start_seconds"], row["end_seconds"]) for row in mapped["decisions"]])
     with pytest.raises(ValueError, match="omitted gap"):
         map_review_decisions(output, [{"media": refined_media, "truth": "entry", "start_seconds": seam - .4, "end_seconds": seam + .4}])
@@ -360,7 +360,7 @@ def test_trimmed_review_maps_labels_without_covering_omitted_gaps(tmp_path: Path
     grouped = map_saved_session(output, {"reviewed_media": [package["video"]["path"]], "decisions": [
         {"media": all_media, "truth": "no_crossing", "whole_clip": True},
     ]})
-    assert [(row["start_seconds"], row["end_seconds"]) for row in grouped["decisions"]] == pytest.approx(
+    np.testing.assert_allclose([(row["start_seconds"], row["end_seconds"]) for row in grouped["decisions"]],
         [(1, 5 + 1 / fps), (12, 16)])
     with pytest.raises(ValueError, match="omitted gap"):
         map_review_decisions(output, {"media": Path(joined["path"]).relative_to(output).as_posix(), "decisions": [
