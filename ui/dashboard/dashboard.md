@@ -90,6 +90,17 @@ Dividing an unknown uplink capacity by inferred viewer count and restarting
 the one encoder on every join/leave penalizes all viewers. Keep 30 FPS until
 a sustained measured constraint justifies 15 FPS. Multiple renditions or
 external relay/CDN fanout require evidence of a real scalability bottleneck.
+A byte-metered **local** proxy test, not a public-Funnel measurement, sent
+3.65 Mbps for both camera streams together under an 8 Mbps link cap; Chrome
+decoded each at 30 FPS. With an actual 2 Mbps aggregate cap, measured
+delivery was 1.99 Mbps and Chrome decoded about 18.7 FPS (A) and 14.7 FPS
+(B), with dropped frames. Restoring 8 Mbps let the players drain their
+backlog and return to live playback without stream errors. Chrome's
+network-emulation toggle did *not* constrain already-open Fetch streams;
+do not use that method as low-bandwidth evidence. A one-camera mobile view
+needs only one encoded stream. Global quality changes would penalize all
+viewers, while a lower-bitrate second rendition would add Jetson encoding
+work; neither tradeoff is justified without real public-viewer evidence.
 
 Browsers read framed video packets with Fetch/ReadableStream and append them to
 a MediaSource. Each half-second fragment starts with a keyframe; the player
