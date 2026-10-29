@@ -43,6 +43,7 @@ const FRAME_CACHE_SIZE = 24;
 const CATALOG_CACHE_SIZE = 4;
 const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
 const ATTENDANCE_FOOTAGE_UNAVAILABLE = "Footage for this attendance event is no longer retained.";
+const FOOTAGE_GAP = "No retained footage at this time.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LIVE_EDGE_SNAP_MS = 1500;
 
@@ -602,7 +603,55 @@ export function RecordingsPage({
     stopPlaybackOnError = true,
     preferredSessionId?: string,
   ): Promise<{ segment: TimelineSegment; timeMs: number } | null> => {
-    const currentSegments = segmentsRef.current;
+    const requestId = ++frameRequest.current;
+    let currentSegments = segmentsRef.current;
+    const containsRequestedTime = currentSegments.some((segment) => (
+      requestedMs >= segment.startMs && requestedMs <= segment.endMs
+      && (!preferredSessionId || segment.item.session_id === preferredSessionId)
+    ));
+    if (!containsRequestedTime) {
+      // Catalog pages are navigation data, not the complete footage index.
+      // Resolve the requested time before treating an unloaded file as a gap.
+      setFrameLoading(true);
+      try {
+        const located = await apiGet<{ available: boolean; session_id?: string }>(
+          `/api/v1/recordings/locate?at=${encodeURIComponent(String(requestedMs / 1000))}`,
+        );
+        if (frameRequest.current !== requestId) return null;
+        if (!located.available || !located.session_id) {
+          setViewerError(FOOTAGE_GAP);
+          setPlaying(false);
+          return null;
+        }
+        const requestedDay = siteDayValue(new Date(requestedMs));
+        const next = await apiGet<RecordingsPayload>(
+          `/api/v1/recordings?date=${encodeURIComponent(requestedDay)}&include_days=false&view=review&focus=${encodeURIComponent(located.session_id)}`,
+        );
+        if (frameRequest.current !== requestId) return null;
+        if (next.date !== requestedDay) throw new Error("Recording catalog returned a different day");
+        const previous = cachedCatalog(catalogCache.current, requestedDay);
+        const incoming = next.recordings ?? [];
+        const merged = {
+          ...next,
+          recordings: [
+            ...incoming,
+            ...(previous?.recordings ?? []).filter((item) => !incoming.some((value) => value.session_id === item.session_id)),
+          ],
+        };
+        rememberCatalog(catalogCache.current, requestedDay, merged);
+        currentSegments = buildTimelineSegments(merged.recordings);
+        segmentsRef.current = currentSegments;
+        setPayload(merged);
+        preferredSessionId = located.session_id;
+      } catch (error) {
+        if (frameRequest.current !== requestId || isSupersededRecordingRequest(error)) return null;
+        setViewerError(recordingError(error));
+        if (stopPlaybackOnError) setPlaying(false);
+        return null;
+      } finally {
+        if (frameRequest.current === requestId) setFrameLoading(false);
+      }
+    }
     const exactSegment = direction === "exact"
       ? currentSegments.find((segment) => (
         (!preferredSessionId || segment.item.session_id === preferredSessionId)
@@ -634,7 +683,6 @@ export function RecordingsPage({
     const includeB = segment.item.videos?.B !== false;
     if (!includeA && !includeB) return null;
 
-    const requestId = ++frameRequest.current;
     const cacheKey = recordingFrameCacheKey(
       segment.item.session_id,
       localSeconds,
@@ -684,7 +732,7 @@ export function RecordingsPage({
   }, [showBoxes, showLabels, showPose]);
 
   useEffect(() => {
-    if (!active || !viewerError || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE || playing || seeking) return;
+    if (!active || !viewerError || viewerError === ATTENDANCE_FOOTAGE_UNAVAILABLE || viewerError === FOOTAGE_GAP || playing || seeking) return;
     const stop = startSerialPoll(async () => {
       await showAt(positionRef.current || segmentsRef.current[0]?.startMs || 0, "nearest", false);
     }, 1500);
@@ -754,7 +802,7 @@ export function RecordingsPage({
       void jumpToEvent(firstEvent).finally(finishDayNavigation);
       return;
     }
-    const target = Math.max(segments[0].startMs, timelineEndMs - 1000);
+    const target = Math.max(segments[0].startMs, segments[segments.length - 1].endMs - 1000);
     positionRef.current = target;
     setPositionMs(target);
     void showAt(target).finally(finishDayNavigation);
@@ -872,20 +920,13 @@ export function RecordingsPage({
     let cancelled = false;
     let timer = 0;
     let consecutiveFailures = 0;
-    let anchorMediaMs = positionRef.current;
-    let anchorWallMs = performance.now();
+    const anchorMediaMs = positionRef.current;
+    const anchorWallMs = performance.now();
 
     const tick = async () => {
       if (cancelled) return;
       const tickStarted = performance.now();
-      const currentSegments = segmentsRef.current;
       const desiredMs = playbackTargetMs(anchorMediaMs, anchorWallMs, tickStarted, playbackSpeed);
-      const resolved = resolveTimelineTime(currentSegments, desiredMs, "forward");
-      if (!resolved) {
-        setPlaying(false);
-        return;
-      }
-      const skippedGap = resolved.timeMs !== desiredMs;
       const shown = await showAt(desiredMs, "forward", false);
       if (cancelled) return;
       if (!shown) {
@@ -899,12 +940,6 @@ export function RecordingsPage({
       }
       consecutiveFailures = 0;
 
-      if (skippedGap) {
-        // Missing footage is not playback time. Re-anchor at the first source
-        // sample after the gap so the presentation clock resumes from there.
-        anchorMediaMs = resolved.timeMs;
-        anchorWallMs = performance.now();
-      }
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
       const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps);
       const frameIntervalMs = 1000 / reviewFps;
@@ -1190,6 +1225,7 @@ export function RecordingsPage({
                     showCaption={false}
                     statusLabel={frameLoading && !playing ? "Loading selected moment…" : viewerError ? "Preview unavailable" : slot === "A" ? "Inside" : "Outside"}
                     src={source}
+                    notice={viewerError ?? undefined}
                     emptyLabel={missing ? "No footage from this camera here." : viewerError ? "Preview unavailable. Retrying…" : "Loading recording..."}
                     className="design-camera"
                   />

@@ -169,7 +169,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
 
   return <div className="page candidate-profiles-page">
     <header className="candidate-profiles-heading">
-      <div><h2>Unnamed profiles</h2><p>Faces collected during normal visits, including people already enrolled. Review a profile before adding a name.</p></div>
+      <div><h2>Profiles</h2><p>Faces collected during normal visits, including people already enrolled. Review a profile before adding a name.</p></div>
       <span>{profiles.length} profile{profiles.length === 1 ? "" : "s"}</span>
     </header>
     {error && <div className="row row--note is-warn" role="alert"><span>{error}</span></div>}
@@ -183,7 +183,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
     {capacity > 0 && number(report?.review_store?.captures) >= capacity &&
       <div className="row row--note is-warn" role="status"><span>Capture storage is full. Name or delete reviewed profiles to make room.</span></div>}
     <div className="candidate-profile-workspace">
-      <section aria-label="Unnamed profile list" className="candidate-profile-browser card">
+      <section aria-label="Profile list" className="candidate-profile-browser card">
         <header className="card-h"><b>Profiles</b><span className="card-m">{profiles.length} reviewable</span></header>
         <div className="candidate-profile-grid">
           {profiles.slice(currentPage * 24, currentPage * 24 + 24).map((profile) => {

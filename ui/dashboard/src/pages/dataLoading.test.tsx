@@ -10,7 +10,7 @@ vi.mock("../api", () => ({
   setFaceGalleryReviewAction: vi.fn(),
   setRecordingPassageIdentity: vi.fn(),
 }));
-vi.mock("../components/CameraPreview", () => ({ CameraPreview: () => null }));
+vi.mock("../components/CameraPreview", () => ({ CameraPreview: ({ notice }: { notice?: string }) => notice ? <div role="status">{notice}</div> : null }));
 import {
   apiGet,
   getFaceGalleryCaptureImage,
@@ -403,6 +403,7 @@ it("keeps play or pause intent across skips and timeline scrubs", async () => {
       showLabels
       showPose={false}
       previewHost={previewHost}
+      openRequest={{ id: 1, atMs: new Date("2026-10-20T08:01:00+07:00").getTime(), sessionId: "sticky-player", atSeconds: 60 }}
     />,
   ));
   expect(recordingFramePair).toHaveBeenCalled();
@@ -439,6 +440,46 @@ it("keeps play or pause intent across skips and timeline scrubs", async () => {
     range.dispatchEvent(new Event("pointerup", { bubbles: true }));
   });
   expect(play.getAttribute("aria-label")).toBe("Play");
+  previewHost.remove();
+});
+
+it.each([true, false])("resolves unloaded playback coverage without jumping to a later catalog page (retained=%s)", async (retained) => {
+  const start = new Date("2026-10-20T08:00:00+07:00").getTime();
+  vi.setSystemTime(start + 3600000);
+  const item = (session: string, offset: number) => ({
+    session_id: session, started_at: new Date(start + offset).toISOString(),
+    duration_seconds: 5, target_fps: 2, playable: true, videos: { A: true, B: true },
+  });
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar")) return { available: true, days: [] };
+    if (path.includes("/locate?")) return { available: retained, session_id: retained ? "next" : undefined };
+    const focus = new URL(path, "http://test").searchParams.get("focus");
+    return {
+      available: true, date: "2026-10-20", revision: "paged",
+      recordings: [item("first", 0), item("later-page", 3600000), ...(focus === "next" ? [item("next", 5000)] : [])],
+    };
+  });
+  vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
+    cameraA: null, cameraB: null, atSeconds, durationSeconds: 5,
+    sampleIndex: Math.round(atSeconds * 2),
+  }));
+  const previewHost = document.createElement("div");
+  document.body.appendChild(previewHost);
+  await act(async () => root.render(
+    <RecordingsPage active status={null} showBoxes showLabels showPose={false}
+      previewHost={previewHost}
+      openRequest={{ id: 1, atMs: start + 4500, sessionId: "first", atSeconds: 4.5 }} />,
+  ));
+  await act(async () => previewHost.querySelector<HTMLButtonElement>(".tl-btn--play")!.click());
+  await act(async () => vi.advanceTimersByTimeAsync(2500));
+  const sessions = vi.mocked(recordingFramePair).mock.calls.map(([session]) => session);
+  expect(sessions).not.toContain("later-page");
+  expect(sessions.includes("next")).toBe(retained);
+  expect(apiGet).toHaveBeenCalledWith(expect.stringContaining("/recordings/locate?at="));
+  if (!retained) {
+    expect(previewHost.textContent).toContain("No retained footage at this time.");
+    expect(previewHost.querySelector(".tl-btn--play")?.getAttribute("aria-label")).toBe("Play");
+  }
   previewHost.remove();
 });
 
@@ -500,7 +541,6 @@ function candidateReport(): FaceGalleryReviewPayload {
 it("shows exact profile sources and quality without treating suggestions as confirmed", async () => {
   vi.mocked(apiGet).mockResolvedValue(candidateReport());
   await act(async () => root.render(<CandidateProfilesPage active />));
-  expect(host.textContent).toContain("Unnamed profiles");
   const profile = host.querySelector<HTMLButtonElement>(".candidate-profile-card");
   await act(async () => profile?.click());
   expect(host.textContent).toContain("suggested group");
@@ -578,7 +618,6 @@ it("reuses the profile report when the server revision is unchanged", async () =
     .mockResolvedValueOnce(report)
     .mockResolvedValue({ available: true, revision: "profiles-r1", unchanged: true });
   await act(async () => root.render(<CandidateProfilesPage active />));
-  expect(host.textContent).toContain("Unnamed profiles");
   await act(async () => vi.advanceTimersByTimeAsync(10000));
   expect(apiGet).toHaveBeenCalledTimes(2);
   expect(vi.mocked(apiGet).mock.calls[1]![0]).toContain("revision=profiles-r1");

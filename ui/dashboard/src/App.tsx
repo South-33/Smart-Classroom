@@ -32,7 +32,7 @@ const nav: Array<{ page: Page; label: string }> = [
   { page: "attendance", label: "Attendance" },
   { page: "recordings", label: "Recordings" },
   { page: "enrollment", label: "Enrollment" },
-  { page: "profiles", label: "Unnamed profiles" },
+  { page: "profiles", label: "Profiles" },
 ];
 
 interface ConnectionForm {
@@ -454,10 +454,18 @@ export default function App() {
               </button>
               {capability?.lcd !== false && <button type="button" onClick={() => setLcdOpen(true)}>LCD</button>}
               {pageAllowed("health") ? (
-                <button className="nav-issue" type="button" onClick={() => setPage("health")} title={statusError ?? undefined}>
-                  <i className={`dot ${issueCount ? "dot--warn dot--live" : "dot--live"}`} />
-                  {issueCount ? `${issueCount} issue${issueCount === 1 ? "" : "s"}` : "Running"}
-                </button>
+                <details className="engine-menu issue-menu">
+                  <summary className="nav-issue">
+                    <i className={`dot ${issueCount ? "dot--warn dot--live" : "dot--live"}`} />
+                    {issueCount ? `${issueCount} issue${issueCount === 1 ? "" : "s"}` : "Running"}
+                  </summary>
+                  <div className="popover-menu issue-details" role="status">
+                    {insideLowLight && <p><b>Inside camera: low light</b><br />Inside vision and footage capture are paused until the room is bright enough.</p>}
+                    {statusError && <p><b>Connection</b><br />{statusError}</p>}
+                    {!issueCount && <p>No current camera or connection issues.</p>}
+                    <button type="button" onClick={() => setPage("health")}>Open health</button>
+                  </div>
+                </details>
               ) : (
                 <span className="nav-issue"><i className="dot dot--live" />{running ? "Running" : "Unavailable"}</span>
               )}

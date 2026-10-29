@@ -493,6 +493,8 @@ details[open]>.disclosure .chev{transform:rotate(90deg)}
 .nav-status .engine-menu>summary::-webkit-details-marker{display:none}
 .nav-status .engine-menu{position:relative}
 .nav-status .popover-menu{right:0;top:calc(100% + 8px)}
+.nav-status .issue-details{width:min(320px,calc(100vw - 32px));white-space:normal;padding:14px;line-height:1.5}
+.issue-details p{margin:0 0 12px}
 .recording-rail-host{min-height:0;flex:1;display:flex;flex-direction:column}
 .recording-rail-host.is-live{flex:none}
 .recording-rail-host:empty{display:none}
