@@ -329,6 +329,7 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
   const previewHost = document.createElement("div");
   document.body.appendChild(previewHost);
   const onRequestReview = vi.fn();
+  const onReviewDay = vi.fn();
   await act(async () => root.render(
     <RecordingsPage
       active
@@ -339,6 +340,7 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
       showPose={false}
       previewHost={previewHost}
       onRequestReview={onRequestReview}
+      onReviewDay={onReviewDay}
     />,
   ));
 
@@ -351,18 +353,15 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
 
   const previousDay = timeline.querySelector<HTMLButtonElement>('[aria-label="Previous day"]')!;
   await act(async () => previousDay.click());
-  expect(onRequestReview).toHaveBeenCalledTimes(1);
-  expect(siteDayValue(new Date(onRequestReview.mock.calls[0][0]))).toBe("2026-10-19");
-  expect(onRequestReview.mock.calls[0][1]).toBe(true);
+  expect(onReviewDay).toHaveBeenCalledTimes(1);
+  expect(onRequestReview).not.toHaveBeenCalled();
 
-  onRequestReview.mockClear();
   const calendarDay = host.querySelector<HTMLButtonElement>(
     'section[aria-label="Recording calendar"] button[aria-label^="Oct 19, 2026"]',
   )!;
   await act(async () => calendarDay.click());
-  expect(onRequestReview).toHaveBeenCalledTimes(1);
-  expect(siteDayValue(new Date(onRequestReview.mock.calls[0][0]))).toBe("2026-10-19");
-  expect(onRequestReview.mock.calls[0][1]).toBe(true);
+  expect(onReviewDay).toHaveBeenCalledTimes(2);
+  expect(onRequestReview).not.toHaveBeenCalled();
 
   onRequestReview.mockClear();
   const pause = timeline.querySelector<HTMLButtonElement>(".tl-btn--play")!;
@@ -450,6 +449,44 @@ it("keeps play or pause intent across skips and timeline scrubs", async () => {
     range.dispatchEvent(new Event("pointerup", { bubbles: true }));
   });
   expect(play.getAttribute("aria-label")).toBe("Play");
+  previewHost.remove();
+});
+
+it("stops saved playback at the selected day boundary", async () => {
+  const startedAt = Date.parse("2026-10-29T23:59:50+07:00");
+  vi.setSystemTime(new Date(startedAt + 8000));
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar")) return { available: true, days: [] };
+    if (path.includes("/locate?")) throw new Error("Playback crossed into another day");
+    return {
+      available: true,
+      date: "2026-10-29",
+      revision: "end-of-day",
+      recordings: [{
+        session_id: "day-end",
+        started_at: new Date(startedAt).toISOString(),
+        duration_seconds: 10,
+        target_fps: 2,
+        playable: true,
+        videos: { A: true, B: true },
+      }],
+    };
+  });
+  vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
+    cameraA: null, cameraB: null, atSeconds, durationSeconds: 10, sampleIndex: null,
+  }));
+  const previewHost = document.createElement("div");
+  document.body.appendChild(previewHost);
+  await act(async () => root.render(
+    <RecordingsPage active status={null} showBoxes showLabels showPose={false}
+      previewHost={previewHost}
+      openRequest={{ id: 1, atMs: startedAt + 8000, sessionId: "day-end", atSeconds: 8, autoplay: true }} />,
+  ));
+  const play = previewHost.querySelector<HTMLButtonElement>(".tl-btn--play")!;
+  expect(play.getAttribute("aria-label")).toBe("Pause");
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(play.getAttribute("aria-label")).toBe("Play");
+  expect(vi.mocked(apiGet).mock.calls.some(([path]) => path.includes("/recordings/locate?"))).toBe(false);
   previewHost.remove();
 });
 

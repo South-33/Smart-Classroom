@@ -38,7 +38,11 @@ The recording calendar provides total retained day coverage; the paged catalog
 only counts sessions and passage events loaded so far. The review summary and
 play control must distinguish visible pages from whole-day totals.
 Selecting a recording-calendar day while Live is active enters saved-footage
-review through the existing review request; Live must not reset that day to today.
+review and lets the loaded day catalog select a retained frame. It does not
+invent a near-midnight footage timestamp or reset the selected day to today.
+Saved playback stops at the selected campus-day boundary. A recording that
+spans midnight is clipped only in the review timeline: the footage and its
+source-relative timestamps remain unchanged for both days.
 
 The private header's issue count opens an explanation at the current page,
 including expected low-light pauses, with a link to Health. Profiles owns

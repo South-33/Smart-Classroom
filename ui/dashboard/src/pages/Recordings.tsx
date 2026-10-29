@@ -244,6 +244,7 @@ export function RecordingsPage({
   openRequest,
   previewHost,
   onRequestReview,
+  onReviewDay,
   onReturnLive,
   canEditIdentity = true,
   showStorageDetails = true,
@@ -258,6 +259,7 @@ export function RecordingsPage({
   openRequest?: RecordingOpenRequest | null;
   previewHost?: HTMLElement | null;
   onRequestReview?: (atMs: number, autoplay: boolean) => void;
+  onReviewDay?: () => void;
   onReturnLive?: () => void;
   canEditIdentity?: boolean;
   showStorageDetails?: boolean;
@@ -321,7 +323,7 @@ export function RecordingsPage({
     () => (payload?.date === date && Array.isArray(payload.recordings) ? payload.recordings : []),
     [date, payload?.date, payload?.recordings],
   );
-  const segments = useMemo(() => buildTimelineSegments(recordings), [recordings]);
+  const segments = useMemo(() => buildTimelineSegments(recordings, siteDayStartMs(date) ?? undefined), [date, recordings]);
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
@@ -640,7 +642,7 @@ export function RecordingsPage({
           ],
         };
         rememberCatalog(catalogCache.current, requestedDay, merged);
-        currentSegments = buildTimelineSegments(merged.recordings);
+        currentSegments = buildTimelineSegments(merged.recordings, siteDayStartMs(requestedDay) ?? undefined);
         segmentsRef.current = currentSegments;
         setPayload(merged);
         preferredSessionId = located.session_id;
@@ -928,6 +930,11 @@ export function RecordingsPage({
       if (cancelled) return;
       const tickStarted = performance.now();
       const desiredMs = playbackTargetMs(anchorMediaMs, anchorWallMs, tickStarted, playbackSpeed);
+      const dayStart = siteDayStartMs(date);
+      if (dayStart !== null && desiredMs >= dayStart + DAY_MS) {
+        setPlaying(false);
+        return;
+      }
       const shown = await showAt(desiredMs, "forward", false);
       if (cancelled) return;
       if (!shown) {
@@ -957,15 +964,11 @@ export function RecordingsPage({
       window.clearTimeout(timer);
       frameRequest.current += 1;
     };
-  }, [active, playbackSpeed, playing, seeking, showAt, showBoxes, showLabels, showPose]);
+  }, [active, date, playbackSpeed, playing, seeking, showAt, showBoxes, showLabels, showPose]);
 
   const changeDate = (nextDate: string) => {
     if (!nextDate || nextDate === date) return;
-    if (live) {
-      const start = siteDayStartMs(nextDate);
-      if (start != null) onRequestReview?.(start + DAY_MS - 1000, true);
-      return;
-    }
+    if (live) onReviewDay?.();
     initializedDate.current = "";
     frameRequest.current += 1;
     if (playing) {

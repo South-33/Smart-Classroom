@@ -526,6 +526,10 @@ export default function App() {
                     openRequest={recordingOpenRequest}
                     previewHost={recordingPreviewHost}
                     onRequestReview={reviewAtTime}
+                    onReviewDay={() => {
+                      setRecordingOpenRequest(null);
+                      setReviewing(true);
+                    }}
                     onReturnLive={() => setReviewing(false)}
                     canEditIdentity={capability?.recording_identity_edit !== false}
                     showStorageDetails={capability?.storage_details !== false}

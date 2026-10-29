@@ -86,7 +86,7 @@ function recordingEndMs(item: RecordingItem): number | null {
   return start;
 }
 
-export function buildTimelineSegments(recordings: RecordingItem[]): TimelineSegment[] {
+export function buildTimelineSegments(recordings: RecordingItem[], dayStartMs?: number): TimelineSegment[] {
   return recordings
     .flatMap((item) => {
       const recordingStart = recordingStartMs(item);
@@ -105,13 +105,20 @@ export function buildTimelineSegments(recordings: RecordingItem[]): TimelineSegm
         }))
         .filter((interval) => interval.end > interval.start);
       const intervals = indexed.length > 0 ? indexed : [{ start: 0, end: duration }];
-      return intervals.map((interval) => ({
-        item,
-        startMs: recordingStart + interval.start * 1000,
-        endMs: recordingStart + interval.end * 1000,
-        mediaStartSeconds: interval.start,
-        mediaEndSeconds: interval.end,
-      } satisfies TimelineSegment));
+      return intervals.flatMap((interval) => {
+        const startMs = recordingStart + interval.start * 1000;
+        const endMs = recordingStart + interval.end * 1000;
+        const clippedStart = dayStartMs == null ? startMs : Math.max(startMs, dayStartMs);
+        const clippedEnd = dayStartMs == null ? endMs : Math.min(endMs, dayStartMs + 24 * 60 * 60 * 1000);
+        if (clippedStart >= clippedEnd) return [];
+        return [{
+          item,
+          startMs: clippedStart,
+          endMs: clippedEnd,
+          mediaStartSeconds: interval.start + (clippedStart - startMs) / 1000,
+          mediaEndSeconds: interval.end - (endMs - clippedEnd) / 1000,
+        } satisfies TimelineSegment];
+      });
     })
     .sort((a, b) => a.startMs - b.startMs);
 }

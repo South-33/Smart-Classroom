@@ -36,6 +36,26 @@ describe("recording playback clock", () => {
 });
 
 describe("recording timeline", () => {
+  it("clips a midnight-spanning session to the selected campus day without changing source offsets", () => {
+    const dayStart = Date.parse("2026-10-29T00:00:00+07:00");
+    const nextStart = dayStart + 24 * 60 * 60 * 1000;
+    const startedAt = Date.parse("2026-10-29T23:59:50+07:00");
+    const item = recording({
+      started_at: new Date(startedAt).toISOString(),
+      duration_seconds: 40,
+    });
+    const firstDay = buildTimelineSegments([item], dayStart);
+    const secondDay = buildTimelineSegments([item], nextStart);
+    expect(firstDay).toHaveLength(1);
+    expect(firstDay[0]).toMatchObject({
+      startMs: startedAt, endMs: nextStart, mediaStartSeconds: 0, mediaEndSeconds: 10,
+    });
+    expect(secondDay).toHaveLength(1);
+    expect(secondDay[0]).toMatchObject({
+      startMs: nextStart, endMs: startedAt + 40_000, mediaStartSeconds: 10, mediaEndSeconds: 40,
+    });
+  });
+
   it("keeps continuous footage together across hours and file rotation jitter", () => {
     const start = new Date("2026-08-25T08:58:00.000Z").getTime();
     const segments = buildTimelineSegments([
