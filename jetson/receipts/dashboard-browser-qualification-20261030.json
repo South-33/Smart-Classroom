@@ -3,7 +3,9 @@
   "scope": "Deployed Chrome operator/browser playback and isolated authenticated shared viewer; no production credential rotation or streaming configuration change",
   "build": {
     "local_and_jetson_index_sha256": "55af324641e321d9457353e83c9f2fc6f27762a24fae67aa3a42a915f6936f26",
-    "byte_match": true
+    "byte_match": true,
+    "later_seven_service_health_index_sha256_local_and_jetson": "45188e040fdc495731e2a49763a7c75c124200e758a02ed8bff729be98d8e1eb",
+    "later_resources_py_sha256_jetson": "9850600eb3da83e8c28faa4b967f2de1174219f84ccff79d9eeac8d86a54cdf0"
   },
   "operator_chrome": {
     "camera_video": {
@@ -48,6 +50,74 @@
       "browser_errors": 0
     }
   },
+  "quiet_multiviewer_chrome": {
+    "method": "Two simultaneous isolated-cookie shared tabs plus one private operator tab; 640x360 H.264 in six video elements; Chrome decoded-frame deltas divided by measured monotonic elapsed time; source counts from the existing production media status endpoint. The earlier trial's frame-rate figures were discarded because it divided by nominal time while blocking on SSH sampling.",
+    "single_shared_viewer": {
+      "seconds": 5.016,
+      "decoded_fps_each_camera": [30.1, 30.1],
+      "source_fragments_A_B": [10, 10]
+    },
+    "two_shared_plus_operator": {
+      "seconds": 5.032,
+      "decoded_fps_range_all_six": [29.81, 30.21],
+      "source_fragments_A_B": [10, 10]
+    },
+    "two_shared_plus_operator_plus_lcd": {
+      "seconds": 4.015,
+      "decoded_fps_range_all_six": [29.64, 29.89],
+      "source_fragments_A_B": [8, 8],
+      "lcd_jpeg_publications": 16,
+      "lcd_capture_fps": 4,
+      "lcd_decoded_size": [540, 960]
+    },
+    "media_owner": "One source fragment sequence per camera at about two fragments per second in every viewer phase; no source encoder multiplier observed. Quiet source output remained 30 FPS per camera; no media errors. Per-process interval CPU sampling over SSH was not reliable and is not claimed.",
+    "later_cgroup_service_cost_screen": {
+      "source": "Operator API's existing once-per-second host resource sampler after selective deployment of the seven-unit cgroup accounting; four samples per phase, reported as mean percent of one core, not host-wide CPU utilization",
+      "single_shared_viewer": {
+        "seconds": 5.203,
+        "camera_decoded_fps": 29.98,
+        "media_cpu_percent": 43.52,
+        "operator_cpu_percent": 1.4,
+        "engine_cpu_percent": 73.68,
+        "media_memory_mib_last": 83.4
+      },
+      "two_shared_plus_operator": {
+        "seconds": 5.219,
+        "camera_decoded_fps_range": [29.89, 30.66],
+        "media_cpu_percent": 47.12,
+        "operator_cpu_percent": 5.2,
+        "engine_cpu_percent": 73.47,
+        "media_memory_mib_last": 83.1
+      },
+      "two_shared_plus_operator_plus_lcd": {
+        "seconds": 4.157,
+        "camera_decoded_fps_range": [29.35, 29.83],
+        "media_cpu_percent": 55.0,
+        "operator_cpu_percent": 8.2,
+        "engine_cpu_percent": 73.83,
+        "media_memory_mib_last": 84.1
+      },
+      "transport_accounting_limit": "Authenticated shared tests used a temporary loopback listener launched from SSH, outside smartcampus-shared.service cgroup. The production shared service reported about 0.2% CPU during these phases, but that number excludes the temporary shared listener and cannot establish shared-viewer transport CPU cost. The media owner measurements include its FFmpeg children. No loaded benchmark or actual Funnel data path was exercised."
+    },
+    "shared_attendance_playback": {
+      "source_date": "2026-10-26",
+      "person": "Yongsing",
+      "opened_ms": 1792998933815,
+      "forward_10_ms": 1792998943846,
+      "back_10_ms": 1792998933815,
+      "after_playing_ms": 1792998935581,
+      "both_saved_camera_frames_present": true
+    },
+    "boundary": "Direct Jetson private listener and separate temporary authenticated loopback shared listener, not an authenticated production Funnel session or loaded whole-appliance benchmark"
+  },
+  "night_preview_offpath_screen": {
+    "input": "90 retained prepared native night-B preview publications at 640x360 and 30 FPS; no raw camera acquisition or exposure change",
+    "host": "Windows laptop FFmpeg for relative codec/filter screening only; wall times are not Jetson CPU measurements",
+    "codec": "libx264 ultrafast zerolatency baseline 3.0, nominal 900 kbps, 15-frame GOP, yuv420p",
+    "baseline": {"actual_output_kbps": 981, "psnr_to_noisy_input_db": 15.05, "wall_ms_per_frame": 6.66},
+    "trial": "hqdn3d light, medium, chroma, strong and heavy. Light-medium variants changed neither PSNR nor frame-to-frame variation meaningfully. The strongest increased output to 1029 kbps with 15.11 dB PSNR versus the same noisy input, which is not a justified visual-quality gain.",
+    "decision": "Reject adding a denoise filter from this screen. Source sensor noise, motion/detail retention, and full-device CPU remain unresolved. Do not alter bitrate, exposure, codec or filter on these three-second results."
+  },
   "local_verification": {
     "command": "dev.ps1 verify",
     "result": "PASS",
@@ -56,11 +126,12 @@
     "web_vitest": "11 passed",
     "backend_types_and_both_frontend_builds": "PASS",
     "desktop_shell": "PASS",
-    "qualification": "A benchmark agent updated its own files during the verify run; this verifies that execution, not an atomic clean-tree snapshot of the later benchmark commit"
+    "qualification": "A benchmark agent updated its own files during the verify run; this verifies that execution, not an atomic clean-tree snapshot of the later benchmark commit",
+    "later_seven_service_health_change": "99 dashboard Vitest tests, 20 focused Python tests, dashboard TypeScript/Knip and production Vite build passed. The selected Jetson sync waited for the benchmark mutex to be released, then the operator service was restarted using the exclusive front door. Live API showed seven active service groups with task counts and CPU/memory, and real Chrome showed 7/7 active with Media and Shared dashboard detail and no JavaScript errors. Shared, media, engine, recorder, terminal and telemetry services were not restarted for this update."
   },
   "limitations": [
     "Existing production viewer credential was not available, so authenticated browser travel through the actual public Funnel was not tested",
-    "One authenticated shared viewer and one operator viewer were each tested, but a matched simultaneous multi-viewer CPU/bandwidth and full loaded-appliance comparison was not completed",
+    "Quiet simultaneous multi-viewer and LCD decoding passed, but a matched loaded-appliance CPU/bandwidth comparison was not completed",
     "Night camera source noise was already present before compression in the earlier source-bound quality screen; this pass selected no new encoder setting",
     "No native occupied-period face-acquisition evaluation was possible in the early hours of October 30"
   ]

@@ -55,7 +55,9 @@ function status(): SmartCampusStatus {
         engine: { active: true },
         terminal: { active: true },
         recorder: { active: true },
+        media: { active: true, cpu_percent: 14.6, memory_mib: 50.2 },
         remote: { active: true },
+        shared: { active: true },
         telemetry: { active: true },
       },
     },
@@ -160,14 +162,28 @@ it("does not call inactive services healthy", async () => {
       engine: { active: true },
       terminal: { active: false },
       recorder: { active: true },
+      media: { active: true, cpu_percent: 14.6, memory_mib: 50.2 },
       remote: { active: true },
+      shared: { active: true },
       telemetry: { active: true },
     },
   };
   await act(async () => root.render(<HealthPage status={value} />));
   const services = system("Services");
-  expect(services.textContent).toContain("4/5 active");
+  expect(services.textContent).toContain("6/7 active");
+  expect(services.title).toContain("Media: active · CPU 14.6% of one core · Memory 50.2 MiB");
+  expect(services.title).toContain("Shared dashboard: active");
   expect(services.className).toContain("is-warn");
+});
+
+it("reports an unreadable service as unknown rather than hiding it from the total", async () => {
+  const value = status();
+  const host = value.host_resources as Record<string, unknown>;
+  const services = host.services as Record<string, unknown>;
+  services.shared = {};
+  await act(async () => root.render(<HealthPage status={value} />));
+  expect(system("Services").textContent).toContain("6/7 active · 1 unknown");
+  expect(system("Services").className).toContain("is-warn");
 });
 
 it("smooths the headline GPU gauge while retaining the raw sample in details", async () => {

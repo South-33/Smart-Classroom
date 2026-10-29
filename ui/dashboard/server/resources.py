@@ -12,7 +12,9 @@ SMARTCAMPUS_UNITS = {
     "engine": "smartcampus-engine.service",
     "terminal": "smartcampus-terminal.service",
     "recorder": "smartcampus-recorder.service",
+    "media": "smartcampus-media.service",
     "remote": "smartcampus-remote.service",
+    "shared": "smartcampus-shared.service",
     "telemetry": "smartcampus-telemetry.service",
 }
 
@@ -173,7 +175,10 @@ class HostResourceSampler:
                         None if memory_bytes is None else round(memory_bytes / MIB, 1)
                     ),
                     "tasks": tasks,
-                    "active": cgroup.exists(),
+                    "active": (
+                        tasks > 0 if tasks is not None
+                        else None if cgroup.exists() else False
+                    ),
                 }
 
             self._previous_ns = now_ns

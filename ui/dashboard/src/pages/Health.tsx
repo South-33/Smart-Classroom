@@ -205,11 +205,23 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
     ["Engine", record(services.engine)],
     ["Terminal", record(services.terminal)],
     ["Recorder", record(services.recorder)],
+    ["Media", record(services.media)],
     ["Dashboard", record(services.remote)],
+    ["Shared dashboard", record(services.shared)],
     ["Telemetry", record(services.telemetry)],
   ] as const;
   const knownServices = serviceEntries.filter(([, service]) => typeof service.active === "boolean");
   const activeServices = knownServices.filter(([, service]) => service.active === true).length;
+  const unknownServices = serviceEntries.length - knownServices.length;
+  const serviceDetails = serviceEntries.map(([label, service]) => {
+    const state = service.active === true ? "active" : service.active === false ? "inactive" : "unknown";
+    const cpu = finite(service.cpu_percent);
+    const memory = finite(service.memory_mib);
+    return {
+      label,
+      value: `${state} · CPU ${cpu == null ? "--" : `${cpu.toFixed(1)}% of one core`} · Memory ${memory == null ? "--" : `${memory.toFixed(1)} MiB`}`,
+    };
+  });
 
   const writerDrops = finite(recorder.writer_drops);
   const recorderFps = finite(recorder.effective_fps);
@@ -367,9 +379,9 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
             />
             <SystemLine
               label="Services"
-              value={knownServices.length ? `${activeServices}/${knownServices.length} active` : "--"}
-              state={knownServices.length && activeServices !== knownServices.length ? "warn" : "ok"}
-              details={serviceEntries.map(([label, service]) => ({ label, value: service.active === true ? "active" : service.active === false ? "inactive" : "--" }))}
+              value={knownServices.length ? `${activeServices}/${serviceEntries.length} active${unknownServices ? ` · ${unknownServices} unknown` : ""}` : "--"}
+              state={!knownServices.length ? "muted" : activeServices !== serviceEntries.length ? "warn" : "ok"}
+              details={serviceDetails}
             />
             <SystemLine
               label="Recorder"

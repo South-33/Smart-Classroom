@@ -274,7 +274,7 @@ than adding a dashboard-wide push/cache system.
 ## State boundaries to preserve
 
 - No metric observations means count zero and null duration; a measured zero has a positive sample count. Missing/stale is different. Some bookkeeping metrics sample zero per cycle; those counts are not model calls.
-- The dashboard service count currently uses cgroup-directory existence for five services, not full systemd/runtime health. Strengthen the source before promising more than process-group presence.
+- The Health service count covers seven core units, including the media owner and shared listener. Its details expose cgroup CPU (percent of one core) and memory from the same shared sample. It reports nonempty task groups, not full systemd/runtime health; unreadable counters are unknown rather than passing. CPU is unknown until consecutive readable counters establish a sampling interval; never substitute zero.
 - A controller query exception currently clears both AC/lights sections and sets `lights_online=false`; that does not prove both independent paths are offline. Automation/door snapshots remain separate.
 - `room.updated_at` is query completion time, not device transition time or physical AC confirmation. Failed queries may omit it.
 - Saved playback currently offers 1x/2x/4x with at most eight frame-pair requests per second and one pair in flight. It skips obsolete display moments to preserve playback speed; that is not exhaustive frame review.
@@ -373,10 +373,20 @@ The [October 30 deployed browser check](../../jetson/receipts/dashboard-browser-
 confirmed exact attendance playback and ten-second skips, both live H.264
 decoders, the issue explanation, Profiles and the LCD preview in Chrome.
 An isolated shared-profile Jetson listener with a disposable viewer credential
-also decoded both cameras and rejected admin/write routes. The real public
-Funnel served the shared build and denied unauthenticated access. A valid
-production-link browser session and matched loaded multi-viewer device cost
-remain unverified; no credential or encoder setting changed during this check.
+also decoded both cameras, played exact attendance footage, and rejected
+admin/write routes. With two shared viewers and one operator viewer, all six
+camera videos decoded near 30 FPS and the media owner still produced about two
+fragments per second per camera. Opening the LCD kept that camera cadence and
+started the separate 4 FPS screen lane. The real public Funnel served the shared
+build and denied unauthenticated access. A valid production-link browser session
+and matched loaded CPU/bandwidth cost remain unverified. Quiet cgroup samples
+showed media-owner CPU around 44%, 47% and 55% of one core across the one-viewer,
+three-viewer and three-viewer-plus-LCD phases. The temporary shared listener was
+outside the production shared-service cgroup, so those samples do not measure
+its viewer transport cost. No credential or encoder setting changed during the
+check. A small off-path night denoising screen found
+no justified improvement over the noisy raw source; do not promote a filter from
+that diagnostic alone.
 
 The shared API keeps the useful protections proven by the retired stakeholder
 access path: GET/HEAD-only handling, safe response projections, finite numeric

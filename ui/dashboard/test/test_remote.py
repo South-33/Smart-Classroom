@@ -1120,13 +1120,32 @@ def test_service_cpu_is_unknown_across_missing_counter(monkeypatch):
     monkeypatch.setattr(resources, "_cgroup_cpu_usage_usec", lambda path:
                         current[0] if path.name == "smartcampus-engine.service" else None)
     sampler = resources.HostResourceSampler(uid=1000)
-    assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
+    first = sampler.snapshot()
+    assert set(first["services"]) == {
+        "engine", "terminal", "recorder", "media", "remote", "shared", "telemetry"
+    }
+    assert first["services"]["engine"]["cpu_percent"] is None
     current[0] = None
     assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
     current[0] = 500_000
     assert sampler.snapshot()["services"]["engine"]["cpu_percent"] is None
     current[0] = 600_000
     assert sampler.snapshot()["services"]["engine"]["cpu_percent"] == 10.0
+
+
+def test_service_presence_requires_tasks_and_preserves_unknown(monkeypatch):
+    from ui.dashboard.server import resources
+
+    monkeypatch.setattr(resources, "_cpu_times", lambda: {})
+    monkeypatch.setattr(resources, "_cgroup_cpu_usage_usec", lambda _path: None)
+    with monkeypatch.context() as patch:
+        patch.setattr(resources.Path, "exists", lambda _path: True)
+        patch.setattr(resources, "_read_int", lambda path: 0 if path.name == "pids.current" else None)
+        stopped = resources.HostResourceSampler(uid=1000).snapshot()
+        assert stopped["services"]["media"]["active"] is False
+        patch.setattr(resources, "_read_int", lambda _path: None)
+        unknown = resources.HostResourceSampler(uid=1000).snapshot()
+        assert unknown["services"]["shared"]["active"] is None
 
 
 def test_viewers_share_the_same_resource_sampling_window(monkeypatch):
