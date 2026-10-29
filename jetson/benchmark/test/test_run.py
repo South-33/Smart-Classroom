@@ -150,7 +150,7 @@ def test_stopped_compute_run_reports_saved_evidence_without_masking_failure(tmp_
     monkeypatch.setattr(benchmark, "run", stop)
     monkeypatch.setattr(report, "report_run", build_report)
     printed = []
-    monkeypatch.setattr(cli, "show_summary", printed.append)
+    monkeypatch.setattr(cli, "show_brief", printed.append)
 
     with pytest.raises(RuntimeError, match="hardware protection stopped the run"):
         cli.main()
@@ -1519,14 +1519,14 @@ def test_pose_gpu_wait_survives_summary_and_report(tmp_path):
     }
     (root / "stages.jsonl").write_text(json.dumps(event))
 
-    summary = report_run(root)
+    summary = report_run(root, detail=True)
     pose = summary["phases"]["normal"]["stages"]["pose"]
     assert pose["gpu_sample_wall_ms"]["mean"] == 10.0
     assert pose["pose_off_cpu_ms"]["mean"] == 9.0
     assert pose["pose_runqueue_wait_ms"]["mean"] == 0.1
     assert pose["gpu_completion_wait_off_cpu_ms"]["mean"] == 4.55
     assert pose["pose_inference_ms"]["mean"] == 4.5
-    assert "Pose wait diagnostic" in (root / "report.html").read_text(encoding="utf-8")
+    assert "Pose wait diagnostic" in (root / "detail.html").read_text(encoding="utf-8")
 
 
 def test_dispatched_fps_does_not_hide_disabled_camera_inference(tmp_path):
@@ -1791,7 +1791,7 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
         {"wall_ns": 2, "phase": "normal", "process_cpu": []},
     )))
 
-    summary = report_run(root)
+    summary = report_run(root, detail=True)
     assert summary["scenario_timing"] == {
         "warmup_seconds": 20, "phase_seconds": 15, "phase_names": ["normal"],
     }
@@ -1817,7 +1817,7 @@ def test_sampled_report_keeps_call_costs_separate_from_total_work(tmp_path, caps
     process = summary["phases"]["normal"]["process_cpu_percent_one_core"][0]
     assert process["cpu_percent_one_core"]["mean"] == 65.0
     assert process["cpu_percent_one_core"]["samples"] == 1
-    report = (root / "report.html").read_text(encoding="utf-8")
+    report = (root / "detail.html").read_text(encoding="utf-8")
     assert "encoder&lt;1&gt;" in report
     assert "Mean off-CPU ms/call" in report
     assert "Detector wait diagnostic" in report

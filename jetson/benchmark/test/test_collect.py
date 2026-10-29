@@ -100,11 +100,15 @@ def test_collection_resumes_an_interrupted_release(closed, monkeypatch):
 
 def test_compute_collection_excludes_rebuildable_reports(closed):
     (closed / "summary.json").write_text('{"derived":1}')
+    (closed / "brief.json").write_text('{"compact":1}')
     (closed / "report.html").write_text("first report")
+    (closed / "detail.html").write_text("optional trace")
     receipt = collect.snapshot("check")
 
     assert "summary.json" not in receipt["files"]
+    assert "brief.json" not in receipt["files"]
     assert "report.html" not in receipt["files"]
+    assert "detail.html" not in receipt["files"]
 
     # A report can be regenerated while a large copy is in flight without
     # changing the immutable run evidence or blocking release.
@@ -129,3 +133,29 @@ def test_unreleased_compute_receipt_drops_legacy_report_hashes(closed):
     assert "summary.json" not in migrated["files"]
     assert "report.html" not in migrated["files"]
     assert migrated["sha256"] != old["sha256"]
+
+
+def test_inventory_is_bounded_and_never_reads_or_changes_evidence(closed, tmp_path):
+    (closed / "recordings").mkdir()
+    (closed / "recordings" / "large.mp4").write_bytes(b"synthetic video bytes")
+    (closed / "brief.json").write_text('{"result":true}')
+    (closed / "stages.jsonl").write_text('{"stage":"detector"}\n')
+    other = tmp_path / "output" / "older"
+    other.mkdir()
+    (other / "services.json").write_text('{"restored":false}')
+    (other / "result.json").write_text('{"scope":"full-device synthetic scene"}')
+    (other / "camera_a.mp4").write_bytes(b"unfinished")
+    before = (closed / "camera_a.mp4").read_bytes()
+    overview = collect.inventory(closed.parent, limit=1)
+    assert overview["folders"] == 2
+    assert overview["closed"] == 1
+    assert overview["uncollected_closed_compute"] == 1
+    assert overview["largest_uncollected_closed_compute"] == [{"name": "check", "bytes": overview["bytes"] - sum(p.stat().st_size for p in other.rglob("*") if p.is_file())}]
+    assert overview["video_bytes"] > 0
+    assert (closed / "camera_a.mp4").read_bytes() == before
+    assert collect.inventory(closed.parent, limit=0)["largest_uncollected_closed_compute"] == []
+
+    (closed / "collection.json").write_text('{"released":true}', encoding="utf-8-sig")
+    archived = collect.inventory(closed.parent)
+    assert archived["collected"] == 1
+    assert archived["uncollected_closed_compute"] == 0

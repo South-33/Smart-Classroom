@@ -616,13 +616,13 @@ source and ROI counts. Post-call context is collected after timing; a final
 [Compute review](receipts/appliance-compute-review-20261013.json) retains the
 host-wait measurements and bounded native zoom.
 
-The CLI prints one work row and one cost row per phase, with completed enrollment,
-recording, viewer delivery, client failures, LCD power samples and selected clock
-settings. Costs retain caller CPU/wall time, call/sample counts and service CPU
-including children. Nested stages overlap; these costs are not an additive device
-budget. Missing work and saturation losses remain separate. Read `summary.json`
-for machine-readable results and full source measurements, or `report.html` for
-viewer gaps, ages and detailed costs; CLI text is a decision view.
+The default CLI and `brief.json` give a bounded decision view without parsing raw
+calls. `report.html` is a small human summary with per-camera FPS, completed work,
+camera losses and recorder outcomes. Use `summary.json` for full aggregated
+statistics; generate `detail.html` only when diagnosing exact calls, resource
+samples, viewer gaps and stage costs with `benchmark report <run> --detail`.
+Stage wall/caller CPU, waits and service CPU can overlap; do not add them.
+Missing work and saturation losses remain separate.
 Stopped reports show the saved primary error before coverage results. Warning
 previews show their full counts and point to the complete lists in `summary.json`.
 The [CLI qualification](receipts/benchmark-cli-20261018.json) retains the output
@@ -643,10 +643,24 @@ preemption stretches capture-thread wall time.
 ```powershell
 .\dev.ps1 jetson benchmark run
 .\dev.ps1 jetson benchmark collect <saved-run>
+.\dev.ps1 benchmark brief jetson/benchmark/output/<saved-run>
 .\dev.ps1 benchmark report jetson/benchmark/output/<saved-run>
+.\dev.ps1 benchmark report jetson/benchmark/output/<saved-run> --detail
+.\dev.ps1 benchmark inventory
 .\dev.ps1 benchmark compare <reference-run> <candidate-run>
 .\dev.ps1 jetson benchmark recover jetson/benchmark/output/<interrupted-run>
 ```
+
+Compute runs intentionally encode synthetic MP4s during the measured workload:
+encoding and disk writes are real recorder costs, not evidence of recognition
+accuracy. The videos do not belong in the everyday report. Never infer a safe
+retention count from folder age alone: keep useful baselines, comparison pairs,
+failure evidence and accepted receipts. `benchmark inventory` audits counts and
+bytes without loading traces or deleting anything. Use the existing verified
+`benchmark collect` workflow to transfer and release duplicate generated device
+media, after judging a run complete. Leave original recordings and independent
+review labels untouched. Compact briefs are cheap to retain; bulk evidence needs
+periodic deliberate archival, not a blind automatic folder-count deletion.
 
 For `run`, `video`, and `trace record`, a bare `--output <name>` is stored under
 `jetson/benchmark/output/<name>`. An absolute path or a relative path with a

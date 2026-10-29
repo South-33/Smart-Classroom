@@ -145,6 +145,29 @@ def show_summary(summary: dict) -> None:
     print(f"Client failures outside measured phases: {number(outside.get('total'))}; details in summary.json")
 
 
+def show_brief(summary: dict) -> None:
+    """A short normal result; full detail remains saved for diagnosis."""
+    from .report import brief_run
+    brief = brief_run(summary)
+    result = brief["result"]
+    status = "met" if result["compute_target_met"] is True else (
+        "not met" if result["compute_target_met"] is False else "unknown"
+    )
+    print(f"Run: {summary.get('run', '?')}")
+    print(f"Capacity target: {status}; workload={result['workload_complete']}; "
+          f"coverage={result['coverage_complete']}; services restored={result['services_restored']}")
+    for name, phase in brief["phases"].items():
+        fps = phase["fps"]
+        numbers = ["?" if fps[slot] is None else f"{fps[slot]:.2f}" for slot in ("A", "B")]
+        print(f"{name}: A/B={numbers[0]}/{numbers[1]} FPS; "
+              f"people/faces per camera={phase['people_per_camera']}/{phase['faces_per_camera']}")
+    print(f"Enrollment: {brief['enrollment']['completed_images']}/{brief['enrollment']['expected_images']} images; "
+          f"recording drops: {brief['recording']['dropped_pairs']}; "
+          f"camera loss events: {brief['capacity_limits']['count']}")
+    print("Saved: brief.json (agent), report.html (human), summary.json (detail). "
+          "Use 'report <run> --detail' for exact calls.")
+
+
 def main() -> int:
     # Internal client processes use the same startup settings as production.
     if len(sys.argv) == 7 and sys.argv[1] == "_worker":
@@ -205,8 +228,14 @@ def main() -> int:
         type=Path,
         help="Run name under jetson/benchmark/output, or an explicit path",
     )
-    report = commands.add_parser("report", help="Read a saved run; write summary.json and report.html")
+    report = commands.add_parser("report", help="Build a compact report; optionally generate full diagnostics")
     report.add_argument("run", type=Path)
+    report.add_argument("--detail", action="store_true", help="Also generate detail.html with every recorded stage call")
+    brief = commands.add_parser("brief", help="Read saved brief evidence without parsing raw traces")
+    brief.add_argument("run", type=Path)
+    audit = commands.add_parser("inventory", help="Count run folders and evidence sizes without opening raw traces")
+    audit.add_argument("--root", type=Path, default=BENCHMARK_OUTPUT_DIR)
+    audit.add_argument("--limit", type=int, default=5, help="Show up to this many large, collectable compute runs")
     compare = commands.add_parser("compare", help="Compare two saved runs with the same workload")
     compare.add_argument("reference", type=Path)
     compare.add_argument("candidate", type=Path)
@@ -290,13 +319,26 @@ def main() -> int:
         )
         print(json.dumps(run_video(args.manifest.resolve(), output.resolve(),
                                   args.config.resolve(), args.registry.resolve(), args.case), indent=2))
+    elif args.action == "inventory":
+        from .collect import inventory
+        print(json.dumps(inventory(args.root, args.limit), indent=2))
+    elif args.action == "brief":
+        from .report import brief_run
+        saved = args.run / "brief.json"
+        if saved.is_file():
+            print(saved.read_text(encoding="utf-8"))
+        else:
+            source = args.run / "summary.json"
+            if not source.is_file():
+                parser.error("No brief.json or summary.json found in this run")
+            print(json.dumps(brief_run(json.loads(source.read_text(encoding="utf-8"))), indent=2))
     elif args.action == "report":
         saved = args.run / "summary.json"
         if saved.exists() and json.loads(saved.read_text()).get("purpose") == "video":
             print(saved.read_text())
             return 0
         from .report import report_run
-        show_summary(report_run(args.run))
+        show_brief(report_run(args.run, detail=args.detail))
     elif args.action == "compare":
         from .report import compare_runs
         print(json.dumps(compare_runs(args.reference,args.candidate), indent=2))
@@ -371,12 +413,12 @@ def main() -> int:
             # raising. Keep that failure visible and make its evidence readable.
             if (root / "result.json").is_file():
                 try:
-                    show_summary(report_run(root))
+                    show_brief(report_run(root))
                 except Exception as report_error:
                     print(f"Could not report stopped benchmark {root}: {report_error}", file=sys.stderr)
             raise
         summary = report_run(root)
-        show_summary(summary)
+        show_brief(summary)
         # Coverage and capacity are benchmark results, not process failures.
         # Short diagnostic runs intentionally leave work incomplete. Keep
         # operational failure as the shell signal and qualification in JSON.

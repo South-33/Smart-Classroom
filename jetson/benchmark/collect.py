@@ -9,6 +9,59 @@ from pathlib import Path
 OUTPUT = Path(__file__).resolve().parent / "output"
 
 
+def inventory(root: Path, limit: int = 5) -> dict:
+    """Count saved evidence using file metadata, without reading media or trace rows.
+
+    This is an audit, not permission to delete old scientific evidence.
+    """
+    totals = {"folders": 0, "closed": 0, "collected": 0,
+              "uncollected_closed_compute": 0, "bytes": 0,
+              "video_bytes": 0, "trace_bytes": 0, "report_bytes": 0}
+    largest = []
+    if not root.is_dir():
+        return {**totals, "largest_uncollected_closed_compute": []}
+    for folder in root.iterdir():
+        if not folder.is_dir() or folder.is_symlink() or folder.name.startswith("."):
+            continue
+        totals["folders"] += 1
+        size = 0
+        for item in folder.rglob("*"):
+            if not item.is_file() or item.is_symlink():
+                continue
+            try:
+                count = item.stat().st_size
+            except OSError:
+                continue
+            size += count
+            if item.suffix.lower() == ".mp4":
+                totals["video_bytes"] += count
+            elif item.suffix.lower() in {".jsonl", ".pftrace", ".sqlite", ".gz"}:
+                totals["trace_bytes"] += count
+            elif item.name in {"report.html", "detail.html", "summary.json", "brief.json"}:
+                totals["report_bytes"] += count
+        totals["bytes"] += size
+
+        def read(name: str) -> dict:
+            try:
+                # Windows PowerShell's collection receipt can have a UTF-8 BOM.
+                data = json.loads((folder / name).read_text(encoding="utf-8-sig"))
+                return data if isinstance(data, dict) else {}
+            except (OSError, ValueError):
+                return {}
+
+        services = read("services.json")
+        closed = services.get("restored") is True
+        collected = read("collection.json").get("released") is True
+        totals["closed"] += int(closed)
+        totals["collected"] += int(collected)
+        result = read("result.json")
+        if closed and not collected and result.get("scope") == "full-device synthetic scene":
+            totals["uncollected_closed_compute"] += 1
+            largest.append({"name": folder.name, "bytes": size})
+    largest.sort(key=lambda item: item["bytes"], reverse=True)
+    return {**totals, "largest_uncollected_closed_compute": largest[:max(0, limit)]}
+
+
 def file_sha(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -55,7 +108,7 @@ def derived_reports(root: Path) -> set[str]:
         return set()
     result = json.loads(result_path.read_text())
     if result.get("scope") == "full-device synthetic scene":
-        return {"summary.json", "report.html"}
+        return {"summary.json", "brief.json", "report.html", "detail.html"}
     return set()
 
 

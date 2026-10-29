@@ -64,7 +64,7 @@ if ($destinationExists) {
     # generated before the large evidence payload is collected. Treat that as
     # a resumable partial copy, not proof that every device artifact is here.
     foreach ($entry in $snapshot.files.PSObject.Properties) {
-        if ($snapshot.released -and $entry.Name -in @("summary.json", "report.html")) { continue }
+        if ($snapshot.released -and $entry.Name -in @("summary.json", "brief.json", "report.html", "detail.html")) { continue }
         $localFile = [IO.Path]::GetFullPath((Join-Path $destination $entry.Name))
         if (-not $localFile.StartsWith($destination + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Collection file is outside its run" }
         if (-not (Test-Path -LiteralPath $localFile -PathType Leaf)) {
@@ -146,7 +146,7 @@ Write-Host "Verifying $(@($snapshot.files.PSObject.Properties).Count) protected 
 foreach ($entry in $snapshot.files.PSObject.Properties) {
     # After release, these two reports can be rebuilt from the verified source
     # evidence. The initial copy still verifies every file before deletion.
-    if ($snapshot.released -and $entry.Name -in @("summary.json", "report.html")) { continue }
+    if ($snapshot.released -and $entry.Name -in @("summary.json", "brief.json", "report.html", "detail.html")) { continue }
     $file = [IO.Path]::GetFullPath((Join-Path $copied $entry.Name))
     if (-not $file.StartsWith($copied + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Collection file is outside its run" }
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.Value) { throw "Collection hash mismatch: $($entry.Name). Device evidence is retained." }

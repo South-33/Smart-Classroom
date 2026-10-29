@@ -1412,10 +1412,92 @@ def benchmark_overview(summary: dict) -> str:
     )
 
 
-def report_run(root: Path) -> dict:
+def brief_run(summary: dict) -> dict:
+    """Bounded decision evidence for agents; no raw trace or media required."""
+    phases = {}
+    for name, phase in (summary.get("phases") or {}).items():
+        requested = phase.get("requested") or {}
+        throughput = phase.get("throughput") or {}
+        model = (phase.get("stages") or {}).get("model_batch") or {}
+        services = phase.get("service_cgroup_resources") or []
+        recorder = next((service for service in services if service.get("service") == "recorder"), {})
+        phases[name] = {
+            "people_per_camera": requested.get("people"),
+            "faces_per_camera": requested.get("faces"),
+            "viewers": requested.get("viewers"),
+            "fps": {slot: (throughput.get(slot) or {}).get("fps") for slot in ("A", "B")},
+            "model_batch_mean_wall_ms": (model.get("wall_ms") or {}).get("mean"),
+            "recorder_cpu_percent_one_core": (recorder.get("cpu_percent_one_core") or {}).get("mean"),
+        }
+    losses = summary.get("capacity_limits") or []
+    failures = summary.get("client_failures_outside_measured_phases") or {}
+    return {
+        "schema_version": 1,
+        "scope": summary.get("scope"),
+        "scenario_sha256": summary.get("scenario_sha256"),
+        "source_sha256": ((summary.get("provenance") or {}).get("source") or {}).get("digest_sha256"),
+        "result": {
+            "error": summary.get("error"),
+            "workload_complete": summary.get("workload_complete"),
+            "coverage_complete": summary.get("coverage_complete"),
+            "loaded_30fps_met": summary.get("loaded_30fps_met"),
+            "compute_target_met": summary.get("compute_target_met"),
+            "services_restored": summary.get("services_restored"),
+        },
+        "scenario_timing": summary.get("scenario_timing"),
+        "phases": phases,
+        "enrollment": {
+            "completed_images": (summary.get("counts") or {}).get("enrollment_completed"),
+            "expected_images": (summary.get("expected_enrollment_work") or {}).get("images"),
+        },
+        "recording": {
+            "written_pairs": summary.get("recording_written_pairs"),
+            "dropped_pairs": summary.get("recording_dropped_pairs"),
+            "complete_sessions": summary.get("recording_complete_sessions"),
+            "unsealed_sessions": summary.get("recording_unsealed_sessions"),
+            "failure_count": len(summary.get("recording_failures") or []),
+        },
+        "capacity_limits": {"count": len(losses), "first": losses[:5]},
+        "client_failures_outside_measured_phases": failures.get("total"),
+        "detail": "See report.html first. For full evidence read summary.json; generate detail.html with 'dev.ps1 benchmark report <run> --detail' only if needed.",
+    }
+
+
+def compact_report(summary: dict) -> str:
+    """Small standalone human view; never embeds recorded call arrays."""
+    return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartCampus benchmark</title>
+<style>
+body{font:15px/1.55 system-ui;margin:24px auto;padding:0 18px;max-width:1150px;background:#111820;color:#e4eaf0}
+h1{font-size:24px}h2{margin-top:28px}p{color:#bacbda}.intro{color:#b8cee0}
+.result{background:#202d39;border:1px solid #63768a;border-left:5px solid #efb466;border-radius:9px;padding:16px 20px}
+.result.pass{border-left-color:#68cfac}.result.unknown{border-left-color:#8aa1bc}.result h2{margin:0}.result p{margin:4px 0}
+.eyebrow{font-size:12px;letter-spacing:.09em;color:#a8bdd0;font-weight:bold}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0 25px}
+.metric,.phase-row{background:#1b2733;border:1px solid #37495a;border-radius:9px;padding:14px}
+.metric{display:flex;flex-direction:column;gap:4px}.metric strong{font-size:22px}.metric small,.phase-head small,.guide{color:#adc1d1}
+.phase-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.rate-line{display:grid;grid-template-columns:80px minmax(120px,1fr) 106px;align-items:center;gap:12px;margin:12px 0}
+.rate-track{height:17px;background:#344457;border-radius:5px;position:relative;overflow:hidden}
+.rate-fill{height:100%;background:#76bbf3}.rate-fill.low{background:#e9a66d}
+.rate-target{position:absolute;left:85.714%;top:0;bottom:0;width:2px;background:#fff}
+.rate-line strong{text-align:right;font-variant-numeric:tabular-nums}
+.guide{font-size:13px}.footnote{border-top:1px solid #37495a;margin-top:30px;padding-top:12px}
+code{overflow-wrap:anywhere}ul{padding-left:22px}
+</style><body><h1>SmartCampus benchmark</h1>
+<p class="intro">One-page result. The test uses synthetic scenes to measure real processing and recording work, not recognition accuracy.</p>
+OVERVIEW
+<p class="footnote">Need deeper evidence? <code>summary.json</code> has detailed statistics. Raw samples and recordings belong to the saved run, not this report. To generate the optional interactive timeline, run <code>.\\dev.ps1 benchmark report &lt;run&gt; --detail</code> from the repository root and open <code>detail.html</code>.</p>
+</body></html>""".replace("OVERVIEW", benchmark_overview(summary))
+
+
+def report_run(root: Path, *, detail: bool = False) -> dict:
     root = root.resolve()
     summary, resources, events = summarize(root)
     (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
+    (root/"brief.json").write_text(json.dumps(brief_run(summary),indent=2)+"\n",encoding="utf-8")
+    (root/"report.html").write_text(compact_report(summary),encoding="utf-8")
+    if not detail:
+        return summary
     # A self-contained viewer; no dependency, remote scripts or server required.
     # Trace CPU/wall timings and device load are separate measurements.
     origin = resources[0]["wall_ns"] if resources else 0
@@ -1651,7 +1733,7 @@ document.querySelector('#diagnostics').addEventListener('toggle',e=>{if(e.target
 window.onresize=()=>{if(document.querySelector('#diagnostics').open)draw()};setStart(0)
 </script>"""
     body = body.replace("OVERVIEW", benchmark_overview(summary)).replace("SCENARIO_TIMING", html.escape(timing_note)).replace("PHASE_ROWS", "".join(phase_rows)).replace("COST_TABLES", "".join(cost_tables)).replace("SUMMARY",html.escape(json.dumps(summary,indent=2))).replace("SPANS",json.dumps(spans).replace("<","\\u003c")).replace("DATA",json.dumps(data).replace("<","\\u003c"))
-    (root/"report.html").write_text(body,encoding="utf-8")
+    (root/"detail.html").write_text(body,encoding="utf-8")
     return summary
 
 
