@@ -134,6 +134,41 @@ it("opens an unlinked journal observation through on-demand recording lookup", a
   expect(openRecording).toHaveBeenCalledWith("Alice", occurredAt, undefined);
 });
 
+it("does not treat a null recording offset as an exact link to the start of the file", async () => {
+  vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
+  const occurredAt = new Date("2026-10-19T12:34:56+07:00").getTime() / 1000;
+  const openRecording = vi.fn();
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/attendance/calendar?")) return { available: true, month: "2026-10", days: [] };
+    return {
+      available: true, date: "2026-10-19", journal_available: true, journal_complete: true,
+      recording_available: true,
+      events: [{
+        event_id: "journal:alice", occurred_at: occurredAt, kind: "seen_inside",
+        subject_id: "known:Alice", identity_label: "Alice", camera_role: "inside",
+        recording_session_id: "unverified-session", recording_at_seconds: null,
+      }],
+      movement_summary: { entries: 0, exits: 0, needs_review: 1 },
+      review_events: [{ event_id: "unlocated-crossing", occurred_at: occurredAt, session_id: "unverified-session", at_seconds: null }],
+    };
+  });
+  const status = {
+    enrollment: { identity_states: [{ label: "Alice", roles: ["student"], enabled: true }] },
+  } as never;
+  await act(async () => root.render(<AttendancePage status={status} active onOpenRecording={openRecording} />));
+  const student = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")]
+    .find((button) => button.textContent?.includes("Alice"))!;
+  await act(async () => student.click());
+  const moment = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")]
+    .find((button) => button.textContent?.includes("Inside"))!;
+  await act(async () => moment.click());
+  expect(openRecording).toHaveBeenCalledWith("Alice", occurredAt, undefined);
+  const openCrossing = host.querySelector<HTMLButtonElement>(".tree-note button")!;
+  expect(openCrossing).not.toBeNull();
+  await act(async () => openCrossing.click());
+  expect(openRecording).toHaveBeenLastCalledWith("", occurredAt, undefined);
+});
+
 it("drills unnamed activity by hour, block, and period without treating tracks as people", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const openRecording = vi.fn();

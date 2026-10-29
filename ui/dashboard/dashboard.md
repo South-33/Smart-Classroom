@@ -22,6 +22,8 @@ One React/Vite app runs in a browser engine. The existing Jetson remote service 
 The installed `smartcampus` command opens that same URL in a thin Tauri window on the operator laptop. The shell owns only the native window and same-origin navigation boundary; dashboard state, camera streaming, APIs and assets remain owned by the Jetson-served web app.
 
 The engine owns cameras and models. The dashboard reads IPC and owner APIs. Its attendance route calls `pipeline.attendance.store.read_attendance_day`; the attendance owner resolves journal and recovered recording evidence. Exact retained footage is located only when a viewer opens that moment, then the recording frame is fetched directly without waiting for the day catalog. The browser does not merge another ledger. Saved recording overlays use exact-frame observations and timing, not slower live status.
+An attendance link with no valid source-relative recording offset uses this
+same exact-time lookup; a missing offset must not be treated as second zero.
 
 Saved-footage frame requests have a ten-second timeout. A stalled decode or
 connection releases playback's one pending request so its existing retry logic

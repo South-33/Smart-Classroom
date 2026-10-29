@@ -295,7 +295,7 @@ export default function App() {
     if (!Number.isFinite(occurredAt) || occurredAt <= 0) return;
     const id = ++recordingRequestId.current;
     let sessionId = String(recording?.sessionId ?? "").trim();
-    let atSeconds = Number(recording?.atSeconds);
+    let atSeconds = recording?.atSeconds == null ? NaN : Number(recording.atSeconds);
     if (!sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) {
       try {
         const located = await apiGet<{
@@ -305,7 +305,7 @@ export default function App() {
         }>(`/api/v1/recordings/locate?at=${encodeURIComponent(String(occurredAt))}`);
         if (recordingRequestId.current !== id) return;
         sessionId = String(located.session_id ?? "").trim();
-        atSeconds = Number(located.at_seconds);
+        atSeconds = located.at_seconds == null ? NaN : Number(located.at_seconds);
         if (!located.available || !sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) {
           setToast("Footage for this attendance event is no longer retained.");
           return;

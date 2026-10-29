@@ -77,7 +77,7 @@ function SelectionBar({ index }: { index: number }) {
 
 function recordingLink(event: AttendanceEvent): RecordingLink | null {
   const sessionId = String(event.recording_session_id ?? "").trim();
-  const atSeconds = Number(event.recording_at_seconds);
+  const atSeconds = event.recording_at_seconds == null ? NaN : Number(event.recording_at_seconds);
   if (!sessionId || !Number.isFinite(atSeconds) || atSeconds < 0) return null;
   return { sessionId, atSeconds };
 }
@@ -710,9 +710,11 @@ export function AttendancePage({
             {reviewEvents.map((event) => {
               const occurredAt = number(event.occurred_at);
               const sessionId = String(event.session_id || "").trim();
-              const atSeconds = Number(event.at_seconds);
+              const atSeconds = event.at_seconds == null ? NaN : Number(event.at_seconds);
               const link = sessionId && Number.isFinite(atSeconds) && atSeconds >= 0 ? { sessionId, atSeconds } : null;
-              return link && occurredAt > 0 ? <button className="text-button" type="button" key={event.event_id || occurredAt} onClick={() => onOpenRecording?.("", occurredAt, link)}>Open {clock(occurredAt)}</button> : null;
+              return occurredAt > 0 && (link || recordingEvidenceAvailable !== false)
+                ? <button className="text-button" type="button" key={event.event_id || occurredAt} onClick={() => onOpenRecording?.("", occurredAt, link ?? undefined)}>Open {clock(occurredAt)}</button>
+                : null;
             })}
           </div>
         ) : null}
