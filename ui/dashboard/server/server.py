@@ -914,6 +914,14 @@ class RemoteServer:
     async def _preview_stream(self, request: Request) -> Response:
         if error := self._auth_error(request):
             return error
+        # A shared link can be revoked while its long-lived streaming GET is
+        # open. Initial authorization alone must not leave that viewer live.
+        def shared_access_revoked() -> bool:
+            return (
+                self.profile == "shared"
+                and not self.shared_access.validate(request.cookies.get(COOKIE_NAME, ""))
+            )
+
         slot_id = str(request.path_params["slot_id"]).upper()
         if slot_id not in self.previews.slot_ids and slot_id != "TERMINAL":
             return self._json({"error": "unknown preview slot"}, status_code=404)
@@ -942,6 +950,8 @@ class RemoteServer:
         first_item: EncodedPreview | EncodedVideoFragment | None = None
         deadline = time.monotonic() + 5.0
         while first_item is None:
+            if shared_access_revoked():
+                return self._json({"error": "unauthorized"}, status_code=401)
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 return self._json({"error": "preview unavailable"}, status_code=503)
@@ -959,11 +969,13 @@ class RemoteServer:
                 )
             if slot_id == "TERMINAL" and first_item is None and self.previews.terminal_error:
                 return self._json({"error": "Jetson screen unavailable"}, status_code=503)
+        if shared_access_revoked():
+            return self._json({"error": "unauthorized"}, status_code=401)
         generation = first_item.generation_key
 
         def server_stopping() -> bool:
             uvicorn_server = self._uvicorn
-            return self._shutdown_requested.is_set() or (
+            return shared_access_revoked() or self._shutdown_requested.is_set() or (
                 uvicorn_server is not None and uvicorn_server.should_exit
             )
 

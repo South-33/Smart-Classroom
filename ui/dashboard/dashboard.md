@@ -420,6 +420,10 @@ stores only its SHA-256 digest and prints the token once. A request to
 redirects to `/`, so the secret does not remain in the browser address bar.
 Reissuing or revoking the token invalidates old links and cookies. There is no
 account, password-reset, SSO or general RBAC layer.
+Long-running shared camera streams also revalidate that same cookie while
+delivering fragments: revoking or replacing the link closes an already-open
+stream rather than merely blocking new requests. Isolated HTTP streaming
+regressions cover both cases without touching the production credential.
 
 Both listeners allow `media-src 'self' blob:` in their Content Security Policy;
 the shared H.264 player attaches its MediaSource through a blob URL.

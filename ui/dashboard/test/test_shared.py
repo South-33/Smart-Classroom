@@ -11,6 +11,8 @@ import pytest
 
 from pipeline.preview.ipc import write_status
 from pipeline.recording.library import RecordingFrame
+from ui.dashboard.server.media_ipc import EncodedVideoFragment
+from ui.dashboard.server.protocol import VIDEO_PACKET_FRAGMENT, VIDEO_PACKET_INIT, VIDEO_STREAM_HEADER
 from ui.dashboard.server.server import RemoteServer
 
 
@@ -82,6 +84,60 @@ def test_share_link_is_hashed_once_and_exchanged_for_secure_cookie(tmp_path) -> 
         assert "samesite=strict" in cookie
         assert token not in headers["location"]
     finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+@pytest.mark.parametrize("credential_change", ("revoke", "replace"))
+def test_invalidating_shared_link_closes_an_existing_video_stream(
+    tmp_path, monkeypatch, credential_change: str,
+) -> None:
+    server, token = _server(tmp_path)
+    release_next = threading.Event()
+
+    def fake_video(slot_id: str, *, after_sequence=None, wait_seconds=0.0, **_kwargs):
+        if after_sequence is not None and not release_next.wait(timeout=min(0.1, wait_seconds)):
+            return None
+        return EncodedVideoFragment(
+            slot_id=slot_id,
+            generation_key="a" * 48,
+            sequence=1 if after_sequence is None else 2,
+            frame_index=1 if after_sequence is None else 2,
+            captured_at_ns=time.monotonic_ns(),
+            published_at_ns=time.monotonic_ns(),
+            frame_count=15,
+            init_segment=b"init",
+            fragment=b"encoded-frame",
+        )
+
+    monkeypatch.setattr(server.previews, "video_snapshot", fake_video)
+    thread = _start(server)
+    connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=5)
+    try:
+        connection.request(
+            "GET", "/api/v1/stream/A",
+            headers={"Cookie": f"smartcampus_share={token}"},
+        )
+        response = connection.getresponse()
+        assert response.status == 200
+        for expected in (VIDEO_PACKET_INIT, VIDEO_PACKET_FRAGMENT):
+            header = VIDEO_STREAM_HEADER.unpack(response.read(VIDEO_STREAM_HEADER.size))
+            assert header[2] == expected
+            assert response.read(header[-1])
+
+        if credential_change == "revoke":
+            server.shared_access.revoke()
+        else:
+            server.shared_access.issue()
+        release_next.set()
+        assert response.read(1) == b"", "revoked viewer must not receive another fragment"
+        status, _headers, _body = _request(
+            server.httpd.server_port, "GET", "/api/v1/status", token=token,
+        )
+        assert status == 401
+    finally:
+        connection.close()
+        release_next.set()
         server.shutdown()
         thread.join(timeout=3)
 
