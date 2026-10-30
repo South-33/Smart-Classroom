@@ -460,6 +460,43 @@ it("keeps the live rail compact with one date/live surface and day navigation", 
   previewHost.remove();
 });
 
+it("keeps the full saved-footage scrub, skip and speed controls in the shared read-only view", async () => {
+  vi.setSystemTime(new Date("2026-10-20T09:00:00Z"));
+  const startedAt = new Date("2026-10-20T14:00:00+07:00").getTime();
+  vi.mocked(apiGet).mockImplementation(async (path) => {
+    if (path.includes("/calendar")) return { available: true, days: [] };
+    return {
+      available: true, date: "2026-10-20", revision: "shared-review",
+      recordings: [{
+        session_id: "saved-session", started_at: new Date(startedAt).toISOString(),
+        duration_seconds: 300, target_fps: 4, playable: true, videos: { A: true, B: true },
+      }],
+    };
+  });
+  vi.mocked(recordingFramePair).mockImplementation(async (_session, atSeconds) => ({
+    cameraA: null, cameraB: null, atSeconds, durationSeconds: 300, sampleIndex: Math.floor(atSeconds * 4),
+  }));
+  const previewHost = document.createElement("div");
+  document.body.appendChild(previewHost);
+  await act(async () => root.render(
+    <RecordingsPage active live={false} status={null} showBoxes showLabels showPose={false}
+      canEditIdentity={false} showStorageDetails={false} previewHost={previewHost}
+      openRequest={{ id: 1, atMs: startedAt + 15000, sessionId: "saved-session", atSeconds: 15 }} />,
+  ));
+  expect(previewHost.querySelector<HTMLInputElement>('input[aria-label="Timeline time"]')?.disabled).toBe(false);
+  expect(previewHost.querySelector('.tl-track[role="slider"]')).not.toBeNull();
+  expect(previewHost.querySelector('[aria-label="Back 10 seconds"]')).not.toBeNull();
+  expect(previewHost.querySelector('[aria-label="Forward 10 seconds"]')).not.toBeNull();
+  expect(previewHost.querySelector<HTMLButtonElement>('.tl-speed')?.textContent).toBe("1x");
+  await act(async () => previewHost.querySelector<HTMLButtonElement>('[aria-label="Forward 10 seconds"]')!.click());
+  expect(vi.mocked(recordingFramePair).mock.calls.at(-1)?.[1]).toBeCloseTo(25, 1);
+  await act(async () => previewHost.querySelector<HTMLButtonElement>('.tl-speed')!.click());
+  expect(previewHost.querySelector<HTMLButtonElement>('.tl-speed')?.textContent).toBe("2x");
+  expect([...host.querySelectorAll<HTMLElement>('.recordings-view .card-h > b')]
+    .some((heading) => heading.textContent === "Storage")).toBe(false);
+  previewHost.remove();
+});
+
 it("keeps play or pause intent across skips and timeline scrubs", async () => {
   vi.setSystemTime(new Date("2026-10-20T05:10:00Z"));
   const startedAt = "2026-10-20T08:00:00+07:00";

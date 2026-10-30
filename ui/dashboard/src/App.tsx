@@ -499,7 +499,7 @@ export default function App() {
                 </section>
               </div>
             )}
-            {pageAllowed("health") && <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
+            {pageAllowed("health") && (connectionReady || bootstrap?.profile !== "shared") && <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
               {page === "health" && <HealthPage status={status} loading={status == null && statusError == null} />}
             </div>}
             {connectionReady && (

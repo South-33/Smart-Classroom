@@ -108,6 +108,36 @@ it("uses the approved health hierarchy with real throughput and frame budget", a
   expect(host.querySelectorAll(".grid-2 > .card")).toHaveLength(2);
 });
 
+it("shows the same useful health cards from a restricted shared-view status", async () => {
+  const projected: SmartCampusStatus = {
+    state: "running",
+    streams: {
+      A: { processed: { current_2s: 29.5 }, detector_signal: { enabled: true, usable: false } },
+      B: { processed: { current_2s: 29.9 } },
+    },
+    health: {
+      target_pair_fps: 30, uptime_seconds: 60, board_power_w: 9.3,
+      cpu_temp_c: 55, gpu_temp_c: 54, memory_used_bytes: 4 * 1024 ** 3,
+      memory_total_bytes: 8 * 1024 ** 3,
+      global_stages: { yolo_ms: { current_2s: 5.9 }, batch_cycle_ms: { current_2s: 32 } },
+    },
+    host_resources: {
+      cpu: { overall_percent: 45, cores: [{}, {}, {}, {}] },
+      gpu: { util_percent: 32 },
+      services: Object.fromEntries(["engine", "terminal", "recorder", "media", "remote", "shared", "telemetry"]
+        .map((name) => [name, { active: true }])),
+    },
+    recorder: { mode: "background", effective_fps: 2, writer_drops: 0 },
+    remote_transport: { active: true, output_fps: { A: { current_2s: 29.5 }, B: { current_2s: 29.9 } } },
+  };
+  await act(async () => root.render(<HealthPage status={projected} />));
+  expect(host.querySelector(".hl-fps")?.textContent).toContain("30");
+  expect(model("YOLO").textContent).toContain("5.9");
+  expect(system("Services").textContent).toContain("7/7 active");
+  expect(system("Recorder").textContent).toContain("2 FPS");
+  expect(system("Inside vision").textContent).toContain("Unavailable");
+});
+
 it("uses actual Passage worker compute and keeps internal model identifiers out", async () => {
   const value = status();
   value.passage = {

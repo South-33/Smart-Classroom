@@ -77,7 +77,26 @@ def _finite(value: Any) -> float | int | None:
     return value
 
 
-def shared_status(raw: Mapping[str, Any]) -> dict[str, Any]:
+_HEALTH_STAGE_NAMES = (
+    "batch_cycle_ms", "batch_total_ms", "yolo_ms", "yolo_preprocess_ms",
+    "yolo_inference_ms", "yolo_postprocess_ms", "tracking_ms",
+    "recognition_ms", "deferred_adaface_ms", "pose_decode_ms",
+    "anti_spoof_ms", "enrollment_ms", "passage_ms",
+)
+_HEALTH_FIELDS = (
+    "target_pair_fps", "uptime_seconds", "cpu_temp_c", "gpu_temp_c",
+    "board_power_w", "memory_used_bytes", "memory_total_bytes",
+    "memory_available_bytes", "oc3_count",
+)
+_HEALTH_METRIC_FIELDS = ("current_2s", "p50_30s", "p95_30s", "count_2s")
+_SERVICE_NAMES = ("engine", "terminal", "recorder", "media", "remote", "shared", "telemetry")
+
+
+def shared_status(
+    raw: Mapping[str, Any], *, resources: Mapping[str, Any] | None = None,
+    recorder: Mapping[str, Any] | None = None,
+    transport: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     streams = _mapping(raw.get("streams"))
     projected_streams: dict[str, Any] = {}
     for slot in ("A", "B"):
@@ -122,10 +141,31 @@ def shared_status(raw: Mapping[str, Any]) -> dict[str, Any]:
             }
         )
 
+    health = _mapping(raw.get("health"))
+    stages = _mapping(health.get("global_stages"))
+    host = _mapping(resources)
+    cpu = _mapping(host.get("cpu"))
+    gpu = _mapping(host.get("gpu"))
+    units = _mapping(host.get("services"))
+    saved = _mapping(recorder)
+    retention = _mapping(saved.get("retention"))
+    media = _mapping(transport)
+    media_fps = _mapping(media.get("output_fps"))
+
     return {
         "state": str(raw.get("state") or "unknown"),
         "streams": projected_streams,
         "health": {
+            **{name: _finite(health.get(name)) for name in _HEALTH_FIELDS},
+            "global_stages": {
+                name: {
+                    field: _finite(_mapping(stages.get(name)).get(field))
+                    for field in _HEALTH_METRIC_FIELDS
+                    if field in _mapping(stages.get(name))
+                }
+                for name in _HEALTH_STAGE_NAMES
+                if name in stages
+            },
             # Shared viewers receive the common presentation overlays, never
             # operator diagnostics/debug overlays.
             "preview_overlays": {
@@ -134,6 +174,47 @@ def shared_status(raw: Mapping[str, Any]) -> dict[str, Any]:
                 "labels": True,
                 "diagnostics": False,
             }
+        },
+        "host_resources": {
+            "cpu": {
+                "overall_percent": _finite(cpu.get("overall_percent")),
+                "cores": [{} for _ in range(min(32, len(cpu.get("cores")) if isinstance(cpu.get("cores"), list) else 0))],
+            },
+            "gpu": {
+                "util_percent": _finite(gpu.get("util_percent")),
+                "clock_mhz": _finite(gpu.get("clock_mhz")),
+            },
+            "services": {
+                name: {
+                    "active": _mapping(units.get(name)).get("active")
+                    if isinstance(_mapping(units.get(name)).get("active"), bool) else None,
+                    "cpu_percent": _finite(_mapping(units.get(name)).get("cpu_percent")),
+                    "memory_mib": _finite(_mapping(units.get(name)).get("memory_mib")),
+                }
+                for name in _SERVICE_NAMES
+            },
+        },
+        "recorder": {
+            "mode": saved.get("mode") if saved.get("mode") in ("background", "event", "idle") else "unknown",
+            "effective_fps": _finite(saved.get("effective_fps")),
+            "writer_drops": _finite(saved.get("writer_drops")),
+            "health_allowed": saved.get("health_allowed") is not False,
+            # Errors may contain private paths; do not forward their text.
+            "last_error": "Recording error" if saved.get("last_error") else None,
+            "retention": {
+                "disk_free_bytes": _finite(retention.get("disk_free_bytes")),
+                "reserve_bytes": _finite(retention.get("reserve_bytes")),
+                "storage_pressure": retention.get("storage_pressure") is True,
+            },
+        },
+        "remote_transport": {
+            "active": media.get("active") is True,
+            "codec": "h264",
+            "video_bitrate_kbps": _finite(media.get("video_bitrate_kbps")),
+            "output_fps": {
+                slot: {"current_2s": _finite(_mapping(media_fps.get(slot)).get("current_2s"))}
+                for slot in ("A", "B")
+            },
         },
         "enrollment": {"identity_states": identity_states},
     }

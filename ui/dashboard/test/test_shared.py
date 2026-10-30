@@ -14,6 +14,7 @@ from pipeline.recording.library import RecordingFrame
 from ui.dashboard.server.media_ipc import EncodedVideoFragment
 from ui.dashboard.server.protocol import VIDEO_PACKET_FRAGMENT, VIDEO_PACKET_INIT, VIDEO_STREAM_HEADER
 from ui.dashboard.server.server import RemoteServer
+from ui.dashboard.server.shared_view import shared_status
 
 
 def _server(tmp_path: Path) -> tuple[RemoteServer, str]:
@@ -163,7 +164,7 @@ def test_shared_route_table_is_read_only_and_admin_routes_do_not_exist(tmp_path,
         assert status == 200
         bootstrap = json.loads(body)
         assert bootstrap["profile"] == "shared"
-        assert bootstrap["pages"] == ["attendance", "recordings"]
+        assert bootstrap["pages"] == ["health", "attendance", "recordings"]
 
         status, _headers, body = _request(
             server.httpd.server_port,
@@ -236,7 +237,16 @@ def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
                     },
                 },
             },
-            "health": {"private": "no"},
+            "health": {
+                "private": "no",
+                "target_pair_fps": 30,
+                "cpu_temp_c": 51.5,
+                "memory_used_bytes": 2048,
+                "global_stages": {
+                    "batch_cycle_ms": {"current_2s": 31.2, "p95_30s": 40.5, "private": "no"},
+                    "private_model_stage": {"current_2s": 1},
+                },
+            },
             "enrollment": {
                 "identity_states": [
                     {
@@ -268,12 +278,70 @@ def test_shared_status_projects_only_viewer_fields(tmp_path) -> None:
         assert payload["enrollment"]["identity_states"] == [
             {"label": "Student One", "roles": ["student"], "enabled": True}
         ]
+        assert payload["health"]["target_pair_fps"] == 30
+        assert payload["health"]["cpu_temp_c"] == 51.5
+        assert payload["health"]["global_stages"]["batch_cycle_ms"] == {
+            "current_2s": 31.2, "p95_30s": 40.5,
+        }
+        assert "private_model_stage" not in payload["health"]["global_stages"]
+        assert payload["host_resources"]["services"]["engine"]["active"] in (True, False, None)
         serialized = json.dumps(payload)
-        for forbidden in ("track_id", "embedding", "recognition", '"pid"', "host_resources", "remote_transport", "adaptive_exposure_exposure", "adaptive_exposure_shutter_exposure"):
+        for forbidden in ("track_id", "embedding", '"pid"', "private_model_stage", '"private"', "adaptive_exposure_exposure", "adaptive_exposure_shutter_exposure", "effective_config_sha256", "source_path"):
             assert forbidden not in serialized
     finally:
         server.shutdown()
         thread.join(timeout=3)
+
+
+def test_shared_health_keeps_useful_read_only_metrics_without_private_runtime_detail() -> None:
+    projected = shared_status(
+        {
+            "state": "running",
+            "health": {
+                "uptime_seconds": 120,
+                "board_power_w": 9.5,
+                "effective_config_sha256": "never-public",
+                "global_stages": {
+                    "yolo_ms": {"current_2s": 6.2, "count_2s": 40, "backend_file": "never-public"},
+                    "internal_private": {"current_2s": 14},
+                },
+            },
+        },
+        resources={
+            "cpu": {"overall_percent": 39, "cores": [{"id": 0, "frequency_mhz": 1728}], "load1": 2.9},
+            "gpu": {"util_percent": 50, "clock_mhz": 816, "private_bus": "never-public"},
+            "services": {"engine": {"active": True, "cpu_percent": 77.2, "memory_mib": 1500, "tasks": 45}},
+            "sampled_at_monotonic_ns": 123,
+        },
+        recorder={
+            "mode": "background", "effective_fps": 2, "writer_drops": 0,
+            "health_allowed": False, "last_error": "/home/private/recording-error",
+            "retention": {"disk_free_bytes": 4000, "reserve_bytes": 2000, "storage_pressure": True,
+                          "root": "/home/private"},
+        },
+        transport={
+            "active": True, "codec": "h264", "video_bitrate_kbps": 1800,
+            "output_fps": {"A": {"current_2s": 29.6, "private_frame_counter": 999}},
+            "camera_errors": {"B": "/home/private/encoder-error"},
+        },
+    )
+    assert projected["health"]["global_stages"] == {
+        "yolo_ms": {"current_2s": 6.2, "count_2s": 40},
+    }
+    assert projected["host_resources"]["cpu"] == {"overall_percent": 39, "cores": [{}]}
+    assert projected["host_resources"]["services"]["engine"] == {
+        "active": True, "cpu_percent": 77.2, "memory_mib": 1500,
+    }
+    assert projected["recorder"]["last_error"] == "Recording error"
+    assert projected["recorder"]["retention"]["storage_pressure"] is True
+    assert projected["remote_transport"]["output_fps"]["A"]["current_2s"] == 29.6
+    serialized = json.dumps(projected)
+    for forbidden in (
+        "never-public", "/home/private", "effective_config_sha256", "backend_file",
+        "internal_private", "private_bus", "tasks", "sampled_at_monotonic_ns",
+        "private_frame_counter", "camera_errors", "track_id", "pid",
+    ):
+        assert forbidden not in serialized
 
 
 def test_shared_recording_revision_cache_does_not_hide_catalog_from_fresh_viewer(

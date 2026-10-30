@@ -205,7 +205,9 @@ class RemoteServer:
             recorder_status_path=self.recorder_status_path,
             attendance_path=self.attendance_path,
         )
-        self.resources = HostResourceSampler() if self.profile == "operator" else None
+        # Both authorized profiles use a bounded one-second resource snapshot.
+        # Shared access receives only the whitelisted health projection.
+        self.resources = HostResourceSampler()
         self.display_power = DisplayPower() if self.profile == "operator" else None
         self.attendance_calendar = AttendanceCalendar(self.recordings, self.attendance_path)
         self._shared_cache = AsyncTtlLru(max_entries=64)
@@ -327,7 +329,7 @@ class RemoteServer:
             return self._json(
                 {
                     "profile": "shared",
-                    "pages": ["attendance", "recordings"],
+                    "pages": ["health", "attendance", "recordings"],
                     "capabilities": {
                         "live": True,
                         "live_overlays": False,
@@ -439,10 +441,19 @@ class RemoteServer:
         )
         if status is None:
             return self._json({"error": "engine status unavailable or stale"}, status_code=503)
-        if self.profile == "shared":
-            return self._json(shared_status(status))
-        status = dict(status)
         assert self.resources is not None
+        if self.profile == "shared":
+            resources = await run_in_threadpool(self.resources.snapshot)
+            transport = self.previews.metrics_snapshot()
+            recorder = await run_in_threadpool(
+                read_recorder_status,
+                path=self.recorder_status_path,
+                max_age_seconds=5.0,
+            )
+            return self._json(shared_status(
+                status, resources=resources, transport=transport, recorder=recorder,
+            ))
+        status = dict(status)
         status["host_resources"] = await run_in_threadpool(self.resources.snapshot)
         status["remote_transport"] = self.previews.metrics_snapshot()
         recorder = await run_in_threadpool(

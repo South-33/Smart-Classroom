@@ -434,6 +434,18 @@ The `shared` listener always binds to `127.0.0.1:8766`. Both serve the same Vite
 build. A small `/api/v1/bootstrap` profile removes unavailable tabs and controls
 from the common React tree. The security boundary is still the server route
 table: admin and control routes are not registered by the shared process.
+The authenticated shared profile includes **Health**, Attendance and Recordings.
+Health reuses the same dashboard card layout with a strict server-side allowlist
+of read-only rates, model timings, temperatures, memory, power, services,
+recorder state and storage headroom. It never forwards raw engine status,
+process IDs, sensitive paths, model/registry identifiers or full resource
+diagnostics. The sampler is bounded to one read per second per listener; shared
+requests cannot start engine or recording work. Without a valid viewer cookie,
+the public site shows Link required rather than even an empty Health panel.
+The existing Recordings player is identical for both profiles: timeline scrub,
+back/forward ten seconds, speed, play/pause, day selection and saved footage
+remain enabled for authenticated viewers. Identity edits and storage-detail
+administration remain unavailable from shared access.
 
 The optional operator bearer token is a service credential, not a public user
 session. The browser keeps it only in session storage. Static and API responses
