@@ -1,0 +1,544 @@
+{
+  "date": "2026-10-31",
+  "kind": "browser_enrollment_hill_climb",
+  "limits": [
+    "Windows laptop browser engines and synthetic camera fixtures; not physical iOS 17, Android, tablet or actual webcam qualification.",
+    "Full SDK detectForVideo calls include more than GPU kernel execution. Direct task tests omit camera, worker transfer, UI and display.",
+    "App timing is its last completed one-second diagnostic window, not whole-scan or physical camera-to-screen latency.",
+    "Browser renderer strings can be masked. WebKit Apple GPU and Firefox Radeon labels on Windows do not identify physical Apple/Radeon hardware.",
+    "UI tests mock Convex/R2 calls. No identity is created, replaced or modified.",
+    "Chromium/Firefox canvas camera uses four retained JPEGs with a 2.2-second moving frontal fixture followed by still poses. WebKit uses an encoded fixture with brightness offset .06 and a mirrored left view for right. These tests do not establish natural-motion sharpness or recognition accuracy.",
+    "A softer, darker encoded right view was rejected in WebKit; it was not forced through by lowering quality thresholds.",
+    "The startup test uses normal development-server networking and a fresh then warm Chromium cache. It does not establish startup on a phone or different network."
+  ],
+  "decisions": {
+    "tracker": "Keep the pinned MediaPipe two-face task, one active model, worker preferred and compatibility fallback.",
+    "loading": "Fetch model/SIMD WASM from HTML startup; load foreground SDK only on compatibility fallback. Neutral preparation until the first real camera result.",
+    "capture": "Prefer 60 FPS; require 200ms steady hold and at least three qualifying camera samples for every pose; retain the sharpest source and its metadata.",
+    "single_face_rejected": "RTX task p50 saved 2.1ms; loses continuous second-face search and changes landmark smoothing. A new count detector was not justified by this measurement.",
+    "scheduler_rejected": "Continuous latest-notification trial did not consistently beat after-analysis scheduling. Keep the simple after-analysis loop; use actual camera metadata for duplicate filtering and snapshot clock for inference/motion.",
+    "lower_delegate_trigger_rejected": "Trial at >33.3ms on Firefox gave GPU ~50ms versus CPU ~232ms warm /283ms cold, plus ~2399ms GPU return startup. Retain >66.7ms trigger; do not extrapolate Chromium CPU timings to Firefox.",
+    "delegate_cold_fix": "Exclude the first CPU face call before early-abandon comparison. Unit check reproduces cold286ms followed by warm15-16ms without rejecting a useful CPU.",
+    "guidance": "No 90ms guidance throttle; shorten color transitions from200 to60ms. This does not establish the end-to-end marker delay on iPhone."
+  },
+  "direct_task": {
+    "method": "Chromium, 288x512 frontal input, ten warmups then thirty timed full synchronous detectForVideo calls per configuration, matrix enabled, blendshape output disabled. Actual WebGL renderer recorded.",
+    "rows": [
+      {
+        "args": [],
+        "delegate": "CPU",
+        "numFaces": 2,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "p50": 14.5,
+        "p95": 15.1
+      },
+      {
+        "args": [],
+        "delegate": "CPU",
+        "numFaces": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "p50": 12.1,
+        "p95": 13.7
+      },
+      {
+        "args": [],
+        "delegate": "GPU",
+        "numFaces": 2,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "p50": 93.4,
+        "p95": 97.2
+      },
+      {
+        "args": [],
+        "delegate": "GPU",
+        "numFaces": 1,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "p50": 72.5,
+        "p95": 78.7
+      },
+      {
+        "args": [
+          "--enable-gpu",
+          "--ignore-gpu-blocklist",
+          "--use-angle=d3d11"
+        ],
+        "delegate": "CPU",
+        "numFaces": 2,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "p50": 14.7,
+        "p95": 16.1
+      },
+      {
+        "args": [
+          "--enable-gpu",
+          "--ignore-gpu-blocklist",
+          "--use-angle=d3d11"
+        ],
+        "delegate": "CPU",
+        "numFaces": 1,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "p50": 12.2,
+        "p95": 14.8
+      },
+      {
+        "args": [
+          "--enable-gpu",
+          "--ignore-gpu-blocklist",
+          "--use-angle=d3d11"
+        ],
+        "delegate": "GPU",
+        "numFaces": 2,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "p50": 8.4,
+        "p95": 9.5
+      },
+      {
+        "args": [
+          "--enable-gpu",
+          "--ignore-gpu-blocklist",
+          "--use-angle=d3d11"
+        ],
+        "delegate": "GPU",
+        "numFaces": 1,
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "p50": 6.3,
+        "p95": 7.2
+      }
+    ]
+  },
+  "scheduler_screen": [
+    {
+      "browser": "chromium",
+      "kind": "worker",
+      "delegate": "GPU",
+      "renderer": "ANGLE (AMD, AMD Radeon(TM) 760M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "startup": 2302.6,
+      "modes": [
+        {
+          "mode": "after-work",
+          "completedFps": 58.083,
+          "summary": {
+            "snapshot": {
+              "p50": 0.2,
+              "p95": 0.3
+            },
+            "resize": {
+              "p50": 0,
+              "p95": 0.1
+            },
+            "task": {
+              "p50": 12.8,
+              "p95": 13.8
+            },
+            "transfer": {
+              "p50": 1.3,
+              "p95": 2.5
+            },
+            "total": {
+              "p50": 14.4,
+              "p95": 15.8
+            },
+            "interval": {
+              "p50": 16.6,
+              "p95": 17.6
+            },
+            "idle": {
+              "p50": 2.2,
+              "p95": 4.4
+            },
+            "videoAdvance": {
+              "p50": 14.407,
+              "p95": 15.901
+            }
+          }
+        },
+        {
+          "mode": "latest-notification",
+          "completedFps": 46.133,
+          "summary": {
+            "snapshot": {
+              "p50": 0.2,
+              "p95": 0.3
+            },
+            "resize": {
+              "p50": 0,
+              "p95": 0.1
+            },
+            "task": {
+              "p50": 11.7,
+              "p95": 13.6
+            },
+            "transfer": {
+              "p50": 1.2,
+              "p95": 1.5
+            },
+            "total": {
+              "p50": 13.1,
+              "p95": 15.2
+            },
+            "interval": {
+              "p50": 16.8,
+              "p95": 33.8
+            },
+            "idle": {
+              "p50": 4.1,
+              "p95": 21
+            },
+            "videoAdvance": {
+              "p50": 13.135,
+              "p95": 15.175
+            }
+          }
+        },
+        {
+          "mode": "after-work",
+          "completedFps": 58.044,
+          "summary": {
+            "snapshot": {
+              "p50": 0.1,
+              "p95": 0.3
+            },
+            "resize": {
+              "p50": 0,
+              "p95": 0.1
+            },
+            "task": {
+              "p50": 11.2,
+              "p95": 12.7
+            },
+            "transfer": {
+              "p50": 1.2,
+              "p95": 1.4
+            },
+            "total": {
+              "p50": 12.5,
+              "p95": 14
+            },
+            "interval": {
+              "p50": 16.7,
+              "p95": 17.4
+            },
+            "idle": {
+              "p50": 4.2,
+              "p95": 5.2
+            },
+            "videoAdvance": {
+              "p50": 12.559,
+              "p95": 13.934
+            }
+          }
+        },
+        {
+          "mode": "latest-notification",
+          "completedFps": 53.739,
+          "summary": {
+            "snapshot": {
+              "p50": 0.2,
+              "p95": 0.3
+            },
+            "resize": {
+              "p50": 0,
+              "p95": 0.1
+            },
+            "task": {
+              "p50": 12.5,
+              "p95": 14.2
+            },
+            "transfer": {
+              "p50": 1.3,
+              "p95": 2.1
+            },
+            "total": {
+              "p50": 14,
+              "p95": 16
+            },
+            "interval": {
+              "p50": 16.8,
+              "p95": 33.4
+            },
+            "idle": {
+              "p50": 3,
+              "p95": 19
+            },
+            "videoAdvance": {
+              "p50": 13.965,
+              "p95": 15.865
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "browser_flow_checks": [
+    {
+      "browser": "chromium",
+      "preparation": {
+        "neutral": true,
+        "dotsHidden": true
+      },
+      "poses": [
+        "frontal",
+        "vertical",
+        "left_34",
+        "right_34"
+      ],
+      "uploads": 8,
+      "motion_fixture_rejected_before_stop": true,
+      "upload_overlaps_capture": true,
+      "page_errors": [],
+      "diagnostic_window": {
+        "tracker": {
+          "kind": "worker",
+          "delegate": "GPU",
+          "renderer": "ANGLE (AMD, AMD Radeon(TM) 760M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+        },
+        "camera": {
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 60,
+          "measuredPreviewFps": 60
+        },
+        "trackedFps": 28,
+        "meanMs": {
+          "snapshot": 1.421,
+          "resize": 0.038,
+          "task": 18.479,
+          "transferAndGuidance": 2.39,
+          "tuning": 0,
+          "total": 22.383
+        },
+        "maximumResultMs": 28.4
+      }
+    },
+    {
+      "browser": "webkit",
+      "preparation": {
+        "neutral": true,
+        "dotsHidden": true
+      },
+      "poses": [
+        "frontal",
+        "vertical",
+        "left_34",
+        "right_34"
+      ],
+      "uploads": 8,
+      "motion_fixture_rejected_before_stop": false,
+      "upload_overlaps_capture": true,
+      "page_errors": [],
+      "diagnostic_window": {
+        "tracker": {
+          "kind": "main",
+          "delegate": "GPU",
+          "renderer": "Apple GPU"
+        },
+        "camera": {
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 60,
+          "measuredPreviewFps": null
+        },
+        "trackedFps": 43,
+        "meanMs": {
+          "snapshot": 0.545,
+          "resize": 0.273,
+          "task": 14.455,
+          "transferAndGuidance": 0.068,
+          "tuning": 0,
+          "total": 15.409
+        },
+        "maximumResultMs": 18
+      }
+    },
+    {
+      "browser": "firefox",
+      "preparation": {
+        "neutral": true,
+        "dotsHidden": true
+      },
+      "poses": [
+        "frontal",
+        "vertical",
+        "left_34",
+        "right_34"
+      ],
+      "uploads": 8,
+      "motion_fixture_rejected_before_stop": true,
+      "upload_overlaps_capture": true,
+      "page_errors": [],
+      "diagnostic_window": {
+        "tracker": {
+          "kind": "worker",
+          "delegate": "GPU",
+          "renderer": "ANGLE (AMD, Radeon R9 200 Series Direct3D11 vs_5_0 ps_5_0), or similar"
+        },
+        "camera": {
+          "width": 1080,
+          "height": 1920,
+          "measuredPreviewFps": null
+        },
+        "trackedFps": 12,
+        "meanMs": {
+          "snapshot": 0.077,
+          "resize": 0.462,
+          "task": 60.692,
+          "transferAndGuidance": 0.615,
+          "tuning": 0,
+          "total": 62
+        },
+        "maximumResultMs": 69
+      }
+    },
+    {
+      "browser": "chromium",
+      "preparation": {
+        "neutral": true,
+        "dotsHidden": true
+      },
+      "poses": [
+        "frontal",
+        "vertical",
+        "left_34",
+        "right_34"
+      ],
+      "uploads": 8,
+      "motion_fixture_rejected_before_stop": true,
+      "upload_overlaps_capture": true,
+      "page_errors": [],
+      "diagnostic_window": {
+        "tracker": {
+          "kind": "worker",
+          "delegate": "CPU",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        "camera": {
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 60,
+          "measuredPreviewFps": 58
+        },
+        "trackedFps": 26,
+        "meanMs": {
+          "snapshot": 4.773,
+          "resize": 0.038,
+          "task": 15.946,
+          "transferAndGuidance": 1.296,
+          "tuning": 0,
+          "total": 22.088
+        },
+        "maximumResultMs": 25.4
+      },
+      "configuration": "default headless Chromium / software WebGL; bounded CPU selection"
+    }
+  ],
+  "startup": [
+    {
+      "warm": false,
+      "wallMs": 2497,
+      "readyAfterNavigationMs": 2493.4,
+      "waitMs": 2357.9,
+      "kind": "worker",
+      "renderer": "ANGLE (AMD, AMD Radeon(TM) 760M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "resources": [
+        {
+          "asset": "vision_wasm_internal.wasm",
+          "start": 9.5,
+          "duration": 407.2,
+          "bytes": 3244503
+        },
+        {
+          "asset": "face_landmarker.task",
+          "start": 9.5,
+          "duration": 413.1,
+          "bytes": 0
+        }
+      ]
+    },
+    {
+      "warm": true,
+      "wallMs": 452,
+      "readyAfterNavigationMs": 449.6,
+      "waitMs": 388,
+      "kind": "worker",
+      "renderer": "ANGLE (AMD, AMD Radeon(TM) 760M (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "resources": [
+        {
+          "asset": "face_landmarker.task",
+          "start": 5.1,
+          "duration": 16.3,
+          "bytes": 0
+        },
+        {
+          "asset": "vision_wasm_internal.wasm",
+          "start": 5.1,
+          "duration": 61.3,
+          "bytes": 0
+        }
+      ]
+    }
+  ],
+  "embedding_blur_diagnostic": {
+    "method": "Laptop AdaFace checkpoint, fixed YuNet five-point alignment per image; add Gaussian blur to aligned112x112 source; compare cosine to that same source. No enrollment writes.",
+    "sigma": [
+      0,
+      0.5,
+      1,
+      1.5,
+      2
+    ],
+    "cosine_range_by_sigma": [
+      [
+        1,
+        1
+      ],
+      [
+        0.997,
+        0.998
+      ],
+      [
+        0.964,
+        0.979
+      ],
+      [
+        0.909,
+        0.932
+      ],
+      [
+        0.81,
+        0.858
+      ]
+    ],
+    "conclusion": "Strong additional blur changes embeddings while vectors remain valid. No sharp same-angle recapture exists, so the original visible softness cannot be quantified as harmless or assigned a recognition accuracy cost."
+  },
+  "source_sha256": {
+    "src/App.tsx": "89eb13ed7dbd531bdfb111b805c75b90d4d2aea7ad4c4d0e1aa4ab3c430483bf",
+    "src/enrollment/camera.test.ts": "675771eb851c0751450ddc2cf946f07488ea6ec060cc14dfcee27bfbec9c89ac",
+    "src/enrollment/camera.ts": "f1c716a419599a36fc31cc4d744676227bfbe50be32aed450285503531bb8280",
+    "src/enrollment/cameraFrame.test.ts": "c12c30c2b6e134ab0b7806196783f89d8a054fba3a27f605b21f106217e46815",
+    "src/enrollment/cameraFrame.ts": "f38a33fa4e066553ed93ed4098a663fc04d265059c7036beb73549fef7c38bd1",
+    "src/enrollment/capturePolicy.test.ts": "c87f3dff136c041699c0d7fd020840edec57ca1cb8a529b47312be23c338610b",
+    "src/enrollment/capturePolicy.ts": "de17e333ea4f25d0f49c83924773a3ae5248bec332dd49675cd77a0a06c828d2",
+    "src/enrollment/sessionPolicy.test.ts": "c6efc405b28e7190ad6899d205e1b0a5f2bbfa8c843214e6f9752a66d6d9d6be",
+    "src/enrollment/sharpness.test.ts": "de5f75f4c14a91df8ef8c90fac60477d8ee204d37e8f560ff483556ac66e166b",
+    "src/enrollment/sharpness.ts": "ff9b8469d52c65e5238474e1764c0dfd460f1369d50014ba0c4ddb6d3245c3a3",
+    "src/enrollment/trackerPolicy.test.ts": "f6d09de2da89b5c74e117cacb89f57ec5ff05f862bd07c343927dc36d76fb0ad",
+    "src/enrollment/trackerPolicy.ts": "b89b9fadf349547de46827f8a0e237a9677869b0719d3c33b652372ec938b9a2",
+    "src/enrollment/upload.test.ts": "3a29fb9e84df67604d93113049d131212b48007be86bda61fd9c98af64e86de2",
+    "src/enrollment/upload.ts": "c39bc5f899d7ef76e3ea09fb95d277d6d3a93018a232bdf1cefeed69229d25a0",
+    "src/faceAssets.ts": "803f5651481f5b0cb8da0c6b35e76663097ba60fe2f1f49a52772104b16ebe24",
+    "src/faceGuidance.ts": "1386e3b6f377f6cfacf769f9e8625a194c35ba57cea60c6c16d8edea905b2bdb",
+    "src/faceTracker.ts": "b5f30e36aaaeffe50a54a935ebab9bea7e318c28f9e2260062fec8b1103fbae3",
+    "src/faceWorkerClassic.js": "87bf7e0ad0a126880e51261c20d4620f6c49da7822af464b47489e0692dba776",
+    "src/main.tsx": "a80dcb91da9f1dd02e8b64c31d056e8b5894c2e08efe3500d2ef03f996293d30",
+    "src/styles.css": "893522f4d576bf789b5083cfae9e381ef29c44c921a0a2e2e1187efa48093e56",
+    "src/vite-env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
+    "tsconfig.node.json": "6fe89b4e60263113d32e7db110936a5f1e2111a8a1389374ba3d019cbdf5fa93",
+    "vite.config.ts": "dd714af0284cc431d5895705f99de4ba1834e89a0a644819b67ef608d6d12c07"
+  },
+  "checks": [
+    "33 UI tests pass",
+    "Production typecheck/Knip/Vite build passes",
+    "All four browser configurations complete four poses and eight mock PUTs",
+    "Chromium/Firefox moving fixture produces no upload before it stops"
+  ]
+}

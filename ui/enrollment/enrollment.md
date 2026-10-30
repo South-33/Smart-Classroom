@@ -2,14 +2,21 @@
 
 ## Official student flow
 
-On page load, preload MediaPipe Face Landmarker (classic worker preferred;
-fallback for unsupported WebKit). The student enters a name, then authorizes
-the front camera. Preferred mode is 1080p/30 FPS with a 720p fallback. Live
+On page load, begin fetching the pinned model and SIMD WASM in parallel with
+page startup. Initialize MediaPipe Face Landmarker in a classic worker;
+load the foreground SDK only if the browser needs compatibility fallback.
+The student enters a name, then authorizes the front camera. Preferred mode
+is 1080p/60 FPS with a 720p fallback. These are preferences; browsers and
+cameras may deliver lower rates. FPS does not establish exposure or sharpness.
+Until the first camera analysis returns, show a neutral oval and Preparing
+your scan, with no red pose targets. Keep the preview composited during
+preparation so camera frame callbacks continue. Live
 tracking freezes one source frame, analyzes a 512-pixel view, and meters
 the detected face at 32x24. Camera delivery schedules the next analysis only
 after the previous one finishes; there is no queue or fixed analysis FPS cap.
 The immutable source is released after the decision. Only eligible candidates
-get a full-size canvas copy and sharpness measurement. The saved JPEG uses
+get a face sharpness measurement directly from that source. Only the best
+eligible frame needs a full-size canvas copy. The saved JPEG uses
 those same measured pixels, even if inference finishes after the head moves.
 One model stays active. GPU tracking gets a short real-face timing sample;
 only clearly slow tracking triggers one CPU trial. Keep CPU only for a clear
@@ -35,14 +42,19 @@ only after a new full-resolution candidate passes angle, framing, lighting
 and **face-only sharpness** checks: Laplacian variance on a 160-pixel facial
 crop, provisional minimum 80. Measuring the face instead of expanded hair
 or background prevents sharp background edges from hiding a soft face.
-Head angular velocity must be <=90°/second, with a short on-screen hint for
-fast turns or failed sharpness. Both defocus and motion smear are rejected.
-The hidden frontal view gets two separate sharp candidates; the sharper is
-saved and uploaded.
+Every pose requires a 200ms steady window and at least three qualifying
+camera frames, sampled at least 60ms apart. Angular speed must be <=18 degrees
+per second and mean landmark movement <=.08 normalized image units/second.
+Rates use elapsed source time, so the boundary does not change with tracker
+FPS. A turn or loss of pose/framing resets the window. Choose the sharpest
+qualifying frame, retaining its own pose metadata and capture time. This
+reduces capture during turns; the sharpness threshold remains provisional
+and cannot prove all visible softness is harmless. Keep blur warnings readable
+while waiting.
 Each frame has one inference. Stability comes from successive camera frames,
 never a second inference of the same photo. The Jetson verifies untrusted
-poses independently. When the second frontal candidate is less sharp, the
-earlier JPEG retains its own pose measurement and source capture time.
+poses independently. Inference and motion checks use the source snapshot
+clock. A selected earlier JPEG retains its own pose measurement and source capture time.
 
 The browser reserves four Cloudflare R2 image slots when scanning starts.
 Each accepted frame starts JPEG encoding and two R2 PUTs immediately:
@@ -93,10 +105,19 @@ the original JPEGs in private R2 storage for future model changes; do not
 expire the enrollment/ prefix except under the institution's biometric
 retention and erasure policy.
 
-For device profiling, append ?debug=1 to the enrollment URL. It displays
-the camera track's reported FPS setting, tracker worker/fallback type,
-measured analysis FPS and average/maximum snapshot-to-result latency. The camera setting
-is not a measured display frame rate.
+For device profiling, append ?debug=1 to the enrollment URL. Copy diagnostics
+retains the build, browser, actual WebGL renderer, camera settings and measured
+preview/tracking rates, plus snapshot, resize, task, transfer/guidance, tuning
+and snapshot-to-result timings. It includes current pose, lighting and hold
+state, but no name, session token or photos. The next-animation-callback wait
+is not a physical camera-to-screen measurement. Camera settings do not prove
+measured delivery. A high-performance GPU hint cannot force a discrete GPU.
+The [browser hill climb](receipts/browser-hill-climb-20261031.json) separates
+actual RTX measurements from software rendering and an integrated-GPU app run.
+Keep two-face tracking: one-face mode saved about 2ms on the RTX task check,
+but changes detection/smoothing behavior and needs a separate multi-face
+safeguard. The continuous-notification scheduler did not give a consistent
+benefit in its limited comparison, so retain the simpler after-analysis loop.
 Normal student UI does not show it. The 11.6-second real head-turn video
 completed all four captures in desktop Chromium, while a deliberately
 defocused copy was rejected. This threshold has **not** been calibrated

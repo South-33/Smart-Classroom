@@ -23,7 +23,7 @@ export function laplacianVariance(pixels: ArrayLike<number>, side: number): numb
 }
 
 export function faceSharpness(
-  source: HTMLCanvasElement,
+  source: HTMLCanvasElement | ImageBitmap,
   bounds: { minX: number; minY: number; maxX: number; maxY: number },
 ): number {
   if (!context) {

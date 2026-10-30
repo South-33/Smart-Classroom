@@ -16,13 +16,13 @@ it("keeps the measured pixels when the live camera advances during inference", a
 });
 
 it("uses camera delivery callbacks and cancels them on cleanup", () => {
-  const requestVideoFrameCallback = vi.fn(() => 42);
+  const requestVideoFrameCallback = vi.fn((_next: VideoFrameRequestCallback) => 42);
   const cancelVideoFrameCallback = vi.fn();
   const video = { requestVideoFrameCallback, cancelVideoFrameCallback } as unknown as HTMLVideoElement;
   const next = vi.fn();
   const cancel = onCameraFrame(video, next);
-  expect(requestVideoFrameCallback).toHaveBeenCalledWith(next);
-  expect(next).not.toHaveBeenCalled();
+  requestVideoFrameCallback.mock.calls[0][0](12, { mediaTime: .4 } as VideoFrameCallbackMetadata);
+  expect(next).toHaveBeenCalledWith(12, .4);
   cancel();
   expect(cancelVideoFrameCallback).toHaveBeenCalledWith(42);
 });

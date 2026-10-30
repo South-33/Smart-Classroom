@@ -3,38 +3,33 @@
 let tracker;
 let delegate = "GPU";
 self.onmessage = async (event) => {
-  const { type, version, frame, timestamp } = event.data;
+  const { type, assets, frame, timestamp } = event.data;
   if (type === "init") {
     try {
-      const base = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + version;
-      importScripts(base + "/vision_bundle.js");
-      const fileset = await self.Vision.FilesetResolver.forVisionTasks(base + "/wasm");
+      if (typeof OffscreenCanvas === "undefined") throw new Error("Background canvas unsupported");
+      importScripts(assets.bundle);
+      const fileset = await self.Vision.FilesetResolver.forVisionTasks(assets.wasm);
       const options = {
         runningMode: "VIDEO", numFaces: 2,
         outputFaceBlendshapes: false, outputFacialTransformationMatrixes: true,
         minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       };
-      try {
-        tracker = await self.Vision.FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-            delegate: "GPU",
-          },
-          ...options,
+      let canvas;
+      const create = async (target) => {
+        canvas = new OffscreenCanvas(256, 256);
+        canvas.getContext("webgl2", { powerPreference: target === "GPU" ? "high-performance" : "default" });
+        return self.Vision.FaceLandmarker.createFromOptions(fileset, {
+          canvas, baseOptions: { modelAssetPath: assets.model, delegate: target }, ...options,
         });
-      } catch {
-        delegate = "CPU";
-        tracker = await self.Vision.FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-            delegate: "CPU",
-          },
-          ...options,
-        });
-      }
+      };
+      try { tracker = await create("GPU"); }
+      catch { delegate = "CPU"; tracker = await create("CPU"); }
       tracker.detectForVideo(new OffscreenCanvas(256, 256), 1);
-      self.postMessage({ type: "ready", delegate });
+      const gl = canvas.getContext("webgl2");
+      const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+      const renderer = gl ? gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "Unknown";
+      self.postMessage({ type: "ready", delegate, renderer });
     } catch (error) {
       self.postMessage({ type: "error", error: String(error) });
     }
@@ -52,7 +47,9 @@ self.onmessage = async (event) => {
   }
   if (type !== "frame" || !frame) return;
   try {
-    self.postMessage({ type: "result", result: tracker.detectForVideo(frame, timestamp) });
+    const start = performance.now();
+    const result = tracker.detectForVideo(frame, timestamp);
+    self.postMessage({ type: "result", result, taskMs: performance.now() - start });
   } catch (error) {
     self.postMessage({ type: "error", error: String(error) });
   } finally {

@@ -21,11 +21,14 @@ export async function freezeCameraFrame(video: HTMLVideoElement) {
 
 // Schedule only after the current analysis finishes. Newer camera frames replace
 // skipped frames naturally; there is no inference queue and no fixed FPS cap.
-export function onCameraFrame(video: HTMLVideoElement, next: (time: number) => void): () => void {
+export function onCameraFrame(video: HTMLVideoElement, next: (time: number, mediaTime: number) => void): () => void {
   if (typeof video.requestVideoFrameCallback === "function") {
-    const id = video.requestVideoFrameCallback(next);
+    const id = video.requestVideoFrameCallback((time, info) => next(time, info.mediaTime));
     return () => video.cancelVideoFrameCallback(id);
   }
-  const id = requestAnimationFrame(next);
+  const id = requestAnimationFrame((time) => {
+    const count = video.getVideoPlaybackQuality?.().totalVideoFrames;
+    next(time, count || video.currentTime);
+  });
   return () => cancelAnimationFrame(id);
 }

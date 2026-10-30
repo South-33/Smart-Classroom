@@ -17,7 +17,7 @@ describe("camera startup", () => {
     await expect(requestCameraStream(100, async () => stream)).resolves.toBe(stream);
   });
 
-  it("prefers 1080p front camera at up to 30 FPS without forcing one resolution", async () => {
+  it("requests a 60 FPS front camera while allowing available modes", async () => {
     const stream = fakeStream();
     const request = vi.fn(async (_constraints: MediaStreamConstraints) => stream);
     await expect(requestCameraStream(100, request)).resolves.toBe(stream);
@@ -26,7 +26,7 @@ describe("camera startup", () => {
     expect(video.facingMode).toBe("user");
     expect(video.width).toEqual({ ideal: 1920 });
     expect(video.height).toEqual({ ideal: 1080 });
-    expect(video.frameRate).toEqual({ ideal: 30, max: 30 });
+    expect(video.frameRate).toEqual({ ideal: 60 });
   });
 
   it("fails clearly and closes a stream that arrives after timeout", async () => {
@@ -67,9 +67,7 @@ describe("camera startup", () => {
   it("keeps the front camera if high-resolution FPS mode is unavailable", async () => {
     const stream = fakeStream();
     const request = vi.fn(async (constraints: MediaStreamConstraints) => {
-      if ((constraints.video as MediaTrackConstraints)?.frameRate
-          && typeof (constraints.video as MediaTrackConstraints).frameRate === "object"
-          && "max" in ((constraints.video as MediaTrackConstraints).frameRate as object)) {
+      if (((constraints.video as MediaTrackConstraints)?.width as ConstrainULongRange)?.ideal === 1920) {
         throw new DOMException("Unsupported frame rate", "OverconstrainedError");
       }
       return stream;

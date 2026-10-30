@@ -1,9 +1,7 @@
-import { FaceLandmarker, FilesetResolver, type FaceLandmarkerResult } from "@mediapipe/tasks-vision";
-import { dependencies } from "../package.json";
+import type { FaceLandmarker, FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import type { Delegate } from "./enrollment/trackerPolicy";
+import { FACE_ASSETS } from "./faceAssets";
 
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + dependencies["@mediapipe/tasks-vision"] + "/wasm";
-const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 export type FaceLandmark = { x: number; y: number; z?: number };
 export type FaceGuidanceResult = {
   yaw: number; pitch: number; roll: number;
@@ -17,10 +15,16 @@ lightCanvas.width = 32;
 lightCanvas.height = 24;
 const lightCtx = lightCanvas.getContext("2d", { willReadFrequently: true });
 
-async function createLandmarker(delegate: "GPU" | "CPU"): Promise<FaceLandmarker> {
-  const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-  return FaceLandmarker.createFromOptions(vision, {
-    baseOptions: { modelAssetPath: MODEL_URL, delegate },
+async function createLandmarker(delegate: Delegate): Promise<{ landmarker: FaceLandmarker; renderer: string }> {
+  // Worker tracking does not need another copy of the SDK on the UI thread.
+  const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+  const vision = await FilesetResolver.forVisionTasks(FACE_ASSETS.wasm);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const gl = canvas.getContext("webgl2", { powerPreference: delegate === "GPU" ? "high-performance" : "default" });
+  const landmarker = await FaceLandmarker.createFromOptions(vision, {
+    canvas,
+    baseOptions: { modelAssetPath: FACE_ASSETS.model, delegate },
     runningMode: "VIDEO",
     numFaces: 2,
     outputFaceBlendshapes: false,
@@ -29,15 +33,17 @@ async function createLandmarker(delegate: "GPU" | "CPU"): Promise<FaceLandmarker
     minFacePresenceConfidence: 0.5,
     minTrackingConfidence: 0.5,
   });
+  const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+  return { landmarker, renderer: gl ? gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "Unknown" };
 }
 
-export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker; delegate: Delegate }> {
+export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker; delegate: Delegate; renderer: string }> {
   // faceTracker owns the one cached tracker. A retry needs a fresh model,
   // especially after a lost graphics context or a failed video inference.
   try {
-    return { landmarker: await createLandmarker("GPU"), delegate: "GPU" };
+    return { ...await createLandmarker("GPU"), delegate: "GPU" };
   } catch {
-    return { landmarker: await createLandmarker("CPU"), delegate: "CPU" };
+    return { ...await createLandmarker("CPU"), delegate: "CPU" };
   }
 }
 
@@ -66,15 +72,6 @@ function lighting(frame: HTMLCanvasElement, bounds: FaceGuidanceResult["bounds"]
   }
   const mean = sum / 768;
   return { brightnessMean: Math.round(mean), brightnessStd: Math.round(Math.sqrt(Math.max(0, squares / 768 - mean * mean))) };
-}
-
-export function analyzeFaceFrame(
-  landmarker: FaceLandmarker,
-  frame: HTMLCanvasElement,
-  previous: FaceLandmark[] | null,
-  time: number,
-): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
-  return analyzeFaceDetection(landmarker.detectForVideo(frame, time), frame, previous);
 }
 
 export function analyzeFaceDetection(

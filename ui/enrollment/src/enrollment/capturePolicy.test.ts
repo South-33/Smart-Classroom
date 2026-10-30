@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureQualityOk, faceFitsOval, framingHeat, headSpeedDegreesPerSecond, isSweepFrameStable, MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { captureMotionSteady, captureQualityOk, faceFitsOval, framingHeat, headSpeedDegreesPerSecond, isSweepFrameStable, MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -51,7 +51,7 @@ describe("sweep capture policy", () => {
       ...centeredTurn, bounds: { minX: 0.01, maxX: 0.30, minY: 0.31, maxY: 0.71 },
     }, 720, 1280, 300, 380)).toBe(false);
   });
-  it("keeps framing feedback independent from the pose and accepts sharp moving faces", () => {
+  it("keeps framing feedback independent from pose and capture motion checks", () => {
     const moving = { ...face, yaw: -22, stability: 0.12 };
     expect(ovalQualityOk(moving, true)).toBe(true);
     expect(ovalQualityOk(moving, false)).toBe(false);
@@ -78,8 +78,16 @@ describe("sweep capture policy", () => {
   it("holds fast turns until their angular velocity is safe for capture", () => {
     const prior = { yaw: 0, pitch: 0 };
     expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 100)).toBeGreaterThan(MAX_CAPTURE_HEAD_SPEED);
-    expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 300)).toBeLessThan(MAX_CAPTURE_HEAD_SPEED);
+    expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 1500)).toBeLessThan(MAX_CAPTURE_HEAD_SPEED);
     expect(headSpeedDegreesPerSecond(null, prior, 100)).toBe(Infinity);
+  });
+  it("uses motion per second so 30 and 60 FPS have the same capture boundary", () => {
+    expect(captureMotionSteady(5, .001, 1000 / 30)).toBe(true);
+    expect(captureMotionSteady(5, .0005, 1000 / 60)).toBe(true);
+    expect(captureMotionSteady(5, .006, 1000 / 30)).toBe(false);
+    expect(captureMotionSteady(5, .003, 1000 / 60)).toBe(false);
+    expect(captureMotionSteady(60, .0001, 33)).toBe(false);
+    expect(captureMotionSteady(Infinity, 0, 33)).toBe(false);
   });
   it("warms the oval as distance improves without showing capture success", () => {
     expect(framingHeat({ ...face, scale: .1 }, true)).toBeLessThan(framingHeat({ ...face, scale: .2 }, true));

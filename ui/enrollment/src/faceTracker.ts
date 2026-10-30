@@ -1,16 +1,18 @@
 import type { FaceLandmarkerResult } from "@mediapipe/tasks-vision";
-import { dependencies } from "../package.json";
+import { FACE_ASSETS } from "./faceAssets";
 import { DelegateTrial, type Delegate } from "./enrollment/trackerPolicy";
 import {
-  analyzeFaceDetection, analyzeFaceFrame, loadFaceLandmarker,
+  analyzeFaceDetection, loadFaceLandmarker,
   type FaceGuidanceResult, type FaceLandmark,
 } from "./faceGuidance";
 
-type Analysis = { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null };
+type Analysis = { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null;
+  timing: { taskMs: number; transferMs: number; bitmapMs: number; guidanceMs: number; tuningMs: number } };
 
 export type FaceTracker = {
   kind: "worker" | "main";
   readonly delegate: Delegate;
+  readonly renderer: string;
   analyze(frame: HTMLCanvasElement, previous: FaceLandmark[] | null, timestamp: number): Promise<Analysis>;
   close?(): void;
 };
@@ -26,12 +28,14 @@ async function createWorkerTracker(): Promise<TrackerEngine> {
   }
   const worker = new Worker(new URL("./faceWorkerClassic.js", import.meta.url));
   let delegate: Delegate = "GPU";
+  let renderer = "Unknown";
   try {
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error("Background tracker startup timed out")), 12_000);
-      worker.onmessage = (event: MessageEvent<{ type: string; error?: string; delegate?: Delegate }>) => {
+      worker.onmessage = (event: MessageEvent<{ type: string; error?: string; delegate?: Delegate; renderer?: string }>) => {
         if (event.data.type === "ready") {
           delegate = event.data.delegate ?? "GPU";
+          renderer = event.data.renderer ?? "Unknown";
           clearTimeout(timeout);
           resolve();
         } else if (event.data.type === "error") {
@@ -43,7 +47,7 @@ async function createWorkerTracker(): Promise<TrackerEngine> {
         clearTimeout(timeout);
         reject(new Error(event.message || "Background tracker unavailable"));
       };
-      worker.postMessage({ type: "init", version: dependencies["@mediapipe/tasks-vision"] });
+      worker.postMessage({ type: "init", assets: FACE_ASSETS });
     });
   } catch (cause) {
     worker.terminate();
@@ -53,6 +57,7 @@ async function createWorkerTracker(): Promise<TrackerEngine> {
   return {
     kind: "worker",
     get delegate() { return delegate; },
+    get renderer() { return renderer; },
     close() { worker.terminate(); },
     async setDelegate(next) {
       await new Promise<void>((resolve, reject) => {
@@ -73,21 +78,27 @@ async function createWorkerTracker(): Promise<TrackerEngine> {
       });
     },
     async analyze(frame, previous, timestamp) {
+      const started = performance.now();
       const bitmap = await createImageBitmap(frame);
+      const sent = performance.now();
       return new Promise<Analysis>((resolve, reject) => {
         const timeout = setTimeout(() => {
           worker.terminate();
           reject(new Error("Face tracker timed out. Try again."));
         }, 2500);
         worker.onmessage = (event: MessageEvent<{
-          type: string; result?: FaceLandmarkerResult; error?: string;
+          type: string; result?: FaceLandmarkerResult; error?: string; taskMs: number;
         }>) => {
           clearTimeout(timeout);
           if (event.data.type === "error") {
             reject(new Error(event.data.error || "Face tracking failed"));
           } else if (event.data.type === "result" && event.data.result) {
             try {
-              resolve(analyzeFaceDetection(event.data.result, frame, previous));
+              const received = performance.now();
+              const analysis = analyzeFaceDetection(event.data.result, frame, previous);
+              resolve({ ...analysis, timing: { taskMs: event.data.taskMs,
+                transferMs: Math.max(0, received - sent - event.data.taskMs), bitmapMs: sent - started,
+                guidanceMs: performance.now() - received, tuningMs: 0 } });
             } catch (cause) {
               reject(cause);
             }
@@ -113,13 +124,19 @@ async function mainThreadTracker(): Promise<TrackerEngine> {
   return {
     kind: "main",
     get delegate() { return delegate; },
+    get renderer() { return loaded.renderer; },
     async setDelegate(next) {
       await tracker.setOptions({ baseOptions: { delegate: next } });
       delegate = next;
     },
     close() { tracker.close(); },
     async analyze(frame, previous, timestamp) {
-      return analyzeFaceFrame(tracker, frame, previous, timestamp);
+      const start = performance.now();
+      const detected = tracker.detectForVideo(frame, timestamp);
+      const afterTask = performance.now();
+      const analysis = analyzeFaceDetection(detected, frame, previous);
+      return { ...analysis, timing: { taskMs: afterTask - start, transferMs: 0, bitmapMs: 0,
+        guidanceMs: performance.now() - afterTask, tuningMs: 0 } };
     },
   };
 }
@@ -130,6 +147,7 @@ function tuneTracker(engine: TrackerEngine): FaceTracker {
   return {
     kind: engine.kind,
     get delegate() { return engine.delegate; },
+    get renderer() { return engine.renderer; },
     close() { engine.close?.(); },
     analyze(frame, previous, timestamp) {
       // Camera retry can overlap the prior run's last RPC. Serialize at the
@@ -139,12 +157,14 @@ function tuneTracker(engine: TrackerEngine): FaceTracker {
         const analysis = await engine.analyze(frame, previous, timestamp);
         const next = trial.observe(performance.now() - start, analysis.result.faceCount);
         if (next) {
+          const tuningStarted = performance.now();
           try { await engine.setDelegate(next); }
           catch (cause) {
             trial.stop();
             if (next !== "CPU" || (cause instanceof Error && cause.message.includes("timed out"))) throw cause;
             await engine.setDelegate("GPU");
           }
+          analysis.timing.tuningMs = performance.now() - tuningStarted;
         }
         return analysis;
       });

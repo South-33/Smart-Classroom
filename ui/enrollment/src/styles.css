@@ -109,6 +109,7 @@ button.quiet { background: transparent; color: #bdbdbd; }
   opacity: 0;
   transition: opacity .25s ease;
 }
+.diagnostics button { pointer-events: auto; min-height: 32px; padding: 4px 10px; margin: 6px 0 0 8px; font-size: 12px; }
 .camera-assembly[aria-hidden="false"] { opacity: 1; }
 .face-oval {
   --heat: 0;
@@ -138,13 +139,17 @@ button.quiet { background: transparent; color: #bdbdbd; }
   pointer-events: none;
   border-radius: inherit;
 }
+.face-oval.preparing .preview { opacity: .35; }
+.face-oval.preparing .pose-dot, .face-oval.preparing .face-markers { visibility: hidden; }
+.face-oval.preparing .oval-border { border-color: #777; box-shadow: none; }
+.preparing-state { align-items: center; }
 .oval-border {
   position: absolute;
   inset: -1px;
   border: 2px solid hsl(var(--heat) 80% 57%);
   box-shadow: 0 0 14px hsl(var(--heat) 85% 57% / .16), inset 0 0 15px #0008;
   border-radius: inherit;
-  transition: border-color .2s ease, box-shadow .2s ease;
+  transition: border-color .06s linear, box-shadow .06s linear;
 }
 .face-oval.locked .oval-border {
   border-color: #51d87b;
@@ -164,7 +169,7 @@ button.quiet { background: transparent; color: #bdbdbd; }
   border: 2px solid hsl(var(--heat, 0) 80% 65%);
   box-shadow: 0 0 0 4px #050505;
   transform: translate(-50%, -50%);
-  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+  transition: background .06s linear, border-color .06s linear, box-shadow .06s linear;
 }
 .pose-dot.top { top: 0; left: 50%; }
 .pose-dot.left { top: 50%; left: 0; }

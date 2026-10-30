@@ -4,12 +4,12 @@ import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
 import type { FaceTracker } from "./faceTracker";
 import type { FaceGuidanceResult, FaceLandmark } from "./faceGuidance";
-import { faceFitsOval, framingHeat, headSpeedDegreesPerSecond, isSweepFrameStable,
+import { captureMotionSteady, faceFitsOval, framingHeat, headSpeedDegreesPerSecond, isSweepFrameStable,
   MAX_CAPTURE_HEAD_SPEED, poseHeat, poseReady,
   STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
 import { faceSharpness, MIN_FACE_SHARPNESS } from "./enrollment/sharpness";
 import { requestCameraStream } from "./enrollment/camera";
-import { freezeCameraFrame, onCameraFrame } from "./enrollment/cameraFrame";
+import { onCameraFrame, freezeCameraFrame } from "./enrollment/cameraFrame";
 import { deadline, putJpeg } from "./enrollment/upload";
 
 type Stage = "name" | "permission" | "scan" | "finishing" | "done" | "error";
@@ -43,6 +43,9 @@ function canvas(width: number, height: number, max: number) {
 }
 function draw(dst: HTMLCanvasElement, src: CanvasImageSource) {
   dst.getContext("2d", { alpha: false })!.drawImage(src, 0, 0, dst.width, dst.height);
+}
+function playerFrameCount(player: HTMLVideoElement) {
+  return player.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
 }
 function jpeg(src: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => src.toBlob(
@@ -91,6 +94,7 @@ function Enrollment() {
   const [cameraReady, setCameraReady] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [modelError, setModelError] = useState(false);
+  const [trackerStarted, setTrackerStarted] = useState(false);
   const [ovalHeat, setOvalHeat] = useState(0);
   const [failureReason, setFailureReason] = useState("");
   const [heat, setHeat] = useState<Partial<Record<CapturePose, number>>>({});
@@ -98,6 +102,8 @@ function Enrollment() {
   const [errorMode, setErrorMode] = useState<"upload" | "scan" | "camera">("upload");
   const [stats, setStats] = useState("");
   const [debugError, setDebugError] = useState("");
+  const [copyStatus, setCopyStatus] = useState("Copy diagnostics");
+  const diagnostics = useRef<Record<string, unknown>>({});
   const video = useRef<HTMLVideoElement | null>(null);
   const oval = useRef<HTMLDivElement | null>(null);
   const marks = useRef<HTMLCanvasElement | null>(null);
@@ -110,7 +116,9 @@ function Enrollment() {
 
   useEffect(() => {
     alive.current = true;
+    const began = performance.now();
     void loadTracker().then((model) => {
+      diagnostics.current.trackerInitializationMs = Math.round(performance.now() - began);
       tracker.current = model;
       if (alive.current) setModelReady(true);
     }).catch(() => { if (alive.current) setModelError(true); });
@@ -159,8 +167,11 @@ function Enrollment() {
     setFailureReason("");
     setCurrentSession(null);
     setModelError(false);
+    setTrackerStarted(false);
     setStats("");
     setDebugError("");
+    setCopyStatus("Copy diagnostics");
+    diagnostics.current = { trackerInitializationMs: diagnostics.current.trackerInitializationMs };
   }
   function setup(r: Run): Promise<{ session: Session; plan: Plan }> {
     return (async () => {
@@ -363,27 +374,32 @@ function Enrollment() {
     if (stage !== "scan" || !cameraReady || !modelReady || !tracker.current || !video.current) return;
     const r = run.current;
     if (!r) return;
-    let active = true, cancelFrame = () => {}, lastMediaTime = -1, lastTry = -Infinity;
-    let lastUi = -Infinity, lastReport = performance.now(), samples = 0, totalMs = 0, maxMs = 0;
+    let active = true, lastTry = -Infinity, lastMediaTime = -1;
+    let cancelFrame = () => {};
+    let lastReport = performance.now(), samples = 0, totalMs = 0, maxMs = 0;
+    let lastPresented = playerFrameCount(video.current!);
+    let taskMs = 0, transferMs = 0, snapshotMs = 0, resizeMs = 0, tuningMs = 0;
     let priorPose: NeutralPose | null = null, priorAt = 0;
-    let hintUntil = 0, hint = "";
-    let frontalBest: { photo: HTMLCanvasElement; face: FaceGuidanceResult; time: number } | null = null;
-    let frontalGood = 0;
+    let hintUntil = 0, lastSharpness: number | null = null;
+    let best: { photo: HTMLCanvasElement; face: FaceGuidanceResult; time: number } | null = null;
+    let heldPose: CapturePose | undefined, heldAt = 0, goodSamples = 0;
     let inferenceFailures = 0;
     const player = video.current;
     // Each run owns its pixels, including while a stopped run finishes an RPC.
     let low = canvas(player.videoWidth || 640, player.videoHeight || 480, TRACKING_SIDE);
     const schedule = () => {
-      if (active && valid(r)) cancelFrame = onCameraFrame(player, (t) => { void scan(t); });
+      if (active && valid(r)) cancelFrame = onCameraFrame(player, (_time, mediaTime) => { void scan(mediaTime); });
     };
-    const scan = async (time: number) => {
+    const scan = async (mediaTime: number) => {
       if (!active || !valid(r)) return;
-      if (!player.videoWidth || !player.videoHeight || player.currentTime === lastMediaTime) { schedule(); return; }
-      lastMediaTime = player.currentTime;
+      if (!player.videoWidth || !player.videoHeight || mediaTime === lastMediaTime) { schedule(); return; }
+      lastMediaTime = mediaTime;
       let frozen: Awaited<ReturnType<typeof freezeCameraFrame>> | undefined;
       try {
         frozen = await freezeCameraFrame(player);
         if (!active || !valid(r)) return;
+        const time = frozen.startedAt;
+        const afterSnapshot = performance.now();
         const sourceWidth = frozen.image.width, sourceHeight = frozen.image.height;
         const ratio = Math.min(1, TRACKING_SIDE / Math.max(sourceWidth, sourceHeight));
         const expectedWidth = Math.round(sourceWidth * ratio);
@@ -393,76 +409,108 @@ function Enrollment() {
           previous.current = null;
         }
         draw(low, frozen.image);
+        const afterResize = performance.now();
         const observed = await tracker.current!.analyze(low, previous.current, time);
         if (!active || !valid(r)) return;
+        setTrackerStarted(true);
         inferenceFailures = 0;
         samples++;
         const elapsed = performance.now() - frozen.startedAt;
         totalMs += elapsed;
         maxMs = Math.max(maxMs, elapsed);
+        snapshotMs += afterSnapshot - frozen.startedAt;
+        resizeMs += afterResize - afterSnapshot;
+        taskMs += observed.timing.taskMs;
+        transferMs += observed.timing.bitmapMs + observed.timing.transferMs + observed.timing.guidanceMs;
+        tuningMs += observed.timing.tuningMs;
         previous.current = observed.landmarks;
         drawPoints(observed.landmarks);
+        if (DEBUG) {
+          const readyAt = performance.now();
+          requestAnimationFrame(() => { diagnostics.current.nextPaintWaitMs = performance.now() - readyAt; });
+        }
         const f = observed.result;
-        const speed = headSpeedDegreesPerSecond(priorPose, f, frozen.startedAt - priorAt);
+        const elapsedMs = frozen.startedAt - priorAt;
+        const speed = headSpeedDegreesPerSecond(priorPose, f, elapsedMs);
+        const steady = captureMotionSteady(speed, f.stability, elapsedMs);
         priorPose = f.faceCount === 1 ? { yaw: f.yaw, pitch: f.pitch } : null;
         priorAt = frozen.startedAt;
         const inside = faceFitsOval(f, sourceWidth, sourceHeight,
           oval.current?.clientWidth ?? 0, oval.current?.clientHeight ?? 0);
         const warmth = framingHeat(f, inside);
         const framed = warmth === .8;
-        if (time - lastUi > 90) {
-          lastUi = time;
-          setOvalHeat(warmth);
-          setHeat(Object.fromEntries(DOTS.map((pose) => [
-            pose, poseHeat(f, pose, framed),
-          ])));
-        }
+        setOvalHeat(warmth);
+        setHeat(Object.fromEntries(DOTS.map((pose) => [
+          pose, poseHeat(f, pose, framed),
+        ])));
         const pending = r.captured.has("frontal") ? DOTS.filter((p) => !r.captured.has(p)) : ["frontal" as CapturePose];
         const near = pending.find((p) => poseReady(f, p, inside, false, r.baseline ?? undefined));
-        if (near && speed > MAX_CAPTURE_HEAD_SPEED && Number.isFinite(speed)) {
-          hint = "Move slower";
-          hintUntil = time + 600;
+        if (!near || !steady || heldPose !== near) {
+          if (best) best.photo.width = best.photo.height = 1;
+          best = null;
+          goodSamples = 0;
+          heldPose = steady ? near : undefined;
+          heldAt = frozen.startedAt;
         }
-        setPrompt(time < hintUntil ? hint : promptFor(f, inside, near ?? pending[0] ?? "frontal"));
-        if (DEBUG && time - lastReport > 1000) {
-          const nominalCameraFps = stream.current?.getVideoTracks()[0]?.getSettings().frameRate;
+        if (!near || time >= hintUntil) setPrompt(near
+          ? speed > MAX_CAPTURE_HEAD_SPEED && Number.isFinite(speed) ? "Move slower" : "Hold still"
+          : promptFor(f, inside, pending[0] ?? "frontal"));
+        const reportedAt = performance.now();
+        if (DEBUG && reportedAt - lastReport > 1000) {
+          const settings = stream.current?.getVideoTracks()[0]?.getSettings();
+          const nominalCameraFps = settings?.frameRate;
+          const presented = playerFrameCount(player);
+          const previewFps = presented > lastPresented ? Math.round((presented - lastPresented) * 1000 / (reportedAt - lastReport)) : null;
+          diagnostics.current = { ...diagnostics.current,
+            build: document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src"),
+            browser: navigator.userAgent,
+            camera: { width: settings?.width, height: settings?.height, frameRate: settings?.frameRate, measuredPreviewFps: previewFps },
+            tracker: { kind: tracker.current?.kind, delegate: tracker.current?.delegate, renderer: tracker.current?.renderer },
+            samples, trackedFps: Math.round(samples * 1000 / (reportedAt - lastReport)),
+            meanMs: { snapshot: snapshotMs / samples, resize: resizeMs / samples, task: taskMs / samples,
+              transferAndGuidance: transferMs / samples, tuning: tuningMs / samples, total: totalMs / samples },
+            maximumResultMs: maxMs,
+            motion: { degreesPerSecond: speed, normalizedPerSecond: f.stability * 1000 / elapsedMs },
+            face: { yaw: f.yaw, pitch: f.pitch, roll: f.roll, count: f.faceCount,
+              scale: f.scale, centerOffset: f.centerOffset, insideOval: inside,
+              brightnessMean: f.brightnessMean, brightnessStd: f.brightnessStd },
+            capture: { pending, near, steady, goodSamples, heldMs: frozen.startedAt - heldAt,
+              lastSharpness, neutral: r.baseline },
+          };
           setStats((nominalCameraFps ? Math.round(nominalCameraFps) + "fps camera setting | " : "") +
-            tracker.current?.kind + "/" + tracker.current?.delegate + " " + Math.round(samples * 1000 / (time - lastReport)) +
+            tracker.current?.kind + "/" + tracker.current?.delegate + " " + Math.round(samples * 1000 / (reportedAt - lastReport)) +
             "fps tracked, " + Math.round(totalMs / samples) + "ms avg / " + Math.round(maxMs) + "ms max | " +
+            Math.round(taskMs / samples) + "ms task, " + Math.round(transferMs / samples) + "ms transfer | " +
             r.captured.size + "/" + POSES.length);
-          lastReport = time;
+          lastReport = reportedAt;
+          lastPresented = presented;
           samples = 0;
           totalMs = 0;
           maxMs = 0;
+          taskMs = transferMs = snapshotMs = resizeMs = tuningMs = 0;
         }
-        if (near && speed <= MAX_CAPTURE_HEAD_SPEED && time - lastTry > 220) {
+        if (near && steady && time - lastTry > 60) {
           lastTry = time;
-          const original = canvas(sourceWidth, sourceHeight, 1920);
-          draw(original, frozen.image);
           // Score the real full-resolution face, excluding hair/background.
           // This rejects defocus and motion smear, not just fast movement.
-          f.blurScore = faceSharpness(original, f.bounds);
+          f.blurScore = faceSharpness(frozen.image, f.bounds);
+          lastSharpness = f.blurScore;
           if (f.blurScore < MIN_FACE_SHARPNESS) {
-            hint = "Hold still. Check that the lens is clean";
-            hintUntil = performance.now() + 750;
-            setPrompt(hint);
+            hintUntil = time + 750;
+            setPrompt("Hold still. Check that the lens is clean");
           }
           if (poseReady(f, near, inside, true, r.baseline ?? undefined)) {
-            let photo = original;
-            let face = f;
-            let capturedAt = frozen.capturedAt;
-            if (near === "frontal") {
-              frontalGood++;
-              if (!frontalBest || face.blurScore > frontalBest.face.blurScore) {
-                frontalBest = { photo, face, time: capturedAt };
-              }
-              // The most useful image gets two real, separated opportunities.
-              if (frontalGood < 2) return;
-              photo = frontalBest.photo;
-              face = frontalBest.face;
-              capturedAt = frontalBest.time;
-              frontalBest = null;
+            goodSamples++;
+            if (!best || f.blurScore > best.face.blurScore) {
+              const photo = best?.photo ?? canvas(sourceWidth, sourceHeight, 1920);
+              draw(photo, frozen.image);
+              best = { photo, face: f, time: frozen.capturedAt };
             }
+            // Let the turn stop before choosing the clearest of distinct
+            // camera frames. Every pose gets the same brief capture window.
+            if (goodSamples < 3 || frozen.startedAt - heldAt < 200) return;
+            const { photo, face, time: capturedAt } = best;
+            best = null;
             r.captured.add(near);
             r.evidence[near] = { face, time: capturedAt };
             if (near === "frontal") r.baseline = { yaw: face.yaw, pitch: face.pitch };
@@ -507,10 +555,22 @@ function Enrollment() {
       }
     };
     schedule();
-    return () => { active = false; cancelFrame(); };
+    return () => {
+      active = false; cancelFrame();
+      if (best) best.photo.width = best.photo.height = 1;
+    };
   }, [stage, cameraReady, modelReady]);
 
-  const scanning = stage === "scan";
+  const scanning = stage === "scan" && trackerStarted;
+  const preparing = stage === "scan" && !trackerStarted;
+  const trackerRetry = modelError && <button onClick={() => {
+    setModelError(false);
+    setTrackerStarted(false);
+    void restartTracker().then((ready) => {
+      tracker.current = ready; previous.current = null; setModelReady(false);
+      requestAnimationFrame(() => setModelReady(true));
+    }).catch(() => setModelError(true));
+  }}>Retry</button>;
   function startOver() {
     stopCamera();
     reset();
@@ -518,8 +578,8 @@ function Enrollment() {
     setStage("name");
   }
   return <main className="enrollment">
-    <div className="camera-assembly" aria-hidden={!(scanning || (stage === "permission" && cameraReady))}>
-      <div className={"face-oval" + (done.includes("frontal") ? " locked" : "")} ref={oval}
+    <div className="camera-assembly" aria-hidden={!(scanning || preparing || (stage === "permission" && cameraReady))}>
+      <div className={"face-oval" + (preparing ? " preparing" : "") + (done.includes("frontal") ? " locked" : "")} ref={oval}
         style={{ "--heat": Math.round(ovalHeat * 125) } as CSSProperties}>
         <video className="preview" ref={video} autoPlay muted playsInline />
         <canvas className="face-markers" ref={marks} aria-hidden="true" />
@@ -538,15 +598,14 @@ function Enrollment() {
       <button type="submit" disabled={!name.trim()}>Continue</button>
     </form> : stage === "permission" ? <section className="center-state" role="status">
       <h1>{prompt}</h1>{prompt !== "Opening camera" && <button onClick={() => { void start(); }}>Retry</button>}
+    </section> : preparing ? <section className="center-state preparing-state" role="status" aria-busy={!modelError}>
+      {!modelError && <span className="spinner" aria-hidden="true" />}
+      <h1>{modelError ? "Tracker unavailable" : "Preparing your scan"}</h1>
+      {!modelError && <p>This may take a few seconds the first time.</p>}
+      {trackerRetry}
     </section> : scanning ? <section className="scan-controls" aria-live="polite">
       <h1>{modelError ? "Tracker unavailable" : modelReady ? prompt : "Starting scan"}</h1>
-      {modelError && <button onClick={() => {
-        setModelError(false);
-        void restartTracker().then((ready) => {
-          tracker.current = ready; previous.current = null; setModelReady(false);
-          requestAnimationFrame(() => setModelReady(true));
-        }).catch(() => setModelError(true));
-      }}>Retry</button>}
+      {trackerRetry}
     </section> : stage === "finishing" ? <section className="center-state" role="status">
       <div className="done-mark"><span className="spinner" /></div><h1>Finishing</h1>
     </section> : stage === "done" ? <section className="center-state">
@@ -564,9 +623,13 @@ function Enrollment() {
       <button onClick={() => { void retry(); }}>{errorMode === "upload" ? "Retry upload" : "Try again"}</button>
       <button className="quiet" onClick={startOver}>Start over</button>
     </section>}
-    {DEBUG && scanning && <div className="diagnostics" role="status">
+    {DEBUG && stage !== "name" && <div className="diagnostics" role="status">
       {stats || (modelReady ? "Measuring camera..." : "Loading tracker...")}
+      <button onClick={() => {
+        void navigator.clipboard.writeText(JSON.stringify(diagnostics.current, null, 2))
+          .then(() => setCopyStatus("Copied"), () => setCopyStatus("Copy failed"));
+      }}>{copyStatus}</button>
+      {stage === "error" && debugError && <p>{debugError}</p>}
     </div>}
-    {DEBUG && stage === "error" && debugError && <div className="diagnostics">{debugError}</div>}
   </main>;
 }

@@ -10,13 +10,14 @@ it("keeps a clearly faster CPU after a bounded real-face comparison", () => {
   const trial = new DelegateTrial("GPU");
   for (const ms of [150, 95, 100]) expect(trial.observe(ms, 1)).toBeNull();
   expect(trial.observe(90, 1)).toBe("CPU");
-  for (const ms of [80, 15, 16, 14, 200]) expect(trial.observe(ms, 1)).toBeNull();
+  for (const ms of [286, 15, 16, 14, 200]) expect(trial.observe(ms, 1)).toBeNull();
 });
 
-it("abandons an expensive CPU trial immediately and never oscillates", () => {
+it("abandons an expensive warm CPU trial and never oscillates", () => {
   const trial = new DelegateTrial("GPU");
   for (let i = 0; i < 3; i++) trial.observe(100, 1);
   expect(trial.observe(100, 1)).toBe("CPU");
+  expect(trial.observe(400, 1)).toBeNull();
   expect(trial.observe(240, 1)).toBe("GPU");
   for (let i = 0; i < 10; i++) expect(trial.observe(100, 1)).toBeNull();
 });

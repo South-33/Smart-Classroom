@@ -1,11 +1,11 @@
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  // The camera preview is continuous. Avoid requesting 4K and slow high-res
-  // modes: a sharp 1080p selfie at ~30 FPS is enough for enrollment.
+  // Prefer a shorter frame interval when the browser exposes it. Unsupported
+  // cameras may supply 30 FPS; the actual image still has to pass capture checks.
   video: {
     facingMode: "user",
     width: { ideal: 1920 },
     height: { ideal: 1080 },
-    frameRate: { ideal: 30, max: 30 },
+    frameRate: { ideal: 60 },
   },
   audio: false,
 };
@@ -14,7 +14,7 @@ const FALLBACK_FRONT_CAMERA: MediaStreamConstraints = {
     facingMode: "user",
     width: { ideal: 1280 },
     height: { ideal: 720 },
-    frameRate: { ideal: 30 },
+    frameRate: { ideal: 60 },
   },
   audio: false,
 };

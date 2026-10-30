@@ -14,12 +14,13 @@ export class DelegateTrial {
 
   observe(ms: number, faces: number): Delegate | null {
     if (this.phase === "done" || faces !== 1 || !Number.isFinite(ms) || ms <= 0) return null;
-    // Abandon an obviously slower CPU trial after its first frame.
+    if (++this.count === 1) return null; // Exclude each delegate's cold face call.
+    // A slow warm CPU call can end the trial early. Its cold call includes
+    // model preparation and cannot establish steady tracking performance.
     if (this.phase === "cpu" && ms > this.gpuMs * 2) {
       this.stop();
       return "GPU";
     }
-    if (++this.count === 1) return null; // Exclude each delegate's cold face call.
     this.total += ms;
     if (this.count < 4) return null;
     const mean = this.total / 3;

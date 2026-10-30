@@ -38,8 +38,8 @@ export function isSweepFrameStable(stability: number): boolean {
 }
 
 export function captureQualityOk(face: FaceGuidanceResult): boolean {
-  // Movement alone is not a failed capture: check the *actual* image sharpness.
-  // The Jetson independently verifies pose when browser stability is high.
+  // Image quality and the steady capture window have separate checks. The
+  // Jetson independently verifies pose when browser stability is untrusted.
   return face.faceCount === 1
     && face.scale >= 0.23 && face.scale <= 0.68
     && face.centerOffset < 0.22
@@ -92,7 +92,12 @@ export function headSpeedDegreesPerSecond(
   return Math.max(Math.abs(face.yaw - previous.yaw), Math.abs(face.pitch - previous.pitch)) * 1000 / elapsedMs;
 }
 
-export const MAX_CAPTURE_HEAD_SPEED = 90;
+export const MAX_CAPTURE_HEAD_SPEED = 18;
+
+export function captureMotionSteady(headSpeed: number, movement: number, elapsedMs: number): boolean {
+  return Number.isFinite(headSpeed) && headSpeed <= MAX_CAPTURE_HEAD_SPEED
+    && elapsedMs > 0 && Number.isFinite(movement) && movement * 1000 / elapsedMs <= .08;
+}
 
 export function poseReady(
   face: FaceGuidanceResult, pose: CapturePose,
