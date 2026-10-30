@@ -240,23 +240,34 @@ def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_pa
     recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
     recorder._last_health = RecorderHealthDecision(True, 15.0, ())
     saved = []
+    sessions = []
 
     class Writer:
+        error = None
+        dropped_pairs = 0
+        written_pairs = 0
+        active = True
+
+        def __init__(self, root, *, fps, **_kwargs):
+            self.fps = fps
+            self.session = root / str(len(sessions))
+            sessions.append(self.session)
+
+        def start(self, *, metadata, **_kwargs):
+            self.session.mkdir()
+            (self.session / "manifest.json").write_text(json.dumps({"metadata": metadata}))
+            return self.session
+
         def submit(self, a, b, *, tracks, timeout=0.0):
-            saved.append((a.frame_index, b.frame_index, recorder._effective_fps, tracks["marker"]))
+            saved.append((a.frame_index, b.frame_index, self.fps, tracks["marker"]))
+            self.written_pairs += 1
             return True
 
-    writer = Writer()
+        def stop(self):
+            self.active = False
+            return self.session
 
-    def choose_mode(now, **_kwargs):
-        mode = "event" if recorder.event_started_at <= now < recorder.event_until else "background"
-        if recorder.mode != mode:
-            recorder._next_write_at = 0.0
-        recorder.mode = mode
-        recorder._effective_fps = 15.0 if mode == "event" else 2.0
-        recorder.recorder = writer
-
-    monkeypatch.setattr(recorder, "_service_mode", choose_mode)
+    monkeypatch.setattr("pipeline.recording.recorder.DualPreviewRecorder", Writer)
     monkeypatch.setattr(recorder, "_track_metadata", lambda status: {"marker": status["marker"]})
     status = _status()
     status["published_at_monotonic_ns"] = 6_000_000_000
@@ -284,6 +295,12 @@ def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_pa
     assert all(row[2] == 2 for row in background)
     assert len({row[0] for row in saved}) == len(saved)
     assert not recorder._pending_pairs
+    recorder._close_session()
+    assert len(sessions) == 2
+    assert all((path / RECORDING_COMPLETE_MARKER).exists() for path in sessions)
+    assert load_json(sessions[0])["metadata"]["retention_class"] == RETENTION_CONTEXT
+    assert load_json(sessions[1])["metadata"]["retention_class"] == RETENTION_EVENT
+    assert load_json(sessions[1])["metadata"]["trigger_reasons"] == ["paired_bottom_contact"]
 
 
 def test_capture_buffer_is_bounded_and_health_suspension_releases_it(tmp_path, monkeypatch):
