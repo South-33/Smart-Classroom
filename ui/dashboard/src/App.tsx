@@ -282,6 +282,7 @@ export default function App() {
       setViewerCode("");
     } catch (error) {
       setViewerCodeError(error instanceof Error ? error.message : "Could not unlock viewer");
+      setViewerCode("");
     } finally {
       setViewerCodeWorking(false);
     }
@@ -394,7 +395,7 @@ export default function App() {
       <ViewerGate
         loading={!bootstrap}
         code={viewerCode}
-        error={!bootstrap ? connectionError : viewerCodeError || connectionError}
+        error={!bootstrap ? connectionError : viewerCodeError}
         working={viewerCodeWorking}
         onCodeChange={(next) => { setViewerCode(next); setViewerCodeError(null); }}
         onUnlock={(event) => void unlockViewer(event)}
