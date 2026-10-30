@@ -31,8 +31,26 @@ describe("camera startup", () => {
     await vi.advanceTimersByTimeAsync(100);
     await rejection;
     resolveRequest(stream);
-    await Promise.resolve();
+    // The camera-mode fallback adds an async resolution boundary.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
 
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("falls back to basic camera mode when preferred constraints are unsupported", async () => {
+    const stream = fakeStream();
+    const request = vi.fn(async (constraints: MediaStreamConstraints) => {
+      if (constraints.video !== true) throw new DOMException("Unsupported", "OverconstrainedError");
+      return stream;
+    });
+    await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1]?.[0]).toEqual({ video: true, audio: false });
+  });
+
+  it("does not repeat a refused permission request", async () => {
+    const request = vi.fn(async () => { throw new DOMException("Denied", "NotAllowedError"); });
+    await expect(requestCameraStream(1000, request)).rejects.toMatchObject({ name: "NotAllowedError" });
+    expect(request).toHaveBeenCalledOnce();
   });
 });

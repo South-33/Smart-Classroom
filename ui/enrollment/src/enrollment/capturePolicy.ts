@@ -1,9 +1,66 @@
+import type { FaceGuidanceResult } from "../faceGuidance";
+
 const MAX_TRUSTED_SWEEP_STABILITY = 0.05;
 
 // New student enrollment requires gentle turns, not deep side profiles or
 // vertical head movement. The browser auto-selects the best frame per pose.
 export const STUDENT_CAPTURE_POSES = ["frontal", "left_34", "right_34"] as const;
+export type CapturePose = typeof STUDENT_CAPTURE_POSES[number];
+
+export function faceFitsOval(
+  face: FaceGuidanceResult,
+  videoWidth: number, videoHeight: number,
+  ovalWidth: number, ovalHeight: number,
+): boolean {
+  if (!videoWidth || !videoHeight || !ovalWidth || !ovalHeight || face.faceCount !== 1) return false;
+  // CSS object-fit:cover crops the camera's long axis inside the oval.
+  const videoAspect = videoWidth / videoHeight;
+  const ovalAspect = ovalWidth / ovalHeight;
+  const visibleWidth = Math.min(1, ovalAspect / videoAspect);
+  const visibleHeight = Math.min(1, videoAspect / ovalAspect);
+  const { minX, maxX, minY, maxY } = face.bounds;
+  const x = (Math.abs((minX + maxX) / 2 - 0.5) + (maxX - minX) / 2) * 2 / visibleWidth;
+  const y = (Math.abs((minY + maxY) / 2 - 0.5) + (maxY - minY) / 2) * 2 / visibleHeight;
+  return x * x + y * y <= 1.12; // Small tolerance for facial contour vs. rectangle corners.
+}
 
 export function isSweepFrameStable(stability: number): boolean {
   return Number.isFinite(stability) && stability <= MAX_TRUSTED_SWEEP_STABILITY;
+}
+
+export function captureQualityOk(face: FaceGuidanceResult): boolean {
+  // A wide face-size range is intentional: the oval is the primary guide.
+  return face.faceCount === 1
+    && face.scale >= 0.23 && face.scale <= 0.68
+    && face.centerOffset < 0.22
+    && face.brightnessMean >= 65 && face.brightnessMean <= 215
+    && face.brightnessStd >= 18 && face.blurScore >= 55
+    && isSweepFrameStable(face.stability);
+}
+
+export function poseDistance(yaw: number, pitch: number, roll: number, pose: CapturePose): number {
+  const target = pose === "left_34" ? -22 : pose === "right_34" ? 22 : 0;
+  return Math.abs(yaw - target) + Math.abs(pitch) * 0.5 + Math.abs(roll) * 0.4;
+}
+
+export function poseReady(face: FaceGuidanceResult, pose: CapturePose, insideOval = true): boolean {
+  if (!insideOval || !captureQualityOk(face) || Math.abs(face.pitch) > 16 || Math.abs(face.roll) > 12) return false;
+  if (pose === "frontal") return Math.abs(face.yaw) <= 12;
+  if (pose === "left_34") return face.yaw >= -30 && face.yaw <= -14;
+  return face.yaw >= 14 && face.yaw <= 30;
+}
+
+export function captureFeedback(face: FaceGuidanceResult, pose: CapturePose, insideOval = true): { heat: number; hint: string } {
+  if (face.faceCount !== 1) return { heat: 0, hint: face.faceCount > 1 ? "One face only" : "Place your face in the oval" };
+  if (face.scale < 0.23) return { heat: 0.12, hint: "Move a little closer" };
+  if (face.scale > 0.68) return { heat: 0.12, hint: "Move a little farther away" };
+  if (!insideOval) return { heat: 0.15, hint: "Fit your face in the oval" };
+  if (face.centerOffset >= 0.22) return { heat: 0.2, hint: "Center your face" };
+  if (face.brightnessMean < 65 || face.brightnessStd < 18) return { heat: 0.18, hint: "Find more light" };
+  if (face.brightnessMean > 215) return { heat: 0.18, hint: "Avoid bright glare" };
+  if (face.blurScore < 55 || !isSweepFrameStable(face.stability)) return { heat: 0.34, hint: "Move more slowly" };
+  const heat = Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 35);
+  const hint = pose === "frontal" ? "Look straight ahead"
+    : pose === "left_34" ? "Turn gently left" : "Turn gently right";
+  return { heat, hint };
 }

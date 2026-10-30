@@ -1,10 +1,10 @@
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  // Ideals let each browser choose the closest supported phone or webcam mode.
+  // Prefer a responsive selfie camera. Never require one specific Android mode.
   video: {
     facingMode: "user",
-    width: { ideal: 1920 },
-    height: { ideal: 1080 },
-    frameRate: { ideal: 60 },
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30 },
   },
   audio: false,
 };
@@ -29,7 +29,19 @@ export function requestCameraStream(timeoutMs = 15_000, request?: CameraRequest)
       reject(new Error("Camera permission timed out. Tap Try Again and allow camera access."));
     }, timeoutMs);
 
-    void getStream(ENROLLMENT_CAMERA_CONSTRAINTS).then(
+    const open = async () => {
+      try {
+        return await getStream(ENROLLMENT_CAMERA_CONSTRAINTS);
+      } catch (cause) {
+        // Some browsers reject even optional-looking camera preferences.
+        // Do not retry permission denial or hardware-in-use errors.
+        if (cause instanceof DOMException && !["OverconstrainedError", "NotFoundError", "TypeError"].includes(cause.name)) {
+          throw cause;
+        }
+        return getStream({ video: true, audio: false });
+      }
+    };
+    void open().then(
       (stream) => {
         if (settled) {
           stream.getTracks().forEach((track) => track.stop());
