@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #fafafa;
   background: #050505;
@@ -93,6 +93,14 @@ button.quiet { background: transparent; color: #bdbdbd; }
   transform: scaleX(-1);
   background: #111;
 }
+.face-markers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: inherit;
+}
 .oval-border {
   position: absolute;
   inset: -1px;
@@ -107,19 +115,17 @@ button.quiet { background: transparent; color: #bdbdbd; }
   width: clamp(20px, 5.4vw, 27px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #1a1a1a;
-  border: 2px solid #666;
+  background: hsl(var(--heat, 0) 85% 52%);
+  border: 2px solid hsl(var(--heat, 0) 80% 65%);
   box-shadow: 0 0 0 4px #050505;
   transform: translate(-50%, -50%);
-  transition: background .22s ease, border-color .22s ease, box-shadow .22s ease;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 .pose-dot.top { top: 0; left: 50%; }
 .pose-dot.left { top: 50%; left: 0; }
 .pose-dot.right { top: 50%; left: 100%; }
-.pose-dot.seeking {
-  background: hsl(var(--heat) 80% 57%);
-  border-color: hsl(var(--heat) 80% 57%);
-  box-shadow: 0 0 0 4px #050505, 0 0 20px hsl(var(--heat) 80% 57% / .45);
+.pose-dot:not(.locked) {
+  box-shadow: 0 0 0 4px #050505, 0 0 15px hsl(var(--heat, 0) 80% 57% / .36);
 }
 .pose-dot.locked {
   background: #51d87b;

@@ -8,7 +8,12 @@ gentle left (approximately 14â€“30 degrees of yaw), and gentle right
 their head gently; they do **not** need deep side profiles, 90-degree turns,
 or vertical chin movements. The phone retains the best quality-approved image
 for each direction, then uploads three source images and their processing
-derivatives. The three glowing oval dots, completion check and Convex `targetCount` all
+derivatives. All three dots start red. Each dot moves independently from red through
+yellow toward green as the face approaches its target angle. A dot stays green
+after one sharp, correctly angled frame. The oval changes between red and green
+according to framing and image quality, independently of pose. Five small
+tracking markers show that face landmarks are updating.
+The dots, completion check and Convex target count all
 use the same three-pose contract. The worker produces center, left, right and
 global identity templates; it also accepts an earlier seven-pose session to
 finish an upload started before the change.
@@ -57,22 +62,21 @@ the frontend, not the Convex backend deployment. See the
 
 The app starts downloading MediaPipe Face Landmarker as soon as the page opens,
 while the student enters their name. **No camera permission is requested until
-name submission.** The browser prefers a high-resolution front camera
-(up to approximately 4096×3072 requested) at 30 FPS, allowing 24–30 FPS to
-avoid selecting a slow 4K/15 FPS stream over a smoother mode. These are
-preferred camera settings, **not guaranteed sensor output**: unsupported
-constraints fall back through a 1080p front-camera preference, then basic
-front-camera capture, before accepting an unrestricted webcam. The selected resolution and
-FPS are read from the camera track settings. The preview uses the browser
-camera stream, while face/quality inference is limited to roughly 15 FPS on
+name submission.** The browser prefers a **1080p / 30 FPS** front camera,
+with 720p front-facing, basic front-facing and generic camera fallback.
+These are preferences, not guaranteed sensor output. The actual resolution
+and FPS come from the camera track settings. The preview appears as soon
+as the stream is attached instead of waiting for a first-frame callback.
+The preview uses the browser camera stream, while face/quality inference is limited to roughly 15 FPS on
 a downscaled maximum-512-pixel image. MediaPipe tries GPU then CPU.
 
-Each input camera frame is copied **before** inference, so the pixels kept for
-an accepted pose are exactly the pixels assessed by the tracker and light/blur
-gates. Two consecutive quality-approved frames are required per pose; the
-better of them is retained (maximum 2560 pixels on the long side). The oval
-guides framing; the size bounds reject only large distance outliers, subject
-to the Jetson's unchanged browser-pose trust checks.
+Each input camera frame is copied **before** inference, so the pixels
+retained for an accepted pose are exactly the pixels checked by the tracker,
+blur and light gates. One sharp, correctly angled frame is kept per pose
+(maximum 1920 pixels on the long side). The oval guides framing; size limits
+reject only extreme distance outliers. Moving the head is not itself a failed
+capture: the captured pixels are checked for blur. If browser stability is
+above the old trust threshold, Jetson must independently verify the pose.
 
 After capture the browser encodes **three JPEG source images** at quality 0.96
 and three maximum-720-pixel JPEG derivatives. Presigned URLs upload both
@@ -85,9 +89,16 @@ are transient; the R2 originals are authoritative. A future re-embedding
 migration tool is a separate task, not part of capture. Follow institutional
 biometric consent, access and erasure policies.
 
-Face Landmarker inference currently runs synchronously in the phone browser,
-but the loop avoids queued frames, uses a small canvas and removes the old
-per-landmark overlay painting. If a physical Android device still stutters,
-measure FPS, inference time, device heat and dropped video timestamps before
-adding worker complexity. The tests and desktop browser preview do **not**
-establish physical Android performance or identity accuracy.
+Face Landmarker uses a **classic Web Worker** where supported. The
+MediaPipe WASM loader failed in a Vite module worker, while the classic
+worker passed a real-video Chromium test. If WebKit cannot initialize the
+worker, the app uses prewarmed main-thread inference. Runtime worker failures
+also trigger a compatibility fallback; failures show a retry instead of
+silently stopping. Only one frame can be in flight, so stale frames cannot
+accumulate. Frame scheduling uses requestAnimationFrame and caps analysis at roughly
+15 FPS, avoiding browser-specific video callbacks and stale camera timestamps. A small overlay renders five tracking markers
+instead of a dense face mesh.
+
+This was tested with a recorded turn video and a simulated camera stream
+in desktop Chromium, plus unit tests. **Physical iPhone performance and
+real backend enrollment completion remain unverified.**

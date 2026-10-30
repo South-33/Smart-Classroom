@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureFeedback, captureQualityOk, faceFitsOval, isSweepFrameStable, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { captureFeedback, captureQualityOk, faceFitsOval, isSweepFrameStable, ovalQualityOk, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -40,5 +40,33 @@ describe("sweep capture policy", () => {
       ...face, bounds: { minX: 0.51, maxX: 0.81, minY: 0.25, maxY: 0.75 },
     }, 1280, 720, 300, 400)).toBe(false);
     expect(poseReady(face, "frontal", false)).toBe(false);
+  });
+  it("does not reject a centered face merely because rectangle corners lie outside an oval", () => {
+    const centeredTurn = {
+      ...face,
+      centerOffset: 0.12,
+      bounds: { minX: 0.27, maxX: 0.67, minY: 0.31, maxY: 0.71 },
+    };
+    expect(faceFitsOval(centeredTurn, 720, 1280, 300, 380)).toBe(true);
+    expect(faceFitsOval({
+      ...centeredTurn, bounds: { minX: 0.01, maxX: 0.30, minY: 0.31, maxY: 0.71 },
+    }, 720, 1280, 300, 380)).toBe(false);
+  });
+  it("keeps framing feedback independent from the pose and accepts sharp moving faces", () => {
+    const moving = { ...face, yaw: -22, stability: 0.12 };
+    expect(ovalQualityOk(moving, true)).toBe(true);
+    expect(ovalQualityOk(moving, false)).toBe(false);
+    expect(ovalQualityOk({ ...moving, scale: 0.1 }, true)).toBe(false);
+    expect(poseReady(moving, "left_34")).toBe(true);
+    expect(isSweepFrameStable(moving.stability)).toBe(false);
+    expect(poseReady({ ...moving, blurScore: 12 }, "left_34")).toBe(false);
+  });
+  it("returns red-to-green heat for each pose without leaving the other dots uninitialized", () => {
+    for (const pose of STUDENT_CAPTURE_POSES) {
+      expect(captureFeedback({ ...face, faceCount: 0 }, pose).heat).toBe(0);
+    }
+    expect(captureFeedback({ ...face, yaw: -22 }, "left_34").heat).toBeGreaterThan(0.9);
+    expect(captureFeedback({ ...face, yaw: 22 }, "right_34").heat).toBeGreaterThan(0.9);
+    expect(captureFeedback(face, "frontal").heat).toBe(1);
   });
 });

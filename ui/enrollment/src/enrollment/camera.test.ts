@@ -17,16 +17,16 @@ describe("camera startup", () => {
     await expect(requestCameraStream(100, async () => stream)).resolves.toBe(stream);
   });
 
-  it("prefers high-resolution front camera with 24-30 FPS without forcing one resolution", async () => {
+  it("prefers 1080p front camera at up to 30 FPS without forcing one resolution", async () => {
     const stream = fakeStream();
     const request = vi.fn(async (_constraints: MediaStreamConstraints) => stream);
     await expect(requestCameraStream(100, request)).resolves.toBe(stream);
     const constraints = request.mock.calls[0]?.[0] as MediaStreamConstraints;
     const video = constraints.video as MediaTrackConstraints;
     expect(video.facingMode).toBe("user");
-    expect(video.width).toEqual({ ideal: 4096 });
-    expect(video.height).toEqual({ ideal: 3072 });
-    expect(video.frameRate).toEqual({ ideal: 30, min: 24, max: 30 });
+    expect(video.width).toEqual({ ideal: 1920 });
+    expect(video.height).toEqual({ ideal: 1080 });
+    expect(video.frameRate).toEqual({ ideal: 30, max: 30 });
   });
 
   it("fails clearly and closes a stream that arrives after timeout", async () => {
@@ -58,7 +58,7 @@ describe("camera startup", () => {
     await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
     expect(request).toHaveBeenCalledTimes(4);
     expect(request.mock.calls[1]?.[0]).toMatchObject({
-      video: { facingMode: "user", width: { ideal: 1920 } },
+      video: { facingMode: "user", width: { ideal: 1280 } },
     });
     expect(request.mock.calls[2]?.[0]).toEqual({ video: { facingMode: "user" }, audio: false });
     expect(request.mock.calls[3]?.[0]).toEqual({ video: true, audio: false });
@@ -69,7 +69,7 @@ describe("camera startup", () => {
     const request = vi.fn(async (constraints: MediaStreamConstraints) => {
       if ((constraints.video as MediaTrackConstraints)?.frameRate
           && typeof (constraints.video as MediaTrackConstraints).frameRate === "object"
-          && "min" in ((constraints.video as MediaTrackConstraints).frameRate as object)) {
+          && "max" in ((constraints.video as MediaTrackConstraints).frameRate as object)) {
         throw new DOMException("Unsupported frame rate", "OverconstrainedError");
       }
       return stream;

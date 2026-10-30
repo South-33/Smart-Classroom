@@ -19,9 +19,14 @@ export function faceFitsOval(
   const visibleWidth = Math.min(1, ovalAspect / videoAspect);
   const visibleHeight = Math.min(1, videoAspect / ovalAspect);
   const { minX, maxX, minY, maxY } = face.bounds;
+  if (Math.abs((minX + maxX) / 2 - 0.5) > 0.23
+      || Math.abs((minY + maxY) / 2 - 0.5) > 0.23) return false;
   const x = (Math.abs((minX + maxX) / 2 - 0.5) + (maxX - minX) / 2) * 2 / visibleWidth;
   const y = (Math.abs((minY + maxY) / 2 - 0.5) + (maxY - minY) / 2) * 2 / visibleHeight;
-  return x * x + y * y <= 1.12; // Small tolerance for facial contour vs. rectangle corners.
+  // A rectangular face bounding box is not an ellipse: requiring its corner
+  // inside the oval rejected real, well-framed faces. Compare cardinal extents
+  // with a small tolerance. Light/blur and center/scale gates still apply.
+  return x <= 1.08 && y <= 1.08;
 }
 
 export function isSweepFrameStable(stability: number): boolean {
@@ -29,13 +34,19 @@ export function isSweepFrameStable(stability: number): boolean {
 }
 
 export function captureQualityOk(face: FaceGuidanceResult): boolean {
-  // A wide face-size range is intentional: the oval is the primary guide.
+  // Movement alone is not a failed capture: check the *actual* image sharpness.
+  // The Jetson independently verifies pose when browser stability is high.
   return face.faceCount === 1
     && face.scale >= 0.23 && face.scale <= 0.68
     && face.centerOffset < 0.22
     && face.brightnessMean >= 65 && face.brightnessMean <= 215
-    && face.brightnessStd >= 18 && face.blurScore >= 55
-    && isSweepFrameStable(face.stability);
+    && face.brightnessStd >= 18 && face.blurScore >= 55;
+}
+
+export function ovalQualityOk(face: FaceGuidanceResult, insideOval: boolean): boolean {
+  // Color shows whether the user is framed, not whether a specific pose was
+  // captured. Head movement is allowed; sharpness and size still matter.
+  return insideOval && captureQualityOk(face);
 }
 
 export function poseDistance(yaw: number, pitch: number, roll: number, pose: CapturePose): number {
@@ -58,8 +69,8 @@ export function captureFeedback(face: FaceGuidanceResult, pose: CapturePose, ins
   if (face.centerOffset >= 0.22) return { heat: 0.2, hint: "Center your face" };
   if (face.brightnessMean < 65 || face.brightnessStd < 18) return { heat: 0.18, hint: "Find more light" };
   if (face.brightnessMean > 215) return { heat: 0.18, hint: "Avoid bright glare" };
-  if (face.blurScore < 55 || !isSweepFrameStable(face.stability)) return { heat: 0.34, hint: "Move more slowly" };
-  const heat = Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 35);
+  const heat = Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 24);
+  if (face.blurScore < 55) return { heat: Math.min(heat, 0.5), hint: "Move more slowly" };
   const hint = pose === "frontal" ? "Look straight ahead"
     : pose === "left_34" ? "Turn gently left" : "Turn gently right";
   return { heat, hint };

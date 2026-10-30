@@ -1,4 +1,4 @@
-import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+import { FaceLandmarker, FilesetResolver, type FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import { dependencies } from "../package.json";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + dependencies["@mediapipe/tasks-vision"] + "/wasm";
@@ -96,7 +96,14 @@ export function analyzeFaceFrame(
   previous: FaceLandmark[] | null,
   time: number,
 ): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
-  const detected = landmarker.detectForVideo(frame, time);
+  return analyzeFaceDetection(landmarker.detectForVideo(frame, time), frame, previous);
+}
+
+export function analyzeFaceDetection(
+  detected: FaceLandmarkerResult,
+  frame: HTMLCanvasElement,
+  previous: FaceLandmark[] | null,
+): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
   if (detected.faceLandmarks.length !== 1) {
     return {
       landmarks: null,

@@ -1,27 +1,22 @@
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  // Ask for the sharpest practical selfie stream at about 30 FPS, not a
-  // hard-coded 720p mode. The browser chooses a supported native camera mode.
-  // The FPS floor prevents a 4K/15 FPS mode from winning over 1080p/30 FPS.
+  // The camera preview is continuous. Avoid requesting 4K and slow high-res
+  // modes: a sharp 1080p selfie at ~30 FPS is enough for enrollment.
   video: {
     facingMode: "user",
-    width: { ideal: 4096 },
-    height: { ideal: 3072 },
-    frameRate: { ideal: 30, min: 24, max: 30 },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+    frameRate: { ideal: 30, max: 30 },
   },
   audio: false,
 };
 const FALLBACK_FRONT_CAMERA: MediaStreamConstraints = {
   video: {
     facingMode: "user",
-    width: { ideal: 1920 },
-    height: { ideal: 1080 },
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
     frameRate: { ideal: 30 },
   },
   audio: false,
-};
-
-type FrameAwareVideo = HTMLVideoElement & {
-  requestVideoFrameCallback?: (callback: () => void) => number;
 };
 
 type CameraRequest = (constraints: MediaStreamConstraints) => Promise<MediaStream>;
@@ -77,28 +72,5 @@ export function requestCameraStream(timeoutMs = 15_000, request?: CameraRequest)
         reject(cause);
       },
     );
-  });
-}
-
-export function waitForFirstCameraFrame(video: HTMLVideoElement): Promise<void> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    const paintFallback = () => window.requestAnimationFrame(() => window.requestAnimationFrame(finish));
-    const fallbackId = window.setTimeout(paintFallback, 250);
-    const frameVideo = video as FrameAwareVideo;
-    if (frameVideo.requestVideoFrameCallback) {
-      frameVideo.requestVideoFrameCallback(() => {
-        window.clearTimeout(fallbackId);
-        finish();
-      });
-    } else {
-      window.clearTimeout(fallbackId);
-      paintFallback();
-    }
   });
 }
