@@ -13,7 +13,10 @@ from pipeline.cameras.frame_lease import FrameLease
 from pipeline.cameras.native_yuyv import prepare_recording_frame_native
 from pipeline.cameras.yuyv import is_yuyv_frame, yuyv_to_bgr
 from pipeline.runtime.types import PersonTrack
-from pipeline.detection.prepare import detector_to_original_xyxy
+from pipeline.detection.prepare import (
+    detector_to_original_xyxy,
+    detector_to_original_xyxy_batch,
+)
 from pipeline.preview.publish import resize_preview
 from pipeline.recognition.live import RecognitionSnapshot
 from pipeline.recording.ipc import RecordingStreamWriter, REQUEST_FILENAME
@@ -340,11 +343,19 @@ class RecordingPublisher:
                         rows = item.detection_rows.copy()
                         if item.detection_frame_shape is not None:
                             source_width, source_height = item.source_frame_size
-                            for row in rows:
-                                row[:4] = detector_to_original_xyxy(
-                                    row[:4], item.detection_frame_shape,
+                            if len(rows) >= 6:
+                                # Reuse the tracker's scalar-exact dense box
+                                # projection. The small case avoids NumPy setup.
+                                rows[:, :4] = detector_to_original_xyxy_batch(
+                                    rows, item.detection_frame_shape,
                                     (source_height, source_width),
                                 )
+                            else:
+                                for row in rows:
+                                    row[:4] = detector_to_original_xyxy(
+                                        row[:4], item.detection_frame_shape,
+                                        (source_height, source_width),
+                                    )
                         metadata["detections"] = rows.tolist()
                     if item.engine_run_id:
                         metadata["engine_run_id"] = item.engine_run_id

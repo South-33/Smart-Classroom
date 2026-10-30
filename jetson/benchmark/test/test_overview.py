@@ -59,7 +59,7 @@ def test_brief_is_bounded_and_keeps_camera_loss_separate_from_recording_drops():
             "requested": {"people": 30, "faces": 20, "viewers": 3},
             "throughput": {"A": {"fps": 23.5}, "B": {"fps": 23.4}},
             "stages": {
-                "model_batch": {"wall_ms": {"mean": 26.0}},
+                "model_batch": {"wall_ms": {"mean": 26.0}, "thread_cpu_ms": {"mean": 8.0, "samples": 100}, "calls": 100, "interval_samples": 100},
                 "pose": {"wall_ms": {"mean": 9.0}, "thread_cpu_ms": {"mean": 0.4},
                          "calls": 200, "interval_samples": 200},
                 "detector": {"wall_ms": {"mean": 12.0}, "thread_cpu_ms": {"mean": 1.5},
@@ -95,6 +95,9 @@ def test_brief_is_bounded_and_keeps_camera_loss_separate_from_recording_drops():
     assert [row["stage"] for row in phase["top_stage_wall_per_call"]] == ["detector", "pose"]
     assert phase["top_stage_caller_cpu_per_call"][0]["calls"] is None
     assert phase["top_stage_caller_cpu_per_call"][0]["interval_samples"] == 40
+    assert phase["top_fully_traced_stage_caller_cpu_in_phase"] == [
+        {"stage": "model_batch", "caller_cpu_ms_in_phase": 800.0, "calls": 100}
+    ]
     assert [row["service"] for row in phase["top_services_cpu_percent_one_core"]] == ["engine", "recorder"]
     assert phase["top_processes_cpu_percent_one_core"] == [
         {"role": "engine", "cpu_percent_one_core": 110.0, "samples": 22},

@@ -1344,13 +1344,25 @@ def test_recording_publisher_uses_native_yuyv_recording_derivation(
         publisher.close()
 
 
-def test_recording_preserves_detector_rows_and_tracks_excluded_from_face_id(tmp_path: Path) -> None:
+@pytest.mark.parametrize("box_count", (1, 12, 30))
+def test_recording_preserves_detector_rows_and_tracks_excluded_from_face_id(
+    tmp_path: Path, box_count: int,
+) -> None:
     from pipeline.recording.ipc import RecordingStreamReader
+    from pipeline.detection.prepare import detector_to_original_xyxy
 
     publisher = RecordingPublisher(("A",), ipc_dir=tmp_path)
     reader = RecordingStreamReader("A", ipc_dir=tmp_path)
     rows = np.asarray([[10, 20, 50, 80, .9, 0]], dtype=np.float32)
+    if box_count > 1:
+        other = np.random.default_rng(20261030 + box_count).uniform(
+            -100, 420, (box_count - 1, 6)
+        ).astype(np.float32)
+        rows = np.concatenate((rows, other), axis=0)
     before = rows.copy()
+    expected = rows.copy()
+    for row in expected:
+        row[:4] = detector_to_original_xyxy(row[:4], (180, 320), (1080, 1920))
     recognized = SimpleNamespace(
         track_id=7,
         payload=lambda: {"track_id": 7, "bbox": [60, 120, 300, 480], "is_known": True},
@@ -1370,7 +1382,7 @@ def test_recording_preserves_detector_rows_and_tracks_excluded_from_face_id(tmp_
             time.sleep(.01)
             saved = reader.read()
         assert saved is not None
-        np.testing.assert_allclose(saved.metadata["detections"][0], [60, 120, 300, 480, .9, 0])
+        assert saved.metadata["detections"] == expected.tolist()
         np.testing.assert_array_equal(rows, before)
         tracks = saved.metadata["tracks"]
         assert [track["track_id"] for track in tracks] == [7, 9]

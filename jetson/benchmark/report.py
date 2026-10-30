@@ -1439,6 +1439,23 @@ def brief_run(summary: dict) -> dict:
             measured = [row for row in stage_costs if isinstance(row[metric], (int, float))]
             return sorted(measured, key=lambda row: row[metric], reverse=True)[:3]
 
+        # Only complete stage traces justify a phase-wide caller-CPU cost.
+        # An eight-in-one sampled trace must never be multiplied by the
+        # unobserved call count or presented as a complete CPU budget.
+        fully_traced_cpu = [
+            {
+                "stage": stage,
+                "caller_cpu_ms_in_phase": values["thread_cpu_ms"]["mean"] * values["calls"],
+                "calls": values["calls"],
+            }
+            for stage, values in stages.items()
+            if isinstance(values.get("calls"), int)
+            and values["calls"] > 0
+            and values.get("interval_samples") == values["calls"]
+            and (values.get("thread_cpu_ms") or {}).get("samples") == values["calls"]
+            and isinstance((values.get("thread_cpu_ms") or {}).get("mean"), (int, float))
+        ]
+
         service_costs = [
             {"service": row.get("service"), "cpu_percent_one_core": (row.get("cpu_percent_one_core") or {}).get("mean")}
             for row in services
@@ -1469,6 +1486,10 @@ def brief_run(summary: dict) -> dict:
             "recorder_cpu_percent_one_core": (recorder.get("cpu_percent_one_core") or {}).get("mean"),
             "top_stage_caller_cpu_per_call": top_stages("caller_cpu_ms"),
             "top_stage_wall_per_call": top_stages("wall_ms"),
+            "top_fully_traced_stage_caller_cpu_in_phase": sorted(
+                fully_traced_cpu,
+                key=lambda row: row["caller_cpu_ms_in_phase"], reverse=True,
+            )[:5],
             "top_services_cpu_percent_one_core": sorted(
                 service_costs, key=lambda row: row["cpu_percent_one_core"], reverse=True
             )[:3],
@@ -1523,7 +1544,7 @@ def brief_run(summary: dict) -> dict:
             "services_restored": summary.get("services_restored"),
         },
         "scenario_timing": summary.get("scenario_timing"),
-        "cost_scope": "Stage times are per-call wall/caller CPU (sampled unless calls is known), nested and concurrent: do not sum. Service CPU includes children. Process CPU excludes children; each process mean is conditional on being sampled in the top census, not a complete budget. The benchmark engine also does synthetic work. One CPU core is 100%; never add service and process totals. Device clocks and utilization are sampled, not continuous. Camera losses are separate from recorder drops.",
+        "cost_scope": "Stage times are per-call wall/caller CPU (sampled unless calls is known), nested and concurrent: do not sum. Phase-wide stage CPU is only reported for fully traced calls and is still nested, not a total CPU budget. Service CPU includes children. Process CPU excludes children; each process mean is conditional on being sampled in the top census, not a complete budget. The benchmark engine also does synthetic work. One CPU core is 100%; never add service and process totals. Device clocks and utilization are sampled, not continuous. Camera losses are separate from recorder drops.",
         "phases": phases,
         "enrollment": {
             "completed_images": (summary.get("counts") or {}).get("enrollment_completed"),

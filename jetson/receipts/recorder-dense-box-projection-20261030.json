@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-30",
+  "decision": "Retain small dense-recorder metadata CPU work reduction; no claim of full-device FPS improvement.",
+  "change": "On requested recording frames, project >=6 detector rows in one call to the already-qualified scalar-exact letterbox batch converter. Keep scalar projection for 0-5 rows. Source detector arrays are copied before transformation, and the stored result is still a float32-to-Python list with unchanged non-box columns.",
+  "jetson_isolated": {
+    "method": "Python thread_time_ns; 2000 repeated conversions with row-copy and list output per round, five rounds, median; same generated float32 rows and unchanged 384x640 -> 1080x1920 transform",
+    "units": "microseconds per frame metadata conversion",
+    "row_count": {
+      "1": {"scalar_us": 7.55, "batch_us": 20.40},
+      "6": {"scalar_us": 34.46, "batch_us": 22.49},
+      "12": {"scalar_us": 65.71, "batch_us": 23.64},
+      "30": {"scalar_us": 162.33, "batch_us": 28.04},
+      "50": {"scalar_us": 269.15, "batch_us": 34.91}
+    },
+    "exactness": "Scalar and batched full row lists were equal at row counts 1, 4, 6, 12, 30 and 50. The recording IPC test additionally checks exact saved lists, unchanged source arrays and unchanged track evidence at 1, 12 and 30 rows."
+  },
+  "matched_appliance": {
+    "reference": "jetson/benchmark/output/faithful-baseline-20261030",
+    "candidate": "jetson/benchmark/output/faithful-recorder-box-batch-retry-20261030",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "method": "20-second warmup and all seven 30-second production-capacity phases, same recorded scenario, normal fixed-clock mode",
+    "compare_comparable": true,
+    "compare_warning": "Benchmark __main__.py and report.py also differ from the reference: comparison warns that benchmark source changes may alter measurement cost. Neither modifies measured sampling work. Do not assign small FPS changes to the recorder change.",
+    "clock": "CPU ceiling 1728000 kHz; GPU 816000000 Hz in both overload phases; OC3 baseline 26->26 and candidate 27->27",
+    "workload": "Both complete: 176/176 enrollment images, zero recording drops, six complete and zero unsealed sessions, no service restoration failure",
+    "recording_pairs": {"reference": 1389, "candidate": 1390},
+    "recording_queue_peak": {"reference": "8/8, zero enqueue rejections", "candidate": "1/8, zero enqueue rejections"},
+    "fps_per_camera": {
+      "busy": {"reference": 28.8488, "candidate": 29.0573},
+      "overload": {"reference": 23.2204, "candidate": 22.9168}
+    },
+    "strict_frame_coverage": "Not met in either run; capture gaps and scheduler replacements remain reported",
+    "candidate_evidence_collected_to_laptop": true,
+    "candidate_sha256_verified_files": 59
+  },
+  "invalid_attempt": {
+    "run": "jetson/benchmark/output/faithful-recorder-box-batch-20261030",
+    "why_not_comparable": "OC3 increased 26->27 during enrollment, triggering the normal fail-fast fixed-profile guard. Only 8/176 images completed. Pilot services were restored; this run contributes no throughput result."
+  },
+  "validation": "215 focused runtime/benchmark tests passed with one skip, 194 recording tests passed, exact saved detector sidecar content checked; no change to images, codecs, recorder cadence, recognition, model inputs, or frame selection.",
+  "scope": "An isolated CPU micro-optimization on dense requested recording metadata, not a solution to overloaded camera losses. No new dependencies or native code; uses an existing tested helper."
+}

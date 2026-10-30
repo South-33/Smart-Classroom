@@ -633,6 +633,9 @@ samples, viewer gaps and stage costs with `benchmark report <run> --detail`.
 Brief evidence also ranks measured per-call stage CPU/wall cost and per-process
 versus per-service CPU, with camera losses, recorder queue pressure and sampled
 clock/OC3 conditions.
+It also ranks phase-wide caller CPU only for fully traced stages; a sampled
+interval is never multiplied into an invented complete call count. Nested
+stages can overlap even when their individual intervals are complete.
 The benchmark engine runs outside its installed unit and includes synthetic work.
 Stage costs overlap; service totals include child processes, and process-census
 means are conditional on observation. Never add these as one CPU budget.

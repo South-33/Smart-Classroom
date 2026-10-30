@@ -163,12 +163,17 @@ def show_brief(summary: dict) -> None:
               f"people/faces per camera={phase['people_per_camera']}/{phase['faces_per_camera']}")
         if name in {"busy", "overload"}:
             hot = phase["top_stage_caller_cpu_per_call"]
+            full = phase["top_fully_traced_stage_caller_cpu_in_phase"]
             waits = phase["top_stage_wall_per_call"]
             services = phase["top_services_cpu_percent_one_core"]
             processes = phase["top_processes_cpu_percent_one_core"]
             print("  Top caller CPU per stage call (not additive): " + (
                 ", ".join(f"{row['stage']}={row['caller_cpu_ms']:.2f}ms "
                           f"({row['interval_samples']} intervals)" for row in hot) or "unknown"
+            ))
+            print("  Top fully traced caller CPU over phase (nested, not additive): " + (
+                ", ".join(f"{row['stage']}={row['caller_cpu_ms_in_phase'] / 1000:.2f}s"
+                          for row in full) or "unknown"
             ))
             print("  Top service CPU (one core=100%, includes children): " + (
                 ", ".join(f"{row['service']}={row['cpu_percent_one_core']:.1f}%"
