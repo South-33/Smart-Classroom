@@ -83,18 +83,24 @@ input,select{font:inherit;color:inherit}
   flex:1;min-height:0;display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;container-type:inline-size}
-.app.is-viewer-locked{grid-template-columns:minmax(0,1fr)}
-.app.is-viewer-locked>.rail{display:none}
-.app.is-viewer-locked .nav-tab,.app.is-viewer-locked .nav-ind,.app.is-viewer-locked .nav-status{display:none}
-.viewer-nav-label{font-size:13px;font-weight:650;letter-spacing:.02em}
-.viewer-access{max-width:600px;margin:clamp(25px,8vh,100px) auto;padding:20px 24px;line-height:1.6}
-.viewer-access h2{font-size:clamp(22px,3vw,32px);font-weight:600;letter-spacing:-.03em;margin-bottom:12px}
-.viewer-access p{color:var(--muted);font-size:14px}
-.viewer-access form{display:grid;gap:12px;margin:22px 0}
-.viewer-access label{font-size:12px;font-weight:650}
-.viewer-access input{width:100%;min-width:0;font-size:14px}
-.viewer-access button{justify-self:start;font-size:13px;min-height:40px}
-.viewer-access small{color:var(--muted);font-size:12px}
+/* The public entry is intentionally independent of the dashboard shell. */
+.viewer-gate{min-height:100dvh;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:clamp(24px,5vw,64px);background:var(--bg)}
+.viewer-gate-brand{display:flex;align-items:center;gap:11px;font-size:17px;font-weight:700;letter-spacing:-.035em}
+.viewer-gate-brand-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-size:20px;font-weight:700}
+.viewer-gate-card{width:min(100%,420px);background:var(--surface);padding:clamp(24px,5vw,38px);border:1px solid var(--hair);border-radius:14px;box-shadow:0 18px 56px rgba(0,0,0,.045)}
+.viewer-gate-eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent);font:700 10px var(--font-ui);letter-spacing:.13em}
+.viewer-gate-eyebrow span{display:block;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.viewer-gate h1{font-size:clamp(24px,3vw,30px);line-height:1.18;letter-spacing:-.045em;margin:18px 0 12px;font-weight:650}
+.viewer-gate-card>p{color:var(--ink-2);font-size:13px;line-height:1.65;margin:0}
+.viewer-gate form{display:grid;gap:12px;margin-top:28px}
+.viewer-gate label{font-size:12px;font-weight:650}
+.viewer-gate input{width:100%;height:54px;border:1px solid var(--hair);border-radius:7px;background:var(--raised);color:var(--ink);text-align:center;letter-spacing:.6em;text-indent:.6em;font:600 23px var(--font-mono)}
+.viewer-gate input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.viewer-gate button{height:45px;border-radius:7px;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:650;margin-top:7px}
+.viewer-gate button:hover:not(:disabled){filter:brightness(1.08)}
+.viewer-gate button:disabled{opacity:.48;cursor:default}
+.viewer-gate-error{margin:0;color:var(--bad);font-size:12px;line-height:1.5}
+.viewer-gate-footer{font-size:11px;color:var(--ink-3);text-align:center;margin:0}
 
 .nav{position:relative;display:flex;align-items:center;height:var(--nav);flex:none;padding:0 18px}
 .nav-tab{height:100%;padding:0 14px;font-weight:600;color:var(--ink-3);transition:color .25s}

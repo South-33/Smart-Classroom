@@ -11,6 +11,7 @@ import {
 import { CameraPreview } from "./components/CameraPreview";
 import { DisplayControls } from "./components/DisplayControls";
 import { Switch } from "./components/Controls";
+import { ViewerGate } from "./components/ViewerGate";
 import { record, text } from "./lib/data";
 import { startSerialPoll } from "./lib/serialPoll";
 import { AttendancePage } from "./pages/Attendance";
@@ -145,7 +146,7 @@ export default function App() {
     const observer = new ResizeObserver(update);
     observer.observe(navElement);
     return () => observer.disconnect();
-  }, [page]);
+  }, [page, connectionReady]);
 
   useEffect(() => {
     if (lcdOpen && lcdDialog.current && !lcdDialog.current.open) lcdDialog.current.showModal();
@@ -267,7 +268,7 @@ export default function App() {
 
   async function unlockViewer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!viewerCode.trim() || viewerCodeWorking) return;
+    if (!/^[0-9]{4}$/.test(viewerCode) || viewerCodeWorking) return;
     setViewerCodeWorking(true);
     setViewerCodeError(null);
     try {
@@ -386,11 +387,24 @@ export default function App() {
     enrollment: "Enroll",
     profiles: "Profiles",
   } as Partial<Record<Page, string>>)[item];
-  const viewerLocked = bootstrap?.profile === "shared" && !connectionReady;
+  // Do not mount private navigation, camera players or history components
+  // while the public session is locked or the server profile is unknown.
+  if (!bootstrap || (bootstrap.profile === "shared" && !connectionReady)) {
+    return (
+      <ViewerGate
+        loading={!bootstrap}
+        code={viewerCode}
+        error={!bootstrap ? connectionError : viewerCodeError || connectionError}
+        working={viewerCodeWorking}
+        onCodeChange={(next) => { setViewerCode(next); setViewerCodeError(null); }}
+        onUnlock={(event) => void unlockViewer(event)}
+      />
+    );
+  }
 
   return (
     <>
-      <div className={`app ${viewerLocked ? "is-viewer-locked" : ""}`}>
+      <div className="app">
         <aside className={`rail ${railCollapsed ? "is-collapsed" : ""}`} data-cam={railCamera} aria-label="Cameras and timeline">
           <div className="rail-mobile">
             <button className="rail-toggle" type="button" aria-expanded={!railCollapsed} onClick={() => setRailCollapsed((value) => !value)}>
@@ -444,7 +458,6 @@ export default function App() {
 
         <section className="stage">
           <nav className="nav" ref={navRoot} role="tablist" aria-label="Sections">
-            {viewerLocked && <span className="viewer-nav-label">SmartCampus / Public viewer</span>}
             {availableNav.map((item) => {
               const short = shortLabel(item.page);
               const selected = page === item.page;
@@ -517,39 +530,6 @@ export default function App() {
           </nav>
 
           <main ref={mainRoot} className="main page-stack" role="tabpanel" aria-labelledby={`tab-${page}`}>
-            {bootstrap?.profile === "shared" && !connectionReady && (
-              <div className="page-pane active">
-                <section className="card">
-                  <header className="card-h"><b>SmartCampus viewer</b><span className="card-m">Secure access</span></header>
-                  <div className="hl-body viewer-access">
-                    <h2>Watch SmartCampus</h2>
-                    <p>Enter the four-digit code to see live cameras, system health, attendance, and saved footage. Video starts when you watch.</p>
-                    <form onSubmit={(event) => void unlockViewer(event)}>
-                      <label htmlFor="viewer-access-code">4-digit viewing code</label>
-                      <input
-                        id="viewer-access-code"
-                        type="password"
-                        value={viewerCode}
-                        maxLength={4}
-                        minLength={4}
-                        inputMode="numeric"
-                        pattern="[0-9]{4}"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="Enter 4 digits"
-                        onChange={(event) => { setViewerCode(event.target.value); setViewerCodeError(null); }}
-                        required
-                      />
-                      <button type="submit" className="primary-button" disabled={viewerCodeWorking || !viewerCode.trim()}>
-                        {viewerCodeWorking ? "Connecting..." : "Open dashboard"}
-                      </button>
-                    </form>
-                    {viewerCodeError && <p role="alert" className="connection-error">{viewerCodeError}</p>}
-                    <small>The viewing session lasts up to 12 hours. This code is not kept in your browser's local storage or URL.</small>
-                  </div>
-                </section>
-              </div>
-            )}
             {pageAllowed("health") && (connectionReady || bootstrap?.profile !== "shared") && <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
               {page === "health" && <HealthPage status={status} loading={status == null && statusError == null} />}
             </div>}
