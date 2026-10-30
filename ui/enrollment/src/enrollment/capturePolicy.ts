@@ -85,6 +85,18 @@ export function headSpeedDegreesPerSecond(
 
 export const MAX_CAPTURE_HEAD_SPEED = 90;
 
+export function candidateStability(
+  tracked: Pick<FaceGuidanceResult, "yaw" | "pitch" | "stability">,
+  candidate: NeutralPose,
+): number {
+  // The candidate gets another inference on (almost) the same pixels.
+  // Its own landmark delta is near zero and must NOT be interpreted as
+  // proof of a still head. Preserve motion from real successive frames.
+  if (Math.abs(candidate.yaw - tracked.yaw) > 3
+      || Math.abs(candidate.pitch - tracked.pitch) > 3) return 1;
+  return tracked.stability;
+}
+
 export function poseReady(
   face: FaceGuidanceResult, pose: CapturePose,
   insideOval = true, checkBlur = true, neutral?: NeutralPose,

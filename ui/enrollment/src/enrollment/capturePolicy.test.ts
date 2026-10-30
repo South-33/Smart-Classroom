@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureQualityOk, faceFitsOval, headSpeedDegreesPerSecond, isSweepFrameStable, MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { candidateStability, captureQualityOk, faceFitsOval, headSpeedDegreesPerSecond, isSweepFrameStable, MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -80,5 +80,12 @@ describe("sweep capture policy", () => {
     expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 100)).toBeGreaterThan(MAX_CAPTURE_HEAD_SPEED);
     expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 300)).toBeLessThan(MAX_CAPTURE_HEAD_SPEED);
     expect(headSpeedDegreesPerSecond(null, prior, 100)).toBe(Infinity);
+  });
+  it("does not mistake a second inference of the same photo for a stable head", () => {
+    const moving = { yaw: 20, pitch: 2, stability: 0.11 };
+    expect(candidateStability(moving, { yaw: 21, pitch: 2 })).toBe(0.11);
+    expect(isSweepFrameStable(candidateStability(moving, { yaw: 21, pitch: 2 }))).toBe(false);
+    expect(isSweepFrameStable(candidateStability({ ...moving, stability: .009 }, { yaw: 21, pitch: 2 }))).toBe(true);
+    expect(isSweepFrameStable(candidateStability({ ...moving, stability: .009 }, { yaw: 27, pitch: 2 }))).toBe(false);
   });
 });

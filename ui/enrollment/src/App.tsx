@@ -4,7 +4,7 @@ import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
 import type { FaceTracker } from "./faceTracker";
 import type { FaceGuidanceResult, FaceLandmark } from "./faceGuidance";
-import { faceFitsOval, headSpeedDegreesPerSecond, isSweepFrameStable,
+import { candidateStability, faceFitsOval, headSpeedDegreesPerSecond, isSweepFrameStable,
   MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady,
   STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
 import { faceSharpness, MIN_FACE_SHARPNESS } from "./enrollment/sharpness";
@@ -14,7 +14,7 @@ import { deadline, putJpeg } from "./enrollment/upload";
 type Stage = "name" | "permission" | "scan" | "finishing" | "done" | "error";
 type Session = { sessionId: Id<"enrollmentSessions">; sessionToken: string };
 type Plan = { uploads: Array<{ url: string; objectKey: string; processing?: { url: string; objectKey: string } }> };
-type Frame = { pose: CapturePose; source: Blob; processing: Blob; face: FaceGuidanceResult; time: number };
+type Frame = { pose: CapturePose; source: Blob; processing: Blob };
 type Uploaded = { objectKey: string; sizeBytes: number; sha256: string; processingObjectKey: string;
   processingSizeBytes: number; processingSha256: string };
 type Run = { token: string; student: string; abort: AbortController; setup: Promise<{ session: Session; plan: Plan }>;
@@ -262,12 +262,12 @@ function Enrollment() {
       processingSizeBytes: frame.processing.size, processingSha256: processHash,
     };
   }
-  function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement, f: FaceGuidanceResult) {
+  function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement) {
     const task = (async () => {
       const small = canvas(snapshot.width, snapshot.height, 720);
       draw(small, snapshot);
       const [source, processing] = await Promise.all([jpeg(snapshot), jpeg(small)]);
-      const frame: Frame = { pose, source, processing, face: f, time: Date.now() };
+      const frame: Frame = { pose, source, processing };
       r.frames[pose] = frame;
       return uploadOne(r, frame);
     })();
@@ -352,7 +352,7 @@ function Enrollment() {
     let lastUi = -Infinity, lastReport = performance.now(), samples = 0, totalMs = 0;
     let priorPose: NeutralPose | null = null, priorAt = 0;
     let hintUntil = 0, hint = "";
-    let frontalBest: { photo: HTMLCanvasElement; face: FaceGuidanceResult } | null = null;
+    let frontalBest: { photo: HTMLCanvasElement; face: FaceGuidanceResult; time: number } | null = null;
     let frontalGood = 0;
     const player = video.current;
     let low = trackCanvas.current ?? canvas(player.videoWidth || 640, player.videoHeight || 480, 256);
@@ -421,6 +421,7 @@ function Enrollment() {
           // This rejects defocus and motion smear, not just fast movement.
           checked.result.blurScore = checked.result.faceCount === 1
             ? faceSharpness(original, checked.result.bounds) : 0;
+          checked.result.stability = candidateStability(f, checked.result);
           if (checked.result.faceCount === 1 && checked.result.blurScore < MIN_FACE_SHARPNESS) {
             hint = "Hold still for a clear photo";
             hintUntil = performance.now() + 750;
@@ -429,21 +430,23 @@ function Enrollment() {
           if (poseReady(checked.result, near, fits, true, r.baseline ?? undefined)) {
             let photo = original;
             let face = checked.result;
+            let capturedAt = Date.now();
             if (near === "frontal") {
               frontalGood++;
               if (!frontalBest || face.blurScore > frontalBest.face.blurScore) {
-                frontalBest = { photo, face };
+                frontalBest = { photo, face, time: capturedAt };
               }
               // The most useful image gets two real, separated opportunities.
               if (frontalGood < 2) { schedule(); return; }
               photo = frontalBest.photo;
               face = frontalBest.face;
+              capturedAt = frontalBest.time;
               frontalBest = null;
             }
             r.captured.add(near);
-            r.evidence[near] = { face, time: Date.now() };
+            r.evidence[near] = { face, time: capturedAt };
             if (near === "frontal") r.baseline = { yaw: face.yaw, pitch: face.pitch };
-            queueUpload(r, near, photo, face);
+            queueUpload(r, near, photo);
             setDone([...r.captured]);
             ding();
             if (r.captured.size === POSES.length) { void finish(r); return; }

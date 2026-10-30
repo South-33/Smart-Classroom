@@ -24,6 +24,13 @@ Head angular velocity must be <=90°/second, with a short on-screen hint for
 fast turns or failed sharpness. Both defocus and motion smear are rejected.
 The hidden frontal view gets two separate sharp candidates; the sharper is
 saved and uploaded.
+The second inference of a candidate photo does not create valid stability
+evidence by itself: stability is carried from tracking across successive
+camera frames. If the candidate's yaw or pitch differs by more than 3° from
+the prior tracked frame, the browser does not mark its pose trusted. The
+Jetson must then verify the claimed pose independently. When the second
+frontal candidate is less sharp, the earlier JPEG retains its own pose
+measurement and capture time.
 
 The browser reserves four Cloudflare R2 image slots when scanning starts.
 Each accepted frame starts JPEG encoding and two R2 PUTs immediately:
