@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npm exec --yes --package=pnpm@12.9.1 -- pnpm install --frozen-lockfile",
-  "buildCommand": "npm exec --yes --package=pnpm@12.9.1 -- pnpm build",
+  "installCommand": "npm exec --yes --package=pnpm@12.16.1 -- pnpm install --frozen-lockfile",
+  "buildCommand": "npm exec --yes --package=pnpm@12.16.1 -- pnpm build",
   "outputDirectory": "dist",
   "headers": [
     {

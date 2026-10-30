@@ -1,8 +1,8 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
+import { dependencies } from "../package.json";
 
-const MEDIAPIPE_TASKS_VERSION = "1.0.1";
 const MEDIAPIPE_WASM_URL =
-  `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_TASKS_VERSION}/wasm`;
+  `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${dependencies["@mediapipe/tasks-vision"]}/wasm`;
 
 export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" | "up" | "down";
 
