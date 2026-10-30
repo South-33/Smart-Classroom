@@ -435,12 +435,15 @@ website and the live dashboard use different hosting models:
 
 | Project | Root Directory in Vercel | Deployment |
 | --- | --- | --- |
-| Enrollment | Repository root (`./`) | Existing root `vercel.json` builds `ui/enrollment` (React + Convex). |
+| Enrollment | `ui/enrollment` | `ui/enrollment/vercel.json` builds the React + Convex frontend. |
 | Public dashboard | `ui/dashboard` | `ui/dashboard/vercel.json` redirects to the existing Jetson HTTPS shared viewer. |
 
-For **Enrollment**, import the repository and keep Root Directory at `./`.
-The root configuration owns the build (`pnpm --filter smartcampus-enrollment
-build`) and output (`ui/enrollment/dist`). Set `VITE_CONVEX_URL` to the authorized
+For **Enrollment**, import the repository with Root Directory `ui/enrollment`.
+Its `vercel.json` owns the build (`pnpm build`) and output (`dist`). Under
+Vercel Project Settings → Build and Deployment → Root Directory, leave
+**Include source files outside of the Root Directory in the Build Step**
+enabled so pnpm can import the shared `backend/` workspace. Do not duplicate
+backend code in the UI app. Set `VITE_CONVEX_URL` to the authorized
 public Convex deployment URL in this Vercel project's environment settings.
 Never put an API secret or deployment-admin key in a `VITE_` variable.
 Keep the existing Convex deployment workflow: building Vercel frontend files
