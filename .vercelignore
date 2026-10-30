@@ -10,6 +10,8 @@
 /jetson/
 /output/
 **/output/**
+# Source checks run before Vercel builds fresh browser assets.
+**/dist/**
 /pipeline/
 /classroom/
 **/.env*
