@@ -63,6 +63,26 @@ button {
 button:active:not(:disabled) { transform: scale(.985); }
 button.quiet { background: transparent; color: #bdbdbd; }
 .center-state p { font-size: 15px; overflow-wrap: anywhere; }
+.done-mark {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 2px solid #eee;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+  font-size: 36px;
+}
+.diagnostics {
+  position: absolute;
+  bottom: 4px;
+  left: 8px;
+  right: 8px;
+  text-align: center;
+  font-size: 11px;
+  color: #aaa;
+  z-index: 4;
+}
 .camera-assembly {
   pointer-events: none;
   position: absolute;

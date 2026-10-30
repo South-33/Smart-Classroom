@@ -1,39 +1,75 @@
 # Enrollment website
 
-## Official student capture flow
+## Official student flow
 
-The phone now captures **three face directions automatically**: forward,
-gentle left (approximately 14â€“30 degrees of yaw), and gentle right
-(approximately 14â€“30 degrees). The student keeps the phone steady and turns
-their head gently; they do **not** need deep side profiles, 90-degree turns,
-or vertical chin movements. The phone retains the best quality-approved image
-for each direction, then uploads three source images and their processing
-derivatives. All three dots start red. Each dot moves independently from red through
-yellow toward green as the face approaches its target angle. A dot stays green
-after one sharp, correctly angled frame. The oval changes between red and green
-according to framing and image quality, independently of pose. Five small
-tracking markers show that face landmarks are updating.
-The dots, completion check and Convex target count all
-use the same three-pose contract. The worker produces center, left, right and
-global identity templates; it also accepts an earlier seven-pose session to
-finish an upload started before the change.
+On page load, preload MediaPipe Face Landmarker (classic worker preferred;
+fallback for unsupported WebKit). The student enters a name, then authorizes
+the front camera. Preferred mode is 1080p/30 FPS with a 720p fallback. Live
+tracking uses a 256-pixel image and samples full-frame light from 32x24
+pixels. It does not copy a full-resolution frame or calculate blur in the
+regular tracking loop.
 
-**Decision, October 30, 2026:** Minimize the required head movement rather than
-the number of automatic frame captures. A small head sweep is easier than
-turning 50â€“65 degrees or tilting up/down. In the exploratory single-person
-Session 4 replay, front + both moderate sides matched roughly 89% of 35
-correlated visit crops with two automatic frames per pose; seven directions
-matched roughly 91%. This one-frame difference is not an independent
-population accuracy result. Extra up/down captures were poorly sampled, and
-the replay relied on a previously identified track and an offline crop path.
-The shorter path is therefore the **chosen product UX**, not a claim that its
-recognition quality is proven equal to seven poses. Maintain the existing
-quality and ambiguity thresholds; verify future independently labeled visits
-and different-person cases before expanding or removing safety rules. A
-rejected three-pose scan is retried; there is no unverified automatic fallback
-to deep side turns. Private diagnostic evidence is retained under the ignored
-`pipeline/recognition/output/full-enrollment-video-20261030/` folder; the
-movement audit is `movement-review.md`.
+The oval turns green when the detected face fits and lighting is suitable.
+An unmarked NEUTRAL FRONTAL JPEG is selected automatically. The three
+visible dots are CHIN UP, GENTLE LEFT, and GENTLE RIGHT. They start red and
+heat toward yellow/green as head angles approach their targets. A dot is
+locked only after a new full-resolution candidate image is re-analyzed, its
+pose and framing pass, and blur is measured on that same captured image.
+The chin-up capture must also differ enough from the neutral frontal pitch;
+a top dot cannot complete from a static frontal view.
+
+The browser reserves four Cloudflare R2 image slots when scanning starts.
+Each accepted frame starts JPEG encoding and two R2 PUTs immediately:
+one source JPEG (up to 1920 pixels, quality .92), one <=720px processing JPEG.
+The backend receives exact capture metadata and SHA-256 checksums when all
+four uploads finish. The capture UI closes the camera immediately after
+validation and displays a clean Finishing page. Only Jetson-confirmed success
+changes Finishing to Done. An upload error gives a single Retry upload action;
+previously encoded images remain available for retry without another scan.
+A fresh run resets captured poses, network operations and completion state.
+
+Recognition contract: New sessions use four views (frontal, vertical,
+left_34, right_34), while the Jetson accepts old three- and seven-view
+sessions. Frontal is kept because it matters for recognition even though
+its capture is not shown as a dot. The up pose is a UX requirement,
+not an independently established recognition improvement. The exploratory
+pose study has limited independent visits and vertical examples. Do not
+weaken Jetson recognition thresholds or claim equivalent accuracy.
+
+## Production setup and failure diagnosis
+
+The existing production Convex functions are compatible: the app reserves
+four R2 slots before capture, then updates those SAME slots with their
+measured pose metadata while the final JPEGs upload. Only then does it call
+the existing markFramesUploaded mutation with source keys and checksums.
+No Convex API/schema migration is required. Deploy the backward-compatible
+Jetson worker BEFORE enabling four-view enrollment on Vercel. Vercel requires
+only the public VITE_CONVEX_URL; R2 keys remain backend secrets.
+
+Cloudflare R2 requires an explicit bucket CORS policy for browser uploads.
+Replace the example origin with the exact production enrollment URL:
+
+    [
+      {
+        "AllowedOrigins": ["https://enrollment.example.com"],
+        "AllowedMethods": ["PUT"],
+        "AllowedHeaders": ["Content-Type"],
+        "MaxAgeSeconds": 3600
+      }
+    ]
+
+A Safari Load failed/fetch TypeError can indicate a missing R2 CORS rule,
+blocked network, or expired signed URL. Error text alone does not prove the
+cause. The app retries with fresh signed URLs. Inspect Cloudflare R2 CORS
+and the browser's failed preflight request before blaming Jetson. Preserve
+the original JPEGs in private R2 storage for future model changes; do not
+expire the enrollment/ prefix except under the institution's biometric
+retention and erasure policy.
+
+For device profiling, append ?debug=1 to the enrollment URL. It displays
+tracker worker/fallback type, observed FPS and average inference latency.
+Normal student UI does not show it. Recorded-video tests and desktop
+Chromium do not establish iPhone Safari speed or real backend completion.
 
 `ui/enrollment/` owns the React/Vite browser enrollment UI, face guidance and
 capture interactions, tests and static assets. `backend/` owns the shared
@@ -57,48 +93,3 @@ Supply only the authorized public `VITE_CONVEX_URL` to the frontend; never
 put a backend admin key or other secret in a `VITE_` variable. Vercel builds
 the frontend, not the Convex backend deployment. See the
 [two-site setup](../dashboard/dashboard.md#two-vercel-projects).
-
-## Mobile camera and source-image contract
-
-The app starts downloading MediaPipe Face Landmarker as soon as the page opens,
-while the student enters their name. **No camera permission is requested until
-name submission.** The browser prefers a **1080p / 30 FPS** front camera,
-with 720p front-facing, basic front-facing and generic camera fallback.
-These are preferences, not guaranteed sensor output. The actual resolution
-and FPS come from the camera track settings. The preview appears as soon
-as the stream is attached instead of waiting for a first-frame callback.
-The preview uses the browser camera stream, while face/quality inference is limited to roughly 15 FPS on
-a downscaled maximum-512-pixel image. MediaPipe tries GPU then CPU.
-
-Each input camera frame is copied **before** inference, so the pixels
-retained for an accepted pose are exactly the pixels checked by the tracker,
-blur and light gates. One sharp, correctly angled frame is kept per pose
-(maximum 1920 pixels on the long side). The oval guides framing; size limits
-reject only extreme distance outliers. Moving the head is not itself a failed
-capture: the captured pixels are checked for blur. If browser stability is
-above the old trust threshold, Jetson must independently verify the pose.
-
-After capture the browser encodes **three JPEG source images** at quality 0.96
-and three maximum-720-pixel JPEG derivatives. Presigned URLs upload both
-versions to the private Cloudflare R2 bucket. Convex stores verified source
-metadata and checksums. Jetson processes verified media, creates AdaFace
-embeddings and publishes derived templates. The source JPEGs remain in R2 for
-future re-embedding when the face recognition model changes. No automatic
-deletion rule should apply to the R2 enrollment/ prefix. Local Jetson copies
-are transient; the R2 originals are authoritative. A future re-embedding
-migration tool is a separate task, not part of capture. Follow institutional
-biometric consent, access and erasure policies.
-
-Face Landmarker uses a **classic Web Worker** where supported. The
-MediaPipe WASM loader failed in a Vite module worker, while the classic
-worker passed a real-video Chromium test. If WebKit cannot initialize the
-worker, the app uses prewarmed main-thread inference. Runtime worker failures
-also trigger a compatibility fallback; failures show a retry instead of
-silently stopping. Only one frame can be in flight, so stale frames cannot
-accumulate. Frame scheduling uses requestAnimationFrame and caps analysis at roughly
-15 FPS, avoiding browser-specific video callbacks and stale camera timestamps. A small overlay renders five tracking markers
-instead of a dense face mesh.
-
-This was tested with a recorded turn video and a simulated camera stream
-in desktop Chromium, plus unit tests. **Physical iPhone performance and
-real backend enrollment completion remain unverified.**

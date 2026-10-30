@@ -476,11 +476,13 @@ Keep their existing embeddings and historical provenance; new captures cannot
 replace missing historical bytes under the old hashes.
 
 **October 30 student UX decision:** New guided phone enrollment requires
-frontal, moderate left, and moderate right images (three total). The worker
-derives center, left, right and global templates from those sources and
-recognizes the old seven-view plan when finishing a legacy session. No
+an automatically captured neutral frontal image plus chin-up, moderate left,
+and moderate right images (four total). The three visible progress dots mean
+up/left/right, not front/left/right. The worker derives center, left, right
+and global templates from those sources and recognizes both older three-view
+and seven-view sessions when finishing legacy uploads. No
 weaker recognition thresholds or changes to old identity records are implied.
-See [enrollment website](../ui/enrollment/enrollment.md#official-student-capture-flow)
+See [enrollment website](../ui/enrollment/enrollment.md#official-student-flow)
 for the movement-first rationale, evidence limits and private local benchmark.
 
 - **Current:** guided enrollment prepares images and finishes crop geometry on its worker. The engine services its one pending GPU request between camera batches using resident pose and AdaFace models. Requests can finish across smaller calls. Identity templates save through the existing registry.

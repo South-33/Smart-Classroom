@@ -11,12 +11,16 @@ export type FaceGuidanceResult = {
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
 };
 const STABILITY_POINTS = [10, 152, 234, 454, 1, 4, 33, 133, 362, 263, 61, 291, 13, 14, 199, 164];
-const QUALITY_SIZE = 160;
+const QUALITY_SIZE = 112;
 const qualityCanvas = document.createElement("canvas");
 qualityCanvas.width = QUALITY_SIZE;
 qualityCanvas.height = QUALITY_SIZE;
 const qualityCtx = qualityCanvas.getContext("2d", { willReadFrequently: true });
 const luminance = new Float32Array(QUALITY_SIZE * QUALITY_SIZE);
+const lightCanvas = document.createElement("canvas");
+lightCanvas.width = 32;
+lightCanvas.height = 24;
+const lightCtx = lightCanvas.getContext("2d", { willReadFrequently: true });
 let modelPromise: Promise<FaceLandmarker> | null = null;
 
 async function createLandmarker(delegate: "GPU" | "CPU"): Promise<FaceLandmarker> {
@@ -54,8 +58,22 @@ function angles(matrix: unknown) {
   return { yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, roll: roll * 180 / Math.PI };
 }
 
-function quality(frame: HTMLCanvasElement, minX: number, minY: number, maxX: number, maxY: number) {
-  if (!qualityCtx) return { brightnessMean: 0, brightnessStd: 0, blurScore: 0 };
+function lighting(frame: HTMLCanvasElement) {
+  if (!lightCtx) return { brightnessMean: 0, brightnessStd: 0 };
+  lightCtx.drawImage(frame, 0, 0, 32, 24);
+  const data = lightCtx.getImageData(0, 0, 32, 24).data;
+  let sum = 0, squares = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const y = data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
+    sum += y;
+    squares += y * y;
+  }
+  const mean = sum / 768;
+  return { brightnessMean: Math.round(mean), brightnessStd: Math.round(Math.sqrt(Math.max(0, squares / 768 - mean * mean))) };
+}
+
+function blur(frame: HTMLCanvasElement, minX: number, minY: number, maxX: number, maxY: number) {
+  if (!qualityCtx) return 0;
   const left = Math.max(0, minX - 0.12);
   const top = Math.max(0, minY - 0.12);
   const right = Math.min(1, maxX + 0.12);
@@ -64,15 +82,10 @@ function quality(frame: HTMLCanvasElement, minX: number, minY: number, maxX: num
     Math.max(1, (right - left) * frame.width), Math.max(1, (bottom - top) * frame.height),
     0, 0, QUALITY_SIZE, QUALITY_SIZE);
   const data = qualityCtx.getImageData(0, 0, QUALITY_SIZE, QUALITY_SIZE).data;
-  let sum = 0;
   for (let p = 0, i = 0; p < luminance.length; p++, i += 4) {
     const y = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
     luminance[p] = y;
-    sum += y;
   }
-  const mean = sum / luminance.length;
-  let variance = 0;
-  for (const value of luminance) variance += (value - mean) ** 2;
   let lapSum = 0, lapSquares = 0, count = 0;
   for (let row = 1; row < QUALITY_SIZE - 1; row++) {
     for (let col = 1; col < QUALITY_SIZE - 1; col++) {
@@ -83,11 +96,7 @@ function quality(frame: HTMLCanvasElement, minX: number, minY: number, maxX: num
     }
   }
   const lapMean = lapSum / count;
-  return {
-    brightnessMean: Math.round(mean),
-    brightnessStd: Math.round(Math.sqrt(variance / luminance.length)),
-    blurScore: Math.round(lapSquares / count - lapMean ** 2),
-  };
+  return Math.round(lapSquares / count - lapMean ** 2);
 }
 
 export function analyzeFaceFrame(
@@ -95,14 +104,16 @@ export function analyzeFaceFrame(
   frame: HTMLCanvasElement,
   previous: FaceLandmark[] | null,
   time: number,
+  checkBlur = false,
 ): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
-  return analyzeFaceDetection(landmarker.detectForVideo(frame, time), frame, previous);
+  return analyzeFaceDetection(landmarker.detectForVideo(frame, time), frame, previous, checkBlur);
 }
 
 export function analyzeFaceDetection(
   detected: FaceLandmarkerResult,
   frame: HTMLCanvasElement,
   previous: FaceLandmark[] | null,
+  checkBlur = false,
 ): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
   if (detected.faceLandmarks.length !== 1) {
     return {
@@ -141,7 +152,8 @@ export function analyzeFaceDetection(
       scale: maxY - minY,
       centerOffset: Math.hypot(0.5 - (minX + maxX) / 2, 0.5 - (minY + maxY) / 2),
       stability: count ? Math.sqrt(movement / count) : 999,
-      ...quality(frame, minX, minY, maxX, maxY),
+      ...lighting(frame),
+      blurScore: checkBlur ? blur(frame, minX, minY, maxX, maxY) : 0,
     },
   };
 }

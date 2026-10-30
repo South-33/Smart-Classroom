@@ -4,7 +4,9 @@ const MAX_TRUSTED_SWEEP_STABILITY = 0.05;
 
 // New student enrollment requires gentle turns, not deep side profiles or
 // vertical head movement. The browser auto-selects the best frame per pose.
-export const STUDENT_CAPTURE_POSES = ["frontal", "left_34", "right_34"] as const;
+// Neutral frontal frame is acquired automatically while the user fits the oval.
+// The visible three dots represent up, left and right.
+export const STUDENT_CAPTURE_POSES = ["frontal", "vertical", "left_34", "right_34"] as const;
 export type CapturePose = typeof STUDENT_CAPTURE_POSES[number];
 
 export function faceFitsOval(
@@ -43,19 +45,36 @@ export function captureQualityOk(face: FaceGuidanceResult): boolean {
     && face.brightnessStd >= 18 && face.blurScore >= 55;
 }
 
+function trackingQualityOk(face: FaceGuidanceResult): boolean {
+  return face.faceCount === 1
+    && face.scale >= 0.23 && face.scale <= 0.68
+    && face.centerOffset < 0.22
+    && face.brightnessMean >= 65 && face.brightnessMean <= 215
+    && face.brightnessStd >= 18;
+}
+
 export function ovalQualityOk(face: FaceGuidanceResult, insideOval: boolean): boolean {
   // Color shows whether the user is framed, not whether a specific pose was
   // captured. Head movement is allowed; sharpness and size still matter.
-  return insideOval && captureQualityOk(face);
+  return insideOval && trackingQualityOk(face);
 }
 
-export function poseDistance(yaw: number, pitch: number, roll: number, pose: CapturePose): number {
+function poseDistance(yaw: number, pitch: number, roll: number, pose: CapturePose): number {
   const target = pose === "left_34" ? -22 : pose === "right_34" ? 22 : 0;
-  return Math.abs(yaw - target) + Math.abs(pitch) * 0.5 + Math.abs(roll) * 0.4;
+  const targetPitch = pose === "vertical" ? 21 : 0;
+  return Math.abs(yaw - target) + Math.abs(pitch - targetPitch) * (pose === "vertical" ? 1 : 0.5) + Math.abs(roll) * 0.4;
 }
 
-export function poseReady(face: FaceGuidanceResult, pose: CapturePose, insideOval = true): boolean {
-  if (!insideOval || !captureQualityOk(face) || Math.abs(face.pitch) > 16 || Math.abs(face.roll) > 12) return false;
+// Uncaptured points may approach yellow/green, but only a validated JPEG
+// receives the fully green .locked state. Poor framing leaves them red.
+export function poseHeat(face: FaceGuidanceResult, pose: CapturePose, framed: boolean): number {
+  return framed ? Math.min(0.8, Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 24)) : 0;
+}
+
+export function poseReady(face: FaceGuidanceResult, pose: CapturePose, insideOval = true, checkBlur = true): boolean {
+  if (!insideOval || !trackingQualityOk(face) || (checkBlur && face.blurScore < 55) || Math.abs(face.roll) > 12) return false;
+  if (pose === "vertical") return Math.abs(face.yaw) <= 16 && face.pitch >= 16 && face.pitch <= 28;
+  if (Math.abs(face.pitch) > 16) return false;
   if (pose === "frontal") return Math.abs(face.yaw) <= 12;
   if (pose === "left_34") return face.yaw >= -30 && face.yaw <= -14;
   return face.yaw >= 14 && face.yaw <= 30;
@@ -71,7 +90,7 @@ export function captureFeedback(face: FaceGuidanceResult, pose: CapturePose, ins
   if (face.brightnessMean > 215) return { heat: 0.18, hint: "Avoid bright glare" };
   const heat = Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 24);
   if (face.blurScore < 55) return { heat: Math.min(heat, 0.5), hint: "Move more slowly" };
-  const hint = pose === "frontal" ? "Look straight ahead"
+  const hint = pose === "vertical" ? "Lift your chin a little" : pose === "frontal" ? "Look straight ahead"
     : pose === "left_34" ? "Turn gently left" : "Turn gently right";
   return { heat, hint };
 }

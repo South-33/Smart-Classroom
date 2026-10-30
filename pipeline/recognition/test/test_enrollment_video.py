@@ -11,6 +11,7 @@ import pytest
 from pipeline.runtime.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
 from pipeline.recognition.enrollment_video import (
     CAPTURE_PLAN,
+    PREVIOUS_CAPTURE_PLAN,
     LEGACY_CAPTURE_PLAN,
     MAX_ENROLLMENT_IMAGE_PIXELS,
     VideoEnrollmentSample,
@@ -301,9 +302,12 @@ def test_oversized_png_is_rejected_before_decode(tmp_path: Path) -> None:
         (LEGACY_CAPTURE_PLAN, None, [4, 3]),
         (LEGACY_CAPTURE_PLAN, 2, [2, 2, 2, 1]),
         (LEGACY_CAPTURE_PLAN, 1, [1, 1, 1, 1, 1, 1, 1]),
-        (CAPTURE_PLAN, None, [3]),
-        (CAPTURE_PLAN, 2, [2, 1]),
-        (CAPTURE_PLAN, 1, [1, 1, 1]),
+        (PREVIOUS_CAPTURE_PLAN, None, [3]),
+        (PREVIOUS_CAPTURE_PLAN, 2, [2, 1]),
+        (PREVIOUS_CAPTURE_PLAN, 1, [1, 1, 1]),
+        (CAPTURE_PLAN, None, [4]),
+        (CAPTURE_PLAN, 2, [2, 2]),
+        (CAPTURE_PLAN, 1, [1, 1, 1, 1]),
     ],
 )
 def test_uploaded_enrollment_batches_adaface_embeddings(

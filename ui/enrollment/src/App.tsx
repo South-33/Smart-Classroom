@@ -1,491 +1,463 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
-import { type FaceGuidanceResult, type FaceLandmark } from "./faceGuidance";
-import { loadFaceTracker, retryFaceTracker, type FaceTracker } from "./faceTracker";
-import { captureFeedback, faceFitsOval, isSweepFrameStable, ovalQualityOk, poseDistance, poseReady, STUDENT_CAPTURE_POSES, type CapturePose } from "./enrollment/capturePolicy";
+import type { FaceTracker } from "./faceTracker";
+import type { FaceGuidanceResult, FaceLandmark } from "./faceGuidance";
+import { faceFitsOval, isSweepFrameStable, ovalQualityOk, poseHeat, poseReady,
+  STUDENT_CAPTURE_POSES, type CapturePose } from "./enrollment/capturePolicy";
 import { requestCameraStream } from "./enrollment/camera";
+import { deadline, putJpeg } from "./enrollment/upload";
 
-type Stage = "name" | "permission" | "scan" | "saving" | "done" | "error";
-type Capture = { image: HTMLCanvasElement; guidance: FaceGuidanceResult; score: number; time: number };
-type Frame = { source: Blob; processing: Blob; pose: CapturePose; guidance: FaceGuidanceResult; time: number };
-type Status = { status: string; latestRejectionReason?: string };
-const url = (import.meta.env.VITE_CONVEX_URL ?? "").trim().replace(/^['"]|['"]$/g, "");
-const convex = url ? new ConvexReactClient(url) : null;
-// Retain a sharp original for future model re-embedding; tracking stays at 512.
-// Bound the per-frame copy to keep memory use reasonable on Android phones.
-const MAX_SOURCE_SIDE = 1920;
-const MAX_INFERENCE_SIDE = 512;
-const MAX_PROCESSING_SIDE = 720;
-const MIN_ANALYSIS_GAP_MS = 65;
+type Stage = "name" | "permission" | "scan" | "finishing" | "done" | "error";
+type Session = { sessionId: Id<"enrollmentSessions">; sessionToken: string };
+type Plan = { uploads: Array<{ url: string; objectKey: string; processing?: { url: string; objectKey: string } }> };
+type Frame = { pose: CapturePose; source: Blob; processing: Blob; face: FaceGuidanceResult; time: number };
+type Uploaded = { objectKey: string; sizeBytes: number; sha256: string; processingObjectKey: string;
+  processingSizeBytes: number; processingSha256: string };
+type Run = { token: string; student: string; abort: AbortController; setup: Promise<{ session: Session; plan: Plan }>;
+  frames: Partial<Record<CapturePose, Frame>>; uploads: Partial<Record<CapturePose, Promise<Uploaded>>>;
+  captured: Set<CapturePose>; baselinePitch: number;
+  evidence: Partial<Record<CapturePose, { face: FaceGuidanceResult; time: number }>>; session?: Session };
+const convexUrl = (import.meta.env.VITE_CONVEX_URL ?? "").trim().replace(/^['"]|['"]$/g, "");
+const client = convexUrl ? new ConvexReactClient(convexUrl) : null;
+const POSES = STUDENT_CAPTURE_POSES;
+const DOTS: CapturePose[] = ["vertical", "left_34", "right_34"];
+const DEBUG = new URLSearchParams(location.search).has("debug");
 
-function canvasFor(width: number, height: number, maximum: number): HTMLCanvasElement {
-  const scale = Math.min(1, maximum / Math.max(width, height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  return canvas;
+// Render the name screen first, then download MediaPipe immediately without
+// blocking the page's first paint or asking for camera permission.
+const loadTracker = () => import("./faceTracker").then((module) => module.loadFaceTracker());
+const restartTracker = () => import("./faceTracker").then((module) => module.retryFaceTracker());
+
+function canvas(width: number, height: number, max: number) {
+  const ratio = Math.min(1, max / Math.max(width, height));
+  const element = document.createElement("canvas");
+  element.width = Math.max(1, Math.round(width * ratio));
+  element.height = Math.max(1, Math.round(height * ratio));
+  return element;
 }
-
-function copyCanvas(source: HTMLCanvasElement, maxSide: number): HTMLCanvasElement {
-  const output = canvasFor(source.width, source.height, maxSide);
-  output.getContext("2d", { alpha: false })?.drawImage(source, 0, 0, output.width, output.height);
-  return output;
+function draw(dst: HTMLCanvasElement, src: CanvasImageSource) {
+  dst.getContext("2d", { alpha: false })!.drawImage(src, 0, 0, dst.width, dst.height);
 }
-
-function jpeg(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Photo encoding failed")), "image/jpeg", 0.96),
-  );
+function jpeg(src: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => src.toBlob(
+    (blob) => blob ? resolve(blob) : reject(new Error("ENCODE")), "image/jpeg", .92));
 }
-
-async function checksum(blob: Blob): Promise<string> {
-  const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+async function checksum(blob: Blob) {
+  const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-function cameraError(error: unknown): string {
-  const name = error instanceof DOMException ? error.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") return "Allow camera access in your browser settings.";
-  if (name === "NotFoundError") return "No camera was found.";
-  if (name === "NotReadableError") return "Your camera is in use. Close other camera apps.";
-  return error instanceof Error ? error.message : "Could not start the camera.";
+function metadata(pose: CapturePose, f: FaceGuidanceResult) {
+  return { poseBucket: pose, yaw: f.yaw, pitch: f.pitch, roll: f.roll, scale: f.scale,
+    centerOffset: f.centerOffset, brightnessMean: f.brightnessMean, brightnessStd: f.brightnessStd,
+    blurScore: f.blurScore, stability: f.stability, faceCount: f.faceCount,
+    guideOk: true, captureEligible: true, poseTrusted: isSweepFrameStable(f.stability) };
 }
-
-function metadata(pose: CapturePose, face: FaceGuidanceResult) {
-  return {
-    poseBucket: pose, yaw: face.yaw, pitch: face.pitch, roll: face.roll,
-    centerOffset: face.centerOffset, scale: face.scale,
-    brightnessMean: face.brightnessMean, brightnessStd: face.brightnessStd,
-    blurScore: face.blurScore, stability: face.stability, faceCount: face.faceCount,
-    guideOk: true, captureEligible: true, poseTrusted: isSweepFrameStable(face.stability),
-  };
+function promptFor(f: FaceGuidanceResult, fits: boolean, next: CapturePose) {
+  if (f.faceCount !== 1 || !fits || f.scale < .23 || f.scale > .68) return "Fit your face in the oval";
+  if (f.brightnessMean < 65 || f.brightnessStd < 18) return "More light";
+  if (f.brightnessMean > 215) return "Less glare";
+  if (next === "frontal") return "Look straight ahead";
+  if (next === "vertical") return "Lift your chin";
+  return next === "left_34" ? "Turn left" : "Turn right";
 }
 
 export default function App() {
-  if (!convex) {
-    return <main className="page"><h1>Enrollment unavailable</h1><p>Camera enrollment is not configured.</p></main>;
-  }
-  return <ConvexProvider client={convex}><Enrollment /></ConvexProvider>;
+  if (!client) return <main className="enrollment"><h1>Unavailable</h1></main>;
+  return <ConvexProvider client={client}><Enrollment /></ConvexProvider>;
 }
 
 function Enrollment() {
   const createSession = useMutation(api.enrollment.createSession);
-  const uploadUrls = useAction(api.r2.createFrameUploadUrls);
-  const markUploaded = useMutation(api.enrollment.markFramesUploaded);
-  const [sessionId, setSessionId] = useState<Id<"enrollmentSessions"> | null>(null);
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const serverStatus = useQuery(api.enrollment.getSessionStatus,
-    sessionId && sessionToken ? { sessionId, sessionToken } : "skip") as Status | null | undefined;
-
+  const createUrls = useAction(api.r2.createFrameUploadUrls);
+  const completeUpload = useMutation(api.enrollment.markFramesUploaded);
+  const [currentSession, setCurrentSession] = useState<Session | null>(null);
+  const sessionStatus = useQuery(api.enrollment.getSessionStatus, currentSession
+    ? { sessionId: currentSession.sessionId, sessionToken: currentSession.sessionToken } : "skip") as
+    { status: string } | null | undefined;
   const [stage, setStage] = useState<Stage>("name");
   const [name, setName] = useState("");
-  const [modelReady, setModelReady] = useState(false);
-  const [modelError, setModelError] = useState("");
+  const [prompt, setPrompt] = useState("Look straight ahead");
   const [cameraReady, setCameraReady] = useState(false);
-  const [message, setMessage] = useState("Look straight ahead");
+  const [modelReady, setModelReady] = useState(false);
+  const [modelError, setModelError] = useState(false);
   const [ovalGreen, setOvalGreen] = useState(false);
-  const [pointHeat, setPointHeat] = useState<Record<CapturePose, number>>({
-    frontal: 0, left_34: 0, right_34: 0,
-  });
-  const [captured, setCaptured] = useState<CapturePose[]>([]);
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState<"scan" | "upload">("scan");
-
+  const [heat, setHeat] = useState<Partial<Record<CapturePose, number>>>({});
+  const [done, setDone] = useState<CapturePose[]>([]);
+  const [errorMode, setErrorMode] = useState<"upload" | "scan" | "camera">("upload");
+  const [stats, setStats] = useState("");
+  const [debugError, setDebugError] = useState("");
   const video = useRef<HTMLVideoElement | null>(null);
   const oval = useRef<HTMLDivElement | null>(null);
-  const markers = useRef<HTMLCanvasElement | null>(null);
-  const media = useRef<MediaStream | null>(null);
-  const landmarker = useRef<FaceTracker | null>(null);
+  const marks = useRef<HTMLCanvasElement | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const tracker = useRef<FaceTracker | null>(null);
+  const run = useRef<Run | null>(null);
   const previous = useRef<FaceLandmark[] | null>(null);
-  const sound = useRef<AudioContext | null>(null);
-  const images = useRef<Partial<Record<CapturePose, Capture>>>({});
-  const lastAnalysisAt = useRef(-Infinity);
-  const analysisCanvas = useRef<HTMLCanvasElement | null>(null);
-  const frameCanvas = useRef<HTMLCanvasElement | null>(null);
-  const token = useRef("");
-  const committing = useRef(false);
-  const mounted = useRef(true);
+  const audio = useRef<AudioContext | null>(null);
+  const alive = useRef(true);
+  const trackCanvas = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    mounted.current = true;
-    // Start downloading and initializing immediately; camera permission waits for a name.
-    void loadFaceTracker().then((ready) => {
-      landmarker.current = ready;
-      if (mounted.current) setModelReady(true);
-    }).catch((reason: unknown) => {
-      if (mounted.current) setModelError(reason instanceof Error ? reason.message : "Face tracker unavailable");
-    });
+    alive.current = true;
+    void loadTracker().then((model) => {
+      tracker.current = model;
+      if (alive.current) setModelReady(true);
+    }).catch(() => { if (alive.current) setModelError(true); });
     return () => {
-      mounted.current = false;
-      media.current?.getTracks().forEach((track) => track.stop());
-      void sound.current?.close();
+      alive.current = false;
+      run.current?.abort.abort();
+      stream.current?.getTracks().forEach((track) => track.stop());
+      void audio.current?.close();
     };
   }, []);
-
   useEffect(() => {
-    if (stage !== "saving" || !sessionId || !serverStatus) return;
-    if (serverStatus.status === "completed") {
-      images.current = {};
+    if (stage !== "finishing" || !currentSession || !sessionStatus) return;
+    if (run.current?.session?.sessionId !== currentSession.sessionId) return;
+    if (sessionStatus.status === "completed") {
+      if (run.current) run.current.frames = {};
       setStage("done");
-      stopCamera();
-    } else if (serverStatus.status === "failed" || serverStatus.status === "canceled") {
-      setError(serverStatus.latestRejectionReason || "The final face check did not pass.");
-      setRetry("scan");
+    } else if (sessionStatus.status === "failed" || sessionStatus.status === "canceled") {
+      setErrorMode("scan");
       setStage("error");
     }
-  }, [stage, sessionId, serverStatus]);
-
+  }, [stage, currentSession, sessionStatus]);
   useEffect(() => {
-    if (stage !== "saving") return;
-    const id = window.setTimeout(() => {
-      setError("Saving is taking longer than expected. Check your connection.");
-      setRetry("scan");
-      setStage("error");
-    }, 180_000);
-    return () => clearTimeout(id);
+    if (stage !== "finishing") return;
+    const timeout = setTimeout(() => { setErrorMode("scan"); setStage("error"); }, 180000);
+    return () => clearTimeout(timeout);
   }, [stage]);
 
   function stopCamera() {
-    media.current?.getTracks().forEach((track) => track.stop());
-    media.current = null;
+    const current = stream.current;
+    stream.current = null;
+    if (video.current) video.current.srcObject = null;
+    current?.getTracks().forEach((track) => track.stop());
     setCameraReady(false);
   }
+  function reset() {
+    run.current?.abort.abort();
+    run.current = null;
+    previous.current = null;
+    setDone([]);
+    setHeat({});
+    setOvalGreen(false);
+    setCurrentSession(null);
+    setModelError(false);
+    setStats("");
+    setDebugError("");
+  }
+  function setup(r: Run): Promise<{ session: Session; plan: Plan }> {
+    return (async () => {
+      const session = await deadline(createSession({ studentId: r.student, sessionToken: r.token,
+        sourceName: "Student web app", targetCount: POSES.length }));
+      const plan = await deadline(createUrls({ sessionId: session.sessionId, sessionToken: session.sessionToken,
+        frames: POSES.map(() => ({ contentType: "image/jpeg",
+          processingContentType: "image/jpeg", processingVariant: "jpeg-max720-v1" })) }));
+      if (plan.uploads.length !== POSES.length) throw new Error("UPLOAD_PLAN");
+      r.session = session;
+      return { session, plan };
+    })();
+  }
+  function freshRun() {
+    reset();
+    const r: Run = { student: name.trim(), token: crypto.randomUUID() + crypto.randomUUID(),
+      abort: new AbortController(), frames: {}, uploads: {}, captured: new Set(), baselinePitch: 0,
+      evidence: {},
+      setup: null as unknown as Run["setup"] };
+    run.current = r;
+    r.setup = setup(r);
+    void r.setup.catch(() => undefined);
+    return r;
+  }
+  function valid(r: Run) { return alive.current && run.current === r && !r.abort.signal.aborted; }
 
-  async function startCamera(event?: FormEvent) {
+  async function start(event?: FormEvent) {
     event?.preventDefault();
     if (!name.trim()) return;
-    if (!sound.current) {
-      try { sound.current = new AudioContext(); } catch { /* Sound is optional. */ }
-    }
-    void sound.current?.resume().catch(() => {});
+    const r = freshRun();
     setStage("permission");
-    setError("");
+    setPrompt("Opening camera");
     try {
-      stopCamera();
-      const stream = await requestCameraStream();
-      if (!mounted.current) { stream.getTracks().forEach((track) => track.stop()); return; }
-      media.current = stream;
-      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
-        if (media.current !== stream || !mounted.current) return;
-        setError("The camera disconnected. Allow access and try again.");
-        setRetry("scan");
+      if (!audio.current) audio.current = new AudioContext();
+      void audio.current.resume().catch(() => undefined);
+    } catch { /* Audio is optional. */ }
+    try {
+      const camera = await requestCameraStream();
+      if (!valid(r)) { camera.getTracks().forEach((track) => track.stop()); return; }
+      stream.current = camera;
+      camera.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (!valid(r) || stream.current !== camera) return;
+        stopCamera();
+        setErrorMode("camera");
         setStage("error");
       }, { once: true });
-      const settings = stream.getVideoTracks()[0]?.getSettings();
-      if (settings) console.info("Enrollment camera mode", settings.width, settings.height, settings.frameRate);
-      if (!video.current) throw new Error("Camera preview unavailable");
-      video.current.srcObject = stream;
-      // Show the live oval as soon as the stream is attached. Waiting for a
-      // first-frame callback can stall indefinitely on some mobile browsers.
-      const playback = video.current.play();
-      startScan();
+      if (!video.current) throw new Error("NO_PREVIEW");
+      video.current.srcObject = camera;
+      setStage("scan");
       setCameraReady(true);
-      await playback;
-    } catch (cause) {
+      await video.current.play();
+      if (DEBUG) {
+        const s = camera.getVideoTracks()[0]?.getSettings();
+        setStats("camera " + s?.width + "x" + s?.height + " " + s?.frameRate + "fps");
+      }
+    } catch {
       stopCamera();
-      setError(cameraError(cause));
+      setPrompt("Camera unavailable");
       setStage("permission");
     }
   }
 
-  function startScan() {
-    images.current = {};
-    lastAnalysisAt.current = -Infinity;
-    previous.current = null;
-    setCaptured([]);
-    setOvalGreen(false);
-    setPointHeat({ frontal: 0, left_34: 0, right_34: 0 });
-    setMessage("Fit your face in the oval");
-    setSessionId(null);
-    setSessionToken(null);
-    token.current = "";
-    setStage("scan");
-    committing.current = false;
-  }
-
   function ding() {
-    const audio = sound.current;
-    if (audio?.state === "running") {
-      const oscillator = audio.createOscillator();
-      const volume = audio.createGain();
-      const at = audio.currentTime;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(820, at);
-      oscillator.frequency.exponentialRampToValueAtTime(1050, at + 0.09);
-      volume.gain.setValueAtTime(0.07, at);
-      volume.gain.exponentialRampToValueAtTime(0.001, at + 0.22);
-      oscillator.connect(volume).connect(audio.destination);
-      oscillator.start(at);
-      oscillator.stop(at + 0.23);
+    const a = audio.current;
+    if (a?.state === "running") {
+      const tone = a.createOscillator(), gain = a.createGain(), t = a.currentTime;
+      tone.frequency.setValueAtTime(820, t);
+      tone.frequency.exponentialRampToValueAtTime(1100, t + .08);
+      gain.gain.setValueAtTime(.06, t);
+      gain.gain.exponentialRampToValueAtTime(.001, t + .2);
+      tone.connect(gain).connect(a.destination);
+      tone.start(t); tone.stop(t + .21);
     }
     navigator.vibrate?.(18);
   }
-
-  function startOver() {
-    stopCamera();
-    images.current = {};
-    setName("");
-    setStage("name");
-    setError("");
-    setSessionId(null);
-    setSessionToken(null);
-    token.current = "";
-    setCaptured([]);
-  }
-
-  async function save() {
-    if (committing.current) return;
-    committing.current = true;
-    setStage("saving");
-    setMessage("Saving");
-    try {
-      const frames = await Promise.all(STUDENT_CAPTURE_POSES.map(async (pose): Promise<Frame> => {
-        const selection = images.current[pose];
-        if (!selection) throw new Error("One face angle is missing.");
-        const [source, processing] = await Promise.all([
-          jpeg(selection.image),
-          jpeg(copyCanvas(selection.image, MAX_PROCESSING_SIDE)),
-        ]);
-        return { source, processing, pose, guidance: selection.guidance, time: selection.time };
-      }));
-      await upload(frames);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Upload failed.");
-      setRetry("upload");
-      setStage("error");
-    } finally {
-      committing.current = false;
+  function drawPoints(points: FaceLandmark[] | null) {
+    const cvs = marks.current, holder = oval.current, player = video.current;
+    if (!cvs || !holder || !player) return;
+    const w = Math.round(holder.clientWidth), h = Math.round(holder.clientHeight);
+    if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
+    const ctx = cvs.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    if (!points || !player.videoWidth || !player.videoHeight) return;
+    const scale = Math.max(w / player.videoWidth, h / player.videoHeight);
+    const dx = (player.videoWidth * scale - w) / 2, dy = (player.videoHeight * scale - h) / 2;
+    ctx.fillStyle = "rgba(255,255,255,.7)";
+    for (const index of [33, 263, 1, 61, 291]) {
+      const p = points[index];
+      if (!p) continue;
+      ctx.beginPath();
+      ctx.arc(w - (p.x * player.videoWidth * scale - dx),
+        p.y * player.videoHeight * scale - dy, 2, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
-  async function upload(frames: Frame[]) {
-    if (!token.current) token.current = crypto.randomUUID() + crypto.randomUUID();
-    const session = await createSession({
-      studentId: name.trim(), sessionToken: token.current, sourceName: "Student web app",
-      deviceLabel: navigator.userAgent.slice(0, 120), targetCount: 3,
-    });
-    setSessionId(session.sessionId);
-    setSessionToken(session.sessionToken);
-    const plan = await uploadUrls({
-      sessionId: session.sessionId, sessionToken: session.sessionToken,
-      frames: frames.map((frame) => ({
-        contentType: "image/jpeg", processingContentType: "image/jpeg",
-        processingVariant: "jpeg-max720-v1", poseBucket: frame.pose,
-        timestampMs: frame.time, guidance: metadata(frame.pose, frame.guidance),
-      })),
-    });
-    if (plan.uploads.length !== frames.length) throw new Error("Upload plan was incomplete.");
-    const uploaded = await Promise.all(plan.uploads.map(async (entry, i) => {
-      const frame = frames[i];
-      if (!entry.processing) throw new Error("Processing photo upload missing.");
-      const [sourceResponse, processingResponse, sourceHash, processingHash] = await Promise.all([
-        fetch(entry.url, { method: "PUT", body: frame.source, headers: { "Content-Type": "image/jpeg" } }),
-        fetch(entry.processing.url, { method: "PUT", body: frame.processing, headers: { "Content-Type": "image/jpeg" } }),
-        checksum(frame.source), checksum(frame.processing),
+  async function uploadOne(r: Run, frame: Frame): Promise<Uploaded> {
+    const { plan } = await r.setup;
+    if (!valid(r)) throw new Error("CANCELED");
+    const item = plan.uploads[POSES.indexOf(frame.pose)];
+    if (!item?.processing) throw new Error("UPLOAD_PLAN");
+    const [sha256, processHash] = await Promise.all([
+      checksum(frame.source), checksum(frame.processing),
+      putJpeg(item.url, frame.source, r.abort.signal),
+      putJpeg(item.processing.url, frame.processing, r.abort.signal),
+    ]).then((results) => [results[0], results[1]]);
+    return {
+      objectKey: item.objectKey, sizeBytes: frame.source.size, sha256,
+      processingObjectKey: item.processing.objectKey,
+      processingSizeBytes: frame.processing.size, processingSha256: processHash,
+    };
+  }
+  function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement, f: FaceGuidanceResult) {
+    const task = (async () => {
+      const small = canvas(snapshot.width, snapshot.height, 720);
+      draw(small, snapshot);
+      const [source, processing] = await Promise.all([jpeg(snapshot), jpeg(small)]);
+      const frame: Frame = { pose, source, processing, face: f, time: Date.now() };
+      r.frames[pose] = frame;
+      return uploadOne(r, frame);
+    })();
+    r.uploads[pose] = task;
+    void task.catch(() => undefined);
+  }
+  async function finish(r: Run) {
+    if (!valid(r)) return;
+    stopCamera();
+    setStage("finishing");
+    try {
+      // Re-reserve the same R2 keys with captured pose metadata while the
+      // final JPEGs upload. The existing production Convex API supports this,
+      // so no new backend deployment or second image upload is required.
+      const finalizeMetadata = (async () => {
+        const { session } = await r.setup;
+        await deadline(createUrls({ sessionId: session.sessionId, sessionToken: session.sessionToken,
+          frames: POSES.map((pose) => {
+            const evidence = r.evidence[pose];
+            if (!evidence) throw new Error("MISSING_CAPTURE");
+            return { contentType: "image/jpeg", processingContentType: "image/jpeg",
+              processingVariant: "jpeg-max720-v1", poseBucket: pose,
+              timestampMs: evidence.time, guidance: metadata(pose, evidence.face) };
+          }),
+        }));
+        return session;
+      })();
+      const [uploaded, session] = await Promise.all([
+        Promise.all(POSES.map((pose) => {
+          const task = r.uploads[pose];
+          if (!task) throw new Error("MISSING_CAPTURE");
+          return task;
+        })),
+        finalizeMetadata,
       ]);
-      if (!sourceResponse.ok || !processingResponse.ok) throw new Error("Photo upload failed. Check your connection.");
-      return {
-        objectKey: entry.objectKey, sizeBytes: frame.source.size, sha256: sourceHash,
-        processingObjectKey: entry.processing.objectKey,
-        processingSizeBytes: frame.processing.size, processingSha256: processingHash,
-      };
-    }));
-    await markUploaded({ sessionId: session.sessionId, sessionToken: session.sessionToken, frames: uploaded });
+      if (!valid(r)) return;
+      await completeUpload({ sessionId: session.sessionId, sessionToken: session.sessionToken, frames: uploaded });
+      if (!valid(r)) return;
+      setCurrentSession(session);
+    } catch (cause) {
+      if (!valid(r)) return;
+      const message = cause instanceof Error ? cause.message : "UNKNOWN";
+      const category = message.includes("NETWORK_OR_CORS") ? "R2 PUT / CORS" :
+        message.includes("UPLOAD_") ? "R2 HTTP" : "Convex / network";
+      console.warn("Enrollment upload failed at", category);
+      setDebugError(category + " · " + message.replace(/https?:\/\/\S+/g, "[URL]").slice(0, 100));
+      setErrorMode("upload");
+      setStage("error");
+    }
+  }
+  async function retry() {
+    const r = run.current;
+    if (errorMode === "upload" && r && POSES.every((p) => r.frames[p])) {
+      r.setup = setup(r); // Fresh signatures when the previous URLs expired.
+      void r.setup.catch(() => undefined);
+      for (const pose of POSES) {
+        const task = uploadOne(r, r.frames[pose]!);
+        r.uploads[pose] = task;
+        void task.catch(() => undefined);
+      }
+      await finish(r);
+      return;
+    }
+    stopCamera();
+    reset();
+    await start();
   }
 
   useEffect(() => {
-    if (stage !== "scan" || !cameraReady || !modelReady || !landmarker.current || !video.current) return;
-    let active = true;
-    let frameId = 0;
-    let finishId = 0;
-    let failures = 0;
-    let lastUiAt = -Infinity;
+    if (stage !== "scan" || !cameraReady || !modelReady || !tracker.current || !video.current) return;
+    const r = run.current;
+    if (!r) return;
+    let active = true, raf = 0, lastAt = -Infinity, lastTry = 0;
+    let lastUi = -Infinity, lastReport = performance.now(), samples = 0, totalMs = 0;
     const player = video.current;
-    const canvas = markers.current;
-    const drawTracking = (landmarks: FaceLandmark[] | null) => {
-      const host = oval.current;
-      const context = canvas?.getContext("2d");
-      if (!context || !canvas || !host) return;
-      const w = host.clientWidth, h = host.clientHeight;
-      if (canvas.width !== Math.round(w) || canvas.height !== Math.round(h)) {
-        canvas.width = Math.round(w);
-        canvas.height = Math.round(h);
-      }
-      context.clearRect(0, 0, w, h);
-      if (!landmarks || !player.videoWidth || !player.videoHeight) return;
-      const scale = Math.max(w / player.videoWidth, h / player.videoHeight);
-      const offsetX = (player.videoWidth * scale - w) / 2;
-      const offsetY = (player.videoHeight * scale - h) / 2;
-      context.fillStyle = "rgba(255,255,255,.78)";
-      for (const index of [33, 263, 1, 61, 291]) {
-        const point = landmarks[index];
-        if (!point) continue;
-        const x = w - (point.x * player.videoWidth * scale - offsetX);
-        const y = point.y * player.videoHeight * scale - offsetY;
-        context.beginPath();
-        context.arc(x, y, 2.3, 0, Math.PI * 2);
-        context.fill();
-      }
-    };
-    const schedule = () => {
-      if (!active) return;
-      // RAF works across older Safari/Android implementations. The scan runs
-      // only ~15 times/s, so extra refresh callbacks do not run inference.
-      frameId = requestAnimationFrame((time) => { void analyze(time); });
-    };
-    const analyze = async (time: number) => {
-      if (!active) return;
-      if (time - lastAnalysisAt.current < MIN_ANALYSIS_GAP_MS) { schedule(); return; }
-      lastAnalysisAt.current = time;
-      if (!player.videoWidth || !player.videoHeight || !landmarker.current) { schedule(); return; }
+    let low = trackCanvas.current ?? canvas(player.videoWidth || 640, player.videoHeight || 480, 256);
+    trackCanvas.current = low;
+    const schedule = () => { if (active && valid(r)) raf = requestAnimationFrame((t) => { void scan(t); }); };
+    const scan = async (time: number) => {
+      if (!active || !valid(r)) return;
+      if (time - lastAt < 50 || !player.videoWidth || !player.videoHeight) { schedule(); return; }
+      lastAt = time;
       try {
-        if (!frameCanvas.current
-            || frameCanvas.current.width !== Math.min(player.videoWidth, Math.round(player.videoWidth * Math.min(1, MAX_SOURCE_SIDE / Math.max(player.videoWidth, player.videoHeight))))
-            || frameCanvas.current.height !== Math.min(player.videoHeight, Math.round(player.videoHeight * Math.min(1, MAX_SOURCE_SIDE / Math.max(player.videoWidth, player.videoHeight))))) {
-          frameCanvas.current = canvasFor(player.videoWidth, player.videoHeight, MAX_SOURCE_SIDE);
-          analysisCanvas.current = canvasFor(player.videoWidth, player.videoHeight, MAX_INFERENCE_SIDE);
+        const ratio = Math.min(1, 256 / Math.max(player.videoWidth, player.videoHeight));
+        const expectedWidth = Math.round(player.videoWidth * ratio);
+        const expectedHeight = Math.round(player.videoHeight * ratio);
+        if (low.width !== expectedWidth || low.height !== expectedHeight) {
+          low = canvas(player.videoWidth, player.videoHeight, 256);
+          trackCanvas.current = low;
+          previous.current = null;
         }
-        const original = frameCanvas.current;
-        const small = analysisCanvas.current!;
-        original.getContext("2d", { alpha: false })!.drawImage(player, 0, 0, original.width, original.height);
-        small.getContext("2d", { alpha: false })!.drawImage(original, 0, 0, small.width, small.height);
-        // Keep the source canvas unchanged until this exact analyzed frame
-        // returns from the worker. No inference backlog or wrong-pose capture.
-        const observation = await landmarker.current.analyze(small, previous.current, time);
-        if (!active) return;
-        previous.current = observation.landmarks;
-        failures = 0;
-        drawTracking(observation.landmarks);
-        const inside = faceFitsOval(
-          observation.result, player.videoWidth, player.videoHeight,
-          oval.current?.clientWidth ?? 0, oval.current?.clientHeight ?? 0,
-        );
-        const framed = ovalQualityOk(observation.result, inside);
-        const feedback = STUDENT_CAPTURE_POSES.map((pose) => captureFeedback(observation.result, pose, inside));
-        if (time - lastUiAt > 80) {
+        draw(low, player);
+        const began = performance.now();
+        const observed = await tracker.current!.analyze(low, previous.current, time);
+        if (!active || !valid(r)) return;
+        samples++;
+        totalMs += performance.now() - began;
+        previous.current = observed.landmarks;
+        drawPoints(observed.landmarks);
+        const f = observed.result;
+        const inside = faceFitsOval(f, player.videoWidth, player.videoHeight,
+          oval.current?.clientWidth ?? 0, oval.current?.clientHeight ?? 0);
+        const framed = ovalQualityOk(f, inside);
+        if (time - lastUi > 90) {
+          lastUi = time;
           setOvalGreen(framed);
-          setPointHeat({
-            frontal: feedback[0].heat, left_34: feedback[1].heat, right_34: feedback[2].heat,
-          });
-          const outstanding = STUDENT_CAPTURE_POSES.filter((pose) => !images.current[pose]);
-          const closest = outstanding.sort((a, b) => poseDistance(
-            observation.result.yaw, observation.result.pitch, observation.result.roll, a,
-          ) - poseDistance(
-            observation.result.yaw, observation.result.pitch, observation.result.roll, b,
-          ))[0];
-          const choice = closest ? captureFeedback(observation.result, closest, inside) : null;
-          setMessage(choice?.hint || "Finishing");
-          lastUiAt = time;
+          setHeat(Object.fromEntries(DOTS.map((pose) => [
+            pose, poseHeat(f, pose, framed),
+          ])));
         }
-        for (const pose of STUDENT_CAPTURE_POSES) {
-          if (images.current[pose] || !poseReady(observation.result, pose, inside)) continue;
-          const score = 100 - poseDistance(observation.result.yaw, observation.result.pitch, observation.result.roll, pose)
-            + Math.min(observation.result.blurScore / 100, 30);
-          images.current[pose] = {
-            image: copyCanvas(original, MAX_SOURCE_SIDE),
-            guidance: observation.result,
-            score, time: Math.max(0, Date.now()),
-          };
-          setCaptured(STUDENT_CAPTURE_POSES.filter((target) => images.current[target]));
-          ding();
-          if (STUDENT_CAPTURE_POSES.every((target) => images.current[target])) {
-            finishId = window.setTimeout(() => { if (active) void save(); }, 360);
-            return;
+        const pending = r.captured.has("frontal") ? DOTS.filter((p) => !r.captured.has(p)) : ["frontal" as CapturePose];
+        const near = pending.find((p) => poseReady(f, p, inside, false)
+          && (p !== "vertical" || f.pitch - r.baselinePitch >= 12));
+        setPrompt(promptFor(f, inside, near ?? pending[0] ?? "frontal"));
+        if (DEBUG && time - lastReport > 1000) {
+          setStats(tracker.current?.kind + " " +
+            Math.round(samples * 1000 / (time - lastReport)) + "fps, " +
+            Math.round(totalMs / samples) + "ms · " + r.captured.size + "/" + POSES.length);
+          lastReport = time;
+          samples = 0;
+          totalMs = 0;
+        }
+        if (near && time - lastTry > 220) {
+          lastTry = time;
+          const original = canvas(player.videoWidth, player.videoHeight, 1920);
+          draw(original, player); // Only full-resolution copy; at candidate time.
+          draw(low, original);
+          const checked = await tracker.current!.analyze(low, observed.landmarks, performance.now(), true);
+          if (!active || !valid(r)) return;
+          const fits = faceFitsOval(checked.result, player.videoWidth, player.videoHeight,
+            oval.current?.clientWidth ?? 0, oval.current?.clientHeight ?? 0);
+          if (poseReady(checked.result, near, fits)
+              && (near !== "vertical" || checked.result.pitch - r.baselinePitch >= 12)) {
+            r.captured.add(near);
+            r.evidence[near] = { face: checked.result, time: Date.now() };
+            if (near === "frontal") r.baselinePitch = checked.result.pitch;
+            queueUpload(r, near, original, checked.result);
+            setDone([...r.captured]);
+            ding();
+            if (r.captured.size === POSES.length) { void finish(r); return; }
           }
         }
-      } catch (cause) {
-        if (!active) return;
-        previous.current = null;
-        drawTracking(null);
-        if (++failures < 2) {
-          schedule();
-          return;
-        }
-        if (landmarker.current?.kind === "worker") {
-          setMessage("Starting face tracking");
-          // Worker failure is recoverable. A single fallback prevents
-          // intermittent Safari/WebKit worker failures from freezing the scan.
-          void retryFaceTracker().then((tracker) => {
-            if (!active) return;
-            landmarker.current = tracker;
-            failures = 0;
-            schedule();
-          }).catch((error: unknown) => {
-            if (active) setModelError(error instanceof Error ? error.message : "Face tracking failed");
-          });
-          return;
-        }
-        setModelError(cause instanceof Error ? cause.message : "Face tracking failed");
-        return;
+      } catch {
+        if (!active || !valid(r)) return;
+        setModelError(true);
       }
       schedule();
     };
     schedule();
-    return () => {
-      active = false;
-      cancelAnimationFrame(frameId);
-      clearTimeout(finishId);
-    };
+    return () => { active = false; cancelAnimationFrame(raf); };
   }, [stage, cameraReady, modelReady]);
 
-  const hue = stage === "saving" || ovalGreen ? 125 : 0;
-  const title = stage === "scan" ? message : stage === "saving" ? "Saving" : stage === "done" ? "Enrolled" : "";
-  const captureVisible = stage === "scan" || stage === "saving";
-
-  return (
-    <main className="enrollment">
-      <div className="camera-assembly" aria-hidden={!(captureVisible || stage === "permission")}>
-        <div ref={oval} className={"face-oval" + (captureVisible ? " visible" : "")} style={{ "--heat": hue } as React.CSSProperties}>
-          <video ref={video} className="preview" autoPlay muted playsInline />
-          <canvas ref={markers} className="face-markers" aria-hidden="true" />
-          <div className="oval-border" />
-          <span className={"pose-dot top" + (captured.includes("frontal") ? " locked" : "")} style={{ "--heat": Math.round(pointHeat.frontal * 125) } as React.CSSProperties} />
-          <span className={"pose-dot left" + (captured.includes("left_34") ? " locked" : "")} style={{ "--heat": Math.round(pointHeat.left_34 * 125) } as React.CSSProperties} />
-          <span className={"pose-dot right" + (captured.includes("right_34") ? " locked" : "")} style={{ "--heat": Math.round(pointHeat.right_34 * 125) } as React.CSSProperties} />
-        </div>
+  const scanning = stage === "scan";
+  return <main className="enrollment">
+    <div className="camera-assembly" aria-hidden={!(scanning || (stage === "permission" && cameraReady))}>
+      <div className="face-oval" ref={oval} style={{ "--heat": ovalGreen ? 125 : 0 } as CSSProperties}>
+        <video className="preview" ref={video} autoPlay muted playsInline />
+        <canvas className="face-markers" ref={marks} aria-hidden="true" />
+        <div className="oval-border" />
+        <span className={"pose-dot top" + (done.includes("vertical") ? " locked" : "")}
+          style={{ "--heat": Math.round((heat.vertical ?? 0) * 125) } as CSSProperties} />
+        <span className={"pose-dot left" + (done.includes("left_34") ? " locked" : "")}
+          style={{ "--heat": Math.round((heat.left_34 ?? 0) * 125) } as CSSProperties} />
+        <span className={"pose-dot right" + (done.includes("right_34") ? " locked" : "")}
+          style={{ "--heat": Math.round((heat.right_34 ?? 0) * 125) } as CSSProperties} />
       </div>
-      {stage === "name" ? (
-        <form className="name-form" onSubmit={(event) => { void startCamera(event); }}>
-          <h1>Your name</h1>
-          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" aria-label="Name" autoComplete="name" maxLength={128} required autoFocus />
-          <button type="submit" disabled={!name.trim()}>Continue</button>
-        </form>
-      ) : stage === "permission" ? (
-        <section className="center-state" role="status">
-          <h1>{error || "Starting camera"}</h1>
-          {error ? <button onClick={() => { void startCamera(); }}>Try again</button> : null}
-        </section>
-      ) : stage === "scan" ? (
-        <section className="scan-controls" aria-live="polite">
-          <h1>{modelError ? "Face tracker unavailable" : modelReady ? title : "Preparing face tracker"}</h1>
-          {modelError ? <button onClick={() => {
-            setModelError("");
-            void retryFaceTracker().then((model) => {
-              landmarker.current = model;
-              setModelReady(true);
-              startScan();
-            }).catch((cause: unknown) => {
-              setModelError(cause instanceof Error ? cause.message : "Face tracker unavailable");
-            });
-          }}>Retry</button> : null}
-        </section>
-      ) : stage === "saving" ? (
-        <section className="scan-controls" role="status"><h1>Saving</h1><div className="spinner" /></section>
-      ) : stage === "done" ? (
-        <section className="center-state"><h1>Enrolled</h1><button onClick={startOver}>Done</button></section>
-      ) : (
-        <section className="center-state" role="alert">
-          <h1>Try again</h1><p>{error}</p>
-          <button onClick={() => {
-            if (retry === "upload" && media.current && Object.keys(images.current).length === 3) void save();
-            else if (media.current) startScan();
-            else void startCamera();
-          }}>Retry</button>
-          <button className="quiet" onClick={startOver}>Start over</button>
-        </section>
-      )}
-    </main>
-  );
+    </div>
+    {stage === "name" ? <form className="name-form" onSubmit={(e) => { void start(e); }}>
+      <h1>Name</h1><input aria-label="Name" placeholder="Name" autoComplete="name" required autoFocus
+        maxLength={128} value={name} onChange={(e) => setName(e.target.value)} />
+      <button type="submit" disabled={!name.trim()}>Continue</button>
+    </form> : stage === "permission" ? <section className="center-state" role="status">
+      <h1>{prompt}</h1>{prompt !== "Opening camera" && <button onClick={() => { void start(); }}>Retry</button>}
+    </section> : scanning ? <section className="scan-controls" aria-live="polite">
+      <h1>{modelError ? "Tracker unavailable" : modelReady ? prompt : "Starting scan"}</h1>
+      {modelError && <button onClick={() => {
+        setModelError(false);
+        void restartTracker().then((ready) => {
+          tracker.current = ready; previous.current = null; setModelReady(false);
+          requestAnimationFrame(() => setModelReady(true));
+        }).catch(() => setModelError(true));
+      }}>Retry</button>}
+    </section> : stage === "finishing" ? <section className="center-state" role="status">
+      <div className="done-mark"><span className="spinner" /></div><h1>Finishing</h1>
+    </section> : stage === "done" ? <section className="center-state">
+      <div className="done-mark"><span aria-hidden="true">✓</span></div>
+      <h1>Done</h1><button onClick={() => { stopCamera(); reset(); setName(""); setStage("name"); }}>Close</button>
+    </section> : <section className="center-state" role="alert">
+      <h1>{errorMode === "upload" ? "Couldn't upload" : errorMode === "camera" ? "Camera unavailable" : "Scan not accepted"}</h1>
+      <button onClick={() => { void retry(); }}>{errorMode === "upload" ? "Retry upload" : "Try again"}</button>
+    </section>}
+    {DEBUG && scanning && stats && <div className="diagnostics">{stats}</div>}
+    {DEBUG && stage === "error" && debugError && <div className="diagnostics">{debugError}</div>}
+  </main>;
 }

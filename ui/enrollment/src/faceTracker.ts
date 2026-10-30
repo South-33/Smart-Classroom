@@ -9,7 +9,7 @@ type Analysis = { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null }
 
 export type FaceTracker = {
   kind: "worker" | "main";
-  analyze(frame: HTMLCanvasElement, previous: FaceLandmark[] | null, timestamp: number): Promise<Analysis>;
+  analyze(frame: HTMLCanvasElement, previous: FaceLandmark[] | null, timestamp: number, checkBlur?: boolean): Promise<Analysis>;
   close?(): void;
 };
 
@@ -48,7 +48,7 @@ async function createWorkerTracker(): Promise<FaceTracker> {
   return {
     kind: "worker",
     close() { worker.terminate(); },
-    async analyze(frame, previous, timestamp) {
+    async analyze(frame, previous, timestamp, checkBlur = false) {
       const bitmap = await createImageBitmap(frame);
       return new Promise<Analysis>((resolve, reject) => {
         const timeout = setTimeout(() => {
@@ -63,7 +63,7 @@ async function createWorkerTracker(): Promise<FaceTracker> {
             reject(new Error(event.data.error || "Face tracking failed"));
           } else if (event.data.type === "result" && event.data.result) {
             try {
-              resolve(analyzeFaceDetection(event.data.result, frame, previous));
+              resolve(analyzeFaceDetection(event.data.result, frame, previous, checkBlur));
             } catch (cause) {
               reject(cause);
             }
@@ -86,8 +86,8 @@ async function mainThreadTracker(): Promise<FaceTracker> {
   tracker.detectForVideo(warmup, 1);
   return {
     kind: "main",
-    async analyze(frame, previous, timestamp) {
-      return analyzeFaceFrame(tracker, frame, previous, timestamp);
+    async analyze(frame, previous, timestamp, checkBlur = false) {
+      return analyzeFaceFrame(tracker, frame, previous, timestamp, checkBlur);
     },
   };
 }

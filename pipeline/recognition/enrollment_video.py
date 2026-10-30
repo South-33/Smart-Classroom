@@ -31,10 +31,16 @@ LEGACY_CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("vertical", 1, "Lift your chin slightly"),
     ("down", 1, "Lower your chin slightly"),
 )
-# Official phone enrollment: one sharp frame per moderate head direction.
-# Retain the seven-pose plan for sessions created by older website versions.
+# Previous three-pose phone sessions remain readable.
+PREVIOUS_CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
+    ("frontal", 1, "Look forward"),
+    ("left_34", 1, "Turn gently left"),
+    ("right_34", 1, "Turn gently right"),
+)
+# Current phone: neutral frontal plus three visible up/left/right directions.
 CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("frontal", 1, "Look forward"),
+    ("vertical", 1, "Lift your chin slightly"),
     ("left_34", 1, "Turn gently left"),
     ("right_34", 1, "Turn gently right"),
 )
@@ -187,16 +193,12 @@ def enroll_from_frame_files(
     if frame_source_metadata is not None and len(frame_source_metadata) != len(frame_paths):
         raise ValueError("Enrollment source metadata must align with frame files")
 
-    # Old seven-pose uploads must still finish after a website update. An
-    # explicit three-bucket challenge is the new contract; all other sources
-    # retain the historic seven-pose processing rules.
+    # Choose only explicitly identified, supported contracts; preserve
+    # in-progress three- and seven-view uploads during website deployment.
     challenge_buckets = {str(item.get("bucket") or "") for item in (challenge_timeline or [])}
-    capture_plan = (
-        CAPTURE_PLAN
-        if len(frame_paths) == TARGET_SAMPLE_COUNT
-        and challenge_buckets == {bucket for bucket, _, _ in CAPTURE_PLAN}
-        else LEGACY_CAPTURE_PLAN
-    )
+    capture_plan = next((plan for plan in (CAPTURE_PLAN, PREVIOUS_CAPTURE_PLAN, LEGACY_CAPTURE_PLAN)
+                         if len(frame_paths) == sum(target for _bucket, target, _instruction in plan)
+                         and challenge_buckets == {bucket for bucket, _, _instruction in plan}), LEGACY_CAPTURE_PLAN)
 
     embedder = shared_embedder if shared_embedder is not None else create_face_embedder(config)
     duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)

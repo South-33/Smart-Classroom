@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureFeedback, captureQualityOk, faceFitsOval, isSweepFrameStable, ovalQualityOk, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { captureFeedback, captureQualityOk, faceFitsOval, isSweepFrameStable, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -10,8 +10,8 @@ const face: FaceGuidanceResult = {
 };
 
 describe("sweep capture policy", () => {
-  it("requires only front and gentle left/right angles", () => {
-    expect(STUDENT_CAPTURE_POSES).toEqual(["frontal", "left_34", "right_34"]);
+  it("captures a hidden neutral front and the three visible up/left/right angles", () => {
+    expect(STUDENT_CAPTURE_POSES).toEqual(["frontal", "vertical", "left_34", "right_34"]);
   });
   it("matches the Jetson browser-pose trust boundary", () => {
     expect(isSweepFrameStable(0.049)).toBe(true);
@@ -30,6 +30,8 @@ describe("sweep capture policy", () => {
     expect(poseReady(face, "left_34")).toBe(false);
     expect(poseReady({ ...face, yaw: -22 }, "left_34")).toBe(true);
     expect(poseReady({ ...face, yaw: -22, blurScore: 12 }, "left_34")).toBe(false);
+    expect(poseReady({ ...face, pitch: 22 }, "vertical")).toBe(true);
+    expect(poseReady(face, "vertical")).toBe(false);
     expect(captureFeedback({ ...face, yaw: -22 }, "left_34").heat).toBeGreaterThan(
       captureFeedback(face, "left_34").heat,
     );
@@ -68,5 +70,13 @@ describe("sweep capture policy", () => {
     expect(captureFeedback({ ...face, yaw: -22 }, "left_34").heat).toBeGreaterThan(0.9);
     expect(captureFeedback({ ...face, yaw: 22 }, "right_34").heat).toBeGreaterThan(0.9);
     expect(captureFeedback(face, "frontal").heat).toBe(1);
+    expect(captureFeedback({ ...face, pitch: 21 }, "vertical").heat).toBe(1);
+  });
+  it("only makes a dot fully green after its photo passes validation", () => {
+    const upward = { ...face, pitch: 21 };
+    expect(poseHeat(upward, "vertical", false)).toBe(0);
+    expect(poseHeat(upward, "vertical", true)).toBe(0.8);
+    expect(poseHeat(face, "vertical", true)).toBeLessThan(0.8);
+    expect(poseReady({ ...upward, blurScore: 12 }, "vertical")).toBe(false);
   });
 });

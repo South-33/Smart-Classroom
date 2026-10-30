@@ -802,17 +802,20 @@ def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return []
     duration_seconds = max(1.0, len(frames) * 0.35)
     timeline: list[dict[str, Any]] = []
-    sorted_frames = sorted(frames, key=lambda frame: float(frame.get("timestampMs") or 0.0))
-    for index, frame in enumerate(sorted_frames):
-        timestamp_ms = (index / max(len(sorted_frames) - 1, 1)) * duration_seconds * 1000.0
+    # Frame files are downloaded in their reserved object-key order. Their
+    # synthetic pose windows must follow the SAME order, even if the user
+    # completed up/left/right out of sequence. Sorting only the metadata by
+    # timestamp assigned the wrong pose to otherwise valid source images.
+    for index, frame in enumerate(frames):
+        timestamp_ms = (index / max(len(frames) - 1, 1)) * duration_seconds * 1000.0
         previous_timestamp_ms = (
-            ((index - 1) / max(len(sorted_frames) - 1, 1)) * duration_seconds * 1000.0
+            ((index - 1) / max(len(frames) - 1, 1)) * duration_seconds * 1000.0
             if index > 0
             else timestamp_ms - 700.0
         )
         next_timestamp_ms = (
-            ((index + 1) / max(len(sorted_frames) - 1, 1)) * duration_seconds * 1000.0
-            if index < len(sorted_frames) - 1
+            ((index + 1) / max(len(frames) - 1, 1)) * duration_seconds * 1000.0
+            if index < len(frames) - 1
             else timestamp_ms + 700.0
         )
         bucket = str(frame.get("poseBucket") or "").strip()

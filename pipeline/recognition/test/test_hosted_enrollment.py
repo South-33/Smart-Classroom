@@ -151,6 +151,17 @@ def test_hosted_direct_sweep_normalizes_up_bucket() -> None:
     assert timeline[0]["guidance"]["poseBucket"] == "up"
 
 
+def test_timeline_does_not_reorder_source_frames_by_capture_time() -> None:
+    frames = [
+        {"poseBucket": "frontal", "timestampMs": 100},
+        {"poseBucket": "vertical", "timestampMs": 400},
+        {"poseBucket": "left_34", "timestampMs": 300},
+        {"poseBucket": "right_34", "timestampMs": 200},
+    ]
+    result = hosted.timeline_from_frames(frames)
+    assert [item["bucket"] for item in result] == ["frontal", "vertical", "left_34", "right_34"]
+
+
 def test_hosted_vertical_pose_gate_uses_moderate_bounded_pitch() -> None:
     up = _trusted_browser_guidance("vertical")
     down = _trusted_browser_guidance("down")
