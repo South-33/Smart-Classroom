@@ -428,6 +428,54 @@ not double-counted.
 
 ## Access, browser security and distribution
 
+### Two Vercel projects
+
+Use two Vercel projects linked to the **same Git repository**. The enrollment
+website and the live dashboard use different hosting models:
+
+| Project | Root Directory in Vercel | Deployment |
+| --- | --- | --- |
+| Enrollment | Repository root (`./`) | Existing root `vercel.json` builds `ui/web` (React + Convex). |
+| Public dashboard | `ui/dashboard` | `ui/dashboard/vercel.json` redirects to the existing Jetson HTTPS shared viewer. |
+
+For **Enrollment**, import the repository and keep Root Directory at `./`.
+The root configuration owns the build (`pnpm --filter smartcampus-enrollment
+build`) and output (`ui/web/dist`). Set `VITE_CONVEX_URL` to the authorized
+public Convex deployment URL in this Vercel project's environment settings.
+Never put an API secret or deployment-admin key in a `VITE_` variable.
+Keep the existing Convex deployment workflow: building Vercel frontend files
+does not deploy Convex backend functions.
+
+For **Public dashboard**, import the same repository as a second project.
+Choose Root Directory `ui/dashboard`, framework Vite, and keep the build and
+output defaults from its `vercel.json` (`pnpm build`, `dist`). This project
+needs no Convex or camera credentials. Assign distinct custom domains, such as
+`enroll.example.com` and `dashboard.example.com`, in Vercel settings; these
+are placeholders, not actual DNS records.
+
+The dashboard project sends **temporary 307 redirects** for `/` and nested
+paths to `https://jetsonorinnanosuper.tail8497ad.ts.net/`. The visible URL
+changes to the Jetson's public HTTPS host. Live H.264 Fetch streams, saved
+recording seeks and Secure SameSite viewer cookies stay on **one origin**.
+Vercel does not proxy long-running camera streams or store recordings. Share
+issued `/share/<token>` URLs **directly using the Jetson HTTPS origin**, not
+through Vercel: a viewing token must not be passed through another service.
+The Vercel domain is a public entry URL, not a replacement media host; when
+the Jetson/Funnel is offline, the viewer is unavailable.
+
+Do not serve the dashboard bundle directly from Vercel without a tested
+same-origin API, stream and authentication design. Direct browser requests
+to a private Tailscale host cannot serve general public visitors. A Vercel
+reverse proxy would require separate continuous-video and cookie testing
+before replacing the redirect. Neither Vercel project issues shared tokens;
+the private operator listener on port 8765 is never published.
+
+After deployment, confirm Enrollment opens and uses the intended Convex
+deployment; follow the dashboard Vercel URL and check the redirected shared
+viewer shows Health / Attendance / Recordings. Without an approved viewer
+cookie, `/api/v1/status` must return 401. Authenticated playback and actual
+phone decoding remain separate checks requiring an approved link and device.
+
 The Jetson has one dashboard build and two fixed authority listeners. The private
 `operator` listener normally binds to the Jetson Tailscale address on port 8765.
 The `shared` listener always binds to `127.0.0.1:8766`. Both serve the same Vite

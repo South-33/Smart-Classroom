@@ -72,6 +72,11 @@ The Jetson serves the compiled dashboard directly, so the Jetson does not need
 Node, Rust, or a separate frontend service. Rust is only required on operator
 laptops that build the small standalone shell.
 
+For separate public Vercel sites (enrollment and the restricted viewer), see
+[`ui/dashboard/dashboard.md`](ui/dashboard/dashboard.md#two-vercel-projects).
+The public dashboard domain redirects to the Jetson's existing authenticated
+HTTPS viewer; it is **not** a second host for live camera APIs or recordings.
+
 For focused work, use these entry points; each domain owns its detailed command help:
 
 | Task | Command |
