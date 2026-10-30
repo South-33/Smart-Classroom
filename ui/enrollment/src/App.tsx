@@ -293,14 +293,22 @@ function Enrollment() {
         }));
         return session;
       })();
-      const [uploaded, session] = await Promise.all([
-        Promise.all(POSES.map((pose) => {
-          const task = r.uploads[pose];
-          if (!task) throw new Error("MISSING_CAPTURE");
-          return task;
-        })),
-        finalizeMetadata,
-      ]);
+      const pendingUploads = POSES.map((pose) => {
+        const task = r.uploads[pose];
+        if (!task) throw new Error("MISSING_CAPTURE");
+        return task;
+      });
+      let uploaded: Uploaded[];
+      let session: Session;
+      try {
+        [uploaded, session] = await Promise.all([Promise.all(pendingUploads), finalizeMetadata]);
+      } catch (cause) {
+        // Promise.all rejects on the first failure. Wait for all JPEGs to
+        // finish encoding before showing Retry, otherwise a quick tap can
+        // mistake an unfinished image for a missing capture.
+        await Promise.allSettled([...pendingUploads, finalizeMetadata]);
+        throw cause;
+      }
       if (!valid(r)) return;
       await completeUpload({ sessionId: session.sessionId, sessionToken: session.sessionToken, frames: uploaded });
       if (!valid(r)) return;
@@ -311,7 +319,7 @@ function Enrollment() {
       const category = message.includes("NETWORK_OR_CORS") ? "R2 PUT / CORS" :
         message.includes("UPLOAD_") ? "R2 HTTP" : "Convex / network";
       console.warn("Enrollment upload failed at", category);
-      setDebugError(category + " · " + message.replace(/https?:\/\/\S+/g, "[URL]").slice(0, 100));
+      setDebugError(category + ": " + message.replace(/https?:\/\/\S+/g, "[URL]").slice(0, 100));
       setErrorMode("upload");
       setStage("error");
     }
@@ -383,7 +391,7 @@ function Enrollment() {
         if (DEBUG && time - lastReport > 1000) {
           setStats(tracker.current?.kind + " " +
             Math.round(samples * 1000 / (time - lastReport)) + "fps, " +
-            Math.round(totalMs / samples) + "ms · " + r.captured.size + "/" + POSES.length);
+            Math.round(totalMs / samples) + "ms Â· " + r.captured.size + "/" + POSES.length);
           lastReport = time;
           samples = 0;
           totalMs = 0;
@@ -451,7 +459,7 @@ function Enrollment() {
     </section> : stage === "finishing" ? <section className="center-state" role="status">
       <div className="done-mark"><span className="spinner" /></div><h1>Finishing</h1>
     </section> : stage === "done" ? <section className="center-state">
-      <div className="done-mark"><span aria-hidden="true">✓</span></div>
+      <div className="done-mark"><span aria-hidden="true">âœ“</span></div>
       <h1>Done</h1><button onClick={() => { stopCamera(); reset(); setName(""); setStage("name"); }}>Close</button>
     </section> : <section className="center-state" role="alert">
       <h1>{errorMode === "upload" ? "Couldn't upload" : errorMode === "camera" ? "Camera unavailable" : "Scan not accepted"}</h1>
