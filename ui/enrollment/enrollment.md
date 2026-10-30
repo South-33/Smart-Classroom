@@ -13,10 +13,11 @@ Keep **Include source files outside of the Root Directory in the Build Step**
 enabled in Vercel: this pnpm workspace imports the shared `backend/` package
 from the repository root. Vercel's monorepo-aware install uses the root
 `pnpm-workspace.yaml` and `pnpm-lock.yaml`; do not copy dependencies here.
-The project runs Node 24 and explicitly invokes pnpm 12.9.1 through npm for
-install and build. Vercel's documented automatic pnpm detection currently
-stops at pnpm 10; do not override these commands in the Vercel console or
-enable experimental Corepack. Both projects use the same pinned commands.
+The project runs Node 24 and invokes the pinned pnpm through npm for install
+and build. Keep both projects' `vercel.json` pins aligned with the root
+`packageManager`; do not override these commands in the Vercel console.
+MediaPipe is pinned exactly: its package version also selects the matching
+WASM assets, so upgrading the JavaScript package cannot leave an older runtime.
 Supply only the authorized public `VITE_CONVEX_URL` to the frontend; never
 put a backend admin key or other secret in a `VITE_` variable. Vercel builds
 the frontend, not the Convex backend deployment. See the

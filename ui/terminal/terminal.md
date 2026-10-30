@@ -12,3 +12,36 @@ own or repeat inference. The dashboard reads `ui.terminal.power` for the same
 power state and remote LCD preview cadence, but terminal rendering remains
 independent of the browser. See [Jetson operation](../../jetson/jetson.md)
 and [dashboard display/streaming](../dashboard/dashboard.md).
+
+## Rendering and screen power
+
+Use the raster renderer. OpenGL corrupted both camera panes after its initial
+pixel/performance qualification; raster restored clear output. GL remains an
+explicit diagnostic override, not a proven production improvement. See the
+[earlier GL receipt](../../jetson/receipts/terminal-opengl-accepted-20261014.json).
+Keep camera scaling in QPixmap: the QImage trial reduced isolated preparation
+cost but increased whole-terminal CPU. The [receipt](../../jetson/receipts/remaining-cpu-rejected-20261018.json)
+keeps that rejection. Qualify against actual fullscreen geometry; launch
+dimensions are only requests.
+
+The existing status poll owns the power policy; no separate scheduler is needed.
+Auto wakes for any admitted outside person detection and sleeps five source
+seconds after the last detection. Brief detections are latched by the engine;
+identity, gaze and tracker confirmation are unnecessary. Inside detections do
+not extend the timer. Missing/stale outside inference keeps the panel awake,
+including the five-second startup/recovery grace. Selecting Auto again does not
+wake an already sleeping screen.
+
+Daytime keeps the panel on 07:00–19:00 campus time, then follows Auto. Recording
+dates and this schedule share the campus-clock owner. Manual On/Off persists
+until another mode is selected. Saved choices remain in
+`~/.config/smartcampus/display.json`; legacy booleans retain manual meaning and
+new installs default to Auto. Automatic transitions do not write files. X11 idle
+timers remain disabled. Reported power is X11 state, not backlight measurement.
+
+Awake/unknown power keeps the configured redraw rate. While X11 reports sleep,
+redraws match the remote LCD capture's 4 FPS; one power read per second restores
+the normal rate after wake. Cameras, inference and recording continue, and remote
+screen viewing does not wake the panel. The [sleep-refresh](../../jetson/receipts/display-sleep-refresh-20261016.json)
+and [activity](../../jetson/receipts/lcd-activity-harness-20261018.json) receipts
+retain wake/hold and viewer evidence. Quiet CPU savings are not loaded FPS gains.

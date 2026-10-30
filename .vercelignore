@@ -1,4 +1,4 @@
-# Vercel builds enrollment and imports its shared backend API contract.
+# Both UI projects use the root pnpm workspace; enrollment imports backend API types.
 /.codex/
 /.venv/
 /.pytest_cache/

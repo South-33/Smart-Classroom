@@ -183,59 +183,18 @@ Transport metrics expose the last successful LCD capture's native `source_size`,
 before thumbnail scaling. Fullscreen uses the actual screen geometry; launch
 width/height are requests and must not stand in for the measured render size.
 
-Keep raster camera scaling in QPixmap. Scaling QImage first reduced isolated
-preparation CPU, but the full appliance's terminal CPU rose from about 17% to
-40% of one core. The small probe used requested geometry rather than the actual
-1080x1920 fullscreen surface. See the [rejected raster trial](../../jetson/receipts/remaining-cpu-rejected-20261018.json).
-
 Keep Pillow capture. The [MSS/XShm trial](../../jetson/receipts/lcd-xshm-rejected-20261018.json)
 matched tested pixels/JPEG bytes and saved about 7.34 ms of combined client/Xorg
 CPU per streamed frame, about 2.93% of one core at 4 FPS. This demand-only saving
 does not yet earn a dependency plus geometry/reconnect handling; it has no
 full-appliance throughput qualification.
 
-The LCD panel controls physical screen power through `/api/v1/display` (GET,
-POST `{ "mode": "daytime"|"auto"|"on"|"off" }`). Auto wakes for any admitted outside-camera person box
-and sleeps five source seconds after the last detection. Brief detections are
-latched by the engine; no face, gaze, identity or tracker confirmation is needed.
-The terminal reads those timestamps with its existing status poll. Missing or
-stale outside inference keeps the display awake, including a five-second grace
-after startup/recovery. Inside detections do not extend the timer.
-
-Daytime keeps the screen on daily from 07:00 through 18:59 campus time
-(`Asia/Phnom_Penh`, UTC+7), then follows that same Auto policy. The terminal
-checks the clock in its existing status poll; no external scheduler is needed.
-Recording dates and this window share the lightweight campus-clock owner.
-The API's `schedule` field supplies the dashboard's displayed hours and zone.
-
-The panel shows X11's reported state, not measured backlight power. The saved
-mode lives in `~/.config/smartcampus/display.json`; legacy saved booleans retain
-their manual meaning, and new installations default to Auto. Manual Screen on/off
-persists until Auto or Daytime is selected again. Automatic transitions do not write files.
-X11's separate idle timers remain disabled. Remote screen viewing does not wake
-the panel; cameras, inference and recording continue at their selected settings.
-
-While X11 reports the screen asleep, terminal redraws match the shared 4 FPS
-LCD-stream cadence. Visible or unknown power state keeps the configured terminal
-rate. One power read per second restores the normal rate after wake; the LCD
-controls poll only while their panel is visible. The [sleep-refresh check](../../jetson/receipts/display-sleep-refresh-20261016.json)
-keeps live CPU, wake and remote-view evidence; it is not a loaded-capacity test.
-
-The [activity qualification](../../jetson/receipts/lcd-activity-harness-20261018.json)
-keeps the full LCD-viewer workload and five-second sleep/wake evidence. A separate
-ten-second quiet probe measured terminal CPU at 17.07% of one core awake and 3.12%
-asleep; Xorg fell from 9.89% to 1.20%. These are idle costs, not loaded FPS gains.
-Selecting Auto again leaves an already sleeping screen asleep.
-
-The terminal uses the raster renderer for stability. On October 16, an operator
-reported visible corruption also captured in the LCD stream: both OpenGL camera
-panes were affected while raster attendance text stayed clear. Restarting with
-raster restored a clear image; the exact GL/driver cause and long-term recovery
-remain unproved. `--renderer gl` / `SMARTCAMPUS_TERMINAL_RENDERER=gl` remain explicit
-diagnostic overrides, with startup fallback for an invalid GL surface. The earlier
-[OpenGL qualification](../../jetson/receipts/terminal-opengl-accepted-20261014.json)
-measured lower CPU and exact initial framebuffer pixels, but did not establish
-long-term display stability. Camera inputs, recording and model work are unchanged.
+The private LCD panel controls screen power through `/api/v1/display` (GET,
+POST `{ "mode": "daytime"|"auto"|"on"|"off" }`). It polls only while visible
+and displays the API's schedule and X11 state, not measured backlight power.
+Remote viewing does not wake the screen. The [terminal owner](../terminal/terminal.md)
+owns rendering, saved power policy and sleep/wake behavior; the dashboard
+reuses that owner rather than keeping another timer or schedule.
 
 ## Live overlays
 
@@ -452,8 +411,8 @@ does not deploy Convex backend functions.
 For **Public dashboard**, import the same repository as a second project.
 Choose Root Directory `ui/dashboard`, framework Vite, and keep the build
 and output from its `vercel.json` (output `dist`). Both projects pin
-Node 24 and execute pnpm 12.9.1 through npm for the install/build steps,
-instead of relying on Vercel's older automatic pnpm selection. Leave the
+Node 24 and execute the pinned pnpm through npm for the install/build steps.
+Keep those pins aligned with the root `packageManager`. Leave the
 Install Command and Build Command console overrides disabled. Keep
 **Include source files outside of the Root Directory in the Build Step**
 enabled for both projects, so they can use the shared workspace lockfile.
