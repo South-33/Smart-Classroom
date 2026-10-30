@@ -1,0 +1,42 @@
+Problem
+-------
+Requested recording metadata projected each detector box back into source
+coordinates using a separate Python scalar call. The tracker already had an
+exact batch projection for dense box arrays. The benchmark brief also needed
+phase-total CPU estimates that do not extrapolate incomplete samples.
+
+Changes
+-------
+- For >=6 detector rows, use existing exact batch box projection; for 0-5
+  keep the cheaper scalar path.
+- Copy the input detector rows before writing the projected float32 boxes.
+  Preserve non-box columns, track evidence and IPC output lists exactly.
+- Report phase-wide caller CPU only for fully traced stages where known
+  calls, interval samples and CPU samples all match.
+- Extend recording sidecar tests (1/12/30 rows) and benchmark regression
+  tests; document the accepted scope and measurement limitations.
+
+Verification
+------------
+- Jetson 30-row metadata conversion: 162.33 -> 28.04 microseconds per call;
+  50 rows: 269.15 -> 34.91 microseconds. Scalar is faster for one row.
+- 215 focused runtime/benchmark tests passed, one skipped; 194 recording
+  tests passed. Saved detector metadata and unchanged source/track inputs
+  were checked for exactness.
+- Full retry completed 176/176 enrollment images, wrote 1,390 recording
+  pairs with zero drops, sealed six sessions and restored all services.
+  All 59 collected evidence files passed SHA-256 verification.
+- Both complete runs used 1,728 MHz CPU ceiling and 816 MHz GPU, with no
+  new OC3 event during either run.
+- Busy processed FPS per camera: 28.85 -> 29.06; overload 23.22 -> 22.92.
+  These results do NOT establish a whole-appliance throughput improvement.
+- An initial trial triggered OC3 26->27 and stopped at 8/176 enrollment
+  images. It was excluded from throughput comparisons.
+- Evidence: jetson/receipts/recorder-dense-box-projection-20261030.json.
+
+Acceptance and limits
+---------------------
+Kept for a real, small, exact CPU saving through existing code with minimal
+complexity, NOT for higher whole-device FPS. Detector/model input pixels,
+recorded video quality, frame/recording cadence, recognition and selection
+policies were not changed. Strict dense-load frame coverage remains unmet.
