@@ -31,6 +31,8 @@ This is the project's AGENTS.md
 | Jetson deployment, operations or recovery | [jetson/jetson.md](jetson/jetson.md) |
 | Classroom devices or automation | [classroom/classroom.md](classroom/classroom.md) |
 | Dashboard UI, API or streaming | [ui/dashboard/dashboard.md](ui/dashboard/dashboard.md) |
+| Physical terminal UI or screen power | [ui/terminal/terminal.md](ui/terminal/terminal.md) |
+| Hosted face enrollment website | [ui/enrollment/enrollment.md](ui/enrollment/enrollment.md) |
 
 Read the relevant owners when work crosses domains. Keep current values in code/config, decisions and open work in the existing owner document, reusable measurements in receipts, and retired work in Git. Use status/audit commands for inventories. Update docs when their contract or decision changes; skip routine check logs, folder/test registries and new plan files.
 

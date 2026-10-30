@@ -237,7 +237,7 @@ def _installed_service_environment(name: str, unit: str) -> list[str]:
 
 def service_settings() -> dict:
     """Read allowed compute settings, never service credentials."""
-    from ui.dashboard.terminal.power import DisplayPower
+    from ui.terminal.power import DisplayPower
 
     settings = {}
     for name in ("engine", "recorder", "media", "remote"):
@@ -1988,7 +1988,7 @@ def benchmark_source_files(repo: Path, config: Path) -> list[Path]:
     files = [config]
     if sys.argv[0] not in {"", "-", "-c"}:
         files.append(Path(sys.argv[0]))
-    for owner in (repo/"jetson/benchmark", repo/"jetson/deploy", repo/"ui/dashboard/server", repo/"ui/dashboard/terminal"):
+    for owner in (repo/"jetson/benchmark", repo/"jetson/deploy", repo/"ui/dashboard/server", repo/"ui/terminal"):
         for directory, directories, names in os.walk(
             owner, onerror=lambda error: files.append(Path(error.filename)),
         ):

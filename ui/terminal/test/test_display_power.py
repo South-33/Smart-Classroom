@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from ui.dashboard.terminal.power import DisplayPower, LCD_IDLE_SECONDS
+from ui.terminal.power import DisplayPower, LCD_IDLE_SECONDS
 
 
 def display_state(mode, on):

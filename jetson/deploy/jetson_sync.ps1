@@ -208,7 +208,6 @@ function Test-SyncExcluded {
             $path -eq "ui/dashboard" -or
             $path -eq "ui/dashboard/__init__.py" -or
             $dirPath.StartsWith("ui/dashboard/dist/") -or
-            $dirPath.StartsWith("ui/dashboard/terminal/") -or
             $dirPath.StartsWith("ui/dashboard/server/")
         )
         if (-not $dashboardRuntimePath) { return $true }
@@ -220,7 +219,7 @@ function Test-SyncExcluded {
         ".pytest_cache/",
         ".vercel/",
         ".venv/",
-        "ui/web/",
+        "ui/enrollment/",
         "backend/",
         "classroom/private/",
         "output/",
@@ -446,7 +445,7 @@ try {
             "ui/dashboard/__init__.py",
             "ui/dashboard/server/media.py",
             "ui/dashboard/server/server.py",
-            "ui/dashboard/terminal/app.py"
+            "ui/terminal/app.py"
         )
         $missingRuntimePaths = @(
             $requiredRuntimePaths | Where-Object { -not $plannedPaths.Contains($_) }

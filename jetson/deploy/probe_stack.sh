@@ -85,7 +85,7 @@ if [[ "$?" -ne 0 ]]; then
   production_failures=1
 fi
 echo '--- processes (ps %cpu is lifetime average; use jetson diagnose for interval CPU) ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline.runtime.run|pipeline.recording.recorder|ui.dashboard.server.media|ui.dashboard.server.server|ui.dashboard.terminal.app' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline.runtime.run|pipeline.recording.recorder|ui.dashboard.server.media|ui.dashboard.server.server|ui.terminal.app' | grep -v grep || true
 echo '--- memory ---'
 free -h
 

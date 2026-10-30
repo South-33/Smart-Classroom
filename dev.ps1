@@ -337,7 +337,7 @@ function Invoke-Verify {
         & $runStep "Backend types" {
             Invoke-NativeChecked "pnpm" @("--dir", "backend", "typecheck") "Backend typecheck failed"
         }
-        foreach ($project in @("ui/web", "ui/dashboard")) {
+        foreach ($project in @("ui/enrollment", "ui/dashboard")) {
             Write-Host "Checking $project tests and build (including typechecks)..."
             & $runStep "$project tests" {
                 Invoke-NativeChecked "pnpm" @("--dir", $project, "test") "$project tests failed"
@@ -412,7 +412,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("pipeline/runtime/config.json", "ui\web\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
+    foreach ($path in @("pipeline/runtime/config.json", "ui\enrollment\package.json", "backend\package.json", "jetson\deploy\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -437,7 +437,7 @@ function Invoke-Doctor {
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
     $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
-    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\web\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\enrollment\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
@@ -611,7 +611,7 @@ try {
         "verify" { Invoke-Verify }
         "web-build" {
             if (-not (Test-ExternalCommand "pnpm")) { throw "pnpm is not available on PATH." }
-            Invoke-NativeChecked "pnpm" @("--dir", "ui/web", "build") "Enrollment build failed"
+            Invoke-NativeChecked "pnpm" @("--dir", "ui/enrollment", "build") "Enrollment build failed"
         }
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }

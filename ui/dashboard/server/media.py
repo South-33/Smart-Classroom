@@ -21,7 +21,7 @@ from ui.dashboard.server.media_ipc import (
     write_media_status,
 )
 from ui.dashboard.server.video_encoder import CameraVideoEncoder, VIDEO_SEGMENT_SECONDS
-from ui.dashboard.terminal.power import REMOTE_DISPLAY_PREVIEW_FPS
+from ui.terminal.power import REMOTE_DISPLAY_PREVIEW_FPS
 
 
 DEFAULT_PREVIEW_FPS = PreviewPolicy().fps

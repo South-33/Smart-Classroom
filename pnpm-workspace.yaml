@@ -1,6 +1,6 @@
 packages:
   - backend
   - ui/dashboard
-  - ui/web
+  - ui/enrollment
 allowBuilds:
   esbuild: true

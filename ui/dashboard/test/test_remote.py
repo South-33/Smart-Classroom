@@ -19,7 +19,7 @@ from ui.dashboard.client.client import RemoteClient
 from ui.dashboard.server.media import RemotePreviewEncoder
 from ui.dashboard.server.media_ipc import EncodedPreviewStreamReader, MediaDemand
 from ui.dashboard.server.server import RemoteServer
-from ui.dashboard.terminal.power import DisplayPower
+from ui.terminal.power import DisplayPower
 from pipeline.preview.ipc import PreviewStreamWriter, write_status
 
 

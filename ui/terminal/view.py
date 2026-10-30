@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from ui.dashboard.terminal.layout import (
+from ui.terminal.layout import (
     PORTRAIT_CAMERA_ORDER,
     attendance_canvas,
     attendance_signature,

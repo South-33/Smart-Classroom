@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from ui.dashboard.terminal.layout import attendance_signature, inside_count
+from ui.terminal.layout import attendance_signature, inside_count
 
 
 @pytest.mark.parametrize("presence, expected", [

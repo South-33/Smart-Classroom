@@ -191,7 +191,7 @@ def _project_import_info() -> dict[str, Any]:
     modules = [
         "pipeline.runtime.config",
         "pipeline.runtime.engine",
-        "ui.dashboard.terminal.app",
+        "ui.terminal.app",
         "pipeline.cameras.camera_reader_process",
         "pipeline.tracking.tracker",
         "pipeline.recognition.adaface_embedder",

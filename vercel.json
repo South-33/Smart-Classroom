@@ -1,6 +1,6 @@
 {
   "buildCommand": "pnpm --filter smartcampus-enrollment build",
-  "outputDirectory": "ui/web/dist",
+  "outputDirectory": "ui/enrollment/dist",
   "headers": [
     {
       "source": "/(.*)",

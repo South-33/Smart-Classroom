@@ -13,14 +13,14 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
-ROOT_DIR = Path(__file__).resolve().parents[3]
+ROOT_DIR = Path(__file__).resolve().parents[2]
 SRC_DIR = ROOT_DIR / "."
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ui.dashboard.terminal.layout import TERMINAL_HEIGHT, TERMINAL_WIDTH  # noqa: E402
-from ui.dashboard.terminal.view import OpenGLTerminalView, TerminalView  # noqa: E402
-from ui.dashboard.terminal.power import DisplayPower  # noqa: E402
+from ui.terminal.layout import TERMINAL_HEIGHT, TERMINAL_WIDTH  # noqa: E402
+from ui.terminal.view import OpenGLTerminalView, TerminalView  # noqa: E402
+from ui.terminal.power import DisplayPower  # noqa: E402
 from pipeline.runtime.logging_config import configure_application_logging  # noqa: E402
 from pipeline.preview.ipc import PreviewStreamReader, default_ipc_dir, read_status
 

@@ -67,7 +67,7 @@ from ui.dashboard.server.shared_view import (
     shared_recordings,
     shared_status,
 )
-from ui.dashboard.terminal.power import DisplayPower
+from ui.terminal.power import DisplayPower
 from pipeline.runtime.config import PRODUCTION_CONFIG_PATH
 from pipeline.preview.ipc import default_ipc_dir, read_status
 

@@ -37,6 +37,20 @@ Outside camera ---/
 | Starlette + Uvicorn | Same-origin dashboard/API and live preview transport |
 | React + Convex | Web enrollment |
 
+## User interfaces
+
+All three UIs have one owner under `ui/`:
+
+| Folder | UI | Where it runs |
+| --- | --- | --- |
+| [`ui/dashboard/`](ui/dashboard/dashboard.md) | **One** React dashboard with private operator and restricted shared-view profiles | Jetson serves the same build to two permission-separated listeners; optional Vercel public entry redirects to the Jetson shared viewer |
+| [`ui/terminal/`](ui/terminal/terminal.md) | Physical Qt terminal for the classroom screen | Jetson terminal service |
+| [`ui/enrollment/`](ui/enrollment/enrollment.md) | Browser enrollment website using React + Convex | Vercel + Convex |
+
+The public and private dashboards are **not separate applications**. Server
+routes enforce which data and controls each profile may use. Dashboard's
+Windows launcher is a shell around the same dashboard, not another UI.
+
 ## Try it
 
 ```powershell

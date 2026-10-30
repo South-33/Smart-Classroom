@@ -36,7 +36,7 @@ def test_source_provenance_tracks_active_launcher_without_inactive_trials(tmp_pa
 
     sources = [
         "pipeline/runtime/engine.py", "jetson/benchmark/run.py", "jetson/deploy/soak.py",
-        "ui/dashboard/server/server.py", "ui/dashboard/terminal/app.py",
+        "ui/dashboard/server/server.py", "ui/terminal/app.py",
         "pipeline/runtime/experiment/active/run.py", "pipeline/runtime/config.json",
     ]
     inactive = [
@@ -83,7 +83,7 @@ def test_source_provenance_keeps_unreadable_extra_owner_explicit(tmp_path, monke
         extra_files=benchmark.benchmark_source_files(tmp_path, source),
     )
     assert not manifest["complete"]
-    assert "ui/dashboard/terminal" in manifest["missing"]
+    assert "ui/terminal" in manifest["missing"]
 
 
 SCENARIO = Path(benchmark.__file__).with_name("scenarios.json")
@@ -1145,7 +1145,7 @@ def test_client_worker_command_reuses_saved_systemd_policy(tmp_path):
 
 
 def test_benchmark_media_keeps_display_access_without_service_credentials(monkeypatch):
-    from ui.dashboard.terminal.power import DisplayPower
+    from ui.terminal.power import DisplayPower
 
     display_policy = {"mode": "daytime", "idle_seconds": 9,
                       "schedule": {"start": "07:00", "end": "19:00", "timezone": "Asia/Phnom_Penh"}}
