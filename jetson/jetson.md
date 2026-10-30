@@ -169,6 +169,15 @@ changes. See [NVIDIA's device guide](https://docs.nvidia.com/jetson/archives/r36
 
 The same audit keeps resource use distinct from critical-path time. The overload engine still spends about 43.6 ms p50 in the model batch, including roughly 24.1 ms detector and 9.4 ms pose, while the whole system averages only about 59% CPU and 29% GPU. Background CPU reduction may improve contention, power and determinism, but it is not a 30-FPS claim by itself. Test each subsystem against the unchanged full appliance before retaining it.
 
+The [October 30 full-device recheck](receipts/whole-appliance-recheck-20261030.json)
+on the current source measured 28.85 FPS/camera in busy and 23.22 in overload.
+It completed 176/176 enrollment images and 1,389 recording pairs with no writer
+drops, but overload still lost 82/89 capture sequences and replaced 113/107
+scheduler frames for A/B. One session reached recording queue occupancy 8/8
+without an enqueue rejection; the others peaked at 1/8. The run retained
+816 MHz GPU/1728 MHz CPU and unchanged OC3 counters, and its 59 files were
+SHA-256 verified off-device. This is a baseline, not a code-speedup claim.
+
 Benchmark timing must distinguish **elapsed wait**, **aggregate resource cost**, and
 **critical-path compute**. Camera `read_ms` includes waiting for the next source
 frame; capture-process CPU includes parallel native decode/color-conversion threads.
@@ -621,7 +630,12 @@ calls. `report.html` is a small human summary with per-camera FPS, completed wor
 camera losses and recorder outcomes. Use `summary.json` for full aggregated
 statistics; generate `detail.html` only when diagnosing exact calls, resource
 samples, viewer gaps and stage costs with `benchmark report <run> --detail`.
-Stage wall/caller CPU, waits and service CPU can overlap; do not add them.
+Brief evidence also ranks measured per-call stage CPU/wall cost and per-process
+versus per-service CPU, with camera losses, recorder queue pressure and sampled
+clock/OC3 conditions.
+The benchmark engine runs outside its installed unit and includes synthetic work.
+Stage costs overlap; service totals include child processes, and process-census
+means are conditional on observation. Never add these as one CPU budget.
 Missing work and saturation losses remain separate.
 Stopped reports show the saved primary error before coverage results. Warning
 previews show their full counts and point to the complete lists in `summary.json`.

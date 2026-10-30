@@ -1418,9 +1418,43 @@ def brief_run(summary: dict) -> dict:
     for name, phase in (summary.get("phases") or {}).items():
         requested = phase.get("requested") or {}
         throughput = phase.get("throughput") or {}
-        model = (phase.get("stages") or {}).get("model_batch") or {}
+        stages = phase.get("stages") or {}
+        model = stages.get("model_batch") or {}
         services = phase.get("service_cgroup_resources") or []
         recorder = next((service for service in services if service.get("service") == "recorder"), {})
+        # These are *per-call* intervals, not an additive critical path or a
+        # CPU budget. Keep the sample count and incomplete-call semantics.
+        stage_costs = [
+            {
+                "stage": stage,
+                "caller_cpu_ms": (values.get("thread_cpu_ms") or {}).get("mean"),
+                "wall_ms": (values.get("wall_ms") or {}).get("mean"),
+                "calls": values.get("calls"),
+                "interval_samples": values.get("interval_samples"),
+            }
+            for stage, values in stages.items()
+            if stage not in {"model_batch", "enrollment_request", "python_gc"}
+        ]
+        def top_stages(metric: str) -> list[dict]:
+            measured = [row for row in stage_costs if isinstance(row[metric], (int, float))]
+            return sorted(measured, key=lambda row: row[metric], reverse=True)[:3]
+
+        service_costs = [
+            {"service": row.get("service"), "cpu_percent_one_core": (row.get("cpu_percent_one_core") or {}).get("mean")}
+            for row in services
+            if isinstance((row.get("cpu_percent_one_core") or {}).get("mean"), (int, float))
+        ]
+        # The benchmark launches the engine outside its normal service unit.
+        # Service-only rankings would hide the largest running process.
+        process_costs = [
+            {
+                "role": row.get("role") or row.get("process"),
+                "cpu_percent_one_core": (row.get("cpu_percent_one_core") or {}).get("mean"),
+                "samples": (row.get("cpu_percent_one_core") or {}).get("samples"),
+            }
+            for row in (phase.get("process_cpu_percent_one_core") or [])
+            if isinstance((row.get("cpu_percent_one_core") or {}).get("mean"), (int, float))
+        ]
         previews = phase.get("preview") or {}
         viewer_fps = [stream.get("fps") for stream in previews.values()
                       if isinstance(stream, dict) and isinstance(stream.get("fps"), (int, float))]
@@ -1433,6 +1467,23 @@ def brief_run(summary: dict) -> dict:
             "model_batch_mean_wall_ms": (model.get("wall_ms") or {}).get("mean"),
             "model_batch_p95_wall_ms": (model.get("wall_ms") or {}).get("p95"),
             "recorder_cpu_percent_one_core": (recorder.get("cpu_percent_one_core") or {}).get("mean"),
+            "top_stage_caller_cpu_per_call": top_stages("caller_cpu_ms"),
+            "top_stage_wall_per_call": top_stages("wall_ms"),
+            "top_services_cpu_percent_one_core": sorted(
+                service_costs, key=lambda row: row["cpu_percent_one_core"], reverse=True
+            )[:3],
+            "top_processes_cpu_percent_one_core": sorted(
+                process_costs, key=lambda row: row["cpu_percent_one_core"], reverse=True
+            )[:5],
+            "camera_missing_sequences": phase.get("capture_missing_sequences"),
+            "scheduler_replaced_frames": phase.get("scheduler_replaced_frames"),
+            "device_conditions": {
+                "system_cpu_percent_mean": (phase.get("cpu_percent") or {}).get("mean"),
+                "gpu_percent_mean": (phase.get("gpu_percent") or {}).get("mean"),
+                "cpu_ceiling_steps_khz": phase.get("cpu_max_steps_khz"),
+                "gpu_clock_steps_hz": phase.get("gpu_clock_steps_hz"),
+                "oc3_counter": phase.get("oc3_counter"),
+            },
             "recording_target_fps": phase.get("recording_target_fps"),
             "recording_written_fps": phase.get("recording_written_fps"),
             "viewer_min_fps": min(viewer_fps) if viewer_fps else None,
@@ -1442,6 +1493,7 @@ def brief_run(summary: dict) -> dict:
     losses = summary.get("capacity_limits") or []
     missing_evidence = [item for item in (summary.get("missing_work") or []) if item not in losses]
     failures = summary.get("client_failures_outside_measured_phases") or {}
+    queue_pressure = summary.get("recording_queue_pressure") or {}
     notes = []
     if summary.get("error"):
         notes.append("The runner stopped with an error. Check full error details before comparing results.")
@@ -1471,6 +1523,7 @@ def brief_run(summary: dict) -> dict:
             "services_restored": summary.get("services_restored"),
         },
         "scenario_timing": summary.get("scenario_timing"),
+        "cost_scope": "Stage times are per-call wall/caller CPU (sampled unless calls is known), nested and concurrent: do not sum. Service CPU includes children. Process CPU excludes children; each process mean is conditional on being sampled in the top census, not a complete budget. The benchmark engine also does synthetic work. One CPU core is 100%; never add service and process totals. Device clocks and utilization are sampled, not continuous. Camera losses are separate from recorder drops.",
         "phases": phases,
         "enrollment": {
             "completed_images": (summary.get("counts") or {}).get("enrollment_completed"),
@@ -1482,6 +1535,9 @@ def brief_run(summary: dict) -> dict:
             "complete_sessions": summary.get("recording_complete_sessions"),
             "unsealed_sessions": summary.get("recording_unsealed_sessions"),
             "failure_count": len(summary.get("recording_failures") or []),
+            "queue_peak_fill_ratio": queue_pressure.get("max_fill_ratio"),
+            "queue_full_events": queue_pressure.get("full_events"),
+            "queue_unknown_sessions": queue_pressure.get("unknown_sessions"),
         },
         "capacity_limits": {"count": len(losses), "first": losses[:5]},
         "missing_evidence": {"count": len(missing_evidence), "first": missing_evidence[:3]},

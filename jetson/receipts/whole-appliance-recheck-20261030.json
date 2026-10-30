@@ -1,0 +1,52 @@
+{
+  "date": "2026-10-30",
+  "purpose": "Preserve a verified full-device baseline before further faithful work reduction. The production pipeline and service policies were unchanged for this run.",
+  "run": "jetson/benchmark/output/faithful-baseline-20261030",
+  "evidence": {
+    "collected_to_laptop": true,
+    "sha256_verified_files": 59,
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "source_digest_sha256": "4e46948170b320882d1cb3fea0908d23a3b443dfbd4a76b0b79c3d5fa3e0f202",
+    "warmup_seconds": 20,
+    "phase_seconds": 30,
+    "measured_phases": 7
+  },
+  "checks": {
+    "workload_complete": true,
+    "strict_camera_coverage_complete": false,
+    "services_restored": true,
+    "enrollment_images_completed": 176,
+    "enrollment_images_expected": 176,
+    "recording_pairs_written": 1389,
+    "recording_pairs_dropped": 0,
+    "recording_sessions_sealed": 6,
+    "recording_sessions_unsealed": 0,
+    "recording_queue_peak_fill": "8/8 in one session; 1/8 in the other five",
+    "recording_queue_full_events": 0
+  },
+  "phases": {
+    "normal": {"processed_fps_per_camera": 29.92},
+    "busy": {
+      "processed_fps_per_camera": 28.85,
+      "capture_missing_sequences": {"A": 3, "B": 3},
+      "scheduler_replaced_frames": {"A": 29, "B": 31},
+      "system_cpu_percent": 56.53,
+      "sampled_gpu_percent": 39.55
+    },
+    "overload": {
+      "processed_fps_per_camera": 23.22,
+      "capture_missing_sequences": {"A": 82, "B": 89},
+      "scheduler_replaced_frames": {"A": 113, "B": 107},
+      "model_batch_mean_wall_ms": 26.37,
+      "model_batch_mean_caller_cpu_ms": 16.07,
+      "system_cpu_percent": 60.8,
+      "sampled_gpu_percent": 37.76,
+      "cpu_ceiling_khz": 1728000,
+      "gpu_clock_hz": 816000000,
+      "oc3_counter_first": 26,
+      "oc3_counter_last": 26
+    },
+    "recovery": {"processed_fps_per_camera": 29.89}
+  },
+  "interpretation": "Full requested synthetic work completed, but physical capture-sequence misses and scheduler replacements remain visible under dense load. No production performance gain is claimed. Distinct frame-loss accounting domains must not be added into a unique lost-frame total. Call wall time includes waits and concurrent work. GPU samples do not establish spare critical-path capacity. The benchmark engine also performs synthetic scene generation. The streaming viewers measure HTTP delivery, not physical browser decode or recognition accuracy. Queue peak occupancy does not mean a rejected enqueue. No camera, model, recorder, quality, or clock setting was changed to improve the result."
+}

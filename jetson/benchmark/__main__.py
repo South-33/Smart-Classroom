@@ -161,9 +161,41 @@ def show_brief(summary: dict) -> None:
         numbers = ["?" if fps[slot] is None else f"{fps[slot]:.2f}" for slot in ("A", "B")]
         print(f"{name}: A/B={numbers[0]}/{numbers[1]} FPS; "
               f"people/faces per camera={phase['people_per_camera']}/{phase['faces_per_camera']}")
+        if name in {"busy", "overload"}:
+            hot = phase["top_stage_caller_cpu_per_call"]
+            waits = phase["top_stage_wall_per_call"]
+            services = phase["top_services_cpu_percent_one_core"]
+            processes = phase["top_processes_cpu_percent_one_core"]
+            print("  Top caller CPU per stage call (not additive): " + (
+                ", ".join(f"{row['stage']}={row['caller_cpu_ms']:.2f}ms "
+                          f"({row['interval_samples']} intervals)" for row in hot) or "unknown"
+            ))
+            print("  Top service CPU (one core=100%, includes children): " + (
+                ", ".join(f"{row['service']}={row['cpu_percent_one_core']:.1f}%"
+                          for row in services) or "unknown"
+            ))
+            print("  Top process CPU (excludes children, sampled census): " + (
+                ", ".join(f"{row['role']}={row['cpu_percent_one_core']:.1f}%"
+                          for row in processes) or "unknown"
+            ))
+            print("  Top stage wall per call (includes waits/overlap): " + (
+                ", ".join(f"{row['stage']}={row['wall_ms']:.2f}ms"
+                          for row in waits) or "unknown"
+            ))
+            if phase["camera_missing_sequences"] is not None or phase["scheduler_replaced_frames"] is not None:
+                def camera_pair(values: dict | None) -> str:
+                    return "/".join(str((values or {}).get(slot, "?")) for slot in ("A", "B"))
+
+                print(f"  Camera sequence losses A/B={camera_pair(phase['camera_missing_sequences'])}; "
+                      f"scheduler replacements A/B={camera_pair(phase['scheduler_replaced_frames'])}")
     print(f"Enrollment: {brief['enrollment']['completed_images']}/{brief['enrollment']['expected_images']} images; "
           f"recording drops: {brief['recording']['dropped_pairs']}; "
-          f"camera loss events: {brief['capacity_limits']['count']}")
+          f"capacity-limit findings: {brief['capacity_limits']['count']} (not lost-frame count)")
+    recording = brief["recording"]
+    if recording["queue_peak_fill_ratio"] is not None:
+        print(f"Recording queue: peak {recording['queue_peak_fill_ratio']:.0%} full; "
+              f"enqueue rejections={recording['queue_full_events']}; "
+              f"sessions without queue measurements={recording['queue_unknown_sessions']}")
     print("Saved: brief.json (agent), report.html (human), summary.json (detail). "
           "Use 'report <run> --detail' for exact calls.")
 
