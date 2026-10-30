@@ -524,11 +524,23 @@ running. Its exact interrupted-session files were preserved before recovery in
 stalls or establish loaded capacity. The recorder's 64-task ceiling includes
 FFmpeg control threads in addition to its single codec thread.
 
-- **Current:** a separate recorder reads paired recording IPC, encodes one MPEG-4 video per camera and saves exact-frame metadata. Transient IPC metadata uses MessagePack v2; incompatible stale streams fail closed and are recreated when their owner restarts. The production config is its only policy source; startup and the device benchmark use the same reader.
-- **Dense detector metadata:** when a requested recording contains six or more detector rows, its publisher reuses the already-tested exact batch letterbox projection instead of one Python coordinate conversion per row. Smaller inputs keep the original scalar path, and the saved float32 box columns, confidences, track evidence, camera pixels and cadence are unchanged. The [October 30 verification](../jetson/receipts/recorder-dense-box-projection-20261030.json) measured about 162 to 28 microseconds of caller CPU for a 30-row isolated conversion and completed the full loaded workload with 176/176 enrollment images, 1,390 saved recording pairs and no writer drops. Busy/overload FPS moved 28.85/23.22 to 29.06/22.92; no whole-device throughput gain is established.
-- **Why:** retain useful evidence without blocking capture or loading models again. Timing, observations and pixels have different roles.
-- **Measured cost:** [recording evidence](../jetson/receipts/recording-review-20261002.json) records encoder cost and recovery behavior. [MessagePack IPC evidence](../jetson/receipts/recording-msgpack-ipc-20261012.json) reduced dense real-metadata encode CPU from about 3.36 to 0.60 ms and cut the payload from about 121.5 to 88.0 KB; loaded repeats also reduced the `recording_ipc` CPU bucket without reducing written recording cadence. The selected recorder now primes exactly one paired source request up to one nominal camera frame before each anchored recording deadline, then keeps that token until it is served. This overlaps source-pair latency without moving the cadence deadline or requesting extra frames. In the matched October 13 full run, busy recording rose 14.53 -> 14.80 FPS and overload 13.40 -> 14.63 FPS; all 176 enrollment images completed, 1,384 pairs were written with zero recorder drops, all eight sessions sealed, and busy/overload engine throughput was 29.05/22.13 FPS per camera. See [the accepted source-request receipt](../jetson/receipts/recorder-prerequest-accepted-20261013.json). The device benchmark must report actual written pairs, gaps, dropped pairs and stop reasons. Selected FPS is a target, not proof of written FPS.
-- **Other attempts:** changing MP4 fragmentation improved recoverability, not encoder CPU cost. Throughput alone was removed as a recorder stop signal because stopping recording did not relieve the observed person-heavy slowdown. Directly resizing into the mmap-backed inactive recording IPC slot removed one userspace copy, but the corrected matched screen showed no reliable whole-appliance gain and did not justify a second prepared-buffer ownership API; see [the rejected direct-IPC receipt](../jetson/receipts/recording-direct-ipc-rejected-20261013.json). This Jetson exposes VIC color conversion but no usable hardware video encoder. A real-frame upper-bound test found that making BGR-to-YUV420 conversion completely free would save only about 1.79 ms CPU per encoded frame (~5.4% of one core at two cameras x 15 FPS), so adding a VIC-only GStreamer/NVMM path is rejected; see [the receipt](../jetson/receipts/recording-vic-upper-bound-20261012.json).
+A separate recorder reads paired IPC, encodes one MPEG-4 video per camera and
+saves exact-frame metadata. Its policy comes from the production config through
+the same reader used by startup and device checks. Incompatible transient IPC
+fails closed and is recreated when its owner restarts.
+
+The publisher uses MessagePack v2 and batches dense box projection while
+preserving exact saved observations. See the [IPC measurement](../jetson/receipts/recording-msgpack-ipc-20261012.json)
+and [dense-box verification](../jetson/receipts/recorder-dense-box-projection-20261030.json).
+It primes one paired source request up to one camera frame before each anchored
+acquisition deadline and retains the token until served. Expired replies trigger
+a fresh request. [Source-request measurements](../jetson/receipts/recorder-prerequest-accepted-20261013.json)
+are historical; current written cadence, gaps, drops and stop reasons must remain
+visible. Target FPS does not prove saved FPS.
+
+Direct writes into recording IPC and a VIC-only conversion path are rejected:
+neither earned another buffer or conversion owner. See the [direct-IPC trial](../jetson/receipts/recording-direct-ipc-rejected-20261013.json)
+and [VIC upper bound](../jetson/receipts/recording-vic-upper-bound-20261012.json).
 
 The recorder acquires paired clean frames at the event rate into one bounded
 three-second RAM window. Paired bottom contact within two source seconds selects
@@ -553,9 +565,17 @@ and selection path, with their independent schedule/tag rather than an encoder
 subclass. Native face capture remains separate because resized video cannot
 replace exact recognition input pixels.
 
-The recorder uses `Nice=19`, `SCHED_IDLE` and idle I/O. The installed user manager does not delegate CPU/I/O cgroup controls; old quota/weight settings were inert and are removed. Raising recorder priority did not earn a whole-device gain. Keep MPEG-4 `q:v=3`: the x264 alternative that preserved measured quality used about 3.6x the storage for about 12% encoder CPU savings. Current event cadence is limited by both available source pairs and real software-encoder backpressure; an empty writer queue does not rule out a blocked encoder pipe. Paired encoder shutdown sends EOF to both writers first, and each encoder's bounded stop budget starts at that EOF rather than later when `release()` happens; this prevents sequential waits from exceeding the parent writer's existing stop budget while keeping the same failure bound. See [recorder I/O evidence](../jetson/receipts/recorder-io-attribution-20261012.json), [the accepted source-request receipt](../jetson/receipts/recorder-prerequest-accepted-20261013.json), and [historical resource trials](../jetson/receipts/recording-resource-policy-20261011.json).
+The recorder uses idle CPU/I/O scheduling and software FFmpeg 7 MPEG-4 Q3.
+This Jetson has no usable hardware encoder. x264 used about 3.6 times the storage
+for about 12% encoder CPU savings; keep Q3. Raising priority did not earn a
+whole-device gain. See the [resource trials](../jetson/receipts/recording-resource-policy-20261011.json).
+Both source availability and encoder backpressure limit cadence; an empty queue
+does not rule out a blocked encoder pipe. Shutdown sends EOF to both encoders
+before waiting, with each deadline measured from EOF. See the [I/O evidence](../jetson/receipts/recorder-io-attribution-20261012.json).
 
-The selected FFmpeg 7 recorder keeps the same MPEG-4 Q3 contract but makes storage durability waits visible after encoder stalls were reduced. The one-second sidecar/video checkpoint therefore keeps its userspace flush on the writer thread and moves only the blocking `fsync` wait onto one bounded durability worker. At most one checkpoint can be pending; a slow prior checkpoint must finish before another is launched, failures still fail the session, and stop waits for pending durability. This preserves durability cadence and queue bounds instead of hiding slow storage behind deeper buffering. A real diagnostic encountered a 126.6 ms `fsync` tail while queue pressure stayed at 1/8, and the uninstrumented seven-phase combined run wrote 1,388 pairs with zero drops, all eight sessions sealed, all 176 enrollment images completed, and 1/8 queue high-water while overload camera throughput remained about 27.24 FPS. See [durability overlap evidence](../jetson/receipts/recorder-durability-overlap-accepted-20261014.json).
+One bounded durability worker handles blocking `fsync` after the writer flushes
+its one-second checkpoint. Only one checkpoint may be pending; failures fail
+the session, and stop waits for completion. See the [durability measurement](../jetson/receipts/recorder-durability-overlap-accepted-20261014.json).
 
 Keep these acquisition roles separate: low-rate background reconstructs missed triggers; paired bottom contact selects candidate interactions at higher rate; periodic audit windows sample independently of Passage predictions. The audit interval is currently paused in the selected config. A paused audit cannot establish representative negative coverage. Pick controls from all usable background/audit windows, including no contact, one-camera contact, seated people and camera interruptions; candidate-only review cannot measure missed candidate acquisition. Reproduce reviewed model failures synthetically before training.
 

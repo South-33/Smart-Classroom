@@ -2196,7 +2196,8 @@ def test_failed_writer_does_not_publish_generic_completion_marker(tmp_path):
     assert json.loads((tmp_path / "status.json").read_text())["last_error"] == "encoder failed"
 
 
-def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatch):
+@pytest.mark.parametrize("suspended", [False, True])
+def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatch, suspended):
     session = tmp_path / "recordings" / "slow-session"
     session.mkdir(parents=True)
     (session / "manifest.json").write_text(json.dumps({"metadata": {"retention_class": "background"}}))
@@ -2225,6 +2226,17 @@ def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatc
     monkeypatch.setattr("pipeline.recording.recorder.DualPreviewRecorder", lambda *a, **kw: pytest.fail("must not replace a draining writer"))
     recorder._start_session(1.0, RETENTION_BACKGROUND)
     assert recorder.recorder is writer
+    if suspended:
+        recorder._last_health = RecorderHealthDecision(False, 0.0, ("storage_pressure",))
+        recorder._service_mode(2.0)
+        assert recorder.mode == "suspended"
+        assert recorder.recorder is writer
+        writer.active = False
+        recorder._service_mode(3.0)
+        assert recorder.recorder is None and recorder.current_session is None
+        assert (session / RECORDING_COMPLETE_MARKER).is_file()
+        assert load_json(session)["metadata"]["ended_reason"] == "health_suspension"
+        return
     recorder._enter_background(2.0)
     assert recorder.mode == "event"
     assert recorder._event_group_id == "existing-group"

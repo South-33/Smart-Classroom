@@ -19,6 +19,9 @@ def discard_synthetic_bulk(root: Path) -> dict:
     services = json.loads((root / "services.json").read_text())
     if result.get("scope") != "full-device synthetic scene" or services.get("restored") is not True:
         raise ValueError("Discard only a closed, restored synthetic run")
+    summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+    if not isinstance(summary, dict) or not summary:
+        raise ValueError("Save a readable summary before discarding synthetic bulk")
     # Select known generated artifacts, never arbitrary annotations or inputs.
     generated = {"camera_a.mp4", "camera_b.mp4", "samples.jsonl", "timing.jsonl",
                  "resources.jsonl", "stages.jsonl", "hardware.jsonl", "kernel.jsonl",

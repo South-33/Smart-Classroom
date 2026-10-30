@@ -186,23 +186,6 @@ def _append_jsonl_durable(path: Path, payload: Mapping[str, Any]) -> None:
         os.fsync(handle.fileno())
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 @dataclass(frozen=True, slots=True)
 class RecorderHealthDecision:
     allowed: bool
@@ -1418,7 +1401,7 @@ class AutomaticRecorder:
         if validation_audit_active is None:
             validation_audit_active = self._validation_audit_active(now, available=health.allowed)
         if not health.allowed:
-            if self.mode != "suspended":
+            if self.mode != "suspended" or self.recorder is not None:
                 closed = self._close_session()
                 if closed is not None:
                     try:

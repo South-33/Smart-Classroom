@@ -91,6 +91,17 @@ def test_discard_refuses_real_or_active_runs(closed, scope, restored):
     assert (closed / "camera_a.mp4").exists()
 
 
+@pytest.mark.parametrize("summary", [None, "{broken", "[]", "{}"])
+def test_discard_preserves_raw_evidence_without_a_readable_summary(closed, summary):
+    if summary is not None:
+        (closed / "summary.json").write_text(summary)
+    with pytest.raises((OSError, ValueError)):
+        collect.discard_synthetic_bulk(closed)
+    assert (closed / "camera_a.mp4").read_bytes() == b"video-a"
+    assert (closed / "resources.jsonl").exists()
+    assert not (closed / "discarded.json").exists()
+
+
 def test_collection_checks_all_bytes_before_releasing_any_evidence(closed):
     # Video replay owns summary.json and need not produce result.json.
     (closed / "result.json").unlink()
