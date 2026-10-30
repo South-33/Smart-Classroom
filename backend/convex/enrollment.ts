@@ -6,7 +6,9 @@ import { canReuseHostedEnrollmentSession } from "../sessionPolicy";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const SESSION_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
-const DEFAULT_TARGET_COUNT = 7;
+// New gentle-turn enrollment sends front + left/right three-quarter images.
+// Explicit legacy seven-frame sessions remain valid while older uploads finish.
+const DEFAULT_TARGET_COUNT = 3;
 const MAX_TARGET_COUNT = 64;
 const MAX_LABEL_LENGTH = 128;
 const MAX_METADATA_LENGTH = 256;

@@ -1,5 +1,35 @@
 # Enrollment website
 
+## Official student capture flow
+
+The phone now captures **three face directions automatically**: forward,
+gentle left (approximately 14–30 degrees of yaw), and gentle right
+(approximately 14–30 degrees). The student keeps the phone steady and turns
+their head gently; they do **not** need deep side profiles, 90-degree turns,
+or vertical chin movements. The phone retains the best quality-approved image
+for each direction, then uploads three source images and their processing
+derivatives. The progress map, completion check and Convex `targetCount` all
+use the same three-pose contract. The worker produces center, left, right and
+global identity templates; it also accepts an earlier seven-pose session to
+finish an upload started before the change.
+
+**Decision, October 30, 2026:** Minimize the required head movement rather than
+the number of automatic frame captures. A small head sweep is easier than
+turning 50–65 degrees or tilting up/down. In the exploratory single-person
+Session 4 replay, front + both moderate sides matched roughly 89% of 35
+correlated visit crops with two automatic frames per pose; seven directions
+matched roughly 91%. This one-frame difference is not an independent
+population accuracy result. Extra up/down captures were poorly sampled, and
+the replay relied on a previously identified track and an offline crop path.
+The shorter path is therefore the **chosen product UX**, not a claim that its
+recognition quality is proven equal to seven poses. Maintain the existing
+quality and ambiguity thresholds; verify future independently labeled visits
+and different-person cases before expanding or removing safety rules. A
+rejected three-pose scan is retried; there is no unverified automatic fallback
+to deep side turns. Private diagnostic evidence is retained under the ignored
+`pipeline/recognition/output/full-enrollment-video-20261030/` folder; the
+movement audit is `movement-review.md`.
+
 `ui/enrollment/` owns the React/Vite browser enrollment UI, face guidance and
 capture interactions, tests and static assets. `backend/` owns the shared
 Convex API and functions; the browser does not run Jetson inference. Do not

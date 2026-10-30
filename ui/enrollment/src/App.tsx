@@ -5,11 +5,9 @@ import type { Id } from "@smartcampus/backend/dataModel";
 import {
   analyzeFaceFrame,
   scaleRangeForPose,
-  getPoseTargets,
   loadFaceLandmarker,
   type FaceGuidanceResult,
   type PoseBucket,
-  type PoseTarget,
 } from "./faceGuidance";
 import {
   isEnrollmentTerminal,
@@ -17,7 +15,7 @@ import {
   userFacingEnrollmentRejection,
 } from "./enrollment/domain";
 import { requestCameraStream, waitForFirstCameraFrame } from "./enrollment/camera";
-import { isSweepFrameStable } from "./enrollment/capturePolicy";
+import { isSweepFrameStable, STUDENT_CAPTURE_POSES } from "./enrollment/capturePolicy";
 import { shouldAnalyzeMediaFrame } from "./enrollment/framePacing";
 
 type EnrollmentSession = {
@@ -97,10 +95,9 @@ const ENROLLMENT_JPEG_QUALITY = 0.96;
 const ENROLLMENT_PROCESSING_MAX_SIDE = 720;
 const ENROLLMENT_PROCESSING_JPEG_QUALITY = 0.96;
 const ENROLLMENT_PROCESSING_VARIANT = "jpeg-max720-v1";
-const POSE_TARGET_BY_BUCKET = Object.fromEntries(
-  getPoseTargets().map((target) => [target.bucket, target]),
-) as Record<PoseBucket, PoseTarget>;
-const SWEEP_BUCKET_ORDER: PoseBucket[] = ["left", "left_34", "frontal", "right_34", "right", "up", "down"];
+// Official student flow: front, gentle left, gentle right. The worker also
+// supports older seven-view uploads already in progress.
+const SWEEP_BUCKET_ORDER: readonly PoseBucket[] = STUDENT_CAPTURE_POSES;
 const TARGET_FRAME_COUNT = SWEEP_BUCKET_ORDER.length;
 const SWEEP_MIN_BLUR_SCORE = 55;
 const SWEEP_FINAL_SELECTION_GRACE_MS = 500;
@@ -241,57 +238,11 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
       ),
     },
     {
-      bucket: "left" as const,
-      match: yaw >= -65 && yaw <= -38 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
-      poseScore: weightedPoseScore(
-        [centeredRangeCloseness(yaw, [-65, -38]), 0.65],
-        [neutralAxisCloseness(pitch, 16), 0.25],
-        [neutralAxisCloseness(roll, 12), 0.1],
-      ),
-    },
-    {
       bucket: "right_34" as const,
       match: yaw >= 14 && yaw <= 30 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
       poseScore: weightedPoseScore(
         [centeredRangeCloseness(yaw, [14, 30]), 0.65],
         [neutralAxisCloseness(pitch, 16), 0.25],
-        [neutralAxisCloseness(roll, 12), 0.1],
-      ),
-    },
-    {
-      bucket: "right" as const,
-      match: yaw >= 38 && yaw <= 65 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
-      poseScore: weightedPoseScore(
-        [centeredRangeCloseness(yaw, [38, 65]), 0.65],
-        [neutralAxisCloseness(pitch, 16), 0.25],
-        [neutralAxisCloseness(roll, 12), 0.1],
-      ),
-    },
-    {
-      bucket: "up" as const,
-      match: pitch >= POSE_TARGET_BY_BUCKET.up.pitch[0]
-        && pitch <= POSE_TARGET_BY_BUCKET.up.pitch[1]
-        && yaw >= POSE_TARGET_BY_BUCKET.up.yaw[0]
-        && yaw <= POSE_TARGET_BY_BUCKET.up.yaw[1]
-        && roll >= POSE_TARGET_BY_BUCKET.up.roll[0]
-        && roll <= POSE_TARGET_BY_BUCKET.up.roll[1],
-      poseScore: weightedPoseScore(
-        [centeredRangeCloseness(pitch, POSE_TARGET_BY_BUCKET.up.pitch), 0.65],
-        [neutralAxisCloseness(yaw, 16), 0.25],
-        [neutralAxisCloseness(roll, 12), 0.1],
-      ),
-    },
-    {
-      bucket: "down" as const,
-      match: pitch >= POSE_TARGET_BY_BUCKET.down.pitch[0]
-        && pitch <= POSE_TARGET_BY_BUCKET.down.pitch[1]
-        && yaw >= POSE_TARGET_BY_BUCKET.down.yaw[0]
-        && yaw <= POSE_TARGET_BY_BUCKET.down.yaw[1]
-        && roll >= POSE_TARGET_BY_BUCKET.down.roll[0]
-        && roll <= POSE_TARGET_BY_BUCKET.down.roll[1],
-      poseScore: weightedPoseScore(
-        [centeredRangeCloseness(pitch, POSE_TARGET_BY_BUCKET.down.pitch), 0.65],
-        [neutralAxisCloseness(yaw, 16), 0.25],
         [neutralAxisCloseness(roll, 12), 0.1],
       ),
     },
@@ -596,11 +547,7 @@ function StudentCapture({
   const sweepTimestampMsRef = useRef<Record<string, number>>({});
   const sweepAllCapturedSinceRef = useRef<number | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
-  const onboardingVideoRef = useRef<HTMLVideoElement | null>(null);
   const trackerWarmedRef = useRef(false);
-  const [onboardingVideoEnded, setOnboardingVideoEnded] = useState(false);
-  const [guideVideoReady, setGuideVideoReady] = useState(false);
-  const [guideVideoFailed, setGuideVideoFailed] = useState(false);
   const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<PoseBucket[]>([]);
   const [sweepLiveBucket, setSweepLiveBucket] = useState<PoseBucket | null>(null);
   const [sweepOnboardingStarted, setSweepOnboardingStarted] = useState(false);
@@ -608,27 +555,12 @@ function StudentCapture({
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
 
-  function handleVideoEnded() {
-    setOnboardingVideoEnded(true);
-    window.setTimeout(() => {
-      setOnboardingVideoEnded(false);
-      if (onboardingVideoRef.current) {
-        onboardingVideoRef.current.currentTime = 0;
-        onboardingVideoRef.current.play().catch(() => {});
-      }
-    }, 1800);
-  }
-
   function resetEnrollmentState() {
     sweepCanvasesRef.current = {};
     sweepBestScoresRef.current = {
       frontal: -999999,
       left_34: -999999,
-      left: -999999,
       right_34: -999999,
-      right: -999999,
-      up: -999999,
-      down: -999999,
     };
     sweepMetadataRef.current = {};
     sweepTimestampMsRef.current = {};
@@ -641,9 +573,6 @@ function StudentCapture({
     setSession(null);
     onHostedSessionReset?.();
     setSweepOnboardingStarted(false);
-    setOnboardingVideoEnded(false);
-    setGuideVideoReady(false);
-    setGuideVideoFailed(false);
     setError(null);
     setAcceptedFrameCount(0);
     setUploadProgress({
@@ -769,7 +698,13 @@ function StudentCapture({
   } else if (guidance.blurScore < SWEEP_MIN_BLUR_SCORE || !isSweepFrameStable(guidance.stability)) {
     guidanceLabel = { primary: "Move a little slower", secondary: "" };
   } else {
-    guidanceLabel = { primary: "", secondary: "" };
+    const next = SWEEP_BUCKET_ORDER.find((bucket) => !sweepCapturedBuckets.includes(bucket));
+    guidanceLabel = {
+      primary: next === "frontal" ? "Look straight ahead"
+        : next === "left_34" ? "Turn gently left"
+          : next === "right_34" ? "Turn gently right" : "Finishing your scan",
+      secondary: "Your phone captures the best photo automatically",
+    };
   }
 
   const captureTone = uploading
@@ -790,10 +725,6 @@ function StudentCapture({
     if (!studentId.trim()) return;
     setNameConfirmed(true);
     setError(null);
-    if (onboardingVideoRef.current) {
-      onboardingVideoRef.current.currentTime = 0;
-      void onboardingVideoRef.current.play().catch(() => {});
-    }
   }
 
   useEffect(() => {
@@ -987,8 +918,7 @@ function StudentCapture({
     uploadingRef.current = false;
     sweepCanvasesRef.current = {};
     sweepBestScoresRef.current = {
-      frontal: -999999, left_34: -999999, left: -999999,
-      right_34: -999999, right: -999999, up: -999999, down: -999999,
+      frontal: -999999, left_34: -999999, right_34: -999999,
     };
     sweepMetadataRef.current = {};
     sweepTimestampMsRef.current = {};
@@ -1285,33 +1215,16 @@ function StudentCapture({
 
         {!sweepOnboardingStarted ? (
           <div className="sweep-onboarding" hidden={!nameConfirmed}>
-            <div className="sweep-video-wrapper">
-              <video
-                ref={onboardingVideoRef}
-                className="sweep-video-preview"
-                src="/sweep-instructional.mp4"
-                preload="auto"
-                muted
-                playsInline
-                onCanPlay={(event) => {
-                  setGuideVideoReady(true);
-                  if (nameConfirmed) void event.currentTarget.play().catch(() => {});
-                }}
-                onPlaying={() => setGuideVideoReady(true)}
-                onError={() => setGuideVideoFailed(true)}
-                onEnded={handleVideoEnded}
-              />
-              {!guideVideoReady ? (
-                <div className="sweep-guide-loading" role="status">
-                  {guideVideoFailed ? "Guide unavailable — follow the pose map" : "Loading guide…"}
-                </div>
-              ) : null}
-              {onboardingVideoEnded && (
-                <div className="sweep-video-done-overlay">
-                  <div className="done-icon">✓</div>
-                  <span>Ready</span>
-                </div>
-              )}
+            <div className="sweep-quick-guide">
+              <span className="guide-eyebrow">Quick face scan</span>
+              <h2>Just three gentle angles</h2>
+              <p>Keep your phone steady. The camera saves your best photo automatically at each angle.</p>
+              <ol>
+                <li><span>1</span>Look straight ahead</li>
+                <li><span>2</span>Turn gently to your left</li>
+                <li><span>3</span>Turn gently to your right</li>
+              </ol>
+              <p className="guide-tip">Only a small turn is needed. No full side profile or chin tilt.</p>
             </div>
             <button
               className="sweep-ready-btn"

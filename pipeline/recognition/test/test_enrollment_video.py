@@ -11,6 +11,7 @@ import pytest
 from pipeline.runtime.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
 from pipeline.recognition.enrollment_video import (
     CAPTURE_PLAN,
+    LEGACY_CAPTURE_PLAN,
     MAX_ENROLLMENT_IMAGE_PIXELS,
     VideoEnrollmentSample,
     _build_curated_samples,
@@ -295,16 +296,20 @@ def test_oversized_png_is_rejected_before_decode(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("batch_limit", "expected_batches"),
+    ("capture_plan", "batch_limit", "expected_batches"),
     [
-        (None, [4, 3]),
-        (2, [2, 2, 2, 1]),
-        (1, [1, 1, 1, 1, 1, 1, 1]),
+        (LEGACY_CAPTURE_PLAN, None, [4, 3]),
+        (LEGACY_CAPTURE_PLAN, 2, [2, 2, 2, 1]),
+        (LEGACY_CAPTURE_PLAN, 1, [1, 1, 1, 1, 1, 1, 1]),
+        (CAPTURE_PLAN, None, [3]),
+        (CAPTURE_PLAN, 2, [2, 1]),
+        (CAPTURE_PLAN, 1, [1, 1, 1]),
     ],
 )
 def test_uploaded_enrollment_batches_adaface_embeddings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    capture_plan: tuple[tuple[str, int, str], ...],
     batch_limit: int | None,
     expected_batches: list[int],
 ) -> None:
@@ -375,7 +380,7 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
             return observations
 
     frame_paths: list[Path] = []
-    for index, _entry in enumerate(CAPTURE_PLAN):
+    for index, _entry in enumerate(capture_plan):
         path = tmp_path / f"frame-{index}.jpg"
         assert cv2.imwrite(str(path), np.full((160, 160, 3), 120 + index, dtype=np.uint8))
         frame_paths.append(path)
@@ -386,7 +391,7 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
         for index in range(len(frame_paths))
     ]
     timeline = []
-    for index, (bucket, _target, _instruction) in enumerate(CAPTURE_PLAN):
+    for index, (bucket, _target, _instruction) in enumerate(capture_plan):
         start_ms = 0.0 if index == 0 else (timestamps[index - 1] + timestamps[index]) / 2.0
         end_ms = duration_ms if index == len(timestamps) - 1 else (timestamps[index] + timestamps[index + 1]) / 2.0
         timeline.append({
@@ -409,9 +414,10 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
     )
 
     assert result.status == "completed"
-    assert result.accepted_count == 7
-    assert result.saved_embedding_count == 11
+    assert result.accepted_count == len(capture_plan)
+    assert result.target_count == len(capture_plan)
+    assert result.saved_embedding_count == len(capture_plan) + 4
     assert result.template_embedding_count == 4
     assert len(store.snapshot().identities[0][1]) == 4
-    assert embedder.detection_batches == [2, 2, 2, 1]
+    assert embedder.detection_batches == [2] * (len(capture_plan) // 2) + ([1] if len(capture_plan) % 2 else [])
     assert embedder.batch_sizes == expected_batches

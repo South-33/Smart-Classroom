@@ -475,6 +475,14 @@ originals were restored; 35 originals and their derivatives remain unavailable.
 Keep their existing embeddings and historical provenance; new captures cannot
 replace missing historical bytes under the old hashes.
 
+**October 30 student UX decision:** New guided phone enrollment requires
+frontal, moderate left, and moderate right images (three total). The worker
+derives center, left, right and global templates from those sources and
+recognizes the old seven-view plan when finishing a legacy session. No
+weaker recognition thresholds or changes to old identity records are implied.
+See [enrollment website](../ui/enrollment/enrollment.md#official-student-capture-flow)
+for the movement-first rationale, evidence limits and private local benchmark.
+
 - **Current:** guided enrollment prepares images and finishes crop geometry on its worker. The engine services its one pending GPU request between camera batches using resident pose and AdaFace models. Requests can finish across smaller calls. Identity templates save through the existing registry.
 - **Trace ownership:** the benchmark trace child observes enrollment queue admission, partial claims and request terminals through a disabled-by-default queue observer. Normal production admission and scheduling are unchanged. Each bounded benchmark enrollment request has an ID that is carried by its pose/AdaFace GPU jobs and model-call rows. Its terminal request row is emitted after the local registry save returns, so produced work is distinct from committed embeddings. This does not establish per-image identity accuracy or cloud enrollment transport.
 - **Why:** reuse models and preparation rather than opening a second GPU process. Keep CPU-only preparation off the camera inference thread.

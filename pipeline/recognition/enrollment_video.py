@@ -22,7 +22,7 @@ from pipeline.runtime.types import FaceObservation
 from pipeline.runtime.utils import cosine_similarity, l2_normalize
 
 
-CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
+LEGACY_CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("frontal", 1, "Look forward"),
     ("left_34", 1, "Turn partly left"),
     ("left", 1, "Turn farther left"),
@@ -30,6 +30,13 @@ CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("right", 1, "Turn farther right"),
     ("vertical", 1, "Lift your chin slightly"),
     ("down", 1, "Lower your chin slightly"),
+)
+# Official phone enrollment: one sharp frame per moderate head direction.
+# Retain the seven-pose plan for sessions created by older website versions.
+CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
+    ("frontal", 1, "Look forward"),
+    ("left_34", 1, "Turn gently left"),
+    ("right_34", 1, "Turn gently right"),
 )
 TARGET_SAMPLE_COUNT = sum(target for _bucket, target, _instruction in CAPTURE_PLAN)
 MAX_SAMPLES_PER_BUCKET = 5
@@ -147,6 +154,7 @@ class VideoEnrollmentResult:
     accepted_samples: list[VideoEnrollmentSample] = field(default_factory=list)
     saved_embedding_count: int = 0
     template_embedding_count: int = 0
+    target_count: int = TARGET_SAMPLE_COUNT
     frame_count: int = 0
     sampled_frame_count: int = 0
     duration_seconds: float = 0.0
@@ -179,18 +187,31 @@ def enroll_from_frame_files(
     if frame_source_metadata is not None and len(frame_source_metadata) != len(frame_paths):
         raise ValueError("Enrollment source metadata must align with frame files")
 
+    # Old seven-pose uploads must still finish after a website update. An
+    # explicit three-bucket challenge is the new contract; all other sources
+    # retain the historic seven-pose processing rules.
+    challenge_buckets = {str(item.get("bucket") or "") for item in (challenge_timeline or [])}
+    capture_plan = (
+        CAPTURE_PLAN
+        if len(frame_paths) == TARGET_SAMPLE_COUNT
+        and challenge_buckets == {bucket for bucket, _, _ in CAPTURE_PLAN}
+        else LEGACY_CAPTURE_PLAN
+    )
+
     embedder = shared_embedder if shared_embedder is not None else create_face_embedder(config)
     duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)
-    timeline = _normalized_timeline(challenge_timeline, duration_seconds, trust_pose_metadata=trust_challenge_pose)
+    timeline = _normalized_timeline(challenge_timeline, duration_seconds, trust_pose_metadata=trust_challenge_pose,
+                                    capture_plan=capture_plan)
     result = VideoEnrollmentResult(
         status="failed",
         label=label,
         embedding_backend=embedder.backend_id,
+        target_count=sum(target for _bucket, target, _instruction in capture_plan),
         duration_seconds=float(duration_seconds),
         frame_count=len(frame_paths),
     )
     bucket_candidates: dict[str, list[VideoEnrollmentSample]] = {
-        bucket: [] for bucket, _target, _instruction in CAPTURE_PLAN
+        bucket: [] for bucket, _target, _instruction in capture_plan
     }
     last_accepted_at: dict[str, float] = {}
 
@@ -219,7 +240,7 @@ def enroll_from_frame_files(
             last_accepted_at=last_accepted_at,
         )
 
-    return _finalize_enrollment_result(result, bucket_candidates, store)
+    return _finalize_enrollment_result(result, bucket_candidates, store, capture_plan=capture_plan)
 
 
 def _load_uploaded_frame(
@@ -465,7 +486,7 @@ def video_enrollment_result_payload(result: VideoEnrollmentResult, store: Enroll
         "registered_label": result.label,
         "embedding_backend": result.embedding_backend,
         "accepted_count": result.accepted_count,
-        "target_count": TARGET_SAMPLE_COUNT,
+        "target_count": result.target_count,
         "saved_embedding_count": result.saved_embedding_count,
         "template_embedding_count": result.template_embedding_count,
         "quality_score": None if result.quality_score is None else round(float(result.quality_score), 3),
@@ -486,12 +507,13 @@ def _normalized_timeline(
     duration_seconds: float,
     *,
     trust_pose_metadata: bool = False,
+    capture_plan: tuple[tuple[str, int, str], ...] = LEGACY_CAPTURE_PLAN,
 ) -> list[dict[str, Any]]:
     if challenge_timeline:
         timeline: list[dict[str, Any]] = []
         for item in challenge_timeline:
             bucket = str(item.get("bucket") or "").strip()
-            if bucket not in {entry[0] for entry in CAPTURE_PLAN}:
+            if bucket not in {entry[0] for entry in capture_plan}:
                 continue
             start_ms = float(item.get("start_ms") or 0.0)
             end_ms = float(item.get("end_ms") or 0.0)
@@ -509,10 +531,10 @@ def _normalized_timeline(
             return sorted(timeline, key=lambda item: item["start_ms"])
 
     usable_duration_ms = max(duration_seconds * 1000.0, 10_000.0)
-    total_weight = float(sum(target for _bucket, target, _instruction in CAPTURE_PLAN))
+    total_weight = float(sum(target for _bucket, target, _instruction in capture_plan))
     cursor = 0.0
     generated: list[dict[str, Any]] = []
-    for bucket, target, _instruction in CAPTURE_PLAN:
+    for bucket, target, _instruction in capture_plan:
         window_ms = usable_duration_ms * (target / total_weight)
         generated.append({"bucket": bucket, "start_ms": cursor, "end_ms": cursor + window_ms})
         cursor += window_ms
@@ -779,9 +801,12 @@ def _bucket_is_full(bucket_candidates: dict[str, list[VideoEnrollmentSample]], b
     return len(bucket_candidates.get(bucket, [])) >= MAX_SAMPLES_PER_BUCKET
 
 
-def _select_samples(bucket_candidates: dict[str, list[VideoEnrollmentSample]]) -> list[VideoEnrollmentSample]:
+def _select_samples(
+    bucket_candidates: dict[str, list[VideoEnrollmentSample]],
+    capture_plan: tuple[tuple[str, int, str], ...] = LEGACY_CAPTURE_PLAN,
+) -> list[VideoEnrollmentSample]:
     selected: list[VideoEnrollmentSample] = []
-    for bucket, target, _instruction in CAPTURE_PLAN:
+    for bucket, target, _instruction in capture_plan:
         candidates = sorted(bucket_candidates.get(bucket, []), key=lambda sample: sample.quality_score, reverse=True)
         selected.extend(candidates[:target])
     return selected
@@ -791,20 +816,22 @@ def _finalize_enrollment_result(
     result: VideoEnrollmentResult,
     bucket_candidates: dict[str, list[VideoEnrollmentSample]],
     store: EnrollmentStore,
+    *,
+    capture_plan: tuple[tuple[str, int, str], ...] = LEGACY_CAPTURE_PLAN,
 ) -> VideoEnrollmentResult:
-    selected = _select_samples(bucket_candidates)
+    selected = _select_samples(bucket_candidates, capture_plan)
     result.accepted_samples = selected
-    result.coverage = _coverage_payload(bucket_candidates, selected)
+    result.coverage = _coverage_payload(bucket_candidates, selected, capture_plan)
     if selected:
         result.quality_score = float(sum(sample.quality_score for sample in selected) / len(selected))
 
-    if not _has_required_coverage(selected):
+    if not _has_required_coverage(selected, capture_plan):
         result.status = "failed"
         if result.latest_rejection_reason is None:
             result.latest_rejection_reason = "Not enough accepted samples for every capture prompt"
         return result
 
-    curated_samples, template_count = _build_curated_samples(selected)
+    curated_samples, template_count = _build_curated_samples(selected, capture_plan)
     if not curated_samples:
         result.status = "failed"
         result.latest_rejection_reason = "Accepted samples were pruned as unusable outliers"
@@ -822,14 +849,20 @@ def _finalize_enrollment_result(
     return result
 
 
-def _has_required_coverage(samples: list[VideoEnrollmentSample]) -> bool:
+def _has_required_coverage(
+    samples: list[VideoEnrollmentSample],
+    capture_plan: tuple[tuple[str, int, str], ...] = LEGACY_CAPTURE_PLAN,
+) -> bool:
     counts: dict[str, int] = {}
     for sample in samples:
         counts[sample.bucket] = counts.get(sample.bucket, 0) + 1
-    return all(counts.get(bucket, 0) >= target for bucket, target, _instruction in CAPTURE_PLAN)
+    return all(counts.get(bucket, 0) >= target for bucket, target, _instruction in capture_plan)
 
 
-def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[EnrollmentSample], int]:
+def _build_curated_samples(
+    samples: list[VideoEnrollmentSample],
+    capture_plan: tuple[tuple[str, int, str], ...] = LEGACY_CAPTURE_PLAN,
+) -> tuple[list[EnrollmentSample], int]:
     if not samples:
         return [], 0
     selected_samples = sorted(samples, key=lambda sample: sample.quality_score, reverse=True)
@@ -842,7 +875,7 @@ def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[E
         ]
         if (
             len(pruned_samples) >= max(4, len(selected_samples) - 1)
-            and _has_required_coverage(pruned_samples)
+            and _has_required_coverage(pruned_samples, capture_plan)
         ):
             selected_samples = pruned_samples
 
@@ -858,15 +891,15 @@ def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[E
         by_bucket.setdefault(sample.bucket, []).append(sample)
 
     template_groups: list[tuple[str, list[VideoEnrollmentSample], bool]] = []
-    if _has_required_coverage(selected_samples):
+    if _has_required_coverage(selected_samples, capture_plan):
         template_groups = [
             (
                 "template_center",
-                by_bucket["frontal"] + by_bucket["vertical"] + by_bucket["down"],
+                by_bucket["frontal"] + by_bucket.get("vertical", []) + by_bucket.get("down", []),
                 False,
             ),
-            ("template_left", by_bucket["left_34"] + by_bucket["left"], False),
-            ("template_right", by_bucket["right_34"] + by_bucket["right"], False),
+            ("template_left", by_bucket["left_34"] + by_bucket.get("left", []), False),
+            ("template_right", by_bucket["right_34"] + by_bucket.get("right", []), False),
             ("template_global", selected_samples, True),
         ]
     else:
@@ -949,12 +982,13 @@ def _aggregate_source_manifest_hash(values: Any) -> str | None:
 def _coverage_payload(
     bucket_candidates: dict[str, list[VideoEnrollmentSample]],
     selected: list[VideoEnrollmentSample],
+    capture_plan: tuple[tuple[str, int, str], ...] = LEGACY_CAPTURE_PLAN,
 ) -> list[dict[str, Any]]:
     selected_counts: dict[str, int] = {}
     for sample in selected:
         selected_counts[sample.bucket] = selected_counts.get(sample.bucket, 0) + 1
     payload: list[dict[str, Any]] = []
-    for bucket, target, instruction in CAPTURE_PLAN:
+    for bucket, target, instruction in capture_plan:
         accepted = selected_counts.get(bucket, 0)
         candidates = bucket_candidates.get(bucket, [])
         payload.append(

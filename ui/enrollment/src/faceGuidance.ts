@@ -6,13 +6,6 @@ const MEDIAPIPE_WASM_URL =
 
 export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" | "up" | "down";
 
-export type PoseTarget = {
-  bucket: PoseBucket;
-  yaw: [number, number];
-  pitch: [number, number];
-  roll: [number, number];
-};
-
 type GuidePoint = {
   x: number;
   y: number;
@@ -77,24 +70,10 @@ const TRACKER_ANCHOR_RIGHT = [362, 263];
 const TRACKER_ANCHOR_LEFT_OUTER = [234];
 const TRACKER_ANCHOR_RIGHT_OUTER = [454];
 
-const POSE_TARGETS: PoseTarget[] = [
-  { bucket: "frontal", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
-  { bucket: "left_34", yaw: [-30, -14], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right_34", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "left", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "up", yaw: [-16, 16], pitch: [16, 28], roll: [-12, 12] },
-  { bucket: "down", yaw: [-16, 16], pitch: [-20, -14], roll: [-12, 12] },
-];
-
 const TARGET_CENTER = { x: 0.5, y: 0.5 };
 const TARGET_FACE_SCALE: [number, number] = [0.32, 0.58];
 
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
-
-export function getPoseTargets(): PoseTarget[] {
-  return POSE_TARGETS;
-}
 
 export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
   if (!landmarkerPromise) {
