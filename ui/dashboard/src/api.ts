@@ -89,6 +89,23 @@ export async function getLaunchConfig(): Promise<LaunchConfig> {
   return { remoteUrl: window.location.origin, token };
 }
 
+/** Unlock a read-only viewer session without putting the secret in browser URLs. */
+export async function unlockSharedViewer(code: string): Promise<void> {
+  const response = await fetch("/api/v1/share/unlock", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: code.trim() }),
+  });
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("Viewing code is invalid or has been replaced.");
+    if (response.status === 429) throw new Error("Too many attempts. Try again in five minutes.");
+    if (response.status === 403) throw new Error("Open this page directly from the SmartCampus website.");
+    throw new Error("Could not connect. Please try again.");
+  }
+}
+
 export async function setConnection(remoteUrl: string, nextToken: string): Promise<LaunchConfig> {
   const requested = new URL(remoteUrl || window.location.origin, window.location.href);
   if (requested.origin !== window.location.origin) {

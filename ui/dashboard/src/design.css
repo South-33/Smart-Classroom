@@ -83,6 +83,18 @@ input,select{font:inherit;color:inherit}
   flex:1;min-height:0;display:grid;grid-template-columns:var(--rail-w) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;container-type:inline-size}
+.app.is-viewer-locked{grid-template-columns:minmax(0,1fr)}
+.app.is-viewer-locked>.rail{display:none}
+.app.is-viewer-locked .nav-tab,.app.is-viewer-locked .nav-ind,.app.is-viewer-locked .nav-status{display:none}
+.viewer-nav-label{font-size:13px;font-weight:650;letter-spacing:.02em}
+.viewer-access{max-width:600px;margin:clamp(25px,8vh,100px) auto;padding:20px 24px;line-height:1.6}
+.viewer-access h2{font-size:clamp(22px,3vw,32px);font-weight:600;letter-spacing:-.03em;margin-bottom:12px}
+.viewer-access p{color:var(--muted);font-size:14px}
+.viewer-access form{display:grid;gap:12px;margin:22px 0}
+.viewer-access label{font-size:12px;font-weight:650}
+.viewer-access input{width:100%;min-width:0;font-size:14px}
+.viewer-access button{justify-self:start;font-size:13px;min-height:40px}
+.viewer-access small{color:var(--muted);font-size:12px}
 
 .nav{position:relative;display:flex;align-items:center;height:var(--nav);flex:none;padding:0 18px}
 .nav-tab{height:100%;padding:0 14px;font-weight:600;color:var(--ink-3);transition:color .25s}

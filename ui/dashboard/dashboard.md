@@ -499,7 +499,7 @@ recorder state and storage headroom. It never forwards raw engine status,
 process IDs, sensitive paths, model/registry identifiers or full resource
 diagnostics. The sampler is bounded to one read per second per listener; shared
 requests cannot start engine or recording work. Without a valid viewer cookie,
-the public site shows Link required rather than even an empty Health panel.
+the public site shows a viewing-code form rather than even an empty Health panel.
 The existing Recordings player is identical for both profiles: timeline scrub,
 back/forward ten seconds, speed, play/pause, day selection and saved footage
 remain enabled for authenticated viewers. Identity edits and storage-detail
@@ -511,12 +511,22 @@ set CSP, frame, referrer, content-type, same-origin resource and permissions
 headers. Hashed Vite assets are immutable-cacheable; the HTML shell revalidates;
 APIs and media remain no-store/private as appropriate.
 
-Shared access uses one revocable high-entropy secret. `smartcampus-share issue`
-stores only its SHA-256 digest and prints the token once. A request to
-`/share/<token>` exchanges it for a Secure, HttpOnly, SameSite=Strict cookie and
-redirects to `/`, so the secret does not remain in the browser address bar.
-Reissuing or revoking the token invalidates old links and cookies. There is no
-account, password-reset, SSO or general RBAC layer.
+Public sharing uses the same dashboard build and a single public HTTPS landing
+URL. An unauthenticated visitor sees a code form and no live/status/history
+data. The Jetson owner can configure a four-digit viewer PIN using
+`smartcampus-share set-pin` in an interactive shell (or `set-pin --stdin` for
+scripted setup). The PIN is **not** committed or passed to Vercel; the Jetson
+stores only a salted scrypt digest. Correct PIN entry submits a same-origin
+JSON POST to `/api/v1/share/unlock` and receives a 12-hour Secure, HttpOnly,
+SameSite=Strict signed session cookie. The cookie is independently verified
+on every protected request; it never contains the PIN. Wrong codes are limited
+to five attempts per client per five-minute window (with a global limit).
+Rotating the PIN invalidates existing sessions. Shared routes remain strictly
+read-only **except** this one credential-exchange endpoint. The legacy
+`smartcampus-share issue` token-based link still works if deliberately enabled,
+but enabling a PIN replaces that credential. A four-digit code is convenient,
+not strong authentication: do not use this for highly sensitive footage or
+a large Internet audience. There are no accounts or separate public builds.
 Long-running shared camera streams also revalidate that same cookie while
 delivering fragments: revoking or replacing the link closes an already-open
 stream rather than merely blocking new requests. Isolated HTTP streaming

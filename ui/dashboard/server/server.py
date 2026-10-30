@@ -60,7 +60,7 @@ from ui.dashboard.server.media_ipc import EncodedPreview, EncodedVideoFragment
 from ui.dashboard.server.media_ipc import media_consumer_active
 from ui.dashboard.server.media_source import SharedPreviewSource
 from ui.dashboard.server.resources import HostResourceSampler
-from ui.dashboard.server.shared_access import COOKIE_NAME, DEFAULT_ACCESS_PATH, SharedAccess
+from ui.dashboard.server.shared_access import COOKIE_NAME, DEFAULT_ACCESS_PATH, SharedAccess, VIEWER_SESSION_SECONDS
 from ui.dashboard.server.shared_view import (
     AsyncTtlLru,
     shared_attendance,
@@ -229,7 +229,10 @@ class RemoteServer:
         self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._security_headers)
 
     async def _security_headers(self, request: Request, call_next: Any) -> Response:
-        if self.profile == "shared" and request.method not in {"GET", "HEAD"}:
+        # The sole public-side write exchanges an existing high-entropy viewer
+        # secret for a Secure cookie. No engine or recording mutation is exposed.
+        unlock = request.method == "POST" and request.url.path == "/api/v1/share/unlock"
+        if self.profile == "shared" and request.method not in {"GET", "HEAD"} and not unlock:
             response: Response = JSONResponse(
                 {"error": "shared dashboard is read-only"},
                 status_code=405,
@@ -287,6 +290,7 @@ class RemoteServer:
         if self.profile == "shared":
             return [
                 Route("/share/{token:str}", self._share_exchange, methods=["GET"]),
+                Route("/api/v1/share/unlock", self._share_unlock, methods=["POST"]),
                 *common,
                 Route("/api/v1/{path:path}", self._api_not_found, methods=["GET"]),
                 Mount(
@@ -365,11 +369,7 @@ class RemoteServer:
             }
         )
 
-    async def _share_exchange(self, request: Request) -> Response:
-        token = str(request.path_params.get("token") or "")
-        if not self.shared_access.validate(token):
-            return self._json({"error": "invalid or revoked share link"}, status_code=404)
-        response = RedirectResponse("/", status_code=303)
+    def _set_shared_cookie(self, response: Response, token: str) -> Response:
         response.set_cookie(
             COOKIE_NAME,
             token,
@@ -377,9 +377,64 @@ class RemoteServer:
             secure=True,
             samesite="strict",
             path="/",
+            max_age=VIEWER_SESSION_SECONDS,
         )
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    async def _share_unlock(self, request: Request) -> Response:
+        """Exchange the operator-issued PIN without putting it in URLs or logs."""
+        if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+            return self._json({"error": "forbidden"}, status_code=403)
+        origin = request.headers.get("origin")
+        if origin:
+            from urllib.parse import urlsplit
+
+            parsed = urlsplit(origin)
+            if (
+                parsed.scheme not in {"http", "https"}
+                or parsed.netloc != request.headers.get("host", "")
+                or parsed.path or parsed.query or parsed.fragment
+            ):
+                return self._json({"error": "forbidden"}, status_code=403)
+        if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
+            return self._json({"error": "invalid request"}, status_code=400)
+        try:
+            declared = int(request.headers.get("content-length") or "0")
+        except ValueError:
+            return self._json({"error": "invalid request"}, status_code=400)
+        if declared > 256:
+            return self._json({"error": "request too large"}, status_code=413)
+        body = await request.body()
+        if len(body) > 256:
+            return self._json({"error": "request too large"}, status_code=413)
+        try:
+            payload = json.loads(body)
+        except (UnicodeDecodeError, ValueError):
+            return self._json({"error": "invalid request"}, status_code=400)
+        if not isinstance(payload, dict) or set(payload) != {"code"}:
+            return self._json({"error": "invalid request"}, status_code=400)
+        code = payload["code"]
+        if not isinstance(code, str) or len(code) > 128:
+            return self._json({"error": "invalid viewing code"}, status_code=401)
+        credential, status = await run_in_threadpool(
+            self.shared_access.unlock,
+            code,
+            request.client.host if request.client else "unknown",
+        )
+        if status == 429:
+            response = self._json({"error": "too many attempts; try again later"}, status_code=429)
+            response.headers["Retry-After"] = "300"
+            return response
+        if credential is None:
+            return self._json({"error": "invalid viewing code"}, status_code=401)
+        return self._set_shared_cookie(self._json({"ok": True}), credential)
+
+    async def _share_exchange(self, request: Request) -> Response:
+        token = str(request.path_params.get("token") or "")
+        if not self.shared_access.validate(token):
+            return self._json({"error": "invalid or revoked share link"}, status_code=404)
+        return self._set_shared_cookie(RedirectResponse("/", status_code=303), token)
 
     async def _ping(self, request: Request) -> Response:
         if error := self._auth_error(request):

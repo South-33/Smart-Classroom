@@ -14,6 +14,7 @@ from pipeline.recording.library import RecordingFrame
 from ui.dashboard.server.media_ipc import EncodedVideoFragment
 from ui.dashboard.server.protocol import VIDEO_PACKET_FRAGMENT, VIDEO_PACKET_INIT, VIDEO_STREAM_HEADER
 from ui.dashboard.server.server import RemoteServer
+from ui.dashboard.server.shared_access import SharedAccess, PIN_ATTEMPT_LIMIT, VIEWER_SESSION_SECONDS
 from ui.dashboard.server.shared_view import shared_status
 
 
@@ -42,11 +43,14 @@ def _request(
     path: str,
     *,
     token: str | None = None,
+    body: bytes | None = None,
+    extra_headers: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, str], bytes]:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     headers = {"Cookie": f"smartcampus_share={token}"} if token else {}
+    headers.update(extra_headers or {})
     try:
-        connection.request(method, path, headers=headers)
+        connection.request(method, path, body=body, headers=headers)
         response = connection.getresponse()
         return response.status, {key.lower(): value for key, value in response.getheaders()}, response.read()
     finally:
@@ -89,11 +93,121 @@ def test_share_link_is_hashed_once_and_exchanged_for_secure_cookie(tmp_path) -> 
         thread.join(timeout=3)
 
 
+def test_shared_viewer_code_unlocks_without_putting_secret_in_url(tmp_path) -> None:
+    server, token = _server(tmp_path)
+    thread = _start(server)
+    try:
+        code_path = "/api/v1/share/unlock"
+        headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{server.httpd.server_port}"}
+        status, _headers, _body = _request(server.httpd.server_port, "GET", "/api/v1/status")
+        assert status == 401
+        status, response_headers, body = _request(
+            server.httpd.server_port, "POST", code_path,
+            body=json.dumps({"code": token}).encode(), extra_headers=headers,
+        )
+        assert status == 200 and json.loads(body) == {"ok": True}
+        cookie = response_headers["set-cookie"].lower()
+        assert "httponly" in cookie and "secure" in cookie and "samesite=strict" in cookie
+        assert "no-store" in response_headers["cache-control"]
+        assert token not in body.decode() and token not in response_headers.get("location", "")
+        status, _headers, _body = _request(server.httpd.server_port, "GET", "/api/v1/status", token=token)
+        assert status in (200, 503)  # Authorization succeeds even without live engine IPC.
+        for wrong in ("6767", "unknown"):
+            status, _headers, body = _request(
+                server.httpd.server_port, "POST", code_path,
+                body=json.dumps({"code": wrong}).encode(), extra_headers=headers,
+            )
+            assert status == 401 and "invalid viewing code" in body.decode()
+        for bad_headers in (
+            {**headers, "Origin": "https://attacker.example"},
+            {**headers, "Sec-Fetch-Site": "cross-site"},
+        ):
+            status, _headers, _body = _request(
+                server.httpd.server_port, "POST", code_path,
+                body=json.dumps({"code": token}).encode(), extra_headers=bad_headers,
+            )
+            assert status == 403
+        status, _headers, _body = _request(
+            server.httpd.server_port, "POST", code_path,
+            body=b"x" * 300, extra_headers=headers,
+        )
+        assert status == 413
+        server.shared_access.revoke()
+        status, _headers, _body = _request(
+            server.httpd.server_port, "POST", code_path,
+            body=json.dumps({"code": token}).encode(), extra_headers=headers,
+        )
+        assert status == 401
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def test_four_digit_pin_unlocks_read_only_viewer_without_public_credentials(tmp_path) -> None:
+    server, old_secret = _server(tmp_path)
+    server.shared_access.set_pin("6767")
+    assert old_secret not in (tmp_path / "shared-access.json").read_text(encoding="utf-8")
+    thread = _start(server)
+    try:
+        port = server.httpd.server_port
+        path = "/api/v1/share/unlock"
+        headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"}
+        status, _, _ = _request(port, "GET", "/api/v1/ping")
+        assert status == 401
+        status, _, _ = _request(port, "GET", "/share/" + old_secret)
+        assert status == 404
+        status, response_headers, body = _request(
+            port, "POST", path, body=b'{"code":"6767"}', extra_headers=headers,
+        )
+        assert status == 200 and json.loads(body) == {"ok": True}
+        assert "no-store" in response_headers["cache-control"]
+        cookie = response_headers["set-cookie"]
+        assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=strict" in cookie
+        assert f"Max-Age={VIEWER_SESSION_SECONDS}" in cookie
+        assert "6767" not in cookie and "6767" not in body.decode()
+        viewer_session = cookie.split(";", 1)[0].split("=", 1)[1]
+        assert server.shared_access.validate(viewer_session)
+        assert not server.shared_access.validate("6767")
+        status, _, _ = _request(port, "GET", "/api/v1/ping", token=viewer_session)
+        assert status == 200
+        status, _, _ = _request(port, "GET", "/api/v1/room", token=viewer_session)
+        assert status == 404
+        status, _, _ = _request(port, "POST", "/api/v1/service", token=viewer_session)
+        assert status == 405
+        # Replacing the PIN invalidates all cookies without needing an account store.
+        server.shared_access.set_pin("6767")
+        status, _, _ = _request(port, "GET", "/api/v1/ping", token=viewer_session)
+        assert status == 401
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
+
+
+def test_pin_attempts_are_limited_per_client_and_sessions_expire(tmp_path, monkeypatch) -> None:
+    access = SharedAccess(tmp_path / "viewer.json")
+    access.set_pin("6767")
+    assert access.configured()
+    assert "6767" not in (tmp_path / "viewer.json").read_text(encoding="utf-8")
+    for _ in range(PIN_ATTEMPT_LIMIT):
+        assert access.unlock("0000", "first") == (None, 401)
+    assert access.unlock("6767", "first") == (None, 429)
+    session, status = access.unlock("6767", "second")
+    assert status == 200 and session is not None and access.validate(session)
+    issued_at = int(session.split(".", 1)[0])
+    monkeypatch.setattr("ui.dashboard.server.shared_access.time.time", lambda: issued_at + VIEWER_SESSION_SECONDS + 2)
+    assert not access.validate(session)
+
+
 @pytest.mark.parametrize("credential_change", ("revoke", "replace"))
+@pytest.mark.parametrize("pin_mode", (False, True))
 def test_invalidating_shared_link_closes_an_existing_video_stream(
-    tmp_path, monkeypatch, credential_change: str,
+    tmp_path, monkeypatch, credential_change: str, pin_mode: bool,
 ) -> None:
     server, token = _server(tmp_path)
+    if pin_mode:
+        server.shared_access.set_pin("6767")
+        token, auth_status = server.shared_access.unlock("6767")
+        assert auth_status == 200 and token is not None
     release_next = threading.Event()
 
     def fake_video(slot_id: str, *, after_sequence=None, wait_seconds=0.0, **_kwargs):
@@ -129,7 +243,10 @@ def test_invalidating_shared_link_closes_an_existing_video_stream(
         if credential_change == "revoke":
             server.shared_access.revoke()
         else:
-            server.shared_access.issue()
+            if pin_mode:
+                server.shared_access.set_pin("6767")
+            else:
+                server.shared_access.issue()
         release_next.set()
         assert response.read(1) == b"", "revoked viewer must not receive another fragment"
         status, _headers, _body = _request(

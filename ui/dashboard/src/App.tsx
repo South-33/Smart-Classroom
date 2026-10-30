@@ -5,6 +5,7 @@ import {
   sendControl,
   serviceAction,
   setConnection,
+  unlockSharedViewer,
   type DashboardBootstrap,
 } from "./api";
 import { CameraPreview } from "./components/CameraPreview";
@@ -56,6 +57,9 @@ export default function App() {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connection, setConnectionForm] = useState<ConnectionForm>({ remoteUrl: "", token: "" });
   const [connectionReady, setConnectionReady] = useState(false);
+  const [viewerCode, setViewerCode] = useState("");
+  const [viewerCodeError, setViewerCodeError] = useState<string | null>(null);
+  const [viewerCodeWorking, setViewerCodeWorking] = useState(false);
   const [connectionRevision, setConnectionRevision] = useState(0);
   const [connectionOpen, setConnectionOpen] = useState(false);
   const [lcdOpen, setLcdOpen] = useState(false);
@@ -189,10 +193,14 @@ export default function App() {
         if (!isCurrent() || connectionGeneration.current !== generation) return;
         setStatus(null);
         setStatusError(error instanceof Error ? error.message : String(error));
+        if (bootstrap?.profile === "shared" && /unauthorized/i.test(String(error))) {
+          setConnectionReady(false);
+          setViewerCodeError("Your viewing session ended. Enter the code again.");
+        }
       }
     }, 1000);
     return stop;
-  }, [connectionReady, connectionRevision, visible]);
+  }, [bootstrap?.profile, connectionReady, connectionRevision, visible]);
 
   useEffect(() => {
     if (!toast) return;
@@ -254,6 +262,27 @@ export default function App() {
       // Restart polling after either an accepted token update or a rejected edit.
       // The generation bump above makes any earlier response stale.
       setConnectionRevision((value) => value + 1);
+    }
+  }
+
+  async function unlockViewer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!viewerCode.trim() || viewerCodeWorking) return;
+    setViewerCodeWorking(true);
+    setViewerCodeError(null);
+    try {
+      await unlockSharedViewer(viewerCode);
+      const normalized = await setConnection(window.location.origin, "");
+      connectionGeneration.current += 1;
+      setConnectionForm({ remoteUrl: normalized.remoteUrl, token: "" });
+      setConnectionRevision((value) => value + 1);
+      setConnectionReady(true);
+      setConnectionError(null);
+      setViewerCode("");
+    } catch (error) {
+      setViewerCodeError(error instanceof Error ? error.message : "Could not unlock viewer");
+    } finally {
+      setViewerCodeWorking(false);
     }
   }
 
@@ -357,10 +386,11 @@ export default function App() {
     enrollment: "Enroll",
     profiles: "Profiles",
   } as Partial<Record<Page, string>>)[item];
+  const viewerLocked = bootstrap?.profile === "shared" && !connectionReady;
 
   return (
     <>
-      <div className="app">
+      <div className={`app ${viewerLocked ? "is-viewer-locked" : ""}`}>
         <aside className={`rail ${railCollapsed ? "is-collapsed" : ""}`} data-cam={railCamera} aria-label="Cameras and timeline">
           <div className="rail-mobile">
             <button className="rail-toggle" type="button" aria-expanded={!railCollapsed} onClick={() => setRailCollapsed((value) => !value)}>
@@ -414,6 +444,7 @@ export default function App() {
 
         <section className="stage">
           <nav className="nav" ref={navRoot} role="tablist" aria-label="Sections">
+            {viewerLocked && <span className="viewer-nav-label">SmartCampus / Public viewer</span>}
             {availableNav.map((item) => {
               const short = shortLabel(item.page);
               const selected = page === item.page;
@@ -489,12 +520,32 @@ export default function App() {
             {bootstrap?.profile === "shared" && !connectionReady && (
               <div className="page-pane active">
                 <section className="card">
-                  <header className="card-h"><b>Shared access</b><span className="card-m">Link required</span></header>
-                  <div className="hl-body">
-                    <div className="empty">
-                      This share link is invalid, expired, or has been revoked. Ask the SmartCampus operator for a new link.
-                      {connectionError ? <small>{connectionError}</small> : null}
-                    </div>
+                  <header className="card-h"><b>SmartCampus viewer</b><span className="card-m">Secure access</span></header>
+                  <div className="hl-body viewer-access">
+                    <h2>Watch SmartCampus</h2>
+                    <p>Enter the four-digit code to see live cameras, system health, attendance, and saved footage. Video starts when you watch.</p>
+                    <form onSubmit={(event) => void unlockViewer(event)}>
+                      <label htmlFor="viewer-access-code">4-digit viewing code</label>
+                      <input
+                        id="viewer-access-code"
+                        type="password"
+                        value={viewerCode}
+                        maxLength={4}
+                        minLength={4}
+                        inputMode="numeric"
+                        pattern="[0-9]{4}"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Enter 4 digits"
+                        onChange={(event) => { setViewerCode(event.target.value); setViewerCodeError(null); }}
+                        required
+                      />
+                      <button type="submit" className="primary-button" disabled={viewerCodeWorking || !viewerCode.trim()}>
+                        {viewerCodeWorking ? "Connecting..." : "Open dashboard"}
+                      </button>
+                    </form>
+                    {viewerCodeError && <p role="alert" className="connection-error">{viewerCodeError}</p>}
+                    <small>The viewing session lasts up to 12 hours. This code is not kept in your browser's local storage or URL.</small>
                   </div>
                 </section>
               </div>

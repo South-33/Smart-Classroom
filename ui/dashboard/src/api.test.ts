@@ -5,6 +5,7 @@ import {
   getLaunchConfig,
   recordingFramePair,
   setConnection,
+  unlockSharedViewer,
   streamCameraVideo,
   streamPreview,
   type VideoPacket,
@@ -52,6 +53,22 @@ it("does not persist a rejected access token", async () => {
   );
   await expect(setConnection(window.location.origin, "wrong")).rejects.toThrow("unauthorized");
   expect(window.sessionStorage.getItem("smartcampus.remoteToken")).toBeNull();
+});
+
+it("exchanges a shared viewing code through a same-origin POST, not a URL or storage", async () => {
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ ok: true }));
+  await unlockSharedViewer("  high-entropy-viewer-code  ");
+  expect(fetchMock).toHaveBeenCalledWith("/api/v1/share/unlock", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: "high-entropy-viewer-code" }),
+  });
+  expect(window.sessionStorage.getItem("smartcampus.remoteToken")).toBeNull();
+  expect(window.localStorage.getItem("smartcampus.remoteToken")).toBeNull();
+  fetchMock.mockResolvedValue(jsonResponse({ error: "invalid viewing code" }, { status: 401 }));
+  await expect(unlockSharedViewer("6767")).rejects.toThrow("Viewing code is invalid");
 });
 
 it("shares concurrent reads but fetches fresh data after completion", async () => {
