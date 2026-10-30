@@ -1,8 +1,9 @@
 import { FaceLandmarker, FilesetResolver, type FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import { dependencies } from "../package.json";
+import type { Delegate } from "./enrollment/trackerPolicy";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" + dependencies["@mediapipe/tasks-vision"] + "/wasm";
-const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task";
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 export type FaceLandmark = { x: number; y: number; z?: number };
 export type FaceGuidanceResult = {
   yaw: number; pitch: number; roll: number;
@@ -15,7 +16,6 @@ const lightCanvas = document.createElement("canvas");
 lightCanvas.width = 32;
 lightCanvas.height = 24;
 const lightCtx = lightCanvas.getContext("2d", { willReadFrequently: true });
-let modelPromise: Promise<FaceLandmarker> | null = null;
 
 async function createLandmarker(delegate: "GPU" | "CPU"): Promise<FaceLandmarker> {
   const vision = await FilesetResolver.forVisionTasks(WASM_URL);
@@ -31,20 +31,20 @@ async function createLandmarker(delegate: "GPU" | "CPU"): Promise<FaceLandmarker
   });
 }
 
-export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
-  modelPromise ??= createLandmarker("GPU").catch(() => createLandmarker("CPU"));
+export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker; delegate: Delegate }> {
+  // faceTracker owns the one cached tracker. A retry needs a fresh model,
+  // especially after a lost graphics context or a failed video inference.
   try {
-    return await modelPromise;
-  } catch (cause) {
-    modelPromise = null;
-    throw cause;
+    return { landmarker: await createLandmarker("GPU"), delegate: "GPU" };
+  } catch {
+    return { landmarker: await createLandmarker("CPU"), delegate: "CPU" };
   }
 }
 
 function angles(matrix: unknown) {
   const data = matrix && typeof matrix === "object" && "data" in matrix
     ? Array.from((matrix as { data: Iterable<number> }).data) : null;
-  if (!data || data.length < 11) return { yaw: 0, pitch: 0, roll: 0 };
+  if (!data || data.length < 11) return { yaw: NaN, pitch: NaN, roll: NaN };
   const r00 = data[0], r20 = data[2], r01 = data[4], r11 = data[5], r21 = data[6], r02 = data[8], r22 = data[10];
   const pitch = Math.asin(Math.max(-1, Math.min(1, -r21)));
   const yaw = Math.abs(r21) < 0.999 ? Math.atan2(r20, r22) : Math.atan2(-r02, r00);
@@ -52,9 +52,11 @@ function angles(matrix: unknown) {
   return { yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, roll: roll * 180 / Math.PI };
 }
 
-function lighting(frame: HTMLCanvasElement) {
+function lighting(frame: HTMLCanvasElement, bounds: FaceGuidanceResult["bounds"]) {
   if (!lightCtx) return { brightnessMean: 0, brightnessStd: 0 };
-  lightCtx.drawImage(frame, 0, 0, 32, 24);
+  // Meter the face. A bright wall must not hide an underexposed student.
+  lightCtx.drawImage(frame, bounds.minX * frame.width, bounds.minY * frame.height,
+    (bounds.maxX - bounds.minX) * frame.width, (bounds.maxY - bounds.minY) * frame.height, 0, 0, 32, 24);
   const data = lightCtx.getImageData(0, 0, 32, 24).data;
   let sum = 0, squares = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -117,7 +119,7 @@ export function analyzeFaceDetection(
       scale: maxY - minY,
       centerOffset: Math.hypot(0.5 - (minX + maxX) / 2, 0.5 - (minY + maxY) / 2),
       stability: count ? Math.sqrt(movement / count) : 999,
-      ...lighting(frame),
+      ...lighting(frame, { minX, maxX, minY, maxY }),
       blurScore: 0, // Full-resolution candidate-only gate owns sharpness.
     },
   };

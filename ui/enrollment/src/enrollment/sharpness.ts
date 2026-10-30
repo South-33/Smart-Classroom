@@ -36,7 +36,7 @@ export function faceSharpness(
   const h = bounds.maxY - bounds.minY;
   if (w <= 0 || h <= 0) return 0;
   // Inset excludes high-contrast hair/background and retains eyes, nose,
-  // cheeks and mouth. Exact source JPEG pixels, not the 256px model input.
+  // cheeks and mouth. Source pixels, not the downscaled tracking view.
   context.drawImage(
     source,
     (bounds.minX + w * .08) * source.width,

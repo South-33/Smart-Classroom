@@ -61,6 +61,15 @@ export function ovalQualityOk(face: FaceGuidanceResult, insideOval: boolean): bo
   return insideOval && trackingQualityOk(face);
 }
 
+export function framingHeat(face: FaceGuidanceResult, insideOval: boolean): number {
+  if (face.faceCount !== 1) return 0;
+  if (ovalQualityOk(face, insideOval)) return .8;
+  const distance = Math.min(1, face.scale / .23, .68 / Math.max(.01, face.scale));
+  const center = Math.max(0, 1 - face.centerOffset / .35);
+  const light = Math.min(1, face.brightnessMean / 65, 215 / Math.max(1, face.brightnessMean), face.brightnessStd / 18);
+  return Math.max(0, Math.min(.7, distance * center * light * (insideOval ? 1 : .7)));
+}
+
 function poseDistance(yaw: number, pitch: number, roll: number, pose: CapturePose): number {
   const target = pose === "left_34" ? -22 : pose === "right_34" ? 22 : 0;
   const targetPitch = pose === "vertical" ? 21 : 0;
@@ -84,18 +93,6 @@ export function headSpeedDegreesPerSecond(
 }
 
 export const MAX_CAPTURE_HEAD_SPEED = 90;
-
-export function candidateStability(
-  tracked: Pick<FaceGuidanceResult, "yaw" | "pitch" | "stability">,
-  candidate: NeutralPose,
-): number {
-  // The candidate gets another inference on (almost) the same pixels.
-  // Its own landmark delta is near zero and must NOT be interpreted as
-  // proof of a still head. Preserve motion from real successive frames.
-  if (Math.abs(candidate.yaw - tracked.yaw) > 3
-      || Math.abs(candidate.pitch - tracked.pitch) > 3) return 1;
-  return tracked.stability;
-}
 
 export function poseReady(
   face: FaceGuidanceResult, pose: CapturePose,

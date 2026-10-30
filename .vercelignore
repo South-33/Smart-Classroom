@@ -9,7 +9,10 @@
 /docs/
 /jetson/
 /output/
+**/output/**
 /pipeline/
+/classroom/
+**/.env*
 /tmp/
 # Keep each pnpm workspace package.json available for frozen installs.
 /ui/dashboard/server/

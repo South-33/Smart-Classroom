@@ -1,0 +1,644 @@
+{
+  "date": "2026-10-31",
+  "kind": "browser_capture_integrity_check",
+  "source_sha256": {
+    "src/App.tsx": "625fc6fafc9eddbfda45c12943626ac1ae1f155556514eaaa87411ca1335565c",
+    "src/faceTracker.ts": "a3131fb9b97420108268d4fabca2aa0728f4c58c1a3b9f2a9eda7534d6f47b0f",
+    "src/faceGuidance.ts": "ba32edd0a85f1888309d59c6643ddcb6406f092aacf66d63b14095a7dc7fc0ff",
+    "src/faceWorkerClassic.js": "b3063985c316339825132e30048cceb5d82dde8770351ba874d34b642cc32503",
+    "src/enrollment/cameraFrame.ts": "5551c6f8e32b7063af1c8ab077d1aeb6ffb6ca6f3bb44ea6922b80d3459d5622",
+    "src/enrollment/trackerPolicy.ts": "f32fb3c7c403175f42bceeb9bfa6c0ec7edffe7c914809a910c048cb559f0279",
+    "src/enrollment/capturePolicy.ts": "a1b7484f589c5e0116e1534ca07713d26c80a1eadf78a9f12c6c73882ad3096f",
+    "src/enrollment/sharpness.ts": "e7382e0fc8108754b33a3d6bcc74ac90c39610b6e01d45caec7f54e52a9006aa"
+  },
+  "tracking_long_side": 512,
+  "limits": [
+    "Headless laptop engines, not physical iOS 17, Android, tablet or laptop-camera qualification.",
+    "Seven retained JPEGs rendered into a 30fps video for pose checks; the UI test uses a canvas camera fed from four retained JPEGs. These are not natural-motion or demographic accuracy tests.",
+    "Cloud calls are mocked in the UI check. No new identity is created; this does not prove new cloud-to-Jetson completion.",
+    "The two-face browser fixture was rejected by framing; MediaPipe reported one face. Jetson independently detected and rejected both faces in the separate device receipt."
+  ],
+  "browser_checks": [
+    {
+      "browser": "chromium",
+      "results": [
+        {
+          "kind": "worker",
+          "delegate": "CPU",
+          "rows": [
+            {
+              "image": 0,
+              "ms": 115,
+              "faces": 1,
+              "yaw": 0,
+              "pitch": 0,
+              "sharpness": 375,
+              "light": 83,
+              "poses": [
+                "frontal"
+              ]
+            },
+            {
+              "image": 1,
+              "ms": 98,
+              "faces": 1,
+              "yaw": -21,
+              "pitch": 3,
+              "sharpness": 690,
+              "light": 81,
+              "poses": [
+                "left_34"
+              ]
+            },
+            {
+              "image": 2,
+              "ms": 97,
+              "faces": 1,
+              "yaw": -53,
+              "pitch": 2,
+              "sharpness": 495,
+              "light": 94,
+              "poses": []
+            },
+            {
+              "image": 3,
+              "ms": 178,
+              "faces": 1,
+              "yaw": 21,
+              "pitch": 4,
+              "sharpness": 361,
+              "light": 76,
+              "poses": [
+                "right_34"
+              ]
+            },
+            {
+              "image": 4,
+              "ms": 53,
+              "faces": 1,
+              "yaw": 56,
+              "pitch": 3,
+              "sharpness": 314,
+              "light": 72,
+              "poses": []
+            },
+            {
+              "image": 5,
+              "ms": 32,
+              "faces": 1,
+              "yaw": -3,
+              "pitch": 21,
+              "sharpness": 337,
+              "light": 98,
+              "poses": [
+                "vertical"
+              ]
+            },
+            {
+              "image": 6,
+              "ms": 21,
+              "faces": 1,
+              "yaw": -4,
+              "pitch": -16,
+              "sharpness": 436,
+              "light": 66,
+              "poses": []
+            }
+          ]
+        },
+        {
+          "kind": "main",
+          "delegate": "CPU",
+          "rows": [
+            {
+              "image": 0,
+              "ms": 112,
+              "faces": 1,
+              "yaw": 0,
+              "pitch": 0,
+              "sharpness": 375,
+              "light": 83,
+              "poses": [
+                "frontal"
+              ]
+            },
+            {
+              "image": 1,
+              "ms": 97,
+              "faces": 1,
+              "yaw": -21,
+              "pitch": 3,
+              "sharpness": 690,
+              "light": 81,
+              "poses": [
+                "left_34"
+              ]
+            },
+            {
+              "image": 2,
+              "ms": 99,
+              "faces": 1,
+              "yaw": -53,
+              "pitch": 2,
+              "sharpness": 495,
+              "light": 94,
+              "poses": []
+            },
+            {
+              "image": 3,
+              "ms": 195,
+              "faces": 1,
+              "yaw": 21,
+              "pitch": 4,
+              "sharpness": 361,
+              "light": 76,
+              "poses": [
+                "right_34"
+              ]
+            },
+            {
+              "image": 4,
+              "ms": 67,
+              "faces": 1,
+              "yaw": 56,
+              "pitch": 3,
+              "sharpness": 314,
+              "light": 72,
+              "poses": []
+            },
+            {
+              "image": 5,
+              "ms": 34,
+              "faces": 1,
+              "yaw": -3,
+              "pitch": 21,
+              "sharpness": 337,
+              "light": 98,
+              "poses": [
+                "vertical"
+              ]
+            },
+            {
+              "image": 6,
+              "ms": 23,
+              "faces": 1,
+              "yaw": -4,
+              "pitch": -16,
+              "sharpness": 436,
+              "light": 66,
+              "poses": []
+            }
+          ]
+        }
+      ],
+      "delayedFramePreserved": true
+    },
+    {
+      "browser": "webkit",
+      "results": [
+        {
+          "kind": "main",
+          "delegate": "GPU",
+          "rows": [
+            {
+              "image": 0,
+              "ms": 44,
+              "faces": 1,
+              "yaw": 0,
+              "pitch": 0,
+              "sharpness": 387,
+              "light": 82,
+              "poses": [
+                "frontal"
+              ]
+            },
+            {
+              "image": 1,
+              "ms": 32,
+              "faces": 1,
+              "yaw": -21,
+              "pitch": 3,
+              "sharpness": 677,
+              "light": 80,
+              "poses": [
+                "left_34"
+              ]
+            },
+            {
+              "image": 2,
+              "ms": 29,
+              "faces": 1,
+              "yaw": -52,
+              "pitch": 2,
+              "sharpness": 476,
+              "light": 93,
+              "poses": []
+            },
+            {
+              "image": 3,
+              "ms": 32,
+              "faces": 1,
+              "yaw": 21,
+              "pitch": 3,
+              "sharpness": 373,
+              "light": 74,
+              "poses": [
+                "right_34"
+              ]
+            },
+            {
+              "image": 4,
+              "ms": 29,
+              "faces": 1,
+              "yaw": 54,
+              "pitch": 3,
+              "sharpness": 288,
+              "light": 69,
+              "poses": []
+            },
+            {
+              "image": 5,
+              "ms": 31,
+              "faces": 1,
+              "yaw": -3,
+              "pitch": 21,
+              "sharpness": 340,
+              "light": 96,
+              "poses": [
+                "vertical"
+              ]
+            },
+            {
+              "image": 6,
+              "ms": 29,
+              "faces": 1,
+              "yaw": -4,
+              "pitch": -16,
+              "sharpness": 405,
+              "light": 65,
+              "poses": []
+            }
+          ]
+        },
+        {
+          "kind": "main",
+          "delegate": "GPU",
+          "rows": [
+            {
+              "image": 0,
+              "ms": 42,
+              "faces": 1,
+              "yaw": 0,
+              "pitch": 0,
+              "sharpness": 387,
+              "light": 82,
+              "poses": [
+                "frontal"
+              ]
+            },
+            {
+              "image": 1,
+              "ms": 29,
+              "faces": 1,
+              "yaw": -21,
+              "pitch": 3,
+              "sharpness": 677,
+              "light": 80,
+              "poses": [
+                "left_34"
+              ]
+            },
+            {
+              "image": 2,
+              "ms": 28,
+              "faces": 1,
+              "yaw": -52,
+              "pitch": 2,
+              "sharpness": 476,
+              "light": 93,
+              "poses": []
+            },
+            {
+              "image": 3,
+              "ms": 32,
+              "faces": 1,
+              "yaw": 21,
+              "pitch": 3,
+              "sharpness": 373,
+              "light": 74,
+              "poses": [
+                "right_34"
+              ]
+            },
+            {
+              "image": 4,
+              "ms": 28,
+              "faces": 1,
+              "yaw": 54,
+              "pitch": 3,
+              "sharpness": 288,
+              "light": 69,
+              "poses": []
+            },
+            {
+              "image": 5,
+              "ms": 31,
+              "faces": 1,
+              "yaw": -3,
+              "pitch": 21,
+              "sharpness": 340,
+              "light": 96,
+              "poses": [
+                "vertical"
+              ]
+            },
+            {
+              "image": 6,
+              "ms": 30,
+              "faces": 1,
+              "yaw": -4,
+              "pitch": -16,
+              "sharpness": 404,
+              "light": 65,
+              "poses": []
+            }
+          ]
+        }
+      ],
+      "delayedFramePreserved": true
+    },
+    {
+      "browser": "firefox",
+      "results": [
+        {
+          "kind": "worker",
+          "delegate": "GPU",
+          "rows": [
+            {
+              "image": 0,
+              "ms": 71,
+              "faces": 1,
+              "yaw": 0,
+              "pitch": 0,
+              "sharpness": 385,
+              "light": 81,
+              "poses": [
+                "frontal"
+              ]
+            },
+            {
+              "image": 1,
+              "ms": 65,
+              "faces": 1,
+              "yaw": -21,
+              "pitch": 3,
+              "sharpness": 660,
+              "light": 79,
+              "poses": [
+                "left_34"
+              ]
+            },
+            {
+              "image": 2,
+              "ms": 59,
+              "faces": 1,
+              "yaw": -53,
+              "pitch": 2,
+              "sharpness": 473,
+              "light": 92,
+              "poses": []
+            },
+            {
+              "image": 3,
+              "ms": 64,
+              "faces": 1,
+              "yaw": 21,
+              "pitch": 3,
+              "sharpness": 372,
+              "light": 74,
+              "poses": [
+                "right_34"
+              ]
+            },
+            {
+              "image": 4,
+              "ms": 57,
+              "faces": 1,
+              "yaw": 54,
+              "pitch": 3,
+              "sharpness": 284,
+              "light": 68,
+              "poses": []
+            },
+            {
+              "image": 5,
+              "ms": 63,
+              "faces": 1,
+              "yaw": -3,
+              "pitch": 21,
+              "sharpness": 336,
+              "light": 95,
+              "poses": [
+                "vertical"
+              ]
+            },
+            {
+              "image": 6,
+              "ms": 63,
+              "faces": 1,
+              "yaw": -4,
+              "pitch": -16,
+              "sharpness": 415,
+              "light": 64,
+              "poses": []
+            }
+          ]
+        },
+        {
+          "kind": "main",
+          "delegate": "GPU",
+          "rows": [
+            {
+              "image": 0,
+              "ms": 67,
+              "faces": 1,
+              "yaw": 0,
+              "pitch": 0,
+              "sharpness": 385,
+              "light": 81,
+              "poses": [
+                "frontal"
+              ]
+            },
+            {
+              "image": 1,
+              "ms": 58,
+              "faces": 1,
+              "yaw": -21,
+              "pitch": 3,
+              "sharpness": 660,
+              "light": 79,
+              "poses": [
+                "left_34"
+              ]
+            },
+            {
+              "image": 2,
+              "ms": 56,
+              "faces": 1,
+              "yaw": -53,
+              "pitch": 2,
+              "sharpness": 473,
+              "light": 92,
+              "poses": []
+            },
+            {
+              "image": 3,
+              "ms": 62,
+              "faces": 1,
+              "yaw": 21,
+              "pitch": 3,
+              "sharpness": 372,
+              "light": 74,
+              "poses": [
+                "right_34"
+              ]
+            },
+            {
+              "image": 4,
+              "ms": 56,
+              "faces": 1,
+              "yaw": 54,
+              "pitch": 3,
+              "sharpness": 284,
+              "light": 68,
+              "poses": []
+            },
+            {
+              "image": 5,
+              "ms": 69,
+              "faces": 1,
+              "yaw": -3,
+              "pitch": 21,
+              "sharpness": 336,
+              "light": 95,
+              "poses": [
+                "vertical"
+              ]
+            },
+            {
+              "image": 6,
+              "ms": 56,
+              "faces": 1,
+              "yaw": -4,
+              "pitch": -16,
+              "sharpness": 415,
+              "light": 64,
+              "poses": []
+            }
+          ]
+        }
+      ],
+      "delayedFramePreserved": true
+    }
+  ],
+  "quality_and_retry_overlap": {
+    "rejections": [
+      {
+        "kind": "defocus",
+        "faces": 1,
+        "sharpness": 3,
+        "accepted": false,
+        "centerOffset": 0.06290051697300646
+      },
+      {
+        "kind": "motion",
+        "faces": 1,
+        "sharpness": 36,
+        "accepted": false,
+        "centerOffset": 0.06694068279569433
+      },
+      {
+        "kind": "multiple",
+        "faces": 1,
+        "sharpness": 294,
+        "accepted": false,
+        "centerOffset": 0.2467659782258457
+      }
+    ],
+    "overlappingCallsKeepTheirOwnAngles": [
+      -0.34206960479573073,
+      -21.30977234627743
+    ]
+  },
+  "ui_flow": {
+    "mockCloud": true,
+    "realTracker": true,
+    "poses": [
+      "frontal",
+      "vertical",
+      "left_34",
+      "right_34"
+    ],
+    "puts": 8,
+    "uploadsOverlapCapture": true,
+    "quality": [
+      {
+        "pose": "frontal",
+        "sharpness": 288,
+        "yaw": -0.3771747292073057,
+        "pitch": 0.3058918753228557
+      },
+      {
+        "pose": "vertical",
+        "sharpness": 249,
+        "yaw": -2.8597680165687183,
+        "pitch": 22.090967146805422
+      },
+      {
+        "pose": "left_34",
+        "sharpness": 557,
+        "yaw": -21.027275722054142,
+        "pitch": 3.0061202972556593
+      },
+      {
+        "pose": "right_34",
+        "sharpness": 288,
+        "yaw": 20.31267166891788,
+        "pitch": 3.492414072766392
+      }
+    ],
+    "completed": true,
+    "uiPerf": {
+      "frames": 418,
+      "maxGap": 99.90000000000009,
+      "stats": [
+        "camera 1080x1920 30fps",
+        "camera 1080x1920 30fps",
+        "30fps camera setting | worker/CPU 16fps tracked, 46ms avg / 115ms max | 1/4",
+        "30fps camera setting | worker/CPU 16fps tracked, 46ms avg / 115ms max | 1/4",
+        "30fps camera setting | worker/CPU 19fps tracked, 22ms avg / 28ms max | 1/4",
+        "30fps camera setting | worker/CPU 19fps tracked, 22ms avg / 28ms max | 1/4",
+        "30fps camera setting | worker/CPU 28fps tracked, 21ms avg / 25ms max | 2/4",
+        "30fps camera setting | worker/CPU 28fps tracked, 21ms avg / 25ms max | 2/4",
+        "30fps camera setting | worker/CPU 21fps tracked, 22ms avg / 24ms max | 2/4",
+        "30fps camera setting | worker/CPU 21fps tracked, 22ms avg / 24ms max | 2/4",
+        "30fps camera setting | worker/CPU 21fps tracked, 22ms avg / 25ms max | 3/4",
+        "30fps camera setting | worker/CPU 21fps tracked, 22ms avg / 25ms max | 3/4",
+        "30fps camera setting | worker/CPU 25fps tracked, 22ms avg / 27ms max | 3/4"
+      ],
+      "longTasks": [
+        111
+      ]
+    },
+    "resources": {
+      "scanMs": 7033,
+      "mainThreadTaskSeconds": 1.486086,
+      "jsHeapBefore": 6389544,
+      "jsHeapAfter": 10962984,
+      "limits": "JS heap excludes native canvas, WASM and GPU memory; main-thread tasks exclude worker/GPU/whole-process CPU."
+    }
+  },
+  "input_video_sha256": "58dac816e91994de24558815f0a732b48e347f8db0c4eb2cf8205e21e4991342",
+  "source_images_receipt": "../../../jetson/receipts/phone-enrollment-20261031.json"
+}

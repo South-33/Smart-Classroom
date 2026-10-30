@@ -5,11 +5,26 @@
 On page load, preload MediaPipe Face Landmarker (classic worker preferred;
 fallback for unsupported WebKit). The student enters a name, then authorizes
 the front camera. Preferred mode is 1080p/30 FPS with a 720p fallback. Live
-tracking uses a 256-pixel image and samples full-frame light from 32x24
-pixels. It does not copy a full-resolution frame or calculate blur in the
-regular tracking loop.
+tracking freezes one source frame, analyzes a 512-pixel view, and meters
+the detected face at 32x24. Camera delivery schedules the next analysis only
+after the previous one finishes; there is no queue or fixed analysis FPS cap.
+The immutable source is released after the decision. Only eligible candidates
+get a full-size canvas copy and sharpness measurement. The saved JPEG uses
+those same measured pixels, even if inference finishes after the head moves.
+One model stays active. GPU tracking gets a short real-face timing sample;
+only clearly slow tracking triggers one CPU trial. Keep CPU only for a clear
+gain; otherwise restore GPU. Exclude cold calls and stop after that decision.
+This bounds tuning cost and avoids repeated model changes. The
+[delegate screen](receipts/delegate-screen-20261031.json) found different
+winners across desktop browser engines. A later resolution check selected
+512 pixels: more face detail at similar completed model cost, with better
+agreement with a larger input. Neither check establishes phone speed or
+calibrated head angles.
+Full-size candidate canvases are released after encoding. Only compressed
+blobs remain during upload and retry.
 
-The oval turns green when the detected face fits and lighting is suitable.
+The oval warms as framing and lighting improve, then locks green only after
+the hidden frontal capture passes its checks.
 An unmarked NEUTRAL FRONTAL JPEG is selected automatically. The three
 visible dots are CHIN UP, GENTLE LEFT, and GENTLE RIGHT. They start red and
 heat toward yellow/green as head angles approach their targets. The phone
@@ -24,13 +39,10 @@ Head angular velocity must be <=90°/second, with a short on-screen hint for
 fast turns or failed sharpness. Both defocus and motion smear are rejected.
 The hidden frontal view gets two separate sharp candidates; the sharper is
 saved and uploaded.
-The second inference of a candidate photo does not create valid stability
-evidence by itself: stability is carried from tracking across successive
-camera frames. If the candidate's yaw or pitch differs by more than 3° from
-the prior tracked frame, the browser does not mark its pose trusted. The
-Jetson must then verify the claimed pose independently. When the second
-frontal candidate is less sharp, the earlier JPEG retains its own pose
-measurement and capture time.
+Each frame has one inference. Stability comes from successive camera frames,
+never a second inference of the same photo. The Jetson verifies untrusted
+poses independently. When the second frontal candidate is less sharp, the
+earlier JPEG retains its own pose measurement and source capture time.
 
 The browser reserves four Cloudflare R2 image slots when scanning starts.
 Each accepted frame starts JPEG encoding and two R2 PUTs immediately:
@@ -83,7 +95,7 @@ retention and erasure policy.
 
 For device profiling, append ?debug=1 to the enrollment URL. It displays
 the camera track's reported FPS setting, tracker worker/fallback type,
-measured analysis FPS and average per-frame latency. The camera setting
+measured analysis FPS and average/maximum snapshot-to-result latency. The camera setting
 is not a measured display frame rate.
 Normal student UI does not show it. The 11.6-second real head-turn video
 completed all four captures in desktop Chromium, while a deliberately
@@ -92,11 +104,22 @@ across phones or demographics. Desktop Chromium does not establish
 iPhone Safari speed or real backend completion.
 
 If a worker initializes but cannot process camera frames on Safari, the
-scan retries once, then switches to the prewarmed foreground compatibility
+scan retries once, then switches to the foreground compatibility
 tracker automatically. A worker timeout immediately triggers fallback
 because its worker instance is already terminated. If foreground frame
 processing also fails, the scan stops and shows Retry, rather than
 continuing to consume CPU in an error loop.
+Retry closes the failed tracker and creates a fresh model. Model assets use
+an explicit version rather than a moving `latest` URL.
+
+The Jetson retains its shared, deadline-aware pose/AdaFace queue. When a phone
+selfie contains no detected body, its enrollment worker uses the packaged
+MIT-licensed YuNet CPU model to require exactly one face and align its five
+observed landmarks for AdaFace. Multiple detected people still fail. The
+[Jetson check](../../jetson/receipts/phone-enrollment-20261031.json) accepted
+seven retained phone JPEGs and their 720px derivatives, produced finite unit
+embeddings, and rejected empty and two-face images. This isolated check is
+not a loaded-capacity, cloud-completion or real-iPhone speed measurement.
 
 `ui/enrollment/` owns the React/Vite browser enrollment UI, face guidance and
 capture interactions, tests and static assets. `backend/` owns the shared

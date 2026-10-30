@@ -1,6 +1,7 @@
 // Classic worker: MediaPipe's WASM glue uses importScripts and does not
 // initialize reliably from a Vite module worker ("ModuleFactory not set").
 let tracker;
+let delegate = "GPU";
 self.onmessage = async (event) => {
   const { type, version, frame, timestamp } = event.data;
   if (type === "init") {
@@ -17,22 +18,33 @@ self.onmessage = async (event) => {
       try {
         tracker = await self.Vision.FaceLandmarker.createFromOptions(fileset, {
           baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
             delegate: "GPU",
           },
           ...options,
         });
       } catch {
+        delegate = "CPU";
         tracker = await self.Vision.FaceLandmarker.createFromOptions(fileset, {
           baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
             delegate: "CPU",
           },
           ...options,
         });
       }
       tracker.detectForVideo(new OffscreenCanvas(256, 256), 1);
-      self.postMessage({ type: "ready" });
+      self.postMessage({ type: "ready", delegate });
+    } catch (error) {
+      self.postMessage({ type: "error", error: String(error) });
+    }
+    return;
+  }
+  if (type === "delegate") {
+    try {
+      await tracker.setOptions({ baseOptions: { delegate: event.data.delegate } });
+      delegate = event.data.delegate;
+      self.postMessage({ type: "ready", delegate });
     } catch (error) {
       self.postMessage({ type: "error", error: String(error) });
     }
