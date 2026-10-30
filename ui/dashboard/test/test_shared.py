@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import asyncio
 import http.client
 import json
 from pathlib import Path
@@ -8,6 +9,7 @@ import threading
 import time
 
 import pytest
+from starlette.requests import Request
 
 from pipeline.preview.ipc import write_status
 from pipeline.recording.library import RecordingFrame
@@ -66,6 +68,55 @@ def test_shared_profile_requires_loopback(tmp_path) -> None:
             profile="shared",
             shared_access_path=tmp_path / "access.json",
         )
+
+
+def test_shared_unlock_rejects_an_oversized_stream_before_reading_the_rest(tmp_path) -> None:
+    server, _token = _server(tmp_path)
+    received = 0
+
+    async def receive():
+        nonlocal received
+        received += 1
+        assert received <= 2, "oversized unlock must stop reading the request"
+        return {"type": "http.request", "body": b"x" * 200, "more_body": True}
+
+    request = Request({
+        "type": "http", "method": "POST", "path": "/api/v1/share/unlock",
+        "headers": [(b"content-type", b"application/json")],
+    }, receive=receive)
+    try:
+        response = asyncio.run(server._share_unlock(request))
+        assert response.status_code == 413
+        assert received == 2
+    finally:
+        server._socket.close()
+
+
+def test_shared_viewer_cannot_reach_any_operator_route(tmp_path) -> None:
+    server, token = _server(tmp_path)
+    private_paths = (
+        "/api/v1/room", "/api/v1/display", "/api/v1/face-gallery/review",
+        "/api/v1/face-gallery/review/action", "/api/v1/face-gallery/capture/test/image",
+        "/api/v1/control", "/api/v1/room/control", "/api/v1/room/automation",
+        "/api/v1/room/door", "/api/v1/recordings/identity", "/api/v1/service",
+    )
+    thread = _start(server)
+    try:
+        port = server.httpd.server_port
+        for path in private_paths:
+            for method in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"):
+                status, _, _ = _request(port, method, path, token=token)
+                assert status == (404 if method in {"GET", "HEAD"} else 405), (method, path, status)
+        status, _, _ = _request(port, "GET", "/api/v1/stream/TERMINAL", token=token)
+        assert status == 404
+        # A bearer header cannot turn the shared listener into an operator.
+        status, _, _ = _request(
+            port, "GET", "/api/v1/status", extra_headers={"Authorization": f"Bearer {token}"},
+        )
+        assert status == 401
+    finally:
+        server.shutdown()
+        thread.join(timeout=3)
 
 
 def test_share_link_is_hashed_once_and_exchanged_for_secure_cookie(tmp_path) -> None:

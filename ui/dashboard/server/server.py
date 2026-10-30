@@ -229,8 +229,8 @@ class RemoteServer:
         self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._security_headers)
 
     async def _security_headers(self, request: Request, call_next: Any) -> Response:
-        # The sole public-side write exchanges an existing high-entropy viewer
-        # secret for a Secure cookie. No engine or recording mutation is exposed.
+        # The sole public-side write exchanges a viewing credential for a
+        # Secure cookie. No engine or recording mutation is exposed.
         unlock = request.method == "POST" and request.url.path == "/api/v1/share/unlock"
         if self.profile == "shared" and request.method not in {"GET", "HEAD"} and not unlock:
             response: Response = JSONResponse(
@@ -405,9 +405,11 @@ class RemoteServer:
             return self._json({"error": "invalid request"}, status_code=400)
         if declared > 256:
             return self._json({"error": "request too large"}, status_code=413)
-        body = await request.body()
-        if len(body) > 256:
-            return self._json({"error": "request too large"}, status_code=413)
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 256:
+                return self._json({"error": "request too large"}, status_code=413)
+            body.extend(chunk)
         try:
             payload = json.loads(body)
         except (UnicodeDecodeError, ValueError):
