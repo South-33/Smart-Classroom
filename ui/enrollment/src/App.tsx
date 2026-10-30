@@ -354,6 +354,7 @@ function Enrollment() {
     let hintUntil = 0, hint = "";
     let frontalBest: { photo: HTMLCanvasElement; face: FaceGuidanceResult; time: number } | null = null;
     let frontalGood = 0;
+    let inferenceFailures = 0;
     const player = video.current;
     let low = trackCanvas.current ?? canvas(player.videoWidth || 640, player.videoHeight || 480, 256);
     trackCanvas.current = low;
@@ -375,6 +376,7 @@ function Enrollment() {
         const began = performance.now();
         const observed = await tracker.current!.analyze(low, previous.current, time);
         if (!active || !valid(r)) return;
+        inferenceFailures = 0;
         samples++;
         totalMs += performance.now() - began;
         previous.current = observed.landmarks;
@@ -401,9 +403,11 @@ function Enrollment() {
         }
         setPrompt(time < hintUntil ? hint : promptFor(f, inside, near ?? pending[0] ?? "frontal"));
         if (DEBUG && time - lastReport > 1000) {
-          setStats(tracker.current?.kind + " " +
-            Math.round(samples * 1000 / (time - lastReport)) + "fps, " +
-            Math.round(totalMs / samples) + "ms | " + r.captured.size + "/" + POSES.length);
+          const nominalCameraFps = stream.current?.getVideoTracks()[0]?.getSettings().frameRate;
+          setStats((nominalCameraFps ? Math.round(nominalCameraFps) + "fps camera setting | " : "") +
+            tracker.current?.kind + " " + Math.round(samples * 1000 / (time - lastReport)) +
+            "fps tracked, " + Math.round(totalMs / samples) + "ms | " +
+            r.captured.size + "/" + POSES.length);
           lastReport = time;
           samples = 0;
           totalMs = 0;
@@ -452,9 +456,33 @@ function Enrollment() {
             if (r.captured.size === POSES.length) { void finish(r); return; }
           }
         }
-      } catch {
+      } catch (cause) {
         if (!active || !valid(r)) return;
-        setModelError(true);
+        // A timed-out worker is terminated by the tracker. Waiting for it to
+        // time out a second time adds 2.5 seconds without a chance to recover.
+        const workerTimedOut = tracker.current?.kind === "worker"
+          && cause instanceof Error && cause.message.includes("timed out");
+        if (++inferenceFailures < 2 && !workerTimedOut) { schedule(); return; }
+        if (tracker.current?.kind === "worker") {
+          setPrompt("Starting face tracker");
+          try {
+            // A worker can initialize successfully yet fail to process a
+            // camera bitmap on Safari. Recover without a manual Retry.
+            const fallback = await restartTracker();
+            if (alive.current) tracker.current = fallback;
+            if (!active || !valid(r)) return;
+            previous.current = null;
+            priorPose = null;
+            priorAt = 0;
+            inferenceFailures = 0;
+          } catch {
+            if (active && valid(r)) setModelError(true);
+            return;
+          }
+        } else {
+          setModelError(true);
+          return; // A permanent failure should not spin at 20 errors/sec.
+        }
       }
       schedule();
     };

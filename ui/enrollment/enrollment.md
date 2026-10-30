@@ -82,12 +82,21 @@ expire the enrollment/ prefix except under the institution's biometric
 retention and erasure policy.
 
 For device profiling, append ?debug=1 to the enrollment URL. It displays
-tracker worker/fallback type, observed FPS and average inference latency.
+the camera track's reported FPS setting, tracker worker/fallback type,
+measured analysis FPS and average per-frame latency. The camera setting
+is not a measured display frame rate.
 Normal student UI does not show it. The 11.6-second real head-turn video
 completed all four captures in desktop Chromium, while a deliberately
 defocused copy was rejected. This threshold has **not** been calibrated
 across phones or demographics. Desktop Chromium does not establish
 iPhone Safari speed or real backend completion.
+
+If a worker initializes but cannot process camera frames on Safari, the
+scan retries once, then switches to the prewarmed foreground compatibility
+tracker automatically. A worker timeout immediately triggers fallback
+because its worker instance is already terminated. If foreground frame
+processing also fails, the scan stops and shows Retry, rather than
+continuing to consume CPU in an error loop.
 
 `ui/enrollment/` owns the React/Vite browser enrollment UI, face guidance and
 capture interactions, tests and static assets. `backend/` owns the shared
