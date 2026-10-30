@@ -73,15 +73,32 @@ button.quiet { background: transparent; color: #bdbdbd; }
   margin: 0 auto 12px;
   font-size: 36px;
 }
+.success-mark {
+  width: 82px;
+  height: 82px;
+  background: #143220;
+  border: 2px solid #56df84;
+  color: #6df09a;
+  box-shadow: 0 0 22px #46d97829;
+}
+.done-icon { width: 42px; height: 42px; }
+.success-title { overflow-wrap: anywhere; line-height: 1.2; }
+.success-title span { color: #6df09a; }
 .diagnostics {
-  position: absolute;
-  bottom: 4px;
-  left: 8px;
-  right: 8px;
+  position: fixed;
+  top: max(76px, calc(env(safe-area-inset-top) + 24px));
+  left: 14px;
+  right: 14px;
   text-align: center;
-  font-size: 11px;
-  color: #aaa;
-  z-index: 4;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #eee;
+  background: #151515e8;
+  border: 1px solid #444;
+  padding: 10px 12px;
+  border-radius: 10px;
+  z-index: 5;
+  pointer-events: none;
 }
 .camera-assembly {
   pointer-events: none;

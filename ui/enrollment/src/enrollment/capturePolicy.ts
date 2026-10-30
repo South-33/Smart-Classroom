@@ -1,13 +1,15 @@
 import type { FaceGuidanceResult } from "../faceGuidance";
+import { MIN_FACE_SHARPNESS } from "./sharpness";
 
 const MAX_TRUSTED_SWEEP_STABILITY = 0.05;
 
-// New student enrollment requires gentle turns, not deep side profiles or
-// vertical head movement. The browser auto-selects the best frame per pose.
+// Neutral front plus modest but distinct left/right/up views. The browser
+// selects one validated JPEG for each pose.
 // Neutral frontal frame is acquired automatically while the user fits the oval.
 // The visible three dots represent up, left and right.
 export const STUDENT_CAPTURE_POSES = ["frontal", "vertical", "left_34", "right_34"] as const;
 export type CapturePose = typeof STUDENT_CAPTURE_POSES[number];
+export type NeutralPose = Pick<FaceGuidanceResult, "yaw" | "pitch">;
 
 export function faceFitsOval(
   face: FaceGuidanceResult,
@@ -42,7 +44,7 @@ export function captureQualityOk(face: FaceGuidanceResult): boolean {
     && face.scale >= 0.23 && face.scale <= 0.68
     && face.centerOffset < 0.22
     && face.brightnessMean >= 65 && face.brightnessMean <= 215
-    && face.brightnessStd >= 18 && face.blurScore >= 55;
+    && face.brightnessStd >= 18 && face.blurScore >= MIN_FACE_SHARPNESS;
 }
 
 function trackingQualityOk(face: FaceGuidanceResult): boolean {
@@ -71,26 +73,34 @@ export function poseHeat(face: FaceGuidanceResult, pose: CapturePose, framed: bo
   return framed ? Math.min(0.8, Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 24)) : 0;
 }
 
-export function poseReady(face: FaceGuidanceResult, pose: CapturePose, insideOval = true, checkBlur = true): boolean {
-  if (!insideOval || !trackingQualityOk(face) || (checkBlur && face.blurScore < 55) || Math.abs(face.roll) > 12) return false;
-  if (pose === "vertical") return Math.abs(face.yaw) <= 16 && face.pitch >= 16 && face.pitch <= 28;
-  if (Math.abs(face.pitch) > 16) return false;
-  if (pose === "frontal") return Math.abs(face.yaw) <= 12;
-  if (pose === "left_34") return face.yaw >= -30 && face.yaw <= -14;
-  return face.yaw >= 14 && face.yaw <= 30;
+/** Guard against blur caused by a fast turn, even on a well-lit camera. */
+export function headSpeedDegreesPerSecond(
+  previous: NeutralPose | null,
+  face: NeutralPose,
+  elapsedMs: number,
+): number {
+  if (!previous || elapsedMs <= 0) return Infinity;
+  return Math.max(Math.abs(face.yaw - previous.yaw), Math.abs(face.pitch - previous.pitch)) * 1000 / elapsedMs;
 }
 
-export function captureFeedback(face: FaceGuidanceResult, pose: CapturePose, insideOval = true): { heat: number; hint: string } {
-  if (face.faceCount !== 1) return { heat: 0, hint: face.faceCount > 1 ? "One face only" : "Place your face in the oval" };
-  if (face.scale < 0.23) return { heat: 0.12, hint: "Move a little closer" };
-  if (face.scale > 0.68) return { heat: 0.12, hint: "Move a little farther away" };
-  if (!insideOval) return { heat: 0.15, hint: "Fit your face in the oval" };
-  if (face.centerOffset >= 0.22) return { heat: 0.2, hint: "Center your face" };
-  if (face.brightnessMean < 65 || face.brightnessStd < 18) return { heat: 0.18, hint: "Find more light" };
-  if (face.brightnessMean > 215) return { heat: 0.18, hint: "Avoid bright glare" };
-  const heat = Math.max(0, 1 - poseDistance(face.yaw, face.pitch, face.roll, pose) / 24);
-  if (face.blurScore < 55) return { heat: Math.min(heat, 0.5), hint: "Move more slowly" };
-  const hint = pose === "vertical" ? "Lift your chin a little" : pose === "frontal" ? "Look straight ahead"
-    : pose === "left_34" ? "Turn gently left" : "Turn gently right";
-  return { heat, hint };
+export const MAX_CAPTURE_HEAD_SPEED = 90;
+
+export function poseReady(
+  face: FaceGuidanceResult, pose: CapturePose,
+  insideOval = true, checkBlur = true, neutral?: NeutralPose,
+): boolean {
+  if (!insideOval || !(checkBlur ? captureQualityOk(face) : trackingQualityOk(face))
+      || Math.abs(face.roll) > 12) return false;
+  if (pose === "vertical") {
+    return Math.abs(face.yaw) <= 13 && face.pitch >= 19 && face.pitch <= 30
+      && (!neutral || face.pitch - neutral.pitch >= 18);
+  }
+  if (Math.abs(face.pitch) > 13) return false;
+  if (pose === "frontal") return Math.abs(face.yaw) <= 9;
+  if (pose === "left_34") {
+    return face.yaw >= -29 && face.yaw <= -18
+      && (!neutral || neutral.yaw - face.yaw >= 18);
+  }
+  return face.yaw >= 18 && face.yaw <= 29
+    && (!neutral || face.yaw - neutral.yaw >= 18);
 }

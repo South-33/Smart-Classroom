@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureFeedback, captureQualityOk, faceFitsOval, isSweepFrameStable, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { captureQualityOk, faceFitsOval, headSpeedDegreesPerSecond, isSweepFrameStable, MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -32,9 +32,6 @@ describe("sweep capture policy", () => {
     expect(poseReady({ ...face, yaw: -22, blurScore: 12 }, "left_34")).toBe(false);
     expect(poseReady({ ...face, pitch: 22 }, "vertical")).toBe(true);
     expect(poseReady(face, "vertical")).toBe(false);
-    expect(captureFeedback({ ...face, yaw: -22 }, "left_34").heat).toBeGreaterThan(
-      captureFeedback(face, "left_34").heat,
-    );
   });
   it("checks the visible portrait oval, not merely the raw camera frame", () => {
     expect(faceFitsOval(face, 1280, 720, 300, 400)).toBe(true);
@@ -63,20 +60,25 @@ describe("sweep capture policy", () => {
     expect(isSweepFrameStable(moving.stability)).toBe(false);
     expect(poseReady({ ...moving, blurScore: 12 }, "left_34")).toBe(false);
   });
-  it("returns red-to-green heat for each pose without leaving the other dots uninitialized", () => {
-    for (const pose of STUDENT_CAPTURE_POSES) {
-      expect(captureFeedback({ ...face, faceCount: 0 }, pose).heat).toBe(0);
-    }
-    expect(captureFeedback({ ...face, yaw: -22 }, "left_34").heat).toBeGreaterThan(0.9);
-    expect(captureFeedback({ ...face, yaw: 22 }, "right_34").heat).toBeGreaterThan(0.9);
-    expect(captureFeedback(face, "frontal").heat).toBe(1);
-    expect(captureFeedback({ ...face, pitch: 21 }, "vertical").heat).toBe(1);
-  });
   it("only makes a dot fully green after its photo passes validation", () => {
     const upward = { ...face, pitch: 21 };
     expect(poseHeat(upward, "vertical", false)).toBe(0);
     expect(poseHeat(upward, "vertical", true)).toBe(0.8);
     expect(poseHeat(face, "vertical", true)).toBeLessThan(0.8);
     expect(poseReady({ ...upward, blurScore: 12 }, "vertical")).toBe(false);
+  });
+  it("requires distinct views relative to a neutral frontal capture", () => {
+    const neutral = { yaw: 5, pitch: 4 };
+    expect(poseReady({ ...face, yaw: 18 }, "right_34", true, true, neutral)).toBe(false);
+    expect(poseReady({ ...face, yaw: 24 }, "right_34", true, true, neutral)).toBe(true);
+    expect(poseReady({ ...face, yaw: -18 }, "left_34", true, true, neutral)).toBe(true);
+    expect(poseReady({ ...face, pitch: 19 }, "vertical", true, true, neutral)).toBe(false);
+    expect(poseReady({ ...face, pitch: 23 }, "vertical", true, true, neutral)).toBe(true);
+  });
+  it("holds fast turns until their angular velocity is safe for capture", () => {
+    const prior = { yaw: 0, pitch: 0 };
+    expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 100)).toBeGreaterThan(MAX_CAPTURE_HEAD_SPEED);
+    expect(headSpeedDegreesPerSecond(prior, { yaw: 18, pitch: 0 }, 300)).toBeLessThan(MAX_CAPTURE_HEAD_SPEED);
+    expect(headSpeedDegreesPerSecond(null, prior, 100)).toBe(Infinity);
   });
 });

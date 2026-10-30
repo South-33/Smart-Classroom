@@ -4,8 +4,10 @@ import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
 import type { FaceTracker } from "./faceTracker";
 import type { FaceGuidanceResult, FaceLandmark } from "./faceGuidance";
-import { faceFitsOval, isSweepFrameStable, ovalQualityOk, poseHeat, poseReady,
-  STUDENT_CAPTURE_POSES, type CapturePose } from "./enrollment/capturePolicy";
+import { faceFitsOval, headSpeedDegreesPerSecond, isSweepFrameStable,
+  MAX_CAPTURE_HEAD_SPEED, ovalQualityOk, poseHeat, poseReady,
+  STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
+import { faceSharpness, MIN_FACE_SHARPNESS } from "./enrollment/sharpness";
 import { requestCameraStream } from "./enrollment/camera";
 import { deadline, putJpeg } from "./enrollment/upload";
 
@@ -17,7 +19,7 @@ type Uploaded = { objectKey: string; sizeBytes: number; sha256: string; processi
   processingSizeBytes: number; processingSha256: string };
 type Run = { token: string; student: string; abort: AbortController; setup: Promise<{ session: Session; plan: Plan }>;
   frames: Partial<Record<CapturePose, Frame>>; uploads: Partial<Record<CapturePose, Promise<Uploaded>>>;
-  captured: Set<CapturePose>; baselinePitch: number;
+  captured: Set<CapturePose>; baseline: NeutralPose | null;
   evidence: Partial<Record<CapturePose, { face: FaceGuidanceResult; time: number }>>; session?: Session };
 const convexUrl = (import.meta.env.VITE_CONVEX_URL ?? "").trim().replace(/^['"]|['"]$/g, "");
 const client = convexUrl ? new ConvexReactClient(convexUrl) : null;
@@ -163,7 +165,7 @@ function Enrollment() {
   function freshRun() {
     reset();
     const r: Run = { student: name.trim(), token: crypto.randomUUID() + crypto.randomUUID(),
-      abort: new AbortController(), frames: {}, uploads: {}, captured: new Set(), baselinePitch: 0,
+      abort: new AbortController(), frames: {}, uploads: {}, captured: new Set(), baseline: null,
       evidence: {},
       setup: null as unknown as Run["setup"] };
     run.current = r;
@@ -348,6 +350,10 @@ function Enrollment() {
     if (!r) return;
     let active = true, raf = 0, lastAt = -Infinity, lastTry = 0;
     let lastUi = -Infinity, lastReport = performance.now(), samples = 0, totalMs = 0;
+    let priorPose: NeutralPose | null = null, priorAt = 0;
+    let hintUntil = 0, hint = "";
+    let frontalBest: { photo: HTMLCanvasElement; face: FaceGuidanceResult } | null = null;
+    let frontalGood = 0;
     const player = video.current;
     let low = trackCanvas.current ?? canvas(player.videoWidth || 640, player.videoHeight || 480, 256);
     trackCanvas.current = low;
@@ -374,6 +380,9 @@ function Enrollment() {
         previous.current = observed.landmarks;
         drawPoints(observed.landmarks);
         const f = observed.result;
+        const speed = headSpeedDegreesPerSecond(priorPose, f, time - priorAt);
+        priorPose = f.faceCount === 1 ? { yaw: f.yaw, pitch: f.pitch } : null;
+        priorAt = time;
         const inside = faceFitsOval(f, player.videoWidth, player.videoHeight,
           oval.current?.clientWidth ?? 0, oval.current?.clientHeight ?? 0);
         const framed = ovalQualityOk(f, inside);
@@ -385,32 +394,56 @@ function Enrollment() {
           ])));
         }
         const pending = r.captured.has("frontal") ? DOTS.filter((p) => !r.captured.has(p)) : ["frontal" as CapturePose];
-        const near = pending.find((p) => poseReady(f, p, inside, false)
-          && (p !== "vertical" || f.pitch - r.baselinePitch >= 12));
-        setPrompt(promptFor(f, inside, near ?? pending[0] ?? "frontal"));
+        const near = pending.find((p) => poseReady(f, p, inside, false, r.baseline ?? undefined));
+        if (near && speed > MAX_CAPTURE_HEAD_SPEED && Number.isFinite(speed)) {
+          hint = "Move slower";
+          hintUntil = time + 600;
+        }
+        setPrompt(time < hintUntil ? hint : promptFor(f, inside, near ?? pending[0] ?? "frontal"));
         if (DEBUG && time - lastReport > 1000) {
           setStats(tracker.current?.kind + " " +
             Math.round(samples * 1000 / (time - lastReport)) + "fps, " +
-            Math.round(totalMs / samples) + "ms Â· " + r.captured.size + "/" + POSES.length);
+            Math.round(totalMs / samples) + "ms | " + r.captured.size + "/" + POSES.length);
           lastReport = time;
           samples = 0;
           totalMs = 0;
         }
-        if (near && time - lastTry > 220) {
+        if (near && speed <= MAX_CAPTURE_HEAD_SPEED && time - lastTry > 220) {
           lastTry = time;
           const original = canvas(player.videoWidth, player.videoHeight, 1920);
           draw(original, player); // Only full-resolution copy; at candidate time.
           draw(low, original);
-          const checked = await tracker.current!.analyze(low, observed.landmarks, performance.now(), true);
+          const checked = await tracker.current!.analyze(low, observed.landmarks, performance.now());
           if (!active || !valid(r)) return;
           const fits = faceFitsOval(checked.result, player.videoWidth, player.videoHeight,
             oval.current?.clientWidth ?? 0, oval.current?.clientHeight ?? 0);
-          if (poseReady(checked.result, near, fits)
-              && (near !== "vertical" || checked.result.pitch - r.baselinePitch >= 12)) {
+          // Score the real full-resolution face, excluding hair/background.
+          // This rejects defocus and motion smear, not just fast movement.
+          checked.result.blurScore = checked.result.faceCount === 1
+            ? faceSharpness(original, checked.result.bounds) : 0;
+          if (checked.result.faceCount === 1 && checked.result.blurScore < MIN_FACE_SHARPNESS) {
+            hint = "Hold still for a clear photo";
+            hintUntil = performance.now() + 750;
+            setPrompt(hint);
+          }
+          if (poseReady(checked.result, near, fits, true, r.baseline ?? undefined)) {
+            let photo = original;
+            let face = checked.result;
+            if (near === "frontal") {
+              frontalGood++;
+              if (!frontalBest || face.blurScore > frontalBest.face.blurScore) {
+                frontalBest = { photo, face };
+              }
+              // The most useful image gets two real, separated opportunities.
+              if (frontalGood < 2) { schedule(); return; }
+              photo = frontalBest.photo;
+              face = frontalBest.face;
+              frontalBest = null;
+            }
             r.captured.add(near);
-            r.evidence[near] = { face: checked.result, time: Date.now() };
-            if (near === "frontal") r.baselinePitch = checked.result.pitch;
-            queueUpload(r, near, original, checked.result);
+            r.evidence[near] = { face, time: Date.now() };
+            if (near === "frontal") r.baseline = { yaw: face.yaw, pitch: face.pitch };
+            queueUpload(r, near, photo, face);
             setDone([...r.captured]);
             ding();
             if (r.captured.size === POSES.length) { void finish(r); return; }
@@ -427,6 +460,12 @@ function Enrollment() {
   }, [stage, cameraReady, modelReady]);
 
   const scanning = stage === "scan";
+  function startOver() {
+    stopCamera();
+    reset();
+    setName("");
+    setStage("name");
+  }
   return <main className="enrollment">
     <div className="camera-assembly" aria-hidden={!(scanning || (stage === "permission" && cameraReady))}>
       <div className="face-oval" ref={oval} style={{ "--heat": ovalGreen ? 125 : 0 } as CSSProperties}>
@@ -459,13 +498,22 @@ function Enrollment() {
     </section> : stage === "finishing" ? <section className="center-state" role="status">
       <div className="done-mark"><span className="spinner" /></div><h1>Finishing</h1>
     </section> : stage === "done" ? <section className="center-state">
-      <div className="done-mark"><span aria-hidden="true">âœ“</span></div>
-      <h1>Done</h1><button onClick={() => { stopCamera(); reset(); setName(""); setStage("name"); }}>Close</button>
+      <div className="done-mark success-mark" aria-hidden="true">
+        <svg className="done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 12 4.5 4.5L19 7" />
+        </svg>
+      </div>
+      <h1 className="success-title">Enrolled as <span>"{name.trim()}"</span></h1>
+      <button onClick={startOver}>Done</button>
     </section> : <section className="center-state" role="alert">
       <h1>{errorMode === "upload" ? "Couldn't upload" : errorMode === "camera" ? "Camera unavailable" : "Scan not accepted"}</h1>
       <button onClick={() => { void retry(); }}>{errorMode === "upload" ? "Retry upload" : "Try again"}</button>
+      <button className="quiet" onClick={startOver}>Start over</button>
     </section>}
-    {DEBUG && scanning && stats && <div className="diagnostics">{stats}</div>}
+    {DEBUG && scanning && <div className="diagnostics" role="status">
+      {stats || (modelReady ? "Measuring camera..." : "Loading tracker...")}
+    </div>}
     {DEBUG && stage === "error" && debugError && <div className="diagnostics">{debugError}</div>}
   </main>;
 }

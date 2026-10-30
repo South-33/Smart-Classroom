@@ -12,11 +12,18 @@ regular tracking loop.
 The oval turns green when the detected face fits and lighting is suitable.
 An unmarked NEUTRAL FRONTAL JPEG is selected automatically. The three
 visible dots are CHIN UP, GENTLE LEFT, and GENTLE RIGHT. They start red and
-heat toward yellow/green as head angles approach their targets. A dot is
-locked only after a new full-resolution candidate image is re-analyzed, its
-pose and framing pass, and blur is measured on that same captured image.
-The chin-up capture must also differ enough from the neutral frontal pitch;
-a top dot cannot complete from a static frontal view.
+heat toward yellow/green as head angles approach their targets. The phone
+asks for 19–30° pitch for up and 18–29° yaw for left/right, with at least 18°
+separation from the captured neutral reference. These are **MediaPipe
+estimates**, not independently calibrated angles on every phone. A dot locks
+only after a new full-resolution candidate passes angle, framing, lighting
+and **face-only sharpness** checks: Laplacian variance on a 160-pixel facial
+crop, provisional minimum 80. Measuring the face instead of expanded hair
+or background prevents sharp background edges from hiding a soft face.
+Head angular velocity must be <=90°/second, with a short on-screen hint for
+fast turns or failed sharpness. Both defocus and motion smear are rejected.
+The hidden frontal view gets two separate sharp candidates; the sharper is
+saved and uploaded.
 
 The browser reserves four Cloudflare R2 image slots when scanning starts.
 Each accepted frame starts JPEG encoding and two R2 PUTs immediately:
@@ -24,7 +31,8 @@ one source JPEG (up to 1920 pixels, quality .92), one <=720px processing JPEG.
 The backend receives exact capture metadata and SHA-256 checksums when all
 four uploads finish. The capture UI closes the camera immediately after
 validation and displays a clean Finishing page. Only Jetson-confirmed success
-changes Finishing to Done. An upload error gives a single Retry upload action;
+changes Finishing to a green check with Enrolled as "Name" and a Done button.
+An error offers Retry and Start over;
 previously encoded images remain available for retry without another scan.
 A fresh run resets captured poses, network operations and completion state.
 
@@ -68,8 +76,11 @@ retention and erasure policy.
 
 For device profiling, append ?debug=1 to the enrollment URL. It displays
 tracker worker/fallback type, observed FPS and average inference latency.
-Normal student UI does not show it. Recorded-video tests and desktop
-Chromium do not establish iPhone Safari speed or real backend completion.
+Normal student UI does not show it. The 11.6-second real head-turn video
+completed all four captures in desktop Chromium, while a deliberately
+defocused copy was rejected. This threshold has **not** been calibrated
+across phones or demographics. Desktop Chromium does not establish
+iPhone Safari speed or real backend completion.
 
 `ui/enrollment/` owns the React/Vite browser enrollment UI, face guidance and
 capture interactions, tests and static assets. `backend/` owns the shared
