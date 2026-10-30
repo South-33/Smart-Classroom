@@ -36,6 +36,7 @@ tmp/
 pipeline/pose/models/yolo26n-pose.pt
 pipeline/recognition/models/*
 *.onnx
+!pipeline/recognition/assets/face_detection_yunet_2023mar.onnx
 *.engine
 *.engine.json
 /*.pt

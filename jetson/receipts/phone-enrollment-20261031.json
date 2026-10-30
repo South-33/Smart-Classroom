@@ -1,0 +1,159 @@
+{
+  "kind": "phone_enrollment_alignment_check",
+  "device": "Jetson pilot",
+  "date": "2026-10-31",
+  "limits": [
+    "Seven retained JPEGs from one phone session; not population accuracy.",
+    "Engine paused for isolated TensorRT check; not loaded capacity or cloud completion."
+  ],
+  "opencv": "4.8.0",
+  "model_sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+  "images": [
+    {
+      "source_sha256": "6b86138e6962746de1e756b577a340004cfddb9a29121414ad7cf708ca5787b2",
+      "target": "frontal",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 42.65,
+      "browser_target_plausible": true,
+      "face_size": 533,
+      "processing_face_size": 200,
+      "source_processing_cosine": 0.98659
+    },
+    {
+      "source_sha256": "9261ee65730b84cc69da840a139465290f71b7dd357d34b8476ca57b96e3ab5e",
+      "target": "left_34",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 31.57,
+      "browser_target_plausible": true,
+      "face_size": 535,
+      "processing_face_size": 200,
+      "source_processing_cosine": 0.99056
+    },
+    {
+      "source_sha256": "6d12bbc37045c9328c8550e8b7e026deb058c92db0e3be333592de00d7de1cc8",
+      "target": "left",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 31.07,
+      "browser_target_plausible": true,
+      "face_size": 470,
+      "processing_face_size": 177,
+      "source_processing_cosine": 0.97716
+    },
+    {
+      "source_sha256": "91b5300fd416aa18ac333a31f4fbf1744b7734706ea9e3c7d0155a0555daef8e",
+      "target": "right_34",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 32.31,
+      "browser_target_plausible": true,
+      "face_size": 571,
+      "processing_face_size": 214,
+      "source_processing_cosine": 0.98538
+    },
+    {
+      "source_sha256": "728c8f5aa3e68c92d21b4f192d22097477464b8e76c8aa5213b2071742460cff",
+      "target": "right",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 31.04,
+      "browser_target_plausible": true,
+      "face_size": 485,
+      "processing_face_size": 182,
+      "source_processing_cosine": 0.97783
+    },
+    {
+      "source_sha256": "35964a695343b124e9e138dad42fb62b51ec515a92d3eef5416c125679adfc15",
+      "target": "vertical",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 31.62,
+      "browser_target_plausible": true,
+      "face_size": 539,
+      "processing_face_size": 202,
+      "source_processing_cosine": 0.98
+    },
+    {
+      "source_sha256": "36ad19990eb2eaf7cbf6ec6718ace7f1b4eecc784ce3453db2ef96f66b6ff845",
+      "target": "down",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "processing_size": [
+        720,
+        405
+      ],
+      "source_detection_ms": 31.83,
+      "browser_target_plausible": true,
+      "face_size": 550,
+      "processing_face_size": 206,
+      "source_processing_cosine": 0.97564
+    }
+  ],
+  "empty_rejection": "No face detected in enrollment image",
+  "multi_face_rejection": "Multiple faces detected in enrollment image",
+  "embedding_shape": [
+    14,
+    512
+  ],
+  "embedding_unit_norm_range": [
+    0.9996994733810425,
+    1.000365138053894
+  ],
+  "embedding_raw_norm_range": [
+    21.9375,
+    24.359375
+  ],
+  "embedding_batch_sizes": [
+    4,
+    4,
+    4,
+    2
+  ],
+  "isolated_embedding_batch_ms": [
+    102.63,
+    37.81,
+    19.72,
+    11.84
+  ],
+  "no_identity_store_writes": true
+}

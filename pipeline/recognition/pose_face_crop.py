@@ -733,8 +733,16 @@ class PoseEnrollmentDetector:
             # A guided image belongs to one student. Never choose arbitrarily
             # between multiple people and enroll the wrong identity.
             candidates = np.flatnonzero(output.confidences >= self.person_confidence)
-            if len(candidates) != 1:
-                results.append((None, "Expected one person in enrollment image"))
+            if len(candidates) > 1:
+                results.append((None, "Multiple people detected in enrollment image"))
+                continue
+            if len(candidates) == 0:
+                # Tightly framed phone selfies often omit the shoulders
+                # required by the body-pose detector. Independently verify
+                # exactly one FACE instead; never infer a face from metadata.
+                from pipeline.recognition.enrollment_face_detector import detect_single_phone_face
+
+                results.append(detect_single_phone_face(frame, self.face_config))
                 continue
             shape, original = canvas.shape[:2], frame.shape[:2]
             candidate = int(candidates[0])
