@@ -1,9 +1,20 @@
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  // Prefer a responsive selfie camera. Never require one specific Android mode.
+  // Ask for the sharpest practical selfie stream at about 30 FPS, not a
+  // hard-coded 720p mode. The browser chooses a supported native camera mode.
+  // The FPS floor prevents a 4K/15 FPS mode from winning over 1080p/30 FPS.
   video: {
     facingMode: "user",
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
+    width: { ideal: 4096 },
+    height: { ideal: 3072 },
+    frameRate: { ideal: 30, min: 24, max: 30 },
+  },
+  audio: false,
+};
+const FALLBACK_FRONT_CAMERA: MediaStreamConstraints = {
+  video: {
+    facingMode: "user",
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
     frameRate: { ideal: 30 },
   },
   audio: false,
@@ -30,16 +41,24 @@ export function requestCameraStream(timeoutMs = 15_000, request?: CameraRequest)
     }, timeoutMs);
 
     const open = async () => {
-      try {
-        return await getStream(ENROLLMENT_CAMERA_CONSTRAINTS);
-      } catch (cause) {
-        // Some browsers reject even optional-looking camera preferences.
-        // Do not retry permission denial or hardware-in-use errors.
-        if (cause instanceof DOMException && !["OverconstrainedError", "NotFoundError", "TypeError"].includes(cause.name)) {
-          throw cause;
+      const options = [
+        ENROLLMENT_CAMERA_CONSTRAINTS,
+        FALLBACK_FRONT_CAMERA,
+        { video: { facingMode: "user" }, audio: false },
+        { video: true, audio: false },
+      ] satisfies MediaStreamConstraints[];
+      for (let i = 0; i < options.length; i++) {
+        try {
+          return await getStream(options[i]);
+        } catch (cause) {
+          // Only retry unsupported modes. Never repeat a denied permission
+          // request or a device-in-use failure.
+          const unsupported = cause instanceof DOMException
+            && ["OverconstrainedError", "NotFoundError", "TypeError"].includes(cause.name);
+          if (!unsupported || i === options.length - 1) throw cause;
         }
-        return getStream({ video: true, audio: false });
       }
+      throw new Error("Unable to open a camera.");
     };
     void open().then(
       (stream) => {

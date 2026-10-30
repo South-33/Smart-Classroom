@@ -1,4 +1,4 @@
-﻿# Enrollment website
+# Enrollment website
 
 ## Official student capture flow
 
@@ -57,16 +57,20 @@ the frontend, not the Convex backend deployment. See the
 
 The app starts downloading MediaPipe Face Landmarker as soon as the page opens,
 while the student enters their name. **No camera permission is requested until
-name submission.** The front camera is requested at ideal 1280x720 and 30 FPS.
-Unsupported camera settings fall back to simple video constraints. Actual
-camera modes are browser and device dependent. The preview uses the browser
+name submission.** The browser prefers a high-resolution front camera
+(up to approximately 4096×3072 requested) at 30 FPS, allowing 24–30 FPS to
+avoid selecting a slow 4K/15 FPS stream over a smoother mode. These are
+preferred camera settings, **not guaranteed sensor output**: unsupported
+constraints fall back through a 1080p front-camera preference, then basic
+front-camera capture, before accepting an unrestricted webcam. The selected resolution and
+FPS are read from the camera track settings. The preview uses the browser
 camera stream, while face/quality inference is limited to roughly 15 FPS on
 a downscaled maximum-512-pixel image. MediaPipe tries GPU then CPU.
 
 Each input camera frame is copied **before** inference, so the pixels kept for
 an accepted pose are exactly the pixels assessed by the tracker and light/blur
 gates. Two consecutive quality-approved frames are required per pose; the
-better of them is retained (maximum 1600 pixels on the long side). The oval
+better of them is retained (maximum 2560 pixels on the long side). The oval
 guides framing; the size bounds reject only large distance outliers, subject
 to the Jetson's unchanged browser-pose trust checks.
 

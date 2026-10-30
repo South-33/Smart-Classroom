@@ -13,7 +13,9 @@ type Frame = { source: Blob; processing: Blob; pose: CapturePose; guidance: Face
 type Status = { status: string; latestRejectionReason?: string };
 const url = (import.meta.env.VITE_CONVEX_URL ?? "").trim().replace(/^['"]|['"]$/g, "");
 const convex = url ? new ConvexReactClient(url) : null;
-const MAX_SOURCE_SIDE = 1600;
+// Retain a sharp original for future model re-embedding; tracking stays at 512.
+// Bound the per-frame copy to keep memory use reasonable on Android phones.
+const MAX_SOURCE_SIDE = 2560;
 const MAX_INFERENCE_SIDE = 512;
 const MAX_PROCESSING_SIDE = 720;
 const MIN_ANALYSIS_GAP_MS = 65;

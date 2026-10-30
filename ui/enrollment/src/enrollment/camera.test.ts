@@ -17,6 +17,18 @@ describe("camera startup", () => {
     await expect(requestCameraStream(100, async () => stream)).resolves.toBe(stream);
   });
 
+  it("prefers high-resolution front camera with 24-30 FPS without forcing one resolution", async () => {
+    const stream = fakeStream();
+    const request = vi.fn(async (_constraints: MediaStreamConstraints) => stream);
+    await expect(requestCameraStream(100, request)).resolves.toBe(stream);
+    const constraints = request.mock.calls[0]?.[0] as MediaStreamConstraints;
+    const video = constraints.video as MediaTrackConstraints;
+    expect(video.facingMode).toBe("user");
+    expect(video.width).toEqual({ ideal: 4096 });
+    expect(video.height).toEqual({ ideal: 3072 });
+    expect(video.frameRate).toEqual({ ideal: 30, min: 24, max: 30 });
+  });
+
   it("fails clearly and closes a stream that arrives after timeout", async () => {
     vi.useFakeTimers();
     const stop = vi.fn();
@@ -44,8 +56,27 @@ describe("camera startup", () => {
       return stream;
     });
     await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(request.mock.calls[1]?.[0]).toMatchObject({
+      video: { facingMode: "user", width: { ideal: 1920 } },
+    });
+    expect(request.mock.calls[2]?.[0]).toEqual({ video: { facingMode: "user" }, audio: false });
+    expect(request.mock.calls[3]?.[0]).toEqual({ video: true, audio: false });
+  });
+
+  it("keeps the front camera if high-resolution FPS mode is unavailable", async () => {
+    const stream = fakeStream();
+    const request = vi.fn(async (constraints: MediaStreamConstraints) => {
+      if ((constraints.video as MediaTrackConstraints)?.frameRate
+          && typeof (constraints.video as MediaTrackConstraints).frameRate === "object"
+          && "min" in ((constraints.video as MediaTrackConstraints).frameRate as object)) {
+        throw new DOMException("Unsupported frame rate", "OverconstrainedError");
+      }
+      return stream;
+    });
+    await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request.mock.calls[1]?.[0]).toEqual({ video: true, audio: false });
+    expect(request.mock.calls[1]?.[0]).toMatchObject({ video: { facingMode: "user" } });
   });
 
   it("does not repeat a refused permission request", async () => {
