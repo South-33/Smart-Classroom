@@ -439,7 +439,7 @@ website and the live dashboard use different hosting models:
 | Public dashboard | `ui/dashboard` | `ui/dashboard/vercel.json` redirects to the existing Jetson HTTPS shared viewer. |
 
 For **Enrollment**, import the repository with Root Directory `ui/enrollment`.
-Its `vercel.json` owns the build (`pnpm build`) and output (`dist`). Under
+Its `vercel.json` owns its pinned build and output (`dist`). Under
 Vercel Project Settings → Build and Deployment → Root Directory, leave
 **Include source files outside of the Root Directory in the Build Step**
 enabled so pnpm can import the shared `backend/` workspace. Do not duplicate
@@ -450,9 +450,14 @@ Keep the existing Convex deployment workflow: building Vercel frontend files
 does not deploy Convex backend functions.
 
 For **Public dashboard**, import the same repository as a second project.
-Choose Root Directory `ui/dashboard`, framework Vite, and keep the build and
-output defaults from its `vercel.json` (`pnpm build`, `dist`). This project
-needs no Convex or camera credentials. Assign distinct custom domains, such as
+Choose Root Directory `ui/dashboard`, framework Vite, and keep the build
+and output from its `vercel.json` (output `dist`). Both projects pin
+Node 24 and execute pnpm 12.9.1 through npm for the install/build steps,
+instead of relying on Vercel's older automatic pnpm selection. Leave the
+Install Command and Build Command console overrides disabled. Keep
+**Include source files outside of the Root Directory in the Build Step**
+enabled for both projects, so they can use the shared workspace lockfile.
+The dashboard project needs no Convex or camera credentials. Assign domains such as
 `enroll.example.com` and `dashboard.example.com`, in Vercel settings; these
 are placeholders, not actual DNS records.
 
@@ -478,6 +483,8 @@ deployment; follow the dashboard Vercel URL and check the redirected shared
 viewer shows Health / Attendance / Recordings. Without an approved viewer
 cookie, `/api/v1/status` must return 401. Authenticated playback and actual
 phone decoding remain separate checks requiring an approved link and device.
+Vercel can skip unchanged workspace projects automatically for GitHub
+monorepos; use that setting instead of writing an extra ignore script.
 
 The Jetson has one dashboard build and two fixed authority listeners. The private
 `operator` listener normally binds to the Jetson Tailscale address on port 8765.
