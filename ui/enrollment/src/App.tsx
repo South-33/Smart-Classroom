@@ -63,9 +63,10 @@ function promptFor(f: FaceGuidanceResult, fits: boolean, next: CapturePose) {
   if (f.faceCount !== 1) return "Fit your face in the oval";
   if (f.scale < .23) return "Move closer";
   if (f.scale > .68) return "Move farther away";
-  if (!fits) return "Center your face in the oval";
-  if (f.brightnessMean < 65 || f.brightnessStd < 18) return "More light";
+  if (!fits || f.centerOffset >= .22) return "Center your face in the oval";
   if (f.brightnessMean > 215) return "Less glare";
+  if (f.brightnessMean < 65 || f.brightnessStd < 18) return "More light";
+  if (Math.abs(f.roll) > 12) return "Keep your head upright";
   if (next === "frontal") return "Look straight ahead";
   if (next === "vertical") return "Lift your chin";
   return next === "left_34" ? "Turn left" : "Turn right";
