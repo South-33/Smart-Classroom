@@ -1,98 +1,44 @@
-"""Save a closed run before releasing its copied generated device evidence."""
+"""Keep compact synthetic results and collect selected raw diagnostics."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
 
 OUTPUT = Path(__file__).resolve().parent / "output"
 
-# These runs often anchor human comparisons or a finding. Archiving them is
-# still possible by name, but never select them as routine batch candidates.
-PROTECTED_NAMES = re.compile(r"(?:^|[-_])(baseline|reference|final|accepted|audit|golden|milestone|regression|failed|failure)(?:[-_]|$)", re.I)
 
-
-def retention_plan(root: Path, *, keep_latest: int = 3, limit: int = 10) -> dict:
-    """Propose *verified laptop collection*, never deletion of raw evidence.
-
-    Missing or ambiguous evidence stays on the device. An accepted candidate
-    is still copied and SHA-256 checked by collect.ps1 before any release.
-    """
-    if keep_latest < 0 or limit < 0:
-        raise ValueError("Retention limits cannot be negative")
-    groups: dict[str, list[dict]] = {}
-    counts = {"closed_uncollected_compute": 0, "protected_error": 0,
-              "protected_unknown": 0, "protected_named": 0,
-              "protected_recent": 0, "archive_candidates": 0}
-    if not root.is_dir():
-        return {"policy": "verified-copy-only", "counts": counts, "candidates": [], "recoverable_bytes": 0}
-
-    def metadata(path: Path) -> dict:
-        try:
-            content = json.loads(path.read_text(encoding="utf-8-sig"))
-            return content if isinstance(content, dict) else {}
-        except (OSError, ValueError):
-            return {}
-
-    for folder in root.iterdir():
-        if not folder.is_dir() or folder.is_symlink() or folder.name.startswith("."):
-            continue
-        result = metadata(folder / "result.json")
-        services = metadata(folder / "services.json")
-        receipt = metadata(folder / "collection.json")
-        if (result.get("scope") != "full-device synthetic scene"
-                or services.get("restored") is not True or receipt.get("released") is True):
-            continue
-        counts["closed_uncollected_compute"] += 1
-        summary = metadata(folder / "summary.json")
-        if result.get("error") or summary.get("error") or summary.get("workload_complete") is False:
-            counts["protected_error"] += 1
-            continue
-        scenario = summary.get("scenario_sha256")
-        if (summary.get("workload_complete") is not True or not isinstance(scenario, str)
-                or len(scenario) != 64 or summary.get("compute_target_met") is None):
-            counts["protected_unknown"] += 1
-            continue
-        if PROTECTED_NAMES.search(folder.name):
-            counts["protected_named"] += 1
-            continue
-        # Do not follow links or count unverifiable paths as safe candidates.
-        files = list(folder.rglob("*"))
-        if any(file.is_symlink() for file in files):
-            counts["protected_unknown"] += 1
-            continue
-        recoverable = sum(
-            file.stat().st_size for file in files if file.is_file()
-            and file.name.endswith((".mp4", ".jsonl", ".jsonl.gz"))
-        )
-        if not recoverable:
-            counts["protected_unknown"] += 1
-            continue
-        groups.setdefault(scenario, []).append({
-            "name": folder.name, "recoverable_bytes": recoverable,
-            "modified_ns": folder.stat().st_mtime_ns,
-        })
-
-    candidates = []
-    for runs in groups.values():
-        runs.sort(key=lambda item: (item["modified_ns"], item["name"]), reverse=True)
-        counts["protected_recent"] += min(keep_latest, len(runs))
-        candidates.extend(runs[keep_latest:])
-    candidates.sort(key=lambda item: (item["modified_ns"], item["name"]))
-    counts["archive_candidates"] = len(candidates)
-    return {
-        "policy": "verified-copy-only",
-        "note": "These runs are only archive candidates. Run 'jetson benchmark collect <name>' to copy and SHA-256 verify before release. No automatic deletion is performed.",
-        "keep_latest_per_scenario": keep_latest,
-        "counts": counts,
-        "recoverable_bytes": sum(item["recoverable_bytes"] for item in candidates),
-        "candidates": [
-            {"name": item["name"], "recoverable_bytes": item["recoverable_bytes"]}
-            for item in candidates[:limit]
-        ],
-    }
+def discard_synthetic_bulk(root: Path) -> dict:
+    """Keep results and provenance, not disposable fake video from a closed run."""
+    root = Path(root).absolute()
+    owner = OUTPUT.resolve()
+    if root != root.resolve() or owner not in root.parents:
+        raise ValueError("Synthetic cleanup must stay inside benchmark output without links")
+    result = json.loads((root / "result.json").read_text())
+    services = json.loads((root / "services.json").read_text())
+    if result.get("scope") != "full-device synthetic scene" or services.get("restored") is not True:
+        raise ValueError("Discard only a closed, restored synthetic run")
+    # Select known generated artifacts, never arbitrary annotations or inputs.
+    generated = {"camera_a.mp4", "camera_b.mp4", "samples.jsonl", "timing.jsonl",
+                 "resources.jsonl", "stages.jsonl", "hardware.jsonl", "kernel.jsonl",
+                 "report.html", "detail.html"}
+    files = [
+        path for path in root.rglob("*")
+        if path.is_file() and not path.is_symlink() and path == path.resolve()
+        and path.name.removesuffix(".gz") in generated
+    ]
+    receipt = {"policy": "compact-results-only", "files": len(files),
+               "bytes": sum(path.stat().st_size for path in files), "complete": False}
+    marker = root / "discarded.json"
+    if not files and marker.exists():
+        return json.loads(marker.read_text())
+    save(marker, receipt)
+    for path in files:
+        path.unlink()
+    receipt["complete"] = True
+    save(marker, receipt)
+    return receipt
 
 
 def inventory(root: Path, limit: int = 5) -> dict:
@@ -100,7 +46,7 @@ def inventory(root: Path, limit: int = 5) -> dict:
 
     This is an audit, not permission to delete old scientific evidence.
     """
-    totals = {"folders": 0, "closed": 0, "collected": 0,
+    totals = {"folders": 0, "closed": 0, "collected": 0, "compacted": 0,
               "uncollected_closed_compute": 0, "bytes": 0,
               "video_bytes": 0, "trace_bytes": 0, "report_bytes": 0}
     largest = []
@@ -140,8 +86,10 @@ def inventory(root: Path, limit: int = 5) -> dict:
         collected = read("collection.json").get("released") is True
         totals["closed"] += int(closed)
         totals["collected"] += int(collected)
+        compacted = (folder / "discarded.json").is_file()
+        totals["compacted"] += int(compacted)
         result = read("result.json")
-        if closed and not collected and result.get("scope") == "full-device synthetic scene":
+        if closed and not collected and not compacted and result.get("scope") == "full-device synthetic scene":
             totals["uncollected_closed_compute"] += 1
             largest.append({"name": folder.name, "bytes": size})
     largest.sort(key=lambda item: item["bytes"], reverse=True)
@@ -160,6 +108,8 @@ def closed_run(name: str) -> Path:
     root = (OUTPUT / name).resolve()
     if root.parent != OUTPUT.resolve() or root.name.startswith("."):
         raise ValueError("Collect one run directly under jetson/benchmark/output")
+    if (root / "discarded.json").exists():
+        raise ValueError("Synthetic bulk was discarded; use the saved compact results")
     result_path = root / "result.json"
     result = json.loads(result_path.read_text()) if result_path.exists() else {}
     if result.get("purpose") == "system_trace":

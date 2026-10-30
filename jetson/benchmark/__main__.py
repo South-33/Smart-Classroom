@@ -273,10 +273,7 @@ def main() -> int:
     audit = commands.add_parser("inventory", help="Count run folders and evidence sizes without opening raw traces")
     audit.add_argument("--root", type=Path, default=BENCHMARK_OUTPUT_DIR)
     audit.add_argument("--limit", type=int, default=5, help="Show up to this many large, collectable compute runs")
-    retention = commands.add_parser("retention", help="Plan safe off-device collection; never remove evidence")
-    retention.add_argument("--root", type=Path, default=BENCHMARK_OUTPUT_DIR)
-    retention.add_argument("--keep-latest", type=int, default=3, help="Keep recent raw runs on Jetson per exact scenario (default 3)")
-    retention.add_argument("--limit", type=int, default=10, help="Maximum suggested collection candidates")
+
     compare = commands.add_parser("compare", help="Compare two saved runs with the same workload")
     compare.add_argument("reference", type=Path)
     compare.add_argument("candidate", type=Path)
@@ -360,12 +357,6 @@ def main() -> int:
         )
         print(json.dumps(run_video(args.manifest.resolve(), output.resolve(),
                                   args.config.resolve(), args.registry.resolve(), args.case), indent=2))
-    elif args.action == "retention":
-        from .collect import retention_plan
-        try:
-            print(json.dumps(retention_plan(args.root, keep_latest=args.keep_latest, limit=args.limit), indent=2))
-        except ValueError as error:
-            parser.error(str(error))
     elif args.action == "inventory":
         from .collect import inventory
         print(json.dumps(inventory(args.root, args.limit), indent=2))
@@ -396,6 +387,7 @@ def main() -> int:
     else:
         from .run import run
         from .report import report_run
+        from .collect import OUTPUT, discard_synthetic_bulk
         definition = json.loads(args.scenario.read_text())
         if args.phase_seconds is not None:
             definition["phase_seconds"] = args.phase_seconds
@@ -461,11 +453,15 @@ def main() -> int:
             if (root / "result.json").is_file():
                 try:
                     show_brief(report_run(root))
+                    if OUTPUT.resolve() in root.resolve().parents and "SMARTCAMPUS_BENCHMARK_JOB_TRACE" not in os.environ:
+                        discard_synthetic_bulk(root.resolve())
                 except Exception as report_error:
                     print(f"Could not report stopped benchmark {root}: {report_error}", file=sys.stderr)
             raise
         summary = report_run(root)
         show_brief(summary)
+        if OUTPUT.resolve() in root.resolve().parents and "SMARTCAMPUS_BENCHMARK_JOB_TRACE" not in os.environ:
+            discard_synthetic_bulk(root.resolve())
         # Coverage and capacity are benchmark results, not process failures.
         # Short diagnostic runs intentionally leave work incomplete. Keep
         # operational failure as the shell signal and qualification in JSON.

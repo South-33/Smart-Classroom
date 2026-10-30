@@ -59,6 +59,38 @@ def test_collection_refuses_unrestored_non_synthetic_or_outside_runs(closed):
     assert not (closed / "workload/camera_a.mp4").exists()
 
 
+def test_discard_synthetic_bulk_keeps_compact_results_and_labels(closed):
+    from jetson.benchmark.report import report_run
+
+    summary = {"workload_complete": True, "source": "preserved"}
+    (closed / "summary.json").write_text(json.dumps(summary))
+    (closed / "labels.jsonl").write_text('{"human":true}\n')
+    (closed / "S01.jsonl").write_text('{"annotation":true}\n')
+    original = (closed / "result.json").read_bytes()
+    receipt = collect.discard_synthetic_bulk(closed)
+    assert receipt["complete"] and receipt["files"] == 3
+    assert not (closed / "camera_a.mp4").exists()
+    assert not (closed / "resources.jsonl").exists()
+    assert (closed / "labels.jsonl").exists()
+    assert (closed / "S01.jsonl").exists()
+    assert (closed / "result.json").read_bytes() == original
+    assert report_run(closed) == summary
+    assert collect.discard_synthetic_bulk(closed) == receipt
+    with pytest.raises(ValueError, match="saved summary"):
+        report_run(closed, detail=True)
+    with pytest.raises(ValueError, match="discarded"):
+        collect.snapshot("check")
+
+
+@pytest.mark.parametrize("scope,restored", [("real recordings", True), ("full-device synthetic scene", False)])
+def test_discard_refuses_real_or_active_runs(closed, scope, restored):
+    (closed / "result.json").write_text(json.dumps({"scope": scope}))
+    (closed / "services.json").write_text(json.dumps({"restored": restored}))
+    with pytest.raises(ValueError, match="closed, restored synthetic"):
+        collect.discard_synthetic_bulk(closed)
+    assert (closed / "camera_a.mp4").exists()
+
+
 def test_collection_checks_all_bytes_before_releasing_any_evidence(closed):
     # Video replay owns summary.json and need not produce result.json.
     (closed / "result.json").unlink()
@@ -159,42 +191,3 @@ def test_inventory_is_bounded_and_never_reads_or_changes_evidence(closed, tmp_pa
     archived = collect.inventory(closed.parent)
     assert archived["collected"] == 1
     assert archived["uncollected_closed_compute"] == 0
-
-
-def test_retention_plan_protects_unknown_failures_baselines_and_recent_runs(tmp_path):
-    from jetson.benchmark.collect import retention_plan
-
-    def make_run(name, *, scenario="s" * 64, status=False, error=None, age=1):
-        root = tmp_path / name
-        root.mkdir()
-        (root / "result.json").write_text(json.dumps({"scope": "full-device synthetic scene", "error": error}))
-        (root / "services.json").write_text('{"restored":true}')
-        (root / "summary.json").write_text(json.dumps({
-            "error": error, "scenario_sha256": scenario,
-            "workload_complete": True, "compute_target_met": status,
-        }))
-        (root / "sample.mp4").write_bytes(b"synthetic" * 100)
-        (root / "stages.jsonl").write_text('{"event":true}\n')
-        import os
-        os.utime(root, ns=(age * 1_000_000_000, age * 1_000_000_000))
-        return root
-
-    old = make_run("old-candidate", age=1)
-    make_run("new-candidate", age=5)
-    make_run("recent-candidate", age=9)
-    make_run("accepted-final", age=0)
-    make_run("broken-run", error="model crash", age=0)
-    make_run("unknown-run", status=None, age=0)
-    make_run("other-scenario", scenario="t" * 64, age=1)
-    plan = retention_plan(tmp_path, keep_latest=2, limit=3)
-    assert plan["policy"] == "verified-copy-only"
-    assert plan["counts"] == {
-        "closed_uncollected_compute": 7, "protected_error": 1,
-        "protected_unknown": 1, "protected_named": 1,
-        "protected_recent": 3, "archive_candidates": 1,
-    }
-    assert [row["name"] for row in plan["candidates"]] == ["old-candidate"]
-    assert old.joinpath("sample.mp4").read_bytes() == b"synthetic" * 100
-    assert retention_plan(tmp_path, keep_latest=2, limit=0)["candidates"] == []
-    with pytest.raises(ValueError, match="negative"):
-        retention_plan(tmp_path, keep_latest=-1)

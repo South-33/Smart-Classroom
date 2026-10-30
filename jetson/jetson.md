@@ -94,7 +94,7 @@ For read-only investigation:
 
 `health` is the normal first check. `diagnose` is the larger resource snapshot. `alignment` verifies deployed bytes. `check` is more disruptive because it temporarily restarts the engine for exclusive camera diagnostics.
 
-Benchmark startup reserves estimated output space above the recorder's early cleanup trigger. Complete default runs used about 0.5 GiB; the estimate allows 1 GiB and scales with scenario duration. It is a storage estimate, not a workload-capacity claim. Use `benchmark collect` for closed runs rather than deleting real footage to make space.
+Benchmark startup reserves temporary output space above the recorder's early cleanup trigger. Complete default runs used about 0.5 GiB; the estimate allows 1 GiB and scales with scenario duration. It is a storage estimate, not a workload-capacity claim. Ordinary synthetic runs keep compact results and discard generated bulk after reporting. Collect explicitly retained diagnostics when needed; do not delete real footage to make room for a probe.
 Collection reports the protected source-file count and saved byte estimate before
 copying, then unverified staging size and elapsed time during long transfers.
 Hash verification and local report rebuilding are separate stages. A failed
@@ -288,6 +288,17 @@ cat pipeline/pose/models/yolo26n-pose.engine.json
 The recorder reads the paired 960x540 recording IPC stream. It does not open cameras or load models.
 
 The recorder uses one root, `pipeline/recording/data`, and one free-space reserve (24 GiB by default). All behavior settings come from `pipeline/runtime/config.json:recording`; the recorder and benchmark use the same reader. [Recording](../pipeline/pipeline.md#recording-and-telemetry) owns timing, protection and retention. The Jetson has one NVMe filesystem; the reserve leaves operating and deployment space.
+
+Use one storage pool: operating reserve first, protected labeled/source evidence
+next, then ordinary DVR footage. Preserve the recent 48-hour review window while
+capacity permits; older unprotected footage yields under pressure. Native face
+evidence is count-bounded by its collector. Generated test bulk is not a footage
+allocation. Keep selected models, runtime caches and source-bound observations;
+do not create separate archives of the same classroom video for each consumer.
+The recorder's memory limit includes its bounded three-second raw decision window.
+Persistent system logging uses the bounded journal. Disable the duplicate
+rsyslog text sink; retain old text logs compressed rather than growing two
+copies of the same device messages.
 
 Recorder shutdown lets the parent drain and close its encoders before forced cleanup (`KillMode=mixed`, with the existing 10-second timeout). Benchmark clients copy these installed stop settings. A zero service exit does not prove each video closed successfully; reports inspect session state and errors. See the [Jetson shutdown check](receipts/recording-shutdown-20261008.json).
 
@@ -670,24 +681,18 @@ preemption stretches capture-thread wall time.
 
 Compute runs intentionally encode synthetic MP4s during the measured workload:
 encoding and disk writes are real recorder costs, not evidence of recognition
-accuracy. The videos do not belong in the everyday report. Never infer a safe
-retention count from folder age alone: keep useful baselines, comparison pairs,
-failure evidence and accepted receipts. `benchmark inventory` audits counts and
-bytes without loading traces or deleting anything. Use the existing verified
-`benchmark collect` workflow to transfer and release duplicate generated device
-media, after judging a run complete. Leave original recordings and independent
-review labels untouched. Compact briefs are cheap to retain; bulk evidence needs
-periodic deliberate archival, not a blind automatic folder-count deletion.
+accuracy. Ordinary closed runs retain results, source/settings records and
+recording manifests, then discard generated video, per-frame samples and HTML.
+`discarded.json` makes that loss explicit; saved summaries remain readable and
+comparable without reconstructing them from missing raw files. Model-only probes
+should use generated/reused inputs in memory. Run recorder I/O only when that
+cost is the question. These temporary outputs are not classroom evidence.
 
-`.\dev.ps1 jetson benchmark retention` is a read-only archive plan. The
-conservative default keeps the three most recent runs per exact scenario and
-protects errors, unknown results, named baselines and final audits. An older
-candidate is only released from Jetson after `benchmark collect` has copied and
-SHA-256 verified every source file on the laptop. The bounded
-`jetson/benchmark/archive.ps1` previews up to 3 runs / 2 GiB by default;
-`-Apply` executes that verified process. The laptop copy still needs independent
-backup if the evidence is irreplaceable. Do not automatically delete unknown
-or historic research data merely to meet a folder count.
+Explicit traced runs retain raw diagnostic evidence for analysis and the existing
+verified `benchmark collect` command; no per-scenario raw-video archive policy is
+maintained. `benchmark inventory` reports retained bytes and compacted runs.
+Real footage, labels, native captures and model inputs are outside synthetic
+cleanup. Unknown sources are not classified by folder age or filename alone.
 
 For `run`, `video`, and `trace record`, a bare `--output <name>` is stored under
 `jetson/benchmark/output/<name>`. An absolute path or a relative path with a

@@ -44,6 +44,20 @@ def test_clock_anchor_records_sync_provenance_fields() -> None:
     assert "timezone" in anchor
 
 
+def test_retrospective_frames_keep_their_original_wall_time() -> None:
+    row = timing_row(
+        sample_index=0, video_index=0, fps=15.0, anchor=ANCHOR,
+        recorded_wall_ns=int(ANCHOR["wall_unix_ns"]),
+        recorded_monotonic_ns=int(ANCHOR["monotonic_ns"]),
+        camera_a=_frame("A", 97_000_000_000),
+        camera_b=_frame("B", 97_000_000_000),
+    )
+    summary = build_timing_summary([row], anchor=ANCHOR, fps=15.0)
+    assert row["pair_source_offset_ms"] == -3000.0
+    assert row["encoded_at_seconds"] == 0.0
+    assert summary["coverage_started_at"] == "2026-09-05T04:59:57.000+00:00"
+
+
 def test_timing_rows_keep_source_wall_and_encoded_positions_separate() -> None:
     row = timing_row(
         sample_index=7,

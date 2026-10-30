@@ -487,6 +487,9 @@ def counted_throughput(samples: list[dict], slot: str, start: int, end: int, run
 def summarize(root: Path) -> tuple[dict,list,list]:
     from pipeline.recording.timing import load_timing_rows
 
+    if (root / "discarded.json").exists():
+        return json.loads((root / "summary.json").read_text(encoding="utf-8")), [], []
+
     result = json.loads((root/"result.json").read_text())
     scenario = json.loads((root/"scenario.json").read_text())
     client_names = ("preview", "status", "attendance") + (
@@ -1615,6 +1618,10 @@ def _readable_number(value: object) -> str:
 
 def report_run(root: Path, *, detail: bool = False) -> dict:
     root = root.resolve()
+    if (root / "discarded.json").exists():
+        if detail:
+            raise ValueError("Synthetic bulk was discarded; only the saved summary is available")
+        return json.loads((root / "summary.json").read_text(encoding="utf-8"))
     summary, resources, events = summarize(root)
     (root/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     (root/"brief.json").write_text(json.dumps(brief_run(summary),indent=2)+"\n",encoding="utf-8")

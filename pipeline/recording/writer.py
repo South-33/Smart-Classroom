@@ -954,6 +954,7 @@ class DualPreviewRecorder:
         camera_b: RecordableFrame,
         *,
         tracks: dict[str, Any] | None = None,
+        timeout: float = 0.0,
     ) -> bool:
         """Queue one preview pair plus matching engine observations.
 
@@ -978,7 +979,7 @@ class DualPreviewRecorder:
             ):
                 return False
         try:
-            work_queue.put_nowait((camera_a, camera_b, dict(tracks or {})))
+            work_queue.put((camera_a, camera_b, dict(tracks or {})), timeout=max(0.0, timeout))
         except queue.Full:
             with self._lock:
                 self._dropped_pairs += 1

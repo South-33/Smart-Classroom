@@ -16,8 +16,6 @@ import time
 from typing import Any, Iterable, Mapping
 from uuid import uuid4
 
-import cv2
-
 from pipeline.passage.review import recording_has_saved_review
 
 from pipeline.recording.policy import (
@@ -131,6 +129,9 @@ PASSAGE_PROVENANCE_FIELDS = (
     "profile_sha256",
 )
 SOURCE_REQUEST_LEAD_SECONDS = 1.0 / 30.0
+# Paired contact can arrive two source seconds apart, plus status publication
+# and polling. Hold raw pairs through that decision; encode selected frames once.
+RECORDING_LOOKBACK_SECONDS = PASSAGE_CONTACT_PAIR_SECONDS + 1.0
 VALIDATION_AUDIT_PASSAGE_BINDING_FIELDS = tuple(
     field
     for field in PASSAGE_PROVENANCE_FIELDS
@@ -148,76 +149,6 @@ PASSAGE_EVENT_FIELDS = (
 )
 VALIDATION_AUDIT_SCHEDULE_VERSION = 1
 VALIDATION_AUDIT_START_LATE_TOLERANCE_SECONDS = 2.0
-
-
-class ValidationAuditRecorder(DualPreviewRecorder):
-    """Audit-only saved-pixel resize without changing source-coordinate samples.
-
-    This small adapter intentionally lives in the automatic-recorder module so
-    the acquisition policy can bind and deploy one implementation file.  The
-    underlying recording-session writer still receives ordinary source frames
-    for every non-audit session.  For validation audits only, ``submit`` makes
-    a frame copy at the declared saved-video size while preserving sequence,
-    timing, metadata, and the independent ``tracks`` payload unchanged.
-
-    Keeping this adapter above the generic writer also avoids coupling the
-    prospective camera experiment to unrelated recording-session changes.
-    """
-
-    def __init__(self, *args: Any, output_size: tuple[int, int] | None = None, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        if output_size is not None:
-            width, height = (int(value) for value in output_size)
-            if width <= 0 or height <= 0:
-                raise ValueError("output_size dimensions must be positive")
-            self.output_size: tuple[int, int] | None = (width, height)
-        else:
-            self.output_size = None
-        self._audit_source_frame_sizes: dict[str, list[int]] = {}
-
-    def start(
-        self,
-        *,
-        camera_metadata: dict[str, Any] | None = None,
-        metadata: dict[str, Any] | None = None,
-    ) -> Path:
-        session_dir = super().start(camera_metadata=camera_metadata, metadata=metadata)
-        if self.output_size is not None and self._manifest is not None:
-            self._manifest["saved_video_size"] = list(self.output_size)
-            self._manifest["source_frame_sizes"] = {}
-            self._manifest["sample_coordinate_space"] = "source_frame_pixels"
-            _atomic_json(session_dir / "manifest.json", self._manifest)
-        return session_dir
-
-    def submit(
-        self,
-        camera_a: RecordingFrame,
-        camera_b: RecordingFrame,
-        *,
-        tracks: dict[str, Any] | None = None,
-    ) -> bool:
-        if self.output_size is None:
-            return super().submit(camera_a, camera_b, tracks=tracks)
-
-        resized: list[RecordingFrame] = []
-        for item in (camera_a, camera_b):
-            source_height, source_width = item.frame.shape[:2]
-            self._audit_source_frame_sizes[item.slot_id] = [source_width, source_height]
-            frame = cv2.resize(item.frame, self.output_size, interpolation=cv2.INTER_AREA)
-            resized.append(
-                RecordingFrame(
-                    slot_id=item.slot_id,
-                    sequence=item.sequence,
-                    frame_index=item.frame_index,
-                    captured_at_ns=item.captured_at_ns,
-                    published_at_ns=item.published_at_ns,
-                    frame=frame,
-                    metadata=dict(item.metadata),
-                )
-            )
-        if self._manifest is not None:
-            self._manifest["source_frame_sizes"] = dict(self._audit_source_frame_sizes)
-        return super().submit(resized[0], resized[1], tracks=tracks)
 
 
 def _next_periodic_deadline(deadline: float, now: float, interval: float) -> float:
@@ -799,6 +730,11 @@ class AutomaticRecorder:
         self._pending_validation_audit_opportunity: dict[str, Any] | None = None
         self.validation_audit_until = 0.0
         self.event_until = 0.0
+        self.event_started_at = 0.0
+        self._pending_pairs: deque[tuple[float, RecordingFrame, RecordingFrame, dict[str, Any], bool, float]] = deque()
+        self._buffer_limit = math.ceil(RECORDING_LOOKBACK_SECONDS * min(30.0, self.policy.event_fps)) + 2
+        self._buffer_dropped_pairs = 0
+        self._next_write_at = 0.0
         self.event_reasons: set[str] = set()
         self._background_history: deque[Path] = deque()
         self._event_group_id: str | None = None
@@ -939,12 +875,13 @@ class AutomaticRecorder:
                 if now >= self.next_status_poll_at:
                     self._poll_status(now)
                     self.next_status_poll_at = now + self.policy.status_poll_seconds
-                self._service_mode(now)
                 self._sample_if_due(now)
+                self._flush_pending(now)
                 self._publish_state()
                 self.stop_event.wait(self._seconds_until_next_work())
         finally:
             self._stop_retention_worker()
+            self._flush_pending(time.monotonic(), drain=True)
             self._close_session()
             for reader in self.readers.values():
                 reader.close()
@@ -957,13 +894,13 @@ class AutomaticRecorder:
         """Sleep until the next real recorder deadline instead of polling at 50 Hz."""
 
         now = time.monotonic()
+        acquisition_fps = self._acquisition_fps()
         # A recording sample can remain deliberately overdue for a few
         # milliseconds while A/B converge on a fresh pair. Do not let a later
         # status/retention deadline hide that overdue sample and turn a 10 ms
         # phase retry into a 100-250 ms sleep.
         if (
-            self.recorder is not None
-            and self._effective_fps > 0.0
+            acquisition_fps > 0.0
             and self.next_sample_at <= now
         ):
             return 0.01
@@ -975,8 +912,8 @@ class AutomaticRecorder:
             deadlines.append(self.next_validation_audit_at)
         if self.validation_audit_until > now:
             deadlines.append(self.validation_audit_until)
-        if self.recorder is not None and self._effective_fps > 0.0:
-            interval = 1.0 / self._effective_fps
+        if acquisition_fps > 0.0:
+            interval = 1.0 / acquisition_fps
             if self._source_request_token is None:
                 request_at = self.next_sample_at - min(
                     interval,
@@ -1034,6 +971,7 @@ class AutomaticRecorder:
             return
         incoming_run_id = str(status.get("engine_run_id") or "").strip() or None
         if self.engine_run_id is not None and incoming_run_id != self.engine_run_id:
+            self._flush_pending(now, drain=True)
             closed = self._close_session()
             if closed is not None:
                 try:
@@ -1046,7 +984,9 @@ class AutomaticRecorder:
             self.mode = "idle"
             self.latest_previews.clear()
             self.sequences = {"A": None, "B": None}
+            self._source_request_token = None
             self.event_until = 0.0
+            self.event_started_at = 0.0
             self.event_reasons.clear()
             self._event_group_id = None
             # The independent audit clock belongs to the recorder, not an engine
@@ -1057,6 +997,8 @@ class AutomaticRecorder:
         if not self._last_health.allowed:
             return
         if active:
+            start = now - RECORDING_LOOKBACK_SECONDS
+            self.event_started_at = start if start > self.event_until else min(self.event_started_at, start)
             self.event_reasons.update(reasons)
             self.event_until = max(
                 self.event_until,
@@ -1471,9 +1413,10 @@ class AutomaticRecorder:
         self.validation_audit_until = 0.0
         self._persist_validation_audit_schedule()
 
-    def _service_mode(self, now: float) -> None:
+    def _service_mode(self, now: float, *, validation_audit_active: bool | None = None) -> None:
         health = self._last_health
-        validation_audit_active = self._validation_audit_active(now, available=health.allowed)
+        if validation_audit_active is None:
+            validation_audit_active = self._validation_audit_active(now, available=health.allowed)
         if not health.allowed:
             if self.mode != "suspended":
                 closed = self._close_session()
@@ -1492,7 +1435,7 @@ class AutomaticRecorder:
                 self._effective_fps = 0.0
             return
 
-        event_active = now < self.event_until
+        event_active = self.event_started_at <= now < self.event_until
         target_mode = "event" if event_active else "background"
         if validation_audit_active and self._session_validation_audit and self.mode in {"background", "event"}:
             # A validation audit is a short model-independent holdout window.
@@ -1722,7 +1665,7 @@ class AutomaticRecorder:
                 if retention_class == RETENTION_EVENT
                 else self.policy.background_fps
             )
-        recorder = ValidationAuditRecorder(
+        recorder = DualPreviewRecorder(
             self.policy.root,
             fps=fps,
             source="clean_recording_shared_memory_960x540",
@@ -1737,6 +1680,9 @@ class AutomaticRecorder:
         )
         metadata = {
             AUTOMATIC_METADATA_KEY: True,
+            "recorder_implementation_sha256": self.implementation_sha256,
+            "lookback_seconds": RECORDING_LOOKBACK_SECONDS,
+            "acquisition_target_fps": min(30.0, self.policy.event_fps),
             "retention_class": retention_class,
             "validation_audit": bool(validation_audit),
             "engine_run_id": self.engine_run_id,
@@ -1780,8 +1726,7 @@ class AutomaticRecorder:
                 session_id=self.current_session.name,
             )
         self.session_started_at = now
-        self.next_sample_at = 0.0
-        self._source_request_token = None
+        self._next_write_at = 0.0
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
 
     def _close_session(self) -> Path | None:
@@ -1840,11 +1785,47 @@ class AutomaticRecorder:
             "event_group_id": self._event_group_id,
         }
 
-    def _sample_if_due(self, now: float) -> None:
-        recorder = self.recorder
-        if recorder is None or self._effective_fps <= 0.0:
+    def _acquisition_fps(self) -> float:
+        return min(30.0, self.policy.event_fps, self._last_health.max_fps) if self._last_health.allowed else 0.0
+
+    def _flush_pending(self, now: float, *, drain: bool = False) -> None:
+        if not self._last_health.allowed:
+            self._buffer_dropped_pairs += len(self._pending_pairs)
+            self._pending_pairs.clear()
+            self.latest_previews.clear()
+            self._source_request_token = None
+            self._service_mode(now, validation_audit_active=False)
             return
-        interval = 1.0 / self._effective_fps
+        cutoff = math.inf if drain else now - RECORDING_LOOKBACK_SECONDS
+        current_status, current_previews = self.latest_status, self.latest_previews
+        try:
+            while self._pending_pairs and self._pending_pairs[0][0] <= cutoff:
+                captured_at, camera_a, camera_b, status, audit, acquisition_fps = self._pending_pairs.popleft()
+                self.latest_status = status
+                self.latest_previews = {"A": camera_a, "B": camera_b}
+                self._service_mode(captured_at, validation_audit_active=audit)
+                if self.recorder is None or self._effective_fps <= 0.0:
+                    continue
+                # Full-rate frames have already passed the acquisition clock.
+                # A second clock would discard normal early/late source jitter.
+                if self._effective_fps < acquisition_fps and captured_at + 1e-6 < self._next_write_at:
+                    continue
+                self.recorder.submit(
+                    camera_a, camera_b, tracks=self._track_metadata(status),
+                    timeout=0.1 if drain else 0.0,
+                )
+                self._next_write_at = _next_periodic_deadline(
+                    self._next_write_at, captured_at, 1.0 / self._effective_fps,
+                )
+        finally:
+            self.latest_status, self.latest_previews = current_status, current_previews
+
+    def _sample_if_due(self, now: float) -> None:
+        audit = self._validation_audit_active(now, available=self._last_health.allowed)
+        fps = self._acquisition_fps()
+        if fps <= 0.0:
+            return
+        interval = 1.0 / fps
         # Ask for exactly one fresh paired source shortly before this cadence
         # slot is due. The request token persists until RecordingPublisher has
         # served it, so repeated file touches add work without adding freshness.
@@ -1884,6 +1865,9 @@ class AutomaticRecorder:
         ):
             return
         if any(self.latest_previews[slot_id].age_seconds > 1.0 for slot_id in ("A", "B")):
+            # A reply may have expired while a writer was closing. It already
+            # served this token; waiting on that same request cannot refresh it.
+            self._source_request_token = None
             return
         dispatch_ids = {
             slot_id: str(self.latest_previews[slot_id].metadata.get("dispatch_id") or "").strip()
@@ -1901,24 +1885,16 @@ class AutomaticRecorder:
         if all(run_ids.values()) and run_ids["A"] != run_ids["B"]:
             return
         self._last_source_pair_at = now
-        accepted = recorder.submit(
-            self.latest_previews["A"],
-            self.latest_previews["B"],
-            tracks=self._track_metadata(self.latest_status or {}),
-        )
-        if accepted:
-            # Commit source sequences as a pair. Advancing one camera before a
-            # pair is accepted can phase-stagger A/B and throw away otherwise
-            # usable recording slots when the two 20 Hz publishers are a few
-            # milliseconds apart.
-            for slot_id in ("A", "B"):
-                self.sequences[slot_id] = self.latest_previews[slot_id].sequence
-        # A queue-full rejection is a real missed recorder slot, so advance
-        # the phase in either submit outcome. Source-phase misses above do not.
+        if len(self._pending_pairs) >= self._buffer_limit:
+            self._pending_pairs.popleft()
+            self._buffer_dropped_pairs += 1
+        self._pending_pairs.append((
+            now, self.latest_previews["A"], self.latest_previews["B"], self.latest_status or {}, audit, fps,
+        ))
+        for slot_id in ("A", "B"):
+            self.sequences[slot_id] = self.latest_previews[slot_id].sequence
         self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)
         self._source_request_token = None
-        if not accepted and recorder.error:
-            self._last_error = recorder.error
 
     @staticmethod
     def _camera_metadata(status: Mapping[str, Any]) -> dict[str, Any]:
@@ -2050,6 +2026,10 @@ class AutomaticRecorder:
             "updated_at": _utc_now(),
             "mode": self.mode if mode is None else mode,
             "effective_fps": round(self._effective_fps, 3),
+            "acquisition_fps": self._acquisition_fps(),
+            "lookback_seconds": RECORDING_LOOKBACK_SECONDS,
+            "buffered_pairs": len(self._pending_pairs),
+            "buffer_dropped_pairs": self._buffer_dropped_pairs,
             "settings": self.policy.payload(),
             "health_allowed": self._last_health.allowed,
             "health_reasons": list(self._last_health.reasons),

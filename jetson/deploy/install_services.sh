@@ -68,6 +68,7 @@ if sudo -n true >/dev/null 2>&1; then
   sudo -n install -m 0644 /dev/stdin /etc/systemd/journald.conf.d/70-smartcampus.conf <<'JOURNAL'
 [Journal]
 Storage=persistent
+ForwardToSyslog=no
 SystemMaxUse=128M
 RuntimeMaxUse=32M
 MaxRetentionSec=7day
@@ -80,6 +81,7 @@ JOURNAL
     docker.service docker.socket containerd.service \
     bluetooth.service ModemManager.service \
     avahi-daemon.service avahi-daemon.socket \
+    rsyslog.service \
     power-profiles-daemon.service >/dev/null 2>&1 || true
   # PackageKit is permanently blocked so it cannot take the apt/dpkg lock behind
   # the appliance. Keep fwupd merely disabled: NVIDIA's signed JetPack
@@ -307,8 +309,8 @@ Restart=always
 RestartSec=5
 KillMode=mixed
 TimeoutStopSec=10
-MemoryHigh=256M
-MemoryMax=320M
+MemoryHigh=448M
+MemoryMax=512M
 MemorySwapMax=0
 # FFmpeg has control threads in addition to its single codec thread; allow
 # old/new paired encoders to overlap without exhausting the service task budget.

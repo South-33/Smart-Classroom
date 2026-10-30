@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 import threading
@@ -186,6 +187,7 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
 
     recorder.recorder = object()  # only presence matters for scheduling
     recorder._effective_fps = 2.0
+    recorder._last_health = RecorderHealthDecision(True, 2.0, ())
     recorder.next_sample_at = 10.05
     assert recorder._seconds_until_next_work() == pytest.approx(0.05 - 1.0 / 30.0)
 
@@ -216,6 +218,7 @@ def test_recorder_primes_one_persistent_source_request_before_sample_deadline(tm
     )
     recorder.recorder = object()  # sampling stops before submit while not due
     recorder._effective_fps = 15.0
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
     recorder.next_sample_at = 1.0
 
     recorder._sample_if_due(0.96)
@@ -231,6 +234,84 @@ def test_activity_promotes_paired_bottom_contact():
     active, reasons = activity_from_status(_status(tracks=True))
     assert active
     assert reasons == ("paired_bottom_contact",)
+
+
+def test_delayed_selection_preserves_the_first_side_before_paired_contact(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    saved = []
+
+    class Writer:
+        def submit(self, a, b, *, tracks, timeout=0.0):
+            saved.append((a.frame_index, b.frame_index, recorder._effective_fps, tracks["marker"]))
+            return True
+
+    writer = Writer()
+
+    def choose_mode(now, **_kwargs):
+        mode = "event" if recorder.event_started_at <= now < recorder.event_until else "background"
+        if recorder.mode != mode:
+            recorder._next_write_at = 0.0
+        recorder.mode = mode
+        recorder._effective_fps = 15.0 if mode == "event" else 2.0
+        recorder.recorder = writer
+
+    monkeypatch.setattr(recorder, "_service_mode", choose_mode)
+    monkeypatch.setattr(recorder, "_track_metadata", lambda status: {"marker": status["marker"]})
+    status = _status()
+    status["published_at_monotonic_ns"] = 6_000_000_000
+    status["streams"]["A"]["last_bottom_contact_at_ns"] = 4_200_000_000
+    status["streams"]["B"]["last_bottom_contact_at_ns"] = 5_900_000_000
+    monkeypatch.setattr("pipeline.recording.recorder.read_status", lambda **_kwargs: status)
+    pixels = np.zeros((24, 32, 3), dtype=np.uint8)
+    for index in range(151):
+        now = index / 15 + (0.01 if index % 2 == 0 else 0)
+        if index == 90:
+            recorder._poll_status(now)
+        frames = [RecordingFrame(slot, index, index, int(now * 1e9), int(now * 1e9), pixels, {}) for slot in ("A", "B")]
+        recorder._pending_pairs.append((now, *frames, {"marker": index}, False, 15.0))
+        recorder._flush_pending(now)
+        if now < 3:
+            assert not saved
+    recorder._flush_pending(10.0, drain=True)
+    # The first contact is at 4.2s, well before confirmation at 6s. Every
+    # acquired frame in that lead-up survives at event rate, with its own facts.
+    lead_up = [row for row in saved if 4.2 <= row[0] / 15 < 6]
+    assert len(lead_up) == 27
+    assert all(a == b == marker and fps == 15 for a, b, fps, marker in lead_up)
+    background = [row for row in saved if row[0] / 15 < 3]
+    assert 5 <= len(background) <= 6
+    assert all(row[2] == 2 for row in background)
+    assert len({row[0] for row in saved}) == len(saved)
+    assert not recorder._pending_pairs
+
+
+def test_capture_buffer_is_bounded_and_health_suspension_releases_it(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(_policy(tmp_path, validation_audit_interval_seconds=0))
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
+    monkeypatch.setattr("pipeline.recording.recorder.request_recording_pair", lambda _path: 100)
+
+    class Reader:
+        item = None
+
+        def read(self, **_kwargs):
+            return self.item
+
+    recorder.readers = {slot: Reader() for slot in ("A", "B")}
+    for index in range(100):
+        for slot, reader in recorder.readers.items():
+            reader.item = RecordingFrame(slot, index, index, index, time.monotonic_ns(),
+                np.zeros((24, 32, 3), dtype=np.uint8), {"request_token": 100})
+        recorder._sample_if_due(index / 15)
+    assert len(recorder._pending_pairs) <= recorder._buffer_limit
+    assert recorder._buffer_dropped_pairs > 0
+    recorder._source_request_token = 999
+    recorder._last_health = RecorderHealthDecision(False, 0, ("memory_critical",))
+    recorder._flush_pending(10.0)
+    assert not recorder._pending_pairs
+    assert not recorder.latest_previews
+    assert recorder._source_request_token is None
+    assert recorder.mode == "suspended"
 
 
 def test_engine_run_change_does_not_reschedule_independent_validation_audit(tmp_path, monkeypatch):
@@ -503,58 +584,6 @@ def test_event_metadata_contains_only_current_trigger_state(tmp_path):
     }
 
 
-def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path, monkeypatch):
-    monkeypatch.setattr("pipeline.recording.recorder.request_recording_pair", lambda _path: 100)
-    recorder = AutomaticRecorder(
-        _policy(tmp_path / "recordings"),
-        ipc_dir=tmp_path / "ipc",
-        status_path=tmp_path / "status.json",
-    )
-
-    def frame(slot: str, sequence: int) -> RecordingFrame:
-        return RecordingFrame(
-            slot_id=slot,
-            sequence=sequence,
-            frame_index=sequence,
-            captured_at_ns=1_000,
-            published_at_ns=time.monotonic_ns(),
-            frame=np.zeros((24, 32, 3), dtype=np.uint8),
-            metadata={"source_frame_size": [32, 24], "tracks": [], "request_token": 100},
-        )
-
-    class Reader:
-        def __init__(self, item: RecordingFrame) -> None:
-            self.item = item
-
-        def read(self, *, after_sequence=None):
-            return None if after_sequence == self.item.sequence else self.item
-
-    class Writer:
-        def __init__(self) -> None:
-            self.accept = False
-            self.error = None
-            self.dropped_pairs = 0
-            self.written_pairs = 0
-
-        def submit(self, *_args, **_kwargs):
-            if self.accept:
-                self.written_pairs += 1
-                return True
-            return False
-
-    writer = Writer()
-    recorder.readers = {"A": Reader(frame("A", 2)), "B": Reader(frame("B", 4))}
-    recorder.recorder = writer  # type: ignore[assignment]
-    recorder._effective_fps = 15.0
-
-    recorder._sample_if_due(1.0)
-    assert recorder.sequences == {"A": None, "B": None}
-
-    writer.accept = True
-    recorder._sample_if_due(1.1)
-    assert recorder.sequences == {"A": 2, "B": 4}
-
-
 @pytest.mark.parametrize("old_token", [None, 99])
 def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, monkeypatch, old_token):
     monkeypatch.setattr("pipeline.recording.recorder.request_recording_pair", lambda _path: 100)
@@ -603,6 +632,7 @@ def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, 
     recorder.readers = {"A": reader_a, "B": reader_b}
     recorder.recorder = writer  # type: ignore[assignment]
     recorder._effective_fps = 15.0
+    recorder._last_health = RecorderHealthDecision(True, 15.0, ())
 
     reader_a.item.metadata.pop("request_token")
     if old_token is not None:
@@ -617,8 +647,20 @@ def test_recorder_waits_for_requested_pair_and_shared_engine_dispatch(tmp_path, 
 
     reader_b.item = frame("B", 6, "run-a:10")
     recorder._sample_if_due(1.01)
-    assert writer.written_pairs == 1
+    assert writer.written_pairs == 0  # encoding waits for the retrospective decision
+    assert len(recorder._pending_pairs) == 1
     assert recorder.sequences == {"A": 2, "B": 6}
+    reader_a.item = frame("A", 3, "run-a:11")
+    reader_b.item = frame("B", 7, "run-a:11")
+    reader_a.item = replace(reader_a.item, published_at_ns=time.monotonic_ns() - 2_000_000_000)
+    reader_b.item = replace(reader_b.item, published_at_ns=time.monotonic_ns() - 2_000_000_000)
+    recorder._sample_if_due(2.0)
+    assert recorder._source_request_token is None
+    assert len(recorder._pending_pairs) == 1
+    reader_a.item = replace(reader_a.item, published_at_ns=time.monotonic_ns())
+    reader_b.item = replace(reader_b.item, published_at_ns=time.monotonic_ns())
+    recorder._sample_if_due(2.01)
+    assert len(recorder._pending_pairs) == 2
 
 
 def test_retention_overwrites_oldest_completed_recording_to_restore_reserve(tmp_path, monkeypatch):
@@ -2180,7 +2222,7 @@ def test_stop_timeout_retains_writer_until_it_can_be_closed(tmp_path, monkeypatc
     assert recorder._close_session() is None
     assert recorder.recorder is writer and recorder.current_session == session
     assert not (session / RECORDING_COMPLETE_MARKER).exists()
-    monkeypatch.setattr("pipeline.recording.recorder.ValidationAuditRecorder", lambda *a, **kw: pytest.fail("must not replace a draining writer"))
+    monkeypatch.setattr("pipeline.recording.recorder.DualPreviewRecorder", lambda *a, **kw: pytest.fail("must not replace a draining writer"))
     recorder._start_session(1.0, RETENTION_BACKGROUND)
     assert recorder.recorder is writer
     recorder._enter_background(2.0)
