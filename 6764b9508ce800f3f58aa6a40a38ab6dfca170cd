@@ -1,0 +1,42 @@
+Problem
+-------
+The seven-phase Jetson benchmark collected timings and resource use, but its
+brief result did not show the most expensive stages, processes and services.
+The synthetic benchmark engine runs outside its normal systemd unit and was
+therefore missed by service-only ranking. Aggregated "camera loss events"
+also risked being mistaken for an exact lost-frame count.
+
+Changes
+-------
+- Rank stage caller CPU and elapsed wall time separately, retaining sample
+  counts, for busy and overload.
+- Report service CPU (including children) separately from sampled process
+  CPU (excluding children), so engine, cameras, FFmpeg, media and terminal
+  costs can be inspected without double counting.
+- Include sampled GPU/system utilization, actual clocks and OC3 events.
+- Expose camera missing sequences, scheduler replacements and recorder
+  queue high-water, full events and unknown measurements separately.
+- Rename the misleading "camera loss events" count to "capacity-limit
+  findings (not lost-frame count)"; document CPU/wall-time overlap.
+- Extend regression tests and Jetson documentation. No extra hardware
+  sampling or production hot-path work is added.
+
+Verification
+------------
+- 116 benchmark tests passed.
+- Real Jetson baseline: 20 s warmup and all seven 30 s phases; 176/176
+  enrollment images, 1,389 recorded pairs, zero drops, six sealed sessions,
+  all services restored.
+- Busy/overload throughput: 28.85/23.22 processed FPS per camera.
+- Overload camera missing sequences A/B: 82/89; scheduler replacements:
+  113/107. These are not additive unique lost-frame counts.
+- All 59 protected benchmark files SHA-256 verified on the laptop.
+  Evidence: jetson/receipts/whole-appliance-recheck-20261030.json.
+
+Acceptance and limits
+---------------------
+Kept because it makes optimization evidence more accurate and useful without
+adding runtime measurement cost. It is NOT a production FPS gain. Camera,
+models, capture/recording policy, pixels, quality and clocks are unchanged.
+Stage and service/process costs are overlapping and must not be summed.
+Dense camera frame coverage remains incomplete.
