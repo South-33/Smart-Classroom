@@ -9,9 +9,11 @@ let context: CanvasRenderingContext2D | null = null;
 
 export const MIN_FACE_FOCUS = 100;
 const MIN_RELATIVE_FACE_FOCUS = .65;
+const MAX_RELATIVE_FACE_FOCUS = 200;
 
 export function requiredFaceFocus(frontalFocus?: number | null): number {
-  return Math.max(MIN_FACE_FOCUS, (frontalFocus ?? 0) * MIN_RELATIVE_FACE_FOCUS);
+  return Math.min(MAX_RELATIVE_FACE_FOCUS,
+    Math.max(MIN_FACE_FOCUS, (frontalFocus ?? 0) * MIN_RELATIVE_FACE_FOCUS));
 }
 
 export function laplacianVariance(pixels: ArrayLike<number>, side: number): number {

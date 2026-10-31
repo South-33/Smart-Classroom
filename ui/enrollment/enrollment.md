@@ -18,8 +18,8 @@ JavaScript never redraws the preview.
 `video.currentTime` can expose only about half of a 30 FPS video's distinct
 updates, so do not replace rVFC with a `currentTime`-only loop. The frame is
 copied once to a maximum-1920px source canvas. A 720px copy of that exact
-frame runs MediaPipe and lighting checks;
-full-resolution pixels remain available for sharpness and capture. On real
+frame runs MediaPipe;
+full-resolution pixels remain available for candidate lighting, focus and capture. On real
 1080x1920 phone captures in WebKit, 720px tracking cut median model time from
 about 19 ms to 12 ms without materially changing pose estimates. There is no
 inference queue, FPS cap, worker hop, pose hold or candidate state.
@@ -49,22 +49,30 @@ resolution, while a sharp 1080p source is more valuable for enrollment.
 
 Every analyzed frame can become a capture immediately. There is no hold timer or
 multi-frame confirmation state. A frame must have one face, fit the oval, use a
-sane face scale/center, have face luminance in the usable exposure window, match
-the requested neutral-relative pose, not be moving too quickly versus the
-previous analyzed frame, and pass an exact-frame inner-face focus check.
+sane face scale/center, match the requested neutral-relative pose, avoid severe
+inner-face shadow or highlight clipping, and pass an exact-frame inner-face
+focus check.
 
-The focus/lighting crop comes directly from stable Face Landmarker points around
+Pose/geometry is checked before full-resolution image quality. Lighting and focus
+only run after a frame is already inside the requested pose band. The
+focus/lighting crop comes directly from stable Face Landmarker points around
 the eyes, nose and mouth, so hair, ears, jaw, shirt and background are excluded.
+Lighting rejects clipping rather than absolute mean face brightness: more than
+30% of the crop near black or 20% near white fails. This avoids treating skin
+tone itself as exposure. Detail loss from dim/noisy capture is still rejected by
+the focus gate.
 Focus uses nine inner-face tiles and requires both good median detail and enough
 detail in the weaker quarter of the face, so glasses or one sharp eye cannot
 carry an otherwise smeared frame. Frontal must score at least 100. Later poses
 must score at least 100 and at least 65% of that session's accepted frontal
 focus. On the latest phone run, frontal scored 295, so the later-pose floor is
 about 192; the visibly soft left (174), right (77), and chin-up (65) frames all
-fail. The separate motion
-gate is only a high-speed guardrail at about 110 degrees/second yaw or pitch,
-plus bounded face translation/scale; it adds no timer. If a frame fails, the
-next newest frame is checked automatically.
+fail. The accepted frontal image is the per-session sharpness reference, with a
+maximum later-pose floor of 200 so an exceptionally sharp frontal frame cannot
+make valid side poses impossible. Head speed is not a capture gate: if the exact
+pixels are sharp they can be accepted. Speed only changes a failed-focus message
+from "Wait for focus" to "Move slower". If a frame fails, the next newest frame
+is checked automatically.
 
 Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
 20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated

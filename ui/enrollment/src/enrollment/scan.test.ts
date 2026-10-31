@@ -1,10 +1,16 @@
 import { expect, it, vi } from "vitest";
 import type { FaceTracker } from "../faceTracker";
+import { faceLighting } from "./lighting";
+import { faceFocus } from "./sharpness";
 import { startScan } from "./scan";
 
 vi.mock("./sharpness", async (importOriginal) => ({
   ...await importOriginal<typeof import("./sharpness")>(),
-  faceFocus: () => 200,
+  faceFocus: vi.fn(() => 200),
+}));
+vi.mock("./lighting", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./lighting")>(),
+  faceLighting: vi.fn(() => ({ darkRatio: .01, brightRatio: .01 })),
 }));
 
 function canvas() {
@@ -13,7 +19,7 @@ function canvas() {
 
 const face = {
   yaw: 0, pitch: 0, roll: 0, faceCount: 1, scale: .4, centerOffset: .04,
-  meanLuma: 100, darkRatio: .01, brightRatio: .01, blurScore: 0,
+  blurScore: 0,
   bounds: { minX: .35, minY: .25, maxX: .65, maxY: .75 },
 };
 const landmarks = [{ x: .5, y: .5 }];
@@ -50,14 +56,12 @@ it("captures the first exact frame that passes without a hold", () => {
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "frontal" });
 });
 
-it("rejects a bad frame and captures the next good frame automatically", () => {
+it("rejects bad candidate lighting and captures the next good frame automatically", () => {
   const { callbacks, video, tracker } = harness({ ...face, pitch: 22 });
-  let calls = 0;
-  tracker.analyze = vi.fn(() => ({
-    result: { ...face, pitch: 22, darkRatio: calls++ === 0 ? .9 : .01 },
-    landmarks,
-    taskMs: 8,
-  }));
+  tracker.analyze = vi.fn(() => ({ result: { ...face, pitch: 22 }, landmarks, taskMs: 8 }));
+  vi.mocked(faceLighting)
+    .mockImplementationOnce(() => ({ darkRatio: .9, brightRatio: 0 }))
+    .mockImplementation(() => ({ darkRatio: .01, brightRatio: .01 }));
   const onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
@@ -74,7 +78,7 @@ it("rejects a bad frame and captures the next good frame automatically", () => {
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "vertical" });
 });
 
-it("rejects a moving target frame and captures the next stable target frame", () => {
+it("accepts a sharp target frame even while the head is moving", () => {
   const { callbacks, video, tracker } = harness();
   const sequence = [
     { ...face, yaw: 15 },
@@ -99,9 +103,28 @@ it("rejects a moving target frame and captures the next stable target frame", ()
   expect(onCapture).not.toHaveBeenCalled();
   video.currentTime = 2;
   callbacks.shift()!(33.3);
-  expect(onCapture).not.toHaveBeenCalled();
-  video.currentTime = 3;
-  callbacks.shift()!(66.6);
   expect(onCapture).toHaveBeenCalledOnce();
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "right_34" });
+});
+
+it("uses head speed only to explain a blurry frame", () => {
+  const { callbacks, video, tracker } = harness();
+  tracker.analyze = vi.fn()
+    .mockReturnValueOnce({ result: { ...face, yaw: 15 }, landmarks, taskMs: 8 })
+    .mockReturnValue({ result: { ...face, yaw: 25 }, landmarks, taskMs: 8 });
+  vi.mocked(faceFocus).mockReturnValue(50);
+  const onUpdate = vi.fn(), onCapture = vi.fn();
+  startScan({
+    video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
+    tracker, signal: new AbortController().signal,
+    initialCaptured: ["frontal"], initialNeutral: { yaw: 0, pitch: 0, roll: 0 },
+    onUpdate, onCapture, onComplete: vi.fn(), onError: vi.fn(),
+  });
+
+  callbacks.shift()!(0);
+  video.currentTime = 2;
+  callbacks.shift()!(33.3);
+  expect(onCapture).not.toHaveBeenCalled();
+  expect(onUpdate.mock.calls[onUpdate.mock.calls.length - 1]?.[0].prompt).toBe("Move slower");
+  vi.mocked(faceFocus).mockReturnValue(200);
 });

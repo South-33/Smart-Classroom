@@ -2,16 +2,16 @@ import type { FaceTracker } from "../faceTracker";
 import type { FaceGuidanceResult, FaceLandmark } from "../faceGuidance";
 import {
   faceFitsOval,
-  frameReady,
+  geometryReady,
   framingHeat,
-  lightingIssue,
-  motionReady,
+  movingFast,
   poseHeat,
   poseMatches,
   STUDENT_CAPTURE_POSES,
   type CapturePose,
   type NeutralPose,
 } from "./capturePolicy";
+import { faceLighting, lightingIssue } from "./lighting";
 import { faceFocus, MIN_FACE_FOCUS, requiredFaceFocus } from "./sharpness";
 
 const MAX_SOURCE_SIDE = 1920;
@@ -73,9 +73,6 @@ function promptFor(face: FaceGuidanceResult, fits: boolean, next: CapturePose) {
   if (face.scale < .23) return "Move closer";
   if (face.scale > .68) return "Move farther away";
   if (!fits || face.centerOffset >= .22) return "Center your face in the oval";
-  const light = lightingIssue(face);
-  if (light === "bright") return "Less glare";
-  if (light === "dark") return "More light";
   if (Math.abs(face.roll) > 15) return "Keep your head upright";
   if (next === "frontal") return "Look straight ahead";
   if (next === "vertical") return "Lift your chin";
@@ -150,20 +147,23 @@ export function startScan(options: ScanOptions): () => void {
       const fits = faceFitsOval(face, video.videoWidth, video.videoHeight,
         options.oval.clientWidth, options.oval.clientHeight);
       const poses = pending();
-      const framed = frameReady(face, fits);
+      const framed = geometryReady(face, fits);
       const targetPose = framed
         ? poses.find((pose) => poseMatches(face, pose, neutral ?? undefined))
         : undefined;
-      const stable = !previousFace || previousFace.faceCount !== 1
-        || motionReady(face, previousFace, now - previousAt);
-      if (targetPose && stable && analysis.landmarks) {
-        face.blurScore = faceFocus(source, analysis.landmarks);
+      let lightIssue: "dark" | "bright" | null = null;
+      if (targetPose && analysis.landmarks) {
+        lightIssue = lightingIssue(faceLighting(source, analysis.landmarks));
+        if (!lightIssue) face.blurScore = faceFocus(source, analysis.landmarks);
       }
       const focusFloor = targetPose === "frontal" ? MIN_FACE_FOCUS : requiredFaceFocus(frontalFocus);
-      const focused = face.blurScore >= focusFloor;
+      const focused = !lightIssue && face.blurScore >= focusFloor;
+      const moving = Boolean(targetPose && !lightIssue && !focused && previousFace && previousFace.faceCount === 1
+        && movingFast(face, previousFace, now - previousAt));
 
-      const qualityPrompt = targetPose && !stable ? "Move slower"
-        : targetPose && !focused ? "Wait for focus"
+      const qualityPrompt = targetPose && lightIssue === "bright" ? "Less glare"
+        : targetPose && lightIssue === "dark" ? "More light"
+        : targetPose && !focused ? (moving ? "Move slower" : "Wait for focus")
         : null;
 
       options.onUpdate({
@@ -177,7 +177,7 @@ export function startScan(options: ScanOptions): () => void {
         },
       });
 
-      if (targetPose && stable && focused) {
+      if (targetPose && focused) {
         const photo = canvas(source.width, source.height);
         draw(photo, source);
         captured.add(targetPose);

@@ -1,6 +1,6 @@
 import type { FaceLandmarker, FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import { FACE_ASSETS } from "./faceAssets";
-import { innerFaceBounds, type FaceBounds, type FacePoint } from "./faceCrop";
+import type { FaceBounds, FacePoint } from "./faceCrop";
 
 type Delegate = "GPU" | "CPU";
 
@@ -8,13 +8,9 @@ export type FaceLandmark = FacePoint;
 export type FaceGuidanceResult = {
   yaw: number; pitch: number; roll: number;
   faceCount: number; scale: number; centerOffset: number;
-  meanLuma: number; darkRatio: number; brightRatio: number; blurScore: number;
+  blurScore: number;
   bounds: FaceBounds;
 };
-const lightCanvas = document.createElement("canvas");
-lightCanvas.width = 32;
-lightCanvas.height = 24;
-const lightCtx = lightCanvas.getContext("2d", { willReadFrequently: true });
 
 async function createLandmarker(
   Landmarker: typeof import("@mediapipe/tasks-vision")["FaceLandmarker"],
@@ -62,36 +58,15 @@ function angles(matrix: unknown) {
   return { yaw: yaw * 180 / Math.PI, pitch: pitch * 180 / Math.PI, roll: roll * 180 / Math.PI };
 }
 
-function lighting(frame: HTMLCanvasElement, bounds: FaceBounds) {
-  if (!lightCtx) return { meanLuma: 0, darkRatio: 1, brightRatio: 1 };
-  // Meter the face. A bright wall must not hide an underexposed student.
-  lightCtx.drawImage(frame, bounds.minX * frame.width, bounds.minY * frame.height,
-    (bounds.maxX - bounds.minX) * frame.width, (bounds.maxY - bounds.minY) * frame.height, 0, 0, 32, 24);
-  const data = lightCtx.getImageData(0, 0, 32, 24).data;
-  let sum = 0, dark = 0, bright = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const y = data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
-    sum += y;
-    if (y <= 25) dark++;
-    if (y >= 235) bright++;
-  }
-  return {
-    meanLuma: sum / 768,
-    darkRatio: dark / 768,
-    brightRatio: bright / 768,
-  };
-}
-
 export function analyzeFaceDetection(
   detected: FaceLandmarkerResult,
-  frame: HTMLCanvasElement,
 ): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
   if (detected.faceLandmarks.length !== 1) {
     return {
       landmarks: null,
       result: {
         yaw: 0, pitch: 0, roll: 0, faceCount: detected.faceLandmarks.length,
-        scale: 0, centerOffset: 1, meanLuma: 0, darkRatio: 1, brightRatio: 1, blurScore: 0,
+        scale: 0, centerOffset: 1, blurScore: 0,
         bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
       },
     };
@@ -105,7 +80,6 @@ export function analyzeFaceDetection(
     maxY = Math.max(maxY, point.y);
   }
   const bounds = { minX, maxX, minY, maxY };
-  const qualityBounds = innerFaceBounds(landmarks) ?? bounds;
   return {
     landmarks,
     result: {
@@ -114,7 +88,6 @@ export function analyzeFaceDetection(
       bounds,
       scale: maxY - minY,
       centerOffset: Math.hypot(0.5 - (minX + maxX) / 2, 0.5 - (minY + maxY) / 2),
-      ...lighting(frame, qualityBounds),
       blurScore: 0, // Full-resolution candidate-only gate owns sharpness.
     },
   };

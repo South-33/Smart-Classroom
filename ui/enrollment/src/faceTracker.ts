@@ -25,7 +25,7 @@ async function createTracker(): Promise<FaceTracker> {
       const started = performance.now();
       const detected = landmarker.detectForVideo(frame, timestamp);
       const taskMs = performance.now() - started;
-      return { ...analyzeFaceDetection(detected, frame), taskMs };
+      return { ...analyzeFaceDetection(detected), taskMs };
     },
   };
 }

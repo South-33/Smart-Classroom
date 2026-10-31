@@ -28,6 +28,7 @@ describe("real-photo sharpness gate", () => {
     expect(requiredFaceFocus(null)).toBe(MIN_FACE_FOCUS);
     expect(requiredFaceFocus(120)).toBe(MIN_FACE_FOCUS);
     expect(requiredFaceFocus(295)).toBeCloseTo(191.75);
+    expect(requiredFaceFocus(500)).toBe(200);
   });
   it("rejects a featureless or out-of-focus face crop", () => {
     const side = 160;
