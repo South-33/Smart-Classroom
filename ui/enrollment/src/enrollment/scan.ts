@@ -2,17 +2,18 @@ import type { FaceTracker } from "../faceTracker";
 import type { FaceGuidanceResult, FaceLandmark } from "../faceGuidance";
 import {
   faceFitsOval,
+  frameReady,
   framingHeat,
-  ovalQualityOk,
   poseHeat,
-  poseReady,
+  poseMatches,
   STUDENT_CAPTURE_POSES,
   type CapturePose,
   type NeutralPose,
 } from "./capturePolicy";
-import { faceSharpness } from "./sharpness";
+import { faceSharpness, MIN_FACE_SHARPNESS } from "./sharpness";
 
 const MAX_SOURCE_SIDE = 1920;
+const TRACKING_SIDE = 720;
 
 type ScanUpdate = {
   prompt: string;
@@ -82,6 +83,7 @@ export function startScan(options: ScanOptions): () => void {
   let cancelScheduledFrame = () => {};
   let lastMediaTime = -1;
   let source = canvas(options.video.videoWidth || 640, options.video.videoHeight || 480, MAX_SOURCE_SIDE);
+  let tracking = canvas(options.video.videoWidth || 640, options.video.videoHeight || 480, TRACKING_SIDE);
   let neutral = options.initialNeutral ?? null;
   const captured = new Set<CapturePose>(options.initialCaptured ?? []);
   let reportAt = performance.now();
@@ -129,39 +131,47 @@ export function startScan(options: ScanOptions): () => void {
       source = canvas(video.videoWidth, video.videoHeight, MAX_SOURCE_SIDE);
     }
     draw(source, video);
+    const trackingSize = size(source.width, source.height, TRACKING_SIDE);
+    if (tracking.width !== trackingSize.width || tracking.height !== trackingSize.height) {
+      tracking = canvas(source.width, source.height, TRACKING_SIDE);
+    }
+    draw(tracking, source);
 
     try {
-      const analysis = options.tracker.analyze(source, now);
+      const analysis = options.tracker.analyze(tracking, now);
       const face = analysis.result;
       const fits = faceFitsOval(face, video.videoWidth, video.videoHeight,
         options.oval.clientWidth, options.oval.clientHeight);
       const poses = pending();
-      const ready = poses.find((pose) => poseReady(face, pose, fits, false, neutral ?? undefined));
-      const framed = ovalQualityOk(face, fits);
+      const framed = frameReady(face, fits);
+      const targetPose = framed
+        ? poses.find((pose) => poseMatches(face, pose, neutral ?? undefined))
+        : undefined;
+      if (targetPose) face.blurScore = faceSharpness(source, face.bounds);
+      const sharp = face.blurScore >= MIN_FACE_SHARPNESS;
 
       options.onUpdate({
-        prompt: ready ? "Good" : promptFor(face, fits, poses[0] ?? "frontal"),
+        prompt: targetPose && sharp ? "Good" : promptFor(face, fits, poses[0] ?? "frontal"),
         landmarks: analysis.landmarks,
         ovalHeat: framingHeat(face, fits),
-        heat: Object.fromEntries((["vertical", "left_34", "right_34"] as CapturePose[]).map((pose) => [
-          pose, poseHeat(face, pose, framed, neutral ?? undefined),
-        ])),
+        heat: {
+          vertical: poseHeat(face, "vertical", framed, neutral ?? undefined),
+          left_34: poseHeat(face, "left_34", framed, neutral ?? undefined),
+          right_34: poseHeat(face, "right_34", framed, neutral ?? undefined),
+        },
       });
 
-      if (ready) {
-        face.blurScore = faceSharpness(source, face.bounds);
-        if (poseReady(face, ready, fits, true, neutral ?? undefined)) {
-          const photo = canvas(source.width, source.height);
-          draw(photo, source);
-          captured.add(ready);
-          if (ready === "frontal") neutral = { yaw: face.yaw, pitch: face.pitch, roll: face.roll };
-          if (!neutral) throw new Error("Missing neutral pose");
-          options.onCapture({ pose: ready, photo, face, capturedAt: Date.now(), neutral }, [...captured]);
-          if (captured.size === STUDENT_CAPTURE_POSES.length) {
-            active = false;
-            options.onComplete();
-            return;
-          }
+      if (targetPose && sharp) {
+        const photo = canvas(source.width, source.height);
+        draw(photo, source);
+        captured.add(targetPose);
+        if (targetPose === "frontal") neutral = { yaw: face.yaw, pitch: face.pitch, roll: face.roll };
+        if (!neutral) throw new Error("Missing neutral pose");
+        options.onCapture({ pose: targetPose, photo, face, capturedAt: Date.now(), neutral }, [...captured]);
+        if (captured.size === STUDENT_CAPTURE_POSES.length) {
+          active = false;
+          options.onComplete();
+          return;
         }
       }
 

@@ -5,7 +5,7 @@ const SIDE = 160;
 const gray = new Float32Array(SIDE * SIDE);
 let context: CanvasRenderingContext2D | null = null;
 
-export const MIN_FACE_SHARPNESS = 80;
+export const MIN_FACE_SHARPNESS = 120;
 
 export function laplacianVariance(pixels: ArrayLike<number>, side: number): number {
   let sum = 0, squares = 0;

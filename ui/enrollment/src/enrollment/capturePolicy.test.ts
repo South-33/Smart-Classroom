@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { captureQualityOk, faceFitsOval, framingHeat, ovalQualityOk, poseHeat, poseReady, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { faceFitsOval, frameReady, framingHeat, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
   yaw: 0, pitch: 0, roll: 0, faceCount: 1,
   scale: 0.4, centerOffset: 0.05,
-  darkRatio: 0.01, brightRatio: 0.01, blurScore: 100,
+  darkRatio: 0.01, brightRatio: 0.01, blurScore: 150,
   bounds: { minX: 0.35, maxX: 0.65, minY: 0.25, maxY: 0.75 },
 };
 
@@ -14,12 +14,12 @@ describe("student capture policy", () => {
     expect(STUDENT_CAPTURE_POSES).toEqual(["frontal", "vertical", "left_34", "right_34"]);
   });
 
-  it("keeps the browser gate to capture usability", () => {
-    expect(captureQualityOk({ ...face, scale: .24 })).toBe(true);
-    expect(captureQualityOk({ ...face, scale: .18 })).toBe(false);
-    expect(captureQualityOk({ ...face, blurScore: 12 })).toBe(false);
-    expect(captureQualityOk({ ...face, darkRatio: .6 })).toBe(false);
-    expect(captureQualityOk({ ...face, brightRatio: .4 })).toBe(false);
+  it("checks framing, face size and light before sharpness", () => {
+    expect(frameReady({ ...face, scale: .24 }, true)).toBe(true);
+    expect(frameReady({ ...face, scale: .18 }, true)).toBe(false);
+    expect(frameReady({ ...face, darkRatio: .6 }, true)).toBe(false);
+    expect(frameReady({ ...face, brightRatio: .4 }, true)).toBe(false);
+    expect(frameReady(face, false)).toBe(false);
   });
 
   it("requires the visible portrait oval", () => {
@@ -27,7 +27,7 @@ describe("student capture policy", () => {
     expect(faceFitsOval({
       ...face, bounds: { minX: 0.51, maxX: 0.81, minY: 0.25, maxY: 0.75 },
     }, 1280, 720, 300, 400)).toBe(false);
-    expect(poseReady(face, "frontal", false)).toBe(false);
+    expect(frameReady(face, false)).toBe(false);
   });
 
   it("does not reject a centered face because bounding-box corners exceed the oval", () => {
@@ -41,11 +41,11 @@ describe("student capture policy", () => {
 
   it("uses neutral-relative side and chin-up targets", () => {
     const neutral = { yaw: 5, pitch: 4, roll: 1 };
-    expect(poseReady({ ...face, yaw: 18 }, "right_34", true, true, neutral)).toBe(false);
-    expect(poseReady({ ...face, yaw: 24 }, "right_34", true, true, neutral)).toBe(true);
-    expect(poseReady({ ...face, yaw: -12 }, "left_34", true, true, neutral)).toBe(true);
-    expect(poseReady({ ...face, pitch: 15 }, "vertical", true, true, neutral)).toBe(false);
-    expect(poseReady({ ...face, pitch: 18 }, "vertical", true, true, neutral)).toBe(true);
+    expect(poseMatches({ ...face, yaw: 18 }, "right_34", neutral)).toBe(false);
+    expect(poseMatches({ ...face, yaw: 24 }, "right_34", neutral)).toBe(true);
+    expect(poseMatches({ ...face, yaw: -12 }, "left_34", neutral)).toBe(true);
+    expect(poseMatches({ ...face, pitch: 15 }, "vertical", neutral)).toBe(false);
+    expect(poseMatches({ ...face, pitch: 18 }, "vertical", neutral)).toBe(true);
   });
 
   it("keeps live heat below green completion", () => {
@@ -56,7 +56,7 @@ describe("student capture policy", () => {
   });
 
   it("keeps framing feedback independent from pose", () => {
-    expect(ovalQualityOk({ ...face, yaw: -25 }, true)).toBe(true);
-    expect(ovalQualityOk(face, false)).toBe(false);
+    expect(frameReady({ ...face, yaw: -25 }, true)).toBe(true);
+    expect(frameReady(face, false)).toBe(false);
   });
 });

@@ -420,14 +420,16 @@ function Enrollment() {
         setStage("error");
       },
       onDiagnostics: (value, label) => {
-        const settings = stream.current?.getVideoTracks()[0]?.getSettings();
+        const track = stream.current?.getVideoTracks()[0];
+        const settings = track?.getSettings();
+        const maxFrameRate = track?.getCapabilities?.().frameRate?.max;
         const trackerInfo = value.tracker as { delegate?: string } | undefined;
         const face = value.face as { yaw?: number; pitch?: number; roll?: number; count?: number } | undefined;
         const src = document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src") ?? "";
         const build = /main-([^.]+)\.js/.exec(src)?.[1]?.slice(0, 7) ?? "dev";
         const trackedFps = Number(value.trackedFps ?? 0);
         const meanTaskMs = Number(value.meanTaskMs ?? 0);
-        const line1 = `BUILD ${build}  CAM ${settings?.width ?? "?"}Ã—${settings?.height ?? "?"}@${Math.round(settings?.frameRate ?? 0)}`;
+        const line1 = `BUILD ${build}  CAM ${settings?.width ?? "?"}x${settings?.height ?? "?"}@${Math.round(settings?.frameRate ?? 0)} MAX${maxFrameRate ? Math.round(maxFrameRate) : "?"}`;
         const line2 = `TRACK ${trackerInfo?.delegate ?? "?"} ${trackedFps}fps ${meanTaskMs}ms  FACE ${face?.count ?? 0}  Y ${Math.round(face?.yaw ?? 0)} P ${Math.round(face?.pitch ?? 0)} R ${Math.round(face?.roll ?? 0)}`;
         quickDiagnosticsValue.current = { text: `${line1}\n${line2}`, at: performance.now() };
         if (quickDiagnostics.current) quickDiagnostics.current.textContent = `${line1}\n${line2}`;
@@ -435,7 +437,8 @@ function Enrollment() {
           ...diagnostics.current,
           build: document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src"),
           browser: navigator.userAgent,
-          camera: { width: settings?.width, height: settings?.height, frameRate: settings?.frameRate },
+          camera: { width: settings?.width, height: settings?.height, frameRate: settings?.frameRate,
+            maxFrameRate },
           ...value,
         };
         if (DEBUG) setStats(label);

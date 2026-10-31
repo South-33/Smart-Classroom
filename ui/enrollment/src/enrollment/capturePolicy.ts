@@ -1,6 +1,4 @@
 import type { FaceGuidanceResult } from "../faceGuidance";
-import { MIN_FACE_SHARPNESS } from "./sharpness";
-
 export const STUDENT_CAPTURE_POSES = ["frontal", "vertical", "left_34", "right_34"] as const;
 export type CapturePose = typeof STUDENT_CAPTURE_POSES[number];
 export type NeutralPose = Pick<FaceGuidanceResult, "yaw" | "pitch" | "roll">;
@@ -30,24 +28,17 @@ function exposureOk(face: FaceGuidanceResult): boolean {
   return face.darkRatio <= 0.45 && face.brightRatio <= 0.30;
 }
 
-function trackingQualityOk(face: FaceGuidanceResult): boolean {
+export function frameReady(face: FaceGuidanceResult, insideOval: boolean): boolean {
+  if (!insideOval) return false;
   return face.faceCount === 1
     && face.scale >= 0.23 && face.scale <= 0.68
     && face.centerOffset < 0.22
     && exposureOk(face);
 }
 
-export function captureQualityOk(face: FaceGuidanceResult): boolean {
-  return trackingQualityOk(face) && face.blurScore >= MIN_FACE_SHARPNESS;
-}
-
-export function ovalQualityOk(face: FaceGuidanceResult, insideOval: boolean): boolean {
-  return insideOval && trackingQualityOk(face);
-}
-
 export function framingHeat(face: FaceGuidanceResult, insideOval: boolean): number {
   if (face.faceCount !== 1) return 0;
-  if (ovalQualityOk(face, insideOval)) return MAX_LIVE_HEAT;
+  if (frameReady(face, insideOval)) return MAX_LIVE_HEAT;
   const distance = Math.min(1, face.scale / .23, .68 / Math.max(.01, face.scale));
   const center = Math.max(0, 1 - face.centerOffset / .35);
   const exposure = Math.max(0, 1 - Math.max(face.darkRatio / .45, face.brightRatio / .30));
@@ -62,16 +53,11 @@ function relative(face: FaceGuidanceResult, neutral: NeutralPose) {
   };
 }
 
-export function poseReady(
+export function poseMatches(
   face: FaceGuidanceResult,
   pose: CapturePose,
-  insideOval = true,
-  checkBlur = true,
   neutral?: NeutralPose,
 ): boolean {
-  if (!insideOval || !(checkBlur ? captureQualityOk(face) : trackingQualityOk(face))) {
-    return false;
-  }
   if (Math.abs(face.roll) > 15) return false;
   if (pose === "frontal") return Math.abs(face.yaw) <= 10 && Math.abs(face.pitch) <= 14;
   if (!neutral) return false;

@@ -14,10 +14,12 @@ JavaScript never redraws the preview.
 
 `requestVideoFrameCallback` owns tracking when available, with a small
 `requestAnimationFrame` fallback. When the previous inference is finished, the
-next actually presented camera frame is copied once to a
-maximum-1920px canvas, runs MediaPipe on that exact canvas, paints five tracker
-points and heat directly, then schedules the next frame. There is no inference
-queue, FPS cap, worker hop, tracking resize, pose hold or candidate state.
+next actually presented camera frame is copied once to a maximum-1920px source
+canvas. A 720px copy of that exact frame runs MediaPipe and lighting checks;
+full-resolution pixels remain available for sharpness and capture. On real
+1080x1920 phone captures in WebKit, 720px tracking cut median model time from
+about 19 ms to 12 ms without materially changing pose estimates. There is no
+inference queue, FPS cap, worker hop, pose hold or candidate state.
 
 The tracker overlay and heat are not React state. They update the canvas/CSS
 directly. React handles product events only: camera/model readiness, accepted
@@ -35,14 +37,20 @@ start it on the name screen rather than slowing the live tracker. Keep
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
 Accept the mode the browser actually negotiates. If preferred constraints fail,
-retry once with only `facingMode: "user"`.
+retry once with only `facingMode: "user"`. The on-screen diagnostic shows both
+actual FPS and the track's advertised maximum (`@30 MAX60`, for example). Do not
+force 60 FPS after startup: Safari may only offer that rate by reducing capture
+resolution, while a sharp 1080p source is more valuable for enrollment.
 
 ## Capture checks
 
 Every analyzed frame can become a capture immediately. No timer or multi-frame
 confirmation is required. A frame must have one face, fit the oval, use a sane
 face scale/center, avoid severe dark/highlight clipping, match the requested
-neutral-relative pose and pass a face-only Laplacian sharpness check. If it
+neutral-relative pose and pass a face-only Laplacian sharpness check. The
+browser sharpness floor is 120; the recent moving-phone enrollment scored
+85-104 on three visibly softer captures, while the clean reference video's
+target frames scored about 277-370. If a frame
 fails, the next newest frame is checked automatically.
 
 Left/right yaw is 15-30 degrees relative to frontal neutral. Chin-up pitch is

@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestCameraStream } from "./camera";
 
-function fakeStream(stop = vi.fn()): MediaStream {
-  return { getTracks: () => [{ stop }] } as unknown as MediaStream;
+function fakeStream(stop = vi.fn(), track?: Partial<MediaStreamTrack>): MediaStream {
+  const videoTrack = { stop, ...track } as MediaStreamTrack;
+  return {
+    getTracks: () => [videoTrack],
+    getVideoTracks: () => [videoTrack],
+  } as unknown as MediaStream;
 }
 
 describe("camera startup", () => {
@@ -16,6 +20,7 @@ describe("camera startup", () => {
     const stream = fakeStream();
     await expect(requestCameraStream(100, async () => stream)).resolves.toBe(stream);
   });
+
 
   it("requests a 60 FPS front camera while allowing available modes", async () => {
     const stream = fakeStream();
