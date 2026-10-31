@@ -26,10 +26,11 @@ poses, errors and page stages.
 MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
 runtime used by the stable August-October phone flow. Load and warm the model
 while the name screen is visible. After name submission, camera startup can run
-in parallel with any remaining model initialization. Desktop browsers use GPU
-first and fall back to CPU if initialization fails. iOS uses CPU directly: the
-WebKit benchmark initialized in about 1.1 s and tracked real face frames in
-roughly 23-39 ms, while WebGL startup cost about two seconds more. Keep
+in parallel with any remaining model initialization. Use GPU first and fall back
+to CPU only if GPU initialization or warm-up fails. On the real 30 FPS phone
+video, a WebKit proxy measured warmed GPU tracking at about 18 ms median / 37 ms
+p95 versus CPU at about 39 ms median / 65 ms p95. GPU warm-up was slower, so
+start it on the name screen rather than slowing the live tracker. Keep
 `numFaces: 2` so enrollment can reject a second visible person.
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
