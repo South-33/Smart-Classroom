@@ -5,7 +5,8 @@
 The student enters a name, allows the front camera, then captures four poses:
 frontal, chin up, moderate left and moderate right. Frontal establishes the
 neutral pose. Green means an exact camera frame passed browser capture checks.
-The final success screen appears only after Jetson processing completes.
+The final success screen appears after all four uploads succeed and Convex accepts
+the complete upload manifest. Jetson verification continues in the background.
 
 ## Browser loop
 
@@ -13,9 +14,11 @@ Keep this path simple. The browser renders the camera directly in `<video>`.
 JavaScript never redraws the preview.
 
 `requestVideoFrameCallback` owns tracking when available, with a small
-`requestAnimationFrame` fallback. When the previous inference is finished, the
-next actually presented camera frame is copied once to a maximum-1920px source
-canvas. A 720px copy of that exact frame runs MediaPipe and lighting checks;
+`requestAnimationFrame` fallback for older browsers. A WebKit replay showed
+`video.currentTime` can expose only about half of a 30 FPS video's distinct
+updates, so do not replace rVFC with a `currentTime`-only loop. The frame is
+copied once to a maximum-1920px source canvas. A 720px copy of that exact
+frame runs MediaPipe and lighting checks;
 full-resolution pixels remain available for sharpness and capture. On real
 1080x1920 phone captures in WebKit, 720px tracking cut median model time from
 about 19 ms to 12 ms without materially changing pose estimates. There is no
@@ -72,8 +75,10 @@ must not block tracking.
 
 Pre-upload does not publish an enrollment. Only after all four captures and all
 four uploads succeed does the browser call `enrollment:markFramesUploaded` once
-with hashes, sizes, pose labels, timestamps and capture metadata. Only then does
-the Jetson worker see the session as ready.
+with hashes, sizes, pose labels, timestamps and capture metadata. At that point
+the browser shows success and the student is done. Only then does the Jetson
+worker see the session as ready; its verification must not hold the student on
+the Finishing screen.
 
 If the student abandons a session, backend-owned expiry cleanup cancels the
 unfinished session and removes its reserved R2 objects. Do not rely on browser

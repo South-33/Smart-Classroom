@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
+import { ConvexProvider, ConvexReactClient, useAction, useMutation } from "convex/react";
 import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
 import type { FaceTracker } from "./faceTracker";
@@ -64,10 +64,6 @@ function Enrollment() {
   const createSession = useMutation(api.enrollment.createSession);
   const createUrls = useAction(api.r2.createFrameUploadUrls);
   const completeUpload = useMutation(api.enrollment.markFramesUploaded);
-  const [currentSession, setCurrentSession] = useState<Session | null>(null);
-  const sessionStatus = useQuery(api.enrollment.getSessionStatus, currentSession
-    ? { sessionId: currentSession.sessionId, sessionToken: currentSession.sessionToken } : "skip") as
-    { status: string; error?: string; latestRejectionReason?: string } | null | undefined;
   const [stage, setStage] = useState<Stage>("name");
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("Look straight ahead");
@@ -112,26 +108,6 @@ function Enrollment() {
     };
   }, []);
   useEffect(() => {
-    if (stage !== "finishing" || !currentSession || !sessionStatus) return;
-    if (run.current?.session?.sessionId !== currentSession.sessionId) return;
-    if (sessionStatus.status === "completed") {
-      if (run.current) run.current.frames = {};
-      setStage("done");
-    } else if (sessionStatus.status === "failed" || sessionStatus.status === "canceled") {
-      setFailureReason(sessionStatus.latestRejectionReason || "The scan could not be processed. Please try again.");
-      setErrorMode("scan");
-      setStage("error");
-    }
-  }, [stage, currentSession, sessionStatus]);
-  useEffect(() => {
-    if (stage !== "finishing") return;
-    const timeout = setTimeout(() => {
-      setFailureReason("Processing took too long. Please try again.");
-      setErrorMode("scan"); setStage("error");
-    }, 180000);
-    return () => clearTimeout(timeout);
-  }, [stage]);
-  useEffect(() => {
     if (stage !== "scan") return;
     const id = window.setInterval(() => {
       const element = quickDiagnostics.current;
@@ -160,7 +136,6 @@ function Enrollment() {
     paintGuidance(0, {});
     drawPoints(null);
     setFailureReason("");
-    setCurrentSession(null);
     setStats("");
     setDebugError("");
     setCopyStatus("Copy diagnostics");
@@ -342,7 +317,8 @@ function Enrollment() {
         }),
       });
       if (!valid(r)) return;
-      setCurrentSession(session);
+      r.frames = {};
+      setStage("done");
     } catch (cause) {
       if (!valid(r)) return;
       const message = cause instanceof Error ? cause.message : "UNKNOWN";
@@ -481,7 +457,7 @@ function Enrollment() {
           <path d="m5 12 4.5 4.5L19 7" />
         </svg>
       </div>
-      <h1 className="success-title">Enrolled as <span>"{name.trim()}"</span></h1>
+      <h1 className="success-title">Submitted as <span>"{name.trim()}"</span></h1>
       <button onClick={startOver}>Done</button>
     </section> : <section className="center-state" role="alert">
       <h1>{errorMode === "upload" ? "Couldn't upload" : errorMode === "camera" ? "Camera unavailable" : "Scan not accepted"}</h1>
