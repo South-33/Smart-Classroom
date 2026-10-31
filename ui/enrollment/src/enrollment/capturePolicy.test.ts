@@ -32,8 +32,8 @@ describe("student capture policy", () => {
 
   it("rejects a face that is still moving without a hold timer", () => {
     const previous = { ...face, yaw: 0 };
-    expect(motionReady({ ...face, yaw: 1 }, previous, 33.3)).toBe(true);
-    expect(motionReady({ ...face, yaw: 2 }, previous, 33.3)).toBe(false);
+    expect(motionReady({ ...face, yaw: 3 }, previous, 33.3)).toBe(true);
+    expect(motionReady({ ...face, yaw: 4 }, previous, 33.3)).toBe(false);
     expect(motionReady({ ...face, bounds: { ...face.bounds, minX: .38, maxX: .68 } }, previous, 33.3)).toBe(false);
   });
 

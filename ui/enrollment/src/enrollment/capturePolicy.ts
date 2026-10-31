@@ -11,7 +11,7 @@ const MIN_FACE_LUMA = 55;
 const MAX_FACE_LUMA = 200;
 const MAX_DARK_RATIO = .30;
 const MAX_BRIGHT_RATIO = .20;
-const MAX_ANGLE_SPEED = 45;
+const MAX_ANGLE_SPEED = 100;
 const MAX_ROLL_SPEED = 60;
 const MAX_POSITION_SPEED = .35;
 

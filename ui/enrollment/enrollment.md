@@ -55,12 +55,12 @@ previous analyzed frame, and pass an exact-frame inner-face focus check.
 
 The focus/lighting crop comes directly from stable Face Landmarker points around
 the eyes, nose and mouth, so hair, ears, jaw, shirt and background are excluded.
-Focus is the median detail across nine tiles inside that crop. On the four real
-phone captures it scored frontal 290, left 204, blurred right 75 and blurred
-chin-up 72. Clean 30 FPS reference target frames included focus scores from 114
-to 247, so the focus floor is 100. The separate motion gate allows about 45
-degrees/second yaw or pitch plus bounded face translation/scale; it adds no
-timer. If a frame fails, the next newest frame is checked automatically.
+Focus uses nine inner-face tiles and requires both good median detail and enough
+detail in the weaker quarter of the face, so glasses or one sharp eye cannot
+carry an otherwise smeared frame. The focus floor is 100. The separate motion
+gate is only a high-speed guardrail at about 100 degrees/second yaw or pitch,
+plus bounded face translation/scale; it adds no timer. If a frame fails, the
+next newest frame is checked automatically.
 
 Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
 20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated
