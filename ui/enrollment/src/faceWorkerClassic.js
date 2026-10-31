@@ -9,14 +9,19 @@ self.onmessage = async ({ data }) => {
       if (typeof OffscreenCanvas === "undefined") throw new Error("OffscreenCanvas unavailable");
       importScripts(data.assets.bundle);
       const fileset = await self.Vision.FilesetResolver.forVisionTasks(data.assets.wasm);
-      const create = (target) => self.Vision.FaceLandmarker.createFromOptions(fileset, {
-        canvas: new OffscreenCanvas(512, 512),
-        baseOptions: { modelAssetPath: data.assets.model, delegate: target },
-        runningMode: "VIDEO", numFaces: 2,
-        outputFaceBlendshapes: false, outputFacialTransformationMatrixes: true,
-        minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5,
-        minTrackingConfidence: .5,
-      });
+      const create = async (target) => {
+        const instance = await self.Vision.FaceLandmarker.createFromOptions(fileset, {
+          canvas: new OffscreenCanvas(512, 512),
+          baseOptions: { modelAssetPath: data.assets.model, delegate: target },
+          runningMode: "VIDEO", numFaces: 2,
+          outputFaceBlendshapes: false, outputFacialTransformationMatrixes: true,
+          minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5,
+          minTrackingConfidence: .5,
+        });
+        try { instance.detectForVideo(new OffscreenCanvas(256, 256), 1); }
+        catch (cause) { instance.close(); throw cause; }
+        return instance;
+      };
       try { tracker = await create("GPU"); }
       catch { delegate = "CPU"; tracker = await create("CPU"); }
       self.postMessage({ type: "ready", delegate });

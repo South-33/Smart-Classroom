@@ -41,13 +41,20 @@ Begin loading the pinned MediaPipe Face Landmarker while the student enters a
 name. Camera permission starts only after name submission. Prefer the front 1080p
 camera with broad fallbacks.
 
-One MediaPipe instance runs in a bundled **module Web Worker** where supported.
-The worker imports pinned `@mediapipe/tasks-vision@1.2.0` directly and uses its
-version-matched WASM assets. A local Chromium smoke passed module-worker startup,
-ImageBitmap transfer, MediaPipe inference and result delivery. Try GPU once, then
-CPU only if GPU creation fails. A genuine worker initialization or inference
-failure switches once to a main-thread compatibility tracker. Do not add browser
-or hardware-specific routing without measured evidence.
+One MediaPipe instance runs in a **classic Web Worker** where supported.
+The pinned `@mediapipe/tasks-vision@1.2.0` module-worker path still failed with
+`ModuleFactory not set` in Chromium testing; the classic worker uses the pinned
+bundle and version-matched WASM. Warm the tracker once during name entry, before
+live camera analysis. Try GPU first, then CPU if initialization or its warm-up
+inference fails. A worker initialization/inference failure switches once to a
+main-thread compatibility tracker. Do not add browser or hardware-specific
+routing without measured evidence.
+
+Desktop Chromium, Firefox and WebKit smoke tests exercised actual MediaPipe
+inference (worker in Chromium/Firefox; foreground fallback in WebKit) and the
+full four-pose scan/capture/JPEG flow using generated or prerecorded video.
+This is not proof of physical iOS/Android performance, real face quality,
+cloud upload or Jetson completion.
 
 Tracker state is explicit: preparing, tracking, recovering or failed. A stalled
 `requestVideoFrameCallback` switches to the compatibility frame scheduler. If

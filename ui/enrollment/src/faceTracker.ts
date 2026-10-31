@@ -29,7 +29,7 @@ async function createWorkerTracker(): Promise<FaceTracker> {
   let delegate: Delegate = "GPU";
 
   await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Background tracker startup timed out")), 12_000);
+    const timeout = setTimeout(() => reject(new Error("Background tracker startup timed out")), 20_000);
     worker.onmessage = (event: MessageEvent<{ type: string; error?: string; delegate?: Delegate }>) => {
       if (event.data.type === "ready") {
         clearTimeout(timeout);
