@@ -607,7 +607,7 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
             pose_roll = float(guidance["relativeRoll"])
         except (KeyError, TypeError, ValueError):
             return False
-        if blur < 28.0 or center > 0.22 or not (0.20 <= scale <= 0.68):
+        if blur < (28.0 if legacy_relative else 100.0) or center > 0.22 or not (0.20 <= scale <= 0.68):
             return False
         if legacy_relative:
             # Previously uploaded neutral-calibrated sessions have no hold

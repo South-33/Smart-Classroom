@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { faceFitsOval, frameReady, framingHeat, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { faceFitsOval, frameReady, framingHeat, lightingIssue, motionReady, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
   yaw: 0, pitch: 0, roll: 0, faceCount: 1,
   scale: 0.4, centerOffset: 0.05,
-  darkRatio: 0.01, brightRatio: 0.01, blurScore: 150,
+  meanLuma: 100, darkRatio: 0.01, brightRatio: 0.01, blurScore: 150,
   bounds: { minX: 0.35, maxX: 0.65, minY: 0.25, maxY: 0.75 },
 };
 
@@ -19,7 +19,22 @@ describe("student capture policy", () => {
     expect(frameReady({ ...face, scale: .18 }, true)).toBe(false);
     expect(frameReady({ ...face, darkRatio: .6 }, true)).toBe(false);
     expect(frameReady({ ...face, brightRatio: .4 }, true)).toBe(false);
+    expect(frameReady({ ...face, meanLuma: 40 }, true)).toBe(false);
+    expect(frameReady({ ...face, meanLuma: 220 }, true)).toBe(false);
     expect(frameReady(face, false)).toBe(false);
+  });
+
+  it("uses one consistent lighting window", () => {
+    expect(lightingIssue(face)).toBeNull();
+    expect(lightingIssue({ ...face, meanLuma: 40 })).toBe("dark");
+    expect(lightingIssue({ ...face, meanLuma: 220 })).toBe("bright");
+  });
+
+  it("rejects a face that is still moving without a hold timer", () => {
+    const previous = { ...face, yaw: 0 };
+    expect(motionReady({ ...face, yaw: 1 }, previous, 33.3)).toBe(true);
+    expect(motionReady({ ...face, yaw: 2 }, previous, 33.3)).toBe(false);
+    expect(motionReady({ ...face, bounds: { ...face.bounds, minX: .38, maxX: .68 } }, previous, 33.3)).toBe(false);
   });
 
   it("requires the visible portrait oval", () => {

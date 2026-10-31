@@ -1,11 +1,13 @@
-// Measure detail in the face itself, not the hair/background around it.
-// Values are from a 160px grayscale face crop; this is an inexpensive
-// candidate-only check, never run in the continuous tracking loop.
-const SIDE = 160;
+import { innerFaceBounds, type FacePoint } from "../faceCrop";
+
+// Measure detail across the inner face. Several tiles stop one sharp glasses,
+// hair or background edge from making a motion-blurred face look acceptable.
+const SIDE = 192;
+const TILE = 64;
 const gray = new Float32Array(SIDE * SIDE);
 let context: CanvasRenderingContext2D | null = null;
 
-export const MIN_FACE_SHARPNESS = 120;
+export const MIN_FACE_FOCUS = 100;
 
 export function laplacianVariance(pixels: ArrayLike<number>, side: number): number {
   let sum = 0, squares = 0;
@@ -22,9 +24,24 @@ export function laplacianVariance(pixels: ArrayLike<number>, side: number): numb
   return squares / count - (sum / count) ** 2;
 }
 
-export function faceSharpness(
+function tileVariance(startX: number, startY: number): number {
+  let sum = 0, squares = 0;
+  const count = (TILE - 2) * (TILE - 2);
+  for (let y = 1; y < TILE - 1; y++) {
+    for (let x = 1; x < TILE - 1; x++) {
+      const i = (startY + y) * SIDE + startX + x;
+      const lap = -4 * gray[i] + gray[i - 1] + gray[i + 1]
+        + gray[i - SIDE] + gray[i + SIDE];
+      sum += lap;
+      squares += lap * lap;
+    }
+  }
+  return squares / count - (sum / count) ** 2;
+}
+
+export function faceFocus(
   source: HTMLCanvasElement | ImageBitmap,
-  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  landmarks: readonly FacePoint[],
 ): number {
   if (!context) {
     const sample = document.createElement("canvas");
@@ -32,22 +49,30 @@ export function faceSharpness(
     context = sample.getContext("2d", { willReadFrequently: true });
   }
   if (!context) return 0;
+  const bounds = innerFaceBounds(landmarks);
+  if (!bounds) return 0;
   const w = bounds.maxX - bounds.minX;
   const h = bounds.maxY - bounds.minY;
   if (w <= 0 || h <= 0) return 0;
-  // Inset excludes high-contrast hair/background and retains eyes, nose,
-  // cheeks and mouth. Source pixels, not the downscaled tracking view.
+  // Landmark crop covers only eyes, nose and mouth. Source pixels, not the
+  // downscaled tracking view.
   context.drawImage(
     source,
-    (bounds.minX + w * .08) * source.width,
-    (bounds.minY + h * .08) * source.height,
-    w * .84 * source.width,
-    h * .84 * source.height,
+    bounds.minX * source.width,
+    bounds.minY * source.height,
+    w * source.width,
+    h * source.height,
     0, 0, SIDE, SIDE,
   );
   const rgba = context.getImageData(0, 0, SIDE, SIDE).data;
   for (let i = 0, p = 0; p < gray.length; p++, i += 4) {
     gray[p] = rgba[i] * .299 + rgba[i + 1] * .587 + rgba[i + 2] * .114;
   }
-  return Math.round(laplacianVariance(gray, SIDE));
+  const scores = [
+    tileVariance(0, 0), tileVariance(TILE, 0), tileVariance(TILE * 2, 0),
+    tileVariance(0, TILE), tileVariance(TILE, TILE), tileVariance(TILE * 2, TILE),
+    tileVariance(0, TILE * 2), tileVariance(TILE, TILE * 2), tileVariance(TILE * 2, TILE * 2),
+  ].sort((a, b) => a - b);
+  // Median detail means several parts of the face must be genuinely sharp.
+  return Math.round(scores[4]);
 }

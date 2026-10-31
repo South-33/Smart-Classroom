@@ -7,6 +7,13 @@ const SIDE_MIN = 20;
 const SIDE_MAX = 30;
 const VERTICAL_MIN = 20;
 const VERTICAL_MAX = 30;
+const MIN_FACE_LUMA = 55;
+const MAX_FACE_LUMA = 200;
+const MAX_DARK_RATIO = .30;
+const MAX_BRIGHT_RATIO = .20;
+const MAX_ANGLE_SPEED = 45;
+const MAX_ROLL_SPEED = 60;
+const MAX_POSITION_SPEED = .35;
 
 const MAX_LIVE_HEAT = 0.48; // Yellow. Green is reserved for a completed capture.
 
@@ -28,9 +35,24 @@ export function faceFitsOval(
   return x <= 1.08 && y <= 1.08;
 }
 
-function exposureOk(face: FaceGuidanceResult): boolean {
-  // Reject only severe clipping. The Jetson owns final biometric quality.
-  return face.darkRatio <= 0.45 && face.brightRatio <= 0.30;
+export function lightingIssue(face: FaceGuidanceResult): "dark" | "bright" | null {
+  if (face.meanLuma < MIN_FACE_LUMA || face.darkRatio > MAX_DARK_RATIO) return "dark";
+  if (face.meanLuma > MAX_FACE_LUMA || face.brightRatio > MAX_BRIGHT_RATIO) return "bright";
+  return null;
+}
+
+export function motionReady(current: FaceGuidanceResult, previous: FaceGuidanceResult, dtMs: number): boolean {
+  if (current.faceCount !== 1 || previous.faceCount !== 1 || dtMs <= 0) return false;
+  const seconds = dtMs / 1000;
+  const cx = (current.bounds.minX + current.bounds.maxX) / 2;
+  const cy = (current.bounds.minY + current.bounds.maxY) / 2;
+  const px = (previous.bounds.minX + previous.bounds.maxX) / 2;
+  const py = (previous.bounds.minY + previous.bounds.maxY) / 2;
+  return Math.abs(current.yaw - previous.yaw) / seconds <= MAX_ANGLE_SPEED
+    && Math.abs(current.pitch - previous.pitch) / seconds <= MAX_ANGLE_SPEED
+    && Math.abs(current.roll - previous.roll) / seconds <= MAX_ROLL_SPEED
+    && Math.hypot(cx - px, cy - py) / seconds <= MAX_POSITION_SPEED
+    && Math.abs(current.scale - previous.scale) / seconds <= MAX_POSITION_SPEED;
 }
 
 export function frameReady(face: FaceGuidanceResult, insideOval: boolean): boolean {
@@ -38,7 +60,7 @@ export function frameReady(face: FaceGuidanceResult, insideOval: boolean): boole
   return face.faceCount === 1
     && face.scale >= 0.23 && face.scale <= 0.68
     && face.centerOffset < 0.22
-    && exposureOk(face);
+    && lightingIssue(face) === null;
 }
 
 export function framingHeat(face: FaceGuidanceResult, insideOval: boolean): number {
@@ -46,7 +68,7 @@ export function framingHeat(face: FaceGuidanceResult, insideOval: boolean): numb
   if (frameReady(face, insideOval)) return MAX_LIVE_HEAT;
   const distance = Math.min(1, face.scale / .23, .68 / Math.max(.01, face.scale));
   const center = Math.max(0, 1 - face.centerOffset / .35);
-  const exposure = Math.max(0, 1 - Math.max(face.darkRatio / .45, face.brightRatio / .30));
+  const exposure = lightingIssue(face) === null ? 1 : 0;
   return Math.max(0, Math.min(MAX_LIVE_HEAT * .9, distance * center * exposure * MAX_LIVE_HEAT));
 }
 

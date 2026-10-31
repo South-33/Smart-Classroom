@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { laplacianVariance, MIN_FACE_SHARPNESS } from "./sharpness";
+import { laplacianVariance, MIN_FACE_FOCUS } from "./sharpness";
 
 function pattern(side: number): Float32Array {
   return Float32Array.from({ length: side * side }, (_, i) =>
@@ -28,15 +28,15 @@ describe("real-photo sharpness gate", () => {
     const side = 160;
     const sharp = pattern(side);
     const defocused = smear(smear(sharp, side, 8), side, 8, true);
-    expect(laplacianVariance(sharp, side)).toBeGreaterThan(MIN_FACE_SHARPNESS);
-    expect(laplacianVariance(defocused, side)).toBeLessThan(MIN_FACE_SHARPNESS);
+    expect(laplacianVariance(sharp, side)).toBeGreaterThan(MIN_FACE_FOCUS);
+    expect(laplacianVariance(defocused, side)).toBeLessThan(MIN_FACE_FOCUS);
     expect(laplacianVariance(new Float32Array(side * side).fill(100), side)).toBe(0);
   });
   it("rejects horizontal motion smear without changing illumination", () => {
     const side = 160;
     const sharp = pattern(side);
     const moving = smear(sharp, side, 14, true);
-    expect(laplacianVariance(moving, side)).toBeLessThan(MIN_FACE_SHARPNESS);
+    expect(laplacianVariance(moving, side)).toBeLessThan(MIN_FACE_FOCUS);
     const mean = (image: Float32Array) => image.reduce((s, v) => s + v, 0) / image.length;
     expect(Math.abs(mean(moving) - mean(sharp))).toBeLessThan(2);
   });

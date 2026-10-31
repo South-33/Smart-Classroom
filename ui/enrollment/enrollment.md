@@ -47,14 +47,20 @@ resolution, while a sharp 1080p source is more valuable for enrollment.
 
 ## Capture checks
 
-Every analyzed frame can become a capture immediately. No timer or multi-frame
-confirmation is required. A frame must have one face, fit the oval, use a sane
-face scale/center, avoid severe dark/highlight clipping, match the requested
-neutral-relative pose and pass a face-only Laplacian sharpness check. The
-browser sharpness floor is 120; the recent moving-phone enrollment scored
-85-104 on three visibly softer captures, while the clean reference video's
-target frames scored about 277-370. If a frame
-fails, the next newest frame is checked automatically.
+Every analyzed frame can become a capture immediately. There is no hold timer or
+multi-frame confirmation state. A frame must have one face, fit the oval, use a
+sane face scale/center, have face luminance in the usable exposure window, match
+the requested neutral-relative pose, not be moving too quickly versus the
+previous analyzed frame, and pass an exact-frame inner-face focus check.
+
+The focus/lighting crop comes directly from stable Face Landmarker points around
+the eyes, nose and mouth, so hair, ears, jaw, shirt and background are excluded.
+Focus is the median detail across nine tiles inside that crop. On the four real
+phone captures it scored frontal 290, left 204, blurred right 75 and blurred
+chin-up 72. Clean 30 FPS reference target frames included focus scores from 114
+to 247, so the focus floor is 100. The separate motion gate allows about 45
+degrees/second yaw or pitch plus bounded face translation/scale; it adds no
+timer. If a frame fails, the next newest frame is checked automatically.
 
 Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
 20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated

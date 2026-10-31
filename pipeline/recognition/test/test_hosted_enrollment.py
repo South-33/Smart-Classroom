@@ -44,7 +44,7 @@ def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
         "relativeRoll": 0.0,
         "centerOffset": 0.04,
         "scale": 0.42,
-        "blurScore": 95.0,
+        "blurScore": 150.0,
         "faceCount": 1,
         "guideOk": True,
         "neutralCalibrated": True,
@@ -126,6 +126,10 @@ def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -
     guidance["faceCount"] = 1
     guidance["relativeYaw"] = -8.0
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
+
+    guidance = _trusted_browser_guidance("left")
+    guidance["blurScore"] = 99.0
+    assert hosted._browser_pose_metadata_trusted("left", guidance) is False
 
 
 def test_existing_neutral_calibrated_sessions_without_hold_progress_still_finish() -> None:
