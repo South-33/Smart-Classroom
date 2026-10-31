@@ -1,7 +1,7 @@
 "use node";
 
 import { createHash } from "node:crypto";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server.js";
@@ -80,6 +80,23 @@ export const createFrameDownloadUrls = internalAction({
       };
     }));
     return { downloads };
+  },
+});
+
+export const deleteFrameObjects = internalAction({
+  args: { objectKeys: v.array(v.string()) },
+  handler: async (_ctx, args) => {
+    if (!args.objectKeys.length) return { deleted: 0 };
+    if (args.objectKeys.length > 128 || args.objectKeys.some((key) => !key.startsWith("enrollment/"))) {
+      throw new Error("Invalid enrollment cleanup object set");
+    }
+    const bucket = requireEnv("R2_BUCKET");
+    const client = r2Client();
+    await client.send(new DeleteObjectsCommand({
+      Bucket: bucket,
+      Delete: { Objects: args.objectKeys.map((Key) => ({ Key })), Quiet: true },
+    }));
+    return { deleted: args.objectKeys.length };
   },
 });
 

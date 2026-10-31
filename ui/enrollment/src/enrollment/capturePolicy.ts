@@ -69,15 +69,16 @@ export function poseReady(
   checkBlur = true,
   neutral?: NeutralPose,
 ): boolean {
-  if (!insideOval || !(checkBlur ? captureQualityOk(face) : trackingQualityOk(face)) || Math.abs(face.roll) > 15) {
+  if (!insideOval || !(checkBlur ? captureQualityOk(face) : trackingQualityOk(face))) {
     return false;
   }
+  if (Math.abs(face.roll) > 15) return false;
   if (pose === "frontal") return Math.abs(face.yaw) <= 10 && Math.abs(face.pitch) <= 14;
   if (!neutral) return false;
   const delta = relative(face, neutral);
   if (Math.abs(delta.roll) > 15) return false;
   if (pose === "vertical") {
-    return Math.abs(delta.yaw) <= 14 && delta.pitch >= 16 && delta.pitch <= 28;
+    return Math.abs(delta.yaw) <= 14 && delta.pitch >= 12 && delta.pitch <= 28;
   }
   if (Math.abs(delta.pitch) > 14) return false;
   if (pose === "left_34") return delta.yaw >= -30 && delta.yaw <= -15;

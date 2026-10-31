@@ -44,8 +44,8 @@ describe("student capture policy", () => {
     expect(poseReady({ ...face, yaw: 18 }, "right_34", true, true, neutral)).toBe(false);
     expect(poseReady({ ...face, yaw: 24 }, "right_34", true, true, neutral)).toBe(true);
     expect(poseReady({ ...face, yaw: -12 }, "left_34", true, true, neutral)).toBe(true);
-    expect(poseReady({ ...face, pitch: 18 }, "vertical", true, true, neutral)).toBe(false);
-    expect(poseReady({ ...face, pitch: 23 }, "vertical", true, true, neutral)).toBe(true);
+    expect(poseReady({ ...face, pitch: 15 }, "vertical", true, true, neutral)).toBe(false);
+    expect(poseReady({ ...face, pitch: 18 }, "vertical", true, true, neutral)).toBe(true);
   });
 
   it("keeps live heat below green completion", () => {

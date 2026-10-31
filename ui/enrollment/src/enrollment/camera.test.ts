@@ -52,16 +52,13 @@ describe("camera startup", () => {
   it("falls back to basic camera mode when preferred constraints are unsupported", async () => {
     const stream = fakeStream();
     const request = vi.fn(async (constraints: MediaStreamConstraints) => {
-      if (constraints.video !== true) throw new DOMException("Unsupported", "OverconstrainedError");
+      const video = constraints.video as MediaTrackConstraints;
+      if (video.width) throw new DOMException("Unsupported", "OverconstrainedError");
       return stream;
     });
     await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
-    expect(request).toHaveBeenCalledTimes(4);
-    expect(request.mock.calls[1]?.[0]).toMatchObject({
-      video: { facingMode: "user", width: { ideal: 1280 } },
-    });
-    expect(request.mock.calls[2]?.[0]).toEqual({ video: { facingMode: "user" }, audio: false });
-    expect(request.mock.calls[3]?.[0]).toEqual({ video: true, audio: false });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1]?.[0]).toEqual({ video: { facingMode: "user" }, audio: false });
   });
 
   it("keeps the front camera if high-resolution FPS mode is unavailable", async () => {
@@ -74,7 +71,18 @@ describe("camera startup", () => {
     });
     await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request.mock.calls[1]?.[0]).toMatchObject({ video: { facingMode: "user" } });
+    expect(request.mock.calls[1]?.[0]).toEqual({ video: { facingMode: "user" }, audio: false });
+  });
+
+  it("uses any camera when facing mode is unavailable", async () => {
+    const stream = fakeStream();
+    const request = vi.fn(async (constraints: MediaStreamConstraints) => {
+      if (constraints.video !== true) throw new DOMException("No matching facing mode", "NotFoundError");
+      return stream;
+    });
+    await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request.mock.calls[2]?.[0]).toEqual({ video: true, audio: false });
   });
 
   it("does not repeat a refused permission request", async () => {

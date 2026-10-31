@@ -36,14 +36,13 @@ async function createLandmarker(
 }
 
 export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker; delegate: Delegate }> {
-  // This fallback SDK chunk is fetched only if the background tracker is unavailable.
   const { FaceLandmarker: Landmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
   const vision = await FilesetResolver.forVisionTasks(FACE_ASSETS.wasm);
   const initialized = async (delegate: Delegate) => {
     const landmarker = await createLandmarker(Landmarker, vision, delegate);
-    const blank = document.createElement("canvas");
-    blank.width = blank.height = 256;
-    try { landmarker.detectForVideo(blank, 1); }
+    const warm = document.createElement("canvas");
+    warm.width = warm.height = 256;
+    try { landmarker.detectForVideo(warm, 1); }
     catch (cause) { landmarker.close(); throw cause; }
     return { landmarker, delegate };
   };

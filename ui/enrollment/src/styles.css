@@ -100,6 +100,24 @@ button.quiet { background: transparent; color: #bdbdbd; }
   z-index: 5;
   pointer-events: none;
 }
+.quick-diagnostics {
+  position: fixed;
+  top: max(12px, calc(env(safe-area-inset-top) + 6px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: calc(100vw - 24px);
+  padding: 6px 9px;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  background: #080808c9;
+  color: #ddd;
+  font: 600 10px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: none;
+}
 .camera-assembly {
   pointer-events: none;
   position: absolute;
@@ -139,10 +157,6 @@ button.quiet { background: transparent; color: #bdbdbd; }
   pointer-events: none;
   border-radius: inherit;
 }
-.face-oval.preparing .preview { opacity: .35; }
-.face-oval.preparing .pose-dot, .face-oval.preparing .face-markers { visibility: hidden; }
-.face-oval.preparing .oval-border { border-color: #777; box-shadow: none; }
-.preparing-state { align-items: center; }
 .oval-border {
   position: absolute;
   inset: -1px;
@@ -155,11 +169,6 @@ button.quiet { background: transparent; color: #bdbdbd; }
   border-color: #51d87b;
   box-shadow: 0 0 22px #51d87b70, inset 0 0 15px #0008;
   animation: frontal-success .4s ease-out;
-}
-.face-oval.preparing.locked .oval-border {
-  border-color: #777;
-  box-shadow: none;
-  animation: none;
 }
 @keyframes frontal-success {
   50% { scale: 1.025; }

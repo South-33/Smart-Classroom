@@ -10,12 +10,7 @@ const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 const FALLBACK_FRONT_CAMERA: MediaStreamConstraints = {
-  video: {
-    facingMode: "user",
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
-    frameRate: { ideal: 60 },
-  },
+  video: { facingMode: "user" },
   audio: false,
 };
 
@@ -39,7 +34,6 @@ export function requestCameraStream(timeoutMs = 15_000, request?: CameraRequest)
       const options = [
         ENROLLMENT_CAMERA_CONSTRAINTS,
         FALLBACK_FRONT_CAMERA,
-        { video: { facingMode: "user" }, audio: false },
         { video: true, audio: false },
       ] satisfies MediaStreamConstraints[];
       for (let i = 0; i < options.length; i++) {

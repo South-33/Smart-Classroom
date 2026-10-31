@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { action, internalMutation, internalQuery } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { frameGuidanceMetadata } from "./enrollmentValidators";
 
@@ -64,6 +64,85 @@ function optionalFrameFields(frame: OptionalFrameFields): OptionalFrameFields {
   if (frame.guidance !== undefined) fields.guidance = frame.guidance;
   return fields;
 }
+
+export const claimExpiredEnrollmentCleanup = internalMutation({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    now: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get("enrollmentSessions", args.sessionId);
+    if (!session || session.sourceMediaState === "purged") {
+      return { claimed: false, objectKeys: [] as string[] };
+    }
+    if (session.status !== "created" && session.status !== "uploading" && session.status !== "canceled") {
+      return { claimed: false, objectKeys: [] as string[] };
+    }
+    if (
+      session.status !== "canceled"
+      && (!session.sessionTokenExpiresAt || session.sessionTokenExpiresAt > args.now)
+    ) {
+      return { claimed: false, objectKeys: [] as string[] };
+    }
+
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    const objectKeys = [...new Set(frames.flatMap((frame) => [
+      frame.objectKey,
+      ...(frame.processingObjectKey ? [frame.processingObjectKey] : []),
+    ]))];
+    if (session.status !== "canceled") {
+      await ctx.db.patch(args.sessionId, {
+        status: "canceled",
+        error: "Enrollment session expired before completion",
+        updatedAt: args.now,
+      });
+    }
+    return { claimed: true, objectKeys };
+  },
+});
+
+export const finishExpiredEnrollmentCleanup = internalMutation({
+  args: { sessionId: v.id("enrollmentSessions"), now: v.number() },
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get("enrollmentSessions", args.sessionId);
+    if (!session || session.status !== "canceled") return false;
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const frame of frames) await ctx.db.delete(frame._id);
+    await ctx.db.patch(args.sessionId, {
+      frameCount: 0,
+      sourceMediaState: "purged",
+      sourceMediaExpectedCount: 0,
+      sourceMediaVerifiedCount: 0,
+      sourceMediaUpdatedAt: args.now,
+      updatedAt: args.now,
+    });
+    return true;
+  },
+});
+
+export const cleanupExpiredEnrollment = internalAction({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const plan = await ctx.runMutation(internal.r2.claimExpiredEnrollmentCleanup, {
+      sessionId: args.sessionId,
+      now: Date.now(),
+    });
+    if (!plan.claimed) return;
+    if (plan.objectKeys.length) {
+      await ctx.runAction(internal.r2Node.deleteFrameObjects, { objectKeys: plan.objectKeys });
+    }
+    await ctx.runMutation(internal.r2.finishExpiredEnrollmentCleanup, {
+      sessionId: args.sessionId,
+      now: Date.now(),
+    });
+  },
+});
 
 export const reserveFrames = internalMutation({
   args: {

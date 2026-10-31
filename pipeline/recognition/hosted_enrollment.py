@@ -594,7 +594,10 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
     if neutral_calibrated:
         if guidance.get("poseTrusted") is not True or guidance.get("captureEligible") is not True:
             return False
-        legacy_relative = "holdProgress" not in guidance
+        legacy_relative = all(
+            field in guidance
+            for field in ("brightnessMean", "brightnessStd", "stability")
+        )
         try:
             blur = float(guidance["blurScore"])
             center = float(guidance["centerOffset"])
@@ -616,12 +619,6 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
             except (KeyError, TypeError, ValueError):
                 return False
             if not (65.0 <= brightness <= 215.0 and contrast >= 18.0 and stability <= 0.012):
-                return False
-        else:
-            try:
-                if float(guidance["holdProgress"]) < 1.0:
-                    return False
-            except (TypeError, ValueError):
                 return False
         if not legacy_relative:
             if abs(pose_roll) > 15.0:

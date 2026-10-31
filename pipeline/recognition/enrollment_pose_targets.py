@@ -3,7 +3,7 @@ from __future__ import annotations
 # Moderate vertical poses preserve eye visibility. The downward target is
 # intentionally shallower because a deep chin tuck is uncomfortable and hides
 # more useful face geometry. Keep these values aligned with ui/enrollment/src/faceGuidance.ts.
-VERTICAL_PITCH_MIN_DEG = 16.0
+VERTICAL_PITCH_MIN_DEG = 12.0
 VERTICAL_PITCH_MAX_DEG = 28.0
 DOWN_PITCH_MIN_DEG = -20.0
 DOWN_PITCH_MAX_DEG = -14.0

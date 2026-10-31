@@ -113,6 +113,11 @@ export const createSession = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    await ctx.scheduler.runAfter(
+      SESSION_TOKEN_TTL_MS,
+      internal.r2.cleanupExpiredEnrollment,
+      { sessionId },
+    );
     return {
       sessionId,
       sessionToken: args.sessionToken,

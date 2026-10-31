@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
@@ -6,7 +6,7 @@ import type { FaceTracker } from "./faceTracker";
 import type { FaceGuidanceResult, FaceLandmark } from "./faceGuidance";
 import { STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
 import { requestCameraStream } from "./enrollment/camera";
-import { startScan, type ScanTrackerState } from "./enrollment/scan";
+import { startScan } from "./enrollment/scan";
 import { deadline, putJpeg } from "./enrollment/upload";
 
 type Stage = "name" | "permission" | "scan" | "finishing" | "done" | "error";
@@ -24,8 +24,6 @@ const client = convexUrl ? new ConvexReactClient(convexUrl) : null;
 const POSES = STUDENT_CAPTURE_POSES;
 const DEBUG = new URLSearchParams(location.search).has("debug");
 
-// Render the name screen first, then download MediaPipe immediately without
-// blocking the page's first paint or asking for camera permission.
 const loadTracker = () => import("./faceTracker").then((module) => module.loadFaceTracker());
 const restartTracker = () => import("./faceTracker").then((module) => module.retryFaceTracker());
 
@@ -53,7 +51,7 @@ function metadata(pose: CapturePose, f: FaceGuidanceResult, neutral: NeutralPose
   const relativeRoll = neutral ? f.roll - neutral.roll : 0;
   return { poseBucket: pose, yaw: f.yaw, pitch: f.pitch, roll: f.roll, scale: f.scale,
     centerOffset: f.centerOffset, blurScore: f.blurScore, faceCount: f.faceCount, guideOk: true,
-    holdProgress: 1, relativeYaw, relativePitch, relativeRoll,
+    relativeYaw, relativePitch, relativeRoll,
     neutralCalibrated: Boolean(neutral), captureEligible: true, poseTrusted: Boolean(neutral) };
 }
 
@@ -73,12 +71,7 @@ function Enrollment() {
   const [stage, setStage] = useState<Stage>("name");
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("Look straight ahead");
-  const [cameraReady, setCameraReady] = useState(false);
-  const [trackerState, setTrackerState] = useState<"loading" | "ready" | ScanTrackerState>("loading");
-  const [trackerEpoch, setTrackerEpoch] = useState(0);
-  const [ovalHeat, setOvalHeat] = useState(0);
   const [failureReason, setFailureReason] = useState("");
-  const [heat, setHeat] = useState<Partial<Record<CapturePose, number>>>({});
   const [done, setDone] = useState<CapturePose[]>([]);
   const [errorMode, setErrorMode] = useState<"upload" | "scan" | "camera">("upload");
   const [stats, setStats] = useState("");
@@ -88,6 +81,12 @@ function Enrollment() {
   const video = useRef<HTMLVideoElement | null>(null);
   const oval = useRef<HTMLDivElement | null>(null);
   const marks = useRef<HTMLCanvasElement | null>(null);
+  const quickDiagnostics = useRef<HTMLDivElement | null>(null);
+  const quickDiagnosticsValue = useRef<{ text: string; at: number } | null>(null);
+  const scanPrompt = useRef<HTMLHeadingElement | null>(null);
+  const topDot = useRef<HTMLSpanElement | null>(null);
+  const leftDot = useRef<HTMLSpanElement | null>(null);
+  const rightDot = useRef<HTMLSpanElement | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<FaceTracker | null>(null);
   const run = useRef<Run | null>(null);
@@ -96,28 +95,19 @@ function Enrollment() {
 
   useEffect(() => {
     alive.current = true;
-    let canceled = false;
     const began = performance.now();
     void loadTracker().then((model) => {
-      if (canceled) return;
-      diagnostics.current.trackerInitializationMs = Math.round(performance.now() - began);
+      if (!alive.current) return;
       tracker.current = model;
-      if (alive.current) {
-        setTrackerState("ready");
-        setTrackerEpoch((value) => value + 1);
-      }
+      diagnostics.current.trackerInitializationMs = Math.round(performance.now() - began);
     }).catch((cause) => {
-      if (canceled || !alive.current) return;
+      if (!alive.current) return;
       setDebugError(cause instanceof Error ? cause.message : "Tracker initialization failed");
-      setTrackerState("failed");
     });
     return () => {
-      canceled = true;
       alive.current = false;
       run.current?.abort.abort();
       stream.current?.getTracks().forEach((track) => track.stop());
-      // The tracker belongs to the page, not the React effect. StrictMode
-      // replays effects in development, but the cached tracker stays usable.
       void audio.current?.close();
     };
   }, []);
@@ -141,23 +131,36 @@ function Enrollment() {
     }, 180000);
     return () => clearTimeout(timeout);
   }, [stage]);
+  useEffect(() => {
+    if (stage !== "scan") return;
+    const id = window.setInterval(() => {
+      const element = quickDiagnostics.current;
+      const value = quickDiagnosticsValue.current;
+      if (!element) return;
+      if (!value) {
+        element.textContent = "TRACK measuring...";
+        return;
+      }
+      const age = (performance.now() - value.at) / 1000;
+      element.textContent = age > 2 ? `${value.text}\nLAST ${age.toFixed(1)}s ago` : value.text;
+    }, 500);
+    return () => clearInterval(id);
+  }, [stage]);
 
   function stopCamera() {
     const current = stream.current;
     stream.current = null;
     if (video.current) video.current.srcObject = null;
     current?.getTracks().forEach((track) => track.stop());
-    setCameraReady(false);
   }
   function reset() {
     run.current?.abort.abort();
     run.current = null;
     setDone([]);
-    setHeat({});
-    setOvalHeat(0);
+    paintGuidance(0, {});
+    drawPoints(null);
     setFailureReason("");
     setCurrentSession(null);
-    setTrackerState(tracker.current ? "ready" : "loading");
     setStats("");
     setDebugError("");
     setCopyStatus("Copy diagnostics");
@@ -198,8 +201,12 @@ function Enrollment() {
       void audio.current.resume().catch(() => undefined);
     } catch { /* Audio is optional. */ }
     try {
-      const camera = await requestCameraStream();
+      const began = performance.now();
+      const modelPromise = tracker.current ? Promise.resolve(tracker.current) : loadTracker();
+      const [camera, model] = await Promise.all([requestCameraStream(), modelPromise]);
       if (!valid(r)) { camera.getTracks().forEach((track) => track.stop()); return; }
+      tracker.current = model;
+      diagnostics.current.trackerInitializationMs ??= Math.round(performance.now() - began);
       stream.current = camera;
       camera.getVideoTracks()[0]?.addEventListener("ended", () => {
         if (!valid(r) || stream.current !== camera) return;
@@ -209,17 +216,17 @@ function Enrollment() {
       }, { once: true });
       if (!video.current) throw new Error("NO_PREVIEW");
       video.current.srcObject = camera;
-      setStage("scan");
-      setCameraReady(true);
       await video.current.play();
+      setStage("scan");
       if (DEBUG) {
         const s = camera.getVideoTracks()[0]?.getSettings();
         setStats("camera " + s?.width + "x" + s?.height + " " + s?.frameRate + "fps");
       }
     } catch (cause) {
       stopCamera();
-      setDebugError(cause instanceof Error ? cause.message : "Camera unavailable");
-      setPrompt("Camera unavailable");
+      console.warn("Enrollment scan startup failed", cause);
+      setDebugError(cause instanceof Error ? cause.message : "Scan startup failed");
+      setPrompt("Couldn't start scan");
       setStage("permission");
     }
   }
@@ -257,6 +264,12 @@ function Enrollment() {
         p.y * player.videoHeight * scale - dy, 2, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  function paintGuidance(ovalValue: number, values: Partial<Record<CapturePose, number>>) {
+    oval.current?.style.setProperty("--heat", String(Math.round(ovalValue * 125)));
+    topDot.current?.style.setProperty("--heat", String(Math.round((values.vertical ?? 0) * 125)));
+    leftDot.current?.style.setProperty("--heat", String(Math.round((values.left_34 ?? 0) * 125)));
+    rightDot.current?.style.setProperty("--heat", String(Math.round((values.right_34 ?? 0) * 125)));
   }
 
   async function uploadOne(r: Run, frame: Frame): Promise<Uploaded> {
@@ -355,15 +368,23 @@ function Enrollment() {
       return;
     }
     stopCamera();
-    reset();
+    run.current?.abort.abort();
+    if (errorMode === "scan") {
+      try { tracker.current = await restartTracker(); }
+      catch (cause) {
+        setDebugError(cause instanceof Error ? cause.message : "Tracker restart failed");
+        setFailureReason("Face tracker could not restart.");
+        setStage("error");
+        return;
+      }
+    }
     await start();
   }
 
   useEffect(() => {
-    if (stage !== "scan" || !cameraReady || !tracker.current || !video.current || !oval.current) return;
+    if (stage !== "scan" || !tracker.current || !video.current || !oval.current) return;
     const r = run.current;
     if (!r) return;
-    setTrackerState("ready");
     return startScan({
       video: video.current,
       oval: oval.current,
@@ -371,18 +392,12 @@ function Enrollment() {
       signal: r.abort.signal,
       initialCaptured: [...r.captured],
       initialNeutral: r.baseline,
-      restartTracker,
-      onTrackerRecovered(next) { tracker.current = next; },
-      onTrackerState(state) {
-        if (!valid(r)) return;
-        diagnostics.current = { ...diagnostics.current, trackerState: state };
-        setTrackerState(state);
-      },
       onUpdate(update) {
         if (!valid(r)) return;
-        setPrompt(update.prompt);
-        setOvalHeat(update.ovalHeat);
-        setHeat(update.heat);
+        if (scanPrompt.current && scanPrompt.current.textContent !== update.prompt) {
+          scanPrompt.current.textContent = update.prompt;
+        }
+        paintGuidance(update.ovalHeat, update.heat);
         drawPoints(update.landmarks);
       },
       onCapture(capture, captured) {
@@ -400,10 +415,22 @@ function Enrollment() {
         const error = cause instanceof Error ? cause.message : "Face tracker failed";
         diagnostics.current = { ...diagnostics.current, lastTrackerError: error };
         setDebugError(error);
-        setTrackerState("failed");
+        setFailureReason("Face tracking stopped. Please retry the scan.");
+        setErrorMode("scan");
+        setStage("error");
       },
-      onDiagnostics: DEBUG ? (value, label) => {
+      onDiagnostics: (value, label) => {
         const settings = stream.current?.getVideoTracks()[0]?.getSettings();
+        const trackerInfo = value.tracker as { delegate?: string } | undefined;
+        const face = value.face as { yaw?: number; pitch?: number; roll?: number; count?: number } | undefined;
+        const src = document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src") ?? "";
+        const build = /main-([^.]+)\.js/.exec(src)?.[1]?.slice(0, 7) ?? "dev";
+        const trackedFps = Number(value.trackedFps ?? 0);
+        const meanTaskMs = Number(value.meanTaskMs ?? 0);
+        const line1 = `BUILD ${build}  CAM ${settings?.width ?? "?"}Ã—${settings?.height ?? "?"}@${Math.round(settings?.frameRate ?? 0)}`;
+        const line2 = `TRACK ${trackerInfo?.delegate ?? "?"} ${trackedFps}fps ${meanTaskMs}ms  FACE ${face?.count ?? 0}  Y ${Math.round(face?.yaw ?? 0)} P ${Math.round(face?.pitch ?? 0)} R ${Math.round(face?.roll ?? 0)}`;
+        quickDiagnosticsValue.current = { text: `${line1}\n${line2}`, at: performance.now() };
+        if (quickDiagnostics.current) quickDiagnostics.current.textContent = `${line1}\n${line2}`;
         diagnostics.current = {
           ...diagnostics.current,
           build: document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src"),
@@ -411,27 +438,12 @@ function Enrollment() {
           camera: { width: settings?.width, height: settings?.height, frameRate: settings?.frameRate },
           ...value,
         };
-        setStats(label);
-      } : undefined,
+        if (DEBUG) setStats(label);
+      },
     });
-  }, [stage, cameraReady, trackerEpoch]);
+  }, [stage]);
 
-  const scanning = stage === "scan" && trackerState === "tracking";
-  const preparing = stage === "scan" && trackerState !== "tracking";
-  const trackerRetry = trackerState === "failed" && <button onClick={() => {
-    setTrackerState("recovering");
-    setOvalHeat(0);
-    setHeat({});
-    drawPoints(null);
-    void restartTracker().then((ready) => {
-      tracker.current = ready;
-      setTrackerState("ready");
-      setTrackerEpoch((value) => value + 1);
-    }).catch((cause) => {
-      setDebugError(cause instanceof Error ? cause.message : "Tracker restart failed");
-      setTrackerState("failed");
-    });
-  }}>Retry</button>;
+  const scanning = stage === "scan";
   function startOver() {
     stopCamera();
     reset();
@@ -439,18 +451,14 @@ function Enrollment() {
     setStage("name");
   }
   return <main className="enrollment">
-    <div className="camera-assembly" aria-hidden={!(scanning || preparing || (stage === "permission" && cameraReady))}>
-      <div className={"face-oval" + (preparing ? " preparing" : "") + (done.includes("frontal") ? " locked" : "")} ref={oval}
-        style={{ "--heat": Math.round(ovalHeat * 125) } as CSSProperties}>
+    <div className="camera-assembly" aria-hidden={!scanning}>
+      <div className={"face-oval" + (done.includes("frontal") ? " locked" : "")} ref={oval}>
         <video className="preview" ref={video} autoPlay muted playsInline />
         <canvas className="face-markers" ref={marks} aria-hidden="true" />
         <div className="oval-border" />
-        <span className={"pose-dot top" + (done.includes("vertical") ? " locked" : "")}
-          style={{ "--heat": Math.round((heat.vertical ?? 0) * 125) } as CSSProperties} />
-        <span className={"pose-dot left" + (done.includes("left_34") ? " locked" : "")}
-          style={{ "--heat": Math.round((heat.left_34 ?? 0) * 125) } as CSSProperties} />
-        <span className={"pose-dot right" + (done.includes("right_34") ? " locked" : "")}
-          style={{ "--heat": Math.round((heat.right_34 ?? 0) * 125) } as CSSProperties} />
+        <span ref={topDot} className={"pose-dot top" + (done.includes("vertical") ? " locked" : "")} />
+        <span ref={leftDot} className={"pose-dot left" + (done.includes("left_34") ? " locked" : "")} />
+        <span ref={rightDot} className={"pose-dot right" + (done.includes("right_34") ? " locked" : "")} />
       </div>
     </div>
     {stage === "name" ? <form className="name-form" onSubmit={(e) => { void start(e); }}>
@@ -459,14 +467,8 @@ function Enrollment() {
       <button type="submit" disabled={!name.trim()}>Continue</button>
     </form> : stage === "permission" ? <section className="center-state" role="status">
       <h1>{prompt}</h1>{prompt !== "Opening camera" && <button onClick={() => { void start(); }}>Retry</button>}
-    </section> : preparing ? <section className="center-state preparing-state" role="status" aria-busy={trackerState !== "failed"}>
-      {trackerState !== "failed" && <span className="spinner" aria-hidden="true" />}
-      <h1>{trackerState === "failed" ? "Tracker unavailable" : trackerState === "recovering" ? "Restarting tracker" : "Preparing your scan"}</h1>
-      {trackerState !== "failed" && <p>This may take a few seconds the first time.</p>}
-      {trackerRetry}
     </section> : scanning ? <section className="scan-controls" aria-live="polite">
-      <h1>{prompt}</h1>
-      {trackerRetry}
+      <h1 ref={scanPrompt}>Fit your face in the oval</h1>
     </section> : stage === "finishing" ? <section className="center-state" role="status">
       <div className="done-mark"><span className="spinner" /></div><h1>Finishing</h1>
     </section> : stage === "done" ? <section className="center-state">
@@ -490,7 +492,8 @@ function Enrollment() {
         void navigator.clipboard.writeText(JSON.stringify(diagnostics.current, null, 2))
           .then(() => setCopyStatus("Copied"), () => setCopyStatus("Copy failed"));
       }}>{copyStatus}</button>
-      {(stage === "error" || trackerState === "failed") && debugError && <p>{debugError}</p>}
+      {debugError && <p>{debugError}</p>}
     </div>}
+    {stage === "scan" && <div className="quick-diagnostics" ref={quickDiagnostics}>TRACK measuring...</div>}
   </main>;
 }

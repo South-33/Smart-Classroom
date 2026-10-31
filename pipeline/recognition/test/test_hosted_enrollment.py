@@ -44,12 +44,9 @@ def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
         "relativeRoll": 0.0,
         "centerOffset": 0.04,
         "scale": 0.42,
-        "brightnessMean": 135.0,
-        "brightnessStd": 42.0,
         "blurScore": 95.0,
         "faceCount": 1,
         "guideOk": True,
-        "holdProgress": 1.0,
         "neutralCalibrated": True,
         "captureEligible": True,
         "poseTrusted": True,
@@ -127,13 +124,14 @@ def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -
     guidance["faceCount"] = 2
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
     guidance["faceCount"] = 1
-    guidance["holdProgress"] = 0.9
+    guidance["relativeYaw"] = -8.0
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
 
 
 def test_existing_neutral_calibrated_sessions_without_hold_progress_still_finish() -> None:
     guidance = _trusted_browser_guidance("left_34")
-    guidance.pop("holdProgress")
+    guidance["brightnessMean"] = 135.0
+    guidance["brightnessStd"] = 42.0
     guidance["stability"] = 0.008
     guidance["relativeYaw"] = -34.0  # Accepted by the older, wider band.
     assert hosted._browser_pose_metadata_trusted("left_34", guidance) is True
@@ -178,10 +176,10 @@ def test_hosted_vertical_pose_gate_uses_moderate_bounded_pitch() -> None:
     up = _trusted_browser_guidance("vertical")
     down = _trusted_browser_guidance("down")
 
-    for pitch in (16.0, 22.0, 28.0):
+    for pitch in (12.0, 22.0, 28.0):
         up["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("vertical", up) is True
-    for pitch in (15.9, 28.1, 36.0):
+    for pitch in (11.9, 28.1, 36.0):
         up["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("vertical", up) is False
 
