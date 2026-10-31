@@ -27,7 +27,10 @@ export function onCameraFrame(
   forceAnimationFrame = false,
 ): () => void {
   if (!forceAnimationFrame && typeof video.requestVideoFrameCallback === "function") {
-    const id = video.requestVideoFrameCallback((time, info) => next(time, info.mediaTime));
+    // A presented-frame count is a more useful identity for live camera frames
+    // than a media timeline timestamp, which may repeat or be coarse.
+    const id = video.requestVideoFrameCallback((time, info) => next(time,
+      Number.isFinite(info.presentedFrames) ? info.presentedFrames : info.mediaTime));
     return () => video.cancelVideoFrameCallback(id);
   }
   const id = requestAnimationFrame((time) => {

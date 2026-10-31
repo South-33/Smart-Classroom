@@ -373,7 +373,11 @@ function Enrollment() {
       initialNeutral: r.baseline,
       restartTracker,
       onTrackerRecovered(next) { tracker.current = next; },
-      onTrackerState(state) { if (valid(r)) setTrackerState(state); },
+      onTrackerState(state) {
+        if (!valid(r)) return;
+        diagnostics.current = { ...diagnostics.current, trackerState: state };
+        setTrackerState(state);
+      },
       onUpdate(update) {
         if (!valid(r)) return;
         setPrompt(update.prompt);
@@ -393,7 +397,9 @@ function Enrollment() {
       onComplete() { if (valid(r)) void finish(r); },
       onError(cause) {
         if (!valid(r)) return;
-        setDebugError(cause instanceof Error ? cause.message : "Face tracker failed");
+        const error = cause instanceof Error ? cause.message : "Face tracker failed";
+        diagnostics.current = { ...diagnostics.current, lastTrackerError: error };
+        setDebugError(error);
         setTrackerState("failed");
       },
       onDiagnostics: DEBUG ? (value, label) => {
@@ -484,7 +490,7 @@ function Enrollment() {
         void navigator.clipboard.writeText(JSON.stringify(diagnostics.current, null, 2))
           .then(() => setCopyStatus("Copied"), () => setCopyStatus("Copy failed"));
       }}>{copyStatus}</button>
-      {stage === "error" && debugError && <p>{debugError}</p>}
+      {(stage === "error" || trackerState === "failed") && debugError && <p>{debugError}</p>}
     </div>}
   </main>;
 }

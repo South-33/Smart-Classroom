@@ -27,6 +27,15 @@ it("uses camera delivery callbacks and cancels them on cleanup", () => {
   expect(cancelVideoFrameCallback).toHaveBeenCalledWith(42);
 });
 
+it("uses presented frame count for live camera freshness even with repeated media timestamps", () => {
+  const requestVideoFrameCallback = vi.fn((_next: VideoFrameRequestCallback) => 7);
+  const video = { requestVideoFrameCallback, cancelVideoFrameCallback: vi.fn() } as unknown as HTMLVideoElement;
+  const next = vi.fn();
+  onCameraFrame(video, next);
+  requestVideoFrameCallback.mock.calls[0][0](11, { mediaTime: 0, presentedFrames: 12 } as VideoFrameCallbackMetadata);
+  expect(next).toHaveBeenCalledWith(11, 12);
+});
+
 it("freezes synchronously on browsers without bitmap support", async () => {
   vi.stubGlobal("createImageBitmap", undefined);
   const drawImage = vi.fn();

@@ -12,6 +12,7 @@ import {
 } from "./capturePolicy";
 import { freezeCameraFrame, onCameraFrame } from "./cameraFrame";
 import { faceSharpness, MIN_FACE_SHARPNESS } from "./sharpness";
+import { createPoseSmoother } from "./smoothPose";
 
 const TRACKING_SIDE = 512;
 const HOLD_MS = 220;
@@ -95,13 +96,17 @@ export function startScan(options: ScanOptions): () => void {
   let candidateBusy = false;
   let neutral: NeutralPose | null = options.initialNeutral ?? null;
   const captured = new Set<CapturePose>(options.initialCaptured ?? []);
+  const smoother = createPoseSmoother();
 
   let reportAt = performance.now();
   let reportSamples = 0;
   let reportTaskMs = 0;
   let reportTotalMs = 0;
 
-  const clearLive = (prompt: string) => options.onUpdate({ prompt, landmarks: null, ovalHeat: 0, heat: {} });
+  const clearLive = (prompt: string) => {
+    smoother.reset();
+    options.onUpdate({ prompt, landmarks: null, ovalHeat: 0, heat: {} });
+  };
   const valid = () => active && !options.signal.aborted;
   const resetHold = () => { heldPose = undefined; heldAt = 0; heldFrames = 0; };
   const fail = (cause: unknown) => {
@@ -213,7 +218,7 @@ export function startScan(options: ScanOptions): () => void {
       inferenceFailures = 0;
       options.onTrackerState("tracking");
 
-      const face = observed.result;
+      const { face, points } = smoother.next(observed.result, observed.landmarks, time);
       const inside = faceFitsOval(
         face, sourceWidth, sourceHeight,
         options.oval.clientWidth, options.oval.clientHeight,
@@ -236,7 +241,7 @@ export function startScan(options: ScanOptions): () => void {
 
       options.onUpdate({
         prompt: near ? "Hold still" : promptFor(face, inside, pending[0] ?? "frontal"),
-        landmarks: observed.landmarks,
+        landmarks: points,
         ovalHeat: framingHeat(face, inside),
         heat: Object.fromEntries(((["vertical", "left_34", "right_34"] as CapturePose[])).map((pose) => [
           pose, poseHeat(face, pose, framed, neutral ?? undefined),

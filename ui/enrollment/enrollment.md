@@ -30,6 +30,13 @@ frame only after the prior analysis finishes. `requestVideoFrameCallback` is the
 preferred scheduler, with requestAnimationFrame as a compatibility fallback.
 There is no inference queue and no live GPU/CPU retuning.
 
+Face Landmarker V2 remains the one browser model. Two-face detection is retained
+to reject bystanders; MediaPipe's built-in smoothing is disabled when tracking
+more than one face. A small time-based adaptive filter stabilizes visible pose,
+five facial markers, framing and heat; it resets when the face disappears.
+The final frozen capture still uses raw landmarks and quality checks. Video-frame
+freshness prefers `presentedFrames` over potentially repeated media timestamps.
+
 Lighting guidance rejects only severe near-black or clipped-highlight face crops.
 The browser does not try to duplicate the Jetson's final biometric quality model.
 Sharpness is measured only on capture candidates. Missing or stalled tracking
