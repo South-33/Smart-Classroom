@@ -73,6 +73,7 @@ export function faceFocus(
     tileVariance(0, TILE), tileVariance(TILE, TILE), tileVariance(TILE * 2, TILE),
     tileVariance(0, TILE * 2), tileVariance(TILE, TILE * 2), tileVariance(TILE * 2, TILE * 2),
   ].sort((a, b) => a - b);
-  // Median detail means several parts of the face must be genuinely sharp.
-  return Math.round(scores[4]);
+  // Require both good median detail and enough detail in the weaker tiles.
+  // This prevents a few sharp glasses/eye edges from carrying a blurred face.
+  return Math.round(Math.min(scores[4], scores[2] * 2));
 }
