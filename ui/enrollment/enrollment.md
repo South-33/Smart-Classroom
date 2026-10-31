@@ -85,6 +85,13 @@ No Convex API/schema migration is required. Deploy the backward-compatible
 Jetson worker BEFORE enabling four-view enrollment on Vercel. Vercel requires
 only the public VITE_CONVEX_URL; R2 keys remain backend secrets.
 
+Source verification streams and hashes up to four R2 bodies concurrently;
+larger legacy sessions run in groups of four. Each image still requires the
+complete byte count and SHA-256 match before enrollment proceeds. This removes
+serial network waiting without another Jetson GPU task or whole-image buffers.
+The [source verification check](../../backend/receipts/enrollment-source-verification-20261031.json)
+retains unchanged hash/size results and the limits of its production timing sample.
+
 Cloudflare R2 requires an explicit bucket CORS policy for browser uploads.
 Replace the example origin with the exact production enrollment URL:
 

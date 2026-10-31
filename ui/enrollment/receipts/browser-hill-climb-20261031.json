@@ -540,5 +540,20 @@
     "Production typecheck/Knip/Vite build passes",
     "All four browser configurations complete four poses and eight mock PUTs",
     "Chromium/Firefox moving fixture produces no upload before it stops"
-  ]
+  ],
+  "source_hash_normalization": "LF line endings, matching Git blobs",
+  "production_smoke": {
+    "main": "/assets/main-ForMSUVc.js",
+    "worker": "worker",
+    "delegate": "GPU",
+    "emptyFaces": 0,
+    "preloads": [
+      "face_landmarker.task",
+      "vision_wasm_internal.wasm"
+    ],
+    "foregroundSdkDownloaded": false,
+    "errors": [],
+    "source_commit": "31384f90",
+    "scope": "Public name screen, real deployed model and empty-frame RPC; no camera permission, upload or identity write."
+  }
 }

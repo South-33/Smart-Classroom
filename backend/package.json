@@ -8,6 +8,7 @@
     "./sessionPolicy": "./sessionPolicy.ts"
   },
   "scripts": {
+    "test": "node --test test/*.test.ts",
     "dev": "convex dev",
     "deploy": "convex deploy",
     "typecheck": "tsc --noEmit --pretty false -p convex/tsconfig.json"

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v } from "convex/values";
-import { internalAction } from "./_generated/server";
+import { internalAction } from "./_generated/server.js";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -108,44 +108,47 @@ export const verifyFrameObjects = internalAction({
       error?: string;
     }>;
 
-    for (const frame of args.frames) {
-      try {
-        const response = await client.send(new GetObjectCommand({
-          Bucket: bucket,
-          Key: frame.objectKey,
-        }));
-        if (!response.Body) {
-          results.push({ objectKey: frame.objectKey, status: "missing", error: "empty_body" });
-          continue;
+    // Four phone views can verify together. Bound older, larger enrollments
+    // and stream each body so parallel reads do not retain whole images.
+    for (let offset = 0; offset < args.frames.length; offset += 4) {
+      results.push(...await Promise.all(args.frames.slice(offset, offset + 4).map(async (frame): Promise<(typeof results)[number]> => {
+        try {
+          const response = await client.send(new GetObjectCommand({
+            Bucket: bucket,
+            Key: frame.objectKey,
+          }));
+          if (!response.Body) {
+            return { objectKey: frame.objectKey, status: "missing", error: "empty_body" };
+          }
+          const hash = createHash("sha256");
+          let sizeBytes = 0;
+          for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+            sizeBytes += chunk.byteLength;
+            hash.update(chunk);
+          }
+          const sha256 = hash.digest("hex");
+          const hasCompleteManifest = frame.expectedSizeBytes !== undefined && frame.expectedSha256 !== undefined;
+          const sizeMatches = hasCompleteManifest && frame.expectedSizeBytes === sizeBytes;
+          const hashMatches = hasCompleteManifest && frame.expectedSha256?.toLowerCase() === sha256;
+          return {
+            objectKey: frame.objectKey,
+            status: hasCompleteManifest && sizeMatches && hashMatches ? "verified" : "corrupt",
+            sha256,
+            sizeBytes,
+            error: hasCompleteManifest
+              ? (sizeMatches && hashMatches ? undefined : "manifest_mismatch")
+              : "missing_upload_manifest",
+          };
+        } catch (error) {
+          const statusCode = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+          const name = String((error as { name?: string }).name ?? "");
+          return {
+            objectKey: frame.objectKey,
+            status: statusCode === 404 || name === "NoSuchKey" ? "missing" : "corrupt",
+            error: statusCode === 404 || name === "NoSuchKey" ? "not_found" : "read_failed",
+          };
         }
-        const hash = createHash("sha256");
-        let sizeBytes = 0;
-        for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
-          sizeBytes += chunk.byteLength;
-          hash.update(chunk);
-        }
-        const sha256 = hash.digest("hex");
-        const hasCompleteManifest = frame.expectedSizeBytes !== undefined && frame.expectedSha256 !== undefined;
-        const sizeMatches = hasCompleteManifest && frame.expectedSizeBytes === sizeBytes;
-        const hashMatches = hasCompleteManifest && frame.expectedSha256?.toLowerCase() === sha256;
-        results.push({
-          objectKey: frame.objectKey,
-          status: hasCompleteManifest && sizeMatches && hashMatches ? "verified" : "corrupt",
-          sha256,
-          sizeBytes,
-          error: hasCompleteManifest
-            ? (sizeMatches && hashMatches ? undefined : "manifest_mismatch")
-            : "missing_upload_manifest",
-        });
-      } catch (error) {
-        const statusCode = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-        const name = String((error as { name?: string }).name ?? "");
-        results.push({
-          objectKey: frame.objectKey,
-          status: statusCode === 404 || name === "NoSuchKey" ? "missing" : "corrupt",
-          error: statusCode === 404 || name === "NoSuchKey" ? "not_found" : "read_failed",
-        });
-      }
+      })));
     }
 
     return { results };

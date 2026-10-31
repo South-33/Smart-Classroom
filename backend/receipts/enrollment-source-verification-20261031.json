@@ -1,0 +1,52 @@
+{
+  "date": "2026-10-31",
+  "kind": "bounded_parallel_enrollment_source_verification",
+  "method": "Run existing internal r2Node:verifyFrameObjects against the same four uploaded source objects, three calls before and three after deployment. No enrollment or identity writes. Time comes from Convex completion logs; CLI wall time includes authentication/network/process overhead.",
+  "limits": [
+    "Small sample, different network/time windows approximately 11.7 hours apart. Not a controlled A/B or a full enrollment-completion benchmark.",
+    "Deployment also advanced the existing Convex function runtime from1.46.0 to the repository-pinned1.48.0. The timing difference cannot be attributed entirely to concurrent reads.",
+    "No new recognition accuracy or loaded Jetson capacity claim."
+  ],
+  "maximum_concurrent_reads": 4,
+  "whole_image_buffering": false,
+  "source_count": 4,
+  "all_hashes_sizes_statuses_unchanged": true,
+  "server_execution_ms": {
+    "serial": [
+      2748.117,
+      1163.011,
+      1133.111
+    ],
+    "parallel": [
+      426.718,
+      1307.042,
+      497.176
+    ]
+  },
+  "cli_wall_ms": {
+    "serial": [
+      4190.297,
+      2566.226,
+      2588.214
+    ],
+    "parallel": [
+      2351.454,
+      3337.985,
+      1925.164
+    ]
+  },
+  "checks": [
+    "Native Node tests confirm four concurrent requests, bounded groups for nine inputs and stable input/result order despite out-of-order completions.",
+    "Wrong hash, wrong size, missing manifest, missing object/body and interrupted/failed streams retain rejection semantics.",
+    "Full dev.ps1 verify passed, including Python, backend types/tests, enrollment and dashboard tests/builds and desktop shell.",
+    "Production schema validation completed and no indexes were deleted."
+  ],
+  "source_hash_normalization": "LF line endings, matching Git blobs",
+  "source_sha256": {
+    "backend/convex/r2Node.ts": "eaa2ee99ed4cf82cc59a59ca06bb64894880b248ae1db88a426255fd6c28e921",
+    "backend/convex/tsconfig.json": "5613229b26590bb2b4d4c43af0f108f350c2f8eb047411bdddff1a9aaa1b1fd3",
+    "backend/test/r2Node.test.ts": "2547d77240ec27b6e469ffcb6468fd683581d164c5c59cf7a6b12b9803abf963",
+    "backend/package.json": "e30ed51ed07f9b19427739fb05710f72e36013613c0f6a815b2f811424972503",
+    "dev.ps1": "16666d4a6657f6c91ea4b287e5c0e94e90533e7c4bf47cacb209a350a0b62dd3"
+  }
+}
