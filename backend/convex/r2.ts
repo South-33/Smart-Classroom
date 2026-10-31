@@ -1,31 +1,7 @@
 import { v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
-
-const frameGuidanceMetadata = v.object({
-  poseBucket: v.optional(v.string()),
-  yaw: v.optional(v.number()),
-  pitch: v.optional(v.number()),
-  roll: v.optional(v.number()),
-  centerOffset: v.optional(v.number()),
-  scale: v.optional(v.number()),
-  brightnessMean: v.optional(v.number()),
-  brightnessStd: v.optional(v.number()),
-  blurScore: v.optional(v.number()),
-  stability: v.optional(v.number()),
-  faceCount: v.optional(v.number()),
-  guideOk: v.optional(v.boolean()),
-  holdProgress: v.optional(v.number()),
-  relativeYaw: v.optional(v.number()),
-  relativePitch: v.optional(v.number()),
-  relativeRoll: v.optional(v.number()),
-  neutralCalibrated: v.optional(v.boolean()),
-  captureEligible: v.optional(v.boolean()),
-  poseTrusted: v.optional(v.boolean()),
-  phase: v.optional(v.string()),
-  sequenceProgress: v.optional(v.number()),
-  qualityScore: v.optional(v.number()),
-});
+import { frameGuidanceMetadata } from "./enrollmentValidators";
 
 type OptionalFrameFields = {
   poseBucket?: string;

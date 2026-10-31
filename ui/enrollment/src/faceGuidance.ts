@@ -1,28 +1,28 @@
 import type { FaceLandmarker, FaceLandmarkerResult } from "@mediapipe/tasks-vision";
-import type { Delegate } from "./enrollment/trackerPolicy";
 import { FACE_ASSETS } from "./faceAssets";
+
+type Delegate = "GPU" | "CPU";
 
 export type FaceLandmark = { x: number; y: number; z?: number };
 export type FaceGuidanceResult = {
   yaw: number; pitch: number; roll: number;
   faceCount: number; scale: number; centerOffset: number;
-  brightnessMean: number; brightnessStd: number; blurScore: number; stability: number;
+  darkRatio: number; brightRatio: number; blurScore: number;
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
 };
-const STABILITY_POINTS = [10, 152, 234, 454, 1, 4, 33, 133, 362, 263, 61, 291, 13, 14, 199, 164];
 const lightCanvas = document.createElement("canvas");
 lightCanvas.width = 32;
 lightCanvas.height = 24;
 const lightCtx = lightCanvas.getContext("2d", { willReadFrequently: true });
 
-async function createLandmarker(delegate: Delegate): Promise<{ landmarker: FaceLandmarker; renderer: string }> {
-  // Worker tracking does not need another copy of the SDK on the UI thread.
-  const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
-  const vision = await FilesetResolver.forVisionTasks(FACE_ASSETS.wasm);
+async function createLandmarker(
+  Landmarker: typeof import("@mediapipe/tasks-vision")["FaceLandmarker"],
+  vision: Awaited<ReturnType<typeof import("@mediapipe/tasks-vision")["FilesetResolver"]["forVisionTasks"]>>,
+  delegate: Delegate,
+): Promise<FaceLandmarker> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
-  const gl = canvas.getContext("webgl2", { powerPreference: delegate === "GPU" ? "high-performance" : "default" });
-  const landmarker = await FaceLandmarker.createFromOptions(vision, {
+  return Landmarker.createFromOptions(vision, {
     canvas,
     baseOptions: { modelAssetPath: FACE_ASSETS.model, delegate },
     runningMode: "VIDEO",
@@ -33,17 +33,16 @@ async function createLandmarker(delegate: Delegate): Promise<{ landmarker: FaceL
     minFacePresenceConfidence: 0.5,
     minTrackingConfidence: 0.5,
   });
-  const debug = gl?.getExtension("WEBGL_debug_renderer_info");
-  return { landmarker, renderer: gl ? gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "Unknown" };
 }
 
-export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker; delegate: Delegate; renderer: string }> {
-  // faceTracker owns the one cached tracker. A retry needs a fresh model,
-  // especially after a lost graphics context or a failed video inference.
+export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker; delegate: Delegate }> {
+  // This fallback SDK chunk is fetched only if the background tracker is unavailable.
+  const { FaceLandmarker: Landmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+  const vision = await FilesetResolver.forVisionTasks(FACE_ASSETS.wasm);
   try {
-    return { ...await createLandmarker("GPU"), delegate: "GPU" };
+    return { landmarker: await createLandmarker(Landmarker, vision, "GPU"), delegate: "GPU" };
   } catch {
-    return { ...await createLandmarker("CPU"), delegate: "CPU" };
+    return { landmarker: await createLandmarker(Landmarker, vision, "CPU"), delegate: "CPU" };
   }
 }
 
@@ -59,33 +58,33 @@ function angles(matrix: unknown) {
 }
 
 function lighting(frame: HTMLCanvasElement, bounds: FaceGuidanceResult["bounds"]) {
-  if (!lightCtx) return { brightnessMean: 0, brightnessStd: 0 };
+  if (!lightCtx) return { darkRatio: 1, brightRatio: 1 };
   // Meter the face. A bright wall must not hide an underexposed student.
   lightCtx.drawImage(frame, bounds.minX * frame.width, bounds.minY * frame.height,
     (bounds.maxX - bounds.minX) * frame.width, (bounds.maxY - bounds.minY) * frame.height, 0, 0, 32, 24);
   const data = lightCtx.getImageData(0, 0, 32, 24).data;
-  let sum = 0, squares = 0;
+  let dark = 0, bright = 0;
   for (let i = 0; i < data.length; i += 4) {
     const y = data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
-    sum += y;
-    squares += y * y;
+    if (y <= 25) dark++;
+    if (y >= 235) bright++;
   }
-  const mean = sum / 768;
-  return { brightnessMean: Math.round(mean), brightnessStd: Math.round(Math.sqrt(Math.max(0, squares / 768 - mean * mean))) };
+  return {
+    darkRatio: dark / 768,
+    brightRatio: bright / 768,
+  };
 }
 
 export function analyzeFaceDetection(
   detected: FaceLandmarkerResult,
   frame: HTMLCanvasElement,
-  previous: FaceLandmark[] | null,
 ): { result: FaceGuidanceResult; landmarks: FaceLandmark[] | null } {
   if (detected.faceLandmarks.length !== 1) {
     return {
       landmarks: null,
       result: {
         yaw: 0, pitch: 0, roll: 0, faceCount: detected.faceLandmarks.length,
-        scale: 0, centerOffset: 1, brightnessMean: 0,
-        brightnessStd: 0, blurScore: 0, stability: 999,
+        scale: 0, centerOffset: 1, darkRatio: 1, brightRatio: 1, blurScore: 0,
         bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
       },
     };
@@ -98,15 +97,6 @@ export function analyzeFaceDetection(
     minY = Math.min(minY, point.y);
     maxY = Math.max(maxY, point.y);
   }
-  let movement = 0, count = 0;
-  if (previous) {
-    for (const i of STABILITY_POINTS) {
-      if (!previous[i] || !landmarks[i]) continue;
-      movement += (landmarks[i].x - previous[i].x) ** 2
-        + (landmarks[i].y - previous[i].y) ** 2;
-      count++;
-    }
-  }
   return {
     landmarks,
     result: {
@@ -115,7 +105,6 @@ export function analyzeFaceDetection(
       bounds: { minX, maxX, minY, maxY },
       scale: maxY - minY,
       centerOffset: Math.hypot(0.5 - (minX + maxX) / 2, 0.5 - (minY + maxY) / 2),
-      stability: count ? Math.sqrt(movement / count) : 999,
       ...lighting(frame, { minX, maxX, minY, maxY }),
       blurScore: 0, // Full-resolution candidate-only gate owns sharpness.
     },

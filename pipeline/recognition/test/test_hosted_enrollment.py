@@ -47,7 +47,6 @@ def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
         "brightnessMean": 135.0,
         "brightnessStd": 42.0,
         "blurScore": 95.0,
-        "stability": 0.004,
         "faceCount": 1,
         "guideOk": True,
         "holdProgress": 1.0,
@@ -127,6 +126,19 @@ def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -
 
     guidance["faceCount"] = 2
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
+    guidance["faceCount"] = 1
+    guidance["holdProgress"] = 0.9
+    assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
+
+
+def test_existing_neutral_calibrated_sessions_without_hold_progress_still_finish() -> None:
+    guidance = _trusted_browser_guidance("left_34")
+    guidance.pop("holdProgress")
+    guidance["stability"] = 0.008
+    guidance["relativeYaw"] = -34.0  # Accepted by the older, wider band.
+    assert hosted._browser_pose_metadata_trusted("left_34", guidance) is True
+    guidance["stability"] = 0.018
+    assert hosted._browser_pose_metadata_trusted("left_34", guidance) is False
 
 
 def test_hosted_direct_sweep_pose_trusts_sharp_motion_without_hold() -> None:

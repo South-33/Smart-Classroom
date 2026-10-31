@@ -3,6 +3,7 @@ import { internalMutation, internalQuery, mutation, query, type QueryCtx } from 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { canReuseHostedEnrollmentSession } from "../sessionPolicy";
+import { frameGuidanceMetadata } from "./enrollmentValidators";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const SESSION_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
@@ -256,6 +257,9 @@ export const markFramesUploaded = mutation({
       processingObjectKey: v.optional(v.string()),
       processingSizeBytes: v.optional(v.number()),
       processingSha256: v.optional(v.string()),
+      poseBucket: v.optional(v.string()),
+      timestampMs: v.optional(v.number()),
+      guidance: v.optional(frameGuidanceMetadata),
     })),
   },
   handler: async (ctx, args) => {
@@ -335,6 +339,9 @@ export const markFramesUploaded = mutation({
         verifiedAt: undefined,
         verifiedSizeBytes: undefined,
         verificationError: undefined,
+        ...(frame.poseBucket !== undefined ? { poseBucket: frame.poseBucket } : {}),
+        ...(frame.timestampMs !== undefined ? { timestampMs: frame.timestampMs } : {}),
+        ...(frame.guidance !== undefined ? { guidance: frame.guidance } : {}),
       });
     }
     const allKeys = new Set(reservedFrames.map((frame) => frame.objectKey));

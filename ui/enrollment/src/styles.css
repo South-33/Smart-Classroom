@@ -156,6 +156,11 @@ button.quiet { background: transparent; color: #bdbdbd; }
   box-shadow: 0 0 22px #51d87b70, inset 0 0 15px #0008;
   animation: frontal-success .4s ease-out;
 }
+.face-oval.preparing.locked .oval-border {
+  border-color: #777;
+  box-shadow: none;
+  animation: none;
+}
 @keyframes frontal-success {
   50% { scale: 1.025; }
 }

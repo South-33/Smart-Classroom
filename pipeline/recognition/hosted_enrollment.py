@@ -578,15 +578,7 @@ def _compact_guidance_metadata(value: object) -> dict[str, Any] | None:
 
 
 def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None) -> bool:
-    """Trust a curated browser pose when its capture evidence is self-consistent.
-
-    Neutral-calibrated browser captures keep their strict relative-pose and
-    stability requirements.  The production sweep uses direct MediaPipe pose
-    values instead: a sharp frame may be captured while the head is moving, so
-    landmark motion is only bounded against tracker jumps rather than used as a
-    hold-still requirement. Jetson pose supplies the production face crop;
-    these validated MediaPipe measurements own enrollment head-angle labels.
-    """
+    """Trust browser pose labels only when their capture evidence is complete."""
     if guidance is None or guidance.get("guideOk") is not True:
         return False
     if int(round(float(guidance.get("faceCount") or 0.0))) != 1:
@@ -598,34 +590,72 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
         return False
     if guidance.get("poseTrusted") is False or guidance.get("captureEligible") is False:
         return False
-    try:
-        brightness = float(guidance["brightnessMean"])
-        contrast = float(guidance["brightnessStd"])
-        blur = float(guidance["blurScore"])
-        stability = float(guidance["stability"])
-        center = float(guidance["centerOffset"])
-        scale = float(guidance["scale"])
-    except (KeyError, TypeError, ValueError):
-        return False
-    if not (65.0 <= brightness <= 215.0 and contrast >= 18.0 and blur >= 28.0):
-        return False
-    if center > 0.22 or not (0.20 <= scale <= 0.68):
-        return False
-
     neutral_calibrated = guidance.get("neutralCalibrated") is True
     if neutral_calibrated:
         if guidance.get("poseTrusted") is not True or guidance.get("captureEligible") is not True:
             return False
-        if stability > 0.012:
-            return False
+        legacy_relative = "holdProgress" not in guidance
         try:
+            blur = float(guidance["blurScore"])
+            center = float(guidance["centerOffset"])
+            scale = float(guidance["scale"])
             pose_yaw = float(guidance["relativeYaw"])
             pose_pitch = float(guidance["relativePitch"])
             pose_roll = float(guidance["relativeRoll"])
         except (KeyError, TypeError, ValueError):
             return False
+        if blur < 28.0 or center > 0.22 or not (0.20 <= scale <= 0.68):
+            return False
+        if legacy_relative:
+            # Previously uploaded neutral-calibrated sessions have no hold
+            # progress. Preserve their original quality and pose checks.
+            try:
+                brightness = float(guidance["brightnessMean"])
+                contrast = float(guidance["brightnessStd"])
+                stability = float(guidance["stability"])
+            except (KeyError, TypeError, ValueError):
+                return False
+            if not (65.0 <= brightness <= 215.0 and contrast >= 18.0 and stability <= 0.012):
+                return False
+        else:
+            try:
+                if float(guidance["holdProgress"]) < 1.0:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        if not legacy_relative:
+            if abs(pose_roll) > 15.0:
+                return False
+            if bucket == "frontal":
+                return abs(pose_yaw) <= 10.0 and abs(pose_pitch) <= 14.0
+            if bucket == "left_34":
+                return -30.0 <= pose_yaw <= -15.0 and abs(pose_pitch) <= 14.0
+            if bucket == "right_34":
+                return 15.0 <= pose_yaw <= 30.0 and abs(pose_pitch) <= 14.0
+            if bucket == "vertical":
+                return pitch_matches_vertical_target(pose_pitch, bucket) and abs(pose_yaw) <= 14.0
+            if bucket == "left":
+                return pose_yaw <= -32.0 and abs(pose_pitch) <= 24.0
+            if bucket == "right":
+                return pose_yaw >= 32.0 and abs(pose_pitch) <= 24.0
+            if bucket == "down":
+                return pitch_matches_vertical_target(pose_pitch, bucket) and abs(pose_yaw) <= 24.0
+            return False
     else:
-        if stability > 0.05:
+        # Backwards compatibility for pre-hold browser sessions. New captures
+        # always use the neutral-calibrated branch above.
+        try:
+            brightness = float(guidance["brightnessMean"])
+            contrast = float(guidance["brightnessStd"])
+            blur = float(guidance["blurScore"])
+            stability = float(guidance["stability"])
+            center = float(guidance["centerOffset"])
+            scale = float(guidance["scale"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not (65.0 <= brightness <= 215.0 and contrast >= 18.0 and blur >= 28.0):
+            return False
+        if center > 0.22 or not (0.20 <= scale <= 0.68) or stability > 0.05:
             return False
         try:
             pose_yaw = float(guidance["yaw"])
