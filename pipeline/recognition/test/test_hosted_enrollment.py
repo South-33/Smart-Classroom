@@ -176,10 +176,10 @@ def test_hosted_vertical_pose_gate_uses_moderate_bounded_pitch() -> None:
     up = _trusted_browser_guidance("vertical")
     down = _trusted_browser_guidance("down")
 
-    for pitch in (12.0, 22.0, 28.0):
+    for pitch in (20.0, 25.0, 30.0):
         up["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("vertical", up) is True
-    for pitch in (11.9, 28.1, 36.0):
+    for pitch in (19.9, 30.1, 36.0):
         up["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("vertical", up) is False
 

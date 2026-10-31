@@ -626,9 +626,9 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
             if bucket == "frontal":
                 return abs(pose_yaw) <= 10.0 and abs(pose_pitch) <= 14.0
             if bucket == "left_34":
-                return -30.0 <= pose_yaw <= -15.0 and abs(pose_pitch) <= 14.0
+                return -30.0 <= pose_yaw <= -20.0 and abs(pose_pitch) <= 14.0
             if bucket == "right_34":
-                return 15.0 <= pose_yaw <= 30.0 and abs(pose_pitch) <= 14.0
+                return 20.0 <= pose_yaw <= 30.0 and abs(pose_pitch) <= 14.0
             if bucket == "vertical":
                 return pitch_matches_vertical_target(pose_pitch, bucket) and abs(pose_yaw) <= 14.0
             if bucket == "left":

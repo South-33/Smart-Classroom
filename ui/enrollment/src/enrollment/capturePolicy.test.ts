@@ -42,10 +42,10 @@ describe("student capture policy", () => {
   it("uses neutral-relative side and chin-up targets", () => {
     const neutral = { yaw: 5, pitch: 4, roll: 1 };
     expect(poseMatches({ ...face, yaw: 18 }, "right_34", neutral)).toBe(false);
-    expect(poseMatches({ ...face, yaw: 24 }, "right_34", neutral)).toBe(true);
-    expect(poseMatches({ ...face, yaw: -12 }, "left_34", neutral)).toBe(true);
+    expect(poseMatches({ ...face, yaw: 25 }, "right_34", neutral)).toBe(true);
+    expect(poseMatches({ ...face, yaw: -15 }, "left_34", neutral)).toBe(true);
     expect(poseMatches({ ...face, pitch: 15 }, "vertical", neutral)).toBe(false);
-    expect(poseMatches({ ...face, pitch: 18 }, "vertical", neutral)).toBe(true);
+    expect(poseMatches({ ...face, pitch: 24 }, "vertical", neutral)).toBe(true);
   });
 
   it("keeps live heat below green completion", () => {

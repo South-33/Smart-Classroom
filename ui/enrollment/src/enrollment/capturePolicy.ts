@@ -3,6 +3,11 @@ export const STUDENT_CAPTURE_POSES = ["frontal", "vertical", "left_34", "right_3
 export type CapturePose = typeof STUDENT_CAPTURE_POSES[number];
 export type NeutralPose = Pick<FaceGuidanceResult, "yaw" | "pitch" | "roll">;
 
+const SIDE_MIN = 20;
+const SIDE_MAX = 30;
+const VERTICAL_MIN = 20;
+const VERTICAL_MAX = 30;
+
 const MAX_LIVE_HEAT = 0.48; // Yellow. Green is reserved for a completed capture.
 
 export function faceFitsOval(
@@ -64,11 +69,11 @@ export function poseMatches(
   const delta = relative(face, neutral);
   if (Math.abs(delta.roll) > 15) return false;
   if (pose === "vertical") {
-    return Math.abs(delta.yaw) <= 14 && delta.pitch >= 12 && delta.pitch <= 28;
+    return Math.abs(delta.yaw) <= 14 && delta.pitch >= VERTICAL_MIN && delta.pitch <= VERTICAL_MAX;
   }
   if (Math.abs(delta.pitch) > 14) return false;
-  if (pose === "left_34") return delta.yaw >= -30 && delta.yaw <= -15;
-  return delta.yaw >= 15 && delta.yaw <= 30;
+  if (pose === "left_34") return delta.yaw >= -SIDE_MAX && delta.yaw <= -SIDE_MIN;
+  return delta.yaw >= SIDE_MIN && delta.yaw <= SIDE_MAX;
 }
 
 export function poseHeat(
@@ -83,8 +88,8 @@ export function poseHeat(
     if (!neutral) return 0;
     ({ yaw, pitch, roll } = relative(face, neutral));
   }
-  const targetYaw = pose === "left_34" ? -22.5 : pose === "right_34" ? 22.5 : 0;
-  const targetPitch = pose === "vertical" ? 22 : 0;
+  const targetYaw = pose === "left_34" ? -25 : pose === "right_34" ? 25 : 0;
+  const targetPitch = pose === "vertical" ? 25 : 0;
   const distance = Math.abs(yaw - targetYaw)
     + Math.abs(pitch - targetPitch) * (pose === "vertical" ? 1 : .5)
     + Math.abs(roll) * .3;

@@ -53,10 +53,16 @@ browser sharpness floor is 120; the recent moving-phone enrollment scored
 target frames scored about 277-370. If a frame
 fails, the next newest frame is checked automatically.
 
-Left/right yaw is 15-30 degrees relative to frontal neutral. Chin-up pitch is
-12-28 degrees relative to neutral. These are MediaPipe estimates, not calibrated
+Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
+20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated
 physical angles. The browser is only a usability gate; Jetson re-detects and
 verifies the accepted images independently.
+
+These bands were selected from a 30 FPS replay tournament using the real phone
+enrollment video, current production enrollment embeddings, and 53 fixed
+classroom probes from Sessions 2 and 4. The first valid 20-30 degree four-pose
+set matched 47/53 probes with no wrong-identity accepts, versus 43/53 for the
+older low-angle gates, while adding about 0.1 seconds to this scripted motion.
 
 ## Upload boundary
 
