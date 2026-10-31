@@ -43,6 +43,9 @@ export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker
     catch (cause) { landmarker.close(); throw cause; }
     return { landmarker, delegate };
   };
+  // WebKit on iPhone pays a large WebGL startup cost, while its CPU path still
+  // sustains camera-rate face tracking. Keep the mobile path fast and simple.
+  if (/(iPhone|iPad|iPod)/.test(navigator.userAgent)) return initialized("CPU");
   try {
     return await initialized("GPU");
   } catch {
