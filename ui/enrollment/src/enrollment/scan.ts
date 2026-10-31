@@ -12,7 +12,7 @@ import {
   type CapturePose,
   type NeutralPose,
 } from "./capturePolicy";
-import { faceFocus, MIN_FACE_FOCUS } from "./sharpness";
+import { faceFocus, MIN_FACE_FOCUS, requiredFaceFocus } from "./sharpness";
 
 const MAX_SOURCE_SIDE = 1920;
 const TRACKING_SIDE = 720;
@@ -39,6 +39,7 @@ type ScanOptions = {
   signal: AbortSignal;
   initialCaptured?: readonly CapturePose[];
   initialNeutral?: NeutralPose | null;
+  initialFrontalFocus?: number | null;
   onUpdate: (update: ScanUpdate) => void;
   onCapture: (capture: AcceptedCapture, captured: CapturePose[]) => void;
   onComplete: () => void;
@@ -88,6 +89,7 @@ export function startScan(options: ScanOptions): () => void {
   let source = canvas(options.video.videoWidth || 640, options.video.videoHeight || 480, MAX_SOURCE_SIDE);
   let tracking = canvas(options.video.videoWidth || 640, options.video.videoHeight || 480, TRACKING_SIDE);
   let neutral = options.initialNeutral ?? null;
+  let frontalFocus = options.initialFrontalFocus ?? null;
   let previousFace: FaceGuidanceResult | null = null;
   let previousAt = 0;
   const captured = new Set<CapturePose>(options.initialCaptured ?? []);
@@ -157,7 +159,8 @@ export function startScan(options: ScanOptions): () => void {
       if (targetPose && stable && analysis.landmarks) {
         face.blurScore = faceFocus(source, analysis.landmarks);
       }
-      const focused = face.blurScore >= MIN_FACE_FOCUS;
+      const focusFloor = targetPose === "frontal" ? MIN_FACE_FOCUS : requiredFaceFocus(frontalFocus);
+      const focused = face.blurScore >= focusFloor;
 
       const qualityPrompt = targetPose && !stable ? "Move slower"
         : targetPose && !focused ? "Wait for focus"
@@ -178,7 +181,10 @@ export function startScan(options: ScanOptions): () => void {
         const photo = canvas(source.width, source.height);
         draw(photo, source);
         captured.add(targetPose);
-        if (targetPose === "frontal") neutral = { yaw: face.yaw, pitch: face.pitch, roll: face.roll };
+        if (targetPose === "frontal") {
+          neutral = { yaw: face.yaw, pitch: face.pitch, roll: face.roll };
+          frontalFocus = face.blurScore;
+        }
         if (!neutral) throw new Error("Missing neutral pose");
         options.onCapture({ pose: targetPose, photo, face, capturedAt: Date.now(), neutral }, [...captured]);
         if (captured.size === STUDENT_CAPTURE_POSES.length) {

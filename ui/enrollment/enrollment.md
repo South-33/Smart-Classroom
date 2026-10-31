@@ -57,7 +57,11 @@ The focus/lighting crop comes directly from stable Face Landmarker points around
 the eyes, nose and mouth, so hair, ears, jaw, shirt and background are excluded.
 Focus uses nine inner-face tiles and requires both good median detail and enough
 detail in the weaker quarter of the face, so glasses or one sharp eye cannot
-carry an otherwise smeared frame. The focus floor is 100. The separate motion
+carry an otherwise smeared frame. Frontal must score at least 100. Later poses
+must score at least 100 and at least 65% of that session's accepted frontal
+focus. On the latest phone run, frontal scored 295, so the later-pose floor is
+about 192; the visibly soft left (174), right (77), and chin-up (65) frames all
+fail. The separate motion
 gate is only a high-speed guardrail at about 110 degrees/second yaw or pitch,
 plus bounded face translation/scale; it adds no timer. If a frame fails, the
 next newest frame is checked automatically.

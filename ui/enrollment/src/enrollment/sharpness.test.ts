@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { laplacianVariance, MIN_FACE_FOCUS } from "./sharpness";
+import { laplacianVariance, MIN_FACE_FOCUS, requiredFaceFocus } from "./sharpness";
 
 function pattern(side: number): Float32Array {
   return Float32Array.from({ length: side * side }, (_, i) =>
@@ -24,6 +24,11 @@ function smear(source: Float32Array, side: number, radius: number, horizontal = 
 }
 
 describe("real-photo sharpness gate", () => {
+  it("keeps later poses reasonably close to the accepted frontal detail", () => {
+    expect(requiredFaceFocus(null)).toBe(MIN_FACE_FOCUS);
+    expect(requiredFaceFocus(120)).toBe(MIN_FACE_FOCUS);
+    expect(requiredFaceFocus(295)).toBeCloseTo(191.75);
+  });
   it("rejects a featureless or out-of-focus face crop", () => {
     const side = 160;
     const sharp = pattern(side);

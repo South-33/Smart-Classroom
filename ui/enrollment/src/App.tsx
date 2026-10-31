@@ -368,6 +368,7 @@ function Enrollment() {
       signal: r.abort.signal,
       initialCaptured: [...r.captured],
       initialNeutral: r.baseline,
+      initialFrontalFocus: r.evidence.frontal?.face.blurScore ?? null,
       onUpdate(update) {
         if (!valid(r)) return;
         if (scanPrompt.current && scanPrompt.current.textContent !== update.prompt) {
