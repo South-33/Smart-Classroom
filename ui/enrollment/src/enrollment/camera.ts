@@ -34,7 +34,6 @@ export function requestCameraStream(timeoutMs = 15_000, request?: CameraRequest)
       const options = [
         ENROLLMENT_CAMERA_CONSTRAINTS,
         FALLBACK_FRONT_CAMERA,
-        { video: true, audio: false },
       ] satisfies MediaStreamConstraints[];
       for (let i = 0; i < options.length; i++) {
         try {

@@ -20,10 +20,7 @@ async function createLandmarker(
   vision: Awaited<ReturnType<typeof import("@mediapipe/tasks-vision")["FilesetResolver"]["forVisionTasks"]>>,
   delegate: Delegate,
 ): Promise<FaceLandmarker> {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
   return Landmarker.createFromOptions(vision, {
-    canvas,
     baseOptions: { modelAssetPath: FACE_ASSETS.model, delegate },
     runningMode: "VIDEO",
     numFaces: 2,

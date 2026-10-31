@@ -26,13 +26,14 @@ poses, errors and page stages.
 MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
 runtime used by the stable August-October phone flow. Load and warm the model
 while the name screen is visible. After name submission, camera startup can run
-in parallel with any remaining model initialization. Try GPU first and CPU only
-if GPU initialization or warm-up fails. Keep `numFaces: 2` so enrollment can
-reject a second visible person.
+in parallel with any remaining model initialization. Try GPU first and use CPU
+only if GPU initialization or warm-up fails. A headed Chrome replay of the real
+30 FPS enrollment video sustained the camera rate with roughly 8-17 ms GPU task
+time. Keep `numFaces: 2` so enrollment can reject a second visible person.
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
 Accept the mode the browser actually negotiates. If preferred constraints fail,
-retry with only `facingMode: "user"`, then any camera as the final fallback.
+retry once with only `facingMode: "user"`.
 
 ## Capture checks
 

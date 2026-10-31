@@ -74,15 +74,12 @@ describe("camera startup", () => {
     expect(request.mock.calls[1]?.[0]).toEqual({ video: { facingMode: "user" }, audio: false });
   });
 
-  it("uses any camera when facing mode is unavailable", async () => {
-    const stream = fakeStream();
+  it("does not fall back to the rear camera when front facing mode is unavailable", async () => {
     const request = vi.fn(async (constraints: MediaStreamConstraints) => {
-      if (constraints.video !== true) throw new DOMException("No matching facing mode", "NotFoundError");
-      return stream;
+      throw new DOMException(`No matching facing mode: ${String(constraints.video)}`, "NotFoundError");
     });
-    await expect(requestCameraStream(1000, request)).resolves.toBe(stream);
-    expect(request).toHaveBeenCalledTimes(3);
-    expect(request.mock.calls[2]?.[0]).toEqual({ video: true, audio: false });
+    await expect(requestCameraStream(1000, request)).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it("does not repeat a refused permission request", async () => {
