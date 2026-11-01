@@ -24,7 +24,7 @@ or second 720px resize. The higher-detail 1280px retained source remains
 available for candidate quality checks and fallback processing. On real
 1080x1920 phone captures in WebKit, 720px tracking cut median model time from
 about 19 ms to 12 ms without materially changing pose estimates. There is no
-inference queue, FPS cap, worker hop, pose hold or candidate state.
+inference queue, FPS cap, worker hop, pose hold, motion-history gate or candidate state.
 A current 180-frame desktop replay also did not justify lowering it: 640 saved
 only about 0.1 ms median / 0.4 ms p95 end-to-end versus 720 while yaw differed
 from the 720 result by about 1.9 degrees at p95. Keep 720 unless a device-class
@@ -96,9 +96,10 @@ five of nine tiles to carry detail means one sharp eye or glasses edge cannot
 carry an otherwise smeared frame, while naturally low-texture cheek/chin tiles
 do not veto a sharp oblique pose. Frontal must score at least 100. Later poses
 must score at least 100 and at least 60% of the accepted frontal focus, capped at
-200. Head speed is not a capture gate: if the exact pixels are sharp they can be
-accepted. Speed only changes a failed-focus message from "Wait for focus" to
-"Move slower". If a frame fails, the next newest frame is checked automatically.
+200. There is no previous-frame head-speed classifier. If a target frame is not
+sharp enough, show one stable `Hold still` instruction and check the next newest
+frame automatically. Sharp pixels can still be accepted immediately while the
+student is moving.
 
 The November 1 iPhone replay in
 [`receipts/iphone-motion-gate-20261101.json`](receipts/iphone-motion-gate-20261101.json)
@@ -181,9 +182,27 @@ If the student abandons a session, backend-owned expiry cleanup cancels the
 unfinished session and removes its reserved R2 objects. Do not rely on browser
 unload handlers for cleanup on iOS.
 
-Upload Retry reuses already compressed photos and requests fresh signed URLs.
-The browser must not force the student to repeat a successful scan because a
-network upload failed.
+Recovery is component-scoped rather than restart-everything:
+
+- Camera end/startup failure keeps the same enrollment run and accepted poses.
+  Retry opens only the camera again and continues with the missing poses.
+- Face-tracker failure keeps the same run, restarts the tracker, then resumes
+  the missing poses. Existing JPEG encodes/uploads are not discarded.
+- Network/setup/R2 failure keeps compressed JPEGs in memory, requests fresh
+  signed URLs for the same immutable session, and retries upload without a new
+  scan. The UI explicitly says this guarantee lasts only while the page stays
+  open.
+- If a rare JPEG encode failure leaves a non-frontal pose without a compressed
+  frame, retry keeps the good captures and rescans only that missing pose. If
+  the frontal frame is missing, clear the pose set and rescan all four because
+  the later buckets depend on that neutral baseline.
+- Start over, unmount, or run replacement aborts in-flight R2 requests and stops
+  camera work. A canceled request is not reported as a network/CORS failure.
+
+Never depend on unload, `online`/`offline`, or background-tab events for
+correctness. The recoverable artifacts are the in-memory compressed frames and
+the backend-owned unfinished session; backend expiry remains the cleanup owner
+if the page is actually abandoned.
 
 ## Jetson boundary
 

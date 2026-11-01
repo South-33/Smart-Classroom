@@ -8,9 +8,6 @@ const SIDE_MIN = 20;
 const SIDE_MAX = 30;
 const VERTICAL_MIN = 20;
 const VERTICAL_MAX = 30;
-const MAX_ANGLE_SPEED = 110;
-const MAX_ROLL_SPEED = 60;
-const MAX_POSITION_SPEED = .35;
 
 const MAX_LIVE_HEAT = 0.48; // Yellow. Green is reserved for a completed capture.
 const POSE_HEAT_FALLOFF_DEG = 20;
@@ -35,20 +32,6 @@ export function faceFitsOval(
   return x <= 1.08 && y <= 1.08;
 }
 
-export function movingFast(current: FaceGuidanceResult, previous: FaceGuidanceResult, dtMs: number): boolean {
-  if (current.faceCount !== 1 || previous.faceCount !== 1 || dtMs <= 0) return false;
-  const seconds = dtMs / 1000;
-  const cx = (current.bounds.minX + current.bounds.maxX) / 2;
-  const cy = (current.bounds.minY + current.bounds.maxY) / 2;
-  const px = (previous.bounds.minX + previous.bounds.maxX) / 2;
-  const py = (previous.bounds.minY + previous.bounds.maxY) / 2;
-  return Math.abs(current.yaw - previous.yaw) / seconds > MAX_ANGLE_SPEED
-    || Math.abs(current.pitch - previous.pitch) / seconds > MAX_ANGLE_SPEED
-    || Math.abs(current.roll - previous.roll) / seconds > MAX_ROLL_SPEED
-    || Math.hypot(cx - px, cy - py) / seconds > MAX_POSITION_SPEED
-    || Math.abs(current.scale - previous.scale) / seconds > MAX_POSITION_SPEED;
-}
-
 export function geometryReady(face: FaceGuidanceResult, insideOval: boolean): boolean {
   if (!insideOval) return false;
   return face.faceCount === 1
@@ -62,14 +45,6 @@ export function framingHeat(face: FaceGuidanceResult, insideOval: boolean): numb
   const distance = Math.min(1, face.scale / .23, .68 / Math.max(.01, face.scale));
   const center = Math.max(0, 1 - face.centerOffset / .35);
   return Math.max(0, Math.min(MAX_LIVE_HEAT * .9, distance * center * MAX_LIVE_HEAT));
-}
-
-function relative(face: FaceGuidanceResult, neutral: NeutralPose) {
-  return {
-    yaw: face.yaw - neutral.yaw,
-    pitch: face.pitch - neutral.pitch,
-    roll: face.roll - neutral.roll,
-  };
 }
 
 function bandProgress(value: number, min: number, max: number, falloff: number): number {
@@ -90,14 +65,16 @@ export function poseMatches(
   if (Math.abs(face.roll) > 15) return false;
   if (pose === "frontal") return Math.abs(face.yaw) <= 10 && Math.abs(face.pitch) <= 14;
   if (!neutral) return false;
-  const delta = relative(face, neutral);
-  if (Math.abs(delta.roll) > 15) return false;
+  const yaw = face.yaw - neutral.yaw;
+  const pitch = face.pitch - neutral.pitch;
+  const roll = face.roll - neutral.roll;
+  if (Math.abs(roll) > 15) return false;
   if (pose === "vertical") {
-    return Math.abs(delta.yaw) <= 14 && delta.pitch >= VERTICAL_MIN && delta.pitch <= VERTICAL_MAX;
+    return Math.abs(yaw) <= 14 && pitch >= VERTICAL_MIN && pitch <= VERTICAL_MAX;
   }
-  if (Math.abs(delta.pitch) > 14) return false;
-  if (pose === "left_34") return delta.yaw >= -SIDE_MAX && delta.yaw <= -SIDE_MIN;
-  return delta.yaw >= SIDE_MIN && delta.yaw <= SIDE_MAX;
+  if (Math.abs(pitch) > 14) return false;
+  if (pose === "left_34") return yaw >= -SIDE_MAX && yaw <= -SIDE_MIN;
+  return yaw >= SIDE_MIN && yaw <= SIDE_MAX;
 }
 
 export function poseDirection(
@@ -106,19 +83,20 @@ export function poseDirection(
   neutral?: NeutralPose,
 ): PoseDirection {
   if (pose === "frontal" || !neutral) return "target";
-  const delta = relative(face, neutral);
+  const yaw = face.yaw - neutral.yaw;
+  const pitch = face.pitch - neutral.pitch;
   if (pose === "vertical") {
-    if (delta.pitch < VERTICAL_MIN) return "approach";
-    if (delta.pitch > VERTICAL_MAX) return "overshoot";
+    if (pitch < VERTICAL_MIN) return "approach";
+    if (pitch > VERTICAL_MAX) return "overshoot";
     return "target";
   }
   if (pose === "left_34") {
-    if (delta.yaw > -SIDE_MIN) return "approach";
-    if (delta.yaw < -SIDE_MAX) return "overshoot";
+    if (yaw > -SIDE_MIN) return "approach";
+    if (yaw < -SIDE_MAX) return "overshoot";
     return "target";
   }
-  if (delta.yaw < SIDE_MIN) return "approach";
-  if (delta.yaw > SIDE_MAX) return "overshoot";
+  if (yaw < SIDE_MIN) return "approach";
+  if (yaw > SIDE_MAX) return "overshoot";
   return "target";
 }
 
@@ -132,7 +110,9 @@ export function poseHeat(
   let yaw = face.yaw, pitch = face.pitch, roll = face.roll;
   if (pose !== "frontal") {
     if (!neutral) return 0;
-    ({ yaw, pitch, roll } = relative(face, neutral));
+    yaw -= neutral.yaw;
+    pitch -= neutral.pitch;
+    roll -= neutral.roll;
   }
   let primary = 0;
   let cross = 1;

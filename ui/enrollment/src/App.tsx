@@ -16,7 +16,7 @@ type Plan = { uploads: Array<{ url: string; objectKey: string; processing?: { ur
 type Frame = { pose: CapturePose; source: Blob; processing: Blob };
 type Uploaded = { objectKey: string; sizeBytes: number; sha256: string; processingObjectKey: string;
   processingSizeBytes: number; processingSha256: string };
-type Run = { token: string; student: string; abort: AbortController; setup?: Promise<{ session: Session; plan: Plan }>;
+type Run = { student: string; token: string; abort: AbortController; setup: Promise<{ session: Session; plan: Plan }>;
   frames: Partial<Record<CapturePose, Frame>>; uploads: Partial<Record<CapturePose, Promise<Uploaded>>>;
   captured: Set<CapturePose>; baseline: NeutralPose | null;
   evidence: Partial<Record<CapturePose, { face: FaceGuidanceResult; time: number }>> };
@@ -29,6 +29,10 @@ const PROCESSING_JPEG_QUALITY = .88;
 
 const loadTracker = () => import("./faceTracker").then((module) => module.loadFaceTracker());
 const restartTracker = () => import("./faceTracker").then((module) => module.retryFaceTracker());
+
+function closeStream(media: MediaStream | null | undefined) {
+  media?.getTracks().forEach((track) => track.stop());
+}
 
 function jpeg(src: HTMLCanvasElement, quality = SOURCE_JPEG_QUALITY): Promise<Blob> {
   return new Promise((resolve, reject) => src.toBlob(
@@ -75,10 +79,12 @@ function Enrollment() {
   const rightDot = useRef<HTMLSpanElement | null>(null);
   const heat = useRef({ oval: 0, top: 0, left: 0, right: 0, at: 0 });
   const stream = useRef<MediaStream | null>(null);
+  const cameraAttempt = useRef(0);
   const tracker = useRef<FaceTracker | null>(null);
   const run = useRef<Run | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const alive = useRef(true);
+  const retrying = useRef(false);
 
   useEffect(() => {
     alive.current = true;
@@ -94,7 +100,7 @@ function Enrollment() {
     return () => {
       alive.current = false;
       run.current?.abort.abort();
-      stream.current?.getTracks().forEach((track) => track.stop());
+      closeStream(stream.current);
       void audio.current?.close();
     };
   }, []);
@@ -102,7 +108,7 @@ function Enrollment() {
     const current = stream.current;
     stream.current = null;
     if (video.current) video.current.srcObject = null;
-    current?.getTracks().forEach((track) => track.stop());
+    closeStream(current);
   }
   function resetGuidance() {
     for (const element of [oval.current, topDot.current, leftDot.current, rightDot.current]) {
@@ -121,68 +127,91 @@ function Enrollment() {
     setCopyStatus("Copy diagnostics");
     diagnostics.current = { trackerInitializationMs: diagnostics.current.trackerInitializationMs };
   }
-  function setup(r: Run): Promise<{ session: Session; plan: Plan }> {
-    return (async () => {
-      const session = await deadline(createSession({ studentId: r.student, sessionToken: r.token,
-        sourceName: "Student web app", targetCount: POSES.length }));
-      const plan = await deadline(createUrls({ sessionId: session.sessionId, sessionToken: session.sessionToken,
-        frames: POSES.map(() => ({ contentType: "image/jpeg",
-          processingContentType: "image/jpeg", processingVariant: "jpeg-max720-v1" })) }));
-      if (plan.uploads.length !== POSES.length) throw new Error("UPLOAD_PLAN");
-      return { session, plan };
-    })();
+  async function setup(student: string, token: string): Promise<{ session: Session; plan: Plan }> {
+    const session = await deadline(createSession({ studentId: student, sessionToken: token,
+      sourceName: "Student web app", targetCount: POSES.length }));
+    const plan = await deadline(createUrls({ sessionId: session.sessionId, sessionToken: session.sessionToken,
+      frames: POSES.map(() => ({ contentType: "image/jpeg",
+        processingContentType: "image/jpeg", processingVariant: "jpeg-max720-v1" })) }));
+    if (plan.uploads.length !== POSES.length) throw new Error("UPLOAD_PLAN");
+    return { session, plan };
   }
   function freshRun() {
     reset();
-    const r: Run = { student: name.trim(), token: crypto.randomUUID() + crypto.randomUUID(),
-      abort: new AbortController(), frames: {}, uploads: {}, captured: new Set(), baseline: null,
+    const student = name.trim(), token = crypto.randomUUID() + crypto.randomUUID();
+    const r: Run = { student, token, setup: setup(student, token), abort: new AbortController(),
+      frames: {}, uploads: {}, captured: new Set(), baseline: null,
       evidence: {} };
     run.current = r;
-    r.setup = setup(r);
     void r.setup.catch(() => undefined);
     return r;
   }
   function valid(r: Run) { return alive.current && run.current === r && !r.abort.signal.aborted; }
 
-  async function start(event?: FormEvent) {
-    event?.preventDefault();
-    if (!name.trim()) return;
-    const r = freshRun();
+  async function openCamera(r: Run) {
+    const attempt = ++cameraAttempt.current;
+    setFailureReason("");
+    setDebugError("");
     setStage("permission");
     setPrompt("Opening camera");
     try {
       if (!audio.current) audio.current = new AudioContext();
       void audio.current.resume().catch(() => undefined);
     } catch { /* Audio is optional. */ }
+    const failedPart: { value: "camera" | "scan" } = { value: "camera" };
+    const cameraPromise = requestCameraStream().catch((cause) => {
+      failedPart.value = "camera";
+      throw cause;
+    });
     try {
       const began = performance.now();
-      const modelPromise = tracker.current ? Promise.resolve(tracker.current) : loadTracker();
-      const [camera, model] = await Promise.all([requestCameraStream(), modelPromise]);
-      if (!valid(r)) { camera.getTracks().forEach((track) => track.stop()); return; }
+      const modelPromise = (tracker.current ? Promise.resolve(tracker.current) : loadTracker()).catch((cause) => {
+        failedPart.value = "scan";
+        throw cause;
+      });
+      const [camera, model] = await Promise.all([cameraPromise, modelPromise]);
+      if (!valid(r) || attempt !== cameraAttempt.current) {
+        closeStream(camera);
+        return;
+      }
       tracker.current = model;
       diagnostics.current.trackerInitializationMs ??= Math.round(performance.now() - began);
       stream.current = camera;
       camera.getVideoTracks()[0]?.addEventListener("ended", () => {
         if (!valid(r) || stream.current !== camera) return;
         stopCamera();
+        setFailureReason("Camera stopped. Try again to continue from your saved progress.");
         setErrorMode("camera");
         setStage("error");
       }, { once: true });
       if (!video.current) throw new Error("NO_PREVIEW");
       video.current.srcObject = camera;
       await video.current.play();
+      setErrorMode("upload");
       setStage("scan");
       if (DEBUG) {
         const s = camera.getVideoTracks()[0]?.getSettings();
         setStats("camera " + s?.width + "x" + s?.height + " " + s?.frameRate + "fps");
       }
     } catch (cause) {
+      // If model startup failed before getUserMedia settled, close any camera
+      // that arrives later instead of leaving an abandoned capture stream.
+      void cameraPromise.then(closeStream, () => undefined);
+      if (!valid(r) || attempt !== cameraAttempt.current) return;
       stopCamera();
       console.warn("Enrollment scan startup failed", cause);
       setDebugError(cause instanceof Error ? cause.message : "Scan startup failed");
-      setPrompt("Couldn't start scan");
-      setStage("permission");
+      setFailureReason(failedPart.value === "scan"
+        ? "Face tracking could not start. Try again to continue this enrollment."
+        : "Camera access stopped. Try again to continue this enrollment.");
+      setErrorMode(failedPart.value);
+      setStage("error");
     }
+  }
+  async function start(event?: FormEvent) {
+    event?.preventDefault();
+    if (!name.trim()) return;
+    await openCamera(freshRun());
   }
 
   function ding() {
@@ -202,24 +231,24 @@ function Enrollment() {
     const current = heat.current;
     const now = performance.now();
     const elapsed = current.at ? Math.min(100, now - current.at) : 0;
-    const next = {
-      oval: smoothGuidanceHeat(current.oval, ovalValue, elapsed),
-      top: smoothGuidanceHeat(current.top, values.vertical ?? 0, elapsed),
-      left: smoothGuidanceHeat(current.left, values.left_34 ?? 0, elapsed),
-      right: smoothGuidanceHeat(current.right, values.right_34 ?? 0, elapsed),
-      at: now,
-    };
-    const nextOvalHue = guidanceHue(next.oval), nextTopHue = guidanceHue(next.top);
-    const nextLeftHue = guidanceHue(next.left), nextRightHue = guidanceHue(next.right);
+    const nextOval = smoothGuidanceHeat(current.oval, ovalValue, elapsed);
+    const nextTop = smoothGuidanceHeat(current.top, values.vertical ?? 0, elapsed);
+    const nextLeft = smoothGuidanceHeat(current.left, values.left_34 ?? 0, elapsed);
+    const nextRight = smoothGuidanceHeat(current.right, values.right_34 ?? 0, elapsed);
+    const nextOvalHue = guidanceHue(nextOval), nextTopHue = guidanceHue(nextTop);
+    const nextLeftHue = guidanceHue(nextLeft), nextRightHue = guidanceHue(nextRight);
     if (guidanceHue(current.oval) !== nextOvalHue) oval.current?.style.setProperty("--heat", String(nextOvalHue));
     if (guidanceHue(current.top) !== nextTopHue) topDot.current?.style.setProperty("--heat", String(nextTopHue));
     if (guidanceHue(current.left) !== nextLeftHue) leftDot.current?.style.setProperty("--heat", String(nextLeftHue));
     if (guidanceHue(current.right) !== nextRightHue) rightDot.current?.style.setProperty("--heat", String(nextRightHue));
-    heat.current = next;
+    current.oval = nextOval;
+    current.top = nextTop;
+    current.left = nextLeft;
+    current.right = nextRight;
+    current.at = now;
   }
 
   async function uploadOne(r: Run, frame: Frame): Promise<Uploaded> {
-    if (!r.setup) throw new Error("SETUP");
     const { plan } = await r.setup;
     if (!valid(r)) throw new Error("CANCELED");
     const item = plan.uploads[POSES.indexOf(frame.pose)];
@@ -237,12 +266,16 @@ function Enrollment() {
   }
   function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement, processingSnapshot: HTMLCanvasElement) {
     const task = (async () => {
-      const [source, processing] = await Promise.all([
-        jpeg(snapshot), jpeg(processingSnapshot, PROCESSING_JPEG_QUALITY),
-      ]);
-      // The retry needs compressed blobs only. Release native canvas storage
-      // now rather than retaining full-size pixels through a slow upload.
-      snapshot.width = snapshot.height = processingSnapshot.width = processingSnapshot.height = 1;
+      let source: Blob, processing: Blob;
+      try {
+        [source, processing] = await Promise.all([
+          jpeg(snapshot), jpeg(processingSnapshot, PROCESSING_JPEG_QUALITY),
+        ]);
+      } finally {
+        // Retry needs compressed blobs only. Never retain native canvas pixels
+        // after encoding, including the rare encode-failure path.
+        snapshot.width = snapshot.height = processingSnapshot.width = processingSnapshot.height = 1;
+      }
       const frame: Frame = { pose, source, processing };
       r.frames[pose] = frame;
       return uploadOne(r, frame);
@@ -250,12 +283,22 @@ function Enrollment() {
     r.uploads[pose] = task;
     void task.catch(() => undefined);
   }
+  function refreshUploads(r: Run) {
+    r.setup = setup(r.student, r.token); // Same immutable session, fresh signed URLs.
+    void r.setup.catch(() => undefined);
+    for (const pose of POSES) {
+      const frame = r.frames[pose];
+      if (!frame) continue;
+      const task = uploadOne(r, frame);
+      r.uploads[pose] = task;
+      void task.catch(() => undefined);
+    }
+  }
   async function finish(r: Run) {
     if (!valid(r)) return;
     stopCamera();
     setStage("finishing");
     try {
-      if (!r.setup) throw new Error("SETUP");
       const pendingUploads = POSES.map((pose) => {
         const task = r.uploads[pose];
         if (!task) throw new Error("MISSING_CAPTURE");
@@ -297,35 +340,56 @@ function Enrollment() {
         message.includes("UPLOAD_") ? "R2 HTTP" : "Convex / network";
       console.warn("Enrollment upload failed at", category);
       setDebugError(category + ": " + message.replace(/https?:\/\/\S+/g, "[URL]").slice(0, 100));
+      setFailureReason("Your completed captures are kept for retry while this page stays open.");
       setErrorMode("upload");
       setStage("error");
     }
   }
   async function retry() {
-    const r = run.current;
-    if (errorMode === "upload" && r && POSES.every((p) => r.frames[p])) {
-      r.setup = setup(r); // Fresh signatures when the previous URLs expired.
-      void r.setup.catch(() => undefined);
-      for (const pose of POSES) {
-        const task = uploadOne(r, r.frames[pose]!);
-        r.uploads[pose] = task;
-        void task.catch(() => undefined);
-      }
-      await finish(r);
-      return;
-    }
-    stopCamera();
-    run.current?.abort.abort();
-    if (errorMode === "scan") {
-      try { tracker.current = await restartTracker(); }
-      catch (cause) {
-        setDebugError(cause instanceof Error ? cause.message : "Tracker restart failed");
-        setFailureReason("Face tracker could not restart.");
-        setStage("error");
+    if (retrying.current) return;
+    retrying.current = true;
+    try {
+      const r = run.current;
+      if (errorMode === "upload" && r && valid(r)) {
+        const missing = POSES.filter((pose) => !r.frames[pose]);
+        if (missing.includes("frontal")) {
+          r.frames = {};
+          r.uploads = {};
+          r.captured.clear();
+          r.evidence = {};
+          r.baseline = null;
+        } else {
+          for (const pose of missing) {
+            r.captured.delete(pose);
+            delete r.evidence[pose];
+            delete r.uploads[pose];
+          }
+        }
+        setDone([...r.captured]);
+        refreshUploads(r);
+        if (missing.length === 0) await finish(r);
+        else await openCamera(r);
         return;
       }
+      stopCamera();
+      if (!r || !valid(r)) {
+        await start();
+        return;
+      }
+      if (errorMode === "scan") {
+        tracker.current = null;
+        try { tracker.current = await restartTracker(); }
+        catch (cause) {
+          setDebugError(cause instanceof Error ? cause.message : "Tracker restart failed");
+          setFailureReason("Face tracker could not restart.");
+          setStage("error");
+          return;
+        }
+      }
+      await openCamera(r);
+    } finally {
+      retrying.current = false;
     }
-    await start();
   }
 
   useEffect(() => {
@@ -359,6 +423,7 @@ function Enrollment() {
       onComplete() { if (valid(r)) void finish(r); },
       onError(cause) {
         if (!valid(r)) return;
+        stopCamera();
         const error = cause instanceof Error ? cause.message : "Face tracker failed";
         diagnostics.current = { ...diagnostics.current, lastTrackerError: error };
         setDebugError(error);
@@ -394,6 +459,12 @@ function Enrollment() {
   const scanning = stage === "scan";
   function startOver() {
     stopCamera();
+    if (errorMode === "scan") {
+      tracker.current = null;
+      void restartTracker().then((model) => {
+        if (alive.current) tracker.current = model;
+      }).catch(() => undefined);
+    }
     reset();
     setName("");
     setStage("name");

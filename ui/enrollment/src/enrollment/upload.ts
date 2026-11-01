@@ -24,6 +24,7 @@ export async function putJpeg(
     });
     if (!response.ok) throw new Error("UPLOAD_" + response.status);
   } catch (cause) {
+    if (signal.aborted) throw new Error("CANCELED");
     if (cause instanceof Error && cause.message.startsWith("UPLOAD_")) throw cause;
     throw new Error("NETWORK_OR_CORS");
   } finally {

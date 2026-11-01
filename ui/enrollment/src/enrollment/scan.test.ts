@@ -188,11 +188,8 @@ it("still rejects motion-soft later poses at the absolute focus floor", () => {
   expect(onCapture).not.toHaveBeenCalled();
 });
 
-it("uses head speed only to explain a blurry frame", () => {
-  const { callbacks, video, tracker } = harness();
-  tracker.analyze = vi.fn()
-    .mockReturnValueOnce({ result: { ...face, yaw: 15 }, landmarks, taskMs: 8 })
-    .mockReturnValue({ result: { ...face, yaw: 25 }, landmarks, taskMs: 8 });
+it("uses one stable instruction for a blurry target frame", () => {
+  const { callbacks, video, tracker } = harness({ ...face, yaw: 25 });
   vi.mocked(faceQuality).mockReturnValue({ focus: 50, darkRatio: .01, brightRatio: .01 });
   const onUpdate = vi.fn(), onCapture = vi.fn();
   startScan({
@@ -203,9 +200,53 @@ it("uses head speed only to explain a blurry frame", () => {
   });
 
   callbacks.shift()!(0);
+  expect(onCapture).not.toHaveBeenCalled();
+  expect(onUpdate.mock.calls[0][0].prompt).toBe("Hold still");
+  vi.mocked(faceQuality).mockReturnValue({ focus: 200, darkRatio: .01, brightRatio: .01 });
+});
+
+it("resumes after interruption without recapturing completed poses", () => {
+  const { callbacks, video, tracker } = harness();
+  const sequence = [
+    { ...face, yaw: -25 },
+    { ...face, pitch: 25 },
+  ];
+  let index = 0;
+  tracker.analyze = vi.fn(() => ({
+    result: sequence[Math.min(index++, sequence.length - 1)],
+    landmarks,
+    taskMs: 8,
+  }));
+  const onCapture = vi.fn(), onComplete = vi.fn();
+  startScan({
+    video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
+    tracker, signal: new AbortController().signal,
+    initialCaptured: ["frontal", "right_34"],
+    initialNeutral: { yaw: 0, pitch: 0, roll: 0 },
+    initialFrontalFocus: 205,
+    onUpdate: vi.fn(), onCapture, onComplete, onError: vi.fn(),
+  });
+
+  callbacks.shift()!(0);
+  expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "left_34" });
+  expect(onCapture.mock.calls[0][1]).toEqual(["frontal", "right_34", "left_34"]);
+
   video.currentTime = 2;
   callbacks.shift()!(33.3);
-  expect(onCapture).not.toHaveBeenCalled();
-  expect(onUpdate.mock.calls[onUpdate.mock.calls.length - 1]?.[0].prompt).toBe("Move slower");
-  vi.mocked(faceQuality).mockReturnValue({ focus: 200, darkRatio: .01, brightRatio: .01 });
+  expect(onCapture.mock.calls[1][0]).toMatchObject({ pose: "vertical" });
+  expect(onComplete).toHaveBeenCalledOnce();
+});
+
+it("does no more tracker work after the run is aborted", () => {
+  const { callbacks, video, tracker } = harness();
+  const controller = new AbortController();
+  startScan({
+    video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
+    tracker, signal: controller.signal,
+    onUpdate: vi.fn(), onCapture: vi.fn(), onComplete: vi.fn(), onError: vi.fn(),
+  });
+
+  controller.abort();
+  callbacks.shift()!(0);
+  expect(tracker.analyze).not.toHaveBeenCalled();
 });

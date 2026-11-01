@@ -207,12 +207,50 @@
     "prompt_policy": "Follow the hottest pending pose; when the user passes the valid band, ask them to turn slightly back or lower the chin.",
     "finding": "Smooth only presentation. Keep raw newest-frame pose/focus capture decisions unchanged."
   },
+  "cleanup_and_recovery_pass": {
+    "normal_replay": {
+      "completed": true,
+      "scan_ms": 4599.0,
+      "captures": [
+        { "pose": "frontal", "time_s": 0.075, "focus": 205 },
+        { "pose": "right_34", "time_s": 0.797, "focus": 256 },
+        { "pose": "left_34", "time_s": 3.124, "focus": 149 },
+        { "pose": "vertical", "time_s": 4.494, "focus": 248 }
+      ],
+      "tracker_ms": { "p50": 12.5, "p95": 15.5 },
+      "guidance_ui_ms": { "total": 3.2, "p50": 0.0, "p95": 0.1 }
+    },
+    "abrupt_replay": {
+      "completed": false,
+      "captures": ["frontal"],
+      "tracker_ms": { "p50": 12.0, "p95": 13.9 },
+      "guidance_ui_ms": { "total": 8.2, "p50": 0.0, "p95": 0.1 }
+    },
+    "removed_or_reduced": [
+      "previous-frame motion-speed classifier and thresholds",
+      "per-frame facial-matrix Array.from copy",
+      "per-frame source/tracker size result objects",
+      "per-frame reconstruction of the pending-pose list",
+      "duplicate production captured-pose state that was not needed until interruption recovery",
+      "repeated startup/setup wrappers and stream-close loops"
+    ],
+    "recovery_contract": [
+      "camera/tracker interruption resumes the same run and missing poses",
+      "network/R2 retry reuses compressed frames with fresh signed URLs",
+      "missing non-frontal encode recaptures only that pose",
+      "missing frontal encode resets all poses because frontal owns the neutral baseline",
+      "run cancellation aborts in-flight R2 PUTs without mislabeling the event as CORS/network failure",
+      "stale or duplicate camera-open attempts cannot attach a second stream"
+    ],
+    "finding": "The cleanup preserved the selected real-video capture set and adversarial rejection. The main gain is less continuous state/allocation and cleaner recovery semantics, not a claimed MediaPipe inference-speed improvement."
+  },
   "decisions": [
     "Keep 720 tracking: 640 gave no meaningful timing win on either new iPhone clip and changed pose estimates/acceptance timing.",
     "Keep immediate first-pass capture: the final median-tile gate chooses the same four slow-replay frames with or without buffering, and the earlier sharpest-buffer experiment did not improve the holdout.",
     "Keep the 100 absolute focus floor and 200 cap, but use a 60% later-pose relative floor so an unusually sharp frontal does not make valid oblique frames artificially harder to accept.",
-    "Keep pose bands at 20-30 degrees and keep head speed as feedback only.",
+    "Keep pose bands at 20-30 degrees. Remove the previous-frame head-speed classifier; it never gated capture and only made failed-focus messaging less stable. Use one Hold still prompt while exact-frame focus remains authoritative.",
     "Keep capture decisions immediate. Smooth only visual heat with a 70 ms time-based filter, a flat maximum across the valid pose band and 5-degree hue buckets; remove the landmark canvas and avoid continuous CSS transitions.",
+    "Recover by component: camera/tracker retry resumes the same accepted-pose set, upload retry reuses compressed JPEGs with fresh signed URLs, missing non-frontal encodes recapture only that pose, and a missing frontal encode resets all poses because it owns the neutral baseline.",
     "Cap the retained source at 1280px: the real 1080x1920 four-pose set fell from 1,439,789 to 521,806 bytes, still completed 4/4, and scored 32/35 with zero wrong identities; 960 and 720 returned to 31/35."
   ],
   "limits": [

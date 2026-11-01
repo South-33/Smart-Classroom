@@ -49,7 +49,7 @@ export async function loadFaceLandmarker(): Promise<{ landmarker: FaceLandmarker
 
 function angles(matrix: unknown) {
   const data = matrix && typeof matrix === "object" && "data" in matrix
-    ? Array.from((matrix as { data: Iterable<number> }).data) : null;
+    ? (matrix as { data: ArrayLike<number> }).data : null;
   if (!data || data.length < 11) return { yaw: NaN, pitch: NaN, roll: NaN };
   const r00 = data[0], r20 = data[2], r01 = data[4], r11 = data[5], r21 = data[6], r02 = data[8], r22 = data[10];
   const pitch = Math.asin(Math.max(-1, Math.min(1, -r21)));

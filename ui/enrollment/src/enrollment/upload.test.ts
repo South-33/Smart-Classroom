@@ -29,6 +29,17 @@ describe("browser JPEG upload", () => {
       .rejects.toThrow("NETWORK_OR_CORS");
   });
 
+  it("aborts an in-flight upload when the enrollment run is canceled", async () => {
+    const controller = new AbortController();
+    const request = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    })) as unknown as typeof fetch;
+    const result = putJpeg("https://r2.example.invalid/1", new Blob(["image"]), controller.signal, request);
+    controller.abort();
+    await expect(result).rejects.toThrow("CANCELED");
+    expect((vi.mocked(request).mock.calls[0]?.[1]?.signal as AbortSignal).aborted).toBe(true);
+  });
+
   it("times out unreachable Convex setup instead of hanging on Finishing", async () => {
     vi.useFakeTimers();
     const task = deadline(new Promise<never>(() => undefined), 100);

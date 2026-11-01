@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faceFitsOval, framingHeat, geometryReady, movingFast, poseDirection, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { faceFitsOval, framingHeat, geometryReady, poseDirection, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -18,13 +18,6 @@ describe("student capture policy", () => {
     expect(geometryReady({ ...face, scale: .24 }, true)).toBe(true);
     expect(geometryReady({ ...face, scale: .18 }, true)).toBe(false);
     expect(geometryReady(face, false)).toBe(false);
-  });
-
-  it("classifies fast tracker motion for blur feedback", () => {
-    const previous = { ...face, yaw: 0 };
-    expect(movingFast({ ...face, yaw: 3 }, previous, 33.3)).toBe(false);
-    expect(movingFast({ ...face, yaw: 4 }, previous, 33.3)).toBe(true);
-    expect(movingFast({ ...face, bounds: { ...face.bounds, minX: .38, maxX: .68 } }, previous, 33.3)).toBe(true);
   });
 
   it("requires the visible portrait oval", () => {
