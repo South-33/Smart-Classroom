@@ -12,7 +12,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .35; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
-.enrollment, .page {
+.enrollment {
   min-height: 100svh;
   height: 100dvh;
   width: 100%;
@@ -99,24 +99,7 @@ button.quiet { background: transparent; color: #bdbdbd; }
   border-radius: 10px;
   z-index: 5;
   pointer-events: none;
-}
-.quick-diagnostics {
-  position: fixed;
-  top: max(12px, calc(env(safe-area-inset-top) + 6px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  max-width: calc(100vw - 24px);
-  padding: 6px 9px;
-  border: 1px solid #ffffff24;
-  border-radius: 9px;
-  background: #080808c9;
-  color: #ddd;
-  font: 600 10px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
   white-space: pre-line;
-  pointer-events: none;
 }
 .camera-assembly {
   pointer-events: none;
@@ -213,7 +196,6 @@ button.quiet { background: transparent; color: #bdbdbd; }
   z-index: 3;
 }
 .scan-controls h1 { font-size: clamp(18px, 4.5vw, 25px); font-weight: 500; }
-.scan-controls button { width: min(90vw, 240px); }
 .spinner { width: 20px; height: 20px; border: 2px solid #555; border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-height: 480px) {

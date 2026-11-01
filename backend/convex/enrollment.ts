@@ -7,8 +7,8 @@ import { frameGuidanceMetadata } from "./enrollmentValidators";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const SESSION_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
-// New gentle-turn enrollment sends front + left/right three-quarter images.
-// Explicit legacy seven-frame sessions remain valid while older uploads finish.
+// Current callers send targetCount explicitly. Keep the three-frame default for
+// older clients that can still hold a live two-hour session capability.
 const DEFAULT_TARGET_COUNT = 3;
 const MAX_TARGET_COUNT = 64;
 const MAX_LABEL_LENGTH = 128;
@@ -126,25 +126,6 @@ export const createSession = mutation({
   },
 });
 
-export const getSessionStatus = query({
-  args: { sessionId: v.id("enrollmentSessions"), sessionToken: v.string() },
-  handler: async (ctx, args) => {
-    const session = await requireSessionCapability(ctx, args.sessionId, args.sessionToken);
-    return {
-      status: session.status,
-      frameCount: session.frameCount,
-      acceptedCount: session.acceptedCount,
-      targetCount: session.targetCount,
-      savedEmbeddingCount: session.savedEmbeddingCount,
-      templateEmbeddingCount: session.templateEmbeddingCount,
-      qualityScore: session.qualityScore,
-      latestRejectionReason: session.latestRejectionReason,
-      error: session.error,
-      updatedAt: session.updatedAt,
-    };
-  },
-});
-
 export const authorizeSession = internalQuery({
   args: { sessionId: v.id("enrollmentSessions"), sessionToken: v.string() },
   handler: async (ctx, args) => {
@@ -157,9 +138,6 @@ export const listUploadedSessionsForWorker = query({
   args: {
     workerToken: v.string(),
     limit: v.optional(v.number()),
-    // Kept optional while older workers are rolled forward. New workers use a
-    // stable reactive subscription and do not send a changing clock value.
-    now: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);

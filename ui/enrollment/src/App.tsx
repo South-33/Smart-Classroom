@@ -18,7 +18,7 @@ type Uploaded = { objectKey: string; sizeBytes: number; sha256: string; processi
 type Run = { token: string; student: string; abort: AbortController; setup?: Promise<{ session: Session; plan: Plan }>;
   frames: Partial<Record<CapturePose, Frame>>; uploads: Partial<Record<CapturePose, Promise<Uploaded>>>;
   captured: Set<CapturePose>; baseline: NeutralPose | null;
-  evidence: Partial<Record<CapturePose, { face: FaceGuidanceResult; time: number }>>; session?: Session };
+  evidence: Partial<Record<CapturePose, { face: FaceGuidanceResult; time: number }>> };
 const convexUrl = (import.meta.env.VITE_CONVEX_URL ?? "").trim().replace(/^['"]|['"]$/g, "");
 const client = convexUrl ? new ConvexReactClient(convexUrl) : null;
 const POSES = STUDENT_CAPTURE_POSES;
@@ -67,8 +67,6 @@ function Enrollment() {
   const video = useRef<HTMLVideoElement | null>(null);
   const oval = useRef<HTMLDivElement | null>(null);
   const marks = useRef<HTMLCanvasElement | null>(null);
-  const quickDiagnostics = useRef<HTMLDivElement | null>(null);
-  const quickDiagnosticsValue = useRef<{ text: string; at: number } | null>(null);
   const scanPrompt = useRef<HTMLHeadingElement | null>(null);
   const topDot = useRef<HTMLSpanElement | null>(null);
   const leftDot = useRef<HTMLSpanElement | null>(null);
@@ -97,22 +95,6 @@ function Enrollment() {
       void audio.current?.close();
     };
   }, []);
-  useEffect(() => {
-    if (stage !== "scan") return;
-    const id = window.setInterval(() => {
-      const element = quickDiagnostics.current;
-      const value = quickDiagnosticsValue.current;
-      if (!element) return;
-      if (!value) {
-        element.textContent = "TRACK measuring...";
-        return;
-      }
-      const age = (performance.now() - value.at) / 1000;
-      element.textContent = age > 2 ? `${value.text}\nLAST ${age.toFixed(1)}s ago` : value.text;
-    }, 500);
-    return () => clearInterval(id);
-  }, [stage]);
-
   function stopCamera() {
     const current = stream.current;
     stream.current = null;
@@ -139,7 +121,6 @@ function Enrollment() {
         frames: POSES.map(() => ({ contentType: "image/jpeg",
           processingContentType: "image/jpeg", processingVariant: "jpeg-max720-v1" })) }));
       if (plan.uploads.length !== POSES.length) throw new Error("UPLOAD_PLAN");
-      r.session = session;
       return { session, plan };
     })();
   }
@@ -243,15 +224,15 @@ function Enrollment() {
     if (!valid(r)) throw new Error("CANCELED");
     const item = plan.uploads[POSES.indexOf(frame.pose)];
     if (!item?.processing) throw new Error("UPLOAD_PLAN");
-    const [sha256, processHash] = await Promise.all([
+    const [sha256, processingSha256] = await Promise.all([
       checksum(frame.source), checksum(frame.processing),
       putJpeg(item.url, frame.source, r.abort.signal),
       putJpeg(item.processing.url, frame.processing, r.abort.signal),
-    ]).then((results) => [results[0], results[1]]);
+    ]);
     return {
       objectKey: item.objectKey, sizeBytes: frame.source.size, sha256,
       processingObjectKey: item.processing.objectKey,
-      processingSizeBytes: frame.processing.size, processingSha256: processHash,
+      processingSizeBytes: frame.processing.size, processingSha256,
     };
   }
   function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement, processingSnapshot: HTMLCanvasElement) {
@@ -384,30 +365,28 @@ function Enrollment() {
         setErrorMode("scan");
         setStage("error");
       },
-      onDiagnostics: (value, label) => {
+      onDiagnostics: DEBUG ? (value, label) => {
         const track = stream.current?.getVideoTracks()[0];
         const settings = track?.getSettings();
         const maxFrameRate = track?.getCapabilities?.().frameRate?.max;
         const trackerInfo = value.tracker as { delegate?: string } | undefined;
         const face = value.face as { yaw?: number; pitch?: number; roll?: number; count?: number } | undefined;
-        const src = document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src") ?? "";
-        const build = /main-([^.]+)\.js/.exec(src)?.[1]?.slice(0, 7) ?? "dev";
+        const buildSource = document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src") ?? "";
+        const build = /main-([^.]+)\.js/.exec(buildSource)?.[1]?.slice(0, 7) ?? "dev";
         const trackedFps = Number(value.trackedFps ?? 0);
         const meanTaskMs = Number(value.meanTaskMs ?? 0);
         const line1 = `BUILD ${build}  CAM ${settings?.width ?? "?"}x${settings?.height ?? "?"}@${Math.round(settings?.frameRate ?? 0)} MAX${maxFrameRate ? Math.round(maxFrameRate) : "?"}`;
         const line2 = `TRACK ${trackerInfo?.delegate ?? "?"} ${trackedFps}fps ${meanTaskMs}ms  FACE ${face?.count ?? 0}  Y ${Math.round(face?.yaw ?? 0)} P ${Math.round(face?.pitch ?? 0)} R ${Math.round(face?.roll ?? 0)}`;
-        quickDiagnosticsValue.current = { text: `${line1}\n${line2}`, at: performance.now() };
-        if (quickDiagnostics.current) quickDiagnostics.current.textContent = `${line1}\n${line2}`;
         diagnostics.current = {
           ...diagnostics.current,
-          build: document.querySelector('script[type="module"][src*="main"]')?.getAttribute("src"),
+          build: buildSource || undefined,
           browser: navigator.userAgent,
           camera: { width: settings?.width, height: settings?.height, frameRate: settings?.frameRate,
             maxFrameRate },
           ...value,
         };
-        if (DEBUG) setStats(label);
-      },
+        setStats(`${label}\n${line1}\n${line2}`);
+      } : undefined,
     });
   }, [stage]);
 
@@ -462,6 +441,5 @@ function Enrollment() {
       }}>{copyStatus}</button>
       {debugError && <p>{debugError}</p>}
     </div>}
-    {stage === "scan" && <div className="quick-diagnostics" ref={quickDiagnostics}>TRACK measuring...</div>}
   </main>;
 }

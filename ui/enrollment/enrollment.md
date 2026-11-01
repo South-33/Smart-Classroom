@@ -46,9 +46,9 @@ start it on the name screen rather than slowing the live tracker. Keep
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
 Accept the mode the browser actually negotiates. If preferred constraints fail,
-retry once with only `facingMode: "user"`. The on-screen diagnostic shows both
-actual FPS and the track's advertised maximum (`@30 MAX60`, for example). Do not
-force 60 FPS after startup: Safari may only offer that rate by reducing capture
+retry once with only `facingMode: "user"`. Debug diagnostics show both actual
+FPS and the track's advertised maximum (`@30 MAX60`, for example). Do not force
+60 FPS after startup: Safari may only offer that rate by reducing capture
 resolution, while a sharp 1080p source is more valuable for enrollment.
 
 ## Capture checks

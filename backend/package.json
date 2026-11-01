@@ -4,8 +4,7 @@
   "type": "module",
   "exports": {
     "./api": "./convex/_generated/api.js",
-    "./dataModel": "./convex/_generated/dataModel.d.ts",
-    "./sessionPolicy": "./sessionPolicy.ts"
+    "./dataModel": "./convex/_generated/dataModel.d.ts"
   },
   "scripts": {
     "test": "node --test test/*.test.ts",

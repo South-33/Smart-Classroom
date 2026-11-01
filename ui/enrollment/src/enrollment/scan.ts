@@ -197,24 +197,26 @@ export function startScan(options: ScanOptions): () => void {
         tracking = canvas(source.width, source.height, TRACKING_SIDE);
       }
 
-      previousFace = { ...face };
+      previousFace = face;
       previousAt = now;
 
-      samples++;
-      taskMs += analysis.taskMs;
-      const elapsed = performance.now() - reportAt;
-      if (options.onDiagnostics && elapsed >= 1000) {
-        const fps = Math.round(samples * 1000 / elapsed);
-        const meanTaskMs = Math.round(taskMs / samples);
-        options.onDiagnostics({
-          tracker: { delegate: options.tracker.delegate },
-          trackedFps: fps,
-          meanTaskMs,
-          face: { yaw: face.yaw, pitch: face.pitch, roll: face.roll, count: face.faceCount },
-        }, `${options.tracker.delegate} ${fps}fps tracked, ${meanTaskMs}ms task | ${captured.size}/${STUDENT_CAPTURE_POSES.length}`);
-        reportAt = performance.now();
-        samples = 0;
-        taskMs = 0;
+      if (options.onDiagnostics) {
+        samples++;
+        taskMs += analysis.taskMs;
+        const elapsed = performance.now() - reportAt;
+        if (elapsed >= 1000) {
+          const fps = Math.round(samples * 1000 / elapsed);
+          const meanTaskMs = Math.round(taskMs / samples);
+          options.onDiagnostics({
+            tracker: { delegate: options.tracker.delegate },
+            trackedFps: fps,
+            meanTaskMs,
+            face: { yaw: face.yaw, pitch: face.pitch, roll: face.roll, count: face.faceCount },
+          }, `${options.tracker.delegate} ${fps}fps tracked, ${meanTaskMs}ms task | ${captured.size}/${STUDENT_CAPTURE_POSES.length}`);
+          reportAt = performance.now();
+          samples = 0;
+          taskMs = 0;
+        }
       }
     } catch (cause) {
       active = false;

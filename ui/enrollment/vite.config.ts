@@ -1,9 +1,6 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { FACE_ASSETS } from "./src/faceAssets.ts";
-
-const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
   plugins: [react(), {
@@ -15,16 +12,4 @@ export default defineConfig({
       }));
     },
   }],
-  build: {
-    rollupOptions: {
-      input: {
-        main: `${projectRoot}index.html`,
-      },
-    },
-  },
-  css: {
-    postcss: {
-      plugins: []
-    }
-  }
 });
