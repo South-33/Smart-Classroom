@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { laplacianVariance, MIN_FACE_FOCUS, requiredFaceFocus } from "./sharpness";
+import { laplacianVariance, MIN_FACE_FOCUS, qualityIssue, requiredFaceFocus } from "./quality";
 
 function pattern(side: number): Float32Array {
   return Float32Array.from({ length: side * side }, (_, i) =>
@@ -23,27 +23,29 @@ function smear(source: Float32Array, side: number, radius: number, horizontal = 
   return out;
 }
 
-describe("real-photo sharpness gate", () => {
+describe("inner-face quality gate", () => {
+  it("rejects clipping instead of absolute skin brightness", () => {
+    expect(qualityIssue({ focus: 200, darkRatio: .11, brightRatio: 0 })).toBeNull();
+    expect(qualityIssue({ focus: 200, darkRatio: .31, brightRatio: 0 })).toBe("dark");
+    expect(qualityIssue({ focus: 200, darkRatio: 0, brightRatio: .19 })).toBeNull();
+    expect(qualityIssue({ focus: 200, darkRatio: 0, brightRatio: .21 })).toBe("bright");
+  });
+
   it("keeps later poses reasonably close to the accepted frontal detail", () => {
     expect(requiredFaceFocus(null)).toBe(MIN_FACE_FOCUS);
     expect(requiredFaceFocus(120)).toBe(MIN_FACE_FOCUS);
     expect(requiredFaceFocus(295)).toBeCloseTo(191.75);
     expect(requiredFaceFocus(500)).toBe(200);
   });
-  it("rejects a featureless or out-of-focus face crop", () => {
+
+  it("rejects featureless, defocused and motion-smeared crops", () => {
     const side = 160;
     const sharp = pattern(side);
     const defocused = smear(smear(sharp, side, 8), side, 8, true);
+    const moving = smear(sharp, side, 14, true);
     expect(laplacianVariance(sharp, side)).toBeGreaterThan(MIN_FACE_FOCUS);
     expect(laplacianVariance(defocused, side)).toBeLessThan(MIN_FACE_FOCUS);
-    expect(laplacianVariance(new Float32Array(side * side).fill(100), side)).toBe(0);
-  });
-  it("rejects horizontal motion smear without changing illumination", () => {
-    const side = 160;
-    const sharp = pattern(side);
-    const moving = smear(sharp, side, 14, true);
     expect(laplacianVariance(moving, side)).toBeLessThan(MIN_FACE_FOCUS);
-    const mean = (image: Float32Array) => image.reduce((s, v) => s + v, 0) / image.length;
-    expect(Math.abs(mean(moving) - mean(sharp))).toBeLessThan(2);
+    expect(laplacianVariance(new Float32Array(side * side).fill(100), side)).toBe(0);
   });
 });

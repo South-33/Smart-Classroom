@@ -27,16 +27,6 @@ const DEBUG = new URLSearchParams(location.search).has("debug");
 const loadTracker = () => import("./faceTracker").then((module) => module.loadFaceTracker());
 const restartTracker = () => import("./faceTracker").then((module) => module.retryFaceTracker());
 
-function canvas(width: number, height: number, max: number) {
-  const ratio = Math.min(1, max / Math.max(width, height));
-  const element = document.createElement("canvas");
-  element.width = Math.max(1, Math.round(width * ratio));
-  element.height = Math.max(1, Math.round(height * ratio));
-  return element;
-}
-function draw(dst: HTMLCanvasElement, src: CanvasImageSource) {
-  dst.getContext("2d", { alpha: false })!.drawImage(src, 0, 0, dst.width, dst.height);
-}
 function jpeg(src: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => src.toBlob(
     (blob) => blob ? resolve(blob) : reject(new Error("ENCODE")), "image/jpeg", .92));
@@ -264,14 +254,12 @@ function Enrollment() {
       processingSizeBytes: frame.processing.size, processingSha256: processHash,
     };
   }
-  function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement) {
+  function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement, processingSnapshot: HTMLCanvasElement) {
     const task = (async () => {
-      const small = canvas(snapshot.width, snapshot.height, 720);
-      draw(small, snapshot);
-      const [source, processing] = await Promise.all([jpeg(snapshot), jpeg(small)]);
+      const [source, processing] = await Promise.all([jpeg(snapshot), jpeg(processingSnapshot)]);
       // The retry needs compressed blobs only. Release native canvas storage
       // now rather than retaining full-size pixels through a slow upload.
-      snapshot.width = snapshot.height = small.width = small.height = 1;
+      snapshot.width = snapshot.height = processingSnapshot.width = processingSnapshot.height = 1;
       const frame: Frame = { pose, source, processing };
       r.frames[pose] = frame;
       return uploadOne(r, frame);
@@ -382,7 +370,7 @@ function Enrollment() {
         r.captured.add(capture.pose);
         r.baseline = capture.neutral;
         r.evidence[capture.pose] = { face: capture.face, time: capture.capturedAt };
-        queueUpload(r, capture.pose, capture.photo);
+        queueUpload(r, capture.pose, capture.photo, capture.processing);
         setDone(captured);
         ding();
       },

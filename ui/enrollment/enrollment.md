@@ -18,11 +18,17 @@ JavaScript never redraws the preview.
 `video.currentTime` can expose only about half of a 30 FPS video's distinct
 updates, so do not replace rVFC with a `currentTime`-only loop. The frame is
 copied once to a maximum-1920px source canvas. A 720px copy of that exact
-frame runs MediaPipe;
-full-resolution pixels remain available for candidate lighting, focus and capture. On real
+frame runs MediaPipe. If the frame is accepted, those exact two canvases become
+the source and processing upload inputs; there is no post-acceptance image copy
+or second 720px resize. Full-resolution pixels remain available for candidate
+quality checks and capture. On real
 1080x1920 phone captures in WebKit, 720px tracking cut median model time from
 about 19 ms to 12 ms without materially changing pose estimates. There is no
 inference queue, FPS cap, worker hop, pose hold or candidate state.
+A current 180-frame desktop replay also did not justify lowering it: 640 saved
+only about 0.1 ms median / 0.4 ms p95 end-to-end versus 720 while yaw differed
+from the 720 result by about 1.9 degrees at p95. Keep 720 unless a device-class
+benchmark shows a material win without changing pose decisions.
 
 The tracker overlay and heat are not React state. They update the canvas/CSS
 directly. React handles product events only: camera/model readiness, accepted
@@ -57,6 +63,8 @@ Pose/geometry is checked before full-resolution image quality. Lighting and focu
 only run after a frame is already inside the requested pose band. The
 focus/lighting crop comes directly from stable Face Landmarker points around
 the eyes, nose and mouth, so hair, ears, jaw, shirt and background are excluded.
+One 192x192 crop/readback supplies both exposure clipping and focus detail;
+there is no separate lighting canvas.
 Lighting rejects clipping rather than absolute mean face brightness: more than
 30% of the crop near black or 20% near white fails. This avoids treating skin
 tone itself as exposure. Detail loss from dim/noisy capture is still rejected by

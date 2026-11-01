@@ -1,16 +1,11 @@
 import { expect, it, vi } from "vitest";
 import type { FaceTracker } from "../faceTracker";
-import { faceLighting } from "./lighting";
-import { faceFocus } from "./sharpness";
+import { faceQuality } from "./quality";
 import { startScan } from "./scan";
 
-vi.mock("./sharpness", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./sharpness")>(),
-  faceFocus: vi.fn(() => 200),
-}));
-vi.mock("./lighting", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./lighting")>(),
-  faceLighting: vi.fn(() => ({ darkRatio: .01, brightRatio: .01 })),
+vi.mock("./quality", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./quality")>(),
+  faceQuality: vi.fn(() => ({ focus: 200, darkRatio: .01, brightRatio: .01 })),
 }));
 
 function canvas() {
@@ -25,7 +20,12 @@ const face = {
 const landmarks = [{ x: .5, y: .5 }];
 
 function harness(result = face) {
-  vi.stubGlobal("document", { createElement: () => canvas() });
+  const canvases: ReturnType<typeof canvas>[] = [];
+  vi.stubGlobal("document", { createElement: () => {
+    const created = canvas();
+    canvases.push(created);
+    return created;
+  } });
   const callbacks: FrameRequestCallback[] = [];
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callbacks.push(callback);
@@ -38,11 +38,11 @@ function harness(result = face) {
     close: vi.fn(),
     analyze: vi.fn(() => ({ result: { ...result }, landmarks, taskMs: 8 })),
   } as FaceTracker;
-  return { callbacks, video, tracker };
+  return { callbacks, video, tracker, canvases };
 }
 
 it("captures the first exact frame that passes without a hold", () => {
-  const { callbacks, video, tracker } = harness();
+  const { callbacks, video, tracker, canvases } = harness();
   const onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
@@ -54,14 +54,17 @@ it("captures the first exact frame that passes without a hold", () => {
   expect(tracker.analyze).toHaveBeenCalledOnce();
   expect(onCapture).toHaveBeenCalledOnce();
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "frontal" });
+  expect(onCapture.mock.calls[0][0].photo).toBe(canvases[0]);
+  expect(onCapture.mock.calls[0][0].processing).toBe(canvases[1]);
+  expect(canvases).toHaveLength(4); // Fresh source + tracker canvases for the next frame.
 });
 
 it("rejects bad candidate lighting and captures the next good frame automatically", () => {
   const { callbacks, video, tracker } = harness({ ...face, pitch: 22 });
   tracker.analyze = vi.fn(() => ({ result: { ...face, pitch: 22 }, landmarks, taskMs: 8 }));
-  vi.mocked(faceLighting)
-    .mockImplementationOnce(() => ({ darkRatio: .9, brightRatio: 0 }))
-    .mockImplementation(() => ({ darkRatio: .01, brightRatio: .01 }));
+  vi.mocked(faceQuality)
+    .mockImplementationOnce(() => ({ focus: 200, darkRatio: .9, brightRatio: 0 }))
+    .mockImplementation(() => ({ focus: 200, darkRatio: .01, brightRatio: .01 }));
   const onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
@@ -112,7 +115,7 @@ it("uses head speed only to explain a blurry frame", () => {
   tracker.analyze = vi.fn()
     .mockReturnValueOnce({ result: { ...face, yaw: 15 }, landmarks, taskMs: 8 })
     .mockReturnValue({ result: { ...face, yaw: 25 }, landmarks, taskMs: 8 });
-  vi.mocked(faceFocus).mockReturnValue(50);
+  vi.mocked(faceQuality).mockReturnValue({ focus: 50, darkRatio: .01, brightRatio: .01 });
   const onUpdate = vi.fn(), onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
@@ -126,5 +129,5 @@ it("uses head speed only to explain a blurry frame", () => {
   callbacks.shift()!(33.3);
   expect(onCapture).not.toHaveBeenCalled();
   expect(onUpdate.mock.calls[onUpdate.mock.calls.length - 1]?.[0].prompt).toBe("Move slower");
-  vi.mocked(faceFocus).mockReturnValue(200);
+  vi.mocked(faceQuality).mockReturnValue({ focus: 200, darkRatio: .01, brightRatio: .01 });
 });

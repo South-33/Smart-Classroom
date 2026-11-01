@@ -11,8 +11,7 @@ import {
   type CapturePose,
   type NeutralPose,
 } from "./capturePolicy";
-import { faceLighting, lightingIssue } from "./lighting";
-import { faceFocus, MIN_FACE_FOCUS, requiredFaceFocus } from "./sharpness";
+import { faceQuality, MIN_FACE_FOCUS, qualityIssue, requiredFaceFocus } from "./quality";
 
 const MAX_SOURCE_SIDE = 1920;
 const TRACKING_SIDE = 720;
@@ -27,6 +26,7 @@ type ScanUpdate = {
 type AcceptedCapture = {
   pose: CapturePose;
   photo: HTMLCanvasElement;
+  processing: HTMLCanvasElement;
   face: FaceGuidanceResult;
   capturedAt: number;
   neutral: NeutralPose;
@@ -153,8 +153,9 @@ export function startScan(options: ScanOptions): () => void {
         : undefined;
       let lightIssue: "dark" | "bright" | null = null;
       if (targetPose && analysis.landmarks) {
-        lightIssue = lightingIssue(faceLighting(source, analysis.landmarks));
-        if (!lightIssue) face.blurScore = faceFocus(source, analysis.landmarks);
+        const quality = faceQuality(source, analysis.landmarks);
+        lightIssue = qualityIssue(quality);
+        face.blurScore = quality?.focus ?? 0;
       }
       const focusFloor = targetPose === "frontal" ? MIN_FACE_FOCUS : requiredFaceFocus(frontalFocus);
       const focused = !lightIssue && face.blurScore >= focusFloor;
@@ -178,20 +179,22 @@ export function startScan(options: ScanOptions): () => void {
       });
 
       if (targetPose && focused) {
-        const photo = canvas(source.width, source.height);
-        draw(photo, source);
+        const photo = source;
+        const processing = tracking;
         captured.add(targetPose);
         if (targetPose === "frontal") {
           neutral = { yaw: face.yaw, pitch: face.pitch, roll: face.roll };
           frontalFocus = face.blurScore;
         }
         if (!neutral) throw new Error("Missing neutral pose");
-        options.onCapture({ pose: targetPose, photo, face, capturedAt: Date.now(), neutral }, [...captured]);
+        options.onCapture({ pose: targetPose, photo, processing, face, capturedAt: Date.now(), neutral }, [...captured]);
         if (captured.size === STUDENT_CAPTURE_POSES.length) {
           active = false;
           options.onComplete();
           return;
         }
+        source = canvas(video.videoWidth, video.videoHeight, MAX_SOURCE_SIDE);
+        tracking = canvas(source.width, source.height, TRACKING_SIDE);
       }
 
       previousFace = { ...face };
