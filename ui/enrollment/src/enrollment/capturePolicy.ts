@@ -8,8 +8,9 @@ const SIDE_MIN = 20;
 const SIDE_MAX = 30;
 const VERTICAL_MIN = 20;
 const VERTICAL_MAX = 30;
+const OVAL_CENTER_RADIUS = .72;
 
-const MAX_LIVE_HEAT = 0.48; // Yellow. Green is reserved for a completed capture.
+const MAX_LIVE_HEAT = 0.48;
 const POSE_HEAT_FALLOFF_DEG = 20;
 const CROSS_AXIS_COMFORT_DEG = 8;
 const CROSS_AXIS_FALLOFF_DEG = 12;
@@ -18,25 +19,25 @@ export function faceFitsOval(
   face: FaceGuidanceResult,
   videoWidth: number, videoHeight: number,
   ovalWidth: number, ovalHeight: number,
+  viewportWidth = ovalWidth, viewportHeight = ovalHeight,
 ): boolean {
-  if (!videoWidth || !videoHeight || !ovalWidth || !ovalHeight || face.faceCount !== 1) return false;
-  const videoAspect = videoWidth / videoHeight;
-  const ovalAspect = ovalWidth / ovalHeight;
-  const visibleWidth = Math.min(1, ovalAspect / videoAspect);
-  const visibleHeight = Math.min(1, videoAspect / ovalAspect);
+  if (!videoWidth || !videoHeight || !ovalWidth || !ovalHeight || !viewportWidth || !viewportHeight
+      || face.faceCount !== 1) return false;
+  const scale = Math.max(viewportWidth / videoWidth, viewportHeight / videoHeight);
+  const renderedWidth = videoWidth * scale;
+  const renderedHeight = videoHeight * scale;
   const { minX, maxX, minY, maxY } = face.bounds;
-  if (Math.abs((minX + maxX) / 2 - 0.5) > 0.23
-      || Math.abs((minY + maxY) / 2 - 0.5) > 0.23) return false;
-  const x = (Math.abs((minX + maxX) / 2 - 0.5) + (maxX - minX) / 2) * 2 / visibleWidth;
-  const y = (Math.abs((minY + maxY) / 2 - 0.5) + (maxY - minY) / 2) * 2 / visibleHeight;
-  return x <= 1.08 && y <= 1.08;
+  const centerX = (minX + maxX) / 2 * renderedWidth - (renderedWidth - viewportWidth) / 2;
+  const centerY = (minY + maxY) / 2 * renderedHeight - (renderedHeight - viewportHeight) / 2;
+  const x = (centerX - viewportWidth / 2) / (ovalWidth / 2);
+  const y = (centerY - viewportHeight / 2) / (ovalHeight / 2);
+  return Math.hypot(x, y) <= OVAL_CENTER_RADIUS;
 }
 
 export function geometryReady(face: FaceGuidanceResult, insideOval: boolean): boolean {
   if (!insideOval) return false;
   return face.faceCount === 1
-    && face.scale >= 0.23 && face.scale <= 0.68
-    && face.centerOffset < 0.22;
+    && face.scale >= 0.23 && face.scale <= 0.68;
 }
 
 export function framingHeat(face: FaceGuidanceResult, insideOval: boolean): number {
@@ -72,7 +73,7 @@ export function poseMatches(
   if (pose === "vertical") {
     return Math.abs(yaw) <= 14 && pitch >= VERTICAL_MIN && pitch <= VERTICAL_MAX;
   }
-  if (Math.abs(pitch) > 14) return false;
+  if (Math.abs(pitch) > 15) return false;
   if (pose === "left_34") return yaw >= -SIDE_MAX && yaw <= -SIDE_MIN;
   return yaw >= SIDE_MIN && yaw <= SIDE_MAX;
 }

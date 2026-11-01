@@ -174,7 +174,7 @@ it("tells the user to come back after overshooting a turn", () => {
 
 it("still rejects motion-soft later poses at the absolute focus floor", () => {
   const { callbacks, video, tracker } = harness({ ...face, yaw: 25 });
-  vi.mocked(faceQuality).mockReturnValue({ focus: 95, darkRatio: .01, brightRatio: .01 });
+  vi.mocked(faceQuality).mockReturnValue({ focus: 59, darkRatio: .01, brightRatio: .01 });
   const onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
@@ -201,7 +201,10 @@ it("uses one stable instruction for a blurry target frame", () => {
 
   callbacks.shift()!(0);
   expect(onCapture).not.toHaveBeenCalled();
-  expect(onUpdate.mock.calls[0][0].prompt).toBe("Hold still");
+  expect(onUpdate.mock.calls[0][0]).toMatchObject({
+    prompt: "Good angle — hold still",
+    readyPose: "right_34",
+  });
   vi.mocked(faceQuality).mockReturnValue({ focus: 200, darkRatio: .01, brightRatio: .01 });
 });
 

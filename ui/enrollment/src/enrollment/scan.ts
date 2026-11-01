@@ -21,6 +21,7 @@ type ScanUpdate = {
   prompt: string;
   ovalHeat: number;
   heat: Partial<Record<CapturePose, number>>;
+  readyPose?: CapturePose;
 };
 
 type AcceptedCapture = {
@@ -35,6 +36,7 @@ type AcceptedCapture = {
 type ScanOptions = {
   video: HTMLVideoElement;
   oval: HTMLElement;
+  viewport?: HTMLElement;
   tracker: FaceTracker;
   signal: AbortSignal;
   initialCaptured?: readonly CapturePose[];
@@ -67,14 +69,14 @@ function promptFor(face: FaceGuidanceResult, fits: boolean, next: CapturePose, n
   if (face.faceCount !== 1) return "Fit your face in the oval";
   if (face.scale < .23) return "Move closer";
   if (face.scale > .68) return "Move farther away";
-  if (!fits || face.centerOffset >= .22) return "Center your face in the oval";
+  if (!fits) return "Center your face in the oval";
   if (Math.abs(face.roll) > 15) return "Keep your head upright";
   if (next === "frontal") return "Look straight ahead";
   if (neutral) {
     const relativeYaw = face.yaw - neutral.yaw;
     const relativePitch = face.pitch - neutral.pitch;
     if (next === "vertical" && Math.abs(relativeYaw) > 14) return "Face forward";
-    if (next !== "vertical" && Math.abs(relativePitch) > 14) return "Keep your chin level";
+    if (next !== "vertical" && Math.abs(relativePitch) > 15) return "Keep your chin level";
   }
   const direction = poseDirection(face, next, neutral);
   if (direction === "overshoot") return next === "vertical" ? "Lower your chin slightly" : "Turn slightly back";
@@ -136,8 +138,10 @@ export function startScan(options: ScanOptions): () => void {
     try {
       const analysis = options.tracker.analyze(tracking, now);
       const face = analysis.result;
+      const viewport = options.viewport ?? options.oval;
       const fits = faceFitsOval(face, video.videoWidth, video.videoHeight,
-        options.oval.clientWidth, options.oval.clientHeight);
+        options.oval.clientWidth, options.oval.clientHeight,
+        viewport.clientWidth, viewport.clientHeight);
       const framed = geometryReady(face, fits);
       const targetPose = framed
         ? pending.find((pose) => poseMatches(face, pose, neutral ?? undefined))
@@ -160,13 +164,14 @@ export function startScan(options: ScanOptions): () => void {
 
       const qualityPrompt = targetPose && lightIssue === "bright" ? "Less glare"
         : targetPose && lightIssue === "dark" ? "More light"
-        : targetPose && !focused ? "Hold still"
+        : targetPose && !focused ? "Good angle — hold still"
         : null;
 
       options.onUpdate({
         prompt: qualityPrompt ?? (targetPose && focused ? "Good" : promptFor(face, fits, guidancePose, neutral ?? undefined)),
         ovalHeat: framingHeat(face, fits),
         heat,
+        readyPose: targetPose && !focused ? targetPose : undefined,
       });
 
       if (targetPose && focused) {

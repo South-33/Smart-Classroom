@@ -39,10 +39,11 @@ describe("inner-face quality gate", () => {
 
   it("keeps later poses reasonably close to the accepted frontal detail", () => {
     expect(requiredFaceFocus(null)).toBe(MIN_FACE_FOCUS);
-    expect(requiredFaceFocus(135)).toBe(MIN_FACE_FOCUS);
-    expect(requiredFaceFocus(205)).toBeCloseTo(123);
-    expect(requiredFaceFocus(244)).toBeCloseTo(146.4);
-    expect(requiredFaceFocus(295)).toBeCloseTo(177);
+    expect(requiredFaceFocus(90)).toBe(MIN_FACE_FOCUS);
+    expect(requiredFaceFocus(135)).toBeCloseTo(70.2);
+    expect(requiredFaceFocus(205)).toBeCloseTo(106.6);
+    expect(requiredFaceFocus(244)).toBeCloseTo(126.88);
+    expect(requiredFaceFocus(295)).toBeCloseTo(153.4);
     expect(requiredFaceFocus(500)).toBe(200);
   });
 

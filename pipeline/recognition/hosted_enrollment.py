@@ -607,12 +607,12 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
             pose_roll = float(guidance["relativeRoll"])
         except (KeyError, TypeError, ValueError):
             return False
-        # Current browsers may accept a later pose below 100 when it still
-        # clears the session-relative focus gate. Keep browser-pose trust at
-        # 100: a 70-99 capture can still enroll, but the Jetson must then
-        # independently verify its requested pose instead of relaxing to the
-        # browser-labelled plausibility check.
-        if blur < (28.0 if legacy_relative else 100.0) or center > 0.22 or not (0.20 <= scale <= 0.68):
+        # Current browsers use 60 as the absolute inner-face focus floor and
+        # a stricter session-relative floor on sharper cameras. Match that
+        # absolute floor here: later phone detections intentionally do not
+        # solve a second head-pose estimate, so accepted browser pose evidence
+        # must remain trusted without admitting frames the browser would reject.
+        if blur < (28.0 if legacy_relative else 60.0) or center > 0.22 or not (0.20 <= scale <= 0.68):
             return False
         if legacy_relative:
             # Previously uploaded neutral-calibrated sessions have no hold

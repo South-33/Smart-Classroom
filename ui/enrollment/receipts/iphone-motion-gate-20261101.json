@@ -5,14 +5,20 @@
     {
       "role": "adversarial_fast_motion",
       "sha256": "fc2585bdfeaa72aaa4682f983172d8aa03e98c88d30d11940db2f199e8a737fd",
-      "size": [1072, 1904],
+      "size": [
+        1072,
+        1904
+      ],
       "fps": 30,
       "duration_s": 15.433333
     },
     {
       "role": "slow_pose_coverage",
       "sha256": "b0e8fd2bf6628d4c38d85194c95038b6fdc55ce9a38ecf2cb0f6425d7170ff2c",
-      "size": [720, 1280],
+      "size": [
+        720,
+        1280
+      ],
       "fps": 30,
       "duration_s": 11.6,
       "note": "Exact source used by the retained October 30 full-enrollment pose study."
@@ -26,10 +32,26 @@
     "tracking_side": 720
   },
   "timing_ms": {
-    "adversarial_720": { "tracker_p50": 25.3, "tracker_p95": 36.7, "quality_p50": 1.0, "quality_p95": 1.7 },
-    "slow_720": { "tracker_p50": 17.3, "tracker_p95": 22.3, "quality_p50": 0.9, "quality_p95": 1.3 },
-    "adversarial_640": { "tracker_p50": 23.5, "tracker_p95": 32.9 },
-    "slow_640": { "tracker_p50": 16.3, "tracker_p95": 21.4 }
+    "adversarial_720": {
+      "tracker_p50": 25.3,
+      "tracker_p95": 36.7,
+      "quality_p50": 1.0,
+      "quality_p95": 1.7
+    },
+    "slow_720": {
+      "tracker_p50": 17.3,
+      "tracker_p95": 22.3,
+      "quality_p50": 0.9,
+      "quality_p95": 1.3
+    },
+    "adversarial_640": {
+      "tracker_p50": 23.5,
+      "tracker_p95": 32.9
+    },
+    "slow_640": {
+      "tracker_p50": 16.3,
+      "tracker_p95": 21.4
+    }
   },
   "focus_gate": {
     "previous": {
@@ -44,43 +66,189 @@
     },
     "selected": {
       "aggregation": "median of nine inner-face tile Laplacian variances",
-      "frontal_min": 100,
-      "later_min": 100,
-      "later_relative_to_frontal": 0.60,
+      "frontal_min": 60,
+      "later_min": 60,
+      "later_relative_to_frontal": 0.52,
       "later_cap": 200,
       "slow_completed": true,
       "slow_completion_ms": 4466.667,
       "slow_frontal_focus": 205,
-      "slow_later_floor": 123.0,
+      "slow_later_floor": 106.6,
       "slow_capture_frames": {
-        "frontal": { "frame": 0, "time_s": 0.0, "focus": 205 },
-        "right_34": { "frame": 23, "time_s": 0.766667, "focus": 256 },
-        "left_34": { "frame": 93, "time_s": 3.1, "focus": 149 },
-        "vertical": { "frame": 134, "time_s": 4.466667, "focus": 248 }
+        "frontal": {
+          "frame": 0,
+          "time_s": 0.0,
+          "focus": 205
+        },
+        "right_34": {
+          "frame": 23,
+          "time_s": 0.766667,
+          "focus": 256
+        },
+        "left_34": {
+          "frame": 92,
+          "time_s": 3.083,
+          "focus": 122
+        },
+        "vertical": {
+          "frame": 134,
+          "time_s": 4.466667,
+          "focus": 248
+        }
       },
       "adversarial_completed": false,
-      "adversarial_frontal_focus": 106,
-      "adversarial_later_floor": 100,
+      "adversarial_frontal_focus": 162,
+      "adversarial_later_floor": 84.24,
       "adversarial_best_angle_matching_focus": {
-        "left_34": 75,
+        "left_34": 73,
         "right_34": 39,
-        "vertical": 24
+        "vertical": 21
       },
       "fresh_chromium_relative_floor_check": {
         "frontal_focus": 244,
         "left_focus": 149,
         "previous_65_percent_floor": 158.6,
-        "selected_60_percent_floor": 146.4,
+        "intermediate_60_percent_floor": 146.4,
         "slow_replays_completed": 2,
-        "slow_completion_ms": [4503.8, 4504.0],
+        "slow_completion_ms": [
+          4503.8,
+          4504.0
+        ],
         "adversarial_completed": false,
-        "finding": "The 65% rule could reject the same valid side frame solely because the frontal happened to be unusually sharp. 60% preserves the absolute 100 floor and passed the side frame while the abrupt-motion replay still captured frontal only."
+        "finding": "The 65% rule could reject the same valid side frame solely because the frontal happened to be unusually sharp. This intermediate study motivated relative normalization before the later cross-device 80/52 study."
       }
     }
   },
+  "device_focus_study": {
+    "selected_absolute_floor": 60,
+    "selected_relative_floor": 0.52,
+    "selected_cap": 200,
+    "browser_replay": {
+      "original": {
+        "completed": true,
+        "capture_focus": [
+          244,
+          256,
+          149,
+          248
+        ],
+        "tracker_p50_ms": 10.1,
+        "tracker_p95_ms": 12.5
+      },
+      "webcam_mid": {
+        "completed": true,
+        "capture_focus": [
+          147,
+          153,
+          81,
+          103
+        ],
+        "tracker_p50_ms": 9.6,
+        "tracker_p95_ms": 12.8
+      },
+      "lowdetail_360": {
+        "completed": true,
+        "capture_focus": [
+          142,
+          130,
+          81,
+          109
+        ],
+        "tracker_p50_ms": 10.0,
+        "tracker_p95_ms": 11.2
+      },
+      "blur_0_7": {
+        "completed": true,
+        "capture_focus": [
+          151,
+          159,
+          80,
+          126
+        ],
+        "tracker_p50_ms": 9.1,
+        "tracker_p95_ms": 12.4
+      },
+      "lowdetail_300": {
+        "completed": true,
+        "capture_focus": [129, 125, 69, 81],
+        "tracker_p50_ms": 8.2,
+        "tracker_p95_ms": 9.8
+      },
+      "lowdetail_240": {
+        "completed": false,
+        "captures": ["frontal", "right_34"],
+        "capture_focus": [79, 80]
+      },
+      "abrupt_motion": {
+        "completed": false,
+        "captures": [
+          "frontal"
+        ],
+        "best_later_focus": {
+          "left_34": 73,
+          "right_34": 39,
+          "vertical": 21
+        }
+      }
+    },
+    "production_verifier": {
+      "webcam_mid": {
+        "completed": true,
+        "accepted": 4,
+        "saved": 8,
+        "templates": 4,
+        "correct": 31,
+        "wrong": 0,
+        "unresolved": 4,
+        "median_target_similarity": 0.740854
+      },
+      "lowdetail_360": {
+        "completed": true,
+        "accepted": 4,
+        "saved": 8,
+        "templates": 4,
+        "correct": 32,
+        "wrong": 0,
+        "unresolved": 3,
+        "median_target_similarity": 0.740536
+      },
+      "blur_0_7": {
+        "completed": true,
+        "accepted": 4,
+        "saved": 8,
+        "templates": 4,
+        "correct": 32,
+        "wrong": 0,
+        "unresolved": 3,
+        "median_target_similarity": 0.724502
+      },
+      "lowdetail_300": {
+        "completed": true,
+        "accepted": 4,
+        "saved": 8,
+        "templates": 4,
+        "correct": 32,
+        "wrong": 0,
+        "unresolved": 3,
+        "median_target_similarity": 0.736038
+      }
+    },
+    "finding": "The old 100 floor stranded valid low-detail side poses. 60 absolute / 52% relative keeps the original and three webcam-like variants complete, admits a stronger 69-focus low-detail side frame that still passes the production verifier at 32/35 correct with zero wrong identities, and still rejects the 240px stress variant plus the abrupt-motion clip.",
+    "hosted_browser_pose_trust_floor": 60
+  },
   "production_enrollment_verifier": {
-    "frames": [0, 23, 93, 134],
-    "browser_pose_metadata_trusted": [true, true, true, true],
+    "frames": [
+      0,
+      23,
+      93,
+      134
+    ],
+    "browser_pose_metadata_trusted": [
+      true,
+      true,
+      true,
+      true
+    ],
     "processing_720": {
       "status": "completed",
       "accepted": 4,
@@ -101,9 +269,14 @@
   },
   "browser_resource_profile": {
     "source": "slow_pose_coverage replayed as a 720x1280 30 FPS fake webcam through the real enrollment page",
-    "camera_callback_interval_ms": { "p50": 33.33 },
+    "camera_callback_interval_ms": {
+      "p50": 33.33
+    },
     "baseline_10s": {
-      "video_callback_ms": { "p50": 10.8, "p95": 33.0 },
+      "video_callback_ms": {
+        "p50": 10.8,
+        "p95": 33.0
+      },
       "canvas_draw_total_ms": 113.7,
       "marker_canvas_clears": 296,
       "heat_style_writes": 1184,
@@ -123,7 +296,116 @@
       "tracker_p95_ms": 12.3,
       "completion_ms": 4482.6
     },
-    "finding": "No application-side FPS cap was present. requestVideoFrameCallback followed each delivered camera frame; a 60 FPS replay reached about 59.3 analyses/s, while a 30 FPS camera naturally stayed near 30. Face Landmarker dominated callback time."
+    "finding": "No application-side FPS cap was present. requestVideoFrameCallback followed each delivered camera frame; the retained MediaPipe 1.0.1 60 FPS replay reached about 59.3 analyses/s, while a 30 FPS camera naturally stayed near 30. Face Landmarker dominated callback time."
+  },
+  "preview_layout": {
+    "previous": "video element nested inside the oval and sized with object-fit: cover",
+    "selected": "full-viewport video sibling with a separate centered oval overlay/mask and explicit cover sizing from intrinsic video dimensions",
+    "phone_reference_viewport": [
+      390,
+      844
+    ],
+    "phone_reference_oval": [
+      335,
+      500
+    ],
+    "startup_policy": "Do not expose scan UI until videoWidth/videoHeight are nonzero and explicit cover dimensions have been applied; recompute on video/window/visualViewport resize.",
+    "finding": "The old structure could present the camera as an oval-sized rectangle and depended on WebKit object-fit startup behavior. Full-screen projection with explicit cover sizing removes that dependency and the larger centered guide preserves the retained successful phone framing.",
+    "layout_check": {
+      "viewport": [
+        390,
+        844
+      ],
+      "intrinsic_video": [
+        720,
+        1280
+      ],
+      "rendered_video": [
+        475,
+        844
+      ],
+      "oval": [
+        335,
+        500
+      ],
+      "video_fills_all_edges": true,
+      "oval_centered": true
+    }
+  },
+  "mediapipe_runtime_ab": {
+    "selected": "@mediapipe/tasks-vision@1.0.1",
+    "evaluated": "@mediapipe/tasks-vision@1.2.0",
+    "num_faces": 2,
+    "same_capture_decisions": true,
+    "selected_1_0_1_final_matrix": {
+      "normal": {
+        "completed": true,
+        "tracker_p50_ms": 8.2,
+        "tracker_p95_ms": 10.5,
+        "capture_focus": [
+          205,
+          256,
+          122,
+          248
+        ]
+      },
+      "webcam_mid": {
+        "completed": true,
+        "tracker_p50_ms": 9.6,
+        "tracker_p95_ms": 12.8,
+        "capture_focus": [
+          147,
+          153,
+          81,
+          103
+        ]
+      },
+      "lowdetail_360": {
+        "completed": true,
+        "tracker_p50_ms": 10.0,
+        "tracker_p95_ms": 11.2,
+        "capture_focus": [
+          142,
+          130,
+          81,
+          109
+        ]
+      },
+      "blur_0_7": {
+        "completed": true,
+        "tracker_p50_ms": 9.1,
+        "tracker_p95_ms": 12.4,
+        "capture_focus": [
+          151,
+          159,
+          80,
+          126
+        ]
+      },
+      "abrupt_motion": {
+        "completed": false,
+        "captures": [
+          "frontal"
+        ]
+      },
+      "lowdetail_300": {
+        "completed": true,
+        "tracker_p50_ms": 8.2,
+        "tracker_p95_ms": 9.8,
+        "capture_focus": [129, 125, 69, 81]
+      }
+    },
+    "evaluated_1_2_0_phone_verifier": {
+      "completed": true,
+      "accepted": 4,
+      "saved": 8,
+      "templates": 4,
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.741204
+    },
+    "finding": "Repeated 1.0.1/1.2.0 desktop timings overlap and both preserve the selected normal/adversarial behavior. Keep the already-proven 1.0.1 dependency because 1.2.0 did not provide a clear capture or identity-quality gain."
   },
   "face_count_policy": {
     "selected": "one Face Landmarker call with numFaces=2",
@@ -133,21 +415,73 @@
       "fast_num_faces_1": 23.5,
       "fast_num_faces_2": 25.9
     },
-    "finding": "numFaces=1 is somewhat cheaper, but it cannot detect a second face. Adding a separate 320px detector cost about the same as leaving numFaces=2, and dynamically switching numFaces was much slower. Keep one model and one inference call."
+    "finding": "numFaces=1 can be cheaper but cannot detect a second face. A separate 320px face detector cost about the same as leaving numFaces=2, and dynamic numFaces switching was much slower. Keep one numFaces=2 landmarker and one inference call."
   },
   "processing_jpeg_quality": {
-    "0.92": { "bytes": 171251, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.742814 },
-    "0.88": { "bytes": 140965, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.74809 },
-    "0.85": { "bytes": 123194, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.741114 },
-    "0.80": { "bytes": 104793, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.716819 },
+    "0.92": {
+      "bytes": 171251,
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.742814
+    },
+    "0.88": {
+      "bytes": 140965,
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.74809
+    },
+    "0.85": {
+      "bytes": 123194,
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.741114
+    },
+    "0.80": {
+      "bytes": 104793,
+      "correct": 31,
+      "wrong": 0,
+      "unresolved": 4,
+      "median_target_similarity": 0.716819
+    },
     "selected": 0.88
   },
   "source_resolution_study": {
     "source": "real 1080x1920 four-pose phone captures",
-    "1920": { "bytes": 1439789, "completed": true, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.714253 },
-    "1280": { "bytes": 521806, "completed": true, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.7204 },
-    "960": { "bytes": 312000, "completed": true, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.725177 },
-    "720": { "bytes": 180542, "completed": true, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.717951 },
+    "1920": {
+      "bytes": 1439789,
+      "completed": true,
+      "correct": 31,
+      "wrong": 0,
+      "unresolved": 4,
+      "median_target_similarity": 0.714253
+    },
+    "1280": {
+      "bytes": 521806,
+      "completed": true,
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.7204
+    },
+    "960": {
+      "bytes": 312000,
+      "completed": true,
+      "correct": 31,
+      "wrong": 0,
+      "unresolved": 4,
+      "median_target_similarity": 0.725177
+    },
+    "720": {
+      "bytes": 180542,
+      "completed": true,
+      "correct": 31,
+      "wrong": 0,
+      "unresolved": 4,
+      "median_target_similarity": 0.717951
+    },
     "selected_max_side": 1280
   },
   "recognition_holdout": {
@@ -156,7 +490,11 @@
     "competitor_identities": 5,
     "threshold": 0.5,
     "competitor_margin": 0.06,
-    "existing_registry_baseline": { "correct": 32, "wrong": 0, "unresolved": 3 },
+    "existing_registry_baseline": {
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3
+    },
     "selected_first_pass_four_pose": {
       "correct": 32,
       "wrong": 0,
@@ -171,8 +509,18 @@
       "finding": "Before the final median-tile gate, retaining the sharpest passing frame until scan completion did not improve the holdout."
     },
     "current_median_gate_candidate_selection": {
-      "first_pass_frames": [0, 23, 93, 134],
-      "best_until_completion_frames": [0, 23, 93, 134],
+      "first_pass_frames": [
+        0,
+        23,
+        93,
+        134
+      ],
+      "best_until_completion_frames": [
+        0,
+        23,
+        93,
+        134
+      ],
       "finding": "With the final focus metric, the slow replay selects the same four frames either way, so retaining candidates adds state with no demonstrated image or recognition benefit."
     }
   },
@@ -183,48 +531,90 @@
   },
   "guidance_ux": {
     "capture_logic_uses_smoothed_heat": false,
-    "visual_filter_ms": 70,
+    "visual_filter_ms": {
+      "warming": 60,
+      "cooling": 120
+    },
     "hue_bucket_degrees": 5,
-    "pose_target_plateau_degrees": [20, 30],
+    "live_target_hue_degrees": 60,
+    "pose_target_plateau_degrees": [
+      20,
+      30
+    ],
     "normal_replay": {
       "completed": true,
-      "completion_ms": [4503.8, 4504.0],
-      "raw_hue_variation_degrees": 1130,
-      "smoothed_hue_variation_degrees": 810,
-      "raw_style_writes": 112,
-      "smoothed_style_writes": [122, 121],
-      "ui_total_ms": [3.0, 3.1]
+      "completion_ms": 4516.2,
+      "raw_hue_variation_degrees": 1250,
+      "smoothed_hue_variation_degrees": 825,
+      "raw_style_writes": 113,
+      "smoothed_style_writes": 129,
+      "ui_total_ms": 3.5
     },
     "abrupt_replay": {
       "completed": false,
-      "captures": ["frontal"],
+      "captures": [
+        "frontal"
+      ],
       "raw_hue_variation_degrees": 3250,
-      "smoothed_hue_variation_degrees": 2240,
-      "raw_style_writes": 373,
-      "smoothed_style_writes": 354,
-      "ui_total_ms": 7.0
+      "smoothed_hue_variation_degrees": 2160,
+      "raw_style_writes": 374,
+      "smoothed_style_writes": 355,
+      "ui_total_ms": 9.3
     },
-    "prompt_policy": "Follow the hottest pending pose; when the user passes the valid band, ask them to turn slightly back or lower the chin.",
-    "finding": "Smooth only presentation. Keep raw newest-frame pose/focus capture decisions unchanged."
+    "prompt_policy": "Follow the hottest pending pose; after overshoot ask the user to turn slightly back or lower the chin. When angle is valid but detail is still low, mark that target amber and say Good angle — hold still. Reserve green plus a check/expanding halo for an actual capture.",
+    "finding": "Smooth only presentation. Warm faster than cool so small tracker reversals do not flicker; keep raw newest-frame pose/focus capture decisions unchanged.",
+    "captured_color_reserved_green": true
   },
   "cleanup_and_recovery_pass": {
     "normal_replay": {
       "completed": true,
       "scan_ms": 4599.0,
       "captures": [
-        { "pose": "frontal", "time_s": 0.075, "focus": 205 },
-        { "pose": "right_34", "time_s": 0.797, "focus": 256 },
-        { "pose": "left_34", "time_s": 3.124, "focus": 149 },
-        { "pose": "vertical", "time_s": 4.494, "focus": 248 }
+        {
+          "pose": "frontal",
+          "time_s": 0.075,
+          "focus": 205
+        },
+        {
+          "pose": "right_34",
+          "time_s": 0.797,
+          "focus": 256
+        },
+        {
+          "pose": "left_34",
+          "time_s": 3.124,
+          "focus": 149
+        },
+        {
+          "pose": "vertical",
+          "time_s": 4.494,
+          "focus": 248
+        }
       ],
-      "tracker_ms": { "p50": 12.5, "p95": 15.5 },
-      "guidance_ui_ms": { "total": 3.2, "p50": 0.0, "p95": 0.1 }
+      "tracker_ms": {
+        "p50": 12.5,
+        "p95": 15.5
+      },
+      "guidance_ui_ms": {
+        "total": 3.2,
+        "p50": 0.0,
+        "p95": 0.1
+      }
     },
     "abrupt_replay": {
       "completed": false,
-      "captures": ["frontal"],
-      "tracker_ms": { "p50": 12.0, "p95": 13.9 },
-      "guidance_ui_ms": { "total": 8.2, "p50": 0.0, "p95": 0.1 }
+      "captures": [
+        "frontal"
+      ],
+      "tracker_ms": {
+        "p50": 12.0,
+        "p95": 13.9
+      },
+      "guidance_ui_ms": {
+        "total": 8.2,
+        "p50": 0.0,
+        "p95": 0.1
+      }
     },
     "removed_or_reduced": [
       "previous-frame motion-speed classifier and thresholds",
@@ -245,18 +635,32 @@
     "finding": "The cleanup preserved the selected real-video capture set and adversarial rejection. The main gain is less continuous state/allocation and cleaner recovery semantics, not a claimed MediaPipe inference-speed improvement."
   },
   "decisions": [
-    "Keep 720 tracking: 640 gave no meaningful timing win on either new iPhone clip and changed pose estimates/acceptance timing.",
-    "Keep immediate first-pass capture: the final median-tile gate chooses the same four slow-replay frames with or without buffering, and the earlier sharpest-buffer experiment did not improve the holdout.",
-    "Keep the 100 absolute focus floor and 200 cap, but use a 60% later-pose relative floor so an unusually sharp frontal does not make valid oblique frames artificially harder to accept.",
-    "Keep pose bands at 20-30 degrees. Remove the previous-frame head-speed classifier; it never gated capture and only made failed-focus messaging less stable. Use one Hold still prompt while exact-frame focus remains authoritative.",
-    "Keep capture decisions immediate. Smooth only visual heat with a 70 ms time-based filter, a flat maximum across the valid pose band and 5-degree hue buckets; remove the landmark canvas and avoid continuous CSS transitions.",
+    "Keep 720 tracking: 640 gave no meaningful timing win on either iPhone clip and changed pose estimates/acceptance timing.",
+    "Keep immediate first-pass capture: the final median-tile gate does not justify candidate buffering.",
+    "Use the 60 absolute focus floor, 52% later-pose relative floor and 200 cap: the stronger 69-focus low-detail side frame completes the production verifier at 32/35 correct with zero wrong identities, while the 240px stress case and abrupt-motion clip remain incomplete.",
+    "Keep primary pose bands at 20-30 degrees. Allow 15 degrees of side-pose pitch drift (vertical cross-yaw remains 14) to remove a measured first-time-user edge without widening the turn target.",
+    "Keep capture decisions immediate. Smooth only visual heat with 60 ms warming / 120 ms cooling, keep live guidance red-to-yellow, use amber for angle-correct/waiting-for-focus, and reserve green for completed captures.",
+    "Render the camera full-viewport and keep the oval as a separate overlay. Explicitly size the video from intrinsic dimensions instead of depending on object-fit during WebKit camera startup.",
+    "Keep MediaPipe Tasks Vision 1.0.1 with numFaces=2. The tested 1.2.0 candidate did not show a reliable speed/quality win and had one cold slow-run miss.",
     "Recover by component: camera/tracker retry resumes the same accepted-pose set, upload retry reuses compressed JPEGs with fresh signed URLs, missing non-frontal encodes recapture only that pose, and a missing frontal encode resets all poses because it owns the neutral baseline.",
-    "Cap the retained source at 1280px: the real 1080x1920 four-pose set fell from 1,439,789 to 521,806 bytes, still completed 4/4, and scored 32/35 with zero wrong identities; 960 and 720 returned to 31/35."
+    "Cap retained source at 1280px and keep processing JPEG quality 0.88; both remain the measured payload/recognition sweet spots."
   ],
   "limits": [
     "Two videos from one iPhone and one person do not establish population or device-diversity accuracy.",
+    "The degraded webcam variants are synthetic device-detail stress tests, not measurements from the user's physical laptop camera.",
     "Headless Chromium timing is not physical iPhone Safari timing.",
     "The 35 Session 4 queries are correlated within one historical visit and do not establish a false-accept rate.",
     "The exact Session 2 probe artifact from the earlier 53-probe tournament was not available in this local audit, so no new Session 2 claim is made."
-  ]
+  ],
+  "mediapipe_version_check": {
+    "selected": "@mediapipe/tasks-vision@1.0.1",
+    "tested_candidate": "@mediapipe/tasks-vision@1.2.0",
+    "num_faces": 2,
+    "finding": "The 1.2.0 candidate preserved normal/adversarial behavior but repeated warmed timings overlapped 1.0.1 and one cold slow replay missed the flow. Keep the already-proven 1.0.1 runtime; the newer package did not demonstrate a reliable product win."
+  },
+  "pose_cross_axis_tolerance": {
+    "side_pitch_degrees": 15,
+    "vertical_yaw_degrees": 14,
+    "finding": "A webcam-like left frame at yaw -24.2?, pitch +14.7? and focus 83 was otherwise valid. Raising only the side cross-axis pitch tolerance from 14? to 15? captures it earlier without widening the 20?30? primary yaw target; production verifier still completed with zero wrong holdout identities."
+  }
 }

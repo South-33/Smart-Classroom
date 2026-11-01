@@ -10,8 +10,13 @@ the complete upload manifest. Jetson verification continues in the background.
 
 ## Browser loop
 
-Keep this path simple. The browser renders the camera directly in `<video>`.
-JavaScript never redraws the preview.
+Keep this path simple. The browser renders the camera directly in one
+full-viewport `<video>`; JavaScript never redraws the preview. The oval is a
+separate overlay/mask, not the video container. Do not rely on `object-fit` for
+camera startup: size the video explicitly from `videoWidth`/`videoHeight` and
+the viewport, and do not expose the scan stage until those intrinsic dimensions
+produce a valid cover size. This avoids the iPhone/WebKit failure mode where the
+first camera open can briefly or persistently use the wrong fit until refresh.
 
 `requestVideoFrameCallback` owns tracking when available, with a small
 `requestAnimationFrame` fallback for older browsers. A WebKit replay showed
@@ -37,33 +42,45 @@ five-landmark marker canvas was removed: it added per-frame drawing and visual
 clutter without affecting a capture decision. Live heat uses flat border/dot
 color rather than animated or heat-dependent glow, so a guidance update does
 not create extra paint decoration. The raw capture geometry remains immediate,
-but visual heat passes through a 70 ms time-based low-pass filter and 5-degree
-hue buckets. Pose heat has a flat maximum across the valid 20-30 degree band,
-so small tracker noise inside an already-good angle cannot make the cue flicker.
+but visual heat uses a small presentation-only low-pass filter: about 60 ms
+while warming and 120 ms while cooling, with 5-degree hue buckets. Pose heat has
+a flat maximum across the valid 20-30 degree band, so small tracker noise inside
+an already-good angle cannot make the cue flicker or cool immediately.
 The text follows whichever pending pose the student is actually approaching;
 after an overshoot it asks them to turn slightly back (or lower the chin) rather
-than continuing to tell them to move farther in the wrong direction.
+than continuing to tell them to move farther in the wrong direction. Live heat
+stays in the red-to-yellow range. When the exact angle is correct but focus is
+still settling, that target becomes amber and the text says
+`Good angle — hold still`. Green is reserved for a frame that was actually
+captured; completed dots also show a check and one outward halo. A small
+`N of 4 captured` line makes progress explicit. After the fourth capture, the
+camera closes immediately and the finishing state says `All four captured`
+while the already-started uploads and final manifest complete.
 
-MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
-runtime used by the stable August-October phone flow. Load and warm the model
+MediaPipe Face Landmarker remains the tracker for this flow; it is appropriate
+for the moderate 20-30 degree selfie poses used here. Keep the proven
+`@mediapipe/tasks-vision@1.0.1` runtime. A November 1 A/B against 1.2.0 found
+overlapping warmed desktop timing and no capture or identity-quality advantage
+large enough to justify changing the dependency. One cold 1.2.0 slow replay
+also missed the flow entirely, so the newer package did not earn the update.
+Load and warm the selected model
 while the name screen is visible. After name submission, camera startup can run
 in parallel with any remaining model initialization. Use GPU first and fall back
 to CPU only if GPU initialization or warm-up fails. On the real 30 FPS phone
 video, a WebKit proxy measured warmed GPU tracking at about 18 ms median / 37 ms
 p95 versus CPU at about 39 ms median / 65 ms p95. GPU warm-up was slower, so
 start it on the name screen rather than slowing the live tracker. Keep
-`numFaces: 2` so enrollment can reject a second visible person. A November 1
-replay confirmed that one-face landmarking is cheaper, but adding a separate
-320px face detector made the combined path about the same or slightly slower
-than one `numFaces: 2` landmarker. Dynamically changing `numFaces` was much
-slower again. Keep one landmarker and one inference path rather than another
-model or mode switch. If more than one face is found, show only `Keep only one
-face in frame`.
+`numFaces: 2` so enrollment can reject a second visible person. One-face mode
+can be cheaper, but it cannot enforce that rule. Adding a separate 320px face
+detector cost about the same as leaving `numFaces: 2`, and dynamically switching
+face count was much slower. Keep one landmarker and one inference call; smooth
+only the presentation rather than adding another detector/model or mode switch.
+If more than one face is found, show only `Keep only one face in frame`.
 
-There is no application-side inference FPS cap. In a synthetic 60 FPS replay
-of the slow phone enrollment, the lean production loop processed about 59.3
-frames/s with 9.0 ms median / 12.3 ms p95 Face Landmarker time and completed
-the same four poses in about 4.48 seconds. A real 30 FPS camera can therefore
+There is no application-side inference FPS cap. The retained 1.0.1 synthetic
+60 FPS replay of the slow phone enrollment processed about 59.3 frames/s with
+9.0 ms median / 12.3 ms p95 Face Landmarker time and completed the same four
+poses in about 4.48 seconds. A real 30 FPS camera can therefore
 still report about 30 analyses/s simply because it only delivers 30 new frames/s.
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
@@ -94,35 +111,37 @@ the focus gate.
 Focus uses nine inner-face tiles and takes their median detail score. Requiring
 five of nine tiles to carry detail means one sharp eye or glasses edge cannot
 carry an otherwise smeared frame, while naturally low-texture cheek/chin tiles
-do not veto a sharp oblique pose. Frontal must score at least 100. Later poses
-must score at least 100 and at least 60% of the accepted frontal focus, capped at
+do not veto a sharp oblique pose. Frontal must score at least 60. Later poses
+must score at least 60 and at least 52% of the accepted frontal focus, capped at
 200. There is no previous-frame head-speed classifier. If a target frame is not
-sharp enough, show one stable `Hold still` instruction and check the next newest
-frame automatically. Sharp pixels can still be accepted immediately while the
-student is moving.
+sharp enough, show one stable `Good angle — hold still` instruction and check
+the next newest frame automatically. Sharp pixels can still be accepted
+immediately while the student is moving.
 
 The November 1 iPhone replay in
 [`receipts/iphone-motion-gate-20261101.json`](receipts/iphone-motion-gate-20261101.json)
 keeps the threshold strict while removing pose-content bias. On the retained
 slow replay, median-tile frontal focus was 205, making the current later floor
-123; right, left and up passed at 256, 149 and 248, completing all four captures
-at 4.47 seconds. On the intentionally abrupt 15.43-second source, the best
-angle-matching later medians were only 75 left, 39 right and 24 up, so it still
-captured frontal only. The exact slow four-frame set completed the real
+106.6; the final replay accepted right, left and up at 256, 122 and 248,
+completing all four captures at about 4.5 seconds. On the intentionally abrupt
+15.43-second source, frontal scored 162, making the later floor 84.24; the best
+later matching frames remained below that boundary, so it still captured
+frontal only. The exact final slow four-frame set completed the real
 enrollment verifier 4/4 from both 720 processing derivatives and retained source
-images. With the tuned focus metric, retaining passing frames until scan
-completion selected the same later-pose frames on this replay: the first right
-frame was already the sharpest passing right frame, while left and up each had
-only one passing frame before completion. A candidate buffer therefore adds
-state without a demonstrated image or recognition benefit, so the browser still
-accepts the first exact frame that clears the gates.
+images and retained 32/35 correct, 0 wrong on the Session 4 recognition check.
+A candidate buffer therefore still adds state without a demonstrated identity
+benefit, so the browser accepts the first exact frame that clears the gates.
 
-A fresh Chromium replay exposed why 65% was unnecessarily session-sensitive:
-the same frontal pose scored 244, which raised a 65% later floor to 158.6 and
-rejected the otherwise-good left frame at 149. At 60%, the floor is 146.4. Two
-fresh slow replays then completed the same four captures in about 4.50 seconds,
-while the abrupt-motion replay still captured only frontal. This is a relative
-normalization adjustment, not a relaxation of the absolute 100 focus floor.
+Earlier Chromium replays first reduced the relative floor from 65% to 60% after
+an unusually sharp frontal frame made later poses artificially difficult. The
+new phone/laptop report then motivated a device-detail study rather than another
+blind threshold change. Three synthetic webcam-like variants with side-pose
+focus around 79-83 all completed. A stronger low-detail variant reached a valid
+left pose at focus 69; under 60 absolute / 52% relative it completed, passed the
+production verifier 4/4 and retained 32/35 correct, 0 wrong. A still lower-detail
+240px stress variant stopped after frontal/right, so lowering the floor further
+was not justified. The abrupt-motion clip also remained incomplete. This selects
+60 absolute / 52% relative as the browser sweet spot for low-detail cameras.
 
 The same fresh replay measured the guidance presentation separately from capture
 logic. On the normal scan, time smoothing reduced cumulative hue movement from
@@ -133,12 +152,19 @@ smoothed values.
 
 The Jetson still re-detects the person/face geometry and runs the enrollment
 crop, embedding, consistency and final acceptance itself. The browser score is
-only capture evidence; it does not replace Jetson verification.
+only capture evidence; it does not replace Jetson verification. Current hosted
+browser pose metadata is trusted only when its browser focus evidence is at
+least the same 60 absolute floor. Later phone detections intentionally do not
+solve a second head-pose estimate, so this boundary must stay aligned with the
+browser gate rather than drifting to a looser or stricter value independently.
 
-Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
-20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated
-physical angles. The browser is only a usability gate; Jetson re-detects and
-verifies the accepted images independently.
+Left/right yaw is 20-30 degrees relative to frontal neutral. Side views allow up
+to 15 degrees of cross-axis pitch drift; a webcam-like replay had an otherwise
+valid sharper left frame at -24.2 degrees yaw / +14.7 degrees pitch / focus 83,
+so 15 removes a needless edge without widening the primary turn target. Chin-up
+pitch remains 20-30 degrees with 14 degrees of cross-axis yaw. These are
+MediaPipe estimates, not calibrated physical angles. The browser is only a
+usability gate; Jetson re-detects and verifies the accepted images independently.
 
 These bands were selected from a 30 FPS replay tournament using the real phone
 enrollment video, current production enrollment embeddings, and 53 fixed

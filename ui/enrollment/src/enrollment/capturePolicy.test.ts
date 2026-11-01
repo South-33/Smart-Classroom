@@ -28,6 +28,17 @@ describe("student capture policy", () => {
     expect(geometryReady(face, false)).toBe(false);
   });
 
+  it("maps a full-screen cover preview into the centered oval", () => {
+    expect(faceFitsOval(face, 720, 1280, 300, 400, 390, 844)).toBe(true);
+    expect(faceFitsOval({
+      ...face,
+      bounds: { minX: .199, maxX: .758, minY: .417, maxY: .818 },
+    }, 720, 1280, 308, 395, 390, 844)).toBe(true);
+    expect(faceFitsOval({
+      ...face, bounds: { minX: .65, maxX: .95, minY: .25, maxY: .75 },
+    }, 720, 1280, 300, 400, 390, 844)).toBe(false);
+  });
+
   it("does not reject a centered face because bounding-box corners exceed the oval", () => {
     const centeredTurn = {
       ...face,
@@ -44,6 +55,12 @@ describe("student capture policy", () => {
     expect(poseMatches({ ...face, yaw: -15 }, "left_34", neutral)).toBe(true);
     expect(poseMatches({ ...face, pitch: 15 }, "vertical", neutral)).toBe(false);
     expect(poseMatches({ ...face, pitch: 24 }, "vertical", neutral)).toBe(true);
+  });
+
+  it("allows a small chin drift during a valid side turn", () => {
+    const neutral = { yaw: 0, pitch: 0, roll: 0 };
+    expect(poseMatches({ ...face, yaw: 25, pitch: 15 }, "right_34", neutral)).toBe(true);
+    expect(poseMatches({ ...face, yaw: 25, pitch: 15.1 }, "right_34", neutral)).toBe(false);
   });
 
   it("distinguishes approaching a pose from overshooting it", () => {

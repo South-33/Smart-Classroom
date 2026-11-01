@@ -1,10 +1,13 @@
 import { loadFaceTracker, type FaceTracker } from "../../src/faceTracker";
 import { startScan } from "../../src/enrollment/scan";
 import { guidanceHue, smoothGuidanceHeat } from "../../src/enrollment/guidanceHeat";
+import { coverSize } from "../../src/enrollment/preview";
+import { MIN_FACE_FOCUS, requiredFaceFocus } from "../../src/enrollment/quality";
 
 const params = new URLSearchParams(location.search);
 const sourceUrl = params.get("video") ?? "/output/perf-harness/input.mov";
 const video = document.querySelector("#video") as HTMLVideoElement;
+const viewport = document.querySelector("#viewport") as HTMLDivElement;
 const oval = document.querySelector("#oval") as HTMLDivElement;
 const prompt = document.querySelector("#prompt") as HTMLHeadingElement;
 const result = document.querySelector("#result") as HTMLPreElement;
@@ -44,6 +47,10 @@ async function loadVideo() {
     video.addEventListener("error", () => reject(video.error ?? new Error("Video load failed")), { once: true });
     video.load();
   });
+  const size = coverSize(video.videoWidth, video.videoHeight, viewport.clientWidth, viewport.clientHeight);
+  if (!size) throw new Error("Preview size unavailable");
+  video.style.width = `${size.width}px`;
+  video.style.height = `${size.height}px`;
 }
 
 async function main() {
@@ -77,7 +84,7 @@ async function main() {
   };
   const setHeat = (element: HTMLElement, target: number, elapsedMs: number) => {
     const previous = heat.get(element) ?? { value: target, hue: guidanceHue(target), rawHue: guidanceHue(target) };
-    const rawHue = Math.round(target * 24) * 5;
+    const rawHue = guidanceHue(target);
     const value = smoothGuidanceHeat(previous.value, target, elapsedMs);
     const hue = guidanceHue(value);
     rawVariation += Math.abs(rawHue - previous.rawHue);
@@ -95,7 +102,7 @@ async function main() {
   const scanDone = new Promise<void>((resolve, reject) => {
     video.addEventListener("ended", () => resolve(), { once: true });
     stop = startScan({
-      video, oval, tracker: wrapped, signal: controller.signal,
+      video, oval, viewport, tracker: wrapped, signal: controller.signal,
       onUpdate(update) {
         const began = performance.now();
         updates++;
@@ -136,6 +143,7 @@ async function main() {
   const mediaSeconds = Math.max(.001, video.currentTime);
   const output = {
     sourceUrl, trackerDelegate: tracker.delegate,
+    focusPolicy: { absolute: MIN_FACE_FOCUS, at200: requiredFaceFocus(200), cap: requiredFaceFocus(1000) },
     coldTrackerReadyMs: Math.round((trackerReadyAt - pageBegan) * 100) / 100,
     submitWaitForTrackerMs: Math.round(Math.max(0, trackerReadyAt - submitAt) * 100) / 100,
     completed, scanMs: Math.round(scanMs * 100) / 100, updates,

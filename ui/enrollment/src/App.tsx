@@ -7,6 +7,7 @@ import type { FaceGuidanceResult } from "./faceGuidance";
 import { STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
 import { requestCameraStream } from "./enrollment/camera";
 import { guidanceHue, smoothGuidanceHeat } from "./enrollment/guidanceHeat";
+import { coverSize } from "./enrollment/preview";
 import { startScan } from "./enrollment/scan";
 import { deadline, putJpeg } from "./enrollment/upload";
 
@@ -71,6 +72,7 @@ function Enrollment() {
   const [debugError, setDebugError] = useState("");
   const [copyStatus, setCopyStatus] = useState("Copy diagnostics");
   const diagnostics = useRef<Record<string, unknown>>({});
+  const cameraAssembly = useRef<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const oval = useRef<HTMLDivElement | null>(null);
   const scanPrompt = useRef<HTMLHeadingElement | null>(null);
@@ -104,16 +106,56 @@ function Enrollment() {
       void audio.current?.close();
     };
   }, []);
+  useEffect(() => {
+    const resize = () => fitPreview();
+    window.addEventListener("resize", resize);
+    window.visualViewport?.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.visualViewport?.removeEventListener("resize", resize);
+    };
+  }, []);
+  function fitPreview(): boolean {
+    const element = video.current, viewport = cameraAssembly.current;
+    if (!element || !viewport) return false;
+    const size = coverSize(element.videoWidth, element.videoHeight, viewport.clientWidth, viewport.clientHeight);
+    if (!size) return false;
+    element.style.width = `${size.width}px`;
+    element.style.height = `${size.height}px`;
+    return true;
+  }
+  async function ensurePreviewSized() {
+    if (fitPreview()) return;
+    const element = video.current;
+    if (!element) throw new Error("NO_PREVIEW");
+    await new Promise<void>((resolve, reject) => {
+      const timeout = globalThis.setTimeout(() => { cleanup(); reject(new Error("PREVIEW_SIZE")); }, 2_000);
+      const check = () => { if (fitPreview()) { cleanup(); resolve(); } };
+      const cleanup = () => {
+        globalThis.clearTimeout(timeout);
+        element.removeEventListener("loadedmetadata", check);
+        element.removeEventListener("resize", check);
+      };
+      element.addEventListener("loadedmetadata", check);
+      element.addEventListener("resize", check);
+      check();
+    });
+  }
   function stopCamera() {
     const current = stream.current;
     stream.current = null;
-    if (video.current) video.current.srcObject = null;
+    if (video.current) {
+      video.current.srcObject = null;
+      video.current.style.removeProperty("width");
+      video.current.style.removeProperty("height");
+    }
     closeStream(current);
   }
   function resetGuidance() {
     for (const element of [oval.current, topDot.current, leftDot.current, rightDot.current]) {
       element?.style.setProperty("--heat", "0");
     }
+    if (cameraAssembly.current) delete cameraAssembly.current.dataset.readyPose;
     heat.current = { oval: 0, top: 0, left: 0, right: 0, at: 0 };
   }
   function reset() {
@@ -187,6 +229,8 @@ function Enrollment() {
       if (!video.current) throw new Error("NO_PREVIEW");
       video.current.srcObject = camera;
       await video.current.play();
+      await ensurePreviewSized();
+      requestAnimationFrame(fitPreview);
       setErrorMode("upload");
       setStage("scan");
       if (DEBUG) {
@@ -246,6 +290,12 @@ function Enrollment() {
     current.left = nextLeft;
     current.right = nextRight;
     current.at = now;
+  }
+  function paintReadyPose(pose?: CapturePose) {
+    const assembly = cameraAssembly.current;
+    if (!assembly) return;
+    const next = pose ?? "";
+    if (assembly.dataset.readyPose !== next) assembly.dataset.readyPose = next;
   }
 
   async function uploadOne(r: Run, frame: Frame): Promise<Uploaded> {
@@ -399,6 +449,7 @@ function Enrollment() {
     return startScan({
       video: video.current,
       oval: oval.current,
+      viewport: cameraAssembly.current ?? oval.current,
       tracker: tracker.current,
       signal: r.abort.signal,
       initialCaptured: [...r.captured],
@@ -410,6 +461,7 @@ function Enrollment() {
           scanPrompt.current.textContent = update.prompt;
         }
         paintGuidance(update.ovalHeat, update.heat);
+        paintReadyPose(update.readyPose);
       },
       onCapture(capture, captured) {
         if (!valid(r)) return;
@@ -470,9 +522,9 @@ function Enrollment() {
     setStage("name");
   }
   return <main className="enrollment">
-    <div className="camera-assembly" aria-hidden={!scanning}>
+    <div className="camera-assembly" aria-hidden={!scanning} ref={cameraAssembly}>
+      <video className="preview" ref={video} autoPlay muted playsInline onResize={fitPreview} />
       <div className={"face-oval" + (done.includes("frontal") ? " locked" : "")} ref={oval}>
-        <video className="preview" ref={video} autoPlay muted playsInline />
         <div className="oval-border" />
         <span ref={topDot} className={"pose-dot top" + (done.includes("vertical") ? " locked" : "")} />
         <span ref={leftDot} className={"pose-dot left" + (done.includes("left_34") ? " locked" : "")} />
@@ -487,8 +539,12 @@ function Enrollment() {
       <h1>{prompt}</h1>{prompt !== "Opening camera" && <button onClick={() => { void start(); }}>Retry</button>}
     </section> : scanning ? <section className="scan-controls" aria-live="polite">
       <h1 ref={scanPrompt}>Fit your face in the oval</h1>
+      <p className="scan-progress">{done.length} of {POSES.length} captured</p>
     </section> : stage === "finishing" ? <section className="center-state" role="status">
-      <div className="done-mark"><span className="spinner" /></div><h1>Finishing</h1>
+      <div className="done-mark success-mark capture-complete" aria-hidden="true">
+        <svg className="done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4.5 4.5L19 7" /></svg>
+      </div><h1>All four captured</h1><p>Saving enrollment…</p><span className="spinner saving-spinner" />
     </section> : stage === "done" ? <section className="center-state">
       <div className="done-mark success-mark" aria-hidden="true">
         <svg className="done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"

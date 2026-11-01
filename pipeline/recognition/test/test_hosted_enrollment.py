@@ -128,8 +128,19 @@ def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
 
     guidance = _trusted_browser_guidance("left")
-    guidance["blurScore"] = 99.0
+    guidance["blurScore"] = 59.0
     assert hosted._browser_pose_metadata_trusted("left", guidance) is False
+    guidance["blurScore"] = 60.0
+    assert hosted._browser_pose_metadata_trusted("left", guidance) is True
+
+
+def test_current_four_pose_browser_trust_uses_the_same_60_focus_floor() -> None:
+    for bucket in ("frontal", "vertical", "left_34", "right_34"):
+        guidance = _trusted_browser_guidance(bucket)
+        guidance["blurScore"] = 59.0
+        assert hosted._browser_pose_metadata_trusted(bucket, guidance) is False
+        guidance["blurScore"] = 60.0
+        assert hosted._browser_pose_metadata_trusted(bucket, guidance) is True
 
 
 def test_existing_neutral_calibrated_sessions_without_hold_progress_still_finish() -> None:
