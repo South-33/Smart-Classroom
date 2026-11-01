@@ -661,6 +661,6 @@
   "pose_cross_axis_tolerance": {
     "side_pitch_degrees": 15,
     "vertical_yaw_degrees": 14,
-    "finding": "A webcam-like left frame at yaw -24.2?, pitch +14.7? and focus 83 was otherwise valid. Raising only the side cross-axis pitch tolerance from 14? to 15? captures it earlier without widening the 20?30? primary yaw target; production verifier still completed with zero wrong holdout identities."
+    "finding": "A webcam-like left frame at yaw -24.2 degrees, pitch +14.7 degrees and focus 83 was otherwise valid. Raising only the side cross-axis pitch tolerance from 14 to 15 degrees captures it earlier without widening the 20-30 degree primary yaw target; production verifier still completed with zero wrong holdout identities."
   }
 }
