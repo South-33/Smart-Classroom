@@ -1,5 +1,6 @@
 import { loadFaceTracker, type FaceTracker } from "../../src/faceTracker";
 import { startScan } from "../../src/enrollment/scan";
+import { guidanceHue, smoothGuidanceHeat } from "../../src/enrollment/guidanceHeat";
 
 const params = new URLSearchParams(location.search);
 const sourceUrl = params.get("video") ?? "/output/perf-harness/input.mov";
@@ -57,8 +58,9 @@ async function main() {
   const longTasks: number[] = [], captures: Array<{
     pose: string; at: number; focus: number; source: HTMLCanvasElement; processing: HTMLCanvasElement;
   }> = [];
-  let updates = 0, promptWrites = 0, heatWrites = 0, lastUpdate = 0, completed = false;
-  const heat = new Map<HTMLElement, number>();
+  let updates = 0, promptWrites = 0, heatWrites = 0, rawHeatWrites = 0, lastUpdate = 0, completed = false;
+  let rawVariation = 0, smoothedVariation = 0;
+  const heat = new Map<HTMLElement, { value: number; hue: number; rawHue: number }>();
   const longTaskObserver = typeof PerformanceObserver === "undefined" ? null : new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) longTasks.push(entry.duration);
   });
@@ -73,12 +75,19 @@ async function main() {
       return analysis;
     },
   };
-  const setHeat = (element: HTMLElement, value: number) => {
-    const next = Math.round(value * 24) * 5;
-    if (heat.get(element) === next) return;
-    heat.set(element, next);
-    element.style.setProperty("--heat", String(next));
-    heatWrites++;
+  const setHeat = (element: HTMLElement, target: number, elapsedMs: number) => {
+    const previous = heat.get(element) ?? { value: target, hue: guidanceHue(target), rawHue: guidanceHue(target) };
+    const rawHue = Math.round(target * 24) * 5;
+    const value = smoothGuidanceHeat(previous.value, target, elapsedMs);
+    const hue = guidanceHue(value);
+    rawVariation += Math.abs(rawHue - previous.rawHue);
+    smoothedVariation += Math.abs(hue - previous.hue);
+    if (rawHue !== previous.rawHue) rawHeatWrites++;
+    if (hue !== previous.hue) {
+      element.style.setProperty("--heat", String(hue));
+      heatWrites++;
+    }
+    heat.set(element, { value, hue, rawHue });
   };
   const controller = new AbortController();
   let stop = () => {};
@@ -90,13 +99,14 @@ async function main() {
       onUpdate(update) {
         const began = performance.now();
         updates++;
-        if (lastUpdate) add(cadence, began - lastUpdate);
+        const elapsed = lastUpdate ? began - lastUpdate : 0;
+        if (lastUpdate) add(cadence, elapsed);
         lastUpdate = began;
         if (prompt.textContent !== update.prompt) { prompt.textContent = update.prompt; promptWrites++; }
-        setHeat(oval, update.ovalHeat);
-        setHeat(topDot, update.heat.vertical ?? 0);
-        setHeat(leftDot, update.heat.left_34 ?? 0);
-        setHeat(rightDot, update.heat.right_34 ?? 0);
+        setHeat(oval, update.ovalHeat, elapsed);
+        setHeat(topDot, update.heat.vertical ?? 0, elapsed);
+        setHeat(leftDot, update.heat.left_34 ?? 0, elapsed);
+        setHeat(rightDot, update.heat.right_34 ?? 0, elapsed);
         add(ui, performance.now() - began);
       },
       onCapture(capture) {
@@ -131,7 +141,9 @@ async function main() {
     completed, scanMs: Math.round(scanMs * 100) / 100, updates,
     trackedFps: Math.round(updates / mediaSeconds * 100) / 100,
     captures: captures.map(({ source: _source, processing: _processing, ...capture }) => capture),
-    promptWrites, heatWrites, model: summarize(model), cadence: summarize(cadence), ui: summarize(ui),
+    promptWrites, heatWrites, rawHeatWrites,
+    heatVariation: { rawHueDegrees: Math.round(rawVariation), smoothedHueDegrees: Math.round(smoothedVariation) },
+    model: summarize(model), cadence: summarize(cadence), ui: summarize(ui),
     encode: summarize(encode), digest: summarize(digest), sourceBytes, processingBytes,
     longTasks: { count: longTasks.length, totalMs: Math.round(longTasks.reduce((a, b) => a + b, 0) * 100) / 100,
       p95Ms: Math.round(percentile(longTasks, .95) * 100) / 100 },

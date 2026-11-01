@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faceFitsOval, framingHeat, geometryReady, movingFast, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
+import { faceFitsOval, framingHeat, geometryReady, movingFast, poseDirection, poseHeat, poseMatches, STUDENT_CAPTURE_POSES } from "./capturePolicy";
 import type { FaceGuidanceResult } from "../faceGuidance";
 
 const face: FaceGuidanceResult = {
@@ -53,11 +53,44 @@ describe("student capture policy", () => {
     expect(poseMatches({ ...face, pitch: 24 }, "vertical", neutral)).toBe(true);
   });
 
+  it("distinguishes approaching a pose from overshooting it", () => {
+    const neutral = { yaw: 0, pitch: 0, roll: 0 };
+    expect(poseDirection({ ...face, yaw: 12 }, "right_34", neutral)).toBe("approach");
+    expect(poseDirection({ ...face, yaw: 25 }, "right_34", neutral)).toBe("target");
+    expect(poseDirection({ ...face, yaw: 34 }, "right_34", neutral)).toBe("overshoot");
+    expect(poseDirection({ ...face, yaw: -12 }, "left_34", neutral)).toBe("approach");
+    expect(poseDirection({ ...face, yaw: -34 }, "left_34", neutral)).toBe("overshoot");
+    expect(poseDirection({ ...face, pitch: 34 }, "vertical", neutral)).toBe("overshoot");
+  });
+
   it("keeps live heat below green completion", () => {
     const neutral = { yaw: 0, pitch: 0, roll: 0 };
     expect(framingHeat(face, true)).toBeLessThan(.5);
     expect(poseHeat({ ...face, pitch: 22 }, "vertical", true, neutral)).toBeLessThan(.5);
     expect(poseHeat({ ...face, pitch: 22 }, "vertical", false, neutral)).toBe(0);
+  });
+
+  it("holds heat steady across the valid pose band and cools on either side", () => {
+    const neutral = { yaw: 0, pitch: 0, roll: 0 };
+    const right20 = poseHeat({ ...face, yaw: 20 }, "right_34", true, neutral);
+    const right25 = poseHeat({ ...face, yaw: 25 }, "right_34", true, neutral);
+    const right30 = poseHeat({ ...face, yaw: 30 }, "right_34", true, neutral);
+    expect(right20).toBeCloseTo(right25);
+    expect(right30).toBeCloseTo(right25);
+    expect(poseHeat({ ...face, yaw: 15 }, "right_34", true, neutral)).toBeLessThan(right20);
+    expect(poseHeat({ ...face, yaw: 35 }, "right_34", true, neutral)).toBeLessThan(right30);
+    expect(poseHeat({ ...face, yaw: 10 }, "right_34", true, neutral))
+      .toBeLessThan(poseHeat({ ...face, yaw: 15 }, "right_34", true, neutral));
+    expect(poseHeat({ ...face, yaw: 40 }, "right_34", true, neutral))
+      .toBeLessThan(poseHeat({ ...face, yaw: 35 }, "right_34", true, neutral));
+  });
+
+  it("ignores small cross-axis tracker noise in heat", () => {
+    const neutral = { yaw: 0, pitch: 0, roll: 0 };
+    const centered = poseHeat({ ...face, yaw: 25 }, "right_34", true, neutral);
+    expect(poseHeat({ ...face, yaw: 25, pitch: 6, roll: -5 }, "right_34", true, neutral))
+      .toBeCloseTo(centered);
+    expect(poseHeat({ ...face, yaw: 25, pitch: 18 }, "right_34", true, neutral)).toBeLessThan(centered);
   });
 
   it("keeps framing feedback independent from pose", () => {

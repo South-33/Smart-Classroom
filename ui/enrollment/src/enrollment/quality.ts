@@ -6,7 +6,7 @@ const gray = new Float32Array(SIDE * SIDE);
 let context: CanvasRenderingContext2D | null = null;
 
 export const MIN_FACE_FOCUS = 100;
-const MIN_RELATIVE_FACE_FOCUS = .65;
+const MIN_RELATIVE_FACE_FOCUS = .60;
 const MAX_RELATIVE_FACE_FOCUS = 200;
 
 export type FaceQuality = {

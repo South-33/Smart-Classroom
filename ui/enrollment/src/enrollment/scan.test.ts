@@ -135,13 +135,41 @@ it("accepts a detailed later pose against the session-relative focus floor", () 
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
     tracker, signal: new AbortController().signal,
     initialCaptured: ["frontal"], initialNeutral: { yaw: 0, pitch: 0, roll: 0 },
-    initialFrontalFocus: 205,
+    initialFrontalFocus: 244,
     onUpdate: vi.fn(), onCapture, onComplete: vi.fn(), onError: vi.fn(),
   });
 
   callbacks.shift()!(0);
   expect(onCapture).toHaveBeenCalledOnce();
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "vertical" });
+});
+
+it("follows the pending pose the user is actually approaching", () => {
+  const { callbacks, video, tracker } = harness({ ...face, yaw: 12 });
+  const onUpdate = vi.fn();
+  startScan({
+    video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
+    tracker, signal: new AbortController().signal,
+    initialCaptured: ["frontal"], initialNeutral: { yaw: 0, pitch: 0, roll: 0 },
+    onUpdate, onCapture: vi.fn(), onComplete: vi.fn(), onError: vi.fn(),
+  });
+
+  callbacks.shift()!(0);
+  expect(onUpdate.mock.calls[0][0].prompt).toBe("Turn right");
+});
+
+it("tells the user to come back after overshooting a turn", () => {
+  const { callbacks, video, tracker } = harness({ ...face, yaw: 34 });
+  const onUpdate = vi.fn();
+  startScan({
+    video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
+    tracker, signal: new AbortController().signal,
+    initialCaptured: ["frontal"], initialNeutral: { yaw: 0, pitch: 0, roll: 0 },
+    onUpdate, onCapture: vi.fn(), onComplete: vi.fn(), onError: vi.fn(),
+  });
+
+  callbacks.shift()!(0);
+  expect(onUpdate.mock.calls[0][0].prompt).toBe("Turn slightly back");
 });
 
 it("still rejects motion-soft later poses at the absolute focus floor", () => {

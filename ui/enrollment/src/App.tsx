@@ -6,6 +6,7 @@ import type { FaceTracker } from "./faceTracker";
 import type { FaceGuidanceResult } from "./faceGuidance";
 import { STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
 import { requestCameraStream } from "./enrollment/camera";
+import { guidanceHue, smoothGuidanceHeat } from "./enrollment/guidanceHeat";
 import { startScan } from "./enrollment/scan";
 import { deadline, putJpeg } from "./enrollment/upload";
 
@@ -72,7 +73,7 @@ function Enrollment() {
   const topDot = useRef<HTMLSpanElement | null>(null);
   const leftDot = useRef<HTMLSpanElement | null>(null);
   const rightDot = useRef<HTMLSpanElement | null>(null);
-  const heat = useRef({ oval: -1, top: -1, left: -1, right: -1 });
+  const heat = useRef({ oval: 0, top: 0, left: 0, right: 0, at: 0 });
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<FaceTracker | null>(null);
   const run = useRef<Run | null>(null);
@@ -103,11 +104,17 @@ function Enrollment() {
     if (video.current) video.current.srcObject = null;
     current?.getTracks().forEach((track) => track.stop());
   }
+  function resetGuidance() {
+    for (const element of [oval.current, topDot.current, leftDot.current, rightDot.current]) {
+      element?.style.setProperty("--heat", "0");
+    }
+    heat.current = { oval: 0, top: 0, left: 0, right: 0, at: 0 };
+  }
   function reset() {
     run.current?.abort.abort();
     run.current = null;
     setDone([]);
-    paintGuidance(0, {});
+    resetGuidance();
     setFailureReason("");
     setStats("");
     setDebugError("");
@@ -192,17 +199,22 @@ function Enrollment() {
     navigator.vibrate?.(18);
   }
   function paintGuidance(ovalValue: number, values: Partial<Record<CapturePose, number>>) {
-    const next = {
-      oval: Math.round(ovalValue * 24) * 5,
-      top: Math.round((values.vertical ?? 0) * 24) * 5,
-      left: Math.round((values.left_34 ?? 0) * 24) * 5,
-      right: Math.round((values.right_34 ?? 0) * 24) * 5,
-    };
     const current = heat.current;
-    if (current.oval !== next.oval) oval.current?.style.setProperty("--heat", String(next.oval));
-    if (current.top !== next.top) topDot.current?.style.setProperty("--heat", String(next.top));
-    if (current.left !== next.left) leftDot.current?.style.setProperty("--heat", String(next.left));
-    if (current.right !== next.right) rightDot.current?.style.setProperty("--heat", String(next.right));
+    const now = performance.now();
+    const elapsed = current.at ? Math.min(100, now - current.at) : 0;
+    const next = {
+      oval: smoothGuidanceHeat(current.oval, ovalValue, elapsed),
+      top: smoothGuidanceHeat(current.top, values.vertical ?? 0, elapsed),
+      left: smoothGuidanceHeat(current.left, values.left_34 ?? 0, elapsed),
+      right: smoothGuidanceHeat(current.right, values.right_34 ?? 0, elapsed),
+      at: now,
+    };
+    const nextOvalHue = guidanceHue(next.oval), nextTopHue = guidanceHue(next.top);
+    const nextLeftHue = guidanceHue(next.left), nextRightHue = guidanceHue(next.right);
+    if (guidanceHue(current.oval) !== nextOvalHue) oval.current?.style.setProperty("--heat", String(nextOvalHue));
+    if (guidanceHue(current.top) !== nextTopHue) topDot.current?.style.setProperty("--heat", String(nextTopHue));
+    if (guidanceHue(current.left) !== nextLeftHue) leftDot.current?.style.setProperty("--heat", String(nextLeftHue));
+    if (guidanceHue(current.right) !== nextRightHue) rightDot.current?.style.setProperty("--heat", String(nextRightHue));
     heat.current = next;
   }
 

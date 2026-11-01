@@ -36,8 +36,13 @@ camera/model readiness, accepted poses, errors and page stages. The old
 five-landmark marker canvas was removed: it added per-frame drawing and visual
 clutter without affecting a capture decision. Live heat uses flat border/dot
 color rather than animated or heat-dependent glow, so a guidance update does
-not create extra paint decoration. Keep heat updates immediate; CSS animation
-would add continuous paint work without improving capture decisions.
+not create extra paint decoration. The raw capture geometry remains immediate,
+but visual heat passes through a 70 ms time-based low-pass filter and 5-degree
+hue buckets. Pose heat has a flat maximum across the valid 20-30 degree band,
+so small tracker noise inside an already-good angle cannot make the cue flicker.
+The text follows whichever pending pose the student is actually approaching;
+after an overshoot it asks them to turn slightly back (or lower the chin) rather
+than continuing to tell them to move farther in the wrong direction.
 
 MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
 runtime used by the stable August-October phone flow. Load and warm the model
@@ -90,16 +95,16 @@ Focus uses nine inner-face tiles and takes their median detail score. Requiring
 five of nine tiles to carry detail means one sharp eye or glasses edge cannot
 carry an otherwise smeared frame, while naturally low-texture cheek/chin tiles
 do not veto a sharp oblique pose. Frontal must score at least 100. Later poses
-must score at least 100 and at least 65% of the accepted frontal focus, capped at
+must score at least 100 and at least 60% of the accepted frontal focus, capped at
 200. Head speed is not a capture gate: if the exact pixels are sharp they can be
 accepted. Speed only changes a failed-focus message from "Wait for focus" to
 "Move slower". If a frame fails, the next newest frame is checked automatically.
 
 The November 1 iPhone replay in
 [`receipts/iphone-motion-gate-20261101.json`](receipts/iphone-motion-gate-20261101.json)
-keeps the threshold strict while removing pose-content bias. On the slow
-11.6-second source, median-tile frontal focus was 205, making the later floor
-133; right, left and up passed at 256, 149 and 248, completing all four captures
+keeps the threshold strict while removing pose-content bias. On the retained
+slow replay, median-tile frontal focus was 205, making the current later floor
+123; right, left and up passed at 256, 149 and 248, completing all four captures
 at 4.47 seconds. On the intentionally abrupt 15.43-second source, the best
 angle-matching later medians were only 75 left, 39 right and 24 up, so it still
 captured frontal only. The exact slow four-frame set completed the real
@@ -110,6 +115,20 @@ frame was already the sharpest passing right frame, while left and up each had
 only one passing frame before completion. A candidate buffer therefore adds
 state without a demonstrated image or recognition benefit, so the browser still
 accepts the first exact frame that clears the gates.
+
+A fresh Chromium replay exposed why 65% was unnecessarily session-sensitive:
+the same frontal pose scored 244, which raised a 65% later floor to 158.6 and
+rejected the otherwise-good left frame at 149. At 60%, the floor is 146.4. Two
+fresh slow replays then completed the same four captures in about 4.50 seconds,
+while the abrupt-motion replay still captured only frontal. This is a relative
+normalization adjustment, not a relaxation of the absolute 100 focus floor.
+
+The same fresh replay measured the guidance presentation separately from capture
+logic. On the normal scan, time smoothing reduced cumulative hue movement from
+about 1130 to 810 degrees (about 28%) while UI work remained about 3 ms over the
+4.5-second scan. The abrupt replay dropped from about 3250 to 2240 degrees
+(about 31%) and remained incomplete. Capture pose/focus decisions do not use the
+smoothed values.
 
 The Jetson still re-detects the person/face geometry and runs the enrollment
 crop, embedding, consistency and final acceptance itself. The browser score is

@@ -5,6 +5,7 @@ import {
   geometryReady,
   framingHeat,
   movingFast,
+  poseDirection,
   poseHeat,
   poseMatches,
   STUDENT_CAPTURE_POSES,
@@ -66,7 +67,7 @@ function draw(dst: HTMLCanvasElement, src: CanvasImageSource) {
   dst.getContext("2d", { alpha: false })!.drawImage(src, 0, 0, dst.width, dst.height);
 }
 
-function promptFor(face: FaceGuidanceResult, fits: boolean, next: CapturePose) {
+function promptFor(face: FaceGuidanceResult, fits: boolean, next: CapturePose, neutral?: NeutralPose) {
   if (face.faceCount > 1) return "Keep only one face in frame";
   if (face.faceCount !== 1) return "Fit your face in the oval";
   if (face.scale < .23) return "Move closer";
@@ -74,6 +75,14 @@ function promptFor(face: FaceGuidanceResult, fits: boolean, next: CapturePose) {
   if (!fits || face.centerOffset >= .22) return "Center your face in the oval";
   if (Math.abs(face.roll) > 15) return "Keep your head upright";
   if (next === "frontal") return "Look straight ahead";
+  if (neutral) {
+    const relativeYaw = face.yaw - neutral.yaw;
+    const relativePitch = face.pitch - neutral.pitch;
+    if (next === "vertical" && Math.abs(relativeYaw) > 14) return "Face forward";
+    if (next !== "vertical" && Math.abs(relativePitch) > 14) return "Keep your chin level";
+  }
+  const direction = poseDirection(face, next, neutral);
+  if (direction === "overshoot") return next === "vertical" ? "Lower your chin slightly" : "Turn slightly back";
   if (next === "vertical") return "Lift your chin";
   return next === "left_34" ? "Turn left" : "Turn right";
 }
@@ -150,6 +159,13 @@ export function startScan(options: ScanOptions): () => void {
       const targetPose = framed
         ? poses.find((pose) => poseMatches(face, pose, neutral ?? undefined))
         : undefined;
+      const heat: Partial<Record<CapturePose, number>> = {
+        vertical: poseHeat(face, "vertical", framed, neutral ?? undefined),
+        left_34: poseHeat(face, "left_34", framed, neutral ?? undefined),
+        right_34: poseHeat(face, "right_34", framed, neutral ?? undefined),
+      };
+      const guidancePose = targetPose ?? poses.reduce((best, pose) =>
+        (heat[pose] ?? 0) > (heat[best] ?? 0) ? pose : best, poses[0] ?? "frontal");
       let lightIssue: "dark" | "bright" | null = null;
       if (targetPose && analysis.landmarks) {
         const quality = faceQuality(source, analysis.landmarks);
@@ -167,13 +183,9 @@ export function startScan(options: ScanOptions): () => void {
         : null;
 
       options.onUpdate({
-        prompt: qualityPrompt ?? (targetPose && focused ? "Good" : promptFor(face, fits, poses[0] ?? "frontal")),
+        prompt: qualityPrompt ?? (targetPose && focused ? "Good" : promptFor(face, fits, guidancePose, neutral ?? undefined)),
         ovalHeat: framingHeat(face, fits),
-        heat: {
-          vertical: poseHeat(face, "vertical", framed, neutral ?? undefined),
-          left_34: poseHeat(face, "left_34", framed, neutral ?? undefined),
-          right_34: poseHeat(face, "right_34", framed, neutral ?? undefined),
-        },
+        heat,
       });
 
       if (targetPose && focused) {

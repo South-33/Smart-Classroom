@@ -46,12 +46,12 @@
       "aggregation": "median of nine inner-face tile Laplacian variances",
       "frontal_min": 100,
       "later_min": 100,
-      "later_relative_to_frontal": 0.65,
+      "later_relative_to_frontal": 0.60,
       "later_cap": 200,
       "slow_completed": true,
       "slow_completion_ms": 4466.667,
       "slow_frontal_focus": 205,
-      "slow_later_floor": 133.25,
+      "slow_later_floor": 123.0,
       "slow_capture_frames": {
         "frontal": { "frame": 0, "time_s": 0.0, "focus": 205 },
         "right_34": { "frame": 23, "time_s": 0.766667, "focus": 256 },
@@ -65,6 +65,16 @@
         "left_34": 75,
         "right_34": 39,
         "vertical": 24
+      },
+      "fresh_chromium_relative_floor_check": {
+        "frontal_focus": 244,
+        "left_focus": 149,
+        "previous_65_percent_floor": 158.6,
+        "selected_60_percent_floor": 146.4,
+        "slow_replays_completed": 2,
+        "slow_completion_ms": [4503.8, 4504.0],
+        "adversarial_completed": false,
+        "finding": "The 65% rule could reject the same valid side frame solely because the frontal happened to be unusually sharp. 60% preserves the absolute 100 floor and passed the side frame while the abrupt-motion replay still captured frontal only."
       }
     }
   },
@@ -171,12 +181,38 @@
     "scope": "production tracker and scan loop; cold tracker readiness, frame cadence, tracker task time, guidance UI work, captures, JPEG encode, hashing, bytes and long tasks",
     "network": "Convex and R2 timing intentionally excluded so browser/GPU work stays deterministic"
   },
+  "guidance_ux": {
+    "capture_logic_uses_smoothed_heat": false,
+    "visual_filter_ms": 70,
+    "hue_bucket_degrees": 5,
+    "pose_target_plateau_degrees": [20, 30],
+    "normal_replay": {
+      "completed": true,
+      "completion_ms": [4503.8, 4504.0],
+      "raw_hue_variation_degrees": 1130,
+      "smoothed_hue_variation_degrees": 810,
+      "raw_style_writes": 112,
+      "smoothed_style_writes": [122, 121],
+      "ui_total_ms": [3.0, 3.1]
+    },
+    "abrupt_replay": {
+      "completed": false,
+      "captures": ["frontal"],
+      "raw_hue_variation_degrees": 3250,
+      "smoothed_hue_variation_degrees": 2240,
+      "raw_style_writes": 373,
+      "smoothed_style_writes": 354,
+      "ui_total_ms": 7.0
+    },
+    "prompt_policy": "Follow the hottest pending pose; when the user passes the valid band, ask them to turn slightly back or lower the chin.",
+    "finding": "Smooth only presentation. Keep raw newest-frame pose/focus capture decisions unchanged."
+  },
   "decisions": [
     "Keep 720 tracking: 640 gave no meaningful timing win on either new iPhone clip and changed pose estimates/acceptance timing.",
     "Keep immediate first-pass capture: the final median-tile gate chooses the same four slow-replay frames with or without buffering, and the earlier sharpest-buffer experiment did not improve the holdout.",
-    "Keep the 100 absolute focus floor, 65% later-pose relative floor and 200 cap; change only tile aggregation to the median of nine tiles.",
+    "Keep the 100 absolute focus floor and 200 cap, but use a 60% later-pose relative floor so an unusually sharp frontal does not make valid oblique frames artificially harder to accept.",
     "Keep pose bands at 20-30 degrees and keep head speed as feedback only.",
-    "Keep heat updates immediate and flat: skip repeated rounded buckets, remove the landmark canvas and avoid heat-dependent live glow or CSS transitions.",
+    "Keep capture decisions immediate. Smooth only visual heat with a 70 ms time-based filter, a flat maximum across the valid pose band and 5-degree hue buckets; remove the landmark canvas and avoid continuous CSS transitions.",
     "Cap the retained source at 1280px: the real 1080x1920 four-pose set fell from 1,439,789 to 521,806 bytes, still completed 4/4, and scored 32/35 with zero wrong identities; 960 and 720 returned to 31/35."
   ],
   "limits": [
