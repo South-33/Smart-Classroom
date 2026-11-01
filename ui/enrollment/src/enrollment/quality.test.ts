@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { laplacianVariance, MIN_FACE_FOCUS, qualityIssue, requiredFaceFocus } from "./quality";
+import {
+  laplacianVariance,
+  MIN_FACE_FOCUS,
+  MIN_LATER_FACE_FOCUS,
+  qualityIssue,
+  requiredFaceFocus,
+} from "./quality";
 
 function pattern(side: number): Float32Array {
   return Float32Array.from({ length: side * side }, (_, i) =>
@@ -32,8 +38,10 @@ describe("inner-face quality gate", () => {
   });
 
   it("keeps later poses reasonably close to the accepted frontal detail", () => {
-    expect(requiredFaceFocus(null)).toBe(MIN_FACE_FOCUS);
-    expect(requiredFaceFocus(120)).toBe(MIN_FACE_FOCUS);
+    expect(requiredFaceFocus(null)).toBe(MIN_LATER_FACE_FOCUS);
+    expect(requiredFaceFocus(107)).toBe(MIN_LATER_FACE_FOCUS);
+    expect(requiredFaceFocus(120)).toBe(78);
+    expect(requiredFaceFocus(135)).toBeCloseTo(87.75);
     expect(requiredFaceFocus(295)).toBeCloseTo(191.75);
     expect(requiredFaceFocus(500)).toBe(200);
   });

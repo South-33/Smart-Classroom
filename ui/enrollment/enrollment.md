@@ -32,7 +32,9 @@ benchmark shows a material win without changing pose decisions.
 
 The tracker overlay and heat are not React state. They update the canvas/CSS
 directly. React handles product events only: camera/model readiness, accepted
-poses, errors and page stages.
+poses, errors and page stages. Heat colors interpolate for 60 ms in CSS so
+camera-frame noise does not make the oval/dots visibly snap; tracking and
+capture decisions are not throttled or delayed by that visual transition.
 
 MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
 runtime used by the stable August-October phone flow. Load and warm the model
@@ -71,16 +73,32 @@ tone itself as exposure. Detail loss from dim/noisy capture is still rejected by
 the focus gate.
 Focus uses nine inner-face tiles and requires both good median detail and enough
 detail in the weaker quarter of the face, so glasses or one sharp eye cannot
-carry an otherwise smeared frame. Frontal must score at least 100. Later poses
-must score at least 100 and at least 65% of that session's accepted frontal
-focus. On the latest phone run, frontal scored 295, so the later-pose floor is
-about 192; the visibly soft left (174), right (77), and chin-up (65) frames all
-fail. The accepted frontal image is the per-session sharpness reference, with a
-maximum later-pose floor of 200 so an exceptionally sharp frontal frame cannot
-make valid side poses impossible. Head speed is not a capture gate: if the exact
-pixels are sharp they can be accepted. Speed only changes a failed-focus message
-from "Wait for focus" to "Move slower". If a frame fails, the next newest frame
-is checked automatically.
+carry an otherwise smeared frame. Frontal must score at least 100 because it
+establishes the session reference. Later poses must score at least 70 and at
+least 65% of the accepted frontal focus, capped at 200. This keeps a sharp
+session strict while avoiding an absolute floor that is harder for oblique and
+chin-up views even when they remain useful to AdaFace. Head speed is not a
+capture gate: if the exact pixels are sharp they can be accepted. Speed only
+changes a failed-focus message from "Wait for focus" to "Move slower". If a
+frame fails, the next newest frame is checked automatically.
+
+The November 1 iPhone replay in
+[`receipts/iphone-motion-gate-20261101.json`](receipts/iphone-motion-gate-20261101.json)
+keeps that split conservative. A slow 11.6-second source had frontal focus 107;
+the new later floor was therefore 70 and the first valid up view scored 71,
+completing all four captures at 4.47 seconds. An intentionally abrupt 15.43-second
+source established frontal focus 135, so its later floor was about 88; its best
+angle-matching left, right and up views scored only 75, 29 and 28 and remained
+rejected. Keeping the sharpest passing frame until scan completion did not
+improve the retained Session 4 recognition holdout, so the browser still accepts
+the first exact frame that clears the gates instead of retaining a candidate
+buffer.
+
+The Jetson keeps a stricter focus >=100 requirement before it trusts browser
+pose metadata. A later browser capture in the 70-99 range can still be useful,
+but it must pass the Jetson's independent pose check rather than receiving the
+looser browser-trusted pose path. Lowering the browser's later-pose floor does
+not lower that server-side pose-trust boundary.
 
 Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
 20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated

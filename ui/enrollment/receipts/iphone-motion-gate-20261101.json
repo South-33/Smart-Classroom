@@ -1,0 +1,98 @@
+{
+  "date": "2026-11-01",
+  "kind": "iphone_enrollment_motion_gate_replay",
+  "sources": [
+    {
+      "role": "adversarial_fast_motion",
+      "sha256": "fc2585bdfeaa72aaa4682f983172d8aa03e98c88d30d11940db2f199e8a737fd",
+      "size": [1072, 1904],
+      "fps": 30,
+      "duration_s": 15.433333
+    },
+    {
+      "role": "slow_pose_coverage",
+      "sha256": "b0e8fd2bf6628d4c38d85194c95038b6fdc55ce9a38ecf2cb0f6425d7170ff2c",
+      "size": [720, 1280],
+      "fps": 30,
+      "duration_s": 11.6,
+      "note": "Exact source used by the retained October 30 full-enrollment pose study."
+    }
+  ],
+  "method": {
+    "browser": "headless Chromium with D3D11 GPU",
+    "tracker": "production MediaPipe Face Landmarker and production capture/quality code",
+    "source_sampling": "every 30 FPS source frame by timestamp",
+    "source_canvas_max_side": 1920,
+    "tracking_side": 720
+  },
+  "timing_ms": {
+    "adversarial_720": { "tracker_p50": 23.2, "tracker_p95": 33.6, "quality_p50": 0.9, "quality_p95": 1.3 },
+    "slow_720": { "tracker_p50": 16.2, "tracker_p95": 20.5, "quality_p50": 0.8, "quality_p95": 1.0 },
+    "adversarial_640": { "tracker_p50": 23.5, "tracker_p95": 32.9 },
+    "slow_640": { "tracker_p50": 16.3, "tracker_p95": 21.4 }
+  },
+  "gate_comparison": {
+    "current": {
+      "frontal_min_focus": 100,
+      "later_min_focus": 100,
+      "relative_later_focus": 0.65,
+      "slow_completed": false,
+      "adversarial_completed": false
+    },
+    "selected": {
+      "frontal_min_focus": 100,
+      "later_min_focus": 70,
+      "relative_later_focus": 0.65,
+      "later_focus_cap": 200,
+      "slow_completed": true,
+      "slow_completion_ms": 4466.667,
+      "slow_capture_focus": {
+        "frontal": 107,
+        "right_34": 139,
+        "left_34": 107,
+        "vertical": 71
+      },
+      "adversarial_completed": false,
+      "adversarial_frontal_focus": 135,
+      "adversarial_later_floor": 87.75,
+      "adversarial_best_angle_matching_focus": {
+        "left_34": 75,
+        "right_34": 29,
+        "vertical": 28
+      }
+    }
+  },
+  "recognition_holdout": {
+    "source": "retained Session 4 Camera A query embeddings from the October 30 study",
+    "queries": 35,
+    "competitor_identities": 5,
+    "threshold": 0.5,
+    "competitor_margin": 0.06,
+    "existing_registry_baseline": { "correct": 32, "wrong": 0, "unresolved": 3 },
+    "selected_first_pass_four_pose": {
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.7357
+    },
+    "best_passing_until_completion": {
+      "correct": 32,
+      "wrong": 0,
+      "unresolved": 3,
+      "median_target_similarity": 0.7301
+    }
+  },
+  "decisions": [
+    "Keep 720 tracking: 640 gave no meaningful timing win on either new iPhone clip and changed pose estimates/acceptance timing.",
+    "Keep immediate first-pass capture: retaining the sharpest passing frame until scan completion added state without improving the retained recognition holdout.",
+    "Keep frontal focus at 100; use max(70, 65% of frontal) for later poses, capped at 200.",
+    "Keep Jetson browser-pose trust at blur >=100; browser captures in the 70-99 range must pass independent Jetson pose verification.",
+    "Keep pose bands at 20-30 degrees and keep head speed as feedback only."
+  ],
+  "limits": [
+    "Two videos from one iPhone and one person do not establish population or device-diversity accuracy.",
+    "Headless Chromium timing is not physical iPhone Safari timing.",
+    "The 35 Session 4 queries are correlated within one historical visit and do not establish a false-accept rate.",
+    "The exact Session 2 probe artifact from the earlier 53-probe tournament was not available in this local audit, so no new Session 2 claim is made."
+  ]
+}
