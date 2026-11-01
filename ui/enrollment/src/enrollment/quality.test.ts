@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   laplacianVariance,
   MIN_FACE_FOCUS,
-  MIN_LATER_FACE_FOCUS,
   qualityIssue,
   requiredFaceFocus,
+  tileFocusScore,
 } from "./quality";
 
 function pattern(side: number): Float32Array {
@@ -38,12 +38,16 @@ describe("inner-face quality gate", () => {
   });
 
   it("keeps later poses reasonably close to the accepted frontal detail", () => {
-    expect(requiredFaceFocus(null)).toBe(MIN_LATER_FACE_FOCUS);
-    expect(requiredFaceFocus(107)).toBe(MIN_LATER_FACE_FOCUS);
-    expect(requiredFaceFocus(120)).toBe(78);
-    expect(requiredFaceFocus(135)).toBeCloseTo(87.75);
+    expect(requiredFaceFocus(null)).toBe(MIN_FACE_FOCUS);
+    expect(requiredFaceFocus(135)).toBe(MIN_FACE_FOCUS);
+    expect(requiredFaceFocus(205)).toBeCloseTo(133.25);
     expect(requiredFaceFocus(295)).toBeCloseTo(191.75);
     expect(requiredFaceFocus(500)).toBe(200);
+  });
+
+  it("requires detail in a majority of face tiles without punishing low-texture minorities", () => {
+    expect(tileFocusScore([248, 372, 264, 282, 58, 275, 10, 36, 22])).toBe(248);
+    expect(tileFocusScore([106, 205, 229, 96, 95, 34, 4, 29, 44])).toBe(95);
   });
 
   it("rejects featureless, defocused and motion-smeared crops", () => {

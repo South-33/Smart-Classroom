@@ -1,6 +1,6 @@
 {
   "date": "2026-11-01",
-  "kind": "iphone_enrollment_motion_gate_replay",
+  "kind": "iphone_enrollment_hillclimb_replay",
   "sources": [
     {
       "role": "adversarial_fast_motion",
@@ -20,9 +20,9 @@
   ],
   "method": {
     "browser": "headless Chromium with D3D11 GPU",
-    "tracker": "production MediaPipe Face Landmarker and production capture/quality code",
+    "tracker": "production MediaPipe Face Landmarker and production capture geometry",
     "source_sampling": "every 30 FPS source frame by timestamp",
-    "source_canvas_max_side": 1920,
+    "source_canvas_max_side": 1280,
     "tracking_side": 720
   },
   "timing_ms": {
@@ -31,36 +31,108 @@
     "adversarial_640": { "tracker_p50": 23.5, "tracker_p95": 32.9 },
     "slow_640": { "tracker_p50": 16.3, "tracker_p95": 21.4 }
   },
-  "gate_comparison": {
-    "current": {
-      "frontal_min_focus": 100,
-      "later_min_focus": 100,
-      "relative_later_focus": 0.65,
+  "focus_gate": {
+    "previous": {
+      "aggregation": "min(median_tile, third_lowest_tile * 2)",
+      "frontal_min": 100,
+      "later_min": 100,
+      "later_relative_to_frontal": 0.65,
+      "later_cap": 200,
       "slow_completed": false,
-      "adversarial_completed": false
+      "adversarial_completed": false,
+      "finding": "The third-lowest tile was dominated by naturally low-texture lower-face regions during chin-up motion even while five or more tiles remained detailed."
     },
     "selected": {
-      "frontal_min_focus": 100,
-      "later_min_focus": 70,
-      "relative_later_focus": 0.65,
-      "later_focus_cap": 200,
+      "aggregation": "median of nine inner-face tile Laplacian variances",
+      "frontal_min": 100,
+      "later_min": 100,
+      "later_relative_to_frontal": 0.65,
+      "later_cap": 200,
       "slow_completed": true,
       "slow_completion_ms": 4466.667,
-      "slow_capture_focus": {
-        "frontal": 107,
-        "right_34": 139,
-        "left_34": 107,
-        "vertical": 71
+      "slow_frontal_focus": 205,
+      "slow_later_floor": 133.25,
+      "slow_capture_frames": {
+        "frontal": { "frame": 0, "time_s": 0.0, "focus": 205 },
+        "right_34": { "frame": 23, "time_s": 0.766667, "focus": 256 },
+        "left_34": { "frame": 93, "time_s": 3.1, "focus": 149 },
+        "vertical": { "frame": 134, "time_s": 4.466667, "focus": 248 }
       },
       "adversarial_completed": false,
       "adversarial_frontal_focus": 135,
-      "adversarial_later_floor": 87.75,
+      "adversarial_later_floor": 100,
       "adversarial_best_angle_matching_focus": {
-        "left_34": 75,
-        "right_34": 29,
+        "left_34": 95,
+        "right_34": 52,
         "vertical": 28
       }
     }
+  },
+  "production_enrollment_verifier": {
+    "frames": [0, 23, 93, 134],
+    "browser_pose_metadata_trusted": [true, true, true, true],
+    "processing_720": {
+      "status": "completed",
+      "accepted": 4,
+      "saved_embeddings": 8,
+      "template_embeddings": 4,
+      "quality_score": 0.919294,
+      "rejections": 0
+    },
+    "full_source": {
+      "status": "completed",
+      "accepted": 4,
+      "saved_embeddings": 8,
+      "template_embeddings": 4,
+      "quality_score": 0.872358,
+      "rejections": 0
+    },
+    "limits": "Production enrollment code and configured YOLO-pose/AdaFace model files were run on the laptop; this is correctness evidence, not Jetson TensorRT timing."
+  },
+  "browser_resource_profile": {
+    "source": "slow_pose_coverage replayed as a 720x1280 30 FPS fake webcam through the real enrollment page",
+    "camera_callback_interval_ms": { "p50": 33.33 },
+    "baseline_10s": {
+      "video_callback_ms": { "p50": 10.8, "p95": 33.0 },
+      "canvas_draw_total_ms": 113.7,
+      "marker_canvas_clears": 296,
+      "heat_style_writes": 1184,
+      "style_recalc_ms": 28.49,
+      "layout_ms": 9.59
+    },
+    "cheap_ui_candidate_10s": {
+      "marker_canvas_clears": 0,
+      "heat_style_writes": 107,
+      "style_recalc_ms": 18.2,
+      "layout_ms": 11.24,
+      "finding": "Direct UI work fell sharply, but total callback timing stayed within MediaPipe run-to-run noise; keep this as a simplicity/clutter win, not an inference-speed claim."
+    },
+    "finding": "No application-side FPS cap was present. requestVideoFrameCallback followed each delivered 30 FPS camera frame; Face Landmarker dominated callback time."
+  },
+  "face_count_policy": {
+    "selected": "one Face Landmarker call with numFaces=2",
+    "repeated_num_faces_p50_ms": {
+      "slow_num_faces_1": 16.1,
+      "slow_num_faces_2": 20.2,
+      "fast_num_faces_1": 23.5,
+      "fast_num_faces_2": 25.9
+    },
+    "finding": "numFaces=1 is somewhat cheaper, but it cannot detect a second face. Adding a separate 320px detector cost about the same as leaving numFaces=2, and dynamically switching numFaces was much slower. Keep one model and one inference call."
+  },
+  "processing_jpeg_quality": {
+    "0.92": { "bytes": 171251, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.742814 },
+    "0.88": { "bytes": 140965, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.74809 },
+    "0.85": { "bytes": 123194, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.741114 },
+    "0.80": { "bytes": 104793, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.716819 },
+    "selected": 0.88
+  },
+  "source_resolution_study": {
+    "source": "real 1080x1920 four-pose phone captures",
+    "1920": { "bytes": 1439789, "completed": true, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.714253 },
+    "1280": { "bytes": 521806, "completed": true, "correct": 32, "wrong": 0, "unresolved": 3, "median_target_similarity": 0.7204 },
+    "960": { "bytes": 312000, "completed": true, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.725177 },
+    "720": { "bytes": 180542, "completed": true, "correct": 31, "wrong": 0, "unresolved": 4, "median_target_similarity": 0.717951 },
+    "selected_max_side": 1280
   },
   "recognition_holdout": {
     "source": "retained Session 4 Camera A query embeddings from the October 30 study",
@@ -73,21 +145,23 @@
       "correct": 32,
       "wrong": 0,
       "unresolved": 3,
-      "median_target_similarity": 0.7357
+      "median_target_similarity": 0.7405
     },
     "best_passing_until_completion": {
-      "correct": 32,
+      "correct": 31,
       "wrong": 0,
-      "unresolved": 3,
-      "median_target_similarity": 0.7301
+      "unresolved": 4,
+      "median_target_similarity": 0.7298,
+      "finding": "Retaining the sharpest passing frame until scan completion changed only the frontal pick in this replay and made the holdout slightly worse."
     }
   },
   "decisions": [
     "Keep 720 tracking: 640 gave no meaningful timing win on either new iPhone clip and changed pose estimates/acceptance timing.",
-    "Keep immediate first-pass capture: retaining the sharpest passing frame until scan completion added state without improving the retained recognition holdout.",
-    "Keep frontal focus at 100; use max(70, 65% of frontal) for later poses, capped at 200.",
-    "Keep Jetson browser-pose trust at blur >=100; browser captures in the 70-99 range must pass independent Jetson pose verification.",
-    "Keep pose bands at 20-30 degrees and keep head speed as feedback only."
+    "Keep immediate first-pass capture: the best-until-completion upper bound added state and worsened the retained Session 4 holdout.",
+    "Keep the 100 absolute focus floor, 65% later-pose relative floor and 200 cap; change only tile aggregation to the median of nine tiles.",
+    "Keep pose bands at 20-30 degrees and keep head speed as feedback only.",
+    "Keep heat updates immediate; CSS transitions add paint work without changing capture decisions.",
+    "Cap the retained source at 1280px: the real 1080x1920 four-pose set fell from 1,439,789 to 521,806 bytes, still completed 4/4, and scored 32/35 with zero wrong identities; 960 and 720 returned to 31/35."
   ],
   "limits": [
     "Two videos from one iPhone and one person do not establish population or device-diversity accuracy.",

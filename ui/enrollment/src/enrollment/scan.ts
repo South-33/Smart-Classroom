@@ -1,5 +1,5 @@
 import type { FaceTracker } from "../faceTracker";
-import type { FaceGuidanceResult, FaceLandmark } from "../faceGuidance";
+import type { FaceGuidanceResult } from "../faceGuidance";
 import {
   faceFitsOval,
   geometryReady,
@@ -13,12 +13,11 @@ import {
 } from "./capturePolicy";
 import { faceQuality, MIN_FACE_FOCUS, qualityIssue, requiredFaceFocus } from "./quality";
 
-const MAX_SOURCE_SIDE = 1920;
+const MAX_SOURCE_SIDE = 1280;
 const TRACKING_SIDE = 720;
 
 type ScanUpdate = {
   prompt: string;
-  landmarks: FaceLandmark[] | null;
   ovalHeat: number;
   heat: Partial<Record<CapturePose, number>>;
 };
@@ -68,7 +67,7 @@ function draw(dst: HTMLCanvasElement, src: CanvasImageSource) {
 }
 
 function promptFor(face: FaceGuidanceResult, fits: boolean, next: CapturePose) {
-  if (face.faceCount > 1) return "Only one person in view";
+  if (face.faceCount > 1) return "Keep only one face in frame";
   if (face.faceCount !== 1) return "Fit your face in the oval";
   if (face.scale < .23) return "Move closer";
   if (face.scale > .68) return "Move farther away";
@@ -169,7 +168,6 @@ export function startScan(options: ScanOptions): () => void {
 
       options.onUpdate({
         prompt: qualityPrompt ?? (targetPose && focused ? "Good" : promptFor(face, fits, poses[0] ?? "frontal")),
-        landmarks: analysis.landmarks,
         ovalHeat: framingHeat(face, fits),
         heat: {
           vertical: poseHeat(face, "vertical", framed, neutral ?? undefined),

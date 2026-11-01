@@ -56,7 +56,24 @@ it("captures the first exact frame that passes without a hold", () => {
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "frontal" });
   expect(onCapture.mock.calls[0][0].photo).toBe(canvases[0]);
   expect(onCapture.mock.calls[0][0].processing).toBe(canvases[1]);
+  expect([canvases[0].width, canvases[0].height]).toEqual([1280, 720]);
+  expect([canvases[1].width, canvases[1].height]).toEqual([720, 405]);
   expect(canvases).toHaveLength(4); // Fresh source + tracker canvases for the next frame.
+});
+
+it("gives one clear instruction when multiple faces are visible", () => {
+  const { callbacks, video, tracker } = harness({ ...face, faceCount: 2 });
+  const onUpdate = vi.fn(), onCapture = vi.fn();
+  startScan({
+    video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
+    tracker, signal: new AbortController().signal,
+    onUpdate, onCapture, onComplete: vi.fn(), onError: vi.fn(),
+  });
+
+  callbacks.shift()!(0);
+  expect(onCapture).not.toHaveBeenCalled();
+  expect(onUpdate).toHaveBeenCalledOnce();
+  expect(onUpdate.mock.calls[0][0].prompt).toBe("Keep only one face in frame");
 });
 
 it("rejects bad candidate lighting and captures the next good frame automatically", () => {
@@ -110,15 +127,15 @@ it("accepts a sharp target frame even while the head is moving", () => {
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "right_34" });
 });
 
-it("allows a usable later pose when a modest frontal capture sets the reference", () => {
+it("accepts a detailed later pose against the session-relative focus floor", () => {
   const { callbacks, video, tracker } = harness({ ...face, pitch: 22 });
-  vi.mocked(faceQuality).mockReturnValue({ focus: 71, darkRatio: .01, brightRatio: .01 });
+  vi.mocked(faceQuality).mockReturnValue({ focus: 149, darkRatio: .01, brightRatio: .01 });
   const onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,
     tracker, signal: new AbortController().signal,
     initialCaptured: ["frontal"], initialNeutral: { yaw: 0, pitch: 0, roll: 0 },
-    initialFrontalFocus: 107,
+    initialFrontalFocus: 205,
     onUpdate: vi.fn(), onCapture, onComplete: vi.fn(), onError: vi.fn(),
   });
 
@@ -127,9 +144,9 @@ it("allows a usable later pose when a modest frontal capture sets the reference"
   expect(onCapture.mock.calls[0][0]).toMatchObject({ pose: "vertical" });
 });
 
-it("still rejects motion-soft later poses after a sharper frontal capture", () => {
+it("still rejects motion-soft later poses at the absolute focus floor", () => {
   const { callbacks, video, tracker } = harness({ ...face, yaw: 25 });
-  vi.mocked(faceQuality).mockReturnValue({ focus: 75, darkRatio: .01, brightRatio: .01 });
+  vi.mocked(faceQuality).mockReturnValue({ focus: 95, darkRatio: .01, brightRatio: .01 });
   const onCapture = vi.fn();
   startScan({
     video, oval: { clientWidth: 300, clientHeight: 400 } as HTMLElement,

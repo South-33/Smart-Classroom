@@ -17,7 +17,7 @@ JavaScript never redraws the preview.
 `requestAnimationFrame` fallback for older browsers. A WebKit replay showed
 `video.currentTime` can expose only about half of a 30 FPS video's distinct
 updates, so do not replace rVFC with a `currentTime`-only loop. The frame is
-copied once to a maximum-1920px source canvas. A 720px copy of that exact
+copied once to a maximum-1280px source canvas. A 720px copy of that exact
 frame runs MediaPipe. If the frame is accepted, those exact two canvases become
 the source and processing upload inputs; there is no post-acceptance image copy
 or second 720px resize. Full-resolution pixels remain available for candidate
@@ -30,11 +30,12 @@ only about 0.1 ms median / 0.4 ms p95 end-to-end versus 720 while yaw differed
 from the 720 result by about 1.9 degrees at p95. Keep 720 unless a device-class
 benchmark shows a material win without changing pose decisions.
 
-The tracker overlay and heat are not React state. They update the canvas/CSS
-directly. React handles product events only: camera/model readiness, accepted
-poses, errors and page stages. Heat colors interpolate for 60 ms in CSS so
-camera-frame noise does not make the oval/dots visibly snap; tracking and
-capture decisions are not throttled or delayed by that visual transition.
+The guidance heat is not React state. It updates CSS directly, and repeated
+rounded heat buckets are not written again. React handles product events only:
+camera/model readiness, accepted poses, errors and page stages. The old
+five-landmark marker canvas was removed: it added per-frame drawing and visual
+clutter without affecting a capture decision. Keep heat updates immediate; CSS
+animation would add continuous paint work without improving capture decisions.
 
 MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
 runtime used by the stable August-October phone flow. Load and warm the model
@@ -44,7 +45,13 @@ to CPU only if GPU initialization or warm-up fails. On the real 30 FPS phone
 video, a WebKit proxy measured warmed GPU tracking at about 18 ms median / 37 ms
 p95 versus CPU at about 39 ms median / 65 ms p95. GPU warm-up was slower, so
 start it on the name screen rather than slowing the live tracker. Keep
-`numFaces: 2` so enrollment can reject a second visible person.
+`numFaces: 2` so enrollment can reject a second visible person. A November 1
+replay confirmed that one-face landmarking is cheaper, but adding a separate
+320px face detector made the combined path about the same or slightly slower
+than one `numFaces: 2` landmarker. Dynamically changing `numFaces` was much
+slower again. Keep one landmarker and one inference path rather than another
+model or mode switch. If more than one face is found, show only `Keep only one
+face in frame`.
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
 Accept the mode the browser actually negotiates. If preferred constraints fail,
@@ -61,7 +68,7 @@ sane face scale/center, match the requested neutral-relative pose, avoid severe
 inner-face shadow or highlight clipping, and pass an exact-frame inner-face
 focus check.
 
-Pose/geometry is checked before full-resolution image quality. Lighting and focus
+Pose/geometry is checked before source-resolution image quality. Lighting and focus
 only run after a frame is already inside the requested pose band. The
 focus/lighting crop comes directly from stable Face Landmarker points around
 the eyes, nose and mouth, so hair, ears, jaw, shirt and background are excluded.
@@ -71,34 +78,34 @@ Lighting rejects clipping rather than absolute mean face brightness: more than
 30% of the crop near black or 20% near white fails. This avoids treating skin
 tone itself as exposure. Detail loss from dim/noisy capture is still rejected by
 the focus gate.
-Focus uses nine inner-face tiles and requires both good median detail and enough
-detail in the weaker quarter of the face, so glasses or one sharp eye cannot
-carry an otherwise smeared frame. Frontal must score at least 100 because it
-establishes the session reference. Later poses must score at least 70 and at
-least 65% of the accepted frontal focus, capped at 200. This keeps a sharp
-session strict while avoiding an absolute floor that is harder for oblique and
-chin-up views even when they remain useful to AdaFace. Head speed is not a
-capture gate: if the exact pixels are sharp they can be accepted. Speed only
-changes a failed-focus message from "Wait for focus" to "Move slower". If a
-frame fails, the next newest frame is checked automatically.
+Focus uses nine inner-face tiles and takes their median detail score. Requiring
+five of nine tiles to carry detail means one sharp eye or glasses edge cannot
+carry an otherwise smeared frame, while naturally low-texture cheek/chin tiles
+do not veto a sharp oblique pose. Frontal must score at least 100. Later poses
+must score at least 100 and at least 65% of the accepted frontal focus, capped at
+200. Head speed is not a capture gate: if the exact pixels are sharp they can be
+accepted. Speed only changes a failed-focus message from "Wait for focus" to
+"Move slower". If a frame fails, the next newest frame is checked automatically.
 
 The November 1 iPhone replay in
 [`receipts/iphone-motion-gate-20261101.json`](receipts/iphone-motion-gate-20261101.json)
-keeps that split conservative. A slow 11.6-second source had frontal focus 107;
-the new later floor was therefore 70 and the first valid up view scored 71,
-completing all four captures at 4.47 seconds. An intentionally abrupt 15.43-second
-source established frontal focus 135, so its later floor was about 88; its best
-angle-matching left, right and up views scored only 75, 29 and 28 and remained
-rejected. Keeping the sharpest passing frame until scan completion did not
-improve the retained Session 4 recognition holdout, so the browser still accepts
-the first exact frame that clears the gates instead of retaining a candidate
-buffer.
+keeps the threshold strict while removing pose-content bias. On the slow
+11.6-second source, median-tile frontal focus was 205, making the later floor
+133; right, left and up passed at 256, 149 and 248, completing all four captures
+at 4.47 seconds. On the intentionally abrupt 15.43-second source, the best
+angle-matching later medians were only 95 left, 52 right and 28 up, so it still
+captured frontal only. The exact slow four-frame set completed the real
+enrollment verifier 4/4 from both 720 processing derivatives and full source
+images. With the tuned focus metric, retaining passing frames until scan
+completion selected the same later-pose frames on this replay: the first right
+frame was already the sharpest passing right frame, while left and up each had
+only one passing frame before completion. A candidate buffer therefore adds
+state without a demonstrated image or recognition benefit, so the browser still
+accepts the first exact frame that clears the gates.
 
-The Jetson keeps a stricter focus >=100 requirement before it trusts browser
-pose metadata. A later browser capture in the 70-99 range can still be useful,
-but it must pass the Jetson's independent pose check rather than receiving the
-looser browser-trusted pose path. Lowering the browser's later-pose floor does
-not lower that server-side pose-trust boundary.
+The Jetson still re-detects the person/face geometry and runs the enrollment
+crop, embedding, consistency and final acceptance itself. The browser score is
+only capture evidence; it does not replace Jetson verification.
 
 Left/right yaw is 20-30 degrees relative to frontal neutral. Chin-up pitch is
 20-30 degrees relative to neutral. These are MediaPipe estimates, not calibrated
@@ -113,9 +120,28 @@ older low-angle gates, while adding about 0.1 seconds to this scripted motion.
 
 ## Upload boundary
 
-Each accepted pose immediately encodes a source JPEG up to 1920px and a maximum
-720px processing derivative, then pre-uploads both to Cloudflare R2. Upload work
-must not block tracking.
+Each accepted pose immediately encodes a source JPEG up to 1280px at quality
+0.92 and a maximum-720px processing derivative at quality 0.88, then pre-uploads
+both to Cloudflare R2. On the four selected iPhone frames, quality 0.88 reduced
+the processing payload from 171,251 to 140,965 bytes (about 18%) while the
+production verifier remained 4/4 and the retained Session 4 holdout remained
+32/35 with zero wrong identities. Quality 0.80 reduced bytes further but dropped
+the holdout to 31/35, so do not chase compression past the verified point.
+Upload work must not block tracking.
+
+Do not remove the source-canvas copy just to save a draw. The
+measured source-plus-downscale copy cost was only about 0.2-0.3 ms p50 /
+0.4-0.5 ms p95 on these clips. Keeping it preserves the stronger guarantee that
+tracking, quality checks and saved pixels all derive from the same source canvas.
+
+The retained source is capped at 1280px rather than the camera's full 1920px
+mode. On the real 1080x1920 four-pose phone captures, 1280 cut the four source
+JPEGs from 1,439,789 to 521,806 bytes while the production enrollment verifier
+still completed 4/4 and the retained Session 4 holdout improved from 31/35 to
+32/35 with zero wrong identities. 960px and 720px saved more bytes but returned
+to 31/35, so 1280 is the measured source sweet spot. Keep the camera request at
+high resolution; downscale only the retained source so camera negotiation and
+the preview are not weakened.
 
 Pre-upload does not publish an enrollment. Only after all four captures and all
 four uploads succeed does the browser call `enrollment:markFramesUploaded` once

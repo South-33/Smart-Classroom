@@ -6,7 +6,6 @@ const gray = new Float32Array(SIDE * SIDE);
 let context: CanvasRenderingContext2D | null = null;
 
 export const MIN_FACE_FOCUS = 100;
-export const MIN_LATER_FACE_FOCUS = 70;
 const MIN_RELATIVE_FACE_FOCUS = .65;
 const MAX_RELATIVE_FACE_FOCUS = 200;
 
@@ -18,7 +17,13 @@ export type FaceQuality = {
 
 export function requiredFaceFocus(frontalFocus?: number | null): number {
   return Math.min(MAX_RELATIVE_FACE_FOCUS,
-    Math.max(MIN_LATER_FACE_FOCUS, (frontalFocus ?? 0) * MIN_RELATIVE_FACE_FOCUS));
+    Math.max(MIN_FACE_FOCUS, (frontalFocus ?? 0) * MIN_RELATIVE_FACE_FOCUS));
+}
+
+export function tileFocusScore(scores: number[]): number {
+  if (!scores.length) return 0;
+  scores.sort((a, b) => a - b);
+  return Math.round(scores[Math.floor(scores.length / 2)]);
 }
 
 export function qualityIssue(quality: FaceQuality | null): "dark" | "bright" | null {
@@ -92,9 +97,9 @@ export function faceQuality(
     tileVariance(0, 0), tileVariance(TILE, 0), tileVariance(TILE * 2, 0),
     tileVariance(0, TILE), tileVariance(TILE, TILE), tileVariance(TILE * 2, TILE),
     tileVariance(0, TILE * 2), tileVariance(TILE, TILE * 2), tileVariance(TILE * 2, TILE * 2),
-  ].sort((a, b) => a - b);
+  ];
   return {
-    focus: Math.round(Math.min(scores[4], scores[2] * 2)),
+    focus: tileFocusScore(scores),
     darkRatio: dark / gray.length,
     brightRatio: bright / gray.length,
   };

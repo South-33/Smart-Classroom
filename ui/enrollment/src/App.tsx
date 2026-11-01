@@ -3,7 +3,7 @@ import { ConvexProvider, ConvexReactClient, useAction, useMutation } from "conve
 import { api } from "@smartcampus/backend/api";
 import type { Id } from "@smartcampus/backend/dataModel";
 import type { FaceTracker } from "./faceTracker";
-import type { FaceGuidanceResult, FaceLandmark } from "./faceGuidance";
+import type { FaceGuidanceResult } from "./faceGuidance";
 import { STUDENT_CAPTURE_POSES, type CapturePose, type NeutralPose } from "./enrollment/capturePolicy";
 import { requestCameraStream } from "./enrollment/camera";
 import { startScan } from "./enrollment/scan";
@@ -23,13 +23,15 @@ const convexUrl = (import.meta.env.VITE_CONVEX_URL ?? "").trim().replace(/^['"]|
 const client = convexUrl ? new ConvexReactClient(convexUrl) : null;
 const POSES = STUDENT_CAPTURE_POSES;
 const DEBUG = new URLSearchParams(location.search).has("debug");
+const SOURCE_JPEG_QUALITY = .92;
+const PROCESSING_JPEG_QUALITY = .88;
 
 const loadTracker = () => import("./faceTracker").then((module) => module.loadFaceTracker());
 const restartTracker = () => import("./faceTracker").then((module) => module.retryFaceTracker());
 
-function jpeg(src: HTMLCanvasElement): Promise<Blob> {
+function jpeg(src: HTMLCanvasElement, quality = SOURCE_JPEG_QUALITY): Promise<Blob> {
   return new Promise((resolve, reject) => src.toBlob(
-    (blob) => blob ? resolve(blob) : reject(new Error("ENCODE")), "image/jpeg", .92));
+    (blob) => blob ? resolve(blob) : reject(new Error("ENCODE")), "image/jpeg", quality));
 }
 async function checksum(blob: Blob) {
   const bytes = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
@@ -66,11 +68,11 @@ function Enrollment() {
   const diagnostics = useRef<Record<string, unknown>>({});
   const video = useRef<HTMLVideoElement | null>(null);
   const oval = useRef<HTMLDivElement | null>(null);
-  const marks = useRef<HTMLCanvasElement | null>(null);
   const scanPrompt = useRef<HTMLHeadingElement | null>(null);
   const topDot = useRef<HTMLSpanElement | null>(null);
   const leftDot = useRef<HTMLSpanElement | null>(null);
   const rightDot = useRef<HTMLSpanElement | null>(null);
+  const heat = useRef({ oval: -1, top: -1, left: -1, right: -1 });
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<FaceTracker | null>(null);
   const run = useRef<Run | null>(null);
@@ -106,7 +108,6 @@ function Enrollment() {
     run.current = null;
     setDone([]);
     paintGuidance(0, {});
-    drawPoints(null);
     setFailureReason("");
     setStats("");
     setDebugError("");
@@ -190,32 +191,19 @@ function Enrollment() {
     }
     navigator.vibrate?.(18);
   }
-  function drawPoints(points: FaceLandmark[] | null) {
-    const cvs = marks.current, holder = oval.current, player = video.current;
-    if (!cvs || !holder || !player) return;
-    const w = Math.round(holder.clientWidth), h = Math.round(holder.clientHeight);
-    if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
-    const ctx = cvs.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, w, h);
-    if (!points || !player.videoWidth || !player.videoHeight) return;
-    const scale = Math.max(w / player.videoWidth, h / player.videoHeight);
-    const dx = (player.videoWidth * scale - w) / 2, dy = (player.videoHeight * scale - h) / 2;
-    ctx.fillStyle = "rgba(255,255,255,.7)";
-    for (const index of [33, 263, 1, 61, 291]) {
-      const p = points[index];
-      if (!p) continue;
-      ctx.beginPath();
-      ctx.arc(w - (p.x * player.videoWidth * scale - dx),
-        p.y * player.videoHeight * scale - dy, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
   function paintGuidance(ovalValue: number, values: Partial<Record<CapturePose, number>>) {
-    oval.current?.style.setProperty("--heat", String(Math.round(ovalValue * 125)));
-    topDot.current?.style.setProperty("--heat", String(Math.round((values.vertical ?? 0) * 125)));
-    leftDot.current?.style.setProperty("--heat", String(Math.round((values.left_34 ?? 0) * 125)));
-    rightDot.current?.style.setProperty("--heat", String(Math.round((values.right_34 ?? 0) * 125)));
+    const next = {
+      oval: Math.round(ovalValue * 24) * 5,
+      top: Math.round((values.vertical ?? 0) * 24) * 5,
+      left: Math.round((values.left_34 ?? 0) * 24) * 5,
+      right: Math.round((values.right_34 ?? 0) * 24) * 5,
+    };
+    const current = heat.current;
+    if (current.oval !== next.oval) oval.current?.style.setProperty("--heat", String(next.oval));
+    if (current.top !== next.top) topDot.current?.style.setProperty("--heat", String(next.top));
+    if (current.left !== next.left) leftDot.current?.style.setProperty("--heat", String(next.left));
+    if (current.right !== next.right) rightDot.current?.style.setProperty("--heat", String(next.right));
+    heat.current = next;
   }
 
   async function uploadOne(r: Run, frame: Frame): Promise<Uploaded> {
@@ -237,7 +225,9 @@ function Enrollment() {
   }
   function queueUpload(r: Run, pose: CapturePose, snapshot: HTMLCanvasElement, processingSnapshot: HTMLCanvasElement) {
     const task = (async () => {
-      const [source, processing] = await Promise.all([jpeg(snapshot), jpeg(processingSnapshot)]);
+      const [source, processing] = await Promise.all([
+        jpeg(snapshot), jpeg(processingSnapshot, PROCESSING_JPEG_QUALITY),
+      ]);
       // The retry needs compressed blobs only. Release native canvas storage
       // now rather than retaining full-size pixels through a slow upload.
       snapshot.width = snapshot.height = processingSnapshot.width = processingSnapshot.height = 1;
@@ -344,7 +334,6 @@ function Enrollment() {
           scanPrompt.current.textContent = update.prompt;
         }
         paintGuidance(update.ovalHeat, update.heat);
-        drawPoints(update.landmarks);
       },
       onCapture(capture, captured) {
         if (!valid(r)) return;
@@ -401,7 +390,6 @@ function Enrollment() {
     <div className="camera-assembly" aria-hidden={!scanning}>
       <div className={"face-oval" + (done.includes("frontal") ? " locked" : "")} ref={oval}>
         <video className="preview" ref={video} autoPlay muted playsInline />
-        <canvas className="face-markers" ref={marks} aria-hidden="true" />
         <div className="oval-border" />
         <span ref={topDot} className={"pose-dot top" + (done.includes("vertical") ? " locked" : "")} />
         <span ref={leftDot} className={"pose-dot left" + (done.includes("left_34") ? " locked" : "")} />
