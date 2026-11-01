@@ -142,10 +142,11 @@ button.quiet { background: transparent; color: #bdbdbd; }
 .face-oval.locked .oval-border {
   border-color: #51d87b;
   box-shadow: 0 0 22px #51d87b70, inset 0 0 15px #0008;
-  animation: frontal-success .4s ease-out;
+  animation: frontal-success .28s ease-out;
 }
 @keyframes frontal-success {
-  50% { scale: 1.025; }
+  from { box-shadow: 0 0 0 #51d87b00, inset 0 0 15px #0008; }
+  to { box-shadow: 0 0 22px #51d87b70, inset 0 0 15px #0008; }
 }
 .pose-dot {
   position: absolute;
@@ -158,6 +159,15 @@ button.quiet { background: transparent; color: #bdbdbd; }
   box-shadow: 0 0 0 4px #050505;
   transform: translate(-50%, -50%);
 }
+.pose-dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid #51d87b;
+  opacity: 0;
+  pointer-events: none;
+}
 .pose-dot.top { top: 0; left: 50%; }
 .pose-dot.left { top: 50%; left: 0; }
 .pose-dot.right { top: 50%; left: 100%; }
@@ -165,12 +175,13 @@ button.quiet { background: transparent; color: #bdbdbd; }
   background: #51d87b;
   border: 2px solid #b0ffc6;
   box-shadow: 0 0 0 4px #050505, 0 0 22px #51d87b96;
-  animation: dot-success .4s cubic-bezier(.15, .9, .2, 1.3) both;
+}
+.pose-dot.locked::after {
+  animation: dot-success .32s ease-out;
 }
 @keyframes dot-success {
-  0% { scale: .6; }
-  60% { scale: 1.28; }
-  100% { scale: 1; }
+  from { opacity: .8; transform: scale(.72); }
+  to { opacity: 0; transform: scale(1.65); }
 }
 .scan-controls {
   position: absolute;
