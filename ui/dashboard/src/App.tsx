@@ -381,7 +381,10 @@ export default function App() {
   const activeOverlayChecked = (name: RecordingOverlayName): boolean => (
     reviewing ? recordingOverlays[name] : overlayChecked(name)
   );
-  const issueCount = (insideLowLight ? 1 : 0) + (outsideLowLight ? 1 : 0) + (statusError ? 1 : 0);
+  // Low light is an expected camera operating state, not a system fault.
+  // Keep the camera notices visible, but reserve the global issue badge for
+  // failures that need operator action.
+  const issueCount = statusError ? 1 : 0;
   const shortLabel = (item: Page) => ({
     attendance: "Attend.",
     recordings: "Records",
@@ -512,7 +515,7 @@ export default function App() {
                     {insideLowLight && <p><b>Inside camera: low light</b><br />Inside vision and footage capture are paused until the room is bright enough.</p>}
                     {outsideLowLight && <p><b>Outside camera: low light</b><br />The sensor is using low-light exposure. Colored noise is present before video encoding, so more bitrate cannot recover missing image detail.</p>}
                     {statusError && <p><b>Connection</b><br />{statusError}</p>}
-                    {!issueCount && <p>No current camera or connection issues.</p>}
+                    {!issueCount && <p>No current system issues. Camera conditions are informational.</p>}
                     <button type="button" onClick={() => setPage("health")}>Open health</button>
                   </div>
                 </details>

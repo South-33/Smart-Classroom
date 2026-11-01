@@ -52,9 +52,11 @@ source-relative timestamps remain unchanged for both days.
 Passage events from an overlapping recording appear only on the campus day
 where their source timestamp occurred; midnight belongs to the new day.
 
-The private header's issue count opens an explanation at the current page,
-including expected low-light pauses, with a link to Health. Profiles owns
-reviewed source cards and naming; the shared dashboard has no profile controls.
+The private header's issue count is reserved for faults that need operator
+action, such as a lost status connection. Expected low-light camera states do
+not increment it. Their notices remain visible on the affected camera and in
+the header details, with a link to Health. Profiles owns reviewed source cards
+and naming; the shared dashboard has no profile controls.
 
 Attendance and recording dates and event/footage clocks use campus `Asia/Phnom_Penh` time, not the browser's local timezone. A remote viewer therefore sees the same day boundary and evidence time as the Jetson.
 Attendance's month cells are daily student-activity evidence, not scheduled
