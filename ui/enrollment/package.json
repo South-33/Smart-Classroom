@@ -13,6 +13,9 @@
     "test": "vitest run",
     "preview": "vite preview"
   },
+  "knip": {
+    "entry": ["experiment/perf-harness/main.ts"]
+  },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.0.1",
     "@smartcampus/backend": "workspace:*",

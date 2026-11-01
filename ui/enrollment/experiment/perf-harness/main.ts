@@ -1,0 +1,146 @@
+import { loadFaceTracker, type FaceTracker } from "../../src/faceTracker";
+import { startScan } from "../../src/enrollment/scan";
+
+const params = new URLSearchParams(location.search);
+const sourceUrl = params.get("video") ?? "/output/perf-harness/input.mov";
+const video = document.querySelector("#video") as HTMLVideoElement;
+const oval = document.querySelector("#oval") as HTMLDivElement;
+const prompt = document.querySelector("#prompt") as HTMLHeadingElement;
+const result = document.querySelector("#result") as HTMLPreElement;
+const topDot = document.querySelector("#top") as HTMLSpanElement;
+const leftDot = document.querySelector("#left") as HTMLSpanElement;
+const rightDot = document.querySelector("#right") as HTMLSpanElement;
+
+type Metric = { values: number[]; totalMs: number };
+const metric = (): Metric => ({ values: [], totalMs: 0 });
+const add = (target: Metric, value: number) => { target.values.push(value); target.totalMs += value; };
+function percentile(values: number[], q: number) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) * q)];
+}
+const summarize = (value: Metric) => ({
+  count: value.values.length,
+  totalMs: Math.round(value.totalMs * 100) / 100,
+  p50Ms: Math.round(percentile(value.values, .5) * 100) / 100,
+  p95Ms: Math.round(percentile(value.values, .95) * 100) / 100,
+});
+function jpeg(canvas: HTMLCanvasElement, quality: number) {
+  const began = performance.now();
+  return new Promise<{ blob: Blob; ms: number }>((resolve, reject) => canvas.toBlob(
+    (blob) => blob ? resolve({ blob, ms: performance.now() - began }) : reject(new Error("JPEG encode failed")),
+    "image/jpeg", quality));
+}
+async function hash(blob: Blob) {
+  const began = performance.now();
+  await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return performance.now() - began;
+}
+async function loadVideo() {
+  video.src = sourceUrl;
+  await new Promise<void>((resolve, reject) => {
+    video.addEventListener("loadedmetadata", () => resolve(), { once: true });
+    video.addEventListener("error", () => reject(video.error ?? new Error("Video load failed")), { once: true });
+    video.load();
+  });
+}
+
+async function main() {
+  const pageBegan = performance.now();
+  const trackerPromise = loadFaceTracker(); // Same warm-up point as the production name screen.
+  await loadVideo();
+  const submitAt = performance.now();
+  const tracker = await trackerPromise;
+  const trackerReadyAt = performance.now();
+
+  const model = metric(), cadence = metric(), ui = metric(), encode = metric(), digest = metric();
+  const longTasks: number[] = [], captures: Array<{
+    pose: string; at: number; focus: number; source: HTMLCanvasElement; processing: HTMLCanvasElement;
+  }> = [];
+  let updates = 0, promptWrites = 0, heatWrites = 0, lastUpdate = 0, completed = false;
+  const heat = new Map<HTMLElement, number>();
+  const longTaskObserver = typeof PerformanceObserver === "undefined" ? null : new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) longTasks.push(entry.duration);
+  });
+  try { longTaskObserver?.observe({ type: "longtask", buffered: false }); } catch { /* Browser does not expose long tasks. */ }
+
+  const wrapped: FaceTracker = {
+    delegate: tracker.delegate,
+    close() {},
+    analyze(frame, timestamp) {
+      const analysis = tracker.analyze(frame, timestamp);
+      add(model, analysis.taskMs);
+      return analysis;
+    },
+  };
+  const setHeat = (element: HTMLElement, value: number) => {
+    const next = Math.round(value * 24) * 5;
+    if (heat.get(element) === next) return;
+    heat.set(element, next);
+    element.style.setProperty("--heat", String(next));
+    heatWrites++;
+  };
+  const controller = new AbortController();
+  let stop = () => {};
+  const scanBegan = performance.now();
+  const scanDone = new Promise<void>((resolve, reject) => {
+    video.addEventListener("ended", () => resolve(), { once: true });
+    stop = startScan({
+      video, oval, tracker: wrapped, signal: controller.signal,
+      onUpdate(update) {
+        const began = performance.now();
+        updates++;
+        if (lastUpdate) add(cadence, began - lastUpdate);
+        lastUpdate = began;
+        if (prompt.textContent !== update.prompt) { prompt.textContent = update.prompt; promptWrites++; }
+        setHeat(oval, update.ovalHeat);
+        setHeat(topDot, update.heat.vertical ?? 0);
+        setHeat(leftDot, update.heat.left_34 ?? 0);
+        setHeat(rightDot, update.heat.right_34 ?? 0);
+        add(ui, performance.now() - began);
+      },
+      onCapture(capture) {
+        captures.push({ pose: capture.pose, at: video.currentTime, focus: capture.face.blurScore,
+          source: capture.photo, processing: capture.processing });
+      },
+      onComplete() { completed = true; resolve(); },
+      onError: reject,
+    });
+  });
+  await video.play();
+  await scanDone;
+  stop();
+  longTaskObserver?.disconnect();
+  const scanMs = performance.now() - scanBegan;
+
+  let sourceBytes = 0, processingBytes = 0;
+  for (const capture of captures) {
+    const [source, processing] = await Promise.all([jpeg(capture.source, .92), jpeg(capture.processing, .88)]);
+    add(encode, source.ms); add(encode, processing.ms);
+    sourceBytes += source.blob.size; processingBytes += processing.blob.size;
+    const hashes = await Promise.all([hash(source.blob), hash(processing.blob)]);
+    add(digest, hashes[0]); add(digest, hashes[1]);
+    capture.source.width = capture.source.height = capture.processing.width = capture.processing.height = 1;
+  }
+
+  const mediaSeconds = Math.max(.001, video.currentTime);
+  const output = {
+    sourceUrl, trackerDelegate: tracker.delegate,
+    coldTrackerReadyMs: Math.round((trackerReadyAt - pageBegan) * 100) / 100,
+    submitWaitForTrackerMs: Math.round(Math.max(0, trackerReadyAt - submitAt) * 100) / 100,
+    completed, scanMs: Math.round(scanMs * 100) / 100, updates,
+    trackedFps: Math.round(updates / mediaSeconds * 100) / 100,
+    captures: captures.map(({ source: _source, processing: _processing, ...capture }) => capture),
+    promptWrites, heatWrites, model: summarize(model), cadence: summarize(cadence), ui: summarize(ui),
+    encode: summarize(encode), digest: summarize(digest), sourceBytes, processingBytes,
+    longTasks: { count: longTasks.length, totalMs: Math.round(longTasks.reduce((a, b) => a + b, 0) * 100) / 100,
+      p95Ms: Math.round(percentile(longTasks, .95) * 100) / 100 },
+  };
+  result.textContent = JSON.stringify(output, null, 2);
+  document.title = "DONE";
+}
+
+void main().catch((cause) => {
+  result.textContent = JSON.stringify({ error: String(cause), stack: cause instanceof Error ? cause.stack : undefined }, null, 2);
+  document.title = "FAILED";
+});

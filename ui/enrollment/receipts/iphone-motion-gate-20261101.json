@@ -26,8 +26,8 @@
     "tracking_side": 720
   },
   "timing_ms": {
-    "adversarial_720": { "tracker_p50": 23.2, "tracker_p95": 33.6, "quality_p50": 0.9, "quality_p95": 1.3 },
-    "slow_720": { "tracker_p50": 16.2, "tracker_p95": 20.5, "quality_p50": 0.8, "quality_p95": 1.0 },
+    "adversarial_720": { "tracker_p50": 25.3, "tracker_p95": 36.7, "quality_p50": 1.0, "quality_p95": 1.7 },
+    "slow_720": { "tracker_p50": 17.3, "tracker_p95": 22.3, "quality_p50": 0.9, "quality_p95": 1.3 },
     "adversarial_640": { "tracker_p50": 23.5, "tracker_p95": 32.9 },
     "slow_640": { "tracker_p50": 16.3, "tracker_p95": 21.4 }
   },
@@ -59,12 +59,12 @@
         "vertical": { "frame": 134, "time_s": 4.466667, "focus": 248 }
       },
       "adversarial_completed": false,
-      "adversarial_frontal_focus": 135,
+      "adversarial_frontal_focus": 106,
       "adversarial_later_floor": 100,
       "adversarial_best_angle_matching_focus": {
-        "left_34": 95,
-        "right_34": 52,
-        "vertical": 28
+        "left_34": 75,
+        "right_34": 39,
+        "vertical": 24
       }
     }
   },
@@ -107,7 +107,13 @@
       "layout_ms": 11.24,
       "finding": "Direct UI work fell sharply, but total callback timing stayed within MediaPipe run-to-run noise; keep this as a simplicity/clutter win, not an inference-speed claim."
     },
-    "finding": "No application-side FPS cap was present. requestVideoFrameCallback followed each delivered 30 FPS camera frame; Face Landmarker dominated callback time."
+    "live_60fps_replay": {
+      "tracked_fps": 59.34,
+      "tracker_p50_ms": 9.0,
+      "tracker_p95_ms": 12.3,
+      "completion_ms": 4482.6
+    },
+    "finding": "No application-side FPS cap was present. requestVideoFrameCallback followed each delivered camera frame; a 60 FPS replay reached about 59.3 analyses/s, while a 30 FPS camera naturally stayed near 30. Face Landmarker dominated callback time."
   },
   "face_count_policy": {
     "selected": "one Face Landmarker call with numFaces=2",
@@ -147,20 +153,30 @@
       "unresolved": 3,
       "median_target_similarity": 0.7405
     },
-    "best_passing_until_completion": {
+    "earlier_sharpest_buffer_experiment": {
       "correct": 31,
       "wrong": 0,
       "unresolved": 4,
       "median_target_similarity": 0.7298,
-      "finding": "Retaining the sharpest passing frame until scan completion changed only the frontal pick in this replay and made the holdout slightly worse."
+      "finding": "Before the final median-tile gate, retaining the sharpest passing frame until scan completion did not improve the holdout."
+    },
+    "current_median_gate_candidate_selection": {
+      "first_pass_frames": [0, 23, 93, 134],
+      "best_until_completion_frames": [0, 23, 93, 134],
+      "finding": "With the final focus metric, the slow replay selects the same four frames either way, so retaining candidates adds state with no demonstrated image or recognition benefit."
     }
+  },
+  "performance_harness": {
+    "path": "ui/enrollment/experiment/perf-harness",
+    "scope": "production tracker and scan loop; cold tracker readiness, frame cadence, tracker task time, guidance UI work, captures, JPEG encode, hashing, bytes and long tasks",
+    "network": "Convex and R2 timing intentionally excluded so browser/GPU work stays deterministic"
   },
   "decisions": [
     "Keep 720 tracking: 640 gave no meaningful timing win on either new iPhone clip and changed pose estimates/acceptance timing.",
-    "Keep immediate first-pass capture: the best-until-completion upper bound added state and worsened the retained Session 4 holdout.",
+    "Keep immediate first-pass capture: the final median-tile gate chooses the same four slow-replay frames with or without buffering, and the earlier sharpest-buffer experiment did not improve the holdout.",
     "Keep the 100 absolute focus floor, 65% later-pose relative floor and 200 cap; change only tile aggregation to the median of nine tiles.",
     "Keep pose bands at 20-30 degrees and keep head speed as feedback only.",
-    "Keep heat updates immediate; CSS transitions add paint work without changing capture decisions.",
+    "Keep heat updates immediate and flat: skip repeated rounded buckets, remove the landmark canvas and avoid heat-dependent live glow or CSS transitions.",
     "Cap the retained source at 1280px: the real 1080x1920 four-pose set fell from 1,439,789 to 521,806 bytes, still completed 4/4, and scored 32/35 with zero wrong identities; 960 and 720 returned to 31/35."
   ],
   "limits": [

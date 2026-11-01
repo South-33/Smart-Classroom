@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Enrollment performance harness</title>
+    <style>
+      html, body { margin: 0; background: #080808; color: #eee; font: 14px system-ui; }
+      main { display: grid; gap: 14px; padding: 16px; }
+      .oval { position: relative; width: 312px; height: 400px; overflow: hidden; border-radius: 48% 48% 44% 44%; --heat: 0; }
+      video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+      .border { position: absolute; inset: 0; border: 2px solid hsl(var(--heat) 80% 57%); border-radius: inherit; pointer-events: none; }
+      .dot { position: absolute; width: 24px; aspect-ratio: 1; border-radius: 50%; background: hsl(var(--heat) 85% 52%); border: 2px solid hsl(var(--heat) 80% 65%); transform: translate(-50%, -50%); }
+      .top { left: 50%; top: 0; }.left { left: 0; top: 50%; }.right { left: 100%; top: 50%; }
+      pre { max-width: 1100px; white-space: pre-wrap; word-break: break-word; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="prompt">Name</h1>
+      <div class="oval" id="oval">
+        <video id="video" muted playsinline></video><div class="border"></div>
+        <span id="top" class="dot top"></span><span id="left" class="dot left"></span><span id="right" class="dot right"></span>
+      </div>
+      <pre id="result">RUNNING</pre>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

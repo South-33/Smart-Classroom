@@ -20,8 +20,8 @@ updates, so do not replace rVFC with a `currentTime`-only loop. The frame is
 copied once to a maximum-1280px source canvas. A 720px copy of that exact
 frame runs MediaPipe. If the frame is accepted, those exact two canvases become
 the source and processing upload inputs; there is no post-acceptance image copy
-or second 720px resize. Full-resolution pixels remain available for candidate
-quality checks and capture. On real
+or second 720px resize. The higher-detail 1280px retained source remains
+available for candidate quality checks and fallback processing. On real
 1080x1920 phone captures in WebKit, 720px tracking cut median model time from
 about 19 ms to 12 ms without materially changing pose estimates. There is no
 inference queue, FPS cap, worker hop, pose hold or candidate state.
@@ -34,8 +34,10 @@ The guidance heat is not React state. It updates CSS directly, and repeated
 rounded heat buckets are not written again. React handles product events only:
 camera/model readiness, accepted poses, errors and page stages. The old
 five-landmark marker canvas was removed: it added per-frame drawing and visual
-clutter without affecting a capture decision. Keep heat updates immediate; CSS
-animation would add continuous paint work without improving capture decisions.
+clutter without affecting a capture decision. Live heat uses flat border/dot
+color rather than animated or heat-dependent glow, so a guidance update does
+not create extra paint decoration. Keep heat updates immediate; CSS animation
+would add continuous paint work without improving capture decisions.
 
 MediaPipe Face Landmarker is pinned to `@mediapipe/tasks-vision@1.0.1`, the
 runtime used by the stable August-October phone flow. Load and warm the model
@@ -52,6 +54,12 @@ than one `numFaces: 2` landmarker. Dynamically changing `numFaces` was much
 slower again. Keep one landmarker and one inference path rather than another
 model or mode switch. If more than one face is found, show only `Keep only one
 face in frame`.
+
+There is no application-side inference FPS cap. In a synthetic 60 FPS replay
+of the slow phone enrollment, the lean production loop processed about 59.3
+frames/s with 9.0 ms median / 12.3 ms p95 Face Landmarker time and completed
+the same four poses in about 4.48 seconds. A real 30 FPS camera can therefore
+still report about 30 analyses/s simply because it only delivers 30 new frames/s.
 
 Camera constraints prefer front 1920x1080 at 60 FPS but are not requirements.
 Accept the mode the browser actually negotiates. If preferred constraints fail,
@@ -93,9 +101,9 @@ keeps the threshold strict while removing pose-content bias. On the slow
 11.6-second source, median-tile frontal focus was 205, making the later floor
 133; right, left and up passed at 256, 149 and 248, completing all four captures
 at 4.47 seconds. On the intentionally abrupt 15.43-second source, the best
-angle-matching later medians were only 95 left, 52 right and 28 up, so it still
+angle-matching later medians were only 75 left, 39 right and 24 up, so it still
 captured frontal only. The exact slow four-frame set completed the real
-enrollment verifier 4/4 from both 720 processing derivatives and full source
+enrollment verifier 4/4 from both 720 processing derivatives and retained source
 images. With the tuned focus metric, retaining passing frames until scan
 completion selected the same later-pose frames on this replay: the first right
 frame was already the sharpest passing right frame, while left and up each had
@@ -169,6 +177,13 @@ The phone alignment receipt at
 captures and 720px derivatives. It is not population or device-diversity proof.
 
 ## Verification
+
+For browser hill-climbing, use the dev-only harness at
+`experiment/perf-harness/`. It imports the production tracker and scan loop,
+starts model warm-up at the simulated name screen, replays a real video without
+an inference cap, and reports tracker time, delivered-frame cadence, guidance UI
+work, capture timing, JPEG encoding, hashing, payload bytes and long tasks. Raw
+results stay in ignored `output/`; durable conclusions belong in `receipts/`.
 
 Run:
 
