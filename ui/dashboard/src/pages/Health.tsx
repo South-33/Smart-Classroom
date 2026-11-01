@@ -157,7 +157,6 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
   const deferredAda = metric(status, "deferred_adaface_ms");
   const pose = metric(status, "pose_decode_ms");
   const antiSpoof = metric(status, "anti_spoof_ms");
-  const enrollmentWork = metric(status, "enrollment_ms");
 
   const passage = record(status?.passage);
   const passageWorker = record(passage.worker);
@@ -236,14 +235,6 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
   const diskFree = finite(retention.disk_free_bytes);
   const diskReserve = finite(retention.reserve_bytes);
   const headroom = diskFree != null && diskReserve != null ? Math.max(0, diskFree - diskReserve) : null;
-
-  const inactiveModels = [
-    [pose, "Pose"],
-    [deferredAda, "Face ID"],
-    [antiSpoof, "Anti-spoof"],
-    [enrollmentWork, "Enrollment"],
-  ].filter(([value]) => finite((value as MetricWindow).count_2s) === 0 || finite((value as MetricWindow).current_2s) == null)
-    .map(([, label]) => label as string);
 
   const engineRunning = text(status?.state).toLowerCase() === "running";
   const previewOutput = record(remote.output_fps);
@@ -355,6 +346,16 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
                 { label: "Dropped batches", value: fmt(passageWorker.dropped_batches, 0) },
               ]}
             />
+            <ModelRow
+              label="Pose"
+              value={pose}
+              details={[{ label: "Calls / 2s", value: fmt(pose.count_2s, 0) }]}
+            />
+            <ModelRow
+              label="Anti-spoof"
+              value={antiSpoof}
+              details={[{ label: "Calls / 2s", value: fmt(antiSpoof.count_2s, 0) }]}
+            />
             <ModelRow label="Tracking" value={tracking} />
             <ModelRow
               label="Recognition"
@@ -364,7 +365,6 @@ export function HealthPage({ status, loading = false }: { status: SmartCampusSta
                 { label: "Face model", value: fmtMetric(deferredAda) },
               ]}
             />
-            <div className="hl-idle">{inactiveModels.length ? `Idle · ${inactiveModels.join(" · ")}` : "Face work active"}</div>
           </div>
         </section>
 

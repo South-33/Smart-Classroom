@@ -153,13 +153,11 @@ it("uses actual Passage worker compute and keeps internal model identifiers out"
   expect(host.textContent).not.toContain("secret-candidate");
 });
 
-it("shows idle face/pose work without turning missing samples into zero-duration calls", async () => {
+it("keeps six concrete model rows without an idle footer", async () => {
   await act(async () => root.render(<HealthPage status={status()} />));
-  const idle = host.querySelector(".hl-idle")?.textContent ?? "";
-  expect(idle).toContain("Pose");
-  expect(idle).toContain("Face ID");
-  expect(idle).toContain("Anti-spoof");
-  expect(idle).toContain("Enrollment");
+  expect(model("Pose").textContent).toContain("--");
+  expect(model("Anti-spoof").textContent).toContain("--");
+  expect(host.querySelector(".hl-idle")).toBeNull();
 });
 
 it("keeps detailed YOLO timing available without cluttering the primary card", async () => {
