@@ -440,7 +440,17 @@ function Invoke-Doctor {
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
     $worktreesRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot ".worktrees"))
-    foreach ($relative in @(".pytest_cache", "tmp", "output", "ui\enrollment\dist", "ui\dashboard\dist", "ui\dashboard\desktop\target")) {
+    foreach ($relative in @(
+        ".pytest_cache",
+        "tmp",
+        "output",
+        "jetson\output",
+        "ui\enrollment\dist",
+        "ui\enrollment\output",
+        "ui\dashboard\dist",
+        "ui\dashboard\output",
+        "ui\dashboard\desktop\target"
+    )) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
