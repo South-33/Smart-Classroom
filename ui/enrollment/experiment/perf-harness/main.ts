@@ -5,7 +5,7 @@ import { coverSize } from "../../src/enrollment/preview";
 import { MIN_FACE_FOCUS, requiredFaceFocus } from "../../src/enrollment/quality";
 
 const params = new URLSearchParams(location.search);
-const sourceUrl = params.get("video") ?? "/output/perf-harness/input.mov";
+const sourceUrl = params.get("video") ?? "/data/replay-sources/adversarial-fast-motion.MOV";
 const video = document.querySelector("#video") as HTMLVideoElement;
 const viewport = document.querySelector("#viewport") as HTMLDivElement;
 const oval = document.querySelector("#oval") as HTMLDivElement;
