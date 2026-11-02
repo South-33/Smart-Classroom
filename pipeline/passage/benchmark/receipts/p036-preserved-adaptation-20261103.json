@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Test whether a source-preserving synthetic-only P036 adaptation can remove the reproduced outside-passby/independent-inside-emergence false-positive family without collapsing observation-matched true entries.",
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "candidate": {
+    "sha256": "5ae3f4d60217f4365c2dd097183bd85760515fbdd66fe6f283192098588ef587",
+    "status": "rejected",
+    "training": {
+      "data_policy": "synthetic_only",
+      "initialization": "P065",
+      "reconstruction_family": "p036-outside-passby-independent-inside-emergence",
+      "train_reconstruction_worlds": 128,
+      "dev_reconstruction_worlds": 64,
+      "epochs": 12,
+      "selected_epoch": 12,
+      "learning_rate": 0.0002,
+      "source_preservation_weight": 0.25,
+      "decoder": "reuse P065 thresholds and peak prominence",
+      "initial_dev_objective": 0.007342283871304488,
+      "selected_dev_objective": 0.004435660443632659
+    }
+  },
+  "p036_runtime_comparison": {
+    "scope": "same 180 synthetic runtime worlds, including 96 independently seeded P036 no-crossing worlds",
+    "baseline": {
+      "tp": 60,
+      "fp": 23,
+      "fn": 16,
+      "precision": 0.7228915662650602,
+      "recall": 0.7894736842105263,
+      "f1": 0.7547169811320756,
+      "p036_false_events": 15
+    },
+    "candidate": {
+      "tp": 61,
+      "fp": 3,
+      "fn": 15,
+      "precision": 0.953125,
+      "recall": 0.8026315789473685,
+      "f1": 0.8714285714285714,
+      "p036_false_events": 0,
+      "crowded": {
+        "tp": 14,
+        "fp": 1,
+        "fn": 7
+      }
+    }
+  },
+  "ambiguity_control": {
+    "scope": "same 180 synthetic runtime worlds with 48 P034 true short-gap entries and 48 observation-matched no-crossing counterfactuals",
+    "contract": "The P034 pair is deliberately not reliably separable by the current anonymous production inputs; reducing one side by suppressing the other is not a model improvement.",
+    "baseline": {
+      "overall": {
+        "tp": 103,
+        "fp": 51,
+        "fn": 21
+      },
+      "positive_control": {
+        "tp": 43,
+        "fn": 5
+      },
+      "matched_negative": {
+        "fp": 43
+      }
+    },
+    "candidate": {
+      "overall": {
+        "tp": 76,
+        "fp": 22,
+        "fn": 48
+      },
+      "positive_control": {
+        "tp": 15,
+        "fn": 33
+      },
+      "matched_negative": {
+        "fp": 19
+      }
+    },
+    "interpretation": "The candidate removed 24 matched-negative false events but also lost 28 matched-positive true events. The apparent precision gain is broad entry suppression across an intentionally ambiguous observation pair."
+  },
+  "decision": "Reject the candidate before reviewed-real scoring. Keep P065. Do not promote or deploy this P036-only adaptation; improve observation fidelity or representation before repeating model adaptation on this mechanism."
+}
