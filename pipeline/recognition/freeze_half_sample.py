@@ -126,6 +126,10 @@ def freeze_half_sample(
                     """
                 )
             database.commit()
+            # Rebuild the derived sample after filtering. Besides making small
+            # windows physically small, this prevents deleted out-of-window
+            # capture bytes from remaining recoverable in SQLite free pages.
+            database.execute("VACUUM")
 
         _copy_valid_json(registry_path, registry)
         _copy_valid_json(status_path, status)
@@ -219,7 +223,7 @@ def freeze_half_sample(
             },
             "notes": [
                 "gallery-full.sqlite3 is a consistent SQLite backup of the live gallery at freeze time.",
-                "gallery-sample.sqlite3 is derived only by the stated half-open time filter.",
+                "gallery-sample.sqlite3 is derived only by the stated half-open time filter and compacted after filtering.",
                 "Review/correction/confirmation topology is removed from the sample so it cannot route evaluation.",
                 "The enrollment registry and runtime status are validated as complete JSON and copied byte-for-byte.",
                 "The enrollment registry and runtime status are point-in-time freeze evidence, not identity truth.",

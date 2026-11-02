@@ -170,3 +170,44 @@ def test_freeze_half_sample_rejects_partial_json_evidence(tmp_path: Path) -> Non
         )
 
     assert not output.exists()
+
+
+def test_freeze_half_sample_compacts_filtered_database(tmp_path: Path) -> None:
+    source = tmp_path / "source.sqlite3"
+    _source_gallery(source)
+    with sqlite3.connect(source) as database:
+        database.executemany(
+            "INSERT INTO captures VALUES (?,?,?,?,?,?)",
+            [
+                (
+                    f"outside-{index:05d}",
+                    "E" + ("x" * 500) + str(index),
+                    10.0,
+                    "run",
+                    "A",
+                    1000 + index,
+                )
+                for index in range(4000)
+            ],
+        )
+        database.commit()
+    registry = tmp_path / "registry.json"
+    registry.write_text('{"stores":[]}', encoding="utf-8")
+    status = tmp_path / "status.json"
+    status.write_text('{"state":"running"}', encoding="utf-8")
+    output = tmp_path / "frozen"
+
+    freeze_half_sample(
+        source_gallery=source,
+        registry_path=registry,
+        status_path=status,
+        output_dir=output,
+        start=datetime.fromtimestamp(100.0, timezone.utc),
+        end=datetime.fromtimestamp(130.0, timezone.utc),
+    )
+
+    full = output / "gallery-full.sqlite3"
+    sample = output / "gallery-sample.sqlite3"
+    assert sample.stat().st_size < full.stat().st_size / 4
+    with sqlite3.connect(sample) as database:
+        assert database.execute("PRAGMA freelist_count").fetchone()[0] == 0
