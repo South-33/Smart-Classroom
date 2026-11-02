@@ -611,7 +611,11 @@ encounters and zero candidate scene frames. The durable receipt is
 This proves occupied post-change face work occurred and that retries continued,
 but it does not test the specific continue-after-two-good-captures change because
 the visit produced no accepted capture at all. Do not lower PAD or quality gates
-from this single nighttime visit.
+from this single nighttime visit. The same four outside samples record firmware
+low-light readbacks at gain 16000 / shutter 180 throughout while face luma falls
+from about 83 to 29. Current recording telemetry uses firmware readbacks in this
+mode, and the camera owner already rejected longer shutter as a general moving-face
+quality fix. Do not reopen exposure cadence or shutter limits from this visit.
 
 Two standard full-device runs on the exact same post-change source/scenario now
 bound the broad capacity question. They measure 29.11/22.96 and 28.78/23.47
