@@ -373,7 +373,47 @@ returns. This confirms that "did not match a full identity" cannot safely mean
 
 Keep the deployed 0.50 within-encounter floor unchanged until the first native
 post-request-change sample is frozen. That preserves one-variable attribution
-for the acquisition measurement. If the richer native sample confirms the
+for the acquisition experiment.
+
+A later representation check deliberately stopped after two targeted alternatives.
+The plain CVLFace AdaFace ViT-base WebFace4M checkpoint was run on the exact saved
+112x112 crops with its published RGB normalization and no redetection or
+realignment. It improves the weak P003 left-view ranking against the six surviving
+enrollment portraits, but it also raises impostor similarity. The known mixed
+P009/P027 tracker bundle scores about 0.736 internally, and the strongest R04
+different-person pair reaches about 0.80. Under a historical zero-reviewed-error
+lifecycle sweep, the best useful region reaches only about 50% unknown-person
+establishment and 48% return reuse. This is worse than the current AdaFace
+research path, so the plain ViT model is rejected.
+
+The stronger CVLFace KPRPE model is not a valid frozen-data comparison. It expects
+five keypoints in the coordinate system of the model input. The candidate gallery
+stores an already aligned 112x112 face while retaining source-frame pose
+landmarks. Passing source-frame coordinates to the aligned image would be wrong;
+transforming them into the aligned crop would make them nearly canonical and
+remove the pose information KPRPE is intended to use. Do not fabricate this
+experiment from mismatched coordinates.
+
+Tracker association diagnostics expose a useful but currently under-supported
+safety hypothesis. In the one reviewed mixed tracker encounter, the first accepted
+person crop has association margin about 0.97 while the second-person crop that
+reuses the same track ID is admitted around 0.49. A hypothetical 0.50 association
+margin gate rejects that bad admission. Admission-time diagnostics could be
+recovered for 120 of 240 historical reviewed person crops; the same gate would
+also reject three pure crops in that covered subset. Only 18 of 42 November 2
+admissions could be reconstructed exactly and those fresh records do not retain
+usable numeric margins. This is not enough evidence to add another live gate.
+Recheck association margin on the first native post-request-change sample instead.
+
+Recorded-video replay cannot substitute for that native acquisition measurement.
+An eight-session November 2 replay covering 996 paired recorded frames restored
+services correctly but retained zero candidate faces because the archive is
+960x540 at 2/15 FPS rather than the original 1080p 30-FPS sensor input. Preserve
+that negative result: the recording archive can locate activity and diagnose
+runtime behavior, but it cannot prove the changed native face collector would
+capture more identity-grade evidence.
+
+If the richer native sample confirms the
 three-strong-template benefit, evaluate a separately named track-capture
 consistency floor rather than reusing the cross-profile match constant.
 
