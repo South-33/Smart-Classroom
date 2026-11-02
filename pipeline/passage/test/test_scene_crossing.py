@@ -971,6 +971,59 @@ def test_scene_crossing_runtime_defers_until_cross_camera_support(tmp_path: Path
     assert len(runtime.snapshot()["events"]) == 1
 
 
+def test_scene_crossing_support_tolerates_one_sample_role_edge_quantization(
+    tmp_path: Path,
+) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="role-edge-quantization",
+    )
+    decoded = DecodedCrossing(
+        direction="entry",
+        evidence_timestamp_ms=1_600.0,
+        decision_timestamp_ms=2_300.0,
+        confidence=0.9,
+    )
+    _record_runtime_support(runtime, 0.0, inside_people=0, outside_people=1)
+    _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
+    # This destination edge is 301 ms before the learned evidence peak. The
+    # semantic slack is 300 ms, but independent 20 Hz sampling can shift the
+    # observed edge by up to one 50 ms model step.
+    _record_runtime_support(runtime, 1_299.0, inside_people=1, outside_people=0)
+
+    runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_300.0)
+
+    snapshot = runtime.snapshot()
+    assert len(snapshot["events"]) == 1
+    assert snapshot["events"][0]["direction"] == "entry"
+    assert snapshot["recent_support_decisions"][-1]["source_departure_ms"] == 1000.0
+    assert snapshot["recent_support_decisions"][-1]["destination_arrival_ms"] == 1299.0
+
+
+def test_scene_crossing_support_does_not_extend_past_one_sample_quantization(
+    tmp_path: Path,
+) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="role-edge-beyond-quantization",
+    )
+    decoded = DecodedCrossing(
+        direction="entry",
+        evidence_timestamp_ms=1_600.0,
+        decision_timestamp_ms=2_300.0,
+        confidence=0.9,
+    )
+    _record_runtime_support(runtime, 0.0, inside_people=0, outside_people=1)
+    _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
+    _record_runtime_support(runtime, 1_249.0, inside_people=1, outside_people=0)
+
+    runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_300.0)
+
+    snapshot = runtime.snapshot()
+    assert snapshot["events"] == []
+    assert snapshot["pending_boundary_evidence"] == 1
+
+
 def test_scene_crossing_support_timestamp_only_corrects_out_of_handoff_peak() -> None:
     inside = DecodedCrossing(
         direction="entry",

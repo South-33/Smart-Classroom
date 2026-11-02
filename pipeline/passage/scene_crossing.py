@@ -61,6 +61,10 @@ DECISION_DELAY_MS = 700.0
 EVENT_SUPPORT_MAX_DELAY_MS = 3_000.0
 EVENT_SUPPORT_LOOKBACK_MS = TEMPORAL_RECEPTIVE_SPAN_MS
 EVENT_SUPPORT_ROLE_SLACK_MS = 300.0
+# Count edges and neural evidence are sampled on independent clocks. Allow one
+# model sample of phase quantization when deciding whether a role edge is close
+# enough to the decoded peak; this is timing tolerance, not extra causal range.
+EVENT_SUPPORT_ROLE_QUANTIZATION_MS = SAMPLE_PERIOD_MS
 EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS = EVENT_SUPPORT_MAX_DELAY_MS
 EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS = EVENT_SUPPORT_ROLE_SLACK_MS
 EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS = MAX_CAMERA_AGE_MS + SAMPLE_PERIOD_MS
@@ -1764,13 +1768,16 @@ class SceneCrossingSettlement:
             return None
         source_role, destination_role = self._support_roles(direction)
         upper_ms = min(float(now_ms), end_ms)
+        role_slack_ms = (
+            EVENT_SUPPORT_ROLE_SLACK_MS + EVENT_SUPPORT_ROLE_QUANTIZATION_MS
+        )
         source_upper_ms = min(
             upper_ms,
-            float(evidence_timestamp_ms) + EVENT_SUPPORT_ROLE_SLACK_MS,
+            float(evidence_timestamp_ms) + role_slack_ms,
         )
         destination_lower_ms = max(
             start_ms,
-            float(evidence_timestamp_ms) - EVENT_SUPPORT_ROLE_SLACK_MS,
+            float(evidence_timestamp_ms) - role_slack_ms,
         )
         direction_index = DIRECTIONS.index(direction)
 
@@ -2311,6 +2318,7 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
             "event_support_lookback_ms": EVENT_SUPPORT_LOOKBACK_MS,
             "event_support_max_delay_ms": EVENT_SUPPORT_MAX_DELAY_MS,
             "event_support_role_slack_ms": EVENT_SUPPORT_ROLE_SLACK_MS,
+            "event_support_role_quantization_ms": EVENT_SUPPORT_ROLE_QUANTIZATION_MS,
             "event_support_extended_source_stability_ms": (
                 EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS
             ),

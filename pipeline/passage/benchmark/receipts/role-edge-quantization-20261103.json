@@ -1,0 +1,106 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Verify one model-sample of timing tolerance for cross-camera support edges sampled on independent clocks.",
+  "evidence": {
+    "session_count": 267,
+    "manifest": {
+      "path": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+      "sha256": "9a524a51fb2bacfbcc490f8f257e1cb05b664b3cb127781bb3b11e2c8f7ee66e"
+    },
+    "model": {
+      "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    },
+    "fresh_native_rate_review_sessions": [
+      "20261102_140741_b67a7a23",
+      "20261102_141526_71d39be0",
+      "20261102_141627_6ef2fbcf",
+      "20261102_141656_b6f7b723",
+      "20261102_144351_d3a3d033",
+      "20261102_153502_43763ba2",
+      "20261102_153907_7c43ee68",
+      "20261102_154149_abbea579",
+      "20261102_154653_0a57470f",
+      "20261102_155500_7ad66bf3"
+    ]
+  },
+  "failure_reproduction": {
+    "session_id": "20261102_140741_b67a7a23",
+    "truth_event_id": "entry-00001467-00003333",
+    "model_peak_probability": 0.610155,
+    "model_threshold": 0.45,
+    "source_departure_ms": 1677.314,
+    "destination_arrival_ms": 3043.692,
+    "evidence_timestamp_ms": 3344.445,
+    "destination_before_evidence_ms": 300.753,
+    "baseline_result": "decoded entry deferred then expired because the destination edge was 0.753 ms beyond the 300 ms role slack"
+  },
+  "change": {
+    "semantic_role_slack_ms": 300.0,
+    "independent_clock_quantization_ms": 50.0,
+    "effective_role_edge_tolerance_ms": 350.0,
+    "scope": "support-edge timing only; model scores, decoder thresholds, counterflow pairing and maximum settlement delay are unchanged"
+  },
+  "synthetic_reproduction": {
+    "accepted_destination_before_evidence_ms": 301.0,
+    "rejected_destination_before_evidence_ms": 351.0,
+    "interpretation": "one 20 Hz model sample of phase quantization is tolerated, but the causal role window is not extended beyond that sample"
+  },
+  "fresh_ten_session_comparison": {
+    "baseline": {
+      "tp": 6,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.857143,
+      "recall": 0.75,
+      "f1": 0.8
+    },
+    "candidate": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.875,
+      "recall": 0.875,
+      "f1": 0.875
+    }
+  },
+  "full_suite_baseline": {
+    "composition": "Exact aggregate of the fragment-support 257-session candidate receipt plus the disjoint ten-session baseline replay, both using the pre-quantization runtime.",
+    "tp": 226,
+    "fp": 23,
+    "fn": 36,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "unlabelled_emitted_events": 68,
+    "precision_on_reviewed_event_coverage": 0.907631,
+    "recall": 0.862595,
+    "f1": 0.88454
+  },
+  "candidate_full_suite": {
+    "tp": 229,
+    "fp": 23,
+    "fn": 33,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "unlabelled_emitted_events": 68,
+    "precision_on_reviewed_event_coverage": 0.90873,
+    "recall": 0.874046,
+    "f1": 0.891051
+  },
+  "comparison": {
+    "true_positive_delta": 3,
+    "false_negative_delta": -3,
+    "false_positive_delta": 0,
+    "duplicate_delta": 0,
+    "wrong_direction_delta": 0,
+    "unlabelled_event_delta": 0
+  },
+  "verification": {
+    "focused_passage_tests": "114 passed",
+    "fresh_native_rate_batch": "10 sessions, 8 reviewed crossings plus fully reviewed negative coverage",
+    "full_candidate_replay": "267 sessions"
+  },
+  "decision": "Keep the one-sample role-edge quantization tolerance. It recovers three reviewed crossings without adding false events or changing the model checkpoint."
+}
