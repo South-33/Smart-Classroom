@@ -735,6 +735,7 @@ def runtime_risk_diagnostics(
     candidate_rows = 0
     candidate_rows_without_match_frame = 0
     candidate_rows_by_camera: Counter[str] = Counter()
+    track_sessions: set[str] = set()
     distinct_tracks: set[tuple[str, str, int]] = set()
     unique_matches: dict[tuple[str, str, int, int], dict[str, Any]] = {}
     track_candidate_labels: dict[tuple[str, str, int], set[str]] = defaultdict(set)
@@ -768,6 +769,8 @@ def runtime_risk_diagnostics(
                 sample_index = int(sample.get("sample_index", 0))
                 for camera in ("A", "B"):
                     tracks = sample.get("tracks", {}).get(camera, {}).get("tracks") or []
+                    if tracks:
+                        track_sessions.add(session_id)
                     scored_tracks: list[dict[str, Any]] = []
                     for track in tracks:
                         track_rows += 1
@@ -998,6 +1001,8 @@ def runtime_risk_diagnostics(
         "date_prefixes": list(date_prefixes),
         "sessions_considered": sessions,
         "sessions_with_sidecars": sidecars,
+        "sessions_with_tracks": len(track_sessions),
+        "latest_track_sessions": sorted(track_sessions)[-20:],
         "track_rows": track_rows,
         "distinct_session_camera_tracks": len(distinct_tracks),
         "candidate_rows": candidate_rows,

@@ -324,6 +324,8 @@ def test_runtime_risk_deduplicates_cached_matches_and_hides_labels(tmp_path: Pat
     encoded = json.dumps(report)
     assert "private-a" not in encoded
     assert "private-b" not in encoded
+    assert report["sessions_with_tracks"] == 1
+    assert report["latest_track_sessions"] == ["20261014_case"]
     assert report["candidate_rows"] == 6
     assert report["unique_face_match_results"] == 4
     assert report["tracks_with_multiple_candidate_labels"] == 1
@@ -353,6 +355,12 @@ def test_collection_audit_deduplicates_across_sessions_and_preserves_missing_evi
         (folder / "samples.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
     report = runtime_risk_diagnostics(tmp_path, date_prefixes=("20261020",))
     collection = report["collection_decisions"]
+    assert report["sessions_with_tracks"] == 3
+    assert report["latest_track_sessions"] == [
+        "20261020_0",
+        "20261020_1",
+        "20261020_2",
+    ]
     assert collection["unique_recorded_sources"] == 2
     assert collection["status_counts"] == {"quality": 2}
     assert collection["quality_defects"] == {"Low sharpness": 2}
