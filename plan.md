@@ -322,6 +322,15 @@ post-change occupied evidence: its newest retained capture is from 17:08 local,
 before the later policy deployment. Do not infer an acquisition gain from the
 existing gallery.
 
+An off-path Jetson video replay over eight frozen November 2 windows was also
+run against the new collector. It retained zero candidate faces. This is not a
+negative result for the live policy: the replay source is recorded 960x540 video
+at 2 or 15 FPS, not the original 30 FPS native camera input, and therefore cannot
+reconstruct the native face detail required by the passive capture gates. Its
+own benchmark receipt records that limitation. Keep this replay only as evidence
+that downsampled/low-rate recording cannot answer the capture-coverage question;
+do not use it to tune or reject the live collector.
+
 Next, freeze one later occupied sample collected under the new request policy.
 Apply the already-fixed safe AdaFace lifecycle without retuning it first. The
 primary question is whether extra native identity-grade captures raise pure
