@@ -692,6 +692,9 @@ def test_image_pages_preserve_source_clock_and_final_frame(tmp_path: Path, sourc
     directory = tmp_path / "package"
     package = prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
     task = review_item(directory)
+    assert task["source_fps"] == {"inside": float(source_fps), "outside": float(source_fps)}
+    assert task["minimum_source_fps"] == float(source_fps)
+    assert task["aggregate_rate_eligible"] is (source_fps >= 10)
     offset, images = 0, []
     while True:
         page = inspect_images(directory, offset=offset, frames=12)
@@ -757,3 +760,24 @@ def test_image_page_preserves_omitted_gap_and_zoom_context(tmp_path: Path) -> No
         "truth": "entry", "start_frame": 80, "end_frame": 85,
     }]})["decisions"][0]
     assert (mapped["start_seconds"], mapped["end_seconds"]) == pytest.approx((8, 8.6))
+
+
+def test_image_page_can_write_contact_sheet_without_changing_frames(tmp_path: Path) -> None:
+    session = tmp_path / "source"
+    session.mkdir()
+    for name in ("camera_a.mp4", "camera_b.mp4"):
+        _write_video(session / name, fps=10, frames=40)
+    _write_timing(session / "timing.jsonl", fps=10, frames=40)
+    (session / "manifest.json").write_text(json.dumps({
+        "timing": {"anchor": {"wall_unix_ns": 1790128800000000000}},
+    }))
+    directory = tmp_path / "package"
+    prepare_review_video(session, directory, inspection_fps=4, encoder="libx264")
+    page = inspect_images(directory, frames=7, sheet=True)
+    assert len(page["images"]) == 7
+    assert page["sheet"] is not None
+    sheet = cv2.imread(page["sheet"])
+    first = cv2.imread(page["images"][0]["image"])
+    assert sheet.shape[1] == first.shape[1] * 4
+    assert sheet.shape[0] == first.shape[0] * 2
+    assert page["next"] is not None and page["next"].endswith(" --sheet")

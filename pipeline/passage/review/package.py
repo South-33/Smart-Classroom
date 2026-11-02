@@ -1099,6 +1099,15 @@ def inspect_tracks(package_path: Path, *, media: str | None, start: float, end: 
 def review_item(package_path: Path) -> dict[str, Any]:
     """One review task, with video and image views over the same source frames."""
     package_file, package = _load_package(package_path)
+    source_fps = {
+        str(role): float(source["fps"])
+        for role, source in (package.get("sources") or {}).items()
+        if isinstance(source, Mapping)
+        and isinstance(source.get("fps"), (int, float))
+        and math.isfinite(float(source["fps"]))
+        and float(source["fps"]) > 0
+    }
+    minimum_source_fps = min(source_fps.values()) if source_fps else None
     clips = [{"media": clip["path"], "video": str(package_file.parent / clip["path"]),
               "duration_seconds": clip["duration_seconds"],
               "bounds": {"start_frame": clip.get("source_start_frame"),
@@ -1109,6 +1118,8 @@ def review_item(package_path: Path) -> dict[str, Any]:
         "session_dir": str(package_file.parent), "video": clips[0]["video"], "clips": clips,
         "inspect_all_clips": True, "reviewed_media": [clip["media"] for clip in clips],
         "boundary_context_required": bool((package.get("review_contract") or {}).get("boundary_context_required")),
+        "source_fps": source_fps, "minimum_source_fps": minimum_source_fps,
+        "aggregate_rate_eligible": minimum_source_fps is not None and minimum_source_fps >= 10.0,
         "neighbor_sessions": package.get("neighbor_sessions", []), "label_hint": REVIEW_HINT,
         "image_command": f".\\dev.ps1 jetson passage-review inspect --session {package['session_id']} --format image",
     }
@@ -1118,6 +1129,7 @@ def inspect_images(
     package_path: Path, *, media: str | None = None, start: float = 0.0,
     end: float | None = None, inspection_fps: float = 4.0,
     offset: int = 0, frames: int = 12, crop: Sequence[float] | None = None,
+    sheet: bool = False,
 ) -> dict[str, Any]:
     """Page through individual paired frames using the video's existing source clock."""
     if inspection_fps not in (1, 4, 8) or not 1 <= frames <= 24 or offset < 0:
@@ -1168,6 +1180,44 @@ def inspect_images(
             images.append({"image": str(image_path.resolve())})
     finally:
         capture.release()
+
+    sheet_path = None
+    if sheet:
+        sheet_key = hashlib.sha256(json.dumps({
+            "media": media,
+            "crop": crop,
+            "page": page,
+        }, sort_keys=True).encode()).hexdigest()[:16]
+        sheet_file = package_file.parent / "images" / f"sheet-{sheet_key}.jpg"
+        if not sheet_file.is_file():
+            cells = [cv2.imread(row["image"]) for row in images]
+            if any(cell is None for cell in cells):
+                raise RuntimeError("could not read review images for contact sheet")
+            width = max(cell.shape[1] for cell in cells)
+            height = max(cell.shape[0] for cell in cells)
+            normalized = [
+                cv2.copyMakeBorder(
+                    cell,
+                    0,
+                    height - cell.shape[0],
+                    0,
+                    width - cell.shape[1],
+                    cv2.BORDER_CONSTANT,
+                    value=(0, 0, 0),
+                )
+                for cell in cells
+            ]
+            columns = min(4, len(normalized))
+            rows = []
+            for index in range(0, len(normalized), columns):
+                row = normalized[index:index + columns]
+                while len(row) < columns:
+                    row.append(row[0] * 0)
+                rows.append(cv2.hconcat(row))
+            contact_sheet = cv2.vconcat(rows)
+            if not cv2.imwrite(str(sheet_file), contact_sheet, [cv2.IMWRITE_JPEG_QUALITY, 92]):
+                raise RuntimeError(f"could not write review contact sheet {sheet_file}")
+        sheet_path = str(sheet_file.resolve())
     spans = map_review_decisions(package_file, {"media": media, "decisions": [{
         "truth": "no_crossing", "start_seconds": page[0] / fps,
         "end_seconds": min(duration, (page[-1] + 1) / fps),
@@ -1186,9 +1236,11 @@ def inspect_images(
                f" --offset {next_offset} --frames {frames}") if next_offset is not None else None
     if command and crop is not None:
         command += " --crop " + " ".join(f"{value:g}" for value in crop)
+    if command and sheet:
+        command += " --sheet"
     return {"session_id": package["session_id"], "media_type": "image", "media": media,
             "video": str(package_file.parent / media),
-            "images": images, "bounds": bounds, "inspection_fps": inspection_fps,
+            "images": images, "sheet": sheet_path, "bounds": bounds, "inspection_fps": inspection_fps,
             "offset": offset, "total_images": len(indices), "next": command,
             "label_hint": REVIEW_HINT}
 
@@ -1411,6 +1463,7 @@ def main() -> None:
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--inspection-fps", type=float, choices=(1, 4, 8), default=4.0)
     p.add_argument("--crop", type=float, nargs=4, metavar=("X", "Y", "WIDTH", "HEIGHT"))
+    p.add_argument("--sheet", action="store_true", help="also write one chronological contact sheet for this image page")
 
     p = sub.add_parser("refine", help="cut/replay footage at chosen density, optionally adding a zoomed detail")
     p.add_argument("--package", type=Path, required=True)
@@ -1484,7 +1537,7 @@ def main() -> None:
         if args.format == "image":
             result = inspect_images(args.package, media=args.media, start=args.start or 0.0,
                                     end=args.end, inspection_fps=args.inspection_fps,
-                                    offset=args.offset, frames=args.frames, crop=args.crop)
+                                    offset=args.offset, frames=args.frames, crop=args.crop, sheet=args.sheet)
         elif args.start is None and args.end is None and args.media is None:
             result = review_item(args.package)
         else:

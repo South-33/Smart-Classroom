@@ -15,7 +15,7 @@ These are existing settlement choices to evaluate, not evidence of production ac
 | Directional model scores pass the frozen decoder thresholds/delay and lane reuse policy | Turn temporal peaks into separate anonymous event proposals. Loaded profile owns the operating settings |
 | Population/lifecycle support limits proposal counts | Avoid turning detector churn or repeated score peaks into extra people |
 | Source departure and destination arrival support confirm direction; unsupported proposals defer then expire | Reject unsupported activity while bounding delay. `recent_support_decisions` reports status/reason and evidence times |
-| Entry-source lateral-motion veto, bounded endpoint freshness and long-history stability checks | Reject corridor pass-bys and stale/reused source support. These hand rules can also cause misses and deserve separate evaluation |
+| Entry-source lateral-motion veto, bounded endpoint freshness, fragmented-source checks and long-history stability | Reject corridor pass-bys, weak delayed handoffs from short track fragments, and stale/reused source support. These hand rules can also cause misses and deserve separate evaluation |
 | Balanced counterflow and one-for-one masked replacement handling | Preserve supported simultaneous flows when net counts alone hide them. `recent_support_edges` identifies support origin |
 | Bounded FIFO worker; overflow drops oldest pending work and increments counters | Protect live camera freshness and make evidence loss explicit |
 
@@ -64,6 +64,7 @@ Start model work when a reviewed failure can be reproduced and the suite can exp
 .\dev.ps1 validate passage status
 .\dev.ps1 validate passage bench --audit
 .\dev.ps1 validate passage bench
+.\dev.ps1 validate passage bench --session SESSION_ID
 .\dev.ps1 validate passage bench --help
 .\dev.ps1 validate passage train --help
 .\dev.ps1 jetson passage-benchmark --help
@@ -71,7 +72,9 @@ Start model work when a reviewed failure can be reproduced and the suite can exp
 
 The audit checks provenance and source/replay binding without loading a model. `bench` uses the selected production model; specify `--scene-crossing-model` for a candidate. Each report identifies the manifest loaded at the start; reviews saved during a run belong to the next comparison. Compare candidates on one frozen session list. An empty manifest is not a perfect score. Score only explicitly reviewed spans. Additional predictions matching an already matched event are duplicates; predictions in unlabeled spans are not invented false positives. Event scoring measures crossings, not person-association accuracy.
 
-The [current reviewed-observation receipt](benchmark/receipts/current-reviewed-real-20261008.json) records 218 matched crossings, 34 misses and 22 false events across 252 eligible truth events: 90.8% precision and 86.5% recall. It covers 248 reviewed sessions, of which 222 qualify for aggregate scores. This is recorded-observation replay, not fresh-pixel accuracy or full-device capacity.
+The [October 8 reviewed-observation receipt](benchmark/receipts/current-reviewed-real-20261008.json) recorded 218 matched crossings, 34 misses and 22 false events across 252 eligible truth events: 90.8% precision and 86.5% recall. It covered 248 reviewed sessions, of which 222 qualified for aggregate scores. This is recorded-observation replay, not fresh-pixel accuracy or full-device capacity.
+
+Fresh candidate-blind review on November 2 exposed a native-rate hard negative where one outside pass-by produced an entry and exit false pair from fragmented camera-local support. Both source tracks had only about 400 ms of observed history, the neural evidence arrived more than 500 ms after source loss, and confidence stayed below 0.70. The shared settlement now refuses that weak combination while preserving count-only fallback when endpoint history is unavailable. On the frozen 257-session reviewed suite this removed exactly those two false events: P065 stayed at 220 matched crossings and 34 misses while false events fell from 24 to 22, moving reviewed-event precision from 90.16% to 90.91% with recall unchanged at 86.61%. No other reviewed session outcome changed. The [fragment-support receipt](benchmark/receipts/fragment-support-20261103.json) owns the exact manifest/model hashes and before/after counts. This is a settlement improvement, not a model promotion or production qualification.
 
 The [full-session pixel check](../../jetson/receipts/video-full-context-20261009.json)
 replayed 1,943 pairs from three labeled sessions on the Jetson: five matched
@@ -209,7 +212,9 @@ For a review/labeling request, follow this loop. Inventory and completion come f
 3. Use the returned video, image pages, or both. Video shows motion; images help compare exact frames and close details. Resolve unclear crossings, then save ready sessions together using the example below.
 4. Finish one day at a time, commit/push completed labels to `main`, and report coverage. Continue only within the requested scope; stop the background pull when finished.
 
-One package owns each review's source frames, media and saved labels. Pull and inspect return the same instructions for video and images; they are views of one task. The video packet includes the image command, and image pages include the video path. Pull joins retained windows in one encode. `inspect --session ID --format image` returns chronological paired frames, 12 per page; open them in order and follow the returned next-page command. Switching views does not create another label set or require another download.
+One package owns each review's source frames, media and saved labels. Pull and inspect return the same instructions for video and images; they are views of one task. The video packet includes the image command, and image pages include the video path. Pull joins retained windows in one encode. `inspect --session ID --format image` returns chronological paired frames, 12 per page; add `--sheet` to write those same frames as one chronological contact sheet for fast scanning. Open frames in order and follow the returned next-page command. Switching views does not create another label set or require another download.
+
+Ready review items expose per-camera source FPS, the minimum source FPS and whether that rate clears the 10 FPS aggregate floor. Prefer aggregate-rate sessions when expanding production accuracy evidence; lower-rate sessions remain diagnostic and should not crowd out native-rate review.
 
 Review uses the recording timing reader and the manifest's index filename, with
 `timing.jsonl` as the older-session default. Video and image review share crossing

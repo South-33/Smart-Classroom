@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Verify a narrow settlement guard for weak delayed handoffs backed by short source-track fragments.",
+  "evidence": {
+    "session_count": 257,
+    "manifest": {
+      "path": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+      "sha256": "d6882c86819ae73452c372d5e35a7b0c3bcc1fa69f51d4072502e6271c18752f"
+    },
+    "model": {
+      "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    }
+  },
+  "failure_reproduction": {
+    "session_id": "20261102_072105_2b6ea35e",
+    "truth": "reviewed native-rate hard negative",
+    "baseline_false_events": [
+      {
+        "direction": "entry",
+        "confidence": 0.581268,
+        "source_observed_span_ms": 399.532,
+        "source_to_evidence_gap_ms": 2498.608
+      },
+      {
+        "direction": "exit",
+        "confidence": 0.592014,
+        "source_observed_span_ms": 403.016,
+        "source_to_evidence_gap_ms": 632.994
+      }
+    ]
+  },
+  "guard": {
+    "source_observed_span_ms_lt": 500.0,
+    "source_to_evidence_gap_ms_gt": 500.0,
+    "confidence_lt": 0.7,
+    "missing_or_single_sample_endpoint_history": "preserve legacy behavior"
+  },
+  "baseline": {
+    "tp": 220,
+    "fp": 24,
+    "fn": 34,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 254,
+    "unlabelled_emitted_events": 67,
+    "precision_on_reviewed_event_coverage": 0.901639,
+    "recall": 0.866142,
+    "f1": 0.883534
+  },
+  "candidate": {
+    "tp": 220,
+    "fp": 22,
+    "fn": 34,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 254,
+    "unlabelled_emitted_events": 67,
+    "precision_on_reviewed_event_coverage": 0.909091,
+    "recall": 0.866142,
+    "f1": 0.887097
+  },
+  "comparison": {
+    "changed_sessions": [
+      "20261102_072105_2b6ea35e"
+    ],
+    "removed_false_events": 2,
+    "lost_true_positives": 0,
+    "new_false_negatives": 0,
+    "unlabelled_event_delta": 0
+  },
+  "verification": {
+    "focused_tests": "112 passed",
+    "fresh_native_rate_sessions": {
+      "sessions": [
+        "20261102_072105_2b6ea35e",
+        "20261102_073458_ef16f497",
+        "20261102_091523_1be4b4e9"
+      ],
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "decision": "Keep the settlement guard. It removes the reproduced fragmented-perception false pair without changing any other reviewed session outcome on the frozen suite."
+}

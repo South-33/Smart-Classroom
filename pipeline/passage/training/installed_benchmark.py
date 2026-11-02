@@ -178,6 +178,7 @@ def benchmark_installed_scene_crossing_suite(
     model_path: Path,
     max_sessions: int = 16,
     fixed_feature_hz: float | None = None,
+    session_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Score one explicit real-camera suite with the complete joint-scene runtime."""
     if max_sessions <= 0 or max_sessions > 4096:
@@ -189,6 +190,26 @@ def benchmark_installed_scene_crossing_suite(
     raw_sessions = manifest.get("sessions", [])
     if not isinstance(raw_sessions, list):
         raise ValueError("installed benchmark sessions must be a list")
+    if session_ids:
+        requested = [str(session_id).strip() for session_id in session_ids]
+        if any(not session_id for session_id in requested):
+            raise ValueError("benchmark session filters must be non-empty")
+        if len(set(requested)) != len(requested):
+            raise ValueError("benchmark session filters must be unique")
+        requested_set = set(requested)
+        available = {
+            str(raw.get("session_id") or "").strip()
+            for raw in raw_sessions
+            if isinstance(raw, Mapping)
+        }
+        missing = [session_id for session_id in requested if session_id not in available]
+        if missing:
+            raise ValueError(f"requested benchmark sessions not found: {', '.join(missing)}")
+        raw_sessions = [
+            raw for raw in raw_sessions
+            if isinstance(raw, Mapping)
+            and str(raw.get("session_id") or "").strip() in requested_set
+        ]
     if not raw_sessions:
         raise ValueError("no reviewed Passage sessions; review recordings before scoring the real benchmark")
     if len(raw_sessions) > max_sessions:
@@ -308,6 +329,7 @@ def benchmark_installed_scene_crossing_suite(
         "evaluation_mode": "scene_crossing",
         "evidence_scope": "explicit reviewed-real development/heldout/diagnostic suite",
         "manifest": {"path": str(manifest_path), "sha256": hashlib.sha256(manifest_bytes).hexdigest()},
+        "session_filter": list(session_ids) if session_ids else None,
         "model": {"path": str(model_path), "sha256": sha256_file(model_path)},
         "fixed_feature_hz": fixed_feature_hz,
         "session_count": len(sessions),
@@ -338,6 +360,7 @@ def audit_installed_suite(
     *,
     manifest_path: Path,
     max_sessions: int = 4096,
+    session_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Validate benchmark provenance without loading or scoring a model."""
     if max_sessions <= 0 or max_sessions > 4096:
@@ -349,6 +372,26 @@ def audit_installed_suite(
     raw_sessions = manifest.get("sessions", [])
     if not isinstance(raw_sessions, list):
         raise ValueError("installed benchmark sessions must be a list")
+    if session_ids:
+        requested = [str(session_id).strip() for session_id in session_ids]
+        if any(not session_id for session_id in requested):
+            raise ValueError("benchmark session filters must be non-empty")
+        if len(set(requested)) != len(requested):
+            raise ValueError("benchmark session filters must be unique")
+        requested_set = set(requested)
+        available = {
+            str(raw.get("session_id") or "").strip()
+            for raw in raw_sessions
+            if isinstance(raw, Mapping)
+        }
+        missing = [session_id for session_id in requested if session_id not in available]
+        if missing:
+            raise ValueError(f"requested benchmark sessions not found: {', '.join(missing)}")
+        raw_sessions = [
+            raw for raw in raw_sessions
+            if isinstance(raw, Mapping)
+            and str(raw.get("session_id") or "").strip() in requested_set
+        ]
     if len(raw_sessions) > max_sessions:
         raise RuntimeError(
             f"installed benchmark manifest has {len(raw_sessions)} sessions, above bounded limit {max_sessions}"
@@ -607,6 +650,7 @@ def audit_installed_suite(
         "schema_version": 1,
         "purpose": "Passage real-benchmark provenance audit",
         "manifest": {"path": str(manifest_path), "sha256": hashlib.sha256(manifest_bytes).hexdigest()},
+        "session_filter": list(session_ids) if session_ids else None,
         "valid": not errors,
         "session_count": len(raw_sessions),
         "aggregate_session_count": sum(1 for row in rows if row.get("aggregate_metrics")),
@@ -646,6 +690,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("--max-sessions", type=int, default=4096)
     parser.add_argument(
+        "--session",
+        dest="session_ids",
+        action="append",
+        help="score/audit only this reviewed session; repeat for a small diagnosis set",
+    )
+    parser.add_argument(
         "--fixed-feature-hz",
         type=float,
         help="evaluation-only fixed wall-clock advance rate for joint-scene replay",
@@ -661,6 +711,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         result = audit_installed_suite(
             manifest_path=args.manifest,
             max_sessions=args.max_sessions,
+            session_ids=args.session_ids,
         )
         if args.report is not None:
             args.report.parent.mkdir(parents=True, exist_ok=True)
@@ -684,6 +735,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     result = benchmark_installed_scene_crossing_suite(
         manifest_path=args.manifest, model_path=selected_model,
         max_sessions=args.max_sessions, fixed_feature_hz=args.fixed_feature_hz,
+        session_ids=args.session_ids,
     )
     rendered = json.dumps(result, indent=2, sort_keys=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)

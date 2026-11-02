@@ -43,6 +43,32 @@ def test_empty_benchmark_audits_without_claiming_model_accuracy(tmp_path: Path) 
         )
 
 
+def test_benchmark_session_filter_selects_only_requested_reviews(tmp_path: Path) -> None:
+    model = tmp_path / "scene.pt"
+    model.write_bytes(b"scene")
+    first_traces, first_truth = _session_files(tmp_path, "first-review")
+    second_traces, second_truth = _session_files(tmp_path, "second-review")
+    manifest = _write_manifest(tmp_path, [
+        {"session_id": "first-review", "split": "development", "trace_dir": str(first_traces), "ground_truth": str(first_truth)},
+        {"session_id": "second-review", "split": "diagnostic", "trace_dir": str(second_traces), "ground_truth": str(second_truth)},
+    ])
+    with patch(
+        "pipeline.passage.training.installed_benchmark.evaluate_installed_scene_crossing",
+        return_value={"metrics": {}, "timing": {}, "observation_diagnostics": {}, "score_diagnostics": {}},
+    ) as evaluate:
+        result = benchmark_installed_scene_crossing_suite(
+            manifest_path=manifest,
+            model_path=model,
+            session_ids=["second-review"],
+        )
+    assert result["session_filter"] == ["second-review"]
+    assert result["session_count"] == 1
+    assert result["sessions"][0]["session_id"] == "second-review"
+    evaluate.assert_called_once()
+    with pytest.raises(ValueError, match="requested benchmark sessions not found"):
+        audit_installed_suite(manifest_path=manifest, session_ids=["missing-review"])
+
+
 @pytest.mark.parametrize("action", ("bench", "audit"))
 def test_installed_report_binds_manifest_read_before_new_reviews(
     tmp_path: Path, action: str,
