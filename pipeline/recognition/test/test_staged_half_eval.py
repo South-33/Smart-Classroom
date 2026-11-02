@@ -11,6 +11,7 @@ import numpy as np
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.staged_half_eval import (
     StagedRules,
+    load_full_registry_references,
     replay_staged_half_enrollment,
 )
 
@@ -138,6 +139,7 @@ def test_wrong_first_admission_is_a_purity_failure_not_establishment() -> None:
         {"P100": [np.array([1.0, 0.0], dtype=np.float32)]},
         rules=RULES,
         truths=[truth],
+        full_truth_labels={"P100": "P100"},
     )
 
     assert result["trace"][0]["target"] == "full:P100"
@@ -171,3 +173,99 @@ def test_rejected_mixed_track_crop_does_not_contaminate_profile_truth() -> None:
     assert result["mixed_half_profiles"] == {}
     assert result["trace"][1]["truth"] == ["P100", "P200"]
     assert result["trace"][1]["identity_evidence_truth"] == ["P100"]
+
+
+def test_registry_routing_loads_all_enabled_identities_without_binding(tmp_path) -> None:
+    registry = tmp_path / "registry.json"
+    registry.write_text(
+        json.dumps(
+            {
+                "stores": [
+                    {
+                        "embedding_backend": "test",
+                        "identities": [
+                            {
+                                "label": "Hidden Name A",
+                                "enabled": True,
+                                "embeddings": [[1.0, 0.0], [1.0, 0.0]],
+                                "samples": [
+                                    {"is_template": True},
+                                    {"is_template": True},
+                                ],
+                            },
+                            {
+                                "label": "Hidden Name B",
+                                "enabled": True,
+                                "embeddings": [[0.0, 1.0], [0.0, 1.0]],
+                                "samples": [
+                                    {"is_template": True},
+                                    {"is_template": True},
+                                ],
+                            },
+                            {
+                                "label": "Disabled",
+                                "enabled": False,
+                                "embeddings": [[-1.0, 0.0]],
+                                "samples": [{}],
+                            },
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    references = load_full_registry_references(
+        registry,
+        backend_id="test",
+        embedding_dim=2,
+    )
+    assert set(references) == {"registry:0000", "registry:0001"}
+    assert all("Hidden Name" not in route_id for route_id in references)
+
+
+def test_unbound_full_identity_still_competes_in_routing() -> None:
+    rows = [
+        _row(1, 90, encounter="visit"),
+        _row(2, 90, encounter="visit"),
+    ]
+    result = replay_staged_half_enrollment(
+        [rows],
+        {
+            "registry:0000": [np.array([1.0, 0.0], dtype=np.float32)],
+            "registry:0001": [np.array([0.0, 1.0], dtype=np.float32)],
+        },
+        rules=RULES,
+        truths=[{"S0001": "P200", "S0002": "P200"}],
+        full_truth_labels={"registry:0000": "P100"},
+    )
+
+    assert result["trace"][0]["target"] == "full:registry:0001"
+    assert result["full_profiles_loaded"] == 2
+    assert result["full_profiles_with_truth_binding"] == 1
+    assert result["metrics"] == {"unscored_full_admissions": 1}
+
+
+def test_full_truth_binding_does_not_change_routing() -> None:
+    rows = [
+        _row(1, 90, encounter="visit"),
+        _row(2, 90, encounter="visit"),
+    ]
+    references = {
+        "registry:0000": [np.array([1.0, 0.0], dtype=np.float32)],
+        "registry:0001": [np.array([0.0, 1.0], dtype=np.float32)],
+    }
+    without_binding = replay_staged_half_enrollment(
+        [rows],
+        references,
+        rules=RULES,
+    )
+    with_binding = replay_staged_half_enrollment(
+        [rows],
+        references,
+        rules=RULES,
+        full_truth_labels={"registry:0000": "P100"},
+    )
+
+    assert _routing(with_binding) == _routing(without_binding)

@@ -670,6 +670,18 @@ supersedes them for routing-population counts and pins the maintained evaluator
 hash. The two November packet registry snapshots remain byte-identical. This
 closes truth-selection leakage without turning model-assisted review into an
 accuracy claim.
+One further audit removed the reviewer binding from the routing path itself.
+`pipeline.recognition.staged_half_eval` now loads every enabled identity from the
+compatible backend in the frozen enrollment registry and assigns it an opaque
+registry-index route ID. The optional binding only maps some of those already
+routed full identities to reviewer person codes afterward for scoring. Historical
+and November reviewed metrics are unchanged because their bindings happened to
+cover all six compatible full identities. The November 14:00-16:00 sample also
+produces the exact same routing trace with and without the binding, loading all
+six full identities and creating five anonymous half profiles in either case.
+`model-full-review/frozen-staged-candidate-v1-registry-routing.json` freezes that
+correction. Future registry additions therefore compete automatically even when
+review metadata has not yet been prepared.
 ArcFace remains useful offline comparison evidence, but its supplied pretrained
 weights are research/non-commercial by default and the original source pixels for
 all full-enrollment references were not restored, so it is not a source-equivalent

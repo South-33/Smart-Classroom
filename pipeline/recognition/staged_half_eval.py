@@ -94,28 +94,26 @@ def load_gallery_rows(path: Path) -> list[sqlite3.Row]:
         return list(_capture_rows(database))
 
 
-def load_full_references(
+def load_full_registry_references(
     registry_path: Path,
-    binding_path: Path,
-    index_field: str,
+    *,
+    backend_id: str,
+    embedding_dim: int,
 ) -> dict[str, list[np.ndarray]]:
-    """Load pseudonymous full-enrollment references without exposing names."""
+    """Load every enabled compatible full identity using opaque route IDs."""
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
-    binding = json.loads(binding_path.read_text(encoding="utf-8"))
-    backend = binding.get("embedding_backend")
     stores = [
         item
         for item in registry.get("stores", [])
-        if item.get("embedding_backend") == backend
+        if item.get("embedding_backend") == backend_id
     ]
     if len(stores) != 1:
-        raise ValueError("binding must resolve exactly one enrollment backend")
+        raise ValueError("registry must resolve exactly one compatible enrollment backend")
     identities = stores[0].get("identities") or []
     result: dict[str, list[np.ndarray]] = {}
-    for row in binding.get("bindings", []):
-        if index_field not in row:
-            raise ValueError(f"binding row is missing {index_field!r}")
-        identity = identities[int(row[index_field])]
+    for index, identity in enumerate(identities):
+        if not bool(identity.get("enabled", True)):
+            continue
         embeddings = identity.get("embeddings") or []
         samples = identity.get("samples") or []
         indices = list(range(len(embeddings)))
@@ -126,14 +124,52 @@ def load_full_references(
         ]
         if len(templates) >= 2:
             indices = templates
-        vectors = [_unit(embeddings[index]) for index in indices]
+        vectors = [
+            _unit(embeddings[reference_index], dimension=embedding_dim)
+            for reference_index in indices
+        ]
         if not vectors:
-            raise ValueError("bound full identity has no usable references")
+            raise ValueError("enabled full identity has no usable references")
+        result[f"registry:{index:04d}"] = vectors
+    return result
+
+
+def load_full_truth_binding(
+    binding_path: Path,
+    *,
+    backend_id: str,
+    index_field: str,
+) -> dict[str, str]:
+    """Map opaque registry route IDs to reviewer person codes after routing."""
+    binding = json.loads(binding_path.read_text(encoding="utf-8"))
+    if binding.get("embedding_backend") != backend_id:
+        raise ValueError("binding backend does not match gallery backend")
+    result: dict[str, str] = {}
+    for row in binding.get("bindings", []):
+        if index_field not in row:
+            raise ValueError(f"binding row is missing {index_field!r}")
         code = row.get("person_code")
         if not isinstance(code, str) or not code:
             raise ValueError("binding row requires a person_code")
-        result[code] = vectors
+        route_id = f"registry:{int(row[index_field]):04d}"
+        prior = result.get(route_id)
+        if prior is not None and prior != code:
+            raise ValueError("conflicting reviewer binding for one full identity")
+        result[route_id] = code
     return result
+
+
+def gallery_embedding_namespace(
+    datasets: list[list[Mapping[str, Any]]],
+) -> tuple[str, int]:
+    namespaces = {
+        (str(row["backend_id"]), int(row["embedding_dim"]))
+        for rows in datasets
+        for row in rows
+    }
+    if len(namespaces) != 1:
+        raise ValueError("staged replay requires one embedding namespace")
+    return next(iter(namespaces))
 
 
 def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
@@ -235,6 +271,7 @@ def replay_staged_half_enrollment(
     *,
     rules: StagedRules,
     truths: list[dict[str, str]] | None = None,
+    full_truth_labels: dict[str, str] | None = None,
     creation_min: int | None = None,
     candidate_id: str = "staged-half",
 ) -> dict[str, Any]:
@@ -252,11 +289,21 @@ def replay_staged_half_enrollment(
     encounters = build_staged_encounters(datasets, rules=rules)
     half: dict[str, HalfProfile] = {}
     next_half = 1
+    full_truth_labels = full_truth_labels or {}
+    unknown_full_truth_routes = set(full_truth_labels) - set(full_references)
+    if unknown_full_truth_routes:
+        raise ValueError("truth binding references full identities absent from routing")
     truth_profile = {
-        person: f"full:{person}" for person in full_references
+        person: f"full:{route_id}"
+        for route_id, person in full_truth_labels.items()
     }
     profile_truth = {
-        f"full:{person}": {person} for person in full_references
+        f"full:{route_id}": (
+            {full_truth_labels[route_id]}
+            if route_id in full_truth_labels
+            else set()
+        )
+        for route_id in full_references
     }
     metrics: dict[str, int] = defaultdict(int)
     dataset_metrics: dict[int, dict[str, int]] = defaultdict(
@@ -309,8 +356,8 @@ def replay_staged_half_enrollment(
                 key=lambda item: (-item[1], item[0]),
             )
             competitors = [
-                (f"full:{name}", value, rules.full_match)
-                for name, value in full_ranked
+                (f"full:{route_id}", value, rules.full_match)
+                for route_id, value in full_ranked
             ] + [
                 (
                     profile_id,
@@ -399,17 +446,20 @@ def replay_staged_half_enrollment(
                     reason = "consistent_novel_capture_bundle"
 
         # Truth enters only after the routing decision above is complete.
-        if target is not None and evidence_truth_labels:
+        if target in half and evidence_truth_labels:
             profile_truth.setdefault(target, set()).update(evidence_truth_labels)
-            if target in half:
-                half[target].truth_labels.update(evidence_truth_labels)
+            half[target].truth_labels.update(evidence_truth_labels)
 
         if person is not None:
             if not was_established:
                 if target is not None:
                     owner = profile_truth.get(target, set())
-                    correct_first = owner == {person}
-                    if correct_first:
+                    if target.startswith("full:") and not owner:
+                        metrics["unscored_full_admissions"] += 1
+                        dataset_metrics[dataset_index][
+                            "unscored_full_admissions"
+                        ] += 1
+                    elif owner == {person}:
                         truth_profile[person] = target
                         metrics["established_people"] += 1
                         dataset_metrics[dataset_index]["established_people"] += 1
@@ -491,6 +541,8 @@ def replay_staged_half_enrollment(
             "mature_min": rules.mature_min,
         },
         "routing_input_captures": sum(len(rows) for rows in datasets),
+        "full_profiles_loaded": len(full_references),
+        "full_profiles_with_truth_binding": len(full_truth_labels),
         "reviewed_person_captures": reviewed_person_capture_count,
         "unreviewed_or_unresolved_captures": (
             sum(len(rows) for rows in datasets) - reviewed_person_capture_count
@@ -538,8 +590,8 @@ def main() -> None:
     parser.add_argument("--gallery", type=Path, action="append", required=True)
     parser.add_argument("--truth", type=Path, action="append")
     parser.add_argument("--registry", type=Path, required=True)
-    parser.add_argument("--binding", type=Path, required=True)
-    parser.add_argument("--binding-index-field", required=True)
+    parser.add_argument("--binding", type=Path)
+    parser.add_argument("--binding-index-field")
     parser.add_argument("--creation-min", type=int)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -548,20 +600,34 @@ def main() -> None:
         raise ValueError("--truth count must match --gallery count")
     candidate_id, rules = rules_from_candidate(args.candidate)
     datasets = [load_gallery_rows(path) for path in args.gallery]
+    backend_id, embedding_dim = gallery_embedding_namespace(datasets)
     truths = (
         None
         if args.truth is None
         else [load_person_truth(path) for path in args.truth]
     )
+    if (args.binding is None) != (args.binding_index_field is None):
+        raise ValueError("--binding and --binding-index-field must be provided together")
+    full_references = load_full_registry_references(
+        args.registry,
+        backend_id=backend_id,
+        embedding_dim=embedding_dim,
+    )
+    full_truth_labels = (
+        {}
+        if args.binding is None
+        else load_full_truth_binding(
+            args.binding,
+            backend_id=backend_id,
+            index_field=args.binding_index_field,
+        )
+    )
     result = replay_staged_half_enrollment(
         datasets,
-        load_full_references(
-            args.registry,
-            args.binding,
-            args.binding_index_field,
-        ),
+        full_references,
         rules=rules,
         truths=truths,
+        full_truth_labels=full_truth_labels,
         creation_min=args.creation_min,
         candidate_id=candidate_id,
     )
@@ -569,9 +635,13 @@ def main() -> None:
         protected = {
             args.candidate.resolve(),
             args.registry.resolve(),
-            args.binding.resolve(),
             *(path.resolve() for path in args.gallery),
             *(path.resolve() for path in (args.truth or [])),
+            *(
+                [args.binding.resolve()]
+                if args.binding is not None
+                else []
+            ),
         }
         if args.output.resolve() in protected:
             raise ValueError("output must not overwrite an input")

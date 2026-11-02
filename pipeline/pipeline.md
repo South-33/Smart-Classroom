@@ -203,7 +203,12 @@ The frozen staged half-enrollment research lifecycle is evaluated with
 `python -m pipeline.recognition.staged_half_eval`. It routes every retained
 capture before optional reviewer truth is loaded for scoring. Uncertain or
 unreviewed captures therefore remain in the automatic routing population instead
-of disappearing from profile counts. The command is read-only and does not
+of disappearing from profile counts. The frozen enrollment registry, not the
+reviewer binding, defines the full-identity routing gallery: every enabled
+identity in the compatible embedding backend competes under an opaque registry
+route ID. An optional binding translates a subset of those route IDs to reviewer
+person codes only after routing for scoring. The command therefore also runs
+without any binding as an anonymous shadow replay. It is read-only and does not
 publish half identities or change the live candidate store.
 
 Freeze a native evaluation window with
