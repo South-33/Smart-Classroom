@@ -8,6 +8,7 @@ from that sample, and copies point-in-time registry/status evidence.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 from datetime import datetime
 import hashlib
 import json
@@ -63,6 +64,13 @@ def _backup_database(source_path: Path, target_path: Path) -> None:
         source.close()
 
 
+def _copy_valid_json(source_path: Path, target_path: Path) -> None:
+    """Copy exact JSON bytes only after proving the source is complete JSON."""
+    payload = source_path.read_bytes()
+    json.loads(payload.decode("utf-8"))
+    target_path.write_bytes(payload)
+
+
 def freeze_half_sample(
     *,
     source_gallery: Path,
@@ -94,7 +102,7 @@ def freeze_half_sample(
     try:
         _backup_database(source_gallery, full)
         _backup_database(full, sample)
-        with sqlite3.connect(sample) as database:
+        with closing(sqlite3.connect(sample)) as database:
             database.execute(
                 "DELETE FROM captures WHERE created_at < ? OR created_at >= ?",
                 (start.timestamp(), end.timestamp()),
@@ -119,10 +127,15 @@ def freeze_half_sample(
                 )
             database.commit()
 
-        shutil.copyfile(registry_path, registry)
-        shutil.copyfile(status_path, status)
+        _copy_valid_json(registry_path, registry)
+        _copy_valid_json(status_path, status)
 
-        with sqlite3.connect(f"file:{sample.resolve().as_posix()}?mode=ro", uri=True) as database:
+        with closing(
+            sqlite3.connect(
+                f"file:{sample.resolve().as_posix()}?mode=ro",
+                uri=True,
+            )
+        ) as database:
             captures = int(
                 database.execute("SELECT count(*) FROM captures").fetchone()[0]
             )
@@ -170,6 +183,7 @@ def freeze_half_sample(
         payload = {
             "schema_version": SCHEMA_VERSION,
             "tool": TOOL_ID,
+            "tool_source_sha256": _sha256(Path(__file__)),
             "created_at_local": datetime.now(SITE_TIME_ZONE).isoformat(),
             "source_gallery": str(source_gallery),
             "selection": {
@@ -207,6 +221,7 @@ def freeze_half_sample(
                 "gallery-full.sqlite3 is a consistent SQLite backup of the live gallery at freeze time.",
                 "gallery-sample.sqlite3 is derived only by the stated half-open time filter.",
                 "Review/correction/confirmation topology is removed from the sample so it cannot route evaluation.",
+                "The enrollment registry and runtime status are validated as complete JSON and copied byte-for-byte.",
                 "The enrollment registry and runtime status are point-in-time freeze evidence, not identity truth.",
             ],
         }

@@ -109,6 +109,7 @@ def test_freeze_half_sample_is_half_open_and_strips_review_topology(tmp_path: Pa
     }
     manifest = json.loads((output / "freeze-manifest.json").read_text())
     assert manifest["tool"].endswith("/v1")
+    assert len(manifest["tool_source_sha256"]) == 64
     assert set(manifest["files"]) == {
         "gallery-full.sqlite3",
         "gallery-sample.sqlite3",
@@ -146,4 +147,26 @@ def test_freeze_half_sample_refuses_overwrite_and_bad_time_ranges(tmp_path: Path
             start=datetime.fromtimestamp(110, timezone.utc),
             end=datetime.fromtimestamp(100, timezone.utc),
         )
+    assert not output.exists()
+
+
+def test_freeze_half_sample_rejects_partial_json_evidence(tmp_path: Path) -> None:
+    source = tmp_path / "source.sqlite3"
+    _source_gallery(source)
+    registry = tmp_path / "registry.json"
+    registry.write_text('{"stores":[]}', encoding="utf-8")
+    status = tmp_path / "status.json"
+    status.write_text('{"state":', encoding="utf-8")
+    output = tmp_path / "frozen"
+
+    with pytest.raises(json.JSONDecodeError):
+        freeze_half_sample(
+            source_gallery=source,
+            registry_path=registry,
+            status_path=status,
+            output_dir=output,
+            start=datetime.fromtimestamp(100, timezone.utc),
+            end=datetime.fromtimestamp(130, timezone.utc),
+        )
+
     assert not output.exists()
