@@ -1,0 +1,110 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Restrict one-sample cross-camera role-edge timing tolerance to destination count increases fully explained by genuine new local tracks.",
+  "evidence": {
+    "session_count": 267,
+    "manifest": {
+      "path": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+      "sha256": "9a524a51fb2bacfbcc490f8f257e1cb05b664b3cb127781bb3b11e2c8f7ee66e"
+    },
+    "model": {
+      "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    },
+    "accepted_runtime_source_sha256": "efca39cd54f711edb3cb1d464703433195477a532bd2bc01070887c7a36b8d08"
+  },
+  "exact_pre_quantization_baseline": {
+    "tp": 226,
+    "fp": 23,
+    "fn": 36,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "emitted_events": 317,
+    "unlabelled_emitted_events": 68,
+    "precision_on_reviewed_event_coverage": 0.907631,
+    "recall": 0.862595,
+    "f1": 0.88454
+  },
+  "broad_one_sample_trial": {
+    "receipt": "pipeline/passage/benchmark/receipts/role-edge-quantization-20261103.json",
+    "tp": 229,
+    "fp": 23,
+    "fn": 33,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "emitted_events": 320,
+    "unlabelled_emitted_events": 68,
+    "precision_on_reviewed_event_coverage": 0.90873,
+    "recall": 0.874046,
+    "f1": 0.891051,
+    "diagnostic_issue": {
+      "session_id": "20261001_084635_a58bb7c8",
+      "selection": "candidate-driven diagnostic outside the session's previously reviewed interval; not promoted into aggregate truth",
+      "mechanism": "an outside pass-by track disappeared while an already-seen inside track reacquired and temporarily increased the inside live count",
+      "outside_source_departure_ms": 61255.373,
+      "inside_count_arrival_ms": 61322.075,
+      "inside_arrival_lifecycle": "reacquisition of previously seen local track 117, not a new local birth",
+      "effect": "the broad 50 ms role tolerance admitted one extra unlabelled entry"
+    }
+  },
+  "accepted_rule": {
+    "semantic_role_slack_ms": 300.0,
+    "independent_clock_quantization_ms": 50.0,
+    "normal_support": "the original 300 ms role slack remains anonymous count-based",
+    "extra_sample_support": "the additional 50 ms is usable only when the destination count increase is fully explained by unseen local-track births and has no opposing local loss in that sampled edge",
+    "multi_person_arrivals": "capacity greater than one is eligible when every added person is backed by a genuine local birth",
+    "reacquisition": "a previously seen local track becoming active again does not qualify as a birth"
+  },
+  "accepted_full_suite": {
+    "tp": 229,
+    "fp": 23,
+    "fn": 33,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "emitted_events": 319,
+    "unlabelled_emitted_events": 67,
+    "precision_on_reviewed_event_coverage": 0.90873,
+    "recall": 0.874046,
+    "f1": 0.891051
+  },
+  "reviewed_session_changes_from_baseline": [
+    {
+      "session_id": "20260923_085835_7d36618b",
+      "recovered_truth_event_id": "exit-00229067-00230867",
+      "tp_delta": 1,
+      "fn_delta": -1,
+      "unlabelled_delta": -1
+    },
+    {
+      "session_id": "20260926_100625_5fa4d982",
+      "recovered_truth_event_id": "exit-00003600-00005133",
+      "tp_delta": 1,
+      "fn_delta": -1,
+      "unlabelled_delta": 0
+    },
+    {
+      "session_id": "20261102_140741_b67a7a23",
+      "recovered_truth_event_id": "entry-00001467-00003333",
+      "tp_delta": 1,
+      "fn_delta": -1,
+      "unlabelled_delta": 0
+    }
+  ],
+  "comparison_to_broad_trial": {
+    "reviewed_metrics_changed": false,
+    "changed_session_ids": [
+      "20261001_084635_a58bb7c8"
+    ],
+    "unlabelled_event_delta": -1,
+    "interpretation": "birth-backed timing keeps all three reviewed recoveries while removing the only extra event introduced by the broad role-tolerance trial"
+  },
+  "verification": {
+    "focused_runtime_tests": "74 passed",
+    "focused_four_session_replay": "kept all three recovered reviewed crossings and removed the reacquisition-driven extra event",
+    "isolated_full_replay": "267 sessions; exact session diff changed only the three recovered reviewed sessions versus baseline"
+  },
+  "decision": "Supersede the broad one-sample role tolerance with birth-backed quantization tolerance. Keep P065 and the 300 ms semantic role window; use the extra model sample only when destination lifecycle evidence proves the count arrival is a genuine birth rather than reacquisition churn."
+}

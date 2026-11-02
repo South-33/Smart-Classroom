@@ -1498,6 +1498,7 @@ class SceneCrossingSettlement:
             deque[tuple[int, float, int]]
         ] = [deque(maxlen=128) for _ in CAMERA_ROLES]
         self._masked_replacement_edge_ids: set[int] = set()
+        self._birth_backed_arrival_edge_ids: set[int] = set()
         self._pending_support_endpoint_edges: dict[
             tuple[int, str], deque[_EndpointLifecycleEdge]
         ] = {
@@ -1525,9 +1526,12 @@ class SceneCrossingSettlement:
         capacity: int,
         endpoint_snapshot: _EndpointTrackSnapshot | None = None,
         masked_replacement: bool = False,
+        birth_backed: bool = False,
     ) -> None:
         if capacity <= 0:
             return
+        if birth_backed and kind != "arrival":
+            raise ValueError("birth-backed support is destination-arrival only")
         if masked_replacement:
             if kind != "departure":
                 raise ValueError("masked replacement support is source-departure only")
@@ -1553,6 +1557,9 @@ class SceneCrossingSettlement:
         if masked_replacement:
             self._masked_replacement_edge_ids.add(int(edge_id))
             row["origin"] = "masked_one_for_one_local_replacement"
+        if birth_backed:
+            self._birth_backed_arrival_edge_ids.add(int(edge_id))
+            row["birth_backed"] = True
         if endpoint_snapshot is not None:
             self._support_edge_endpoint[int(edge_id)] = endpoint_snapshot
             row["endpoint_observed_span_ms"] = round(
@@ -1568,6 +1575,7 @@ class SceneCrossingSettlement:
         self._support_edge_history.append(row)
         if stale_edge_id is not None:
             self._masked_replacement_edge_ids.discard(int(stale_edge_id))
+            self._birth_backed_arrival_edge_ids.discard(int(stale_edge_id))
             self._support_edge_endpoint.pop(int(stale_edge_id), None)
             for consumed in self._consumed_support_edge_count:
                 consumed.pop(int(stale_edge_id), None)
@@ -1657,6 +1665,7 @@ class SceneCrossingSettlement:
                     kind="arrival",
                     timestamp_ms=timestamp_ms,
                     capacity=delta,
+                    birth_backed=(len(arrivals) == int(delta) and not departures),
                     endpoint_snapshot=self._unambiguous_support_endpoint(
                         capacity=delta,
                         matching=arrivals,
@@ -1745,6 +1754,33 @@ class SceneCrossingSettlement:
             < EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE - 1e-9
         )
         return not weak_fragment
+
+    def _support_role_quantization_compatible(
+        self,
+        *,
+        evidence_timestamp_ms: float,
+        source_ms: float,
+        destination_ms: float,
+        destination_edge_id: int,
+    ) -> bool:
+        """Use extra clock slack only with a genuine destination birth.
+
+        The normal semantic role slack remains count-based. The extra one-model-
+        sample tolerance exists only for independent clock quantization, so it
+        needs stronger causal evidence than a bare count increase. This keeps a
+        destination reacquisition from pairing with an unrelated source loss.
+        """
+        evidence_ms = float(evidence_timestamp_ms)
+        uses_extra_slack = (
+            float(source_ms)
+            > evidence_ms + EVENT_SUPPORT_ROLE_SLACK_MS + 1e-9
+            or float(destination_ms)
+            < evidence_ms - EVENT_SUPPORT_ROLE_SLACK_MS - 1e-9
+        )
+        return (
+            not uses_extra_slack
+            or int(destination_edge_id) in self._birth_backed_arrival_edge_ids
+        )
 
     @staticmethod
     def _support_roles(direction: str) -> tuple[int, int]:
@@ -1845,6 +1881,13 @@ class SceneCrossingSettlement:
                     confidence=confidence,
                     source_ms=source_ms,
                     source_edge_id=source_edge_id,
+                ):
+                    continue
+                if not self._support_role_quantization_compatible(
+                    evidence_timestamp_ms=evidence_timestamp_ms,
+                    source_ms=source_ms,
+                    destination_ms=destination_ms,
+                    destination_edge_id=destination_edge_id,
                 ):
                     continue
                 if (

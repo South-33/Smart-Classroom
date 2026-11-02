@@ -984,12 +984,23 @@ def test_scene_crossing_support_tolerates_one_sample_role_edge_quantization(
         decision_timestamp_ms=2_300.0,
         confidence=0.9,
     )
-    _record_runtime_support(runtime, 0.0, inside_people=0, outside_people=1)
-    _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
+    runtime._append_support_edge(
+        role_index=1,
+        kind="departure",
+        timestamp_ms=1_000.0,
+        capacity=1,
+    )
     # This destination edge is 301 ms before the learned evidence peak. The
     # semantic slack is 300 ms, but independent 20 Hz sampling can shift the
-    # observed edge by up to one 50 ms model step.
-    _record_runtime_support(runtime, 1_299.0, inside_people=1, outside_people=0)
+    # observed edge by up to one 50 ms model step. The extra tolerance is
+    # reserved for a destination count edge backed by a genuine local birth.
+    runtime._append_support_edge(
+        role_index=0,
+        kind="arrival",
+        timestamp_ms=1_299.0,
+        capacity=1,
+        birth_backed=True,
+    )
 
     runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_300.0)
 
@@ -998,6 +1009,63 @@ def test_scene_crossing_support_tolerates_one_sample_role_edge_quantization(
     assert snapshot["events"][0]["direction"] == "entry"
     assert snapshot["recent_support_decisions"][-1]["source_departure_ms"] == 1000.0
     assert snapshot["recent_support_decisions"][-1]["destination_arrival_ms"] == 1299.0
+
+
+def test_scene_crossing_support_does_not_extend_role_slack_for_count_only_arrival(
+    tmp_path: Path,
+) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="role-edge-count-only",
+    )
+    decoded = DecodedCrossing(
+        direction="entry",
+        evidence_timestamp_ms=1_600.0,
+        decision_timestamp_ms=2_300.0,
+        confidence=0.9,
+    )
+    runtime._append_support_edge(
+        role_index=1,
+        kind="departure",
+        timestamp_ms=1_000.0,
+        capacity=1,
+    )
+    runtime._append_support_edge(
+        role_index=0,
+        kind="arrival",
+        timestamp_ms=1_299.0,
+        capacity=1,
+    )
+
+    runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_300.0)
+
+    snapshot = runtime.snapshot()
+    assert snapshot["events"] == []
+    assert snapshot["pending_boundary_evidence"] == 1
+
+
+def test_scene_crossing_count_arrival_records_complete_birth_backing(
+    tmp_path: Path,
+) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="birth-backed-arrival",
+    )
+    runtime._record_support_endpoint_lifecycle((
+        _endpoint_lifecycle_edge(
+            kind="birth",
+            camera_role="inside",
+            track_id=7,
+            timestamp_ms=1_000.0,
+        ),
+    ))
+    _record_runtime_support(runtime, 1_000.0, inside_people=1, outside_people=0)
+
+    arrival = next(
+        edge for edge in runtime.snapshot()["recent_support_edges"]
+        if edge["role"] == "inside" and edge["kind"] == "arrival"
+    )
+    assert arrival["birth_backed"] is True
 
 
 def test_scene_crossing_support_does_not_extend_past_one_sample_quantization(
@@ -1013,9 +1081,19 @@ def test_scene_crossing_support_does_not_extend_past_one_sample_quantization(
         decision_timestamp_ms=2_300.0,
         confidence=0.9,
     )
-    _record_runtime_support(runtime, 0.0, inside_people=0, outside_people=1)
-    _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
-    _record_runtime_support(runtime, 1_249.0, inside_people=1, outside_people=0)
+    runtime._append_support_edge(
+        role_index=1,
+        kind="departure",
+        timestamp_ms=1_000.0,
+        capacity=1,
+    )
+    runtime._append_support_edge(
+        role_index=0,
+        kind="arrival",
+        timestamp_ms=1_249.0,
+        capacity=1,
+        birth_backed=True,
+    )
 
     runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=2_300.0)
 
