@@ -4,6 +4,7 @@
   "sources": [
     {
       "role": "adversarial_fast_motion",
+      "path": "ui/enrollment/data/replay-sources/adversarial-fast-motion.MOV",
       "sha256": "fc2585bdfeaa72aaa4682f983172d8aa03e98c88d30d11940db2f199e8a737fd",
       "size": [
         1072,
@@ -14,6 +15,7 @@
     },
     {
       "role": "slow_pose_coverage",
+      "path": "ui/enrollment/data/replay-sources/slow-pose-coverage.MOV",
       "sha256": "b0e8fd2bf6628d4c38d85194c95038b6fdc55ce9a38ecf2cb0f6425d7170ff2c",
       "size": [
         720,

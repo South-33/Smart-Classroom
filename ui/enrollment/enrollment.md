@@ -248,6 +248,9 @@ starts model warm-up at the simulated name screen, replays a real video without
 an inference cap, and reports tracker time, delivered-frame cadence, guidance UI
 work, capture timing, JPEG encoding, hashing, payload bytes and long tasks. Raw
 results stay in ignored `output/`; durable conclusions belong in `receipts/`.
+The two exact phone replay sources named by the retained November 1 receipt live
+under ignored `data/replay-sources/`; keep those source bytes, not generated
+Chromium profiles, converted replay media or benchmark caches.
 
 Run:
 
