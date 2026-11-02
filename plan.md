@@ -417,6 +417,18 @@ freezes the attempt-local PAD scores and source bindings. This means request
 continuation is necessary but may not be sufficient to produce a third strong
 reference on every visit.
 
+Do not treat camera exposure or the current image-quality floors as the next
+identity bottleneck from these packets. In the 14:00-16:00 frozen sample, 23 of
+24 retained camera-B crops and 15 of 18 retained camera-A crops are already
+quality-eligible AdaFace norm-20 evidence; all 18 retained crops in the later
+16:00-17:10 packet are norm-20. Camera B has many cumulative rejected attempts,
+including blur, low light, small faces and clipped lighting, but the retained
+identity evidence itself is usually strong. That pattern supports more retry
+opportunities rather than looser image-quality gates or an exposure change.
+Revisit camera tuning only if the post-request-change native sample still fails
+to accumulate strong crops and its rejection evidence points to a specific
+camera failure.
+
 Do not relax PAD inside half enrollment to recover those attempts. The candidate
 gallery has required an explicitly `live` PAD result since its original
 reviewable-face implementation, while the earlier production PAD qualification
@@ -598,6 +610,15 @@ profile establishment and resolved-return coverage under those frozen rules.
 thresholds, state transitions, development metrics and source hashes used for
 that next test. Apply it unchanged before inspecting any alternative on the new
 sample.
+The frozen candidate has also been replayed from scratch before the next sample:
+all six frozen gallery/truth hashes still match, and historical create-2/create-3
+plus the combined November create-2/create-3 metrics reproduce exactly, including
+zero mixed or duplicate profiles. The original v1 receipt is intentionally left
+unchanged. `model-full-review/frozen-staged-candidate-v1-reproduction.json`
+records the previously implicit enrollment-registry, current binding and evaluator
+hashes; the two November packet registry snapshots are byte-identical. This
+closes analysis drift as a confounder without turning the diagnostic replay into
+an accuracy claim.
 ArcFace remains useful offline comparison evidence, but its supplied pretrained
 weights are research/non-commercial by default and the original source pixels for
 all full-enrollment references were not restored, so it is not a source-equivalent
