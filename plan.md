@@ -354,9 +354,12 @@ A staged two-crop provisional profile is a useful fallback hypothesis, but not a
 replacement for richer acquisition. Under the same 0.60 chronological
 contamination guard, norm-20 evidence floor, 0.64 provisional match and 0.40
 mature-profile return threshold, allowing two strong captures to create a
-provisional card establishes 24 historical people versus 11 when creation waits
-for three. Both variants have no reviewed mixed or duplicate profiles in this
-replay. Return reuse is similar: 37/54 (68.5%) for staged creation versus 29/41
+provisional card establishes 24 reviewed historical people versus 11 when
+creation waits for three. When every retained crop is routed before truth is
+applied, the two-crop rule creates 25 automatic historical half profiles: 24
+carry reviewed person evidence and one remains unreviewed. Both variants have no
+reviewed mixed or duplicate profiles in this replay. Return reuse is similar:
+37/54 (68.5%) for staged creation versus 29/41
 (70.7%) for three-only creation. Across the two November 2 diagnostic windows,
 the staged rule establishes 6 profiles versus 4 and reuses 9/13 returns versus
 8/11. Critically, the staged rule produces the same number of locked profiles as
@@ -368,7 +371,9 @@ strictly matched encounter itself supplies a clean three-strong reference bundle
 or after an already mature three-strong profile receives an independent clear
 return. Keep this as research until native post-change evidence tests the 0.60
 guard and the new request policy. `staged-lifecycle-comparison.json` freezes the
-comparison.
+original comparison. Its truth-filtered automatic-profile count is superseded by
+`model-full-review/frozen-staged-candidate-v1-routing-correction.json`; the
+reviewed return metrics are unchanged.
 
 The proposed 0.60 within-encounter value has a narrower role. The production
 collector currently uses the 0.50 profile floor for both anonymous grouping and
@@ -645,13 +650,22 @@ that next test. Apply it unchanged before inspecting any alternative on the new
 sample.
 The frozen candidate has also been replayed from scratch before the next sample:
 all six frozen gallery/truth hashes still match, and historical create-2/create-3
-plus the combined November create-2/create-3 metrics reproduce exactly, including
-zero mixed or duplicate profiles. The original v1 receipt is intentionally left
-unchanged. `model-full-review/frozen-staged-candidate-v1-reproduction.json`
-records the previously implicit enrollment-registry, current binding and evaluator
-hashes; the two November packet registry snapshots are byte-identical. This
-closes analysis drift as a confounder without turning the diagnostic replay into
-an accuracy claim.
+plus the combined November create-2/create-3 reviewed return metrics reproduce
+unchanged. A later audit found that the scratch evaluator used for that first
+reproduction removed uncertain/unreviewed captures before routing. That violates
+the rule that truth is evaluation-only and made the historical create-2 automatic
+profile count 24 instead of 25. The maintained
+`pipeline.recognition.staged_half_eval` now routes all 252 historical captures
+before joining the 240 person-labelled crops for scoring. It reports one
+unreviewed extra profile, one mixed reviewed tracker encounter, zero mixed
+identity-evidence profiles, zero reviewed duplicate profiles and no wrong first
+admissions. Historical create-3 and both November runs are unchanged. The
+original v1 and reproduction receipts remain immutable evidence of the earlier
+method; `model-full-review/frozen-staged-candidate-v1-routing-correction.json`
+supersedes them for routing-population counts and pins the maintained evaluator
+hash. The two November packet registry snapshots remain byte-identical. This
+closes truth-selection leakage without turning model-assisted review into an
+accuracy claim.
 ArcFace remains useful offline comparison evidence, but its supplied pretrained
 weights are research/non-commercial by default and the original source pixels for
 all full-enrollment references were not restored, so it is not a source-equivalent

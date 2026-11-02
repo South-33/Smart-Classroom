@@ -199,6 +199,13 @@ does not yet implement that complete lifecycle; its rules are under evaluation.
 
 The candidate store owns exact face pixels, native embeddings, source/run/track epochs, measured face landmarks, head/shoulder keypoints, native pixel size and image measurements. `recognition/candidate_profiles.py:sample_quality` owns capture floors for native detail, landmark confidence, sharpness, lighting and frame edges. The aligned inner region covers the canonical eyes, nose and mouth (rows 44:96, columns 32:80). The weaker left/right half owns smoothed sharpness, and both halves must meet the lighting range: surrounding texture or one clear side cannot carry a poor face. Missing half-light measurements require remeasurement from the exact saved pixels before eligibility. A high weighted rank cannot compensate for a failed floor. Admission, automatic grouping, review readiness and source-backed naming use the same eligibility decision; live recognition retains its own matching policy. `health.face_gallery.quality_rejections` counts overlapping defect reasons per camera without retaining rejected images. Selection rank and defect labels remain pilot heuristics, not recognition probabilities.
 
+The frozen staged half-enrollment research lifecycle is evaluated with
+`python -m pipeline.recognition.staged_half_eval`. It routes every retained
+capture before optional reviewer truth is loaded for scoring. Uncertain or
+unreviewed captures therefore remain in the automatic routing population instead
+of disappearing from profile counts. The command is read-only and does not
+publish half identities or change the live candidate store.
+
 The background writer reuses prepared vectors and quality results only while
 their exact embedding bytes, quality JSON and face box remain unchanged. It
 still reads current rows and review state, so outside edits and deletions are

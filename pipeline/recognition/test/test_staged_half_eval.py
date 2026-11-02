@@ -1,0 +1,173 @@
+"""Frozen staged half-enrollment evaluation must not route from truth."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+
+import numpy as np
+
+from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
+from pipeline.recognition.staged_half_eval import (
+    StagedRules,
+    replay_staged_half_enrollment,
+)
+
+
+RULES = StagedRules(
+    full_match=0.64,
+    provisional_match=0.64,
+    mature_match=0.40,
+    margin=0.06,
+    novelty_ceiling=0.28,
+    norm_floor=20.0,
+    consistency=0.60,
+    provisional_creation_min=2,
+    mature_min=3,
+)
+
+
+def _row(
+    index: int,
+    angle: float,
+    *,
+    encounter: str,
+    norm: float = 25.0,
+) -> dict:
+    vector = np.array(
+        [math.cos(math.radians(angle)), math.sin(math.radians(angle))],
+        dtype="<f4",
+    )
+    return {
+        "capture_id": f"S{index:04d}",
+        "encounter_id": encounter,
+        "created_at": float(index),
+        "capture_sequence": index,
+        "embedding": vector.tobytes(),
+        "embedding_dim": 2,
+        "embedding_norm": norm,
+        "backend_id": "test",
+        "face_bbox_json": "[0,0,112,112]",
+        "face_sha256": hashlib.sha256(str(index).encode()).hexdigest(),
+        "quality_json": json.dumps(
+            {
+                "aligned_laplacian_var": 80,
+                "aligned_mean_luma": 110,
+                "aligned_min_half_luma": 110,
+                "aligned_max_half_luma": 110,
+                "aligned_black_clip_ratio": 0,
+                "aligned_white_clip_ratio": 0,
+                "aligned_chroma_noise_ratio": 0,
+                "inter_eye_distance_px": 45,
+                "capture_view": "center",
+                "capture_contract": CAPTURE_CONTRACT,
+            }
+        ),
+    }
+
+
+def _routing(result: dict) -> list[tuple[str, str | None, str]]:
+    return [
+        (row["encounter_id"], row["target"], row["reason"])
+        for row in result["trace"]
+    ]
+
+
+def test_truth_does_not_select_routing_inputs_or_targets() -> None:
+    rows = [
+        _row(1, 0, encounter="first"),
+        _row(2, 0, encounter="first"),
+        _row(3, 90, encounter="unreviewed"),
+        _row(4, 90, encounter="unreviewed"),
+    ]
+    without_truth = replay_staged_half_enrollment(
+        [rows],
+        {},
+        rules=RULES,
+    )
+    with_truth = replay_staged_half_enrollment(
+        [rows],
+        {},
+        rules=RULES,
+        truths=[{"S0001": "P100", "S0002": "P100"}],
+    )
+
+    assert _routing(with_truth) == _routing(without_truth)
+    assert with_truth["routing_input_captures"] == 4
+    assert with_truth["reviewed_person_captures"] == 2
+    assert with_truth["half_profiles"] == 2
+    assert with_truth["half_profiles_without_reviewed_person"] == 1
+    assert with_truth["truth_used_for_routing"] is False
+
+
+def test_strict_three_crop_return_can_lock_two_crop_provisional_profile() -> None:
+    rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-2"),
+        _row(4, 0, encounter="visit-2"),
+        _row(5, 0, encounter="visit-2"),
+    ]
+    truth = {row["capture_id"]: "P100" for row in rows}
+    result = replay_staged_half_enrollment(
+        [rows],
+        {},
+        rules=RULES,
+        truths=[truth],
+    )
+
+    assert result["half_profiles"] == 1
+    assert result["locked_half_profiles"] == 1
+    assert result["metrics"] == {
+        "established_people": 1,
+        "return_events": 1,
+        "correct_returns": 1,
+    }
+    assert result["trace"][1]["action"] == "lock_half"
+
+
+def test_wrong_first_admission_is_a_purity_failure_not_establishment() -> None:
+    rows = [
+        _row(1, 0, encounter="wrong-full"),
+        _row(2, 0, encounter="wrong-full"),
+    ]
+    truth = {row["capture_id"]: "P200" for row in rows}
+    result = replay_staged_half_enrollment(
+        [rows],
+        {"P100": [np.array([1.0, 0.0], dtype=np.float32)]},
+        rules=RULES,
+        truths=[truth],
+    )
+
+    assert result["trace"][0]["target"] == "full:P100"
+    assert result["metrics"] == {"wrong_person_admissions": 1}
+    assert result["dataset_metrics"] == {
+        "0": {"wrong_person_admissions": 1}
+    }
+
+
+def test_rejected_mixed_track_crop_does_not_contaminate_profile_truth() -> None:
+    rows = [
+        _row(1, 0, encounter="clean"),
+        _row(2, 0, encounter="clean"),
+        _row(3, 0, encounter="mixed-track"),
+        _row(4, 90, encounter="mixed-track"),
+    ]
+    truth = {
+        "S0001": "P100",
+        "S0002": "P100",
+        "S0003": "P100",
+        "S0004": "P200",
+    }
+    result = replay_staged_half_enrollment(
+        [rows],
+        {},
+        rules=RULES,
+        truths=[truth],
+    )
+
+    assert result["mixed_reviewed_encounters"] == 1
+    assert result["mixed_half_profiles"] == {}
+    assert result["trace"][1]["truth"] == ["P100", "P200"]
+    assert result["trace"][1]["identity_evidence_truth"] == ["P100"]
