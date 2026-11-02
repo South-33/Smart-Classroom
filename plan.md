@@ -321,6 +321,42 @@ comparisons. The equivalent ArcFace test retains fewer same-person returns at a
 zero-observed-false-join operating point. Do not replace AdaFace from the
 current evidence.
 
+The reference-count comparison clarifies what the third strong capture is doing.
+Across the full historical population, one- and two-strong reference encounters
+still contain hard impostor comparisons at the fixed 0.40 return threshold;
+two-strong references admit 8 of 4,354 reviewed different-person comparisons
+when the later query has at least one strong crop. Three-strong reference
+encounters admit zero of 1,796. But if the population is held fixed to the same
+25 encounters that already have three strong captures, scoring with only the
+first reference crop, the first two, or all three gives the same 38 of 42
+same-person accepts and zero different-person accepts. The extra references
+raise same-person similarity margins but do not change the fixed-threshold
+decisions in this sample. Treat "three strong" primarily as evidence that the
+encounter produced a mature reference opportunity, not as a requirement for a
+three-vector voting rule. Four-strong evidence is too sparse here to justify a
+four-crop requirement. `reference-count-comparison.json` and
+`three-strong-reference-contribution.json` freeze these checks.
+
+A staged two-crop provisional profile is a useful fallback hypothesis, but not a
+replacement for richer acquisition. Under the same 0.60 chronological
+contamination guard, norm-20 evidence floor, 0.64 provisional match and 0.40
+mature-profile return threshold, allowing two strong captures to create a
+provisional card establishes 24 historical people versus 11 when creation waits
+for three. Both variants have no reviewed mixed or duplicate profiles in this
+replay. Return reuse is similar: 37/54 (68.5%) for staged creation versus 29/41
+(70.7%) for three-only creation. Across the two November 2 diagnostic windows,
+the staged rule establishes 6 profiles versus 4 and reuses 9/13 returns versus
+8/11. Critically, the staged rule produces the same number of locked profiles as
+the three-only rule in both samples: 8 historical and 1 on November 2. Two-crop
+creation therefore improves early card availability, but does not solve the
+automatic locked-identity coverage limit. A two-crop provisional profile stays
+on the strict threshold; it may enter the relaxed regime only after a later
+strictly matched encounter itself supplies a clean three-strong reference bundle,
+or after an already mature three-strong profile receives an independent clear
+return. Keep this as research until native post-change evidence tests the 0.60
+guard and the new request policy. `staged-lifecycle-comparison.json` freezes the
+comparison.
+
 The proposed 0.60 within-encounter value has a narrower role. The production
 collector currently uses the 0.50 profile floor for both anonymous grouping and
 track-epoch contamination checks. Replaying only the latter check at 0.60
