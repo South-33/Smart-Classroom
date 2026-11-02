@@ -1,0 +1,128 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Verify the deployed half-enrollment collector can continue after two accepted sources and tolerate accepted candidate writes during the complete appliance workload, without treating synthetic semantics as identity-accuracy evidence.",
+  "run": "jetson/benchmark/output/collector-live-semantic-full-20261103",
+  "method": {
+    "scope": "Off-path benchmark experiment only. Production thresholds, candidate quality rules, gallery policy, services and persistent live identity state were not changed.",
+    "real_compute": [
+      "MiniFAS PAD inference",
+      "AdaFace inference",
+      "production detector/pose/tracking/recognition scheduling",
+      "production candidate quality and persistence",
+      "production recording/media/enrollment workload"
+    ],
+    "semantic_replacements": {
+      "pad": "After real PAD compute, return controlled live=0.99 / spoof=0.005 so synthetic stress faces can enter the collector.",
+      "identity": "After real AdaFace compute, use one stable anonymous unit embedding with feature norm 30. This tests collector consistency/progress only and has no identity-accuracy meaning.",
+      "synthetic_face_geometry": "The benchmark's declared face count is assigned to horizontally inset synthetic tracks, and top-row facial landmarks are inset vertically. The production Frame-edge quality gate remains unchanged."
+    },
+    "experiment_script_sha256": "0fec6c85caf161fbff07cef1fc68f2b1455ec63143e66458e5f96d6c00c5f0c1",
+    "scenario_sha256": "7c2a8d64bab5aa0e5848de40919558665bea11f568453e28c9e89f6a08db00af"
+  },
+  "development_check": {
+    "first_smoke": {
+      "result": "rejected as a synthetic scene artifact",
+      "candidate_captures": 0,
+      "quality_rejections": 133,
+      "quality_rejection_reasons": {
+        "Frame edge": 133
+      },
+      "interpretation": "Controlled PAD and identity semantics alone were insufficient because the stock stress scene deliberately places synthetic face landmarks at the image edge. The production quality rule was not loosened."
+    },
+    "inset_geometry_smoke": {
+      "candidate_captures": 65,
+      "candidate_encounters": 33,
+      "captures_per_encounter_histogram": {
+        "1": 16,
+        "2": 2,
+        "3": 15
+      },
+      "encounters_with_at_least_three_captures": 15,
+      "quality_rejections": 0,
+      "interpretation": "A short run established that the unchanged collector and quality gate can admit a third source after the first two seeds."
+    }
+  },
+  "full_run": {
+    "checks": {
+      "workload_complete": true,
+      "services_restored": true,
+      "loaded_30fps_met": false,
+      "strict_camera_coverage_complete": false,
+      "enrollment_images_completed": 176,
+      "enrollment_images_expected": 176,
+      "recording_pairs_dropped": 0,
+      "recording_queue_peak_percent": 38,
+      "recording_enqueue_rejections": 0,
+      "measured_client_failures_busy": 0,
+      "measured_client_failures_overload": 0
+    },
+    "candidate_gallery": {
+      "captures": 194,
+      "encounters": 134,
+      "capture_scenes": 121,
+      "captures_per_encounter_histogram": {
+        "1": 97,
+        "2": 14,
+        "3": 23
+      },
+      "encounters_with_at_least_two_captures": 37,
+      "encounters_with_at_least_three_captures": 23,
+      "maximum_captures_per_encounter": 3,
+      "skipped_pad": 0,
+      "skipped_quality": 0,
+      "skipped_ambiguous": 0,
+      "skipped_rate": 22,
+      "skipped_encounter_full": 0,
+      "skipped_capacity": 0,
+      "dropped_pending": 0,
+      "skipped_inconsistent": 0,
+      "skipped_no_improvement": 416,
+      "final_active_track_seed_reference_count": 2,
+      "final_active_track_seed_similarity_min": 1.0,
+      "interpretation": "The third-capture population directly exercises collection after two immutable seeds. The synthetic faces remain one center view, so later attempts correctly become no-improvement rather than forcing five redundant captures."
+    },
+    "phases": {
+      "busy": {
+        "processed_fps_per_camera": 28.53,
+        "model_batch_mean_wall_ms": 23.88,
+        "camera_missing_sequences": {
+          "A": 13,
+          "B": 13
+        },
+        "scheduler_replaced_frames": {
+          "A": 29,
+          "B": 31
+        },
+        "recording_written_fps": 14.77
+      },
+      "overload": {
+        "processed_fps_per_camera": 22.32,
+        "model_batch_mean_wall_ms": 27.75,
+        "camera_missing_sequences": {
+          "A": 103,
+          "B": 95
+        },
+        "scheduler_replaced_frames": {
+          "A": 120,
+          "B": 129
+        },
+        "recording_written_fps": 14.4
+      },
+      "recovery": {
+        "processed_fps_per_camera": 29.91,
+        "recording_written_fps": 8.37
+      }
+    },
+    "hashes": {
+      "brief.json": "aa717830682af868800085ca2aa8ea157128cf72d7ea4fd49f04a86b976ebba3",
+      "summary.json": "772b59ae6d8b703e2068867b98b27c169ac40ae0380e66407fab66a761b7416b",
+      "result.json": "c774d21f62052c00d906a24e7bc225e10ad98cbb040b61d7328c96dc89ea8fca",
+      "scenario.json": "7c2a8d64bab5aa0e5848de40919558665bea11f568453e28c9e89f6a08db00af",
+      "candidate_faces.sqlite3": "810bd6272f1d094d4333e6027199bb5539eda846aafec21fa05c17da598d639d",
+      "collector-semantic-experiment.json": "6ae60ed555ce6a6531a35d7941138ec8600a35937ac85bddcb22e3b8cf08daca"
+    }
+  },
+  "finding": "The current collector is mechanically able to keep requesting and retain a third quality-eligible source after two accepted seeds, and accepted writes do not prevent the complete enrollment/recording workload from finishing. General collector mechanics and write capacity are therefore not the remaining half-enrollment blocker.",
+  "limits": "This controlled workload supplies synthetic PAD/identity semantics and synthetic face geometry. It does not establish natural capture coverage, person identity accuracy, cross-visit reuse, profile purity, duplicate rate, later-return locking, or the production acceptance targets. Throughput is an absolute loaded observation, not a causal comparison with the ordinary ambiguous-PAD benchmark because the semantic workload differs.",
+  "next_evidence": "Use the next real occupied native-camera sample with accepted captures to measure natural post-two acquisition, then apply the already-frozen staged lifecycle rules and later independent return evidence. Do not lower PAD, quality or match thresholds based on this synthetic qualification."
+}
