@@ -10,9 +10,11 @@ import numpy as np
 
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.staged_half_eval import (
+    DEFAULT_CANDIDATE_PATH,
     StagedRules,
     load_full_registry_references,
     replay_staged_half_enrollment,
+    rules_from_candidate,
 )
 
 
@@ -126,6 +128,15 @@ def test_strict_three_crop_return_can_lock_two_crop_provisional_profile() -> Non
         "correct_returns": 1,
     }
     assert result["trace"][1]["action"] == "lock_half"
+    assert result["half_profile_states"] == [
+        {
+            "profile_id": "half:0001",
+            "state": "locked",
+            "encounter_ids": ["visit-1", "visit-2"],
+            "reference_capture_ids": ["S0003", "S0004", "S0005"],
+            "reviewed_truth": ["P100"],
+        }
+    ]
 
 
 def test_wrong_first_admission_is_a_purity_failure_not_establishment() -> None:
@@ -269,3 +280,9 @@ def test_full_truth_binding_does_not_change_routing() -> None:
     )
 
     assert _routing(with_binding) == _routing(without_binding)
+
+
+def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
+    candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    assert candidate_id == "adaface-staged-provisional-v1"
+    assert rules == RULES

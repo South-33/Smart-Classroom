@@ -210,6 +210,12 @@ route ID. An optional binding translates a subset of those route IDs to reviewer
 person codes only after routing for scoring. The command therefore also runs
 without any binding as an anonymous shadow replay. It is read-only and does not
 publish half identities or change the live candidate store.
+The default rule contract is the tracked
+`recognition/staged_half_candidate_v1.json`; callers may override it with
+`--candidate` only for an explicit research comparison. Shadow output includes
+anonymous profile state, encounter IDs and the exact retained capture IDs used
+as references so a future native packet can be inspected without rebuilding
+profile provenance from the trace.
 
 Freeze a native evaluation window with
 `python -m pipeline.recognition.freeze_half_sample --start <ISO+offset> --end

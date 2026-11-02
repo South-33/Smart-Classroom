@@ -682,6 +682,13 @@ six full identities and creating five anonymous half profiles in either case.
 `model-full-review/frozen-staged-candidate-v1-registry-routing.json` freezes that
 correction. Future registry additions therefore compete automatically even when
 review metadata has not yet been prepared.
+The frozen rule contract is now mirrored into the tracked, non-personal
+`pipeline/recognition/staged_half_candidate_v1.json` so shadow replay does not
+depend on an ignored research packet being present. The maintained evaluator
+uses that file by default and reports each anonymous half profile's state,
+encounter IDs and exact reference capture IDs. This is still read-only research
+state: it does not publish identities, mutate the candidate gallery or add
+persistent production lifecycle fields.
 ArcFace remains useful offline comparison evidence, but its supplied pretrained
 weights are research/non-commercial by default and the original source pixels for
 all full-enrollment references were not restored, so it is not a source-equivalent

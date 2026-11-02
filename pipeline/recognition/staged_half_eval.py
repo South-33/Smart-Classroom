@@ -21,6 +21,9 @@ from pipeline.recognition.candidate_gallery import _capture_rows
 from pipeline.recognition.candidate_profiles import capture_quality
 
 
+DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v1.json")
+
+
 @dataclass(frozen=True, slots=True)
 class StagedRules:
     full_match: float
@@ -38,6 +41,7 @@ class StagedRules:
 class HalfProfile:
     profile_id: str
     references: list[np.ndarray]
+    reference_capture_ids: list[str]
     state: str = "provisional"
     truth_labels: set[str] = field(default_factory=set)
     encounter_ids: list[str] = field(default_factory=list)
@@ -406,6 +410,10 @@ def replay_staged_half_enrollment(
                                 vector
                                 for _row, vector in strong[: rules.mature_min]
                             ]
+                            profile.reference_capture_ids = [
+                                str(row["capture_id"])
+                                for row, _vector in strong[: rules.mature_min]
+                            ]
                             profile.state = "locked"
                             action = "lock_half"
                             reason = (
@@ -430,6 +438,10 @@ def replay_staged_half_enrollment(
                         references=[
                             vector
                             for _row, vector in strong[: rules.mature_min]
+                        ],
+                        reference_capture_ids=[
+                            str(row["capture_id"])
+                            for row, _vector in strong[: rules.mature_min]
                         ],
                         state=(
                             "mature"
@@ -548,6 +560,19 @@ def replay_staged_half_enrollment(
             sum(len(rows) for rows in datasets) - reviewed_person_capture_count
         ),
         "half_profiles": len(half),
+        "half_profile_states": [
+            {
+                "profile_id": profile.profile_id,
+                "state": profile.state,
+                "encounter_ids": list(profile.encounter_ids),
+                "reference_capture_ids": list(profile.reference_capture_ids),
+                "reviewed_truth": sorted(profile.truth_labels),
+            }
+            for profile in sorted(
+                half.values(),
+                key=lambda item: item.profile_id,
+            )
+        ],
         "mixed_reviewed_encounters": sum(
             len(row["truth"]) > 1 for row in trace
         ),
@@ -586,7 +611,11 @@ def _write_private_json(path: Path, payload: dict[str, Any]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument(
+        "--candidate",
+        type=Path,
+        default=DEFAULT_CANDIDATE_PATH,
+    )
     parser.add_argument("--gallery", type=Path, action="append", required=True)
     parser.add_argument("--truth", type=Path, action="append")
     parser.add_argument("--registry", type=Path, required=True)
