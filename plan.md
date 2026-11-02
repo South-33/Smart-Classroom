@@ -337,6 +337,19 @@ three-vector voting rule. Four-strong evidence is too sparse here to justify a
 four-crop requirement. `reference-count-comparison.json` and
 `three-strong-reference-contribution.json` freeze these checks.
 
+No simple two-crop shortcut recovers that maturity signal. The five historical
+two-strong references that produce at least one different-person score above
+0.40 are not visibly weak by runtime metrics: their first-two cosine agreement is
+about 0.70-0.89, their minimum AdaFace norm is about 21.2-25.5, and their minimum
+capture-quality score is about 0.77-0.85. Three of the five are the intuitive
+center-plus-left pair; the others are same-side pairs, and the same view
+combinations are common among safe references. Their source-time separation is
+about 0.37-0.67 seconds, also inside the ordinary safe range. Pair similarity,
+embedding norm, image quality, view diversity and timing therefore do not provide
+a clean two-crop maturity certificate in this evidence. Do not replace the third
+strong-capture condition with a tuned composite quality score. The per-reference
+receipt is `two-strong-reference-risk.json`.
+
 A staged two-crop provisional profile is a useful fallback hypothesis, but not a
 replacement for richer acquisition. Under the same 0.60 chronological
 contamination guard, norm-20 evidence floor, 0.64 provisional match and 0.40
@@ -391,6 +404,31 @@ receipt. It still does not prove that a later retry would produce a third
 identity-grade crop because the sidecars do not retain the future native aligned
 face or embedding. It does make native post-change acquisition measurement more
 valuable than another matcher or representation sweep.
+
+The separate November 2 16:00-17:10 packet shows a different limit and prevents
+over-attributing the evidence gap to the stop-after-two request bug. Its three
+two-capture encounters all already contain two norm-20 crops whose own PAD live
+scores exceed 0.95, and all three tracks continue to receive face work after the
+second saved capture. Across seven distinct later source attempts, however, PAD
+classifies every attempt as ambiguous. Three later attempts have live scores at
+or above 0.92 but below the production 0.95 live floor; several others are
+clearly weak and very blurred. `post-second-pad-evidence.json` in that packet
+freezes the attempt-local PAD scores and source bindings. This means request
+continuation is necessary but may not be sufficient to produce a third strong
+reference on every visit.
+
+Do not relax PAD inside half enrollment to recover those attempts. The candidate
+gallery has required an explicitly `live` PAD result since its original
+reviewable-face implementation, while the earlier production PAD qualification
+kept passive RGB PAD in shadow/diagnostic mode and required exact-camera attack
+evidence before stronger enforcement. The current packets contain real-person
+traffic but no independent presentation-attack truth. Inheriting liveness from
+two earlier crops would also need a stronger same-track identity-consistency
+guard: the deployed 0.50 floor does not reject the reviewed P009/P027 tracker
+switch. If a native post-request-change sample still shows PAD ambiguity as a
+dominant source of missing identity evidence, open a separate PAD calibration
+experiment with current live and spoof fixtures rather than lowering the 0.95
+threshold or adding a hidden enrollment-only bypass.
 
 Do not turn three strong captures into three mandatory pose cards. Only three
 of the 25 historical three-strong reference encounters contain center, left and
