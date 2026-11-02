@@ -141,12 +141,40 @@ policy. The pair diagnosis supports frontal preference, but its small correlated
 sample cannot establish calibrated accuracy. `frontal-anchor-comparison.json`
 and `adjudicated-score-separability.json` preserve the limits.
 
-Improve acquisition before adding more matching rules: queued capture-sized,
-confident frontal geometry now outranks a larger side view of that same track.
-PAD and per-person queue fairness keep priority. Native image-quality gates still
-apply after materialization. Measure the resulting source crops and missed native
-opportunities during an occupied period; encoded recordings cannot establish
-native capture recall. Similarity cannot overturn supported human decisions.
+The acquisition follow-up is now available. A frozen November 2, 14:00-16:00
+sample under `pipeline/recognition/output/half-enrollment-20261102-1400-1600`
+contains 42 final native captures from 25 tracker encounters, with 18 from camera
+A and 24 from camera B. All 42 retain same-exposure scene context. Live telemetry
+covering the full window kept both camera signals usable in all 720 samples and
+about 30 processed FPS per camera. The collector accepted 44 captures and made
+two replacements, with no capacity drops. Its 452 quality rejections and 995 PAD
+rejections are repeated opportunities, not people, so person-level capture recall
+remains unknown.
+
+An assistant model-assisted visual diagnostic on that frozen packet, explicitly
+not human-attested ground truth, resolves 16 visual identities. It rates 41 crops
+usable and one uncertain. Ten of the 16 people have at least one center-view crop;
+six are side-only. The frontal-priority queue change therefore leaves useful
+native evidence, but this sample does not support mandatory frontal creation.
+Rejecting side-only people would discard too much observed coverage.
+
+On the same diagnostic labels, the current automatic anonymous grouping has no
+visually mixed profile but fragments five visual identities. The existing simple
+full-plus-half chronological replay also has no visually mixed group or visually
+wrong full-identity route in this sample, reduces the fragmented identities to
+one, and routes 10 of 13 crops belonging to three visually matched full identities
+to the correct full profile. The other three P005 crops stay unresolved rather
+than creating a duplicate. These are useful diagnostics, not an accuracy claim.
+They do not supersede the supported R04 and C06 wrong-person joins in the restored
+human evidence, so the replay remains disqualified for deployment.
+
+The historical failures also rule out another threshold sweep as the next step.
+R04 different-person center-to-side cosine scores reach about 0.75-0.78, while
+C06 different-person side-to-side scores are about 0.53-0.56. A side threshold
+high enough to block R04 reproduces the previously measured coverage collapse.
+Do not tune another AdaFace threshold against the new model-assisted sample.
+Acquisition is now good enough to expose the identity problem; embedding
+separation is the smaller unresolved technical question.
 
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces
@@ -160,11 +188,13 @@ on whatever recordings survive; missing original frames cannot be reconstructed.
 
 The engine change is deployed; full local verification and the isolated Jetson
 scene-persistence smoke pass, and health recovered after synchronizing a partial
-interface rollout. Quiet health does not establish loaded capacity. Continue
-with the corrected benchmark and a small capture–rate–match–update rule. Review
-must inspect the face, hair, clothing, carried items and motion, give a brief
-reason for difficult decisions, and retain uncertainty. Do not add models or
-change thresholds to fit an unverified identity relation.
+interface rollout. The November 2 read-only check also matched deployed commit
+bytes and healthy services. Quiet health does not establish loaded capacity.
+Keep the corrected human benchmark authoritative, preserve the November 2 frozen
+packet as diagnostic evidence, and do not promote the current matcher. If model
+work continues, compare one justified alternative embedding representation
+against the same source-bound historical decisions before adding another policy
+layer. Review must inspect face, person and scene evidence and retain uncertainty.
 
 ## Production acceptance after feasibility
 
