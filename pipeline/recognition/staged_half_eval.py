@@ -21,7 +21,7 @@ from pipeline.recognition.candidate_gallery import _capture_rows
 from pipeline.recognition.candidate_profiles import capture_quality
 
 
-DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v1.json")
+DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v2.json")
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +29,7 @@ class StagedRules:
     full_match: float
     provisional_match: float
     mature_match: float
+    locked_match: float
     margin: float
     novelty_ceiling: float
     norm_floor: float
@@ -190,6 +191,9 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
         full_match=float(full["match_threshold"]),
         provisional_match=float(half["provisional_match_threshold"]),
         mature_match=float(half["mature_match_threshold"]),
+        locked_match=float(
+            half.get("locked_match_threshold", half["mature_match_threshold"])
+        ),
         margin=full_margin,
         novelty_ceiling=float(full["novelty_ceiling"]),
         norm_floor=float(evidence["embedding_norm_min"]),
@@ -367,8 +371,10 @@ def replay_staged_half_enrollment(
                     profile_id,
                     value,
                     (
-                        rules.mature_match
-                        if half[profile_id].state in {"mature", "locked"}
+                        rules.locked_match
+                        if half[profile_id].state == "locked"
+                        else rules.mature_match
+                        if half[profile_id].state == "mature"
                         else rules.provisional_match
                     ),
                 )
@@ -545,6 +551,7 @@ def replay_staged_half_enrollment(
             "full_match": rules.full_match,
             "provisional_match": rules.provisional_match,
             "mature_match": rules.mature_match,
+            "locked_match": rules.locked_match,
             "margin": rules.margin,
             "novelty_ceiling": rules.novelty_ceiling,
             "norm_floor": rules.norm_floor,

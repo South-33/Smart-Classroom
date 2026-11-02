@@ -1,0 +1,159 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Test the frozen half-enrollment lifecycle against the full retained native gallery before waiting for another occupied sample, while scoring only a review namespace that is valid across its two source packets.",
+  "status": "supports_v2_research_candidate_not_production",
+  "finding": {
+    "full_history_routing": "All 1394 retained native captures route before reviewer truth is joined. The two November review packets share one explicit pseudonym namespace; historical review codes are not merged into this score.",
+    "v1_failure": "The v1 rule lets locked profiles continue using the 0.40 mature threshold. In the full-history November score, P019 and P026 both enter half:0054. The later P026 first admission is one strong crop at similarity 0.4058943093 versus a 0.3205563128 half-profile runner-up, creating one reviewed mixed profile and one wrong-person admission.",
+    "v2_change": "Use 0.40 only while a profile is mature and seeking independent confirmation. After lock, return to the strict 0.64 half-profile threshold. Provisional/full thresholds, rival margin, novelty guard, creation evidence and references are unchanged.",
+    "decision": "Adopt v2 as the default read-only research candidate. Keep v1 explicitly replayable for provenance. Do not persist or publish the lifecycle until later native post-change acquisition and return evidence exists."
+  },
+  "primary_create2_results": {
+    "historical_v1": {
+      "half_profiles": 25,
+      "locked_half_profiles": 8,
+      "established_people": 24,
+      "return_events": 54,
+      "correct_returns": 37,
+      "unresolved_returns": 17,
+      "mixed_half_profiles": 0,
+      "duplicate_people": 0
+    },
+    "historical_v2": {
+      "half_profiles": 25,
+      "locked_half_profiles": 8,
+      "established_people": 24,
+      "return_events": 54,
+      "correct_returns": 36,
+      "unresolved_returns": 18,
+      "mixed_half_profiles": 0,
+      "duplicate_people": 0
+    },
+    "november_two_window_v1": {
+      "half_profiles": 6,
+      "locked_half_profiles": 1,
+      "established_people": 6,
+      "return_events": 13,
+      "correct_returns": 9,
+      "unresolved_returns": 4,
+      "mixed_half_profiles": 0,
+      "duplicate_people": 0
+    },
+    "november_two_window_v2": {
+      "half_profiles": 6,
+      "locked_half_profiles": 1,
+      "established_people": 6,
+      "return_events": 13,
+      "correct_returns": 9,
+      "unresolved_returns": 4,
+      "mixed_half_profiles": 0,
+      "duplicate_people": 0
+    },
+    "full_history_november_v1": {
+      "routing_input_captures": 1394,
+      "reviewed_person_captures": 60,
+      "half_profiles": 93,
+      "locked_half_profiles": 40,
+      "established_people": 7,
+      "return_events": 14,
+      "correct_returns": 10,
+      "unresolved_returns": 4,
+      "wrong_person_admissions": 1,
+      "mixed_half_profiles": {
+        "half:0054": [
+          "P019",
+          "P026"
+        ]
+      },
+      "duplicate_people": 0
+    },
+    "full_history_november_v2": {
+      "routing_input_captures": 1394,
+      "reviewed_person_captures": 60,
+      "half_profiles": 93,
+      "locked_half_profiles": 40,
+      "established_people": 7,
+      "return_events": 13,
+      "correct_returns": 9,
+      "unresolved_returns": 4,
+      "wrong_person_admissions": 0,
+      "mixed_half_profiles": {},
+      "duplicate_people": 0
+    }
+  },
+  "three_strong_creation_comparator": {
+    "historical_v1": {
+      "established_people": 11,
+      "return_events": 41,
+      "correct_returns": 29,
+      "unresolved_returns": 12
+    },
+    "historical_v2": {
+      "established_people": 11,
+      "return_events": 41,
+      "correct_returns": 17,
+      "unresolved_returns": 24
+    },
+    "november_v1": {
+      "established_people": 4,
+      "return_events": 11,
+      "correct_returns": 8,
+      "unresolved_returns": 3
+    },
+    "november_v2": {
+      "established_people": 4,
+      "return_events": 11,
+      "correct_returns": 8,
+      "unresolved_returns": 3
+    },
+    "interpretation": "The strict locked rule sharply lowers historical return coverage for the three-strong-only creation comparator. Keep that regime as a named comparator rather than replacing the create-2 primary lifecycle."
+  },
+  "sources": {
+    "candidate_v2": {
+      "path": "pipeline/recognition/staged_half_candidate_v2.json",
+      "sha256": "abe3f118e73cecb97843050988e3fb4199d05f26c0b72fba34a14d932129b389"
+    },
+    "maintained_evaluator": {
+      "path": "pipeline/recognition/staged_half_eval.py",
+      "sha256": "c98f86fae686de231059e18f5216619d05f9ec9b60b47c2eefbf081c0550e428"
+    },
+    "full_history_gallery": {
+      "path": "pipeline/recognition/output/half-enrollment-20261102-1600-1710/gallery-full.sqlite3",
+      "sha256": "d3053a3ada554bb8cd8768743b3e35686bcda5cee2005b9976cdb886d5372d95"
+    },
+    "november_1400_truth": {
+      "path": "pipeline/recognition/output/half-enrollment-20261102-1400-1600/review-packet/model-harness/model-assisted-review.json",
+      "sha256": "1f3c5615b1c19f11226aef48ad9b1ec87f2c18374bedf21fc619262be53f288b"
+    },
+    "november_1600_truth": {
+      "path": "pipeline/recognition/output/half-enrollment-20261102-1600-1710/review-packet/model-harness/model-assisted-review.json",
+      "sha256": "8b73a3d35149b1b74ed139a97c0056369887049918b09920a7c7fe31746766b1"
+    },
+    "november_registry": {
+      "path": "pipeline/recognition/output/half-enrollment-20261102-1600-1710/enrollment-registry.json",
+      "sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add"
+    },
+    "november_scoring_binding": {
+      "path": "pipeline/recognition/output/half-enrollment-20261102-1400-1600/current-reference-binding.json",
+      "sha256": "e23fde9749171d64e08e450d3c4caaaba00c9796210e5dd0e74177e05f9bca88"
+    },
+    "legacy_candidate_v1": {
+      "path": "pipeline/recognition/output/half-enrollment-20261028/model-full-review/frozen-staged-candidate-v1.json",
+      "sha256": "599f9c858ae56126c06dc5e71938e5c6fb324bbcfae3df82d464135a2f90f11f"
+    },
+    "historical_gallery": {
+      "path": "pipeline/recognition/output/half-enrollment-20261028/visual-audit-input.sqlite3",
+      "sha256": "de67ea8c5447859de4f03a4a11d9bfb78281682d389b52e5800901ce3a7bfe25"
+    },
+    "historical_truth": {
+      "path": "pipeline/recognition/output/half-enrollment-20261028/model-full-review/model-assisted-corrected-answers.json",
+      "sha256": "1352c6df1e4cf124f1633dc4ca162e79f761c8cdb70bb44b2e8b02e63b2f5915"
+    }
+  },
+  "limits": [
+    "The November reviewer labels are model-assisted and not human-attested; this receipt supports development choice only, not a production identity-error rate.",
+    "Historical and November person codes were not merged because they are not validated as one global review namespace. The two November packets explicitly share pseudonyms and are the only cross-window truth used for the full-history score.",
+    "The full-history gallery predates the deployed continue-after-two-good-captures request policy. This audit tests lifecycle contamination and scale, not post-change acquisition coverage.",
+    "A later native post-change occupied sample with accepted identity evidence and a later return is still required before persistent half-enrollment state is enabled."
+  ]
+}

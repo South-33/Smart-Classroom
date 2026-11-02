@@ -661,7 +661,9 @@ predeclared before that sample exists:
    provisional profile remains on the strict 0.64 match threshold. A profile is
    reference-mature only when one clean encounter itself supplies at least three
    such crops. A mature profile may use the frozen 0.40 return threshold, but it
-   enters `half enrolled locked` only after a later independent clear match. If a
+   enters `half enrolled locked` only after a later independent clear match. Once
+   locked, automatic returns go back to the strict 0.64 threshold; the lower
+   threshold is only the one-time mature-profile confirmation path. If a
    two-crop provisional profile receives a strict clear return whose new encounter
    itself supplies three strong crops, that later three-crop bundle becomes the
    mature reference and the independent return may lock the profile. The 0.06
@@ -678,10 +680,25 @@ predeclared before that sample exists:
 
 The primary question is whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
-`model-full-review/frozen-staged-candidate-v1.json` freezes the candidate ID,
-thresholds, state transitions, development metrics and source hashes used for
-that next test. Apply it unchanged before inspecting any alternative on the new
-sample.
+`model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1
+receipt and can still be replayed explicitly. A full-history audit exposed one
+additional failure that the smaller frozen windows could not show: routing all
+1,394 retained native captures before scoring the two November review packets
+joined P019 and P026 into one already-locked profile. The P026 admission was a
+single-crop 0.406 match. Historical and November person-code namespaces are not
+combined for this audit; only the two November packets share review codes.
+
+The active v2 candidate therefore makes one structural change: a mature profile
+may still use 0.40 once to obtain independent confirmation, but a locked profile
+returns to 0.64. On the full-history November audit this removes the mixed profile
+and wrong first admission with no duplicate reviewed profiles. The primary
+historical create-2 replay moves from 37/54 to 36/54 correct returns, with the
+extra event left unresolved; the two-window November create-2 replay remains
+9/13 with four unresolved. The three-strong creation comparator loses much more
+historical coverage under the stricter locked rule (29 to 17 correct returns), so
+it remains a comparator rather than the primary lifecycle. These are
+model-assisted development labels, not a production accuracy claim. See
+`jetson/receipts/half-enrollment-full-history-lock-guard-20261103.json`.
 The frozen candidate has also been replayed from scratch before the next sample:
 all six frozen gallery/truth hashes still match, and historical create-2/create-3
 plus the combined November create-2/create-3 reviewed return metrics reproduce
@@ -712,13 +729,14 @@ six full identities and creating five anonymous half profiles in either case.
 `model-full-review/frozen-staged-candidate-v1-registry-routing.json` freezes that
 correction. Future registry additions therefore compete automatically even when
 review metadata has not yet been prepared.
-The frozen rule contract is now mirrored into the tracked, non-personal
-`pipeline/recognition/staged_half_candidate_v1.json` so shadow replay does not
+The active rule contract is mirrored into the tracked, non-personal
+`pipeline/recognition/staged_half_candidate_v2.json` so shadow replay does not
 depend on an ignored research packet being present. The maintained evaluator
-uses that file by default and reports each anonymous half profile's state,
-encounter IDs and exact reference capture IDs. This is still read-only research
-state: it does not publish identities, mutate the candidate gallery or add
-persistent production lifecycle fields.
+uses v2 by default, while an explicit v1 candidate still replays the old 0.40
+locked behavior for provenance. Shadow output reports each anonymous half
+profile's state, encounter IDs and exact reference capture IDs. This is still
+read-only research state: it does not publish identities, mutate the candidate
+gallery or add persistent production lifecycle fields.
 ArcFace remains useful offline comparison evidence, but its supplied pretrained
 weights are research/non-commercial by default and the original source pixels for
 all full-enrollment references were not restored, so it is not a source-equivalent

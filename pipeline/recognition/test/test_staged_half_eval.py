@@ -22,6 +22,7 @@ RULES = StagedRules(
     full_match=0.64,
     provisional_match=0.64,
     mature_match=0.40,
+    locked_match=0.64,
     margin=0.06,
     novelty_ceiling=0.28,
     norm_floor=20.0,
@@ -172,6 +173,21 @@ def test_strict_three_crop_return_can_lock_two_crop_provisional_profile() -> Non
     ]
 
 
+def test_locked_profile_returns_to_strict_match_threshold() -> None:
+    rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-1"),
+        _row(4, 55, encounter="visit-2"),
+        _row(5, 55, encounter="visit-3"),
+    ]
+    result = replay_staged_half_enrollment([rows], {}, rules=RULES)
+
+    assert result["trace"][1]["action"] == "lock_half"
+    assert result["trace"][2]["target"] is None
+    assert result["trace"][2]["reason"] == "half_identity_gray_zone"
+
+
 def test_wrong_first_admission_is_a_purity_failure_not_establishment() -> None:
     rows = [
         _row(1, 0, encounter="wrong-full"),
@@ -317,5 +333,14 @@ def test_full_truth_binding_does_not_change_routing() -> None:
 
 def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
     candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
-    assert candidate_id == "adaface-staged-provisional-v1"
+    assert candidate_id == "adaface-staged-provisional-v2"
     assert rules == RULES
+
+
+def test_legacy_candidate_without_locked_threshold_replays_old_behavior() -> None:
+    candidate_id, rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v1.json")
+    )
+
+    assert candidate_id == "adaface-staged-provisional-v1"
+    assert rules.locked_match == rules.mature_match == 0.40

@@ -1,0 +1,36 @@
+{
+  "candidate_id": "adaface-staged-provisional-v2",
+  "status": "frozen_research_candidate_not_production",
+  "rules": {
+    "capture_admission_floor_live": 0.5,
+    "full_identity": {
+      "gray_zone": "unresolved",
+      "match_threshold": 0.64,
+      "novelty_ceiling": 0.28,
+      "rival_margin": 0.06
+    },
+    "half_identity": {
+      "gray_zone": "unresolved",
+      "lock": "later independent clear match; a strict provisional return may lock only when that later encounter itself supplies a clean three-strong bundle",
+      "mature_match_threshold": 0.4,
+      "locked_match_threshold": 0.64,
+      "mature_single_encounter_min_strong": 3,
+      "provisional_creation_min_strong": 2,
+      "provisional_match_threshold": 0.64,
+      "reference_update": "frozen during first native validation",
+      "rival_margin": 0.06
+    },
+    "identity_evidence": {
+      "chronological_same_track_consistency": 0.6,
+      "consistency_application": "post-hoc identity evidence selection; does not discard retained capture evidence",
+      "embedding_norm_min": 20.0,
+      "quality_eligible": true
+    },
+    "purity_failure": [
+      "wrong-person admission",
+      "mixed automatic profile",
+      "duplicate profile"
+    ],
+    "unresolved_returns": "remain in denominator"
+  }
+}
