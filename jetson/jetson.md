@@ -178,6 +178,14 @@ without an enqueue rejection; the others peaked at 1/8. The run retained
 816 MHz GPU/1728 MHz CPU and unchanged OC3 counters, and its 59 files were
 SHA-256 verified off-device. This is a baseline, not a code-speedup claim.
 
+The [November 3 half-enrollment capacity recheck](receipts/half-enrollment-postchange-capacity-20261103.json)
+uses the same saved scenario after the capture-request change. It completed all
+176 enrollment images with zero recording drops and measured 29.11 FPS/camera
+in busy and 22.96 in overload, versus 28.85/23.22 in the October 30 baseline.
+The mixed +/-0.26 FPS movement is not a demonstrated speedup or regression.
+This is the current whole-appliance regression check for the deployed collector;
+loaded 30 FPS remains unmet under overload.
+
 Benchmark timing must distinguish **elapsed wait**, **aggregate resource cost**, and
 **critical-path compute**. Camera `read_ms` includes waiting for the next source
 frame; capture-process CPU includes parallel native decode/color-conversion threads.
@@ -213,7 +221,8 @@ then match the existing LCD stream's 4 FPS; wake restores the configured rate.
 Live interval probes show lower display CPU, continued remote viewing and no
 engine/recorder restart. These short live checks do not establish loaded capacity.
 
-The **current October 14 closeout** supersedes those older throughput references for the selected runtime. The [final whole-appliance audit](receipts/whole-appliance-final-audit-20261014.json) completed the standard 20-second warmup plus seven 30-second phases, all 21 enrollment requests / 176 images, eight sealed recording sessions, and zero recording drops while keeping real overload misses and scheduler replacements visible. The subsequent [Camera B YUYV startup qualification](receipts/camera-b-yuyv-startup-reopen-accepted-20261014.json) kept native YUYV active in every sampled phase, wrote 1,385 recording pairs with queue high-water 1/8, and reached about 29.56 busy / 26.86 overload FPS per camera. The bounded reopen is startup-only; it does not skip frames, change pixels, loosen thresholds, or add steady-state work. Benchmark reporting now also separates warmup client retries from measured-phase failures and refuses to certify a requested native-YUYV workload if the camera silently fell back to BGR. Loaded 30 FPS remains a goal, not a correctness requirement.
+The **October 14 closeout** remains the acceptance evidence for its specific
+runtime changes, but it is no longer the current capacity snapshot. The [final whole-appliance audit](receipts/whole-appliance-final-audit-20261014.json) completed the standard 20-second warmup plus seven 30-second phases, all 21 enrollment requests / 176 images, eight sealed recording sessions, and zero recording drops while keeping real overload misses and scheduler replacements visible. The subsequent [Camera B YUYV startup qualification](receipts/camera-b-yuyv-startup-reopen-accepted-20261014.json) kept native YUYV active in every sampled phase, wrote 1,385 recording pairs with queue high-water 1/8, and reached about 29.56 busy / 26.86 overload FPS per camera. The bounded reopen is startup-only; it does not skip frames, change pixels, loosen thresholds, or add steady-state work. Benchmark reporting now also separates warmup client retries from measured-phase failures and refuses to certify a requested native-YUYV workload if the camera silently fell back to BGR. Loaded 30 FPS remains a goal, not a correctness requirement.
 
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session

@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Check whether the deployed half-enrollment capture-request change introduced a whole-appliance capacity regression before further optimization work.",
+  "run": "jetson/benchmark/output/half-enrollment-postchange-20261102",
+  "comparison": "jetson/receipts/whole-appliance-recheck-20261030.json",
+  "evidence": {
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "source_digest_sha256": "c0b07fe123e9fe43c44cbeceb673749238bfb52b146e1617e0bce2f85139742f",
+    "compact_results": {
+      "brief.json": "f5c0e90a619aaf90335696ebc803ac089853a8f6fccf0a2a073c969db112ce44",
+      "summary.json": "471dbbc3d03b16b375f3a336b02a406f1b62b7e8cd925e27d30dc900b414e457",
+      "result.json": "0e44aa0a31941acc4cf220c375dedc53d4c9eb3f7d337f93a06c21cc1b85657b",
+      "scenario.json": "7c2a8d64bab5aa0e5848de40919558665bea11f568453e28c9e89f6a08db00af"
+    },
+    "bulk_retention": "The normal benchmark discarded synthetic bulk after reporting by design, so the compact results were pulled directly. The collect command correctly refused because there was no protected bulk payload to release."
+  },
+  "checks": {
+    "workload_complete": true,
+    "strict_camera_coverage_complete": false,
+    "services_restored": true,
+    "enrollment_images_completed": 176,
+    "enrollment_images_expected": 176,
+    "recording_pairs_dropped": 0,
+    "recording_queue_peak_percent": 25,
+    "recording_enqueue_rejections": 0
+  },
+  "phases": {
+    "normal": {
+      "processed_fps_per_camera": 29.73,
+      "camera_missing_sequences": {"A": 0, "B": 0}
+    },
+    "busy": {
+      "processed_fps_per_camera": 29.11,
+      "model_batch_mean_wall_ms": 23.35,
+      "camera_missing_sequences": {"A": 9, "B": 7},
+      "scheduler_replaced_frames": {"A": 16, "B": 20},
+      "recorder_cpu_percent_one_core": 66.8,
+      "media_cpu_percent_one_core": 51.8,
+      "terminal_cpu_percent_one_core": 16.2
+    },
+    "overload": {
+      "processed_fps_per_camera": 22.96,
+      "model_batch_mean_wall_ms": 26.67,
+      "camera_missing_sequences": {"A": 82, "B": 86},
+      "scheduler_replaced_frames": {"A": 123, "B": 120},
+      "recorder_cpu_percent_one_core": 83.1,
+      "media_cpu_percent_one_core": 50.7,
+      "terminal_cpu_percent_one_core": 14.7
+    },
+    "recovery": {
+      "processed_fps_per_camera": 29.91
+    }
+  },
+  "baseline_comparison": {
+    "busy_processed_fps_per_camera": {"2026-10-30": 28.85, "2026-11-03": 29.11, "delta": 0.26},
+    "overload_processed_fps_per_camera": {"2026-10-30": 23.22, "2026-11-03": 22.96, "delta": -0.26},
+    "recovery_processed_fps_per_camera": {"2026-10-30": 29.89, "2026-11-03": 29.91, "delta": 0.02},
+    "interpretation": "The mixed +/-0.26 FPS movement is not evidence of a speedup or regression. Requested enrollment work completed and recording remained lossless in both runs. The deployed collector change therefore has no demonstrated broad whole-appliance capacity regression."
+  },
+  "remaining_limit": "Loaded 30 FPS is still unmet in the 30-person overload phase. The current evidence continues to point at model-batch latency plus concurrent software recording/media work rather than the already-sub-millisecond tracker. Do not trade identity, camera geometry, recording, or client-delivery behavior for synthetic FPS."
+}
