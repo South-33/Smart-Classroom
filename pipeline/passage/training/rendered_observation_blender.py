@@ -123,6 +123,43 @@ def _build_cameras(spec: dict) -> dict[str, object]:
     return cameras
 
 
+def _apply_render_environment(spec: dict) -> None:
+    environment = dict(spec.get("render_environment") or {})
+    mode = str(environment.get("hall_opposite_wall") or "")
+    if mode != "photo_parapet_assumption":
+        raise RuntimeError(f"unsupported hall opposite-wall render mode: {mode!r}")
+    parapet_height = float(environment["hall_parapet_height_m"])
+    wall = bpy.data.objects.get("hallway_opposite_wall")
+    if wall is None or wall.type != "MESH":
+        raise RuntimeError("render scene is missing hallway_opposite_wall")
+    current_height = float(wall.dimensions.z)
+    if current_height <= 1e-6 or not 0.5 <= parapet_height <= 1.5:
+        raise RuntimeError(
+            f"invalid hall parapet geometry: current={current_height:.4f}, "
+            f"requested={parapet_height:.4f}"
+        )
+    wall.scale.z *= parapet_height / current_height
+    bpy.context.view_layer.update()
+
+    backdrop_color = tuple(
+        float(value) for value in environment["exterior_backdrop_rgb"]
+    )
+    if len(backdrop_color) != 3 or any(
+        value < 0.0 or value > 1.0 for value in backdrop_color
+    ):
+        raise RuntimeError("exterior backdrop color must contain three values in [0, 1]")
+    bpy.ops.mesh.primitive_cube_add(location=(0.0, -3.0, 2.0), scale=(5.0, 0.02, 2.0))
+    backdrop = bpy.context.object
+    backdrop.name = "PassageExteriorBackdrop"
+    material = bpy.data.materials.new("PassageExteriorBackdropMaterial")
+    material.use_nodes = True
+    principled = material.node_tree.nodes.get("Principled BSDF")
+    if principled is not None:
+        principled.inputs["Base Color"].default_value = (*backdrop_color, 1.0)
+        principled.inputs["Roughness"].default_value = 1.0
+    backdrop.data.materials.append(material)
+
+
 def _configure_scene(spec: dict) -> None:
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE_NEXT"
@@ -154,6 +191,7 @@ def render(spec_path: Path) -> dict:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(Path(spec["scene_glb"])))
     _make_glass_transmissive()
+    _apply_render_environment(spec)
     route_root, armature, root_bone, action, clip_frames, stride, base_location = _build_actor(spec)
     cameras = _build_cameras(spec)
     _configure_scene(spec)

@@ -47,6 +47,12 @@ DEFAULT_RENDER_WIDTH = 1920
 DEFAULT_RENDER_HEIGHT = 1080
 FAST_RENDER_WIDTH = 640
 FAST_RENDER_HEIGHT = 360
+# The supplied doorway photo shows open air above a balcony parapet, while the
+# recovered GLB carries a full-height opposite hall wall. Height and exterior
+# photometry are not measured; keep the correction explicit in each render
+# specification so it cannot be mistaken for calibrated geometry.
+HALL_PARAPET_HEIGHT_ASSUMPTION_M = 1.05
+EXTERIOR_BACKDROP_COLOR_ASSUMPTION = (0.68, 0.74, 0.82)
 
 
 def _relative(path: Path) -> str:
@@ -155,6 +161,15 @@ def build_render_spec(
         "height": int(height),
         "route_x_m": float(route_x_m),
         "start_y_m": route_start_y(direction),
+        "render_environment": {
+            "hall_opposite_wall": "photo_parapet_assumption",
+            "hall_parapet_height_m": HALL_PARAPET_HEIGHT_ASSUMPTION_M,
+            "exterior_backdrop_rgb": list(EXTERIOR_BACKDROP_COLOR_ASSUMPTION),
+            "source": (
+                "supplied doorway photo; parapet height and exterior photometry "
+                "are qualitative, not measured calibration"
+            ),
+        },
         "cameras": active_camera_payload(),
     }
 
@@ -264,6 +279,88 @@ def perception_handoff_summary(
         ),
         "detection_gap_ms": gap(source_last_detection_ms, destination_first_detection_ms),
         "destination_track_formed": destination_first_track_ms is not None,
+    }
+
+
+def perception_endpoint_summary(
+    tape: RuntimeTape,
+    truth: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Describe the source-loss and destination-birth observations for one route.
+
+    The current render command contains one synthetic actor, so the last source
+    observation and first destination observation are unambiguous diagnostics.
+    Keep this separate from RuntimeTape itself: these measurements are for
+    observation-fidelity work and never become Passage inputs.
+    """
+    direction = str(truth["direction"])
+    source_role, destination_role = (
+        ("outside", "inside") if direction == "entry" else ("inside", "outside")
+    )
+    crossing_ms = float(truth["timestamp_ms"])
+    rows = list(tape.observations)
+
+    def endpoint(role: str, *, first: bool) -> dict[str, Any] | None:
+        candidates = [
+            row for row in rows
+            if str(row.get("camera_role")) == role
+        ]
+        if not candidates:
+            return None
+        row = (min if first else max)(
+            candidates,
+            key=lambda value: float(value["timestamp_ms"]),
+        )
+        bbox = [float(value) for value in row["bbox"]]
+        width, height = [float(value) for value in row["frame_size"]]
+        box_width = max(0.0, bbox[2] - bbox[0])
+        box_height = max(0.0, bbox[3] - bbox[1])
+        pose = row.get("pose_keypoints") or ()
+        confident_pose = sum(
+            1
+            for point in pose[:17]
+            if isinstance(point, Sequence)
+            and len(point) >= 3
+            and math.isfinite(float(point[2]))
+            and float(point[2]) >= 0.25
+        )
+        return {
+            "timestamp_ms": round(float(row["timestamp_ms"]), 3),
+            "from_crossing_ms": round(
+                float(row["timestamp_ms"]) - crossing_ms,
+                3,
+            ),
+            "frame_index": int(row["frame_index"]),
+            "local_track_id": int(row["local_track_id"]),
+            "bbox_px": [int(round(value)) for value in bbox],
+            "bbox_width_fraction": round(box_width / max(width, 1.0), 6),
+            "bbox_height_fraction": round(box_height / max(height, 1.0), 6),
+            "bbox_center_x_fraction": round(
+                (bbox[0] + bbox[2]) * 0.5 / max(width, 1.0),
+                6,
+            ),
+            "bbox_center_y_fraction": round(
+                (bbox[1] + bbox[3]) * 0.5 / max(height, 1.0),
+                6,
+            ),
+            "detection_confidence": round(
+                float(row["detection_confidence"]),
+                6,
+            ),
+            "pose_keypoints_at_025": int(confident_pose),
+            "clipped_edges": {
+                "left": bbox[0] <= 1.0,
+                "top": bbox[1] <= 1.0,
+                "right": bbox[2] >= width - 1.0,
+                "bottom": bbox[3] >= height - 1.0,
+            },
+        }
+
+    return {
+        "source_role": source_role,
+        "destination_role": destination_role,
+        "source_last": endpoint(source_role, first=False),
+        "destination_first": endpoint(destination_role, first=True),
     }
 
 
@@ -574,6 +671,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         truth,
         fps=float(render_manifest["fps"]),
     )
+    endpoints = perception_endpoint_summary(tape, truth)
     tape_path = output_dir / "runtime-tape.json"
     _write_tape(tape_path, tape)
 
@@ -658,6 +756,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         },
         "perception": perception,
         "perception_handoff": handoff,
+        "perception_endpoints": endpoints,
         "runtime_tape": {"path": tape_path.name, "sha256": sha256_file(tape_path)},
         "passage": {
             "seconds": passage_seconds,
@@ -714,6 +813,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "crossing_ms": result["physical_truth"]["timestamp_ms"],
         "observations": result["perception"]["observation_count"],
         "handoff": result["perception_handoff"],
+        "endpoints": result["perception_endpoints"],
         "peak": result["passage"]["peak_expected_direction"],
         "events": result["passage"]["events"],
         "decision_tail_complete": result["coverage"]["decision_tail_complete"],

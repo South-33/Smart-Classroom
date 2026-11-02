@@ -3,9 +3,9 @@
   "purpose": "Prove an offline RGB-to-production-observation Passage route and measure the first edge-fragment reconstruction attempt.",
   "implementation": {
     "command": "dev.ps1 validate passage render",
-    "renderer_source_sha256": "ba773d0aabe962c6e2af57994165061f5b13615a6f2341b3ec195548649c5d4f",
-    "blender_worker_sha256": "53c7c4a0c51e6a1f8376352873f4372bbb65d9d89a14756ffe1d8eef39e247e9",
-    "test_source_sha256": "de3939f1f7789db06510f38265ebc50f8c7e328254996abff79dc8262928024b",
+    "renderer_source_sha256": "ad163db833144d3d5e68a72be5456c4506ec27fe0b7a673b2942c9fe9af61e6e",
+    "blender_worker_sha256": "10d4d8df7029817a8dc53d6c92ca5f5bc59f4cba3c8e2e4badfa65881f2b6171",
+    "test_source_sha256": "855a0aa8acdea72f7b0f685f0c38f3a91994d7748fe2d78b6ca42c6b2b86f6fe",
     "contract": "Blender renders synthetic RGB only. The host then uses the configured production person tracker, detector preparation, top-down pose enrichment and installed Passage runtime. Physical crossing truth stays separate from the numeric RuntimeTape.",
     "source_binding": "A run is rejected if Passage/runtime source changes while rendering or perception is in progress. Reused RGB must match its bound physical render specification."
   },
@@ -35,7 +35,7 @@
       "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
     }
   },
-  "current_source_binding_sha256": "4416f7d7d5f0e6d22b521dfab74e85b226d75d2d721cfdfc6c39373e5acf1198",
+  "current_source_binding_sha256": "6239197c0a7fea73bfd1b9282547efd6b7577cad46e7a2bcefba913e4fc42e09",
   "full_tail_pilots": {
     "entry": {
       "render": "1920x1080, 15 FPS, 3.2 s, route_x_m=2.90",
@@ -69,7 +69,12 @@
       "session_id": "20261102_154149_abbea579",
       "truth": "exit",
       "p065_peak_exit_probability": 0.227435,
-      "source_last_bbox_px": [0, 676, 39, 963],
+      "source_last_bbox_px": [
+        0,
+        676,
+        39,
+        963
+      ],
       "source_last_height_fraction": 0.265741,
       "source_last_width_fraction": 0.020313,
       "source_last_detection_confidence": 0.199951,
@@ -78,7 +83,12 @@
     },
     "route_x_2_50_diagnostic": {
       "note": "Short 1.6 s render is geometry-only because it lacks a complete Passage decision tail.",
-      "source_last_bbox_px": [0, 348, 367, 1062],
+      "source_last_bbox_px": [
+        0,
+        348,
+        367,
+        1062
+      ],
       "source_last_height_fraction": 0.661111,
       "source_last_width_fraction": 0.191146,
       "source_last_detection_confidence": 0.364103,
@@ -86,25 +96,119 @@
     },
     "route_x_2_48_diagnostic": {
       "note": "Short 1.6 s render is geometry-only because it lacks a complete Passage decision tail.",
-      "source_last_bbox_px": [0, 369, 344, 1061],
+      "source_last_bbox_px": [
+        0,
+        369,
+        344,
+        1061
+      ],
       "source_last_height_fraction": 0.640741,
       "source_last_width_fraction": 0.179167,
       "source_last_detection_confidence": 0.332859,
       "source_last_usable_pose_keypoints": 2
     },
     "nearer_cliff": "At route_x_m around 2.45 the detector loses the late doorway-edge observation instead of shrinking toward the real 39 px sliver; the last retained detection jumps to an earlier, centered body observation.",
-    "conclusion": "Lateral route position alone does not reproduce the reviewed miss. The current mannequin/camera/room appearance produces a large clipped body and then a detector cliff, while the real camera keeps a much smaller low-confidence sliver. Improve body/appearance, doorway occlusion and camera/optics fidelity before using rendered routes to train this exit failure."
+    "conclusion": "Lateral route position alone does not reproduce the reviewed miss. The current mannequin/camera/room appearance produces a large clipped body and then a detector cliff, while the real camera keeps a much smaller low-confidence sliver. Improve body/appearance, doorway occlusion and camera/optics fidelity before using rendered routes to train this exit failure.",
+    "route_x_2_55_handoff_diagnostic": {
+      "note": "Short 1.6 s render is perception-only because it lacks a complete Passage decision tail.",
+      "source_last_track_ms": 1133.333,
+      "source_last_detection_ms": 1200.0,
+      "destination_first_detection_ms": 1533.333,
+      "detection_gap_ms": 333.333,
+      "destination_track_formed": false,
+      "interpretation": "The outside detector sees the clipped actor, but production TrackTrack never forms a destination track."
+    }
   },
   "verification": {
-    "focused_tests": "11 passed",
+    "focused_tests": "13 passed",
     "entry_and_exit": "Both current-source 1920x1080 full-tail pilots emit the physically expected direction through production perception and P065.",
-    "short_tail_policy": "Renders with less than the fixed Passage decision delay plus one model sample after the physical crossing are diagnostic-only; raw event absence is not scored as a model miss."
+    "short_tail_policy": "Renders with less than the fixed Passage decision delay plus one model sample after the physical crossing are diagnostic-only; raw event absence is not scored as a model miss.",
+    "resolution_policy": "A same-route 640x360/1920x1080 exit produces the same settled event with peak exit probabilities 0.622835/0.625109, but destination tracking begins 266.666 ms earlier at 640x360; full resolution remains the fidelity default."
   },
   "limitations": [
     "Camera placement uses the active recording-constrained synthetic profile, not calibrated intrinsics or lens distortion.",
     "The classroom mesh and fixed lighting are approximate and do not reproduce measured exposure or furniture detail.",
     "The Quaternius mannequin and one authored walk are not realistic clothing/body coverage.",
-    "The pilot proves transport and exposes observation gaps; it is not training-data qualification or a busy-world distribution."
+    "The pilot proves transport and exposes observation gaps; it is not training-data qualification or a busy-world distribution.",
+    "Balcony parapet height and exterior color are explicit photo-informed assumptions, not surveyed geometry or calibrated photometry."
   ],
-  "decision": "Keep the rendered-observation harness. Use it as the next observation-fidelity tool, but do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by route position alone."
+  "decision": "Keep the rendered-observation harness and the photo-supported exterior correction. Use 1920x1080 as the observation-fidelity default and 640x360 only for coarse sweeps, with edge-sensitive findings reconfirmed at full resolution. Do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by route position or the exterior correction.",
+  "render_resolution_probe": {
+    "same_exit_route": "direction=exit, route_x_m=2.90, 15 FPS, 3.2 s",
+    "prepared_detector_input_difference": {
+      "paired_frames": 98,
+      "inside_mean_absolute_intensity_delta": 0.546,
+      "outside_mean_absolute_intensity_delta": 0.743,
+      "inside_fraction_pixels_delta_over_20": 0.0015,
+      "outside_fraction_pixels_delta_over_20": 0.0017
+    },
+    "render_640x360": {
+      "observations": 40,
+      "peak_exit_probability": 0.622835,
+      "event_timestamp_ms": 1300.0,
+      "emitted_at_ms": 2066.667,
+      "source_last_track_ms": 1133.333,
+      "destination_first_track_ms": 1266.667,
+      "track_gap_ms": 133.333
+    },
+    "render_1920x1080": {
+      "observations": 39,
+      "peak_exit_probability": 0.625109,
+      "event_timestamp_ms": 1300.0,
+      "emitted_at_ms": 2066.667,
+      "source_last_track_ms": 1133.333,
+      "destination_first_track_ms": 1533.333,
+      "track_gap_ms": 400.0
+    },
+    "conclusion": "Final Passage output is nearly identical on this route, but the destination tracker forms 266.666 ms later at 1920x1080. Keep 1920x1080 as the fidelity default; use 640x360 only for coarse sweeps and confirm edge-sensitive findings at full resolution."
+  },
+  "exterior_geometry_probe": {
+    "source_conflict": "The recovered GLB has a 2.7 m full-height opposite hall wall; the supplied doorway photo shows open air above a balcony parapet. Parapet height and exterior appearance are not measured.",
+    "accepted_render_assumption": {
+      "hall_parapet_height_m": 1.05,
+      "exterior_backdrop_rgb": [
+        0.68,
+        0.74,
+        0.82
+      ],
+      "lighting_contract": "The exterior backdrop is separate geometry; Blender world/room lighting remains at the prior pilot setting so exterior appearance does not change inside exposure."
+    },
+    "same_route_full_resolution": {
+      "entry": {
+        "baseline_observations": 38,
+        "candidate_observations": 38,
+        "baseline_track_gap_ms": 600.0,
+        "candidate_track_gap_ms": 600.0,
+        "baseline_peak_probability": 0.789372,
+        "candidate_peak_probability": 0.788516
+      },
+      "exit": {
+        "baseline_observations": 39,
+        "candidate_observations": 39,
+        "baseline_track_gap_ms": 400.0,
+        "candidate_track_gap_ms": 400.0,
+        "baseline_peak_probability": 0.625109,
+        "candidate_peak_probability": 0.625174
+      }
+    },
+    "edge_fragment_x_2_50": {
+      "baseline_source_last_bbox_px": [
+        0,
+        348,
+        367,
+        1062
+      ],
+      "candidate_source_last_bbox_px": [
+        0,
+        348,
+        367,
+        1062
+      ],
+      "baseline_source_last_confidence": 0.364103,
+      "candidate_source_last_confidence": 0.365133,
+      "candidate_source_last_pose_keypoints_at_025": 2,
+      "interpretation": "The exterior correction preserves the inside edge-fragment observation and does not reproduce the reviewed 39 px / 0.20-confidence source sliver."
+    },
+    "decision": "Keep the photo-supported parapet/backdrop as a renderer fidelity correction. It does not count as model progress and does not close the reviewed exit mismatch."
+  }
 }

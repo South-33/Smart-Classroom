@@ -29,6 +29,15 @@ def test_active_render_spec_uses_current_camera_profile(tmp_path: Path) -> None:
     assert spec["cameras"]["outside"]["hfov_deg"] == 88.0
     assert spec["cameras"]["inside"]["forward"][1] > 0.0
     assert spec["cameras"]["outside"]["forward"][1] < 0.0
+    assert spec["render_environment"] == {
+        "hall_opposite_wall": "photo_parapet_assumption",
+        "hall_parapet_height_m": 1.05,
+        "exterior_backdrop_rgb": [0.68, 0.74, 0.82],
+        "source": (
+            "supplied doorway photo; parapet height and exterior photometry "
+            "are qualitative, not measured calibration"
+        ),
+    }
 
 
 def test_physical_crossing_interpolates_rendered_root_clock() -> None:
@@ -97,6 +106,81 @@ def test_perception_handoff_summary_reports_track_and_detection_gap() -> None:
         "detection_gap_ms": 100.0,
         "destination_track_formed": True,
     }
+
+
+def test_perception_endpoint_summary_reports_edge_fragment_shape() -> None:
+    tape = rendered.RuntimeTape(
+        observations=(
+            {
+                "slot_id": "A",
+                "camera_role": "inside",
+                "local_track_id": 7,
+                "timestamp_ms": 100.0,
+                "frame_index": 1,
+                "bbox": [10, 100, 210, 900],
+                "frame_size": [1920, 1080],
+                "detection_confidence": 0.8,
+                "association": {},
+                "pose_keypoints": [[20.0, 200.0, 0.9]] * 17,
+            },
+            {
+                "slot_id": "A",
+                "camera_role": "inside",
+                "local_track_id": 7,
+                "timestamp_ms": 200.0,
+                "frame_index": 2,
+                "bbox": [0, 676, 39, 963],
+                "frame_size": [1920, 1080],
+                "detection_confidence": 0.199951,
+                "association": {},
+                "pose_keypoints": (
+                    [[1.0, 1.0, 0.8], [2.0, 2.0, 0.3]]
+                    + [[0.0, 0.0, 0.1]] * 15
+                ),
+            },
+            {
+                "slot_id": "B",
+                "camera_role": "outside",
+                "local_track_id": 9,
+                "timestamp_ms": 800.0,
+                "frame_index": 8,
+                "bbox": [100, 500, 600, 1079],
+                "frame_size": [1920, 1080],
+                "detection_confidence": 0.7,
+                "association": {},
+                "pose_keypoints": [[1.0, 1.0, 0.9]] * 17,
+            },
+        )
+    )
+
+    summary = rendered.perception_endpoint_summary(
+        tape,
+        {"direction": "exit", "timestamp_ms": 300.0},
+    )
+
+    assert summary["source_role"] == "inside"
+    assert summary["destination_role"] == "outside"
+    assert summary["source_last"] == {
+        "timestamp_ms": 200.0,
+        "from_crossing_ms": -100.0,
+        "frame_index": 2,
+        "local_track_id": 7,
+        "bbox_px": [0, 676, 39, 963],
+        "bbox_width_fraction": 0.020313,
+        "bbox_height_fraction": 0.265741,
+        "bbox_center_x_fraction": 0.010156,
+        "bbox_center_y_fraction": 0.758796,
+        "detection_confidence": 0.199951,
+        "pose_keypoints_at_025": 2,
+        "clipped_edges": {
+            "left": True,
+            "top": False,
+            "right": False,
+            "bottom": False,
+        },
+    }
+    assert summary["destination_first"]["timestamp_ms"] == 800.0
+    assert summary["destination_first"]["clipped_edges"]["bottom"] is True
 
 
 def test_render_resolutions_keep_fidelity_default_and_fast_sweep_size() -> None:
