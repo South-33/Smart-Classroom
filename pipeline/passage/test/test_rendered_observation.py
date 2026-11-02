@@ -1,0 +1,221 @@
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+import pytest
+
+from pipeline.passage.training import rendered_observation as rendered
+from pipeline.runtime.types import PersonTrack
+
+
+def test_active_render_spec_uses_current_camera_profile(tmp_path: Path) -> None:
+    spec = rendered.build_render_spec(
+        output_dir=tmp_path,
+        direction="entry",
+        fps=15.0,
+        duration_seconds=3.2,
+        width=640,
+        height=360,
+        route_x_m=2.9,
+        clip="Walk_Loop",
+    )
+    assert spec["start_y_m"] < 0.0
+    assert spec["cameras"]["inside"]["slot_id"] == "A"
+    assert spec["cameras"]["outside"]["slot_id"] == "B"
+    assert spec["cameras"]["inside"]["hfov_deg"] == 120.0
+    assert spec["cameras"]["outside"]["hfov_deg"] == 88.0
+    assert spec["cameras"]["inside"]["forward"][1] > 0.0
+    assert spec["cameras"]["outside"]["forward"][1] < 0.0
+
+
+def test_physical_crossing_interpolates_rendered_root_clock() -> None:
+    manifest = {
+        "samples": [
+            {"source_frame": 0, "timestamp_ms": 0.0, "root_m": [2.9, -0.2, 0.0]},
+            {"source_frame": 1, "timestamp_ms": 100.0, "root_m": [2.9, 0.3, 0.0]},
+        ]
+    }
+    crossing = rendered.physical_crossing(manifest, "entry")
+    assert crossing == {
+        "direction": "entry",
+        "timestamp_ms": 40.0,
+        "before_frame": 0,
+        "after_frame": 1,
+    }
+    with pytest.raises(RuntimeError, match="did not cross"):
+        rendered.physical_crossing(manifest, "exit")
+
+
+def test_passage_evaluation_coverage_marks_short_tail_diagnostic_only() -> None:
+    truth = {"timestamp_ms": 1384.615725}
+    short = rendered.passage_evaluation_coverage(
+        {"duration_seconds": 1.6},
+        truth,
+    )
+    complete = rendered.passage_evaluation_coverage(
+        {"duration_seconds": 3.2},
+        truth,
+    )
+
+    assert short["post_crossing_ms"] == pytest.approx(215.384275)
+    assert short["minimum_post_crossing_ms"] == 750.0
+    assert short["decision_tail_complete"] is False
+    assert complete["decision_tail_complete"] is True
+
+
+def test_perception_handoff_summary_reports_track_and_detection_gap() -> None:
+    summary = rendered.perception_handoff_summary(
+        {
+            "roles": {
+                "inside": {
+                    "tracked_frames": [0, 1, 2],
+                    "detected_frames": [0, 1, 2, 3],
+                },
+                "outside": {
+                    "tracked_frames": [5, 6],
+                    "detected_frames": [4, 5, 6],
+                },
+            }
+        },
+        {"direction": "exit", "timestamp_ms": 250.0},
+        fps=10.0,
+    )
+
+    assert summary == {
+        "source_role": "inside",
+        "destination_role": "outside",
+        "source_last_track_ms": 200.0,
+        "destination_first_track_ms": 500.0,
+        "track_gap_ms": 300.0,
+        "source_last_track_from_crossing_ms": -50.0,
+        "destination_first_track_from_crossing_ms": 250.0,
+        "source_last_detection_ms": 300.0,
+        "destination_first_detection_ms": 400.0,
+        "detection_gap_ms": 100.0,
+        "destination_track_formed": True,
+    }
+
+
+def test_render_resolutions_keep_fidelity_default_and_fast_sweep_size() -> None:
+    assert (rendered.DEFAULT_RENDER_WIDTH, rendered.DEFAULT_RENDER_HEIGHT) == (1920, 1080)
+    assert (rendered.FAST_RENDER_WIDTH, rendered.FAST_RENDER_HEIGHT) == (640, 360)
+
+
+def test_blender_discovery_prefers_explicit_binary(tmp_path: Path) -> None:
+    fake = tmp_path / "blender.exe"
+    fake.write_bytes(b"fake")
+    assert rendered.discover_blender(fake) == fake.resolve()
+
+
+def test_reused_render_requires_same_physical_spec() -> None:
+    requested = {"direction": "entry", "fps": 15.0, "output_dir": "new"}
+    rendered._validate_reused_spec(
+        {"direction": "entry", "fps": 15.0, "output_dir": "old", "renderer": {"version": "bound"}},
+        requested,
+    )
+    with pytest.raises(ValueError, match="cached render owns fps"):
+        rendered._validate_reused_spec(
+            {"direction": "entry", "fps": 30.0},
+            requested,
+        )
+
+
+def test_production_tape_uses_production_pose_enricher_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frame = np.zeros((360, 640, 3), dtype=np.uint8)
+    assert cv2.imwrite(str(tmp_path / "inside-0000.png"), frame)
+    assert cv2.imwrite(str(tmp_path / "outside-0000.png"), frame)
+    keypoints = tuple((float(index), float(index + 1), 0.9) for index in range(17))
+    fake_results = [
+        SimpleNamespace(
+            tracker_active_ids=[7],
+            tracker_lost_ids=[],
+            detection_rows=np.ones((1, 6), dtype=np.float32),
+            person_tracks=[
+                PersonTrack(
+                    track_id=7,
+                    bbox=(100, 50, 300, 350),
+                    confidence=0.8,
+                    pose_keypoints=keypoints,
+                )
+            ],
+        ),
+        SimpleNamespace(
+            tracker_active_ids=[],
+            tracker_lost_ids=[],
+            detection_rows=np.empty((0, 6), dtype=np.float32),
+            person_tracks=[],
+        ),
+    ]
+
+    class FakeProductionTracker:
+        last_topdown_pose_fresh_instances = 0
+        last_topdown_pose_cached_instances = 1
+
+        def track_frames(self, frames, *, stream_indices, detector_frames):
+            assert len(frames) == len(detector_frames) == 2
+            assert stream_indices == [0, 1]
+            return fake_results
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(
+        rendered,
+        "create_person_tracker",
+        lambda _config, *, frame_rates: FakeProductionTracker(),
+    )
+    production = SimpleNamespace(
+        app=SimpleNamespace(
+            model=SimpleNamespace(topdown_pose_input=(640, 384)),
+        )
+    )
+    manifest = {
+        "fps": 15.0,
+        "source_frames": 1,
+        "images": [
+            {"role": "inside", "source_frame": 0, "path": "inside-0000.png"},
+            {"role": "outside", "source_frame": 0, "path": "outside-0000.png"},
+        ],
+    }
+
+    tape, stats = rendered._production_tape(
+        output_dir=tmp_path,
+        manifest=manifest,
+        production=production,
+    )
+
+    assert len(tape.observations) == 1
+    assert tape.observations[0]["pose_keypoints"] == [list(point) for point in keypoints]
+    assert stats["roles"]["inside"]["pose_matched_frames"] == [0]
+    assert stats["pose"] == {"fresh_instances": 0, "cached_instances": 1}
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    (("fps", 2.0, "fps"), ("duration_seconds", 60.0, "duration"), ("width", 200, "render size")),
+)
+def test_render_spec_rejects_unbounded_pilot_values(
+    tmp_path: Path,
+    field: str,
+    value: float,
+    message: str,
+) -> None:
+    kwargs = dict(
+        output_dir=tmp_path,
+        direction="entry",
+        fps=15.0,
+        duration_seconds=3.2,
+        width=640,
+        height=360,
+        route_x_m=2.9,
+        clip="Walk_Loop",
+    )
+    kwargs[field] = value
+    with pytest.raises(ValueError, match=message):
+        rendered.build_render_spec(**kwargs)

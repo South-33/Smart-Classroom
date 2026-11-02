@@ -1,0 +1,241 @@
+"""Blender worker for the offline rendered-observation Passage pilot.
+
+This module is executed by Blender, not the SmartCampus Python environment.
+It owns only RGB generation from a bound physical route specification. The
+host process owns perception, tracking, Passage replay and reporting.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+import time
+
+import bpy
+from mathutils import Vector
+
+
+def _args() -> argparse.Namespace:
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spec", type=Path, required=True)
+    return parser.parse_args(argv)
+
+
+def _frame_set(scene, value: float) -> None:
+    base = math.floor(float(value))
+    scene.frame_set(base, subframe=float(value) - base)
+
+
+def _make_glass_transmissive() -> None:
+    for obj in bpy.context.scene.objects:
+        if obj.type != "MESH" or obj.name not in {"fixed_glass", "display_glass"}:
+            continue
+        material = bpy.data.materials.new(obj.name + "_rendered_observation_glass")
+        material.use_nodes = True
+        material.diffuse_color = (0.8, 0.9, 1.0, 0.12)
+        principled = material.node_tree.nodes.get("Principled BSDF")
+        if principled is not None:
+            principled.inputs["Base Color"].default_value = (0.8, 0.9, 1.0, 1.0)
+            principled.inputs["Roughness"].default_value = 0.1
+            transmission = principled.inputs.get("Transmission Weight") or principled.inputs.get("Transmission")
+            if transmission is not None:
+                transmission.default_value = 0.95
+        obj.data.materials.clear()
+        obj.data.materials.append(material)
+
+
+def _root_position(armature, root_bone) -> Vector:
+    return armature.matrix_world @ root_bone.head
+
+
+def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vector, Vector]:
+    existing = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(Path(spec["animation_glb"])))
+    imported = [obj for obj in bpy.context.scene.objects if obj not in existing]
+    armature = next(obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE")
+    for obj in imported:
+        if obj.name.lower().startswith("icosphere"):
+            obj.hide_render = True
+    route_root = bpy.data.objects.new("PassageRouteRoot", None)
+    bpy.context.collection.objects.link(route_root)
+    for obj in imported:
+        if obj.parent is not None:
+            continue
+        world = obj.matrix_world.copy()
+        obj.parent = route_root
+        obj.matrix_world = world
+    action = bpy.data.actions.get(str(spec["clip"]))
+    if action is None:
+        raise RuntimeError(f"animation clip not found: {spec['clip']}")
+    armature.animation_data_create()
+    armature.animation_data.action = action
+    root_bone = armature.pose.bones.get("Root") or armature.pose.bones[0]
+    start_frame, end_frame = (float(action.frame_range[0]), float(action.frame_range[1]))
+    clip_frames = end_frame - start_frame
+    if clip_frames <= 1e-6:
+        raise RuntimeError("rendered observation requires a root-motion animation clip")
+
+    scene = bpy.context.scene
+    direction = str(spec["direction"])
+    expected_sign = 1.0 if direction == "entry" else -1.0
+    route_root.location = (0.0, 0.0, 0.0)
+    route_root.rotation_euler[2] = 0.0
+    bpy.context.view_layer.update()
+    _frame_set(scene, start_frame)
+    root_start = _root_position(armature, root_bone).copy()
+    _frame_set(scene, end_frame)
+    root_end = _root_position(armature, root_bone).copy()
+    stride = root_end - root_start
+    if stride.y * expected_sign <= 0.05:
+        route_root.rotation_euler[2] = math.pi
+        bpy.context.view_layer.update()
+        _frame_set(scene, start_frame)
+        root_start = _root_position(armature, root_bone).copy()
+        _frame_set(scene, end_frame)
+        root_end = _root_position(armature, root_bone).copy()
+        stride = root_end - root_start
+    if stride.y * expected_sign <= 0.05:
+        raise RuntimeError(
+            f"{spec['clip']} root motion does not travel in requested {direction} direction: "
+            f"delta_y={stride.y:.4f}"
+        )
+
+    route_x = float(spec["route_x_m"])
+    start_y = float(spec["start_y_m"])
+    base_location = Vector((route_x - root_start.x, start_y - root_start.y, 0.0))
+    return route_root, armature, root_bone, action, clip_frames, stride, base_location
+
+
+def _build_cameras(spec: dict) -> dict[str, object]:
+    cameras = {}
+    for role, payload in spec["cameras"].items():
+        data = bpy.data.cameras.new(role)
+        data.angle_x = math.radians(float(payload["hfov_deg"]))
+        camera = bpy.data.objects.new(role, data)
+        bpy.context.collection.objects.link(camera)
+        camera.location = tuple(float(value) for value in payload["origin"])
+        camera.rotation_euler = Vector(payload["forward"]).to_track_quat("-Z", "Y").to_euler()
+        cameras[role] = camera
+    return cameras
+
+
+def _configure_scene(spec: dict) -> None:
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = int(spec["width"])
+    scene.render.resolution_y = int(spec["height"])
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    world = scene.world or bpy.data.worlds.new("World")
+    scene.world = world
+    world.color = (0.22, 0.22, 0.22)
+
+    bpy.ops.object.light_add(type="AREA", location=(1.5, 2.5, 2.6))
+    key = bpy.context.object
+    key.data.energy = 1100
+    key.data.size = 5.0
+    bpy.ops.object.light_add(type="AREA", location=(2.9, -1.0, 2.4))
+    fill = bpy.context.object
+    fill.data.energy = 700
+    fill.data.size = 4.0
+
+
+def render(spec_path: Path) -> dict:
+    spec_bytes = spec_path.read_bytes()
+    spec = json.loads(spec_bytes.decode("utf-8"))
+    output = Path(spec["output_dir"])
+    output.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(Path(spec["scene_glb"])))
+    _make_glass_transmissive()
+    route_root, armature, root_bone, action, clip_frames, stride, base_location = _build_actor(spec)
+    cameras = _build_cameras(spec)
+    _configure_scene(spec)
+
+    fps = float(spec["fps"])
+    clip_fps = float(spec["clip_fps"])
+    source_frames = int(round(float(spec["duration_seconds"]) * fps)) + 1
+    action_start = float(action.frame_range[0])
+    samples: list[dict] = []
+    images: list[dict] = []
+    scene = bpy.context.scene
+    render_started = time.perf_counter()
+    for source_frame in range(source_frames):
+        timestamp_ms = source_frame / fps * 1000.0
+        animation_frame = source_frame / fps * clip_fps
+        cycle = int(math.floor(animation_frame / clip_frames))
+        phase = action_start + (animation_frame - cycle * clip_frames)
+        route_root.location = base_location + stride * cycle
+        _frame_set(scene, phase)
+        root_world = _root_position(armature, root_bone)
+        samples.append(
+            {
+                "source_frame": source_frame,
+                "timestamp_ms": round(timestamp_ms, 6),
+                "animation_frame": round(phase, 6),
+                "cycle": cycle,
+                "root_m": [round(float(value), 8) for value in root_world],
+            }
+        )
+        for role, camera in cameras.items():
+            scene.camera = camera
+            path = output / f"{role}-{source_frame:04d}.png"
+            scene.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True)
+            images.append(
+                {
+                    "role": role,
+                    "source_frame": source_frame,
+                    "timestamp_ms": round(timestamp_ms, 6),
+                    "path": path.name,
+                }
+            )
+
+    manifest = {
+        "schema_version": 1,
+        "spec_sha256": hashlib.sha256(spec_bytes).hexdigest(),
+        "renderer": dict(spec.get("renderer") or {}),
+        "fps": fps,
+        "duration_seconds": float(spec["duration_seconds"]),
+        "source_frames": source_frames,
+        "direction": spec["direction"],
+        "clip": spec["clip"],
+        "clip_fps": clip_fps,
+        "clip_frame_range": [float(action.frame_range[0]), float(action.frame_range[1])],
+        "root_stride_m": [round(float(value), 8) for value in stride],
+        "samples": samples,
+        "images": images,
+        "render_seconds": time.perf_counter() - render_started,
+        "total_seconds": time.perf_counter() - started,
+    }
+    (output / "render-manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return manifest
+
+
+def main() -> None:
+    args = _args()
+    result = render(args.spec.resolve())
+    print(
+        "PASSAGE_RENDERED_OBSERVATION="
+        + json.dumps(
+            {
+                "source_frames": result["source_frames"],
+                "render_seconds": result["render_seconds"],
+                "total_seconds": result["total_seconds"],
+            },
+            sort_keys=True,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

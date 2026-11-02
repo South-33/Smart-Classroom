@@ -1,0 +1,726 @@
+"""Offline camera-RGB to production-observation Passage pilot.
+
+The route is synthetic. Blender produces RGB only. The SmartCampus host then
+runs the configured frozen detector, production TrackTrack, pose model/matcher
+and installed Passage runtime. Physical truth stays separate from RuntimeTape.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+from typing import Any, Mapping, Sequence
+
+import cv2
+
+from pipeline.detection.prepare import prepare_detector_frame_for_shape
+from pipeline.passage.scene_crossing import DECISION_DELAY_MS, SAMPLE_PERIOD_MS, SceneCrossingRuntime
+from pipeline.passage.training.geometry import recording_constrained_cameras
+from pipeline.passage.training.physical_worlds import Scene
+from pipeline.passage.training.runtime_replay import replay_runtime_tape
+from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape, TrackBoundary
+from pipeline.passage.training.source_binding import (
+    require_stable_source_binding,
+    sha256_file,
+    source_bindings,
+)
+from pipeline.runtime.backends import create_person_tracker
+from pipeline.runtime.config import load_production_config, preferred_runtime_artifact
+
+
+ROOT = Path(__file__).resolve().parents[3]
+SCENE_DIR = ROOT / "pipeline/passage/training/scenes/classroom"
+SCENE_GLb = SCENE_DIR / "classroom.glb"
+SCENE_JSON = SCENE_DIR / "scene.json"
+MOTION_GLb = ROOT / "pipeline/passage/training/assets/human-motion/locomotion.glb"
+BLENDER_WORKER = Path(__file__).with_name("rendered_observation_blender.py")
+DEFAULT_OUTPUT_ROOT = ROOT / "pipeline/passage/training/output/rendered-observation"
+MIN_POST_CROSSING_DECISION_MS = DECISION_DELAY_MS + SAMPLE_PERIOD_MS
+DEFAULT_RENDER_WIDTH = 1920
+DEFAULT_RENDER_HEIGHT = 1080
+FAST_RENDER_WIDTH = 640
+FAST_RENDER_HEIGHT = 360
+
+
+def _relative(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(resolved)
+
+
+def _binding_digest(binding: Mapping[str, str]) -> str:
+    payload = json.dumps(dict(binding), sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def discover_blender(explicit: str | Path | None = None) -> Path:
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    env = os.environ.get("BLENDER_EXE")
+    if env:
+        candidates.append(Path(env).expanduser())
+    on_path = shutil.which("blender")
+    if on_path:
+        candidates.append(Path(on_path))
+    candidates.extend(
+        sorted(
+            (ROOT / ".codex/tools").glob("blender-*/blender.exe"),
+            reverse=True,
+        )
+    )
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved.is_file():
+            return resolved
+    raise FileNotFoundError(
+        "Blender was not found. Pass --blender, set BLENDER_EXE, put blender on PATH, "
+        "or keep a portable build under .codex/tools/blender-*/blender.exe."
+    )
+
+
+def _scene_camera_origins() -> tuple[tuple[str, tuple[float, float, float]], ...]:
+    payload = json.loads(SCENE_JSON.read_text(encoding="utf-8"))
+    cameras = payload.get("cameras") or {}
+    return tuple(
+        (str(role), tuple(float(value) for value in row["origin_m"]))
+        for role, row in sorted(cameras.items())
+    )
+
+
+def active_camera_payload() -> dict[str, dict[str, Any]]:
+    scene = Scene(camera_origins=_scene_camera_origins())
+    cameras = recording_constrained_cameras(scene=scene)
+    return {
+        role: {
+            "slot_id": str(camera.slot_id),
+            "origin": [float(value) for value in camera.origin],
+            "forward": [float(value) for value in camera.forward],
+            "hfov_deg": float(camera.hfov_deg),
+            "hfov_source": str(camera.hfov_source),
+        }
+        for role, camera in sorted(cameras.items())
+    }
+
+
+def route_start_y(direction: str) -> float:
+    if direction == "entry":
+        return -1.35
+    if direction == "exit":
+        return 1.35
+    raise ValueError("direction must be entry or exit")
+
+
+def build_render_spec(
+    *,
+    output_dir: Path,
+    direction: str,
+    fps: float,
+    duration_seconds: float,
+    width: int,
+    height: int,
+    route_x_m: float,
+    clip: str,
+) -> dict[str, Any]:
+    if direction not in {"entry", "exit"}:
+        raise ValueError("direction must be entry or exit")
+    if not math.isfinite(fps) or fps < 5.0 or fps > 60.0:
+        raise ValueError("fps must be finite and in [5, 60]")
+    if not math.isfinite(duration_seconds) or not 1.0 <= duration_seconds <= 30.0:
+        raise ValueError("duration must be finite and in [1, 30] seconds")
+    if width < 320 or height < 240 or width > 3840 or height > 2160:
+        raise ValueError("render size must be between 320x240 and 3840x2160")
+    if not math.isfinite(route_x_m):
+        raise ValueError("route x must be finite")
+    return {
+        "schema_version": 1,
+        "scene_glb": str(SCENE_GLb.resolve()),
+        "animation_glb": str(MOTION_GLb.resolve()),
+        "output_dir": str(output_dir.resolve()),
+        "direction": direction,
+        "clip": str(clip),
+        "clip_fps": 24.0,
+        "fps": float(fps),
+        "duration_seconds": float(duration_seconds),
+        "width": int(width),
+        "height": int(height),
+        "route_x_m": float(route_x_m),
+        "start_y_m": route_start_y(direction),
+        "cameras": active_camera_payload(),
+    }
+
+
+def physical_crossing(manifest: Mapping[str, Any], direction: str) -> dict[str, Any]:
+    samples = list(manifest.get("samples") or ())
+    expected_sign = 1.0 if direction == "entry" else -1.0
+    for before, after in zip(samples, samples[1:]):
+        first_y = float(before["root_m"][1])
+        second_y = float(after["root_m"][1])
+        if (first_y * expected_sign) <= 0.0 < (second_y * expected_sign):
+            span = second_y - first_y
+            if abs(span) <= 1e-12:
+                continue
+            fraction = -first_y / span
+            timestamp_ms = float(before["timestamp_ms"]) + fraction * (
+                float(after["timestamp_ms"]) - float(before["timestamp_ms"])
+            )
+            return {
+                "direction": direction,
+                "timestamp_ms": round(timestamp_ms, 6),
+                "before_frame": int(before["source_frame"]),
+                "after_frame": int(after["source_frame"]),
+            }
+    raise RuntimeError("rendered route did not cross the classroom partition")
+
+
+def passage_evaluation_coverage(
+    manifest: Mapping[str, Any],
+    truth: Mapping[str, Any],
+) -> dict[str, Any]:
+    """State whether the rendered tail can contain a delayed Passage decision.
+
+    A short geometry probe is still useful for camera/perception inspection, but
+    absence of an event is not evidence of a model miss when the clip ends before
+    the fixed decoder delay can elapse. One model sample is added for phase
+    quantization at the end of the rendered sequence.
+    """
+    post_crossing_ms = max(
+        0.0,
+        float(manifest["duration_seconds"]) * 1000.0
+        - float(truth["timestamp_ms"]),
+    )
+    return {
+        "post_crossing_ms": round(post_crossing_ms, 6),
+        "minimum_post_crossing_ms": round(MIN_POST_CROSSING_DECISION_MS, 6),
+        "decision_tail_complete": (
+            post_crossing_ms >= MIN_POST_CROSSING_DECISION_MS - 1e-9
+        ),
+    }
+
+
+def perception_handoff_summary(
+    perception: Mapping[str, Any],
+    truth: Mapping[str, Any],
+    *,
+    fps: float,
+) -> dict[str, Any]:
+    """Summarize the camera-local handoff produced by the perception stack."""
+    direction = str(truth["direction"])
+    source_role, destination_role = (
+        ("outside", "inside") if direction == "entry" else ("inside", "outside")
+    )
+    roles = perception.get("roles") or {}
+    source = roles.get(source_role) or {}
+    destination = roles.get(destination_role) or {}
+    frame_ms = 1000.0 / float(fps)
+    crossing_ms = float(truth["timestamp_ms"])
+
+    def frame_time(frames: Any, *, first: bool) -> float | None:
+        values = [int(value) for value in (frames or ())]
+        if not values:
+            return None
+        frame_index = min(values) if first else max(values)
+        return float(frame_index) * frame_ms
+
+    source_last_track_ms = frame_time(source.get("tracked_frames"), first=False)
+    destination_first_track_ms = frame_time(destination.get("tracked_frames"), first=True)
+    source_last_detection_ms = frame_time(source.get("detected_frames"), first=False)
+    destination_first_detection_ms = frame_time(destination.get("detected_frames"), first=True)
+
+    def gap(first_ms: float | None, second_ms: float | None) -> float | None:
+        if first_ms is None or second_ms is None:
+            return None
+        return round(second_ms - first_ms, 3)
+
+    def relative(value_ms: float | None) -> float | None:
+        if value_ms is None:
+            return None
+        return round(value_ms - crossing_ms, 3)
+
+    return {
+        "source_role": source_role,
+        "destination_role": destination_role,
+        "source_last_track_ms": None if source_last_track_ms is None else round(source_last_track_ms, 3),
+        "destination_first_track_ms": (
+            None if destination_first_track_ms is None else round(destination_first_track_ms, 3)
+        ),
+        "track_gap_ms": gap(source_last_track_ms, destination_first_track_ms),
+        "source_last_track_from_crossing_ms": relative(source_last_track_ms),
+        "destination_first_track_from_crossing_ms": relative(destination_first_track_ms),
+        "source_last_detection_ms": (
+            None if source_last_detection_ms is None else round(source_last_detection_ms, 3)
+        ),
+        "destination_first_detection_ms": (
+            None if destination_first_detection_ms is None else round(destination_first_detection_ms, 3)
+        ),
+        "detection_gap_ms": gap(source_last_detection_ms, destination_first_detection_ms),
+        "destination_track_formed": destination_first_track_ms is not None,
+    }
+
+
+def _blender_version(blender: Path) -> str:
+    result = subprocess.run(
+        [str(blender), "--version"],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return " | ".join(line.strip() for line in result.stdout.splitlines()[:2] if line.strip())
+
+
+def _run_blender(blender: Path, spec_path: Path) -> None:
+    result = subprocess.run(
+        [
+            str(blender),
+            "--background",
+            "--factory-startup",
+            "--python-exit-code",
+            "1",
+            "--python",
+            str(BLENDER_WORKER),
+            "--",
+            "--spec",
+            str(spec_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode:
+        output = "\n".join((result.stdout + "\n" + result.stderr).splitlines()[-40:])
+        raise RuntimeError(f"Blender rendered-observation worker failed:\n{output}")
+
+
+def _validate_reused_spec(existing: Mapping[str, Any], requested: Mapping[str, Any]) -> None:
+    for key, value in requested.items():
+        if key == "output_dir":
+            continue
+        if existing.get(key) != value:
+            raise ValueError(
+                f"--reuse-render requested {key}={value!r}, but cached render owns "
+                f"{key}={existing.get(key)!r}; rerender instead"
+            )
+
+
+def _model_paths() -> tuple[Any, Path, Path, Path, Path]:
+    production = load_production_config()
+    detector = Path(
+        preferred_runtime_artifact(
+            production.app.model.yolo_model,
+            production.app.model.yolo_engine_path,
+        )
+    ).resolve()
+    pose_value = production.app.model.topdown_pose_model
+    if not pose_value:
+        raise RuntimeError("production config has no top-down pose model")
+    pose = Path(
+        preferred_runtime_artifact(
+            pose_value,
+            production.app.model.topdown_pose_engine_path,
+        )
+    ).resolve()
+    if not production.passage.model_path:
+        raise RuntimeError("production config has no Passage model")
+    passage = Path(production.passage.model_path).resolve()
+    tracker = Path(production.app.model.tracker).resolve()
+    for path in (detector, pose, passage, tracker):
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    return production, detector, pose, passage, tracker
+
+
+def _frame_map(output_dir: Path, manifest: Mapping[str, Any]) -> dict[tuple[str, int], Path]:
+    return {
+        (str(row["role"]), int(row["source_frame"])): output_dir / str(row["path"])
+        for row in manifest["images"]
+    }
+
+
+def _production_tape(
+    *,
+    output_dir: Path,
+    manifest: Mapping[str, Any],
+    production: Any,
+) -> tuple[RuntimeTape, dict[str, Any]]:
+    fps = float(manifest["fps"])
+    frame_count = int(manifest["source_frames"])
+    frame_paths = _frame_map(output_dir, manifest)
+    roles = (("inside", "A", 0), ("outside", "B", 1))
+    input_width, input_height = tuple(int(value) for value in production.app.model.topdown_pose_input)
+    detector_shape = (input_height, input_width)
+    tracker = create_person_tracker(production.app, frame_rates=[fps, fps])
+    observations: list[dict[str, Any]] = []
+    samples: list[CameraSample] = []
+    boundaries: list[TrackBoundary] = []
+    previous_known = {"A": set(), "B": set()}
+    censored_births: set[tuple[str, int]] = set()
+    stats = {
+        role: {
+            "detected_frames": [],
+            "tracked_frames": [],
+            "pose_matched_frames": [],
+            "track_ids": set(),
+        }
+        for role, _, _ in roles
+    }
+    pose_stats = {
+        "fresh_instances": 0,
+        "cached_instances": 0,
+    }
+    started = time.perf_counter()
+    last_timestamp_ms = 0.0
+    try:
+        for frame_index in range(frame_count):
+            timestamp_ms = frame_index / fps * 1000.0
+            originals = [
+                cv2.imread(str(frame_paths[("inside", frame_index)])),
+                cv2.imread(str(frame_paths[("outside", frame_index)])),
+            ]
+            if any(frame is None for frame in originals):
+                raise RuntimeError(f"could not read rendered frame {frame_index}")
+            prepared = [
+                prepare_detector_frame_for_shape(frame, detector_shape)
+                for frame in originals
+            ]
+            tracked = tracker.track_frames(
+                originals,
+                stream_indices=[0, 1],
+                detector_frames=prepared,
+            )
+            pose_stats["fresh_instances"] += int(
+                getattr(tracker, "last_topdown_pose_fresh_instances", 0)
+            )
+            pose_stats["cached_instances"] += int(
+                getattr(tracker, "last_topdown_pose_cached_instances", 0)
+            )
+            for role, slot_id, stream_index in roles:
+                result = tracked[stream_index]
+                samples.append(
+                    CameraSample(
+                        slot_id=slot_id,
+                        camera_role=role,
+                        timestamp_ms=timestamp_ms,
+                        frame_index=frame_index,
+                    )
+                )
+                known = set(int(value) for value in result.tracker_active_ids) | set(
+                    int(value) for value in result.tracker_lost_ids
+                )
+                if frame_index == 0:
+                    censored_births.update((slot_id, track_id) for track_id in known)
+                for retired_id in sorted(previous_known[slot_id] - known):
+                    boundaries.append(
+                        TrackBoundary(
+                            slot_id=slot_id,
+                            camera_role=role,
+                            local_track_id=retired_id,
+                            kind="retired",
+                            timestamp_ms=timestamp_ms,
+                            frame_index=frame_index,
+                        )
+                    )
+                previous_known[slot_id] = known
+                if result.detection_rows is not None and len(result.detection_rows):
+                    stats[role]["detected_frames"].append(frame_index)
+                if result.person_tracks:
+                    stats[role]["tracked_frames"].append(frame_index)
+                if any(track.pose_keypoints is not None for track in result.person_tracks):
+                    stats[role]["pose_matched_frames"].append(frame_index)
+                height, width = originals[stream_index].shape[:2]
+                for track in result.person_tracks:
+                    track_id = int(track.track_id)
+                    stats[role]["track_ids"].add(track_id)
+                    points = track.pose_keypoints
+                    pose_points = (
+                        [[0.0, 0.0, 0.0] for _ in range(17)]
+                        if points is None
+                        else [list(map(float, point)) for point in points]
+                    )
+                    observations.append(
+                        {
+                            "slot_id": slot_id,
+                            "camera_role": role,
+                            "local_track_id": track_id,
+                            "timestamp_ms": timestamp_ms,
+                            "frame_index": frame_index,
+                            "bbox": [int(value) for value in track.bbox],
+                            "frame_size": [int(width), int(height)],
+                            "detection_confidence": float(track.confidence),
+                            "association": {
+                                "stage": track.association_stage,
+                                "cost": track.association_cost,
+                                "margin": track.association_margin,
+                                "reciprocal": track.association_reciprocal,
+                            },
+                            "pose_keypoints": pose_points,
+                        }
+                    )
+            last_timestamp_ms = timestamp_ms
+    finally:
+        tracker.close()
+
+    for role, slot_id, _ in roles:
+        for track_id in sorted(previous_known[slot_id]):
+            boundaries.append(
+                TrackBoundary(
+                    slot_id=slot_id,
+                    camera_role=role,
+                    local_track_id=track_id,
+                    kind="censored",
+                    timestamp_ms=last_timestamp_ms,
+                    frame_index=frame_count - 1,
+                )
+            )
+    tape = RuntimeTape(
+        tuple(observations),
+        tuple(boundaries),
+        censored_births=frozenset(censored_births),
+        camera_samples=tuple(samples),
+    )
+    rendered_stats = {
+        role: {
+            key: sorted(value) if isinstance(value, set) else value
+            for key, value in role_stats.items()
+        }
+        for role, role_stats in stats.items()
+    }
+    return tape, {
+        "seconds": time.perf_counter() - started,
+        "observation_count": len(observations),
+        "boundary_count": len(boundaries),
+        "censored_births": [list(value) for value in sorted(censored_births)],
+        "pose": pose_stats,
+        "roles": rendered_stats,
+    }
+
+
+def _write_tape(path: Path, tape: RuntimeTape) -> None:
+    payload = {
+        "schema_version": 1,
+        "observations": list(tape.observations),
+        "boundaries": [asdict(value) for value in tape.boundaries],
+        "censored_births": [list(value) for value in sorted(tape.censored_births)],
+        "camera_samples": [asdict(value) for value in tape.camera_samples],
+    }
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def run(args: argparse.Namespace) -> dict[str, Any]:
+    output_dir = args.output.resolve()
+    if output_dir.exists() and not args.reuse_render:
+        if not args.overwrite:
+            raise FileExistsError(f"output exists; use --overwrite or --reuse-render: {output_dir}")
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    sources_before = source_bindings()
+    production, detector_model, pose_model, passage_model, tracker_model = _model_paths()
+    requested_spec = build_render_spec(
+        output_dir=output_dir,
+        direction=args.direction,
+        fps=args.fps,
+        duration_seconds=args.duration,
+        width=args.width,
+        height=args.height,
+        route_x_m=args.route_x,
+        clip=args.clip,
+    )
+    spec_path = output_dir / "render-spec.json"
+    render_manifest_path = output_dir / "render-manifest.json"
+    if args.reuse_render:
+        if not spec_path.is_file() or not render_manifest_path.is_file():
+            raise FileNotFoundError("--reuse-render requires render-spec.json and render-manifest.json")
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        _validate_reused_spec(spec, requested_spec)
+    else:
+        blender = discover_blender(args.blender)
+        spec = {
+            **requested_spec,
+            "renderer": {
+                "blender_version": _blender_version(blender),
+                "worker_sha256": sha256_file(BLENDER_WORKER),
+            },
+        }
+        spec_path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        _run_blender(blender, spec_path)
+    if not render_manifest_path.is_file():
+        raise FileNotFoundError(f"render manifest missing: {render_manifest_path}")
+    render_manifest = json.loads(render_manifest_path.read_text(encoding="utf-8"))
+    if render_manifest.get("spec_sha256") != sha256_file(spec_path):
+        raise RuntimeError("render manifest is not bound to the current render specification")
+    truth = physical_crossing(render_manifest, args.direction)
+    coverage = passage_evaluation_coverage(render_manifest, truth)
+
+    tape, perception = _production_tape(
+        output_dir=output_dir,
+        manifest=render_manifest,
+        production=production,
+    )
+    handoff = perception_handoff_summary(
+        perception,
+        truth,
+        fps=float(render_manifest["fps"]),
+    )
+    tape_path = output_dir / "runtime-tape.json"
+    _write_tape(tape_path, tape)
+
+    runtime = SceneCrossingRuntime(checkpoint_path=passage_model, run_id=f"rendered-{args.direction}")
+    scores: list[dict[str, Any]] = []
+
+    def capture(_timestamp_ms: float, snapshot: Mapping[str, Any]) -> None:
+        latest = snapshot.get("latest_scores")
+        if latest:
+            scores.append(dict(latest))
+
+    passage_started = time.perf_counter()
+    snapshot = replay_runtime_tape(runtime, tape, on_advance=capture)
+    passage_seconds = time.perf_counter() - passage_started
+    score_key = f"{args.direction}_probability"
+    peak = max(scores, key=lambda row: float(row.get(score_key, 0.0))) if scores else None
+    events = list(snapshot.get("events") or ())
+    raw_expected_direction_emitted = any(
+        str(event.get("direction")) == args.direction for event in events
+    )
+    expected_direction_emitted = (
+        raw_expected_direction_emitted
+        if coverage["decision_tail_complete"]
+        else None
+    )
+    require_stable_source_binding(sources_before)
+
+    limitations = [
+        "Camera placement follows the active recording-constrained synthetic profile; FOV, tilt and lens distortion are not calibrated intrinsics.",
+        "The classroom mesh is approximate and has no supplied furniture. Lighting is a fixed pilot setup, not measured exposure or photometry.",
+        "The Quaternius mannequin and authored motion are a detector-transfer starting point, not realistic body/clothing coverage.",
+        "This route is one controlled crossing, not an independent busy-world distribution or a model-qualification benchmark.",
+    ]
+    if (int(spec["width"]), int(spec["height"])) == (
+        FAST_RENDER_WIDTH,
+        FAST_RENDER_HEIGHT,
+    ):
+        limitations.append(
+            "The 640x360 render targets the detector's effective 16:9 content resolution for fast sweeps; confirm edge-sensitive observations at the 1920x1080 default because small render-sampling differences can change detector/tracker timing."
+        )
+    if not coverage["decision_tail_complete"]:
+        limitations.insert(
+            0,
+            "The rendered tail is shorter than the fixed Passage decision delay plus one model sample; raw events and scores are diagnostic only, and event absence is not a model miss.",
+        )
+
+    report = {
+        "schema_version": 1,
+        "purpose": "Offline rendered-camera Passage observation pilot",
+        "scope": (
+            "Synthetic physical route only. RGB is rendered offline, then passed through the configured "
+            "frozen detector, production TrackTrack, pose model/matcher and installed Passage runtime. "
+            "No real labels or recordings enter optimization."
+        ),
+        "spec": {
+            key: value
+            for key, value in spec.items()
+            if key not in {"scene_glb", "animation_glb", "output_dir"}
+        },
+        "physical_truth": truth,
+        "coverage": coverage,
+        "assets": {
+            "scene_glb": {"path": _relative(SCENE_GLb), "sha256": sha256_file(SCENE_GLb)},
+            "scene_json": {"path": _relative(SCENE_JSON), "sha256": sha256_file(SCENE_JSON)},
+            "animation_glb": {"path": _relative(MOTION_GLb), "sha256": sha256_file(MOTION_GLb)},
+            "detector": {"path": _relative(detector_model), "sha256": sha256_file(detector_model)},
+            "pose": {"path": _relative(pose_model), "sha256": sha256_file(pose_model)},
+            "passage": {"path": _relative(passage_model), "sha256": sha256_file(passage_model)},
+            "tracker": {"path": _relative(tracker_model), "sha256": sha256_file(tracker_model)},
+        },
+        "renderer": {
+            "version": (render_manifest.get("renderer") or {}).get("blender_version"),
+            "worker": _relative(BLENDER_WORKER),
+            "worker_sha256": (render_manifest.get("renderer") or {}).get("worker_sha256"),
+            "render_seconds": float(render_manifest.get("render_seconds", 0.0)),
+            "total_seconds": float(render_manifest.get("total_seconds", 0.0)),
+            "useful_seconds_per_wall_second": round(
+                float(render_manifest["duration_seconds"])
+                / max(float(render_manifest.get("render_seconds", 0.0)), 1e-9),
+                6,
+            ),
+        },
+        "perception": perception,
+        "perception_handoff": handoff,
+        "runtime_tape": {"path": tape_path.name, "sha256": sha256_file(tape_path)},
+        "passage": {
+            "seconds": passage_seconds,
+            "peak_expected_direction": peak,
+            "events": events,
+            "raw_expected_direction_emitted": raw_expected_direction_emitted,
+            "expected_direction_emitted": expected_direction_emitted,
+            "support_edges": snapshot.get("recent_support_edges") or [],
+            "support_decisions": snapshot.get("recent_support_decisions") or [],
+        },
+        "source_binding": {
+            "files": len(sources_before),
+            "sha256": _binding_digest(sources_before),
+        },
+        "limitations": limitations,
+    }
+    report_path = output_dir / "report.json"
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return {"report": _relative(report_path), **report}
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="dev.ps1 validate passage render",
+        description="Render one synthetic doorway crossing through production perception and Passage.",
+    )
+    parser.add_argument("--direction", choices=("entry", "exit"), default="entry")
+    parser.add_argument("--fps", type=float, default=15.0)
+    parser.add_argument("--duration", type=float, default=3.2)
+    parser.add_argument("--width", type=int, default=DEFAULT_RENDER_WIDTH)
+    parser.add_argument("--height", type=int, default=DEFAULT_RENDER_HEIGHT)
+    parser.add_argument("--route-x", type=float, default=2.90)
+    parser.add_argument("--clip", default="Walk_Loop")
+    parser.add_argument("--blender", type=Path)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="generated output directory; defaults to training/output/rendered-observation/pilot-DIRECTION",
+    )
+    parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument(
+        "--reuse-render",
+        action="store_true",
+        help="reuse an existing render-manifest and PNG frames, then rerun perception/Passage",
+    )
+    args = parser.parse_args(argv)
+    if args.output is None:
+        args.output = DEFAULT_OUTPUT_ROOT / f"pilot-{args.direction}"
+    result = run(args)
+    summary = {
+        "report": result["report"],
+        "direction": result["physical_truth"]["direction"],
+        "crossing_ms": result["physical_truth"]["timestamp_ms"],
+        "observations": result["perception"]["observation_count"],
+        "handoff": result["perception_handoff"],
+        "peak": result["passage"]["peak_expected_direction"],
+        "events": result["passage"]["events"],
+        "decision_tail_complete": result["coverage"]["decision_tail_complete"],
+        "expected_direction_emitted": result["passage"]["expected_direction_emitted"],
+    }
+    print(json.dumps(summary, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

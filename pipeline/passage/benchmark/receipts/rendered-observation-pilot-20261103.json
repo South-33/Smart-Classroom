@@ -1,0 +1,110 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Prove an offline RGB-to-production-observation Passage route and measure the first edge-fragment reconstruction attempt.",
+  "implementation": {
+    "command": "dev.ps1 validate passage render",
+    "renderer_source_sha256": "ba773d0aabe962c6e2af57994165061f5b13615a6f2341b3ec195548649c5d4f",
+    "blender_worker_sha256": "53c7c4a0c51e6a1f8376352873f4372bbb65d9d89a14756ffe1d8eef39e247e9",
+    "test_source_sha256": "de3939f1f7789db06510f38265ebc50f8c7e328254996abff79dc8262928024b",
+    "contract": "Blender renders synthetic RGB only. The host then uses the configured production person tracker, detector preparation, top-down pose enrichment and installed Passage runtime. Physical crossing truth stays separate from the numeric RuntimeTape.",
+    "source_binding": "A run is rejected if Passage/runtime source changes while rendering or perception is in progress. Reused RGB must match its bound physical render specification."
+  },
+  "assets": {
+    "scene_glb": {
+      "path": "pipeline/passage/training/scenes/classroom/classroom.glb",
+      "sha256": "36e71c2a015bb5210a3de36de1e490408a7aa2b3db4bf81f13d49a0837fb0b2e"
+    },
+    "animation_glb": {
+      "path": "pipeline/passage/training/assets/human-motion/locomotion.glb",
+      "sha256": "86be4c003ef661cbd118c33ea3c882239e3923572c8a5c9345715882b326b2b6"
+    },
+    "detector": {
+      "path": "pipeline/detection/models/yolo26n.pt",
+      "sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef"
+    },
+    "pose": {
+      "path": "pipeline/pose/models/yolo26n-pose.pt",
+      "sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9"
+    },
+    "tracker": {
+      "path": "pipeline/tracking/tracktrack.yaml",
+      "sha256": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+    },
+    "passage": {
+      "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+      "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    }
+  },
+  "current_source_binding_sha256": "9ed86b8197c22cb96913ab9cf75b56e19774a959f7bec7c33083478d05285f70",
+  "full_tail_pilots": {
+    "entry": {
+      "render": "1920x1080, 15 FPS, 3.2 s, route_x_m=2.90",
+      "observations": 38,
+      "fresh_pose_instances": 38,
+      "cached_pose_instances": 0,
+      "physical_crossing_ms": 1384.615718,
+      "decision_tail_complete": true,
+      "track_handoff_gap_ms": 600.0,
+      "detection_handoff_gap_ms": 133.333,
+      "peak_entry_probability": 0.789372,
+      "expected_direction_emitted": true,
+      "render_seconds": 70.224326
+    },
+    "exit": {
+      "render": "1920x1080, 15 FPS, 3.2 s, route_x_m=2.90",
+      "observations": 39,
+      "fresh_pose_instances": 39,
+      "cached_pose_instances": 0,
+      "physical_crossing_ms": 1384.615718,
+      "decision_tail_complete": true,
+      "track_handoff_gap_ms": 400.0,
+      "detection_handoff_gap_ms": 133.333,
+      "peak_exit_probability": 0.625109,
+      "expected_direction_emitted": true,
+      "render_seconds": 74.024369
+    }
+  },
+  "edge_fragment_diagnosis": {
+    "real_reviewed_miss": {
+      "session_id": "20261102_154149_abbea579",
+      "truth": "exit",
+      "p065_peak_exit_probability": 0.227435,
+      "source_last_bbox_px": [0, 676, 39, 963],
+      "source_last_height_fraction": 0.265741,
+      "source_last_width_fraction": 0.020313,
+      "source_last_detection_confidence": 0.199951,
+      "source_last_usable_pose_keypoints": 2,
+      "source_to_destination_first_observation_ms": 620.958
+    },
+    "route_x_2_50_diagnostic": {
+      "note": "Short 1.6 s render is geometry-only because it lacks a complete Passage decision tail.",
+      "source_last_bbox_px": [0, 348, 367, 1062],
+      "source_last_height_fraction": 0.661111,
+      "source_last_width_fraction": 0.191146,
+      "source_last_detection_confidence": 0.364103,
+      "source_last_usable_pose_keypoints": 2
+    },
+    "route_x_2_48_diagnostic": {
+      "note": "Short 1.6 s render is geometry-only because it lacks a complete Passage decision tail.",
+      "source_last_bbox_px": [0, 369, 344, 1061],
+      "source_last_height_fraction": 0.640741,
+      "source_last_width_fraction": 0.179167,
+      "source_last_detection_confidence": 0.332859,
+      "source_last_usable_pose_keypoints": 2
+    },
+    "nearer_cliff": "At route_x_m around 2.45 the detector loses the late doorway-edge observation instead of shrinking toward the real 39 px sliver; the last retained detection jumps to an earlier, centered body observation.",
+    "conclusion": "Lateral route position alone does not reproduce the reviewed miss. The current mannequin/camera/room appearance produces a large clipped body and then a detector cliff, while the real camera keeps a much smaller low-confidence sliver. Improve body/appearance, doorway occlusion and camera/optics fidelity before using rendered routes to train this exit failure."
+  },
+  "verification": {
+    "focused_tests": "11 passed",
+    "entry_and_exit": "Both current-source 1920x1080 full-tail pilots emit the physically expected direction through production perception and P065.",
+    "short_tail_policy": "Renders with less than the fixed Passage decision delay plus one model sample after the physical crossing are diagnostic-only; raw event absence is not scored as a model miss."
+  },
+  "limitations": [
+    "Camera placement uses the active recording-constrained synthetic profile, not calibrated intrinsics or lens distortion.",
+    "The classroom mesh and fixed lighting are approximate and do not reproduce measured exposure or furniture detail.",
+    "The Quaternius mannequin and one authored walk are not realistic clothing/body coverage.",
+    "The pilot proves transport and exposes observation gaps; it is not training-data qualification or a busy-world distribution."
+  ],
+  "decision": "Keep the rendered-observation harness. Use it as the next observation-fidelity tool, but do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by route position alone."
+}
