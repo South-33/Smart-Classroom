@@ -592,10 +592,26 @@ checkpoint commit. Quiet health does not establish loaded capacity.
 
 The capture-request change is checkpointed at commit `09168937`. Deployment
 alignment now passes at that commit with 654/654 payload files and live health
-still passes at 30 processed FPS per camera. The current retained gallery has no
-post-change occupied evidence: its newest retained capture is from 17:08 local,
+still passes at 30 processed FPS per camera. The retained gallery still has no
+post-change accepted capture: its newest retained capture is from 17:08 local,
 before the later policy deployment. Do not infer an acquisition gain from the
 existing gallery.
+
+A later audit of saved recording metadata found one short post-deployment person
+visit that the retained gallery alone hid. Across 190 background sessions from
+the 20:17 engine-run transition onward, only `20261102_212312_49c8cc43` contains
+a person track. The saved outside-camera frame visibly confirms a real person,
+and four 2 FPS metadata samples follow the same track while `face_checks` rises
+4 -> 9 -> 15 -> 21. The observed capture attempts alternate between PAD
+ambiguity (live scores about 0.91 and 0.82) and PAD-live quality rejection for
+low light / uncertain landmarks, with color noise in one sample. A maintained
+`freeze_half_sample` window for 21:23:00-21:24:30 contains zero captures, zero
+encounters and zero candidate scene frames. The durable receipt is
+`half-enrollment-20261102-2123-2124/post-change-acquisition-evidence.json`.
+This proves occupied post-change face work occurred and that retries continued,
+but it does not test the specific continue-after-two-good-captures change because
+the visit produced no accepted capture at all. Do not lower PAD or quality gates
+from this single nighttime visit.
 
 An off-path Jetson video replay over eight frozen November 2 windows was also
 run against the new collector. It retained zero candidate faces. This is not a
@@ -606,8 +622,9 @@ own benchmark receipt records that limitation. Keep this replay only as evidence
 that downsampled/low-rate recording cannot answer the capture-coverage question;
 do not use it to tune or reject the live collector.
 
-Next, freeze one later occupied sample collected under the new request policy.
-The evaluation is predeclared before that sample exists:
+Next, freeze one later occupied sample collected under the new request policy
+that actually produces accepted native identity evidence. The evaluation is
+predeclared before that sample exists:
 
 1. Freeze the native candidate store, runtime status and matching telemetry before
    review. Keep exact face/source bindings and scene evidence. Do not route any
