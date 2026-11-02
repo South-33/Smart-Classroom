@@ -1,8 +1,8 @@
-import { loadFaceTracker, type FaceTracker } from "../../src/faceTracker";
-import { startScan } from "../../src/enrollment/scan";
-import { guidanceHue, smoothGuidanceHeat } from "../../src/enrollment/guidanceHeat";
-import { coverSize } from "../../src/enrollment/preview";
-import { MIN_FACE_FOCUS, requiredFaceFocus } from "../../src/enrollment/quality";
+import { loadFaceTracker, type FaceTracker } from "../src/faceTracker";
+import { startScan } from "../src/enrollment/scan";
+import { guidanceHue, smoothGuidanceHeat } from "../src/enrollment/guidanceHeat";
+import { coverSize } from "../src/enrollment/preview";
+import { MIN_FACE_FOCUS, requiredFaceFocus } from "../src/enrollment/quality";
 
 const params = new URLSearchParams(location.search);
 const sourceUrl = params.get("video") ?? "/data/replay-sources/adversarial-fast-motion.MOV";

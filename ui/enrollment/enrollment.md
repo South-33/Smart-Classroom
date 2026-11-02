@@ -242,8 +242,8 @@ captures and 720px derivatives. It is not population or device-diversity proof.
 
 ## Verification
 
-For browser hill-climbing, use the dev-only harness at
-`experiment/perf-harness/`. It imports the production tracker and scan loop,
+For browser hill-climbing, use the dev-only harness at `perf-harness/`. It
+imports the production tracker and scan loop,
 starts model warm-up at the simulated name screen, replays a real video without
 an inference cap, and reports tracker time, delivered-frame cadence, guidance UI
 work, capture timing, JPEG encoding, hashing, payload bytes and long tasks. Raw

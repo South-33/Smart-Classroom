@@ -10,7 +10,7 @@ kept separate from the deterministic camera/CPU/GPU path.
    default is `data/replay-sources/adversarial-fast-motion.MOV`. Pass another
    Vite-served source with `?video=/data/...` when needed.
 2. Run `pnpm --dir ui/enrollment dev -- --host 127.0.0.1`.
-3. Open `/experiment/perf-harness/` in the browser/device being measured.
+3. Open `/perf-harness/` in the browser/device being measured.
 
 The page starts tracker warm-up immediately, as the production name screen does,
 then plays the video without an inference FPS cap. Source replays belong in
