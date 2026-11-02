@@ -23,6 +23,7 @@ from contextlib import closing
 import gzip
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -804,7 +805,7 @@ def runtime_risk_diagnostics(
     track_candidate_labels: dict[tuple[str, str, int], set[str]] = defaultdict(set)
     collision_pairs: dict[tuple[str, str, int, int, str], dict[str, Any]] = {}
     accepted_collision_pairs: set[tuple[str, str, int, int, str]] = set()
-    capture_results: dict[tuple, dict[str, set[str]]] = {}
+    capture_results: dict[tuple, dict[str, set[Any]]] = {}
     rows_without_capture_decision = 0
     capture_rows_without_run = 0
 
@@ -841,9 +842,25 @@ def runtime_risk_diagnostics(
                         capture = track.get("face_capture")
                         if isinstance(capture, dict) and isinstance(capture.get("source_frame_index"), int):
                             key = (source_namespace, camera, track_id, capture.get("track_epoch_frame_index"), capture["source_frame_index"])
-                            result = capture_results.setdefault(key, {"statuses": set(), "defects": set()})
+                            result = capture_results.setdefault(
+                                key,
+                                {
+                                    "statuses": set(),
+                                    "defects": set(),
+                                    "seed_reference_counts": set(),
+                                    "seed_similarity_values": set(),
+                                },
+                            )
                             result["statuses"].add(str(capture.get("status") or "unknown"))
                             result["defects"].update((capture.get("quality") or {}).get("defects", []))
+                            seed_count = capture.get("seed_reference_count")
+                            if isinstance(seed_count, int) and seed_count >= 0:
+                                result["seed_reference_counts"].add(seed_count)
+                            seed_similarity = capture.get("seed_similarity_min")
+                            if isinstance(seed_similarity, (int, float)) and math.isfinite(
+                                float(seed_similarity)
+                            ):
+                                result["seed_similarity_values"].add(float(seed_similarity))
                             capture_rows_without_run += int(not run_id)
                         else:
                             rows_without_capture_decision += 1
@@ -1020,6 +1037,28 @@ def runtime_risk_diagnostics(
             "match_result_status": dict(sorted(camera_status.items())),
             "match_result_pad_status": dict(sorted(camera_pad.items())),
         }
+    stable_capture_results = [
+        item
+        for item in capture_results.values()
+        if len(item["statuses"]) == 1
+    ]
+    stable_seed_counts = [
+        next(iter(item["seed_reference_counts"]))
+        for item in stable_capture_results
+        if len(item["seed_reference_counts"]) == 1
+    ]
+    stable_seed_similarities = [
+        next(iter(item["seed_similarity_values"]))
+        for item in stable_capture_results
+        if len(item["seed_similarity_values"]) == 1
+    ]
+    pad_two_seed_similarities = [
+        next(iter(item["seed_similarity_values"]))
+        for item in stable_capture_results
+        if next(iter(item["statuses"])) == "pad"
+        and item["seed_reference_counts"] == {2}
+        and len(item["seed_similarity_values"]) == 1
+    ]
     return {
         "date_prefixes": list(date_prefixes),
         "sessions_considered": sessions,
@@ -1034,6 +1073,34 @@ def runtime_risk_diagnostics(
             "status_counts": dict(Counter(next(iter(item["statuses"])) for item in capture_results.values() if len(item["statuses"]) == 1)),
             "quality_defects": dict(Counter(defect for item in capture_results.values() for defect in item["defects"])),
             "sources_with_conflicting_statuses": sum(len(item["statuses"]) > 1 for item in capture_results.values()),
+            "seed_diagnostics": {
+                "sources_with_seed_reference_count": len(stable_seed_counts),
+                "seed_reference_count_counts": dict(
+                    sorted(Counter(stable_seed_counts).items())
+                ),
+                "sources_with_seed_similarity": len(stable_seed_similarities),
+                "seed_similarity_min": _quantiles(stable_seed_similarities),
+                "pad_rejected_sources_with_two_seed_references": len(
+                    pad_two_seed_similarities
+                ),
+                "pad_rejected_two_seed_similarity_min": _quantiles(
+                    pad_two_seed_similarities
+                ),
+                "pad_rejected_two_seed_similarity_at_least_0_60": sum(
+                    value >= 0.60 for value in pad_two_seed_similarities
+                ),
+                "sources_with_conflicting_seed_diagnostics": sum(
+                    len(item["seed_reference_counts"]) > 1
+                    or len(item["seed_similarity_values"]) > 1
+                    for item in capture_results.values()
+                ),
+                "scope": (
+                    "Diagnostic agreement with the first two immutable encounter "
+                    "seeds already owned by the candidate store. Similarity does "
+                    "not establish same-person truth and does not imply that a "
+                    "PAD-rejected source should be admitted."
+                ),
+            },
             "track_rows_without_decision": rows_without_capture_decision,
             "decision_rows_without_engine_run": capture_rows_without_run,
             "scope": "Latest collector decisions visible in recorded snapshots, deduplicated by run/camera/track/epoch/source frame. "

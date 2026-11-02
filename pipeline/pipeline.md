@@ -229,8 +229,10 @@ admission and do not retain a rejected crop or embedding. `queued` means admitte
 background writer, not durably saved. Sampling can omit attempts; absent results
 remain unknown. `pilot_gallery_eval runtime <recording-root> --dates YYYYMMDD`
 summarizes these results once per run/camera/track/epoch/source frame, including
-conflicting results and missing metadata. It does not count cached snapshots as
-fresh attempts or establish identity accuracy. Source face boxes also come from
+conflicting results and missing metadata. Its collection report also summarizes
+seed-reference counts and minimum-similarity statistics, including the
+PAD-rejected/two-seed subset, without exposing candidate labels. It does not
+count cached snapshots as fresh attempts or establish identity accuracy. Source face boxes also come from
 the queued detection, rather than mutable track display state.
 
 Aligned quality also checks high-frequency chroma energy against luma on the

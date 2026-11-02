@@ -469,6 +469,11 @@ payload alignment is 654/654 and the post-warmup health probe passes at 30
 processed FPS on both cameras with the recorder in background mode. The first
 health probe during restart was intentionally not accepted because telemetry
 still reported `engine_state=starting`.
+The existing read-only `pilot_gallery_eval runtime` report now consumes these
+fields directly. It deduplicates recorded source attempts and reports seed-count
+distribution, minimum seed-similarity quantiles and the PAD-rejected/two-seed
+subset. Missing diagnostics in pre-deployment sidecars remain missing rather than
+being reconstructed, and no candidate label is exposed.
 
 Do not turn three strong captures into three mandatory pose cards. Only three
 of the 25 historical three-strong reference encounters contain center, left and
