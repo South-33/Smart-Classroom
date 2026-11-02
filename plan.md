@@ -378,13 +378,32 @@ for the acquisition experiment.
 A later representation check deliberately stopped after two targeted alternatives.
 The plain CVLFace AdaFace ViT-base WebFace4M checkpoint was run on the exact saved
 112x112 crops with its published RGB normalization and no redetection or
-realignment. It improves the weak P003 left-view ranking against the six surviving
-enrollment portraits, but it also raises impostor similarity. The known mixed
-P009/P027 tracker bundle scores about 0.736 internally, and the strongest R04
-different-person pair reaches about 0.80. Under a historical zero-reviewed-error
-lifecycle sweep, the best useful region reaches only about 50% unknown-person
-establishment and 48% return reuse. This is worse than the current AdaFace
-research path, so the plain ViT model is rejected.
+realignment. A broad all-ViT lifecycle sweep performed poorly because it also
+changed within-track consistency, profile creation and return matching together;
+it is not a clean basis for choosing the representation.
+
+A source-equivalent follow-up therefore holds all AdaFace evidence selection
+fixed and changes only the cross-encounter identity score. The same 25 historical
+three-strong reference encounters then give the ViT representation 42 of 42
+reviewed same-person returns above a frozen development threshold of 0.50, with
+zero of 1,796 reviewed different-person comparisons above that threshold. The
+current AdaFace check at 0.40 accepts 38 of 42 with zero of 1,796 different-person
+admissions. This is a real historical representation gain, but all four recovered
+ViT cases have only one later identity-grade crop. When the later encounter has
+at least two strong crops, AdaFace is already 15 of 15 with zero of 787 reviewed
+different-person admissions, and ViT is also 15 of 15.
+
+The later diagnostic packets do not show incremental ViT value. In the November
+2 14:00-16:00 packet, both AdaFace 0.40 and the frozen ViT 0.50 check accept the
+one available same-person return and no different-person comparison. Using only
+those earlier three-strong references against the separate 16:00-17:10 packet,
+both representations make two correct return decisions, no wrong-person
+admission and leave the same 11 unrelated or unsupported encounters unresolved.
+The model is about 115 million parameters and would add another production
+representation for no observed holdout recovery. Do not add it now. The result
+instead strengthens the acquisition hypothesis: extra native identity-grade
+query crops are higher leverage than a second encoder. The research-only receipt
+is `model-full-review/cvlface-vit-targeted-comparison.json`.
 
 The stronger CVLFace KPRPE model is not a valid frozen-data comparison. It expects
 five keypoints in the coordinate system of the model input. The candidate gallery
