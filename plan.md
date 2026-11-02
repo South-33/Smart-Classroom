@@ -366,9 +366,15 @@ in 65 of 68 reviewed pure historical multi-capture encounters, preserves 25 of
 encounters in the November 2 packet. It is not proof of identity: 15
 cross-encounter strong-crop pairs from reviewed different people still exceed
 0.60, including the R04 hard negative. Treat 0.60 only as a candidate
-same-track contamination guard. Do not use three correlated crops from one
-tracker epoch alone to enter the locked state; locking still requires a later
-independent visit.
+same-track identity-evidence guard. It does not need to replace the deployed
+0.50 capture-admission floor: retain the source evidence first, then let profile
+formation ignore a crop that does not meet the stricter identity-evidence
+consistency check. In the staged replay, applying that separation reduces
+historical provisional establishment only from 25 to 24 while removing the two
+mixed-profile outcomes seen when all stored strong crops are trusted. This keeps
+capture recall and identity purity as separate responsibilities. Do not use
+three correlated crops from one tracker epoch alone to enter the locked state;
+locking still requires a later independent visit.
 
 The old November 2 collector also had concrete retry opportunities after the
 second saved capture. All seven encounters that stopped with exactly two retained
