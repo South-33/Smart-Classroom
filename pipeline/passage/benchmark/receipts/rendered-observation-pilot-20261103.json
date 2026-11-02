@@ -120,7 +120,7 @@
     }
   },
   "verification": {
-    "focused_tests": "13 passed",
+    "focused_tests": "12 passed",
     "entry_and_exit": "Both current-source 1920x1080 full-tail pilots emit the physically expected direction through production perception and P065.",
     "short_tail_policy": "Renders with less than the fixed Passage decision delay plus one model sample after the physical crossing are diagnostic-only; raw event absence is not scored as a model miss.",
     "resolution_policy": "A same-route 640x360/1920x1080 exit produces the same settled event with peak exit probabilities 0.622835/0.625109, but destination tracking begins 266.666 ms earlier at 640x360; full resolution remains the fidelity default."
@@ -130,9 +130,10 @@
     "The classroom mesh and fixed lighting are approximate and do not reproduce measured exposure or furniture detail.",
     "The Quaternius mannequin and one authored walk are not realistic clothing/body coverage.",
     "The pilot proves transport and exposes observation gaps; it is not training-data qualification or a busy-world distribution.",
-    "Balcony parapet height and exterior color are explicit photo-informed assumptions, not surveyed geometry or calibrated photometry."
+    "Balcony parapet height and exterior color are explicit photo-informed assumptions, not surveyed geometry or calibrated photometry.",
+    "Exterior backdrop appearance materially changes outside track formation and remains an uncalibrated renderer uncertainty, even when the final Passage event is stable."
   ],
-  "decision": "Keep the rendered-observation harness and the photo-supported exterior correction. Use 1920x1080 as the observation-fidelity default and 640x360 only for coarse sweeps, with edge-sensitive findings reconfirmed at full resolution. Do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by route position or the exterior correction.",
+  "decision": "Keep the rendered-observation harness and the photo-supported exterior geometry, with exterior appearance explicitly uncalibrated because it changes outside tracking timing. Use 1920x1080 as the observation-fidelity default and 640x360 only for coarse sweeps, with edge-sensitive findings reconfirmed at full resolution. Do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by route position, exterior geometry, or the current camera-pitch probe.",
   "render_resolution_probe": {
     "same_exit_route": "direction=exit, route_x_m=2.90, 15 FPS, 3.2 s",
     "prepared_detector_input_difference": {
@@ -184,11 +185,11 @@
       },
       "exit": {
         "baseline_observations": 39,
-        "candidate_observations": 39,
+        "candidate_observations": 46,
         "baseline_track_gap_ms": 400.0,
-        "candidate_track_gap_ms": 400.0,
+        "candidate_track_gap_ms": 200.0,
         "baseline_peak_probability": 0.625109,
-        "candidate_peak_probability": 0.625174
+        "candidate_peak_probability": 0.618977
       }
     },
     "edge_fragment_x_2_50": {
@@ -209,6 +210,64 @@
       "candidate_source_last_pose_keypoints_at_025": 2,
       "interpretation": "The exterior correction preserves the inside edge-fragment observation and does not reproduce the reviewed 39 px / 0.20-confidence source sliver."
     },
-    "decision": "Keep the photo-supported parapet/backdrop as a renderer fidelity correction. It does not count as model progress and does not close the reviewed exit mismatch."
+    "decision": "Keep the photo-supported parapet/backdrop as a scene-geometry correction, but treat exterior appearance as an uncertainty: on the same full-resolution exit it moves outside track formation from a 400 ms to a 200 ms handoff gap while the expected exit remains correct. It does not count as model progress and does not close the reviewed source-edge mismatch."
+  },
+  "inside_camera_pitch_probe": {
+    "status": "diagnostic_only_not_promoted",
+    "evidence": {
+      "reviewed_session_id": "20261102_154149_abbea579",
+      "real_static_corner_y_px_1080_approx": [
+        380,
+        410
+      ],
+      "world_corner_m": [
+        4.0,
+        8.0,
+        2.7
+      ],
+      "current_inside_pitch_deg": 10.0,
+      "current_projected_corner_y_px": 542.49,
+      "diagnostic_inside_pitch_deg": -5.0,
+      "diagnostic_projected_corner_y_px": 394.16,
+      "note": "The pixel band is a visual geometry diagnostic from the fixed inside-camera background, not an optical calibration target."
+    },
+    "edge_fragment_x_2_50_full_resolution": {
+      "baseline": {
+        "pitch_deg": 10.0,
+        "source_last_bbox_px": [
+          0,
+          348,
+          367,
+          1062
+        ],
+        "source_last_width_fraction": 0.191146,
+        "source_last_height_fraction": 0.661111,
+        "source_last_detection_confidence": 0.364103
+      },
+      "diagnostic": {
+        "pitch_deg": -5.0,
+        "source_last_bbox_px": [
+          0,
+          352,
+          571,
+          1066
+        ],
+        "source_last_width_fraction": 0.297396,
+        "source_last_height_fraction": 0.661111,
+        "source_last_detection_confidence": 0.270278
+      },
+      "reviewed_real": {
+        "source_last_bbox_px": [
+          0,
+          676,
+          39,
+          963
+        ],
+        "source_last_width_fraction": 0.020313,
+        "source_last_height_fraction": 0.265741,
+        "source_last_detection_confidence": 0.199951
+      }
+    },
+    "conclusion": "About -5 degrees matches the static room framing much better than the historical +10-degree synthetic assumption and moves detector confidence toward the reviewed case, but it makes the retained edge box wider rather than reproducing the tiny real sliver. FOV and pitch remain coupled unknowns; do not promote a pitch change from this single diagnostic."
   }
 }
