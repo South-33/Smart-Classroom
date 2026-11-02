@@ -235,6 +235,69 @@ reached. Quality, PAD, tracker association, the first-two-face consistency guard
 and the stored 112x112 crop contract are unchanged. This directly supports a
 small multi-capture creation bundle without adding another matcher rule.
 
+The four-state lifecycle has now been tested as a research model without adding
+production state. The replay starts with the six real full enrollments and mirrors
+the production matcher by using only each current enrollment's four derived
+templates. Tracker continuity may supply one encounter's correlated evidence,
+but cannot lock an identity. The simplest clean candidate is:
+
+- retain low-quality or ambiguous crops as review evidence, but use only AdaFace
+  observations with embedding norm at least 20 as permanent identity evidence;
+- require at least two internally consistent identity-grade crops to create one
+  provisional half profile;
+- reuse an existing full or half profile only on a strong, well-separated match;
+- create a new half profile only when the best existing identity score is clearly
+  low; the region between clear match and clear novelty stays unresolved;
+- lock a provisional half profile only after a later independent clear match;
+- keep the provisional identity references frozen during feasibility. Quality
+  based replacement has not produced a meaningful accuracy gain yet.
+
+This design is supported by failure analysis rather than a single tuned point.
+P021 is visually the same person across four reviewed encounters, but its last
+two close oblique crops have AdaFace norms about 13.2 and 15.6 and score only
+about 0.08-0.11 against earlier visits. ArcFace also collapses on those crops.
+Earlier useful P021 sources have norms around 21-23. A norm-20 identity-evidence
+gate removes that duplicate without inventing a pose penalty. The gate does not
+delete the images or declare them different people.
+
+There is no single safe score that means "new person." In the historical full
+gallery, one true enrolled person's first usable multi-crop encounter scores only
+about 0.315 against the correct full identity, while a genuinely unknown person
+can score about 0.399 against a full identity. In the November 2 packet, a true
+full return can score about 0.357 while an unknown reaches about 0.335. Max,
+centroid, median-support and top-two template aggregation did not create a robust
+global boundary. Open-set novelty therefore stays a separate conservative gate
+instead of being inferred by inverting the ordinary match threshold.
+
+A nearby-grid robustness check used exact production full templates, the norm-20
+identity gate, two-crop provisional creation and later-encounter locking. Seventy
+two of 150 nearby match/novelty/margin/reference-update combinations produced no
+reviewed mixed profile, wrong-person return or duplicate person on both the
+historical development set and the November 2 diagnostic set. A representative
+middle setting (match 0.64, novelty ceiling 0.28, margin 0.06, frozen provisional
+references) establishes about 39% of reviewed unknown people in each frozen set.
+It reuses about 66-67% of established-person returns and leaves the remaining
+returns unresolved; it produces no reviewed wrong join or duplicate in either
+set. These percentages are small correlated research samples, not calibrated
+population rates or accepted production thresholds.
+
+The dominant limit at that safe point is evidence supply. Twenty one of 56
+historical unknown people never have two norm-qualified crops in any retained
+encounter; seven of 13 November 2 unknown people have the same limitation.
+Historical unresolved decisions are dominated by insufficient creation evidence
+(49), then identity gray-zone cases (25), internal inconsistency (6) and no
+identity-grade crop (4). November 2 has nine insufficient-creation cases, three
+no-crop cases and two gray-zone cases. This is why the capture-request change is
+the next measurement rather than another matcher threshold or another embedding
+model.
+
+Requiring two or three identity-grade crops on the later locking encounter fixes
+no reviewed error in these sets and sharply lowers lock coverage. One later
+identity-grade crop is therefore the smaller research hypothesis for locking,
+provided it is a strong, well-separated match to an already established profile.
+Do not persist the locked state until a later occupied sample validates that
+behavior.
+
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces
 enter the bounded queue, and JPEG-encodes it on the existing gallery writer.
@@ -252,12 +315,22 @@ with the recorder at background 2 FPS. The immediate post-deploy commit-alignmen
 check is intentionally one file short because the source change is not yet in a
 checkpoint commit. Quiet health does not establish loaded capacity.
 
-Next, checkpoint the capture-request change, restore exact deployed commit
-alignment, then freeze one later occupied sample collected under this policy.
-Apply the already-fixed ArcFace replay and the AdaFace baseline without retuning.
-The next decision is whether the extra native captures materially raise pure
-profile establishment while preserving zero reviewed wrong joins. Do not add
-another grouping layer before that evidence exists.
+The capture-request change is checkpointed at commit `09168937`. Deployment
+alignment now passes at that commit with 654/654 payload files and live health
+still passes at 30 processed FPS per camera. The current retained gallery has no
+post-change occupied evidence: its newest retained capture is from 17:08 local,
+before the later policy deployment. Do not infer an acquisition gain from the
+existing gallery.
+
+Next, freeze one later occupied sample collected under the new request policy.
+Apply the already-fixed safe AdaFace lifecycle without retuning it first. The
+primary question is whether extra native identity-grade captures raise pure
+profile establishment and resolved-return coverage while preserving zero reviewed
+wrong joins and duplicates. ArcFace remains useful offline comparison evidence,
+but its supplied pretrained weights are research/non-commercial by default and
+the original source pixels for all full-enrollment references were not restored,
+so it is not a source-equivalent production candidate here. Do not add another
+grouping layer or embedding model before the acquisition question is answered.
 
 ## Production acceptance after feasibility
 
