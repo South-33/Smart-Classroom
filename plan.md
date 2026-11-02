@@ -4,13 +4,16 @@
 
 | Person state | Meaning | Automatic capture behavior |
 | --- | --- | --- |
-| Not enrolled | No accepted person profile exists yet. | Capture useful evidence and create one half-enrolled profile when identity evidence is sufficient. |
-| Half enrolled | The system has collected an anonymous person profile. | Reuse that profile on returns; improve its useful face views without duplicate cards or mixed people. |
-| Fully enrolled | Web enrollment or an admin naming a reviewed half-enrolled profile has established the identity. | Recognize and reuse that identity; avoid creating another half-enrolled card. |
+| Not enrolled | No accepted person profile exists yet. | Capture useful evidence. Create at most one provisional half-enrolled profile when one tracker epoch supplies enough internally consistent identity evidence. |
+| Half enrolled | An anonymous provisional profile exists, but it has not yet earned independent return evidence. | Reuse it only on a clear match, improve useful views conservatively, and keep ambiguous returns unresolved instead of creating a nearby duplicate. |
+| Half enrolled locked | The anonymous identity has been confirmed by independent evidence, normally a later encounter, with clear separation from competing profiles. | Treat the identity as stable for automatic reuse. Continue replacing only genuinely better reference views; image quality alone cannot create or lock identity certainty. |
+| Fully enrolled | Web enrollment or an admin naming a half-enrolled identity has established a human-facing identity binding. | Preserve the same automatic identity continuity and reference-quality rules. Naming is metadata/authority, not evidence that two faces are the same person. |
 
 The web enrollment flow is outside this work. Its existing face references are
-inputs to identity matching. Naming a half-enrolled profile completes enrollment
-through the existing admin flow; it must preserve person continuity.
+inputs to identity matching. Naming a half-enrolled profile completes the
+human-facing enrollment action through the existing admin flow; it must preserve
+person continuity. Automatic identity maturity and a person's display name are
+separate concepts.
 
 The user scenario is a morning class of about 30 unenrolled students and an
 afternoon class of about six students, five already enrolled. Guests use the
@@ -21,20 +24,42 @@ Routine splitting, joining, moving or deleting faces means the product failed.
 
 ## Smallest useful design
 
-Capture a face from an observed person, check its quality, compare it with existing
-full and half-enrolled profiles, then update the matching person or create a new
-half-enrolled person. A useful new view improves a small bounded image set; a
-poor or redundant frame earns no replacement. A tracker ID nominates continuity
-within a scene and is not a permanent person ID. Compare competing identities;
-keep ambiguity unresolved and do not let a wrong admission recruit more people.
+Capture faces from an observed tracker epoch, check their quality and internal
+consistency, compare the resulting evidence with existing full and half-enrolled
+profiles, then update one clear match or create one provisional half-enrolled
+person only when the evidence is clearly novel. A useful new view improves a
+small bounded image set; a poor or redundant frame earns no replacement. A
+tracker ID nominates continuity within a scene and is not a permanent person ID.
+Tracker continuity can collect correlated samples for one encounter, but cannot
+by itself promote a profile to locked. Compare competing identities; keep
+ambiguity unresolved and do not let a wrong admission recruit more people.
 Use one identity competition across full and half references; state determines
 the action. Replacing an image must not change the person's identity or silently
 reassign earlier observations.
 Prefer a clear, well-lit, roughly frontal face for creation and identity matching.
 Side views are optional supporting evidence with less influence, not mandatory
 cards or equally reliable identity votes. Calibrate gates against useful coverage.
-Uncertain observations are evidence, not a fourth person state or an automatic
+Face-image quality and identity certainty are separate. A high-quality lookalike
+can still be the wrong person, while a lower-quality crop may still support an
+already stable identity. Uncertain observations are evidence, not an automatic
 new person card for every tracker epoch.
+
+The current research hypothesis is deliberately small:
+
+1. one tracker epoch may create a provisional half profile from a small set of
+   mutually consistent useful crops;
+2. a later clear match may confirm that same anonymous identity and move it to
+   half enrolled locked;
+3. a return that is too close to an existing profile to prove either sameness or
+   novelty stays unresolved instead of creating a duplicate ID;
+4. profile images are replaced only by measurably more useful views after the
+   encounter has already passed the identity gate; replacement never decides
+   identity;
+5. admin naming changes the external identity binding, not the automatic
+   confidence calculation.
+
+This is a research state model, not an implemented production state machine.
+Test whether it is supported before adding persistent fields or dashboard states.
 
 Reuse the current detector, tracker, quality measurements, AdaFace vectors,
 recording reader and identity stores first. Choose the simplest reference/match
@@ -133,6 +158,16 @@ the baseline and candidate comparison outcomes. Other trial numbers below remain
 recorded history. Do not request another full
 review to replace these decisions.
 
+A user-authorized model-assisted recheck has now reviewed all 252 historical
+crops again as complete identity clusters, chronological encounters, uncertain
+sources, the highest cross-label similarities and the lowest same-label
+similarities. It found three clear duplicate person codes: P071 is P017, P052 is
+P042, and P055 is P004. No clear mixed-person label was found. The resulting
+development truth has 240 person crops across 61 person codes and keeps all 12
+uncertain identities unresolved. The original human response remains unchanged;
+`model-full-review/model-assisted-corrected-answers.json` records only these
+three model-assisted merges and is not independent human attestation.
+
 A new frontal-first probe uses a fixed initial frontal reference and stricter
 side admission. It avoids wrong joins in the reviewed relations but accepts only
 75 of 195 usable sources and represents 36 of 64 provisional codes. Raising its
@@ -173,8 +208,32 @@ R04 different-person center-to-side cosine scores reach about 0.75-0.78, while
 C06 different-person side-to-side scores are about 0.53-0.56. A side threshold
 high enough to block R04 reproduces the previously measured coverage collapse.
 Do not tune another AdaFace threshold against the new model-assisted sample.
-Acquisition is now good enough to expose the identity problem; embedding
-separation is the smaller unresolved technical question.
+
+One alternative embedding representation was then tested on the exact same
+saved 112x112 aligned crops, without redetection or realignment. The offline
+InsightFace `buffalo_l` ArcFace R50 representation lowers C06 different-person
+similarities from about 0.53-0.56 to about 0.40 and R04 different-person
+similarities from about 0.65-0.78 to about 0.60-0.71 while keeping the within-R04
+same-person pairs around 0.86-0.91. A fixed reuse-first replay uses one state
+rule: new half identities require three mutually consistent captures; once a
+profile exists, one clear crop may reuse it; ambiguous evidence stays unresolved.
+At its zero-wrong historical operating point it establishes 17 of 60 reviewed
+people, reuses the correct profile on 27 of 31 later reviewed encounters, creates
+no duplicate return IDs and makes no wrong-person join. Applied unchanged to the
+November 2 diagnostic sample, it establishes 4 of 16 visual identities and reuses
+the one later eligible return correctly, again without a wrong join or duplicate.
+This is useful feasibility evidence, not an accepted model or accuracy claim.
+
+The low establishment coverage exposed a simpler acquisition defect. The live
+collector allowed up to five captures and already stopped when center, left and
+right useful views were complete, but its request policy stopped asking after
+only two eligible captures. In the frozen historical data only 27 of 139 tracker
+encounters contain three selected captures; in the November 2 sample only four
+of 25 do. The collector now keeps requesting at the existing bounded cadence
+until useful center/left/right coverage is complete or the per-encounter cap is
+reached. Quality, PAD, tracker association, the first-two-face consistency guard,
+and the stored 112x112 crop contract are unchanged. This directly supports a
+small multi-capture creation bundle without adding another matcher rule.
 
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces
@@ -186,15 +245,19 @@ Recorded video adds motion/context without replacing exact capture evidence;
 nearby exposures and body boxes remain explicit hints. Older crops still depend
 on whatever recordings survive; missing original frames cannot be reconstructed.
 
-The engine change is deployed; full local verification and the isolated Jetson
-scene-persistence smoke pass, and health recovered after synchronizing a partial
-interface rollout. The November 2 read-only check also matched deployed commit
-bytes and healthy services. Quiet health does not establish loaded capacity.
-Keep the corrected human benchmark authoritative, preserve the November 2 frozen
-packet as diagnostic evidence, and do not promote the current matcher. If model
-work continues, compare one justified alternative embedding representation
-against the same source-bound historical decisions before adding another policy
-layer. Review must inspect face, person and scene evidence and retain uncertainty.
+The capture-request change is deployed engine-only. Focused recognition tests
+pass 86/86; the Jetson engine-only deploy compiled the changed source, preserved
+the recorder process, and full health recovered at 30 processed FPS per camera
+with the recorder at background 2 FPS. The immediate post-deploy commit-alignment
+check is intentionally one file short because the source change is not yet in a
+checkpoint commit. Quiet health does not establish loaded capacity.
+
+Next, checkpoint the capture-request change, restore exact deployed commit
+alignment, then freeze one later occupied sample collected under this policy.
+Apply the already-fixed ArcFace replay and the AdaFace baseline without retuning.
+The next decision is whether the extra native captures materially raise pure
+profile establishment while preserving zero reviewed wrong joins. Do not add
+another grouping layer before that evidence exists.
 
 ## Production acceptance after feasibility
 

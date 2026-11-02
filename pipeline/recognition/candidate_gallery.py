@@ -48,6 +48,19 @@ if TYPE_CHECKING:
 CANDIDATE_GALLERY_SCHEMA_VERSION = 1
 _REVIEW_ACTIONS = {"link", "split", "cannot_link", "allow_link"}
 _REVIEW_CACHE_LOCK = threading.Lock()
+_COMPLETE_VIEW_SCORE = 0.7
+
+
+def _capture_views_complete(samples: list[dict[str, Any]]) -> bool:
+    return all(
+        any(
+            sample["quality"]["eligible"]
+            and sample["quality"]["view"] == view
+            and sample["quality"]["selection_score"] >= _COMPLETE_VIEW_SCORE
+            for sample in samples
+        )
+        for view in ("center", "left", "right")
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -566,7 +579,10 @@ class CandidateFaceStore:
             if encounter_id in self._deleted_encounters:
                 return None
             samples = self._samples_by_encounter.get(encounter_id, [])
-            if len(samples) >= self.max_captures_per_encounter or sum(sample["quality"]["eligible"] for sample in samples) >= 2:
+            if (
+                len(samples) >= self.max_captures_per_encounter
+                or _capture_views_complete(samples)
+            ):
                 return None
             if (
                 self._persisted + len(self._pending) >= self.max_captures
@@ -718,10 +734,7 @@ class CandidateFaceStore:
             ):
                 self._skipped_inconsistent += 1
                 return CaptureDecision("inconsistent", quality)
-            if all(
-                any(sample["quality"]["eligible"] and sample["quality"]["view"] == view and sample["quality"]["selection_score"] >= 0.7 for sample in saved)
-                for view in ("center", "left", "right")
-            ):
+            if _capture_views_complete(saved):
                 self._skipped_complete += 1
                 return CaptureDecision("complete", quality)
             replacement = None

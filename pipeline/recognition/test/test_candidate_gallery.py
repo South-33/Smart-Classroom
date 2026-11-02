@@ -787,6 +787,9 @@ def test_store_owns_initial_collection_progress_and_deletion(tmp_path) -> None:
     for index in (1, 2):
         assert _record(store, track_id=1, frame_index=index, timestamp_ms=index*1000,
                        vector=[1, 0], face_value=index*20)
+    assert interval() == 1
+    assert _record(store, track_id=1, frame_index=3, timestamp_ms=3000,
+                   vector=[1, 0], face_value=60)
     assert interval() is None
     assert interval(epoch=102) == 1
     store.flush()
@@ -1307,10 +1310,17 @@ def test_writer_reuses_unchanged_samples_but_observes_external_edits(tmp_path, m
     from pipeline.recognition import candidate_gallery
 
     path = tmp_path / "faces.sqlite3"
-    store = _store(path)
-    for index in (1, 2):
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=1.0,
+        max_captures=100,
+        max_captures_per_encounter=4,
+    )
+    for index, view in enumerate(("center", "left", "right"), start=1):
         assert _record(store, track_id=1, frame_index=index, timestamp_ms=index * 1000,
-                       vector=[1, 0], face_value=60 + index)
+                       vector=[1, 0], face_value=60 + index,
+                       quality_metrics={"capture_view": view})
     store.flush()
     assert store.initial_capture_interval(1, 101, run_id="run-1", slot_id="A") is None
     with closing(sqlite3.connect(path)) as db:
