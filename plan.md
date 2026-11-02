@@ -626,6 +626,18 @@ The repeat still retained zero candidate captures, so it does not answer the
 native accepted-evidence or return-reuse question. See
 `jetson/receipts/half-enrollment-postchange-capacity-20261103.json`.
 
+A controlled full-device collector qualification now closes the narrower
+mechanics question too. It keeps real MiniFAS, AdaFace, scheduling, quality,
+persistence, enrollment and recording work, while replacing only synthetic PAD
+and identity meaning so the benchmark faces can enter the unchanged collector.
+The isolated gallery retained 194 captures across 134 encounters; 23 encounters
+accepted a third source after the first two immutable seeds. All 176 enrollment
+images still completed with zero recording drops. This proves that the deployed
+collector can continue after two accepted sources and persist that work under
+load. It does not prove natural capture coverage or identity accuracy because
+the stress faces and semantic labels are synthetic. See
+`jetson/receipts/half-enrollment-controlled-collector-load-20261103.json`.
+
 An off-path Jetson video replay over eight frozen November 2 windows was also
 run against the new collector. It retained zero candidate faces. This is not a
 negative result for the live policy: the replay source is recorded 960x540 video
