@@ -463,6 +463,12 @@ candidate store. It does not alter capture admission, persist rejected pixels or
 vectors, or relax PAD. This lets the next native sample distinguish a PAD
 false-reject candidate that still agrees with both live seeds from unrelated or
 unstable face evidence without adding a second behavior change.
+The instrumentation is deployed engine-only at commit `0e442249`. Full local
+verification passes, including 298 recognition and 197 recording tests. Jetson
+payload alignment is 654/654 and the post-warmup health probe passes at 30
+processed FPS on both cameras with the recorder in background mode. The first
+health probe during restart was intentionally not accepted because telemetry
+still reported `engine_state=starting`.
 
 Do not turn three strong captures into three mandatory pose cards. Only three
 of the 25 historical three-strong reference encounters contain center, left and
