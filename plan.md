@@ -613,6 +613,15 @@ but it does not test the specific continue-after-two-good-captures change becaus
 the visit produced no accepted capture at all. Do not lower PAD or quality gates
 from this single nighttime visit.
 
+Two standard full-device runs on the exact same post-change source/scenario now
+bound the broad capacity question. They measure 29.11/22.96 and 28.78/23.47
+busy/overload FPS per camera; the October 30 baseline is 28.85/23.22. Both runs
+complete all 176 enrollment images with zero recording drops. This is enough to
+stop treating general appliance capacity as the next half-enrollment blocker.
+The repeat still retained zero candidate captures, so it does not answer the
+native accepted-evidence or return-reuse question. See
+`jetson/receipts/half-enrollment-postchange-capacity-20261103.json`.
+
 An off-path Jetson video replay over eight frozen November 2 windows was also
 run against the new collector. It retained zero candidate faces. This is not a
 negative result for the live policy: the replay source is recorded 960x540 video

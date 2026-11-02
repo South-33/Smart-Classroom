@@ -57,5 +57,52 @@
     "recovery_processed_fps_per_camera": {"2026-10-30": 29.89, "2026-11-03": 29.91, "delta": 0.02},
     "interpretation": "The mixed +/-0.26 FPS movement is not evidence of a speedup or regression. Requested enrollment work completed and recording remained lossless in both runs. The deployed collector change therefore has no demonstrated broad whole-appliance capacity regression."
   },
+  "exact_source_repeat": {
+    "run": "jetson/benchmark/output/half-enrollment-collector-current-20261103",
+    "scenario_sha256": "5605d52cd0ff9be97e3d0d8f570a1ce04d72e53bfe42170d392ae5785d7c0e30",
+    "source_digest_sha256": "c0b07fe123e9fe43c44cbeceb673749238bfb52b146e1617e0bce2f85139742f",
+    "compact_results": {
+      "brief.json": "eec9ab3853b744bd2e8ed3c7b6f127c5e1eca6071fcb9b075ac2bce8f0d5f9f3",
+      "summary.json": "b0420283b621cd1dc2ac9b1be69315822380c1ab688eae4a6e1a669cb870b787",
+      "result.json": "6c0e88c176f8212e2ee5cdfdd6d79f748bdf7b6f764b17cb9590885032b8491a",
+      "scenario.json": "7c2a8d64bab5aa0e5848de40919558665bea11f568453e28c9e89f6a08db00af"
+    },
+    "checks": {
+      "workload_complete": true,
+      "strict_camera_coverage_complete": false,
+      "services_restored": true,
+      "enrollment_images_completed": 176,
+      "enrollment_images_expected": 176,
+      "recording_pairs_written": 1418,
+      "recording_pairs_dropped": 0,
+      "recording_complete_sessions": 6,
+      "recording_unsealed_sessions": 0,
+      "recording_queue_peak_percent": 25,
+      "recording_enqueue_rejections": 0,
+      "candidate_gallery_captures": 0
+    },
+    "phases": {
+      "normal": {
+        "processed_fps_per_camera": 29.89,
+        "camera_missing_sequences": {"A": 1, "B": 1}
+      },
+      "busy": {
+        "processed_fps_per_camera": 28.78,
+        "model_batch_mean_wall_ms": 23.79,
+        "camera_missing_sequences": {"A": 7, "B": 5},
+        "scheduler_replaced_frames": {"A": 28, "B": 32}
+      },
+      "overload": {
+        "processed_fps_per_camera": 23.47,
+        "model_batch_mean_wall_ms": 26.09,
+        "camera_missing_sequences": {"A": 77, "B": 84},
+        "scheduler_replaced_frames": {"A": 113, "B": 107}
+      },
+      "recovery": {
+        "processed_fps_per_camera": 29.87
+      }
+    },
+    "repeatability_interpretation": "The repeat uses the exact same scenario and source digest as the first post-change run. Busy moved from 29.11 to 28.78 FPS/camera and overload from 22.96 to 23.47, while the October 30 baseline is 28.85/23.22. The baseline sits inside the two-run post-change spread. This strengthens the conclusion that there is no demonstrated material whole-appliance regression, but it is not evidence of a speedup."
+  },
   "remaining_limit": "Loaded 30 FPS is still unmet in the 30-person overload phase. The current evidence continues to point at model-batch latency plus concurrent software recording/media work rather than the already-sub-millisecond tracker. Do not trade identity, camera geometry, recording, or client-delivery behavior for synthetic FPS."
 }

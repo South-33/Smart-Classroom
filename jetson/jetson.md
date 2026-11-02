@@ -183,8 +183,12 @@ uses the same saved scenario after the capture-request change. It completed all
 176 enrollment images with zero recording drops and measured 29.11 FPS/camera
 in busy and 22.96 in overload, versus 28.85/23.22 in the October 30 baseline.
 The mixed +/-0.26 FPS movement is not a demonstrated speedup or regression.
-This is the current whole-appliance regression check for the deployed collector;
-loaded 30 FPS remains unmet under overload.
+An exact-source/scenario repeat measured 28.78 busy / 23.47 overload FPS with
+176/176 enrollment images, 1,418 recording pairs and zero drops. The October 30
+baseline sits inside the two-run post-change spread, strengthening the conclusion
+that there is no material broad capacity regression. The repeat retained zero
+candidate captures, so neither run exercises the after-two-accepted-captures path.
+Loaded 30 FPS remains unmet under overload.
 
 Benchmark timing must distinguish **elapsed wait**, **aggregate resource cost**, and
 **critical-path compute**. Camera `read_ms` includes waiting for the next source
