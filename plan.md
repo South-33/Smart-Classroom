@@ -480,9 +480,10 @@ that negative result: the recording archive can locate activity and diagnose
 runtime behavior, but it cannot prove the changed native face collector would
 capture more identity-grade evidence.
 
-If the richer native sample confirms the
-three-strong-template benefit, evaluate a separately named track-capture
-consistency floor rather than reusing the cross-profile match constant.
+Do not change the deployed 0.50 capture-admission floor before the next native
+sample. The next replay may apply the already-declared 0.60 chronological
+same-track check only when selecting retained crops as identity evidence. Keep
+that value named and measured separately from every cross-profile match threshold.
 
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces
@@ -518,14 +519,52 @@ that downsampled/low-rate recording cannot answer the capture-coverage question;
 do not use it to tune or reject the live collector.
 
 Next, freeze one later occupied sample collected under the new request policy.
-Apply the already-fixed safe AdaFace lifecycle without retuning it first. The
-primary question is whether extra native identity-grade captures raise pure
-profile establishment and resolved-return coverage while preserving zero reviewed
-wrong joins and duplicates. ArcFace remains useful offline comparison evidence,
-but its supplied pretrained weights are research/non-commercial by default and
-the original source pixels for all full-enrollment references were not restored,
-so it is not a source-equivalent production candidate here. Do not add another
-grouping layer or embedding model before the acquisition question is answered.
+The evaluation is predeclared before that sample exists:
+
+1. Freeze the native candidate store, runtime status and matching telemetry before
+   review. Keep exact face/source bindings and scene evidence. Do not route any
+   decision from a reviewer label.
+2. Measure acquisition first: retained captures per tracker encounter, useful
+   quality-eligible captures, norm-20 identity-grade captures, and the number of
+   encounters reaching at least two and at least three identity-evidence crops
+   after the post-hoc 0.60 chronological consistency check. Report retry, PAD,
+   quality, rate, completion and capacity outcomes. This is the direct test of
+   the deployed request-policy change.
+3. Keep AdaFace as the only production-relevant representation. Full identities
+   use the existing derived templates, 0.64 clear-match threshold and 0.06 rival
+   margin. If no full match exists but the best full score is above 0.28, leave
+   the observation unresolved rather than declaring novelty.
+4. The primary half-profile candidate may create one provisional card from at
+   least two norm-20 crops that survive the 0.60 identity-evidence check. A
+   provisional profile remains on the strict 0.64 match threshold. A profile is
+   reference-mature only when one clean encounter itself supplies at least three
+   such crops. A mature profile may use the frozen 0.40 return threshold, but it
+   enters `half enrolled locked` only after a later independent clear match. If a
+   two-crop provisional profile receives a strict clear return whose new encounter
+   itself supplies three strong crops, that later three-crop bundle becomes the
+   mature reference and the independent return may lock the profile. The 0.06
+   rival margin remains unchanged.
+5. Keep identity references frozen during this first native test. Do not use
+   quality replacement, ArcFace, ViT, KPRPE, body ReID or an association-margin
+   gate to repair the result. Score the conservative three-strong-only creation
+   rule as a named comparator, not as another tuning branch.
+6. Any reviewed wrong-person admission, mixed automatic profile or duplicate
+   profile is a purity failure. Unresolved evidence is allowed and must remain in
+   the denominator for return coverage. Report both provisional establishment
+   and locked-profile coverage; do not present early card creation as automatic
+   identity success.
+
+The primary question is whether extra native identity-grade captures raise pure
+profile establishment and resolved-return coverage under those frozen rules.
+`model-full-review/frozen-staged-candidate-v1.json` freezes the candidate ID,
+thresholds, state transitions, development metrics and source hashes used for
+that next test. Apply it unchanged before inspecting any alternative on the new
+sample.
+ArcFace remains useful offline comparison evidence, but its supplied pretrained
+weights are research/non-commercial by default and the original source pixels for
+all full-enrollment references were not restored, so it is not a source-equivalent
+production candidate here. Do not add another grouping layer or embedding model
+before the acquisition question is answered.
 
 ## Production acceptance after feasibility
 
