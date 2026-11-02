@@ -4118,7 +4118,7 @@
       "trace_dir": "pipeline/passage/review/data/reviews/20261026_065734_ee75d963/observations"
     },
     {
-      "aggregate_metrics": true,
+      "aggregate_metrics": false,
       "evidence_origin": "recorded_person_metadata",
       "ground_truth": "pipeline/passage/review/labels/passage_20261102_072105_2b6ea35e_blind.json",
       "session_id": "20261102_072105_2b6ea35e",
@@ -4128,10 +4128,13 @@
         "blind_review",
         "candidate_output_hidden",
         "hard_negative",
-        "native_rate_source"
+        "native_rate_source",
+        "camera_manipulation",
+        "diagnostic_only"
       ],
       "split": "diagnostic",
-      "trace_dir": "pipeline/passage/review/data/reviews/20261102_072105_2b6ea35e/observations"
+      "trace_dir": "pipeline/passage/review/data/reviews/20261102_072105_2b6ea35e/observations",
+      "aggregation_note": "Camera A is visibly covered and physically reoriented during the reviewed hard-negative interval; retain as robustness evidence outside fixed-camera aggregate accuracy."
     },
     {
       "aggregate_metrics": true,

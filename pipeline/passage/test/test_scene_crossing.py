@@ -16,9 +16,6 @@ from pipeline.passage.scene_crossing import (
     DecodedCrossing,
     EVENT_LANES,
     EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX,
-    EVENT_SUPPORT_FRAGMENT_MAX_OBSERVED_SPAN_MS,
-    EVENT_SUPPORT_FRAGMENT_MIN_EVIDENCE_GAP_MS,
-    EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE,
     LIFECYCLE_EVENT_DIM,
     MAX_CAMERA_AGE_MS,
     MAX_PEOPLE,
@@ -888,11 +885,8 @@ def test_scene_crossing_checkpoint_binds_synthetic_contract(tmp_path: Path) -> N
     assert runtime.features.retain_retired_tracklets is False
     assert (
         snapshot["event_support_policy"]
-        == "directional_count_edges_source_fragment_qualified_plus_balanced_counterflow"
+        == "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow"
     )
-    assert snapshot["event_support_fragment_max_observed_span_ms"] == 500.0
-    assert snapshot["event_support_fragment_min_evidence_gap_ms"] == 500.0
-    assert snapshot["event_support_fragment_strong_confidence"] == 0.70
     assert runtime.features.capture_endpoint_lifecycle is True
     assert len(sha256) == 64
 
@@ -1267,118 +1261,6 @@ def test_scene_crossing_entry_support_accepts_low_lateral_source_loss(tmp_path: 
     snapshot = runtime.snapshot()
     assert len(snapshot["events"]) == 1
     assert snapshot["events"][0]["direction"] == "entry"
-    assert snapshot["pending_boundary_evidence"] == 0
-
-
-@pytest.mark.parametrize("direction", DIRECTIONS)
-def test_scene_crossing_support_rejects_weak_delayed_short_source_fragment(
-    tmp_path: Path,
-    direction: str,
-) -> None:
-    runtime = SceneCrossingRuntime(
-        checkpoint_path=_checkpoint(tmp_path / f"scene-crossing-{direction}.pt"),
-        run_id=f"short-fragment-{direction}",
-    )
-    source_role, destination_role = runtime._support_roles(direction)
-    source_ms = 1_000.0
-    evidence_ms = source_ms + EVENT_SUPPORT_FRAGMENT_MIN_EVIDENCE_GAP_MS + 200.0
-    destination_ms = evidence_ms + 100.0
-    runtime._append_support_edge(
-        role_index=source_role,
-        kind="departure",
-        timestamp_ms=source_ms,
-        capacity=1,
-        endpoint_snapshot=_EndpointTrackSnapshot(
-            timestamp_ms=source_ms,
-            cx=0.5,
-            cy=0.5,
-            height=0.5,
-            confidence=0.9,
-            association_cost=0.1,
-            association_margin=0.5,
-            vx_750=0.0,
-            vh_750=0.0,
-            observed_span_ms=EVENT_SUPPORT_FRAGMENT_MAX_OBSERVED_SPAN_MS - 100.0,
-        ),
-    )
-    runtime._append_support_edge(
-        role_index=destination_role,
-        kind="arrival",
-        timestamp_ms=destination_ms,
-        capacity=1,
-    )
-    decoded = DecodedCrossing(
-        direction=direction,
-        evidence_timestamp_ms=evidence_ms,
-        decision_timestamp_ms=evidence_ms + DECISION_DELAY_MS,
-        confidence=EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE - 0.10,
-    )
-
-    runtime._accept_or_defer(
-        lane_index=0,
-        decoded=decoded,
-        now_ms=decoded.decision_timestamp_ms,
-    )
-
-    snapshot = runtime.snapshot()
-    assert snapshot["events"] == []
-    assert snapshot["pending_boundary_evidence"] == 1
-    assert snapshot["recent_support_decisions"][-1]["status"] == "deferred"
-
-
-@pytest.mark.parametrize("direction", DIRECTIONS)
-def test_scene_crossing_support_keeps_strong_delayed_short_source_fragment(
-    tmp_path: Path,
-    direction: str,
-) -> None:
-    runtime = SceneCrossingRuntime(
-        checkpoint_path=_checkpoint(tmp_path / f"scene-crossing-{direction}.pt"),
-        run_id=f"strong-short-fragment-{direction}",
-    )
-    source_role, destination_role = runtime._support_roles(direction)
-    source_ms = 1_000.0
-    evidence_ms = source_ms + EVENT_SUPPORT_FRAGMENT_MIN_EVIDENCE_GAP_MS + 200.0
-    destination_ms = evidence_ms + 100.0
-    runtime._append_support_edge(
-        role_index=source_role,
-        kind="departure",
-        timestamp_ms=source_ms,
-        capacity=1,
-        endpoint_snapshot=_EndpointTrackSnapshot(
-            timestamp_ms=source_ms,
-            cx=0.5,
-            cy=0.5,
-            height=0.5,
-            confidence=0.9,
-            association_cost=0.1,
-            association_margin=0.5,
-            vx_750=0.0,
-            vh_750=0.0,
-            observed_span_ms=EVENT_SUPPORT_FRAGMENT_MAX_OBSERVED_SPAN_MS - 100.0,
-        ),
-    )
-    runtime._append_support_edge(
-        role_index=destination_role,
-        kind="arrival",
-        timestamp_ms=destination_ms,
-        capacity=1,
-    )
-    decoded = DecodedCrossing(
-        direction=direction,
-        evidence_timestamp_ms=evidence_ms,
-        decision_timestamp_ms=evidence_ms + DECISION_DELAY_MS,
-        confidence=EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE + 0.10,
-    )
-
-    runtime._accept_or_defer(
-        lane_index=0,
-        decoded=decoded,
-        now_ms=decoded.decision_timestamp_ms,
-    )
-
-    snapshot = runtime.snapshot()
-    assert len(snapshot["events"]) == 1
-    assert snapshot["events"][0]["direction"] == direction
     assert snapshot["pending_boundary_evidence"] == 0
 
 

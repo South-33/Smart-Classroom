@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Retire a real-derived fragment-support guard after pixel review showed its only behavioral gain came from physical camera manipulation, not ordinary fixed-camera Passage operation.",
+  "session_scope_correction": {
+    "session_id": "20261102_072105_2b6ea35e",
+    "review_truth": "candidate-blind native-rate hard negative",
+    "visual_evidence": {
+      "camera_role": "inside",
+      "source_frame_105_seconds": 7.0,
+      "source_frame_120_seconds": 8.0,
+      "observation": "Camera A is visibly covered/handled around F105 and has a materially different room framing by F120. The recording therefore contains active camera reorientation rather than one fixed installed camera view."
+    },
+    "unguarded_false_events": [
+      {
+        "direction": "entry",
+        "evidence_timestamp_ms": 7165.126,
+        "emitted_at_ms": 7931.741,
+        "confidence": 0.581268
+      },
+      {
+        "direction": "exit",
+        "evidence_timestamp_ms": 8431.676,
+        "emitted_at_ms": 9198.219,
+        "confidence": 0.592014
+      }
+    ],
+    "decision": "Retain the source-bound truth and replay as a robustness diagnostic, tag camera manipulation explicitly, and exclude it from fixed-camera aggregate accuracy."
+  },
+  "retired_guard": {
+    "historical_receipt": "pipeline/passage/benchmark/receipts/fragment-support-20261103.json",
+    "historical_condition": "source observed span <500 ms, source-to-evidence gap >500 ms, confidence <0.70",
+    "reason": "Those numeric cutoffs were selected from real evaluation evidence and changed no other reviewed session. Passage calibrates operating settings on synthetic data only, so keeping this real-derived special case would add unearned runtime complexity after its source session was identified as camera manipulation."
+  },
+  "manifest": {
+    "path": "pipeline/passage/review/labels/passage_current_real_benchmark.json",
+    "sha256": "4ee86e65a5a1c698534e9778dc79cb627d8aa95e4b95bf5c90646bfca4691611",
+    "reviewed_sessions": 267,
+    "aggregate_sessions": 237,
+    "aggregate_truth_events": 262,
+    "aggregate_hard_negative_intervals": 161
+  },
+  "retired_runtime_full_replay": {
+    "tp": 229,
+    "fp": 23,
+    "fn": 33,
+    "duplicates": 10,
+    "wrong_direction": 6,
+    "truth_events": 262,
+    "unlabelled_emitted_events": 67,
+    "precision_on_reviewed_event_coverage": 0.90873,
+    "recall": 0.874046,
+    "f1": 0.891051,
+    "diagnostic_camera_manipulation_session_fp": 2
+  },
+  "comparison": {
+    "aggregate_metric_delta_from_guarded_current_suite": "none",
+    "runtime_rules_removed": 1,
+    "real_derived_thresholds_removed": 3,
+    "diagnostic_behavior_preserved_in_evaluation": true
+  },
+  "verification": {
+    "scene_crossing_and_benchmark_tests": "83 passed",
+    "benchmark_audit": "valid; zero errors; zero aggregate quality issues",
+    "full_replay": "267 reviewed sessions completed; aggregate metrics remain 229 TP / 23 FP / 33 FN"
+  },
+  "decision": "Keep the simpler fixed-camera runtime. Treat camera handling as explicit robustness evidence rather than calibrating Passage settlement around it."
+}

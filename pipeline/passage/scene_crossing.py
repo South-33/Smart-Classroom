@@ -68,9 +68,6 @@ EVENT_SUPPORT_ROLE_QUANTIZATION_MS = SAMPLE_PERIOD_MS
 EVENT_SUPPORT_EXTENDED_SOURCE_STABILITY_MS = EVENT_SUPPORT_MAX_DELAY_MS
 EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS = EVENT_SUPPORT_ROLE_SLACK_MS
 EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS = MAX_CAMERA_AGE_MS + SAMPLE_PERIOD_MS
-EVENT_SUPPORT_FRAGMENT_MAX_OBSERVED_SPAN_MS = 500.0
-EVENT_SUPPORT_FRAGMENT_MIN_EVIDENCE_GAP_MS = 500.0
-EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE = 0.70
 # P037 synthetic-only calibration over 96 broad-camera near-jamb entries and
 # 96 varied same-side pass-by negatives found this conservative boundary
 # rejected 0/96 true-entry source candidates while rejecting 26/52 negatives
@@ -87,7 +84,7 @@ EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX = 1.5
 # This rejects repeated source-side churn without requiring the destination
 # track to stay continuously visible after a genuine blind-zone transfer.
 EVENT_SUPPORT_POLICY = (
-    "directional_count_edges_source_fragment_qualified_plus_balanced_counterflow"
+    "directional_count_edges_entry_source_motion_qualified_plus_balanced_counterflow"
 )
 EVENT_LANE_REUSE_MS = 600.0
 PEAK_REFRACTORY_MS = 150.0
@@ -1721,40 +1718,6 @@ class SceneCrossingSettlement:
             < EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX - 1e-9
         )
 
-    def _source_support_fragment_compatible(
-        self,
-        *,
-        evidence_timestamp_ms: float,
-        confidence: float,
-        source_ms: float,
-        source_edge_id: int,
-    ) -> bool:
-        """Reject weak, delayed handoffs backed only by a short track fragment.
-
-        Endpoint history is optional. A zero span means only one sampled
-        endpoint was available, so preserve the legacy count-only behavior in
-        that case instead of treating missing history as negative evidence.
-        """
-        endpoint = self._support_edge_endpoint.get(int(source_edge_id))
-        if endpoint is None:
-            return True
-        observed_span_ms = max(0.0, float(endpoint.observed_span_ms))
-        if observed_span_ms <= 1e-9:
-            return True
-        evidence_gap_ms = max(
-            0.0,
-            float(evidence_timestamp_ms) - float(source_ms),
-        )
-        weak_fragment = (
-            observed_span_ms
-            < EVENT_SUPPORT_FRAGMENT_MAX_OBSERVED_SPAN_MS - 1e-9
-            and evidence_gap_ms
-            > EVENT_SUPPORT_FRAGMENT_MIN_EVIDENCE_GAP_MS + 1e-9
-            and float(confidence)
-            < EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE - 1e-9
-        )
-        return not weak_fragment
-
     def _support_role_quantization_compatible(
         self,
         *,
@@ -1875,13 +1838,6 @@ class SceneCrossingSettlement:
                     # Do not reach behind a newer lateral source departure to
                     # an older count edge. A later destination may pair with a
                     # genuinely newer compatible source departure instead.
-                    continue
-                if not self._source_support_fragment_compatible(
-                    evidence_timestamp_ms=evidence_timestamp_ms,
-                    confidence=confidence,
-                    source_ms=source_ms,
-                    source_edge_id=source_edge_id,
-                ):
                     continue
                 if not self._support_role_quantization_compatible(
                     evidence_timestamp_ms=evidence_timestamp_ms,
@@ -2369,15 +2325,6 @@ class SceneCrossingRuntime(SceneCrossingSettlement):
                 EVENT_SUPPORT_COUNTERFLOW_PAIR_MAX_GAP_MS
             ),
             "event_support_endpoint_max_age_ms": EVENT_SUPPORT_ENDPOINT_MAX_AGE_MS,
-            "event_support_fragment_max_observed_span_ms": (
-                EVENT_SUPPORT_FRAGMENT_MAX_OBSERVED_SPAN_MS
-            ),
-            "event_support_fragment_min_evidence_gap_ms": (
-                EVENT_SUPPORT_FRAGMENT_MIN_EVIDENCE_GAP_MS
-            ),
-            "event_support_fragment_strong_confidence": (
-                EVENT_SUPPORT_FRAGMENT_STRONG_CONFIDENCE
-            ),
             "event_support_entry_source_max_abs_normalized_vx": (
                 EVENT_SUPPORT_ENTRY_SOURCE_MAX_ABS_NORMALIZED_VX
             ),
