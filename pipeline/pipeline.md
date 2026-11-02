@@ -206,6 +206,15 @@ unreviewed captures therefore remain in the automatic routing population instead
 of disappearing from profile counts. The command is read-only and does not
 publish half identities or change the live candidate store.
 
+Freeze a native evaluation window with
+`python -m pipeline.recognition.freeze_half_sample --start <ISO+offset> --end
+<ISO+offset> --output <new-directory>` on the Jetson. The tool refuses to
+overwrite evidence, takes a consistent SQLite backup, applies only the stated
+half-open capture-time filter, removes review/correction/confirmation topology
+from the derived sample, and copies the point-in-time enrollment registry and
+runtime status with hashes. It is a read-only evidence operation; it does not
+restart production or mutate the live gallery.
+
 The background writer reuses prepared vectors and quality results only while
 their exact embedding bytes, quality JSON and face box remain unchanged. It
 still reads current rows and review state, so outside edits and deletions are

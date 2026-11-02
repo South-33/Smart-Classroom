@@ -611,7 +611,11 @@ The evaluation is predeclared before that sample exists:
 
 1. Freeze the native candidate store, runtime status and matching telemetry before
    review. Keep exact face/source bindings and scene evidence. Do not route any
-   decision from a reviewer label.
+   decision from a reviewer label. Use the maintained
+   `pipeline.recognition.freeze_half_sample` command rather than a date-specific
+   scratch script. It reproduces the existing November 2 16:00-17:10 packet's 18
+   logical capture rows, 13 encounters, slot counts, scene count, capture
+   histogram and first/last capture times exactly.
 2. Measure acquisition first: retained captures per tracker encounter, useful
    quality-eligible captures, norm-20 identity-grade captures, and the number of
    encounters reaching at least two and at least three identity-evidence crops
