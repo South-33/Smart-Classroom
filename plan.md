@@ -334,15 +334,21 @@ same-track contamination guard. Do not use three correlated crops from one
 tracker epoch alone to enter the locked state; locking still requires a later
 independent visit.
 
-The old November 2 collector also had physical time to gather more evidence.
-All seven encounters that stopped with exactly two retained captures stayed
-tracked for at least about 1.47 seconds after the second capture, and six of
-those seven already held two norm-20 AdaFace crops. At the selected 0.35-second
-collection cadence this leaves several nominal opportunities for a third
-capture. This is only an opportunity proxy: recorded sidecars cannot prove that
-the missing attempts would pass PAD, pixel quality or identity consistency.
-It does explain why measuring the stop-after-two fix on native traffic is more
-valuable than another matcher sweep.
+The old November 2 collector also had concrete retry opportunities after the
+second saved capture. All seven encounters that stopped with exactly two retained
+captures stayed tracked for at least about 1.47 seconds afterward, leaving at
+least four nominal 0.35-second retry intervals. Six of the seven already held
+two norm-20 AdaFace crops. More importantly, six of seven sidecar histories show
+a distinct later source face that was PAD-live and image-quality eligible but
+was rejected by the normal rate gate; the seventh shows a later PAD-live source
+rejected for brightness. After those immediate results, face-check counts stop
+or nearly stop while the same tracks remain observable. This is the expected
+signature of the old stop-after-two request policy suppressing later retry work.
+`post-second-retry-evidence.json` in the November 2 packet freezes the per-track
+receipt. It still does not prove that a later retry would produce a third
+identity-grade crop because the sidecars do not retain the future native aligned
+face or embedding. It does make native post-change acquisition measurement more
+valuable than another matcher or representation sweep.
 
 Do not turn three strong captures into three mandatory pose cards. Only three
 of the 25 historical three-strong reference encounters contain center, left and
