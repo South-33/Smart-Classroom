@@ -216,6 +216,8 @@ def test_live_and_replay_candidate_capture_keeps_source_pixels_and_clock(tmp_pat
     assert state.face_capture["pad_status"] == "live" and state.face_capture["pad_live_score"] == .99
     assert state.face_capture["quality"]["eligible"]
     assert state.face_capture["quality"]["native_face_side_px"] == 80
+    assert state.face_capture["seed_reference_count"] == 0
+    assert state.face_capture["seed_similarity_min"] is None
     assert "Already enrolled" not in json.dumps(payload)
     candidate.detection = None
     assert not store.record_candidate(candidate, observation, run_id="replay-or-live", slot_id="A",
@@ -238,6 +240,77 @@ def test_capture_decisions_explain_rejected_sources_without_saving_pixels(tmp_pa
     assert not inconsistent and inconsistent.status == "inconsistent" and inconsistent.quality["eligible"]
     store.close()
     assert store.status()["persisted"] == 1
+
+
+def test_rejected_pad_candidate_reports_seed_similarity_without_retention(tmp_path) -> None:
+    from pipeline.recognition.live import FaceCandidate, IdentityEvidence
+    from pipeline.runtime.types import FaceObservation, PersonTrack
+
+    store = _store(tmp_path / "faces.sqlite3")
+    track = PersonTrack(
+        track_id=7,
+        bbox=(0, 0, 120, 280),
+        confidence=.9,
+        class_id=0,
+        class_name="person",
+    )
+    state = IdentityEvidence(
+        unknown_label="Anonymous",
+        decision_status="unknown",
+        last_match_score=.1,
+    )
+    detection = SimpleNamespace(
+        aligned=_face(90),
+        bbox=(10, 10, 90, 90),
+        confidence=.95,
+        source_landmarks=None,
+        metrics={"inter_eye_distance_px": 40},
+    )
+
+    def record(frame: int, timestamp_ms: float, vector, pad_status: str) -> CaptureDecision:
+        candidate = FaceCandidate(
+            track=track,
+            evidence=state,
+            detection=detection,
+            frame_index=frame,
+            track_epoch_frame_index=107,
+            timestamp_ms=timestamp_ms,
+            pad_status=pad_status,
+            pad_live_score=.99 if pad_status == "live" else .92,
+        )
+        observation = FaceObservation(
+            embedding=np.asarray(vector, dtype=np.float32),
+            confidence=.95,
+            bbox=detection.bbox,
+            blur_score=50,
+            brightness_score=100,
+            crop=detection.aligned,
+        )
+        return store.record_candidate(
+            candidate,
+            observation,
+            run_id="run-1",
+            slot_id="A",
+            camera_role="inside",
+            fallback_timestamp_ms=timestamp_ms,
+        )
+
+    assert record(1, 1000, [1, 0], "live")
+    assert state.face_capture["seed_reference_count"] == 0
+    assert record(2, 2000, [1, 0], "live")
+    assert state.face_capture["seed_reference_count"] == 1
+    assert state.face_capture["seed_similarity_min"] == pytest.approx(1.0)
+
+    rejected = record(3, 3000, [.8, .6], "ambiguous")
+    assert rejected.status == "pad"
+    assert state.face_capture["status"] == "pad"
+    assert state.face_capture["seed_reference_count"] == 2
+    assert state.face_capture["seed_similarity_min"] == pytest.approx(.8)
+    assert store.status()["persisted"] == 0
+    assert store.status()["pending"] == 2
+    store.flush()
+    assert store.status()["persisted"] == 2
+    store.close()
 
 
 def test_quality_reviews_remain_source_bound_and_do_not_label_identities(tmp_path) -> None:

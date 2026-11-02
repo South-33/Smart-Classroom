@@ -606,6 +606,23 @@ class CandidateFaceStore:
         if detection is None:
             return CaptureDecision("no_crop")
         state = candidate.evidence
+        encounter_id = candidate_encounter_id(
+            str(run_id),
+            str(slot_id),
+            int(candidate.track.track_id),
+            (
+                None
+                if candidate.track_epoch_frame_index is None
+                else int(candidate.track_epoch_frame_index)
+            ),
+            self.backend_id,
+        )
+        seed_reference_count, seed_similarity_min = (
+            self._seed_identity_diagnostics(
+                encounter_id,
+                observation.embedding,
+            )
+        )
         decision = self.record(
             run_id=run_id,
             slot_id=slot_id,
@@ -647,8 +664,33 @@ class CandidateFaceStore:
             "pad_status": candidate.pad_status,
             "pad_live_score": candidate.pad_live_score,
             "quality": decision.quality,
+            # Diagnostic only. This exposes whether a rejected later crop
+            # agreed with the exact immutable source seeds already owned by
+            # this tracker epoch. It never changes capture admission.
+            "seed_reference_count": seed_reference_count,
+            "seed_similarity_min": seed_similarity_min,
         }
         return decision
+
+    def _seed_identity_diagnostics(
+        self,
+        encounter_id: str,
+        embedding: np.ndarray,
+    ) -> tuple[int, float | None]:
+        """Score one observation against existing immutable encounter seeds."""
+        try:
+            normalized = _unit(embedding)
+        except ValueError:
+            return 0, None
+        with self._lock:
+            seeds = tuple(
+                sample["embedding"]
+                for sample in self._samples_by_encounter.get(encounter_id, [])[:2]
+                if sample["embedding"].shape == normalized.shape
+            )
+        if not seeds:
+            return 0, None
+        return len(seeds), min(float(seed @ normalized) for seed in seeds)
 
     def record(
         self,

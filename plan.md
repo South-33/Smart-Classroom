@@ -431,16 +431,38 @@ camera failure.
 
 Do not relax PAD inside half enrollment to recover those attempts. The candidate
 gallery has required an explicitly `live` PAD result since its original
-reviewable-face implementation, while the earlier production PAD qualification
-kept passive RGB PAD in shadow/diagnostic mode and required exact-camera attack
-evidence before stronger enforcement. The current packets contain real-person
-traffic but no independent presentation-attack truth. Inheriting liveness from
-two earlier crops would also need a stronger same-track identity-consistency
-guard: the deployed 0.50 floor does not reject the reviewed P009/P027 tracker
-switch. If a native post-request-change sample still shows PAD ambiguity as a
-dominant source of missing identity evidence, open a separate PAD calibration
-experiment with current live and spoof fixtures rather than lowering the 0.95
-threshold or adding a hidden enrollment-only bypass.
+reviewable-face implementation. Ordinary recognition is less strict: an
+ambiguous MiniFAS result is non-spoof and may still proceed to AdaFace, while the
+candidate gallery refuses to persist that crop as long-lived identity evidence.
+Keep that stricter evidence rule for now.
+
+The PAD threshold provenance does not justify retuning it from ordinary campus
+traffic. The original MiniFAS production work required exact-camera attack
+evidence before enforcement. Enforcement was later promoted after 208
+exact-camera *live* shadow checks produced zero suspicious/spoof outcomes; the
+highest observed attack-class score was 0.994 against the 0.995 spoof threshold.
+The promotion note explicitly said this supported false-reject safety on the
+observed live traffic but did not establish phone-replay coverage. The earlier
+labeled local fixture manifest contained only 20 examples, 13 live and 7 spoof,
+with 18 captured by a laptop webcam; its strong threshold-sweep results were
+documented as in-sample ceilings that could overfit. The current half-enrollment
+packets contain real-person traffic but no independent presentation-attack
+truth. Therefore neither 0.95 nor a lower value is currently a held-out
+exact-camera attack calibration. Do not lower the 0.95 live threshold, inherit
+liveness from earlier crops, or add an enrollment-only bypass. If the native
+post-request-change sample still shows PAD ambiguity as a dominant cause of
+missing identity evidence, open a separate current-camera live/spoof calibration
+experiment. `half-enrollment-20261102-1600-1710/pad-threshold-provenance.json`
+freezes this history without restoring the old private fixture media.
+
+Before the next occupied sample, the existing `face_capture` sidecar was extended
+with diagnostic-only `seed_reference_count` and `seed_similarity_min`. The
+value compares every already-embedded observation, including a PAD-ambiguous
+one, with the exact first two immutable encounter seeds already owned by the
+candidate store. It does not alter capture admission, persist rejected pixels or
+vectors, or relax PAD. This lets the next native sample distinguish a PAD
+false-reject candidate that still agrees with both live seeds from unrelated or
+unstable face evidence without adding a second behavior change.
 
 Do not turn three strong captures into three mandatory pose cards. Only three
 of the 25 historical three-strong reference encounters contain center, left and

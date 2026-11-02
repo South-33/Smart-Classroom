@@ -220,7 +220,12 @@ Alignment-reconstructed eyes do not establish observed pixel detail.
 
 Each recorded track can also carry `face_capture`: the latest collector result,
 its source frame/time and track epoch, that crop's PAD result, and the quality
-decision already computed by the collector. `queued` means admitted to the
+decision already computed by the collector. It also reports
+`seed_reference_count` and `seed_similarity_min`: a diagnostic comparison of
+that observation's AdaFace vector with the same first two immutable encounter
+seeds used by capture admission. These fields are computed even when PAD rejects
+the crop, but they do not change PAD, quality, association, rate or consistency
+admission and do not retain a rejected crop or embedding. `queued` means admitted to the
 background writer, not durably saved. Sampling can omit attempts; absent results
 remain unknown. `pilot_gallery_eval runtime <recording-root> --dates YYYYMMDD`
 summarizes these results once per run/camera/track/epoch/source frame, including
