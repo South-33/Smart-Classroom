@@ -346,18 +346,15 @@ view; its separate frame key and source-clock gap remain available with the link
 It does not change native crops or prior decisions. Old reviewed datasets remain
 historical evidence; a fresh review does not inherit their person assignments.
 
-`pilot_gallery_eval.replay_half_enrollment(rows, initial_references)` owns the
-small causal candidate replay used for feasibility. It accepts one embedding
-namespace, full matcher templates and retained sources; it receives no capture
-identity labels or reviewer quality. It uses one full/half competition, existing
-similarity/margin settings, five selected half references and a development-fit
-feature-norm floor of 20. Full templates stay immutable. Rejected quality,
-ambiguous matches and same-epoch identity contradictions do not create new cards.
-Its forced-admission input is an offline poisoning stress test, not a runtime
-option. This replay is not the live persistent person lifecycle or native-video
-capture coverage. [Plan](../plan.md#current-state) owns the result and next check.
-Feature norm is a quality proxy in [AdaFace](https://github.com/mk-minchul/AdaFace);
-this checkpoint's cutoff still needs independent validation.
+`pipeline.recognition.staged_half_eval` owns the maintained causal lifecycle
+replay. It routes frozen retained sources against every compatible enabled full
+identity and anonymous half profiles before optional reviewer truth is joined for
+scoring. The tracked staged candidate owns the thresholds and state transitions;
+do not keep a second feasibility matcher with independent routing rules. This
+replay is still not the live persistent person lifecycle or native-video capture
+coverage. [Plan](../plan.md#current-state) owns the result and next check. Feature
+norm remains a quality proxy in [AdaFace](https://github.com/mk-minchul/AdaFace/);
+its cutoff still needs independent validation.
 
 `pilot_gallery_eval candidates` also reports the first failed automatic grouping
 check for each encounter and any later withdrawal. These are policy diagnostics,

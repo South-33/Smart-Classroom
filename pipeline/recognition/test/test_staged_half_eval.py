@@ -104,6 +104,39 @@ def test_truth_does_not_select_routing_inputs_or_targets() -> None:
     assert with_truth["truth_used_for_routing"] is False
 
 
+def test_competing_full_identities_stay_unresolved() -> None:
+    rows = [
+        _row(1, 0, encounter="visit"),
+        _row(2, 0, encounter="visit"),
+    ]
+    result = replay_staged_half_enrollment(
+        [rows],
+        {
+            "A": [np.array([1.0, 0.0], dtype=np.float32)],
+            "B": [np.array([1.0, 0.0], dtype=np.float32)],
+        },
+        rules=RULES,
+    )
+
+    assert _routing(result) == [("visit", None, "full_identity_gray_zone")]
+    assert result["half_profiles"] == 0
+
+
+def test_later_encounters_do_not_rewrite_earlier_routing() -> None:
+    first = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+    ]
+    future = first + [
+        _row(3, 90, encounter="visit-2"),
+        _row(4, 90, encounter="visit-2"),
+    ]
+    before = replay_staged_half_enrollment([first], {}, rules=RULES)
+    after = replay_staged_half_enrollment([future], {}, rules=RULES)
+
+    assert _routing(after)[: len(before["trace"])] == _routing(before)
+
+
 def test_strict_three_crop_return_can_lock_two_crop_provisional_profile() -> None:
     rows = [
         _row(1, 0, encounter="visit-1"),
