@@ -298,6 +298,85 @@ provided it is a strong, well-separated match to an already established profile.
 Do not persist the locked state until a later occupied sample validates that
 behavior.
 
+The stronger result is asymmetric rather than another global threshold. If one
+historical encounter already owns at least three useful AdaFace captures with
+embedding norm at least 20, later visits separate much better from other people.
+After replaying the collector's first-two-seed consistency rule at a 0.60
+within-encounter floor, 25 of 26 historical three-strong reference encounters
+remain available. Against those references, a frozen 0.40 cosine check on a
+later independent visit accepts 38 of 42 reviewed same-person returns with at
+least one identity-grade crop and 15 of 15 with at least two, while admitting
+none of 1,796 or 787 reviewed different-person comparisons respectively. The
+November 2 packet has only four such reference encounters; its one available
+same-person return scores about 0.72 and all 50 different-person comparisons
+stay below 0.40. This is promising feasibility evidence, not calibration:
+38/42 has a 95% exact binomial interval of roughly 77%-97%, and 15/15 still has
+a lower 95% bound of only about 78%.
+
+This three-strong-reference regime favors the current AdaFace representation
+over the offline ArcFace comparison. On the historical set, AdaFace preserves
+all 18 same-person comparisons where both a three-strong reference and at least
+two later strong query crops exist while separating all 834 different-person
+comparisons. The equivalent ArcFace test retains fewer same-person returns at a
+zero-observed-false-join operating point. Do not replace AdaFace from the
+current evidence.
+
+The proposed 0.60 within-encounter value has a narrower role. The production
+collector currently uses the 0.50 profile floor for both anonymous grouping and
+track-epoch contamination checks. Replaying only the latter check at 0.60
+rejects the known mixed P009/P027 tracker encounter, keeps at least two sources
+in 65 of 68 reviewed pure historical multi-capture encounters, preserves 25 of
+26 historical three-strong references, and rejects none of the 11 multi-capture
+encounters in the November 2 packet. It is not proof of identity: 15
+cross-encounter strong-crop pairs from reviewed different people still exceed
+0.60, including the R04 hard negative. Treat 0.60 only as a candidate
+same-track contamination guard. Do not use three correlated crops from one
+tracker epoch alone to enter the locked state; locking still requires a later
+independent visit.
+
+The old November 2 collector also had physical time to gather more evidence.
+All seven encounters that stopped with exactly two retained captures stayed
+tracked for at least about 1.47 seconds after the second capture, and six of
+those seven already held two norm-20 AdaFace crops. At the selected 0.35-second
+collection cadence this leaves several nominal opportunities for a third
+capture. This is only an opportunity proxy: recorded sidecars cannot prove that
+the missing attempts would pass PAD, pixel quality or identity consistency.
+It does explain why measuring the stop-after-two fix on native traffic is more
+valuable than another matcher sweep.
+
+Do not turn three strong captures into three mandatory pose cards. Only three
+of the 25 historical three-strong reference encounters contain center, left and
+right views, while eight contain a single view class. At the same frozen 0.40
+later-visit check, single-view references accept 7 of 8 reviewed same-person
+comparisons with zero of 588 different-person admissions; multi-view references
+accept 31 of 34 with zero of 1,208 different-person admissions. The sample is
+too small to rank pose strategies, but it does reject mandatory three-view
+completion as an identity requirement. Prefer useful view diversity for
+reference replacement without blocking a strong same-view template.
+
+The weak full-enrollment cases are also not fixed by exposing more of the
+guided enrollment references. Production intentionally matches the four derived
+pose/global templates while retaining the raw guided sources for audit. A
+source-only and source-plus-template replay leaves the same P003 failure and
+slightly raises some unknown-person scores. Direct visual recheck confirms that
+the recovered P003 enrollment portrait and its weak passive encounters are the
+same pseudonymous person, so this is a real representation/domain failure rather
+than a binding error. Keep the current derived-template matcher.
+
+Do not lower the full-enrollment match floor to bootstrap those weak returns.
+At cosine 0.30 with the existing 0.06 rival margin, 10 of 125 historical
+unknown-person encounters and 4 of 17 November 2 unknown-person encounters
+would be accepted as one of the full identities. Raising that floor to 0.40
+removes those observed impostor admissions but still misses the weak P003/P005
+returns. This confirms that "did not match a full identity" cannot safely mean
+"new person." The unresolved region is necessary.
+
+Keep the deployed 0.50 within-encounter floor unchanged until the first native
+post-request-change sample is frozen. That preserves one-variable attribution
+for the acquisition measurement. If the richer native sample confirms the
+three-strong-template benefit, evaluate a separately named track-capture
+consistency floor rather than reusing the cross-profile match constant.
+
 Capture now retains one same-exposure scene overview shared by faces from a
 source frame. It reuses the prepared detector image, copies it once when faces
 enter the bounded queue, and JPEG-encodes it on the existing gallery writer.
