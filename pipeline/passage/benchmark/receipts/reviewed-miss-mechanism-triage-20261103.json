@@ -1,0 +1,143 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Separate frozen-P065 reviewed misses into neural-score, proposal-decoder and settlement/support mechanisms before changing thresholds, settlement or model weights.",
+  "policy": {
+    "real_data_use": "diagnosis_and_evaluation_only",
+    "training_or_calibration": "none",
+    "candidate_selection": "synthetic_only",
+    "note": "Reviewed labels and score/support diagnostics were used only to classify failure mechanisms. No real-derived threshold, prominence, timing or motion cutoff was selected."
+  },
+  "accepted_reviewed_suite": {
+    "sessions": 267,
+    "tp": 229,
+    "fp": 23,
+    "fn": 33,
+    "precision": 0.9087301587301587,
+    "recall": 0.8740458015267175,
+    "source_report": "pipeline/passage/output/tmp/p065-fixed-camera-integrity.json",
+    "source_report_sha256": "01372cc8e1dce72fa5e40ad2fbc88b42bcb8c8920b9133544a018cd51ed6a932"
+  },
+  "miss_score_partition": {
+    "above_primary_threshold": 13,
+    "below_primary_threshold": 20,
+    "entry": {
+      "misses": 9,
+      "above_primary_threshold": 5,
+      "below_primary_threshold": 4
+    },
+    "exit": {
+      "misses": 24,
+      "above_primary_threshold": 8,
+      "below_primary_threshold": 16
+    },
+    "below_threshold_bins": {
+      "probability_lt_0_15": 2,
+      "probability_0_15_to_0_30": 6,
+      "probability_0_30_to_threshold": 12
+    },
+    "interpretation": "Most reviewed misses are genuine low-score failures, especially exits. Settlement-only work cannot recover those 20 misses."
+  },
+  "above_threshold_support_trace": {
+    "sessions_replayed": 11,
+    "source_report": "pipeline/passage/output/tmp/p065-above-threshold-miss-support.json",
+    "source_report_sha256": "4e071124ee6ad6f941ef2114bd99ea8262acd65347e5ec1f2f3f90203e3c38b0",
+    "decoded_proposal_near_peak": 6,
+    "no_decoded_proposal_near_peak": 7,
+    "decoded_then_failed": {
+      "missing_destination_arrival": 2,
+      "entry_source_motion_veto": 2,
+      "older_pending_proposal_consumed_arrival": 2
+    },
+    "entry_source_motion_veto": {
+      "runtime_cutoff": 1.5,
+      "provenance": "Existing synthetic-only calibration. The cutoff rejected 0/96 true-entry source candidates and 26/52 same-side pass-by negatives that otherwise formed an anonymous outside-loss to inside-birth pair.",
+      "decision": "Do not retune the cutoff from reviewed misses."
+    },
+    "interpretation": "The 13 high-score misses are not one timing bug. Seven are decoder-proposal failures; the six decoded cases split evenly across three different settlement mechanisms."
+  },
+  "synthetic_decoder_probes": {
+    "deterministic_close_event_scope": {
+      "base_seed": 88103,
+      "worlds": 300,
+      "truth_events": 600,
+      "production_peak_prominence": 0.25,
+      "production": {
+        "tp": 513,
+        "fp": 36,
+        "fn": 87,
+        "duplicates": 34,
+        "wrong_direction": 2,
+        "f1": 0.8929503916449086
+      }
+    },
+    "prominence_sweep": {
+      "source_report": "pipeline/passage/output/tmp/close-event-prominence-synthetic.json",
+      "source_report_sha256": "a6c9a47a0c03409bf01fea2625191a9f3d3ee322829bf1bf9cb20b573f052d5",
+      "prominence_0_20": {
+        "tp": 519,
+        "fp": 43,
+        "fn": 81,
+        "duplicates": 41,
+        "wrong_direction": 2,
+        "f1": 0.89328743545611
+      },
+      "decision": "Reject a global prominence reduction. The first relaxed setting gains 6 true positives but also adds 7 false events and 7 duplicates."
+    },
+    "lane_reuse_rearm": {
+      "source_report": "pipeline/passage/output/tmp/close-event-rearm-synthetic.json",
+      "source_report_sha256": "9abd918c7e2ab1785ec17051fc96a2674ff3445669816243228c50beeeb14296",
+      "candidate": {
+        "tp": 523,
+        "fp": 51,
+        "fn": 77,
+        "duplicates": 49,
+        "wrong_direction": 2
+      },
+      "decision": "Reject. Recall gain is accompanied by material false-event and duplicate inflation."
+    },
+    "below_threshold_episode_rearm": {
+      "source_report": "pipeline/passage/output/tmp/close-event-threshold-rearm-synthetic.json",
+      "source_report_sha256": "240604aeeac75a005d72ad2dd3cc6b49f5d29261bed4577c3b5ebffc97503e08",
+      "candidate": {
+        "tp": 523,
+        "fp": 48,
+        "fn": 77,
+        "duplicates": 46,
+        "wrong_direction": 2
+      },
+      "decision": "Reject. A stricter rearm condition still trades too much precision for recall."
+    },
+    "support_gated_rearm": {
+      "source_report": "pipeline/passage/output/tmp/close-event-support-gated-rearm.json",
+      "source_report_sha256": "7ac3c0e7bfd22060e71bde1809999a8ef9121a9fe37aeb8a89f6966644839658",
+      "candidate": {
+        "tp": 522,
+        "fp": 51,
+        "fn": 78,
+        "duplicates": 49,
+        "wrong_direction": 2,
+        "f1": 0.8900255754475703
+      },
+      "decision": "Reject. Requiring fresh support before rearming still adds 15 false events and 15 duplicates for 9 recovered true positives."
+    }
+  },
+  "p037_adaptation_diagnosis": {
+    "source_report": "pipeline/passage/output/tmp/p037-holdout-peak-comparison.json",
+    "source_report_sha256": "e2d87f6d473ad4df6b2693321aa0471fecf3940ed5bcd1e85280c505e105ef2b",
+    "holdout_worlds": 64,
+    "baseline_events": 23,
+    "candidate_events": 23,
+    "baseline_misses": 41,
+    "misses_with_higher_candidate_peak": 41,
+    "baseline_miss_peak_delta": {
+      "mean": 0.27200478048780485,
+      "median": 0.23540100000000008,
+      "min": 0.00499200000000001,
+      "max": 0.70004
+    },
+    "new_settled_events": 0,
+    "lost_settled_events": 0,
+    "interpretation": "The rejected P037/P038 adaptation materially raises neural exit scores on every baseline miss without changing settled runtime events. The procedural P037 gate is therefore dominated by support topology rather than a score-underfit bottleneck."
+  },
+  "decision": "Keep P065 and the accepted settlement unchanged. Do not lower thresholds/prominence or add a generic proposal rearm. Treat P037/P038 as a procedural support-topology stress family, not a validated reconstruction of the reviewed low-score edge miss. Prioritize synthetic reconstruction of the 20 below-threshold reviewed misses, especially sparse-handoff exits, and require matched no-crossing controls before model or representation work."
+}

@@ -95,5 +95,23 @@
       }
     }
   },
-  "decision": "Reject before reviewed-real scoring. The candidate lowers its synthetic dev objective but does not recover a single additional P037 exit on the frozen paired runtime gate. P038 remains clean, but unchanged target-family runtime recall means there is no evidence of a useful model improvement. Keep P065 and continue improving observation/representation fidelity rather than repeating this adaptation recipe."
+  "decision": "Reject before reviewed-real scoring. The candidate lowers its synthetic dev objective and later diagnosis shows that it raises exit scores on all 41 baseline P037 misses in a 64-world holdout, yet it still recovers no settled events. P038 remains clean. Keep P065; treat P037/P038 as support-topology regression evidence rather than a model-underfit target, and pursue observation/representation work only after a low-score failure is reproduced with matched controls.",
+  "post_rejection_score_diagnosis": {
+    "source_report": "pipeline/passage/output/tmp/p037-holdout-peak-comparison.json",
+    "source_report_sha256": "e2d87f6d473ad4df6b2693321aa0471fecf3940ed5bcd1e85280c505e105ef2b",
+    "holdout_worlds": 64,
+    "baseline_events": 23,
+    "candidate_events": 23,
+    "baseline_misses": 41,
+    "misses_with_higher_candidate_peak": 41,
+    "baseline_miss_peak_delta": {
+      "mean": 0.27200478048780485,
+      "median": 0.23540100000000008,
+      "min": 0.00499200000000001,
+      "max": 0.70004
+    },
+    "candidate_new_events": 0,
+    "candidate_lost_events": 0,
+    "interpretation": "The rejected adaptation materially raised P037 exit scores on every baseline miss but recovered no settled events. P037 runtime failure is therefore dominated by support topology rather than a neural-score underfit bottleneck; do not repeat this model adaptation to solve P037."
+  }
 }
