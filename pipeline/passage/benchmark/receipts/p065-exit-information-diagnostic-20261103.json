@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_exit_information_diagnostic",
+  "date": "2026-11-03",
+  "data_policy": {
+    "development": "synthetic_only",
+    "reviewed_real_used": false,
+    "holdout_used": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "development": {
+    "seeds": {
+      "train": 2026110391,
+      "dev": 2026110392
+    },
+    "world_counts_per_split": {
+      "tangential_edge_transfer": 64,
+      "local_multiplicity": 64,
+      "dense_crowd": 32,
+      "multi_crossing": 24
+    },
+    "train_candidates": 120,
+    "dev_candidates": 84,
+    "train_positive": 8,
+    "dev_positive": 6,
+    "train_by_family": {
+      "multi_crossing": {
+        "positive": 0,
+        "negative": 6
+      },
+      "local_multiplicity": {
+        "positive": 0,
+        "negative": 13
+      },
+      "dense_crowd": {
+        "positive": 1,
+        "negative": 93
+      },
+      "tangential_edge_transfer": {
+        "positive": 7,
+        "negative": 0
+      }
+    },
+    "dev_by_family": {
+      "multi_crossing": {
+        "positive": 0,
+        "negative": 5
+      },
+      "local_multiplicity": {
+        "positive": 0,
+        "negative": 8
+      },
+      "dense_crowd": {
+        "positive": 3,
+        "negative": 65
+      },
+      "tangential_edge_transfer": {
+        "positive": 3,
+        "negative": 0
+      }
+    },
+    "report_sha256": "7a61f2d09b3a6eeba5af006bc08edf22ea0e30f5ac7a65339bbbd9f7a848b9bb",
+    "script_sha256": "e937c191511e6beebeda4da7636785b51f1efef6780022d6856f2b7cc2313183"
+  },
+  "probes": {
+    "hidden_birth": {
+      "train_auroc": 1.0,
+      "dev_auroc": 0.5662392973899841,
+      "selected_threshold_from_train": 0.9999997615814209,
+      "train_metrics": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 112,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_metrics": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 4,
+        "tn": 77,
+        "precision": 0.6666666666666666,
+        "recall": 0.3333333333333333,
+        "f1": 0.4444444444444444
+      }
+    },
+    "hidden_delay": {
+      "train_auroc": 1.0,
+      "dev_auroc": 0.7083333134651184,
+      "selected_threshold_from_train": 0.9999998807907104,
+      "train_metrics": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 112,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_metrics": {
+        "tp": 3,
+        "fp": 3,
+        "fn": 3,
+        "tn": 75,
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5
+      }
+    },
+    "hidden_delay_lifecycle": {
+      "train_auroc": 1.0,
+      "dev_auroc": 0.8333333134651184,
+      "selected_threshold_from_train": 0.9999997615814209,
+      "train_metrics": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 112,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "dev_metrics": {
+        "tp": 3,
+        "fp": 2,
+        "fn": 3,
+        "tn": 76,
+        "precision": 0.6,
+        "recall": 0.5,
+        "f1": 0.5454545454545454
+      }
+    }
+  },
+  "decision": "do_not_attempt_head_only_retrain_from_this_evidence",
+  "interpretation": "P065 exit hidden state does not generalize well enough to classify the rare subthreshold candidate groups on fresh synthetic dev. Delaying 700 ms improves hidden AUROC from 0.566 to 0.708; adding lifecycle raises AUROC to 0.833, but the train-selected threshold still gives only 3 TP / 2 FP / 3 FN on six positive dev candidates. Lifecycle carries incremental information, yet anonymous scene context remains insufficiently clean for a head-only readout change.",
+  "next_clean_hypothesis": "Measure an oracle same-actor cross-camera correspondence upper bound using scorer identity only for the diagnostic. If exact correspondence recovers tangential misses without close/dense false-event cost, the missing representation is ephemeral cross-camera correspondence rather than another score head."
+}
