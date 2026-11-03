@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_candidate_information_diagnostic",
+  "date": "2026-11-03",
+  "data_policy": {
+    "development": "synthetic_only",
+    "reviewed_real_used": false,
+    "candidate_blind_holdout_used": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "population": {
+    "train_seed": 2026110391,
+    "dev_seed": 2026110392,
+    "train_worlds": 336,
+    "dev_worlds": 336,
+    "families": {
+      "tangential_edge_transfer": 144,
+      "local_multiplicity": 192
+    },
+    "train_candidate_ticks": 57,
+    "dev_candidate_ticks": 54,
+    "train_counts": {
+      "local_multiplicity": {
+        "rows": 49,
+        "positive": 10,
+        "negative": 39
+      },
+      "tangential_edge_transfer": {
+        "rows": 8,
+        "positive": 8,
+        "negative": 0
+      }
+    },
+    "dev_counts": {
+      "local_multiplicity": {
+        "rows": 40,
+        "positive": 17,
+        "negative": 23
+      },
+      "tangential_edge_transfer": {
+        "rows": 14,
+        "positive": 14,
+        "negative": 0
+      }
+    }
+  },
+  "candidate_definition": "Outside-camera birth tick with at least one recent inside-camera loss within 3 s and no P065 exit threshold crossing in the same recent window. Synthetic actor identity/truth labels candidate correctness only; it never enters features.",
+  "features": {
+    "score": "current, mean, max and std of P065 exit primary/overflow probabilities over the recent 3 s window",
+    "hidden": "installed P065 exit expert 96-D causal hidden state at the candidate tick",
+    "lifecycle": "current, mean, max, std and recency-weighted mean of the 24-D lifecycle tensor over the same window"
+  },
+  "results": {
+    "score": {
+      "mean_auc": 0.938288920056101,
+      "mean_ap": 0.957722772873518,
+      "local_multiplicity_runs": [
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.9948849104859335,
+          "ap": 0.9938080495356038
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.979539641943734,
+          "ap": 0.9737985390234527
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.9923273657289002,
+          "ap": 0.9903478419231471
+        }
+      ]
+    },
+    "hidden": {
+      "mean_auc": 0.9794296400187004,
+      "mean_ap": 0.9892769524898904,
+      "local_multiplicity_runs": [
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 1.0,
+          "ap": 1.0
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 1.0,
+          "ap": 1.0
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.928388746803069,
+          "ap": 0.9507352941176471
+        }
+      ]
+    },
+    "lifecycle": {
+      "mean_auc": 0.8298270219728846,
+      "mean_ap": 0.8830014623839394,
+      "local_multiplicity_runs": [
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.9974424552429667,
+          "ap": 0.9967320261437908
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.7289002557544757,
+          "ap": 0.7199726180354984
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 1.0,
+          "ap": 1.0
+        }
+      ]
+    },
+    "score+lifecycle": {
+      "mean_auc": 0.839177185600748,
+      "mean_ap": 0.8480997735580299,
+      "local_multiplicity_runs": [
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 1.0,
+          "ap": 1.0
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.6112531969309463,
+          "ap": 0.46238517322057016
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 1.0,
+          "ap": 1.0
+        }
+      ]
+    },
+    "hidden+lifecycle": {
+      "mean_auc": 0.9488078541374474,
+      "mean_ap": 0.950443077865874,
+      "local_multiplicity_runs": [
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.9411764705882353,
+          "ap": 0.9661764705882353
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 1.0,
+          "ap": 1.0
+        },
+        {
+          "rows": 40,
+          "positive": 17,
+          "negative": 23,
+          "auc": 0.9475703324808185,
+          "ap": 0.8712574276428766
+        }
+      ]
+    }
+  },
+  "decision": "information_is_already_present_in_P065_score_and_hidden_context",
+  "lesson": "The candidate error is not primarily missing lifecycle representation. P065 score shape and hidden context strongly rank true versus false subthreshold candidate ticks even within local-multiplicity traffic, while lifecycle-only classifiers are seed-unstable and do not consistently improve hidden/score context. Test a small candidate-conditioned temporal score-shape readout before changing the base model or adding lifecycle channels.",
+  "report_sha256": "553600a977bcd4ae6cf268a7462a7b08384e483f478d9c1a8c1b6f9b48ca7f69",
+  "script_sha256": "f3a648f896733fcfe6d9c5817a05fdc41a181539918d8cde0428a62bf7f33e3b"
+}
