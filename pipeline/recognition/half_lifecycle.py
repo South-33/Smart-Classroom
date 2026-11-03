@@ -20,7 +20,7 @@ import numpy as np
 from pipeline.recognition.candidate_profiles import capture_quality
 
 
-DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v2.json")
+DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v3.json")
 
 
 @dataclass(frozen=True, slots=True)
