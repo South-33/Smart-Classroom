@@ -38,6 +38,18 @@ class PassageRuntime(Protocol):
     def snapshot(self) -> dict[str, Any]: ...
 
 
+def extend_bounded_snapshot_history(
+    output: list[dict[str, Any]],
+    previous: Sequence[Mapping[str, Any]],
+    current: Sequence[Mapping[str, Any]],
+) -> None:
+    """Append only rows newly exposed by a bounded runtime history snapshot."""
+    overlap = min(len(previous), len(current))
+    while overlap and list(previous[-overlap:]) != list(current[:overlap]):
+        overlap -= 1
+    output.extend(dict(row) for row in current[overlap:])
+
+
 def _person_track(row: Mapping[str, Any]) -> PersonTrack:
     association = row.get("association") or {}
     pose = row.get("pose_keypoints")

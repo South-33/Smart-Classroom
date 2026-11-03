@@ -29,6 +29,7 @@ from pipeline.passage.training.resource_policy import (
     recommended_dataset_workers,
 )
 from pipeline.passage.training.runtime_replay import (
+    extend_bounded_snapshot_history,
     replay_runtime_tape,
     settled_events_from_snapshot,
 )
@@ -166,7 +167,37 @@ def _evaluate_worlds(prepared_items, *, scene_crossing_model: Path):
     for item in prepared_items:
         world_id = item.world_id
         runtime = _TimedRuntime(checkpoint_path=scene_crossing_model, run_id=world_id)
-        snapshot = replay_runtime_tape(runtime, item.tape)
+        support_decisions: list[dict] = []
+        support_edges: list[dict] = []
+        previous_support_decisions: list[dict] = []
+        previous_support_edges: list[dict] = []
+
+        def capture_support(_timestamp_ms, state):
+            nonlocal previous_support_decisions, previous_support_edges
+            current_decisions = [
+                dict(row) for row in state.get("recent_support_decisions") or ()
+            ]
+            current_edges = [
+                dict(row) for row in state.get("recent_support_edges") or ()
+            ]
+            extend_bounded_snapshot_history(
+                support_decisions,
+                previous_support_decisions,
+                current_decisions,
+            )
+            extend_bounded_snapshot_history(
+                support_edges,
+                previous_support_edges,
+                current_edges,
+            )
+            previous_support_decisions = current_decisions
+            previous_support_edges = current_edges
+
+        snapshot = replay_runtime_tape(
+            runtime,
+            item.tape,
+            on_advance=capture_support,
+        )
         max_population = max(max_population, runtime.max_population)
         emitted = settled_events_from_snapshot(snapshot, stream_id=world_id)
         expected = item.truth
@@ -186,8 +217,14 @@ def _evaluate_worlds(prepared_items, *, scene_crossing_model: Path):
             advance_timings[group].extend(runtime.advance_ms[group])
         counts = world_metrics["confusion"]
         if counts["fp"] or counts["fn"]:
-            failures.append({"world_id": world_id, "family": item.family, "metrics": world_metrics,
-                             "events": snapshot.get("events"), "recent_decisions": snapshot.get("recent_decisions")})
+            failures.append({
+                "world_id": world_id,
+                "family": item.family,
+                "metrics": world_metrics,
+                "events": snapshot.get("events"),
+                "support_decisions": support_decisions,
+                "support_edges": support_edges,
+            })
     metrics = _score_settled_events(
         events, truth_events=truth, observable_event_keys=observable, family_by_stream=families,
         event_association_ms=DEFAULT_EVENT_ASSOCIATION_MS,

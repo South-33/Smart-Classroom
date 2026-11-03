@@ -24,6 +24,7 @@ from pipeline.passage.training.installed_replay import (
 )
 from pipeline.passage.training.runtime_tape import RuntimeTape, SettledEvent, recorded_runtime_tape
 from pipeline.passage.training.runtime_replay import (
+    extend_bounded_snapshot_history,
     replay_runtime_tape,
     settled_events_from_snapshot,
 )
@@ -743,10 +744,7 @@ def _extend_bounded_history(
     current: Sequence[Mapping[str, Any]],
 ) -> None:
     """Recover newly appended rows from a bounded runtime history snapshot."""
-    overlap = min(len(previous), len(current))
-    while overlap and list(previous[-overlap:]) != list(current[:overlap]):
-        overlap -= 1
-    output.extend(dict(row) for row in current[overlap:])
+    extend_bounded_snapshot_history(output, previous, current)
 
 
 def _scene_crossing_support_diagnostics(

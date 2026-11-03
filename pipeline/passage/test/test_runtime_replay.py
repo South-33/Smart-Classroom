@@ -2,7 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.passage.training.runtime_replay import replay_runtime_tape
+from pipeline.passage.training.runtime_replay import (
+    extend_bounded_snapshot_history,
+    replay_runtime_tape,
+)
 from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape
 from pipeline.passage.training.source_binding import (
     artifact_bindings,
@@ -153,6 +156,16 @@ def test_runtime_tape_replay_prefers_settlement_only_flush() -> None:
 
     assert snapshot["advance_count"] == 1
     assert snapshot["flush_timestamps"] == [6_100.0]
+
+
+def test_extend_bounded_snapshot_history_recovers_rollover_rows() -> None:
+    output = [{"edge_id": 0}]
+    previous = [{"edge_id": 1}, {"edge_id": 2}, {"edge_id": 3}]
+    current = [{"edge_id": 2}, {"edge_id": 3}, {"edge_id": 4}, {"edge_id": 5}]
+
+    extend_bounded_snapshot_history(output, previous, current)
+
+    assert output == [{"edge_id": 0}, {"edge_id": 4}, {"edge_id": 5}]
 
 
 def test_runtime_evaluation_artifact_binding_detects_model_change(
