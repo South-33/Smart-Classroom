@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "passage_relation_temporal_smoke_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_fresh_broad_gate",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_broad_gate_run": false,
+    "fresh_holdout_run": false,
+    "identity_use": "none; scorer and Recognition identity were not model inputs or supervision in this trial"
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_snapshot": {
+    "commit": "050ede9d",
+    "experiment_source_sha256": "2e3a4eeddc6b5c4297bb418414b26de71289583927bd3f4fd52756e0a059914e",
+    "report_sha256": "609bd3904ed0584382c72d97188f818e849212e67b9b77827a83d8e6beb4f0f9",
+    "checkpoint_sha256": "12e87cd6f8288d0c47ba7f34ae07f4bd670f2c7d7109cf8b87d41896d4854395"
+  },
+  "development": {
+    "train_seed": 2026110611,
+    "dev_seed": 2026110612,
+    "model_seed": 2026110613,
+    "train_worlds": 340,
+    "dev_worlds": 308,
+    "selected_epoch": 14,
+    "preservation_weight": 2.0,
+    "initial_parity_max_abs_logit_error": 0.0
+  },
+  "mechanism": {
+    "inputs": "existing anonymous 93-D Passage person tokens only",
+    "relation": "encode all inside/outside person pairs at each frame, pool anonymous pair features, and inject a zero-initialized residual into the frozen P065 exit frame representation before its existing causal temporal stack",
+    "training": "freeze all P065 exit-expert weights and train only the new relation modules with event supervision plus source-logit preservation",
+    "decoder": "reuse the installed P065 thresholds and prominence unchanged",
+    "runtime_effect": "none; experiment-local model only"
+  },
+  "baseline_metrics": {
+    "tp": 334,
+    "fp": 45,
+    "fn": 99,
+    "duplicates": 32,
+    "wrong_direction": 7,
+    "f1": 0.8226600985221675,
+    "tangential_edge_transfer": {"tp": 12, "fp": 0, "fn": 4},
+    "dense_crowd": {"tp": 73, "fp": 16, "fn": 36}
+  },
+  "candidate_metrics": {
+    "tp": 332,
+    "fp": 46,
+    "fn": 101,
+    "duplicates": 33,
+    "wrong_direction": 7,
+    "f1": 0.8187422934648582,
+    "tangential_edge_transfer": {"tp": 12, "fp": 0, "fn": 4},
+    "dense_crowd": {"tp": 72, "fp": 17, "fn": 37}
+  },
+  "delta": {
+    "tp": -2,
+    "fp": 1,
+    "fn": 2,
+    "duplicates": 1,
+    "wrong_direction": 0,
+    "f1": -0.003917805057309273
+  },
+  "reason": "The relation branch lowered development loss but regressed settled event behavior. It lost two true events, added one false event and one duplicate, did not improve tangential exits, and worsened dense crowd. Stop before a broad gate or holdout; do not tune this architecture on dev seed 2026110612.",
+  "lesson": "Putting anonymous pairwise relations inside the temporal model is not sufficient when the relation path is trained only through event supervision. If this representation is revisited, synthetic actor identity may supervise the relation representation as an auxiliary training label only, while remaining absent from runtime inputs and event settlement.",
+  "consumed_development_seeds": [2026110611, 2026110612],
+  "promotion": "none_P065_retained"
+}
