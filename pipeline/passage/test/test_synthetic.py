@@ -56,6 +56,7 @@ def test_tangential_edge_transfer_worlds_keep_matched_physical_prefix() -> None:
         assert [truth.direction for truth in truth_for_crowded_world(positive)] == ["exit"]
         assert truth_for_crowded_world(control) == []
         assert min(row[2] for row in control_actor.floor_trajectory) > 0.0
+        assert control_actor.floor_trajectory[-1][1] < positive.scene.doorway_min_x
 
 
 def test_tangential_edge_transfer_is_optional_curriculum_family() -> None:

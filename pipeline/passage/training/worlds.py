@@ -130,10 +130,13 @@ def generate_tangential_edge_transfer_worlds(
 
     Each adjacent pair shares actor height, speed, timing and a camera-relative
     constant-range tangential prefix. The positive then crosses the physical
-    doorway and moves into Camera B's hall-side view. The control turns back
-    inside. Parameters are synthetic physical ranges selected before model
-    scoring; detector confidence, dropout, boxes and tracker identity are not
-    authored by this family.
+    doorway and moves into Camera B's hall-side view. The control retreats
+    farther along the same image edge while remaining physically inside. This
+    keeps source disappearance useful on both labels instead of making a long
+    visible inside retreat an accidental no-crossing cue. Parameters are
+    synthetic physical ranges selected before model scoring; detector
+    confidence, dropout, boxes and tracker identity are not authored by this
+    family.
     """
 
     if count < 0:
@@ -194,16 +197,41 @@ def generate_tangential_edge_transfer_worlds(
             rng.uniform(2.35, 2.85),
             rng.uniform(-1.60, -1.10),
         )
-        turn = (
+        # Preserve the original control-tail distance so the matched pair's
+        # sampled timing, and therefore the positive branch, remain unchanged.
+        # Rotate that distance along the source-image edge instead of returning
+        # toward the camera centre. The old return path made natural TrackTrack
+        # fragmentation much more common on controls than exits and created an
+        # accidental no-crossing cue.
+        historical_turn = (
             rng.uniform(1.70, 2.18),
             rng.uniform(0.28, 0.48),
         )
-        retreat = (
+        historical_retreat = (
             rng.uniform(2.35, 2.85),
             rng.uniform(0.85, 1.35),
         )
+        historical_tail_distance_m = (
+            math.dist(prefix[-1], historical_turn)
+            + math.dist(historical_turn, historical_retreat)
+        )
+        far_edge = _tangential_edge_point(
+            camera_xy=camera_xy,
+            forward_xy=forward_xy,
+            radius_m=6.0,
+            bearing_deg=-59.0,
+        )
+        edge_dx = far_edge[0] - prefix[-1][0]
+        edge_dy = far_edge[1] - prefix[-1][1]
+        edge_norm = math.hypot(edge_dx, edge_dy)
+        if edge_norm <= 1e-12:
+            raise RuntimeError("tangential control retreat direction is degenerate")
+        retreat = (
+            prefix[-1][0] + historical_tail_distance_m * edge_dx / edge_norm,
+            prefix[-1][1] + historical_tail_distance_m * edge_dy / edge_norm,
+        )
         exit_points = (*prefix, (crossing_x, 0.0), outside_end)
-        control_points = (*prefix, turn, retreat)
+        control_points = (*prefix, retreat)
         max_distance_m = max(
             sum(math.dist(a, b) for a, b in zip(points, points[1:]))
             for points in (exit_points, control_points)

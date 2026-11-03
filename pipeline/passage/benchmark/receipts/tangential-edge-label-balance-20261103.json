@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "passage_synthetic_family_label_balance_correction",
+  "date": "2026-11-03",
+  "decision": "Keep tangential_edge_transfer, but replace the control's long visible inside return with an equal-distance same-side edge retreat before retraining. Production P065 is unchanged.",
+  "data_policy": "Synthetic-only diagnosis and correction. Reviewed recordings selected the generic tangential mechanism only; no reviewed coordinates, detector gaps, tracker IDs, thresholds, or model choices were fitted here.",
+  "diagnosis": {
+    "rejected_candidate": "pipeline/passage/benchmark/receipts/p063-strict-tangential-rejection-20261103.json",
+    "seed_71503_new_miss_indices": [10, 12, 30, 38],
+    "new_miss_source_fragmentation": "4/4 used two inside-camera track IDs",
+    "recovered_indices": [2, 4, 8],
+    "recovered_source_fragmentation": "0/3 fragmented inside",
+    "candidate_peak_exit_probability_new_miss_range": [0.211741, 0.401223],
+    "candidate_peak_exit_probability_recovered_range": [0.672697, 0.693047],
+    "original_tangential_training_fragmentation": {
+      "train_exit": "11/64",
+      "train_turnback": "31/64",
+      "dev_exit": "3/24",
+      "dev_turnback": "12/24"
+    },
+    "conclusion": "The added family made natural source fragmentation strongly correlated with the no-crossing label. The failed model learned that synthetic shortcut; this was a learned-score regression, not primarily decoder thresholding or settlement."
+  },
+  "correction": {
+    "shared_prefix": "unchanged",
+    "positive_exit_branch": "bit-for-bit generator random stream and pair timing preserved",
+    "negative_branch": "After the shared tangential prefix, retreat along the same source-image edge while staying above the physical partition. The new straight tail preserves the old sampled two-segment control-tail distance, so shared pair duration remains unchanged.",
+    "authored_detector_or_tracker_behavior": false,
+    "exact_training_policy_fragmentation": {
+      "train_exit": "11/64",
+      "train_turnback": "13/64",
+      "dev_exit": "3/24",
+      "dev_turnback": "6/24"
+    }
+  },
+  "p065_rebaseline": [
+    {
+      "seed": 71403,
+      "report": "pipeline/passage/output/tmp/tangential-edge-balanced-p065-71403.json",
+      "report_sha256": "b3539ce2b5747c7b5c1cec3198325b024e64b87655580a4814b2a1c84577340f",
+      "worlds": 48,
+      "tp": 19,
+      "fp": 1,
+      "fn": 5,
+      "duplicates": 1,
+      "wrong_direction": 0,
+      "observable_truth_events": 24
+    },
+    {
+      "seed": 71503,
+      "report": "pipeline/passage/output/tmp/tangential-edge-balanced-p065-71503.json",
+      "report_sha256": "83ee56a60be9515d7c85d01a61ce5743e901f4e120b0e46d7277aed86f432c7f",
+      "worlds": 48,
+      "tp": 15,
+      "fp": 0,
+      "fn": 9,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "observable_truth_events": 21
+    }
+  ],
+  "result": "The independent P065 gate metrics are unchanged while the training-family fragmentation/label correlation is materially reduced. This corrected family is suitable for the next synthetic-only from-scratch model attempt."
+}
