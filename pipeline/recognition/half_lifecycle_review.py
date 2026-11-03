@@ -704,12 +704,213 @@ def prepare_packet(
     return manifest
 
 
+def score_third_visit_convergence(
+    rows: list[Mapping[str, Any]],
+    profiles: list[Mapping[str, Any]],
+    *,
+    confirmed_same_groups: list[list[str]],
+    unresolved_groups: list[list[str]],
+    minimum_visits: int = 3,
+) -> dict[str, Any]:
+    """Score reviewed person-level convergence without affecting routing.
+
+    Confirmed groups are downstream review truth saying several automatic
+    profiles belong to one person. Unresolved groups are excluded from the
+    denominator rather than forced to same/different. Every unmentioned profile
+    is treated as its own reviewed person. A person succeeds when the first
+    ``minimum_visits`` retained identity-evidence encounters all route to one
+    automatic profile.
+    """
+    if minimum_visits < 1:
+        raise ValueError("minimum_visits must be positive")
+    profile_by_id = {str(profile["profile_id"]): profile for profile in profiles}
+    if len(profile_by_id) != len(profiles):
+        raise ValueError("profile ids must be unique")
+
+    encounter_time: dict[str, float] = {}
+    for row in rows:
+        encounter_id = str(row["encounter_id"])
+        created_at = float(row["created_at"])
+        encounter_time[encounter_id] = min(
+            encounter_time.get(encounter_id, created_at),
+            created_at,
+        )
+
+    claimed: set[str] = set()
+
+    def normalize_groups(raw_groups: list[list[str]], label: str) -> list[list[str]]:
+        normalized: list[list[str]] = []
+        for raw_group in raw_groups:
+            group = [str(value) for value in raw_group]
+            if not group:
+                raise ValueError(f"{label} groups must not be empty")
+            if len(set(group)) != len(group):
+                raise ValueError(f"{label} group contains duplicate profile ids")
+            unknown = [profile_id for profile_id in group if profile_id not in profile_by_id]
+            if unknown:
+                raise ValueError(f"{label} group contains unknown profiles: {unknown}")
+            overlap = [profile_id for profile_id in group if profile_id in claimed]
+            if overlap:
+                raise ValueError(f"review groups overlap: {overlap}")
+            claimed.update(group)
+            normalized.append(group)
+        return normalized
+
+    confirmed = normalize_groups(confirmed_same_groups, "confirmed_same")
+    unresolved = normalize_groups(unresolved_groups, "unresolved")
+
+    scored_groups = confirmed + [
+        [profile_id]
+        for profile_id in sorted(profile_by_id)
+        if profile_id not in claimed
+    ]
+
+    def group_events(group: list[str]) -> list[tuple[float, str, str]]:
+        events: list[tuple[float, str, str]] = []
+        for profile_id in group:
+            for encounter_id in profile_by_id[profile_id].get("encounter_ids") or []:
+                encounter = str(encounter_id)
+                if encounter not in encounter_time:
+                    raise ValueError(
+                        f"profile {profile_id} references missing encounter {encounter}"
+                    )
+                events.append((encounter_time[encounter], profile_id, encounter))
+        events.sort(key=lambda item: (item[0], item[2], item[1]))
+        return events
+
+    eligible: list[dict[str, Any]] = []
+    for group in scored_groups:
+        events = group_events(group)
+        if len(events) < minimum_visits:
+            continue
+        first = events[:minimum_visits]
+        profiles_seen = [profile_id for _time, profile_id, _encounter in first]
+        success = len(set(profiles_seen)) == 1
+        eligible.append(
+            {
+                "profiles": group,
+                "visits": len(events),
+                "first_visit_profiles": profiles_seen,
+                "success": success,
+            }
+        )
+
+    unresolved_eligible = []
+    for group in unresolved:
+        events = group_events(group)
+        if len(events) >= minimum_visits:
+            unresolved_eligible.append(
+                {
+                    "profiles": group,
+                    "visits": len(events),
+                }
+            )
+
+    successes = sum(bool(person["success"]) for person in eligible)
+    failures = [person for person in eligible if not person["success"]]
+    return {
+        "minimum_visits": minimum_visits,
+        "scored_people": len(eligible),
+        "successful_people": successes,
+        "failed_people": len(failures),
+        "convergence_rate": successes / len(eligible) if eligible else None,
+        "unresolved_people_excluded": len(unresolved_eligible),
+        "failures": failures,
+        "unresolved": unresolved_eligible,
+    }
+
+
+def score_reviewed_return_purity(
+    profiles: list[Mapping[str, Any]],
+    *,
+    audited_profile_ids: list[str],
+    wrong_return_admissions: int,
+    confidence: float = 0.95,
+    target_wrong_rate: float = 0.001,
+) -> dict[str, Any]:
+    """Count reviewed automatic returns and bound a zero-error wrong-join rate.
+
+    The caller supplies the profiles whose return admissions were source-bound
+    reviewed plus the observed wrong-admission count. This function never
+    infers identity truth. The exact one-sided binomial upper bound is reported
+    only for the zero-error case; repeated visits from the same people are not
+    guaranteed statistically independent and must be interpreted accordingly.
+    """
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be between zero and one")
+    if not 0.0 < target_wrong_rate < 1.0:
+        raise ValueError("target_wrong_rate must be between zero and one")
+    if wrong_return_admissions < 0:
+        raise ValueError("wrong_return_admissions must not be negative")
+
+    profile_by_id = {str(profile["profile_id"]): profile for profile in profiles}
+    if len(profile_by_id) != len(profiles):
+        raise ValueError("profile ids must be unique")
+    normalized_ids = [str(value) for value in audited_profile_ids]
+    if len(set(normalized_ids)) != len(normalized_ids):
+        raise ValueError("audited profile ids must be unique")
+    unknown = [profile_id for profile_id in normalized_ids if profile_id not in profile_by_id]
+    if unknown:
+        raise ValueError(f"audited profile ids contain unknown profiles: {unknown}")
+
+    return_admissions = 0
+    action_counts: dict[str, int] = defaultdict(int)
+    for profile_id in normalized_ids:
+        for admission in profile_by_id[profile_id].get("admissions") or []:
+            if bool(admission.get("created_here")):
+                continue
+            return_admissions += 1
+            action_counts[str(admission.get("action") or "unknown")] += 1
+    if wrong_return_admissions > return_admissions:
+        raise ValueError("wrong admissions cannot exceed reviewed return admissions")
+
+    observed_wrong_rate = (
+        wrong_return_admissions / return_admissions if return_admissions else None
+    )
+    alpha = 1.0 - confidence
+    zero_error_upper = (
+        1.0 - alpha ** (1.0 / return_admissions)
+        if return_admissions and wrong_return_admissions == 0
+        else None
+    )
+    independent_zero_error_admissions_needed = math.ceil(
+        math.log(alpha) / math.log(1.0 - target_wrong_rate)
+    )
+    return {
+        "audited_profiles": len(normalized_ids),
+        "reviewed_return_admissions": return_admissions,
+        "wrong_return_admissions": wrong_return_admissions,
+        "observed_wrong_rate": observed_wrong_rate,
+        "confidence": confidence,
+        "zero_error_one_sided_upper_bound": zero_error_upper,
+        "target_wrong_rate": target_wrong_rate,
+        "target_statistically_established": (
+            zero_error_upper is not None and zero_error_upper <= target_wrong_rate
+        ),
+        "independent_zero_error_admissions_needed": independent_zero_error_admissions_needed,
+        "action_counts": dict(sorted(action_counts.items())),
+        "independence_caution": (
+            "The binomial bound assumes independent admissions. Repeated visits "
+            "from the same people can be correlated, so this bound is optimistic "
+            "unless independence is justified."
+        ),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gallery", type=Path, required=True)
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, default=DEFAULT_CANDIDATE_PATH)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--review-partition",
+        type=Path,
+        help=(
+            "Optional downstream review JSON with confirmed_same_groups and "
+            "unresolved_groups. Writes acceptance.json beside the packet."
+        ),
+    )
     args = parser.parse_args()
     result = prepare_packet(
         args.gallery,
@@ -717,6 +918,35 @@ def main() -> None:
         args.output,
         candidate=args.candidate,
     )
+    acceptance = None
+    if args.review_partition is not None:
+        partition = json.loads(args.review_partition.read_text(encoding="utf-8-sig"))
+        if not isinstance(partition, dict):
+            raise ValueError("review partition must be a JSON object")
+        acceptance = score_third_visit_convergence(
+            _rows(args.gallery),
+            result["profiles"],
+            confirmed_same_groups=list(partition.get("confirmed_same_groups") or []),
+            unresolved_groups=list(partition.get("unresolved_groups") or []),
+            minimum_visits=int(partition.get("minimum_visits", 3)),
+        )
+        audited_profile_ids = partition.get("audited_profile_ids")
+        if audited_profile_ids is not None:
+            acceptance["reviewed_return_purity"] = score_reviewed_return_purity(
+                result["profiles"],
+                audited_profile_ids=list(audited_profile_ids),
+                wrong_return_admissions=int(
+                    partition.get("wrong_return_admissions", 0)
+                ),
+                confidence=float(partition.get("purity_confidence", 0.95)),
+                target_wrong_rate=float(
+                    partition.get("target_wrong_rate", 0.001)
+                ),
+            )
+        (args.output / "acceptance.json").write_text(
+            json.dumps(acceptance, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
     print(json.dumps({
         "candidate_id": result["candidate_id"],
         "routing_input_captures": result["routing_input_captures"],
@@ -729,6 +959,7 @@ def main() -> None:
         "pair_sheets": result["pair_sheets"],
         "nearest_pair_sheets": result["nearest_pair_sheets"],
         "unresolved_sheets": result["unresolved_sheets"],
+        "third_visit_convergence": acceptance,
     }, sort_keys=True))
 
 

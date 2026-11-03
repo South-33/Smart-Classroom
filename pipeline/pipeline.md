@@ -429,6 +429,19 @@ judgments back into routing. Assistant visual review is allowed when the user
 explicitly authorizes it, but its provenance remains model-assisted and
 uncertain pairs stay unresolved.
 
+After review is complete, `--review-partition <json>` can score person-level
+third-visit convergence without changing the lifecycle. The partition contains
+confirmed same-person profile groups plus explicitly unresolved groups. The
+scorer uses frozen encounter chronology after routing, excludes unresolved
+people from the denominator, and writes `acceptance.json` beside the packet.
+It is evaluation-only: it never merges profiles or changes routing decisions.
+The same partition can list `audited_profile_ids` and an observed
+`wrong_return_admissions` count after source-bound purity review. The scorer
+then counts automatic non-creation admissions and reports the exact one-sided
+zero-error binomial upper bound plus the independent sample needed for the
+configured wrong-admission target. Repeated visits from the same people are not
+guaranteed independent, so the bound must be reported with that caution.
+
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
 images make a profile ready for review. Old rejected samples remain inspectable,

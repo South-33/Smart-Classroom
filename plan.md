@@ -769,13 +769,17 @@ multi-day continuity evidence, but it does not justify persistent production
 half identities yet. The user has explicitly authorized source-bound assistant
 visual review as development/evaluation truth; keep that provenance explicit
 and do not call it independent human attestation. The remaining acceptance gap
-is sample size plus representation-level fragmentation: the small reviewed
-return set cannot establish the <=0.1% wrong-person-admission target, nor can it
-establish that 90% of people have one pure useful profile by the third clear
-visit. Keep v2 frozen, keep collecting ordinary native traffic, and score later
-source-bound windows without routing from review. Persistent half-profile state
-and the admin-facing half-to-full continuity step remain deferred until the
-reviewed purity and coverage evidence supports those claims.
+is now mainly wrong-person sample size plus unresolved identity partitions. A
+source-bound person-level review scores 36 of 39 adjudicated people, or 92.3%,
+on one automatic profile through the first three clear visits. This clears the
+>=90% convergence target on that adjudicated cohort, but six additional people
+with at least three visits remain explicitly unresolved and are excluded rather
+than counted as successes. The current evidence still cannot establish the
+<=0.1% wrong-person-admission target. Keep v2 frozen, keep collecting ordinary
+native traffic, and score later source-bound windows without routing from
+review. Persistent half-profile state and the admin-facing half-to-full
+continuity step remain deferred until the remaining purity evidence is strong
+enough.
 
 The operator read path can still advance without crossing that evidence boundary.
 `candidate_review_payload` now computes the same frozen v2 routing as a separate
@@ -802,6 +806,28 @@ flip/CLAHE augmentation, SFace, AuraFace-v1 and simple HOG/DCT/landmark
 consolidation all fail to separate the reviewed same/different cases safely.
 Keep v2 unchanged rather than trading purity for coverage. See
 `jetson/receipts/half-enrollment-context-review-20261103.json`.
+
+The review owner can now consume an explicit downstream person partition and
+score the original third-clear-visit convergence target from frozen encounter
+chronology. On the same 1,405-capture history, 39 adjudicated people have at
+least three clear identity-evidence encounters; 36 remain on one automatic
+profile through visit three, or 92.3%. Three reviewed people fragment by visit
+three. Six additional >=3-visit identity clusters remain unresolved and are
+excluded from the denominator, so this is not a full-population estimate. See
+`jetson/receipts/half-enrollment-third-visit-convergence-20261103.json`.
+
+The same source-bound audit reviewed 229 automatic return admissions across 43
+adjudicated half profiles and found zero visible wrong-person admissions. That
+is encouraging purity evidence, but it does not establish the <=0.1% target:
+the exact one-sided 95% zero-error upper bound is about 1.30%, and repeated
+visits from the same people are not guaranteed independent. The full frozen
+history contains only 273 automatic half return admissions; even a hypothetical
+273/273 zero-error review would still bound the rate only to about 1.09% at 95%
+confidence. About 2,995 independent zero-error admissions are needed to put the
+same bound below 0.1%. Stop spending effort on exhaustive review of the remaining
+44 returns in this frozen history; accumulate new ordinary native return evidence
+instead. See
+`jetson/receipts/half-enrollment-reviewed-return-purity-20261103.json`.
 
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.

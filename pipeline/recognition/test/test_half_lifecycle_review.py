@@ -4,9 +4,14 @@ import json
 import math
 
 import numpy as np
+import pytest
 
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
-from pipeline.recognition.half_lifecycle_review import review_plan
+from pipeline.recognition.half_lifecycle_review import (
+    review_plan,
+    score_reviewed_return_purity,
+    score_third_visit_convergence,
+)
 
 
 def _row(index: int, angle: float, *, encounter: str) -> dict:
@@ -216,3 +221,101 @@ def test_review_plan_surfaces_unresolved_near_miss_without_routing_it() -> None:
             "full_best": [("registry:0000", 0.12)],
         }
     ]
+
+
+def test_third_visit_convergence_excludes_unresolved_people_and_scores_chronology() -> None:
+    rows = [
+        _row(1, 0, encounter="a1"),
+        _row(2, 0, encounter="a2"),
+        _row(3, 0, encounter="a3"),
+        _row(4, 0, encounter="b1"),
+        _row(5, 0, encounter="b2"),
+        _row(6, 0, encounter="b3"),
+        _row(7, 0, encounter="c1"),
+        _row(8, 0, encounter="c2"),
+        _row(9, 0, encounter="c3"),
+    ]
+    profiles = [
+        {"profile_id": "half:0001", "encounter_ids": ["a1", "a2", "a3"]},
+        {"profile_id": "half:0002", "encounter_ids": ["b1", "b3"]},
+        {"profile_id": "half:0003", "encounter_ids": ["b2"]},
+        {"profile_id": "half:0004", "encounter_ids": ["c1", "c2"]},
+        {"profile_id": "half:0005", "encounter_ids": ["c3"]},
+    ]
+
+    result = score_third_visit_convergence(
+        rows,
+        profiles,
+        confirmed_same_groups=[["half:0002", "half:0003"]],
+        unresolved_groups=[["half:0004", "half:0005"]],
+    )
+
+    assert result["scored_people"] == 2
+    assert result["successful_people"] == 1
+    assert result["failed_people"] == 1
+    assert result["convergence_rate"] == 0.5
+    assert result["unresolved_people_excluded"] == 1
+    assert result["failures"] == [
+        {
+            "profiles": ["half:0002", "half:0003"],
+            "visits": 3,
+            "first_visit_profiles": ["half:0002", "half:0003", "half:0002"],
+            "success": False,
+        }
+    ]
+
+
+def test_review_partition_json_accepts_utf8_bom(tmp_path) -> None:
+    partition = tmp_path / "partition.json"
+    partition.write_bytes(
+        b"\xef\xbb\xbf"
+        b'{"confirmed_same_groups": [], "unresolved_groups": []}'
+    )
+
+    loaded = json.loads(partition.read_text(encoding="utf-8-sig"))
+
+    assert loaded == {
+        "confirmed_same_groups": [],
+        "unresolved_groups": [],
+    }
+
+
+def test_reviewed_return_purity_counts_returns_and_zero_error_bound() -> None:
+    profiles = [
+        {
+            "profile_id": "half:0001",
+            "admissions": [
+                {"created_here": True, "action": "create_provisional"},
+                {"created_here": False, "action": "match_provisional"},
+                {"created_here": False, "action": "lock_half"},
+            ],
+        },
+        {
+            "profile_id": "half:0002",
+            "admissions": [
+                {"created_here": True, "action": "create_provisional"},
+                {"created_here": False, "action": "match_locked"},
+            ],
+        },
+    ]
+
+    result = score_reviewed_return_purity(
+        profiles,
+        audited_profile_ids=["half:0001", "half:0002"],
+        wrong_return_admissions=0,
+    )
+
+    assert result["audited_profiles"] == 2
+    assert result["reviewed_return_admissions"] == 3
+    assert result["wrong_return_admissions"] == 0
+    assert result["observed_wrong_rate"] == 0.0
+    assert result["zero_error_one_sided_upper_bound"] == pytest.approx(
+        1.0 - 0.05 ** (1.0 / 3)
+    )
+    assert result["target_statistically_established"] is False
+    assert result["independent_zero_error_admissions_needed"] == 2995
+    assert result["action_counts"] == {
+        "lock_half": 1,
+        "match_locked": 1,
+        "match_provisional": 1,
+    }

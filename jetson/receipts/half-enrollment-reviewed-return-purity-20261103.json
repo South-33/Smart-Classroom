@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Quantify reviewed wrong-person admission evidence for the frozen v2 half lifecycle and state the statistical limit honestly.",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false,
+    "policy": "Source-bound profile sheets and saved same-exposure context are evaluation truth only. Uncertain identity groups are excluded from the audited cohort."
+  },
+  "source": {
+    "gallery": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/gallery-full.sqlite3",
+    "gallery_sha256": "b109d53f9332f90ac6d2723337070a97c4210407cadb4e76097c8517863bf796",
+    "review_manifest": "pipeline/recognition/output/half-lifecycle-review-main-20261103/manifest.json",
+    "review_manifest_sha256": "151d9035976474a5ce05577e83f967332b2b10363c9b29a5d39dc4d523f7e32a"
+  },
+  "audited_cohort": {
+    "automatic_profiles": 43,
+    "automatic_return_admissions": 229,
+    "observed_wrong_person_admissions": 0,
+    "observed_wrong_rate": 0.0,
+    "automatic_return_actions": {
+      "lock_half": 28,
+      "match_locked": 136,
+      "match_provisional": 65
+    },
+    "share_of_all_frozen_half_return_admissions": 0.8388278388278388,
+    "internal_profile_purity_review": "No visible wrong-person admission was found in the 43 source-bound audited profile sheets."
+  },
+  "uncertainty": {
+    "confidence": 0.95,
+    "zero_error_one_sided_binomial_upper_bound": 0.012996605476660705,
+    "target_wrong_rate": 0.001,
+    "target_statistically_established": false,
+    "independent_zero_error_admissions_needed": 2995,
+    "independence_caution": "The binomial bound assumes independent admissions. Repeated visits from the same people can be correlated, so the numerical bound is optimistic unless independence is justified."
+  },
+  "full_frozen_history_limit": {
+    "half_profiles": 87,
+    "automatic_return_admissions": 273,
+    "hypothetical_zero_error_95_upper_bound_if_every_return_were_reviewed": 0.010913390399624134,
+    "interpretation": "Even a perfect review of every automatic return in this frozen history cannot establish <=0.1% at 95% confidence. Extra review of the remaining 44 returns is therefore not the highest-value next step."
+  },
+  "harness": {
+    "owner": "pipeline.recognition.half_lifecycle_review",
+    "capability": "Review partitions can now identify audited automatic profiles and an observed wrong-return count. The scorer counts non-creation admissions, action types, the exact zero-error one-sided bound, and the independent zero-error sample required for the target.",
+    "focused_tests": "6 passed",
+    "full_recognition_tests": "322 passed"
+  },
+  "decision": "Keep v2 thresholds and routing unchanged. The reviewed cohort has no observed wrong-person admission, but the <=0.1% target is not statistically established and cannot be established from the current frozen sample even with exhaustive review. Accumulate additional ordinary native return evidence rather than weakening purity or adding another matcher."
+}

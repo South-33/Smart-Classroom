@@ -1,0 +1,69 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Measure the original person-level half-enrollment convergence target from the source-bound assistant review without routing from review truth.",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false,
+    "policy": "Confirmed same-person groups are evaluation truth only. Explicitly unresolved groups are excluded from the denominator rather than forced to same/different."
+  },
+  "source": {
+    "gallery": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/gallery-full.sqlite3",
+    "gallery_sha256": "b109d53f9332f90ac6d2723337070a97c4210407cadb4e76097c8517863bf796",
+    "registry": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/enrollment-registry.json",
+    "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+    "review_manifest": "pipeline/recognition/output/half-lifecycle-review-main-20261103/manifest.json",
+    "review_manifest_sha256": "151d9035976474a5ce05577e83f967332b2b10363c9b29a5d39dc4d523f7e32a"
+  },
+  "review_partition": {
+    "confirmed_same_groups": [
+      ["half:0046", "half:0054"],
+      ["half:0008", "half:0065"],
+      ["half:0070", "half:0072"],
+      ["half:0041", "half:0077"]
+    ],
+    "unresolved_groups": [
+      ["half:0047", "half:0084"],
+      ["half:0016", "half:0075"],
+      ["half:0050", "half:0083"],
+      ["half:0056", "half:0059"],
+      ["half:0006", "half:0030"],
+      ["half:0005", "half:0019"]
+    ]
+  },
+  "result": {
+    "minimum_clear_visits": 3,
+    "scored_people": 39,
+    "successful_people": 36,
+    "failed_people": 3,
+    "convergence_rate": 0.9230769230769231,
+    "target": 0.9,
+    "target_met_on_adjudicated_cohort": true,
+    "unresolved_people_with_at_least_three_visits_excluded": 6,
+    "failures": [
+      {
+        "profiles": ["half:0046", "half:0054"],
+        "first_three_profile_sequence": ["half:0046", "half:0054", "half:0046"]
+      },
+      {
+        "profiles": ["half:0070", "half:0072"],
+        "first_three_profile_sequence": ["half:0070", "half:0072", "half:0072"]
+      },
+      {
+        "profiles": ["half:0041", "half:0077"],
+        "first_three_profile_sequence": ["half:0041", "half:0041", "half:0077"]
+      }
+    ]
+  },
+  "harness": {
+    "owner": "pipeline.recognition.half_lifecycle_review",
+    "new_capability": "Optional downstream review partition scoring computes third-visit person convergence from frozen encounter chronology and excludes unresolved review groups.",
+    "tests": "pipeline/recognition/test/test_half_lifecycle_review.py",
+    "focused_result": "6 passed",
+    "full_recognition_result": "322 passed",
+    "windows_json": "Review partition input accepts UTF-8 with or without BOM."
+  },
+  "interpretation": "The original >=90% one-pure-useful-profile-by-third-clear-visit target is met on the 39-person adjudicated cohort at 92.3%. This is not a full-population estimate because six additional >=3-visit identity clusters remain unresolved and are excluded rather than counted as successes. The result does not establish the <=0.1% wrong-person-admission target.",
+  "next_acceptance_gap": "Audit and count wrong-person admissions over independently reviewed automatic return decisions, then report an uncertainty bound. Do not infer <=0.1% from a small zero-error sample."
+}
