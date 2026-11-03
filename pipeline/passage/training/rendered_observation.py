@@ -232,6 +232,7 @@ def build_render_spec(
     route_x_m: float,
     clip: str,
     animation_glb: Path | None = None,
+    actor_height_m: float | None = None,
     trajectory: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if direction not in {"entry", "exit"}:
@@ -244,6 +245,10 @@ def build_render_spec(
         raise ValueError("render size must be between 320x240 and 3840x2160")
     if not math.isfinite(route_x_m):
         raise ValueError("route x must be finite")
+    if actor_height_m is not None and (
+        not math.isfinite(actor_height_m) or not 0.5 <= actor_height_m <= 3.0
+    ):
+        raise ValueError("actor height must be finite and in [0.5, 3.0] metres")
     selected_animation = (animation_glb or MOTION_GLb).resolve()
     if not selected_animation.is_file():
         raise FileNotFoundError(selected_animation)
@@ -272,6 +277,8 @@ def build_render_spec(
         },
         "cameras": active_camera_payload(),
     }
+    if actor_height_m is not None:
+        spec["actor_height_m"] = float(actor_height_m)
     if trajectory is not None:
         spec["trajectory"] = _validated_trajectory(
             trajectory,
@@ -784,6 +791,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     sources_before = source_bindings()
     production, detector_model, pose_model, passage_model, tracker_model = _model_paths()
     animation_glb = getattr(args, "animation_glb", None)
+    actor_height_m = getattr(args, "actor_height_m", None)
     requested_spec = build_render_spec(
         output_dir=output_dir,
         direction=args.direction,
@@ -794,6 +802,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         route_x_m=args.route_x,
         clip=args.clip,
         animation_glb=animation_glb,
+        actor_height_m=actor_height_m,
     )
     spec_path = output_dir / "render-spec.json"
     render_manifest_path = output_dir / "render-manifest.json"
@@ -957,6 +966,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--animation-glb",
         type=Path,
         help="optional authored/retargeted actor GLB; its exact path and SHA are bound into the report",
+    )
+    parser.add_argument(
+        "--actor-height-m",
+        type=float,
+        help="optional physical actor height target in metres; uniformly scales the imported actor",
     )
     parser.add_argument("--blender", type=Path)
     parser.add_argument(

@@ -52,7 +52,54 @@ def _root_position(armature, root_bone) -> Vector:
     return armature.matrix_world @ root_bone.head
 
 
-def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vector, Vector]:
+def _renderable_actor_height(imported: list[object]) -> float:
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    z_values: list[float] = []
+    for obj in imported:
+        if obj.type != "MESH" or obj.hide_render:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        z_values.extend(
+            float((evaluated.matrix_world @ Vector(corner)).z)
+            for corner in evaluated.bound_box
+        )
+    if not z_values:
+        raise RuntimeError("rendered observation actor has no renderable mesh bounds")
+    height = max(z_values) - min(z_values)
+    if not math.isfinite(height) or height <= 1e-6:
+        raise RuntimeError(f"rendered observation actor has invalid mesh height: {height!r}")
+    return height
+
+
+def _apply_actor_height(
+    *,
+    route_root,
+    imported: list[object],
+    target_height_m: float | None,
+) -> dict:
+    source_height = _renderable_actor_height(imported)
+    scale = 1.0 if target_height_m is None else float(target_height_m) / source_height
+    if not math.isfinite(scale) or scale <= 0.0:
+        raise RuntimeError(f"rendered observation actor has invalid height scale: {scale!r}")
+    route_root.scale = (scale, scale, scale)
+    bpy.context.view_layer.update()
+    rendered_height = _renderable_actor_height(imported)
+    if target_height_m is not None and abs(rendered_height - float(target_height_m)) > 1e-4:
+        raise RuntimeError(
+            "rendered observation actor height scaling did not reach target: "
+            f"target={float(target_height_m):.6f}, actual={rendered_height:.6f}"
+        )
+    return {
+        "requested_height_m": None if target_height_m is None else float(target_height_m),
+        "source_height_m": round(source_height, 8),
+        "uniform_scale": round(scale, 8),
+        "rendered_height_m": round(rendered_height, 8),
+    }
+
+
+def _build_actor(
+    spec: dict,
+) -> tuple[object, object, object, object, float, Vector, Vector, dict]:
     existing = set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=str(Path(spec["animation_glb"])))
     imported = [obj for obj in bpy.context.scene.objects if obj not in existing]
@@ -87,6 +134,11 @@ def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vec
     route_root.rotation_euler[2] = 0.0
     bpy.context.view_layer.update()
     _frame_set(scene, start_frame)
+    actor_geometry = _apply_actor_height(
+        route_root=route_root,
+        imported=imported,
+        target_height_m=spec.get("actor_height_m"),
+    )
     root_start = _root_position(armature, root_bone).copy()
     _frame_set(scene, end_frame)
     root_end = _root_position(armature, root_bone).copy()
@@ -110,7 +162,7 @@ def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vec
     route_x = float(spec["route_x_m"])
     start_y = float(spec["start_y_m"])
     base_location = Vector((route_x - root_start.x, start_y - root_start.y, 0.0))
-    return route_root, armature, root_bone, action, clip_frames, stride, base_location
+    return route_root, armature, root_bone, action, clip_frames, stride, base_location, actor_geometry
 
 
 def _place_actor_on_trajectory(
@@ -222,7 +274,16 @@ def render(spec_path: Path) -> dict:
     bpy.ops.import_scene.gltf(filepath=str(Path(spec["scene_glb"])))
     _make_glass_transmissive()
     _apply_render_environment(spec)
-    route_root, armature, root_bone, action, clip_frames, stride, base_location = _build_actor(spec)
+    (
+        route_root,
+        armature,
+        root_bone,
+        action,
+        clip_frames,
+        stride,
+        base_location,
+        actor_geometry,
+    ) = _build_actor(spec)
     cameras = _build_cameras(spec)
     _configure_scene(spec)
 
@@ -293,6 +354,7 @@ def render(spec_path: Path) -> dict:
         "clip": spec["clip"],
         "clip_fps": clip_fps,
         "clip_frame_range": [float(action.frame_range[0]), float(action.frame_range[1])],
+        "actor_geometry": actor_geometry,
         "root_stride_m": [round(float(value), 8) for value in stride],
         "trajectory": (
             None

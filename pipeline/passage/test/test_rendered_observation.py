@@ -151,6 +151,41 @@ def test_render_spec_binds_explicit_animation_asset(tmp_path: Path) -> None:
         )
 
 
+def test_render_spec_binds_optional_actor_height(tmp_path: Path) -> None:
+    spec = rendered.build_render_spec(
+        output_dir=tmp_path,
+        direction="exit",
+        fps=15.0,
+        duration_seconds=3.2,
+        width=640,
+        height=360,
+        route_x_m=2.9,
+        clip="Walk_Loop",
+        actor_height_m=1.63,
+    )
+
+    assert spec["actor_height_m"] == 1.63
+
+
+@pytest.mark.parametrize("actor_height_m", (0.0, 3.1, float("nan"), float("inf")))
+def test_render_spec_rejects_invalid_actor_height(
+    tmp_path: Path,
+    actor_height_m: float,
+) -> None:
+    with pytest.raises(ValueError, match="actor height"):
+        rendered.build_render_spec(
+            output_dir=tmp_path,
+            direction="exit",
+            fps=15.0,
+            duration_seconds=3.2,
+            width=640,
+            height=360,
+            route_x_m=2.9,
+            clip="Walk_Loop",
+            actor_height_m=actor_height_m,
+        )
+
+
 def test_physical_crossing_interpolates_rendered_root_clock() -> None:
     manifest = {
         "samples": [
