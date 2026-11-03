@@ -24,7 +24,7 @@
     "ordinal_20260929": "Old ordinal supervision predicted same-tick one_or_more/two_or_more, so the second class had only 9 positives in 1312 train worlds. This target persists for a 1.5 s trailing window and is dense for close sequential exits.",
     "set_loss_20260929": "Old set loss kept per-tick reusable heatmap lanes. This probe removes lane assignment from the learning target and asks only for recent event count."
   },
-  "helper_sha256": "7a2df710e779e548d5b67b8ebc634e6cdd558283c13ce69b1e46ec1415a6a1a4",
+  "helper_sha256": "a8ef34bd74ade89517ee986d66df3e480349eae819dad49bb279026f5cce4001",
   "if_passes": "Freeze a separate fresh synthetic runtime decoder experiment. Do not use this dev set to tune that decoder and do not replay reviewed real yet.",
   "kind": "passage_window_count_information_freeze",
   "model": "Freeze P065 completely. Train only a 96->32->3 MLP over the frozen exit hidden state. No lifecycle, tracker ID, actor ID, Recognition identity or cross-camera identity is an input.",
@@ -83,6 +83,18 @@
     "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
   },
   "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1",
+  "pre_scored_run_harness_repair": {
+    "consumed_seeds": {
+      "dev": 2026111602,
+      "model": 2026111603,
+      "train": 2026111601
+    },
+    "issue": "Fresh 1601/1602 examples were generated, then torch cross_entropy rejected float64 class weights against float32 logits before the first optimizer step. No model score or dev metric was produced.",
+    "kind": "consume_dtype_failure_before_training",
+    "repair": "Cast deterministic class weights to float32 and freeze fresh 1701/1702/1703 seeds before regeneration.",
+    "reviewed_real_used": false,
+    "scored_result_produced": false
+  },
   "production_baseline": {
     "changed": false,
     "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
@@ -102,11 +114,11 @@
       "tangential_edge_transfer": 12
     },
     "dev_scale": 0.001,
-    "dev_seed": 2026111602,
+    "dev_seed": 2026111702,
     "epochs": 8,
     "hidden_dim": 32,
     "learning_rate": 0.001,
-    "model_seed": 2026111603,
+    "model_seed": 2026111703,
     "source_fps": [
       15.0,
       20.0,
@@ -121,13 +133,13 @@
       "tangential_edge_transfer": 16
     },
     "train_scale": 0.001,
-    "train_seed": 2026111601,
+    "train_seed": 2026111701,
     "weight_decay": 0.0001,
     "window_ms": 1500.0
   },
   "question": "Can frozen P065 hidden state predict a dense delayed 1.5 s trailing exit count (0/1/2+) strongly enough to justify replacing peak/lane multiplicity with count reconciliation?",
   "schema_version": 1,
-  "status": "frozen_before_fresh_synthetic_data",
+  "status": "frozen_after_pre_training_dtype_repair_before_fresh_regeneration",
   "target": {
     "definition": "At model tick t, classify the number of observable physical exits with truth time in (t-700ms-1500ms, t-700ms], clipped to 2+.",
     "direction": "exit only; P065 entry is untouched",

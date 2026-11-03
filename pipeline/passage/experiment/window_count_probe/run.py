@@ -33,9 +33,9 @@ FREEZE = ROOT / "pipeline/passage/benchmark/receipts/window-count-information-fr
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/window-count-information-result-20261104.json"
 
 PROTOCOL = {
-    "train_seed": 2026111601,
-    "dev_seed": 2026111602,
-    "model_seed": 2026111603,
+    "train_seed": 2026111701,
+    "dev_seed": 2026111702,
+    "model_seed": 2026111703,
     "train_scale": 0.001,
     "dev_scale": 0.001,
     "train_counts": {
@@ -332,6 +332,7 @@ def _run() -> dict[str, Any]:
             raise RuntimeError(f"count target class missing from training data: {counts.tolist()}")
         class_weights = torch.sqrt(counts.sum() / counts)
         class_weights /= class_weights.mean()
+        class_weights = class_weights.to(torch.float32)
 
         head = CountHead().to(device)
         optimizer = torch.optim.AdamW(
