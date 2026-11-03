@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "passage_synthetic_model_selection_rejection",
+  "date": "2026-11-03",
+  "decision": "Reject the fresh P063-style tangential exit checkpoint before directional composition or reviewed-real evaluation. Retain production P065 and the independent tangential family.",
+  "data_policy": "Synthetic-only training, development selection, and runtime gates. No reviewed-real replay or calibration of this candidate.",
+  "candidate": {
+    "checkpoint": "pipeline/passage/output/tmp/p063-strict-tangential-full.pt",
+    "sha256": "a0ecc48566e8d20610378eb1060b582c2b24ad7fc996b43c013b8315d770636a",
+    "train_report": "pipeline/passage/output/tmp/p063-strict-tangential-full-train.json",
+    "train_worlds": 784,
+    "dev_worlds": 288,
+    "selected_epoch": 13,
+    "selected_dev_loss": 0.008123550336521066,
+    "excluded_field_invariance": true,
+    "batch_stream_max_error": 0.00000143051147460938
+  },
+  "gates": [
+    {
+      "seed": 71403,
+      "worlds": 48,
+      "baseline": {"tp": 19, "fp": 1, "fn": 5, "duplicates": 1, "wrong_direction": 0},
+      "candidate": {"tp": 22, "fp": 0, "fn": 2, "duplicates": 0, "wrong_direction": 0},
+      "candidate_report": "pipeline/passage/output/tmp/p063-strict-tangential-gate-71403.json"
+    },
+    {
+      "seed": 71503,
+      "worlds": 48,
+      "baseline": {"tp": 15, "fp": 0, "fn": 9, "duplicates": 0, "wrong_direction": 0},
+      "candidate": {"tp": 14, "fp": 0, "fn": 10, "duplicates": 0, "wrong_direction": 0},
+      "candidate_report": "pipeline/passage/output/tmp/p063-strict-tangential-gate-71503.json",
+      "candidate_only_missed_world_indices": [10, 12, 30, 38],
+      "baseline_only_missed_world_indices": [2, 4, 8]
+    }
+  ],
+  "conclusion": "The candidate improves one independent gate but loses recall on the other; it fails the predeclared consistent-recall criterion. No broad synthetic or reviewed-real gate is warranted for promotion. Follow-up model work must diagnose synthetic regime differences rather than lower thresholds or fine-tune against reviewed clips."
+}
