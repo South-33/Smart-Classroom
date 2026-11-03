@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "kind": "passage_endpoint_assignment_uniqueness_diagnostic",
+  "date": "2026-11-03",
+  "data_policy": {
+    "development": "synthetic_only",
+    "reviewed_real_used": false,
+    "holdout_used": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "development": {
+    "seeds": {
+      "tangential": 2026110371,
+      "local_multiplicity": 2026110372
+    },
+    "pair_window_ms": 3000.0,
+    "subthreshold_primary_floor": 0.12,
+    "report_sha256": "5bce335ae44c5c54ff2466baf5fe12b12001fb1d9f5ba4edb39a3ef41f137c5e",
+    "script_sha256": "67e06e07ea9540a8a032c70172fa6c0b65b5c5ff0034fb7e7f18e17dc10f18e3",
+    "summary": {
+      "tangential_edge_transfer": {
+        "raw": {
+          "pairs": 43,
+          "positive": 43,
+          "negative": 0,
+          "subthreshold_pairs": 9,
+          "subthreshold_positive": 9,
+          "subthreshold_negative": 0
+        },
+        "mutual": {
+          "pairs": 23,
+          "positive": 23,
+          "negative": 0,
+          "subthreshold_pairs": 3,
+          "subthreshold_positive": 3,
+          "subthreshold_negative": 0
+        },
+        "strict_unique": {
+          "pairs": 11,
+          "positive": 11,
+          "negative": 0,
+          "subthreshold_pairs": 1,
+          "subthreshold_positive": 1,
+          "subthreshold_negative": 0
+        },
+        "worlds": 48,
+        "truth_exits": 24
+      },
+      "local_multiplicity": {
+        "raw": {
+          "pairs": 188,
+          "positive": 86,
+          "negative": 102,
+          "subthreshold_pairs": 29,
+          "subthreshold_positive": 16,
+          "subthreshold_negative": 13
+        },
+        "mutual": {
+          "pairs": 36,
+          "positive": 13,
+          "negative": 23,
+          "subthreshold_pairs": 8,
+          "subthreshold_positive": 4,
+          "subthreshold_negative": 4
+        },
+        "strict_unique": {
+          "pairs": 3,
+          "positive": 2,
+          "negative": 1,
+          "subthreshold_pairs": 0,
+          "subthreshold_positive": 0,
+          "subthreshold_negative": 0
+        },
+        "worlds": 64,
+        "truth_exits": 43
+      }
+    }
+  },
+  "decision": "do_not_build_hand_written_mutual_or_unique_assignment_rescue",
+  "reason": "Mutual-nearest assignment remains ambiguous on the relevant local-multiplicity subthreshold cases: 4 true and 4 false pairs. Strict uniqueness has zero subthreshold local-multiplicity pairs, so it cannot rescue the target failure. Tangential purity alone is not sufficient evidence.",
+  "next_clean_hypothesis": "Use set-level competitive assignment with an explicit no-match option and deferred normal-P065 ownership; train/select on fresh synthetic development only before any new holdout freeze."
+}
