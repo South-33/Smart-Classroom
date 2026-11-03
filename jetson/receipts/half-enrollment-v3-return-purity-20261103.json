@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Carry reviewed return-purity evidence forward to the v3 shadow candidate without silently expanding old profile-wide audit scope.",
+  "candidate_id": "adaface-staged-provisional-v3",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false
+  },
+  "source": {
+    "gallery": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/gallery-full.sqlite3",
+    "gallery_sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9",
+    "all_v3_half_return_admissions": 283
+  },
+  "evidence_blocks": [
+    {
+      "kind": "immutable_frozen_profile_audit",
+      "candidate_provenance": "v2 decisions remain unchanged under v3 for these already-resolved returns",
+      "receipt": "jetson/receipts/half-enrollment-reviewed-return-purity-20261103.json",
+      "reviewed_return_admissions": 229,
+      "wrong_return_admissions": 0
+    },
+    {
+      "kind": "exact_current_history_return_ids",
+      "audited_return_encounter_ids": [
+        "889cf7dcc02d23d2",
+        "f9c18801a65f29f4",
+        "52b272aa809087ce",
+        "c024ce0cd4e193bc",
+        "f33ba075719ad697",
+        "1c1fcb1940c2bc40",
+        "2207363e6ddc34e6",
+        "334b7600ea617167",
+        "564b3ab1c11817c7",
+        "4d202097bba194ac"
+      ],
+      "reviewed_return_admissions": 10,
+      "wrong_return_encounter_ids": [],
+      "wrong_return_admissions": 0,
+      "action_counts": {
+        "match_locked": 9,
+        "match_provisional": 1
+      },
+      "note": "The first four are the source-bound afternoon returns already reviewed under v2. The final six are v3-only locked-consensus rescues; all six were source-bound visually reviewed as the same person as their target profile. None was part of the 229-return immutable v2 audit because v2 left those encounters unresolved."
+    }
+  ],
+  "cumulative": {
+    "reviewed_return_admissions": 239,
+    "all_v3_half_return_admissions": 283,
+    "reviewed_share": 0.8445229681978799,
+    "observed_wrong_person_admissions": 0,
+    "observed_wrong_rate": 0.0,
+    "confidence": 0.95,
+    "one_sided_zero_error_upper_bound": 0.012456215701070028,
+    "target_wrong_rate": 0.001,
+    "target_statistically_established": false,
+    "independent_zero_error_admissions_needed": 2995,
+    "independence_caution": "The binomial bound assumes independent admissions. Repeated visits from the same people can be correlated, so the numerical bound is optimistic unless independence is justified."
+  },
+  "decision": "Keep v3 as the default read-only shadow candidate. The expanded reviewed set still shows zero observed wrong-person admissions, but the <=0.1% target is not statistically established. Continue accumulating ordinary native return evidence; do not turn the 1.25% upper bound into a production error-rate claim."
+}

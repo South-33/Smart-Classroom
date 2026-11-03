@@ -889,6 +889,14 @@ audits. The four afternoon returns reproduce as exactly four reviewed events in
 the new mode. See
 `jetson/receipts/half-enrollment-return-evidence-integrity-20261103.json`.
 
+V3 adds six source-bound reviewed locked-consensus returns that v2 left
+unresolved. Combining those six exact return IDs with the four exact afternoon
+returns and the immutable 229-return frozen audit yields 239 reviewed v3 return
+admissions out of 283 total, with zero observed wrong-person admissions. The
+one-sided 95% zero-error bound improves only to about 1.25%, so the <=0.1%
+population target remains unestablished. See
+`jetson/receipts/half-enrollment-v3-return-purity-20261103.json`.
+
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1
