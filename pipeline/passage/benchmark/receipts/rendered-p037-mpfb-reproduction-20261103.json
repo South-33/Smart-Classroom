@@ -1,7 +1,7 @@
 {
   "date": "2026-11-03",
   "purpose": "Verify that a frozen-P065 P037 synthetic miss survives offline RGB rendering and the production detector/TrackTrack/pose path without hand-authored confidence or dropout.",
-  "status": "diagnostic_reproduction_not_training_qualification",
+  "status": "fixed_height_reproduction_invalidated_by_owned_height_transfer",
   "source_model": {
     "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
     "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
@@ -135,7 +135,9 @@
       ]
     },
     "peak_exit_probability": 0.439374,
-    "events": []
+    "events": [],
+    "height_transfer_applied": false,
+    "validity": "Fixed-height sensitivity result only. It must not be described as an exact physical P037 reproduction."
   },
   "reviewed_real_reference": {
     "session_id": "20261102_154149_abbea579",
@@ -153,12 +155,13 @@
     "source_to_destination_first_observation_ms": 620.958
   },
   "interpretation": [
-    "The exact P037 world that frozen P065 misses in procedural runtime remains a miss after independently rendered RGB is processed by the configured detector, production TrackTrack, top-down pose owner and P065.",
-    "The rendered miss is therefore not an artifact of hand-authored detector dropout or confidence values.",
-    "The rendered endpoint is still materially larger and higher-confidence than the reviewed real 39-pixel sliver, so this is mechanism-level reproduction, not pixel-envelope calibration.",
-    "A different P037 MPFB world and a straight MPFB exit both emitted exits, so the realistic actor is not a blanket detector-off construction."
+    "The fixed-height MPFB render showed that body/appearance can materially change edge detector and tracker behavior without hand-authored confidence or dropout.",
+    "The earlier claim of an exact end-to-end P037 physical miss is retracted: the diagnostic mesh height did not match the owned P037 Actor.height.",
+    "After transferring the owned 1.541979 m actor height into the same world, the rendered route emitted an exit at peak 0.466603 instead of remaining a miss.",
+    "The P037/P038 procedural synthetic regression remains valid and independently source-bound; only the fixed-height rendered-transfer interpretation is retracted.",
+    "Body height is therefore a first-order observation variable for this edge case and must be transferred before a rendered cohort can qualify training or representation changes."
   ],
-  "decision": "Retain P037/P038 and the rendered-observation route as the current exit-miss regression path. Do not train from this single rendered world. Next scale a small independent rendered P037/P038 cohort, preserve P038 no-crossing controls, and change model/representation only after the rendered cohort can expose regressions.",
+  "decision": "Keep P037/P038 as the procedural exit-miss/control regression and keep the rendered-observation harness. Retract the claim that the fixed-height MPFB world is an exact rendered P037 miss. Do not train from the fixed-height rendered cohorts. First rerender a small predetermined P037/P038 cohort with each world's owned Actor.height transferred into the mesh, then require both misses/successes and P038 controls before any model/representation change.",
   "fresh_family_control_gate": {
     "base_seed": 38038,
     "worlds": 128,
@@ -208,7 +211,8 @@
         "max_root_y_m": 0.98918456
       }
     },
-    "interpretation": "With one fixed cleaned MPFB diagnostic actor, full-resolution rendering preserves both sides of the regression pair: one known P037 miss remains a miss, one known P037 success remains an exit, and the P038 no-crossing sibling remains quiet."
+    "interpretation": "This fixed-height three-world cohort showed outcome diversity, but actor height was not transferred from the owned synthetic worlds. Keep it as renderer sensitivity evidence only; it is not a physical-family qualification cohort.",
+    "height_transfer_applied": false
   },
   "independent_rendered_cohort": {
     "protocol": {
@@ -222,7 +226,8 @@
       "fps": 15.0,
       "selection_policy": "All declared family/index cases are rendered and retained regardless of outcome.",
       "actor_asset_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
-      "passage_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+      "passage_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "height_transfer_applied": false
     },
     "aggregate": {
       "p037_detected": 2,
@@ -264,6 +269,147 @@
         "false_exit": false
       }
     ],
-    "interpretation": "A predetermined independent 2+2 full-resolution cohort under a new seed produced two detected P037 exits and zero P038 false exits. This small cohort does not estimate production accuracy, but it shows the rendered route is not uniformly biased toward either misses or exit firing."
+    "interpretation": "This predetermined fixed-height 2+2 cohort showed two P037 exits and zero P038 false exits, but actor height was not transferred from the owned worlds. Keep it as renderer sensitivity evidence only, not physical-family transfer evidence."
+  },
+  "actor_height_correction": {
+    "reason": "The earlier MPFB renders used one fixed diagnostic mesh height (~1.651 m) for P037/P038 worlds whose owned Actor.height varied. That omitted a physical world dimension and invalidates the claim that the retained MPFB miss was an exact physical render of the P037 world.",
+    "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:0:17813780220521072426",
+    "owned_actor_height_m": 1.5419789683560474,
+    "rendered_geometry": {
+      "rendered_height_m": 1.54197903,
+      "requested_height_m": 1.5419789683560474,
+      "source_height_m": 1.65137642,
+      "uniform_scale": 0.93375378
+    },
+    "root_xy_max_error_m": 3.505709629517407e-07,
+    "physical_truth": {
+      "direction": "exit",
+      "timestamp_ms": 2467.949404,
+      "before_frame": 37,
+      "after_frame": 38
+    },
+    "source_last_track": {
+      "timestamp_ms": 1533.333,
+      "from_crossing_ms": -934.616,
+      "frame_index": 23,
+      "local_track_id": 2,
+      "bbox_px": [
+        0,
+        879,
+        420,
+        1080
+      ],
+      "bbox_width_fraction": 0.21875,
+      "bbox_height_fraction": 0.186111,
+      "bbox_center_x_fraction": 0.109375,
+      "bbox_center_y_fraction": 0.906944,
+      "detection_confidence": 0.212881,
+      "pose_keypoints_at_025": 1,
+      "clipped_edges": {
+        "left": true,
+        "top": false,
+        "right": false,
+        "bottom": true
+      }
+    },
+    "destination_first_track": {
+      "timestamp_ms": 2600.0,
+      "from_crossing_ms": 132.051,
+      "frame_index": 39,
+      "local_track_id": 4,
+      "bbox_px": [
+        1536,
+        895,
+        1889,
+        1080
+      ],
+      "bbox_width_fraction": 0.183854,
+      "bbox_height_fraction": 0.171296,
+      "bbox_center_x_fraction": 0.891927,
+      "bbox_center_y_fraction": 0.914352,
+      "detection_confidence": 0.377899,
+      "pose_keypoints_at_025": 1,
+      "clipped_edges": {
+        "left": false,
+        "top": false,
+        "right": false,
+        "bottom": true
+      }
+    },
+    "handoff": {
+      "source_role": "inside",
+      "destination_role": "outside",
+      "source_last_track_ms": 1533.333,
+      "destination_first_track_ms": 2600.0,
+      "track_gap_ms": 1066.667,
+      "source_last_track_from_crossing_ms": -934.616,
+      "destination_first_track_from_crossing_ms": 132.051,
+      "source_last_detection_ms": 1800.0,
+      "destination_first_detection_ms": 2600.0,
+      "detection_gap_ms": 800.0,
+      "destination_track_formed": true
+    },
+    "peak_exit_probability": 0.466603,
+    "events": [
+      {
+        "event_id": "passage:rendered-p037-known-miss-height:0",
+        "revision": 1,
+        "direction": "exit",
+        "status": "confirmed",
+        "timestamp_ms": 1833.333,
+        "emitted_at_ms": 2600.0,
+        "identity_label": null,
+        "confidence": 0.466603,
+        "reason": "joint_scene_crossing",
+        "settlement": "joint_scene",
+        "corroborating_evidence_ids": [],
+        "source": null,
+        "arrival": null,
+        "evidence_ids": [
+          "rendered-p037-known-miss-height:joint-scene:primary:0:0"
+        ]
+      }
+    ],
+    "raw_inside_last": {
+      "frame_index": 27,
+      "timestamp_ms": 1800.0,
+      "candidates": [
+        {
+          "bbox_px": [
+            1,
+            777,
+            211,
+            1079
+          ],
+          "bbox_width_fraction": 0.109001,
+          "bbox_height_fraction": 0.279921,
+          "bbox_center_x_fraction": 0.055172,
+          "bbox_center_y_fraction": 0.859471,
+          "confidence": 0.313682,
+          "class_id": 0
+        }
+      ]
+    },
+    "raw_outside_first": {
+      "frame_index": 39,
+      "timestamp_ms": 2600.0,
+      "candidates": [
+        {
+          "bbox_px": [
+            1536,
+            895,
+            1889,
+            1080
+          ],
+          "bbox_width_fraction": 0.183654,
+          "bbox_height_fraction": 0.170865,
+          "bbox_center_x_fraction": 0.891859,
+          "bbox_center_y_fraction": 0.914567,
+          "confidence": 0.377899,
+          "class_id": 0
+        }
+      ]
+    },
+    "outcome": "The height-corrected render emits a confirmed exit at peak 0.466603, so it does not reproduce the P037 miss."
   }
 }
