@@ -1,0 +1,618 @@
+"""Prepare source-bound visual review evidence for the staged half lifecycle.
+
+The packet is deliberately downstream of routing. It never writes labels and
+never feeds review decisions back into the lifecycle. Its purpose is to make
+agent/operator visual audit efficient and reproducible: one detail sheet per
+derived half profile plus a ranked list of cross-profile similarity risks.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+import hashlib
+import io
+import json
+import math
+from pathlib import Path
+import sqlite3
+from typing import Any, Mapping
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from pipeline.recognition.candidate_gallery import _capture_rows
+from pipeline.recognition.candidate_profiles import capture_quality
+from pipeline.recognition.half_lifecycle import (
+    DEFAULT_CANDIDATE_PATH,
+    gallery_embedding_namespace,
+    load_full_registry_references,
+    route_half_lifecycle,
+    row_vector,
+    rules_from_candidate,
+)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _rows(path: Path) -> list[sqlite3.Row]:
+    with sqlite3.connect(path) as database:
+        database.row_factory = sqlite3.Row
+        database.execute("BEGIN")
+        return list(_capture_rows(database))
+
+
+def _quality_score(row: Mapping[str, Any]) -> float:
+    quality = capture_quality(row)
+    return float(quality.get("selection_score") or 0.0)
+
+
+def _representative(rows: list[Mapping[str, Any]]) -> Mapping[str, Any]:
+    return max(
+        rows,
+        key=lambda row: (
+            bool(capture_quality(row)["eligible"]),
+            _quality_score(row),
+            float(row["embedding_norm"] or 0.0),
+            -float(row["created_at"]),
+        ),
+    )
+
+
+def review_plan(
+    rows: list[Mapping[str, Any]],
+    lifecycle: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Build a deterministic profile and cross-profile audit plan."""
+    by_encounter: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in rows:
+        by_encounter[str(row["encounter_id"])].append(row)
+    for encounter_rows in by_encounter.values():
+        encounter_rows.sort(
+            key=lambda row: (float(row["created_at"]), int(row["capture_sequence"]))
+        )
+
+    encounter_windows: dict[str, tuple[str, str, float, float]] = {}
+    for encounter_id, encounter_rows in by_encounter.items():
+        first = encounter_rows[0]
+        encounter_windows[encounter_id] = (
+            str(first["run_id"]),
+            str(first["slot_id"]),
+            min(float(row["timestamp_ms"]) for row in encounter_rows),
+            max(float(row["timestamp_ms"]) for row in encounter_rows),
+        )
+
+    trace_by_target: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for decision in lifecycle.get("trace") or []:
+        target = decision.get("target")
+        if isinstance(target, str) and target.startswith("half:"):
+            trace_by_target[target].append(decision)
+
+    profiles: list[dict[str, Any]] = []
+    profile_vectors: dict[str, list[np.ndarray]] = {}
+    for state in lifecycle.get("half_profile_states") or []:
+        profile_id = str(state["profile_id"])
+        encounter_ids = [str(value) for value in state.get("encounter_ids") or []]
+        references = [str(value) for value in state.get("reference_capture_ids") or []]
+        representative_ids: list[str] = []
+        vectors: list[np.ndarray] = []
+        for encounter_id in encounter_ids:
+            encounter_rows = by_encounter.get(encounter_id, [])
+            if not encounter_rows:
+                continue
+            rep = _representative(encounter_rows)
+            representative_ids.append(str(rep["capture_id"]))
+            for row in encounter_rows:
+                if capture_quality(row)["eligible"]:
+                    vectors.append(row_vector(row))
+        profile_vectors[profile_id] = vectors
+
+        admissions = []
+        for decision in trace_by_target.get(profile_id, []):
+            ranked = [
+                (str(candidate), float(score))
+                for candidate, score in decision.get("half_best") or []
+            ]
+            target_score = next(
+                (score for candidate, score in ranked if candidate == profile_id),
+                None,
+            )
+            admissions.append(
+                {
+                    "encounter_id": str(decision["encounter_id"]),
+                    "action": str(decision["action"]),
+                    "reason": str(decision["reason"]),
+                    "created_here": bool(decision["created_here"]),
+                    "strong": int(decision["strong"]),
+                    "target_score": target_score,
+                    "half_best": ranked,
+                    "full_best": [
+                        (str(candidate), float(score))
+                        for candidate, score in decision.get("full_best") or []
+                    ],
+                }
+            )
+        non_creation_scores = [
+            float(row["target_score"])
+            for row in admissions
+            if not row["created_here"] and row["target_score"] is not None
+        ]
+        profiles.append(
+            {
+                "profile_id": profile_id,
+                "state": str(state["state"]),
+                "encounter_ids": encounter_ids,
+                "reference_capture_ids": references,
+                "representative_capture_ids": representative_ids,
+                "admissions": admissions,
+                "minimum_return_score": (
+                    min(non_creation_scores) if non_creation_scores else None
+                ),
+            }
+        )
+
+    profile_encounters = {
+        str(row["profile_id"]): list(row["encounter_ids"])
+        for row in profiles
+    }
+    pair_risks: list[dict[str, Any]] = []
+    profile_ids = sorted(profile_vectors)
+    for left_index, left_id in enumerate(profile_ids):
+        left = profile_vectors[left_id]
+        if not left:
+            continue
+        left_matrix = np.stack(left)
+        for right_id in profile_ids[left_index + 1 :]:
+            right = profile_vectors[right_id]
+            if not right:
+                continue
+            scores = left_matrix @ np.stack(right).T
+            physical_overlap = False
+            overlap_examples: list[dict[str, Any]] = []
+            left_encounters = profile_encounters[left_id]
+            right_encounters = profile_encounters[right_id]
+            for left_encounter in left_encounters:
+                left_window = encounter_windows[left_encounter]
+                for right_encounter in right_encounters:
+                    right_window = encounter_windows[right_encounter]
+                    if left_window[:2] != right_window[:2]:
+                        continue
+                    if (
+                        left_window[2] <= right_window[3]
+                        and right_window[2] <= left_window[3]
+                    ):
+                        physical_overlap = True
+                        if len(overlap_examples) < 3:
+                            overlap_examples.append(
+                                {
+                                    "left_encounter_id": left_encounter,
+                                    "right_encounter_id": right_encounter,
+                                    "run_id": left_window[0],
+                                    "slot_id": left_window[1],
+                                }
+                            )
+            pair_risks.append(
+                {
+                    "left_profile_id": left_id,
+                    "right_profile_id": right_id,
+                    "maximum_similarity": float(scores.max()),
+                    "mean_of_top_three": float(
+                        np.sort(scores.reshape(-1))[-min(3, scores.size) :].mean()
+                    ),
+                    "physical_overlap": physical_overlap,
+                    "overlap_examples": overlap_examples,
+                }
+            )
+    pair_risks.sort(
+        key=lambda row: (
+            bool(row["physical_overlap"]),
+            -float(row["maximum_similarity"]),
+            -float(row["mean_of_top_three"]),
+            str(row["left_profile_id"]),
+            str(row["right_profile_id"]),
+        )
+    )
+    nearest_by_profile: dict[str, dict[str, Any]] = {}
+    for risk in pair_risks:
+        for profile_id in (
+            str(risk["left_profile_id"]),
+            str(risk["right_profile_id"]),
+        ):
+            nearest_by_profile.setdefault(profile_id, risk)
+    nearest_pair_risks: list[dict[str, Any]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    for profile_id in sorted(nearest_by_profile):
+        risk = nearest_by_profile[profile_id]
+        key = tuple(sorted((
+            str(risk["left_profile_id"]),
+            str(risk["right_profile_id"]),
+        )))
+        if key in seen_pairs:
+            continue
+        seen_pairs.add(key)
+        nearest_pair_risks.append(risk)
+    nearest_pair_risks.sort(
+        key=lambda row: (
+            -float(row["maximum_similarity"]),
+            str(row["left_profile_id"]),
+            str(row["right_profile_id"]),
+        )
+    )
+    profiles.sort(
+        key=lambda row: (
+            row["state"] != "locked",
+            float(row["minimum_return_score"] or 99.0),
+            -len(row["encounter_ids"]),
+            str(row["profile_id"]),
+        )
+    )
+    return {
+        "profiles": profiles,
+        "pair_risks": pair_risks,
+        "nearest_pair_risks": nearest_pair_risks,
+    }
+
+
+def _load_face(database: sqlite3.Connection, capture_id: str) -> Image.Image:
+    row = database.execute(
+        "SELECT face_png FROM captures WHERE capture_id = ?",
+        (capture_id,),
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"capture {capture_id} is missing from gallery")
+    return Image.open(io.BytesIO(bytes(row[0]))).convert("RGB")
+
+
+def _load_person_context(
+    database: sqlite3.Connection,
+    capture_id: str,
+) -> Image.Image | None:
+    row = database.execute(
+        """
+        SELECT c.track_bbox_json,s.source_width,s.source_height,s.jpeg,s.sha256
+        FROM captures AS c
+        JOIN capture_scenes AS s
+          ON s.run_id=c.run_id AND s.slot_id=c.slot_id AND s.frame_index=c.frame_index
+        WHERE c.capture_id = ?
+        """,
+        (capture_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    track_bbox_json, source_width, source_height, jpeg, expected_hash = row
+    pixels = bytes(jpeg)
+    if hashlib.sha256(pixels).hexdigest() != str(expected_hash):
+        raise ValueError("saved capture scene hash changed")
+    box = json.loads(str(track_bbox_json or "null"))
+    if (
+        not isinstance(box, list)
+        or len(box) != 4
+        or not all(math.isfinite(float(value)) for value in box)
+    ):
+        return None
+    x1, y1, x2, y2 = [float(value) for value in box]
+    if x2 <= x1 or y2 <= y1:
+        return None
+    scene = Image.open(io.BytesIO(pixels)).convert("RGB")
+    native_width = float(source_width)
+    native_height = float(source_height)
+    normalized = (
+        max(0.0, min(1.0, x1 / native_width)),
+        max(0.0, min(1.0, y1 / native_height)),
+        max(0.0, min(1.0, x2 / native_width)),
+        max(0.0, min(1.0, y2 / native_height)),
+    )
+    left = max(0, math.floor((normalized[0] - 0.05) * scene.width))
+    right = min(scene.width, math.ceil((normalized[2] + 0.05) * scene.width))
+    top = max(0, math.floor((normalized[1] - 0.05) * scene.height))
+    bottom = min(scene.height, math.ceil((normalized[3] + 0.05) * scene.height))
+    if right <= left or bottom <= top:
+        return None
+    return scene.crop((left, top, right, bottom))
+
+
+def _sheet(
+    database: sqlite3.Connection,
+    profile: Mapping[str, Any],
+    output: Path,
+) -> None:
+    refs = {str(value) for value in profile["reference_capture_ids"]}
+    items: list[tuple[str, str]] = []
+    for capture_id in profile["reference_capture_ids"]:
+        items.append((f"REF {str(capture_id)[:8]}", str(capture_id)))
+    for encounter_id, capture_id in zip(
+        profile["encounter_ids"],
+        profile["representative_capture_ids"],
+        strict=False,
+    ):
+        if str(capture_id) in refs:
+            continue
+        items.append((f"E {str(encounter_id)[:6]} {str(capture_id)[:8]}", str(capture_id)))
+
+    contexts = []
+    for capture_id in profile["representative_capture_ids"]:
+        context = _load_person_context(database, str(capture_id))
+        if context is not None:
+            contexts.append((f"CTX {str(capture_id)[:8]}", context))
+        if len(contexts) >= 5:
+            break
+
+    width, height = 152, 172
+    columns = 5
+    total_items = len(items) + len(contexts)
+    rows = max(1, (total_items + columns - 1) // columns)
+    image = Image.new("RGB", (columns * width, 42 + rows * height), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default()
+    score = profile.get("minimum_return_score")
+    score_text = "-" if score is None else f"{float(score):.3f}"
+    draw.text(
+        (8, 8),
+        f"{profile['profile_id']}  {profile['state']}  encounters={len(profile['encounter_ids'])}  min-return={score_text}",
+        fill="black",
+        font=font,
+    )
+    for index, (label, capture_id) in enumerate(items):
+        face = _load_face(database, capture_id)
+        face.thumbnail((128, 128))
+        x = (index % columns) * width + 8
+        y = 42 + (index // columns) * height
+        image.paste(face, (x, y))
+        draw.text((x, y + 132), label, fill="black", font=font)
+    for context_index, (label, context) in enumerate(contexts, start=len(items)):
+        context.thumbnail((128, 128))
+        x = (context_index % columns) * width + 8
+        y = 42 + (context_index // columns) * height
+        image.paste(context, (x, y))
+        draw.text((x, y + 132), label, fill="black", font=font)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output, quality=92)
+
+
+def _profile_images(
+    database: sqlite3.Connection,
+    profile: Mapping[str, Any],
+    *,
+    maximum: int = 6,
+) -> list[tuple[str, Image.Image]]:
+    ids: list[tuple[str, str]] = []
+    for capture_id in profile["reference_capture_ids"]:
+        ids.append(("REF", str(capture_id)))
+    for capture_id in profile["representative_capture_ids"]:
+        value = str(capture_id)
+        if value not in {capture for _kind, capture in ids}:
+            ids.append(("REP", value))
+    # Reserve up to two slots for exact same-exposure person context. Pair
+    # review is less reliable when six near-identical 112px faces crowd out the
+    # stronger source view that can distinguish lookalikes.
+    contexts: list[tuple[str, Image.Image]] = []
+    for _kind, capture_id in ids:
+        context = _load_person_context(database, capture_id)
+        if context is not None:
+            contexts.append(("CTX", context))
+        if len(contexts) >= min(2, maximum - 1):
+            break
+    face_budget = maximum - len(contexts)
+    result = [
+        (kind, _load_face(database, capture_id))
+        for kind, capture_id in ids[:face_budget]
+    ]
+    return result + contexts
+
+
+def _pair_sheet(
+    database: sqlite3.Connection,
+    left: Mapping[str, Any],
+    right: Mapping[str, Any],
+    risk: Mapping[str, Any],
+    output: Path,
+) -> None:
+    width, height = 150, 168
+    columns = 6
+    rows = 2
+    image = Image.new("RGB", (columns * width, 56 + rows * height), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default()
+    draw.text(
+        (8, 8),
+        (
+            f"{left['profile_id']} vs {right['profile_id']}  "
+            f"max={float(risk['maximum_similarity']):.3f}  "
+            f"top3={float(risk['mean_of_top_three']):.3f}"
+        ),
+        fill="black",
+        font=font,
+    )
+    for row_index, profile in enumerate((left, right)):
+        draw.text(
+            (8, 30 + row_index * height),
+            f"{profile['profile_id']} {profile['state']} encounters={len(profile['encounter_ids'])}",
+            fill="black",
+            font=font,
+        )
+        for column, (kind, face) in enumerate(
+            _profile_images(database, profile, maximum=columns)
+        ):
+            face.thumbnail((124, 124))
+            x = column * width + 8
+            y = 52 + row_index * height
+            image.paste(face, (x, y))
+            draw.text((x, y + 128), kind, fill="black", font=font)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output, quality=92)
+
+
+def _overview_sheets(
+    database: sqlite3.Connection,
+    profiles: list[Mapping[str, Any]],
+    output: Path,
+    *,
+    per_sheet: int = 24,
+) -> int:
+    font = ImageFont.load_default()
+    columns = 6
+    width, height = 145, 166
+    count = 0
+    for offset in range(0, len(profiles), per_sheet):
+        batch = profiles[offset : offset + per_sheet]
+        rows = max(1, (len(batch) + columns - 1) // columns)
+        sheet = Image.new("RGB", (columns * width, rows * height), "white")
+        draw = ImageDraw.Draw(sheet)
+        for index, profile in enumerate(batch):
+            capture_ids = profile.get("representative_capture_ids") or profile.get(
+                "reference_capture_ids"
+            )
+            if not capture_ids:
+                continue
+            face = _load_face(database, str(capture_ids[0]))
+            face.thumbnail((120, 120))
+            x = (index % columns) * width + 7
+            y = (index // columns) * height + 5
+            sheet.paste(face, (x, y))
+            draw.text(
+                (x, y + 124),
+                f"{profile['profile_id']} {profile['state'][0].upper()} e={len(profile['encounter_ids'])}",
+                fill="black",
+                font=font,
+            )
+        count += 1
+        path = output / "overview" / f"profiles-{count:02d}.jpg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(path, quality=92)
+    return count
+
+
+def prepare_packet(
+    gallery: Path,
+    registry: Path,
+    output: Path,
+    *,
+    candidate: Path = DEFAULT_CANDIDATE_PATH,
+) -> dict[str, Any]:
+    gallery = gallery.resolve()
+    registry = registry.resolve()
+    candidate = candidate.resolve()
+    output = output.resolve()
+    rows = _rows(gallery)
+    backend_id, embedding_dim = gallery_embedding_namespace([rows])
+    candidate_id, rules = rules_from_candidate(candidate)
+    full = load_full_registry_references(
+        registry,
+        backend_id=backend_id,
+        embedding_dim=embedding_dim,
+        allow_missing=True,
+    )
+    lifecycle = route_half_lifecycle(
+        [rows],
+        full,
+        rules=rules,
+        candidate_id=candidate_id,
+    )
+    plan = review_plan(rows, lifecycle)
+
+    output.mkdir(parents=True, exist_ok=True)
+    overview_sheets = 0
+    pair_sheets = 0
+    nearest_pair_sheets = 0
+    profiles_by_id = {row["profile_id"]: row for row in plan["profiles"]}
+    with sqlite3.connect(gallery) as database:
+        for profile in plan["profiles"]:
+            _sheet(
+                database,
+                profile,
+                output / "profiles" / f"{profile['profile_id'].replace(':', '_')}.jpg",
+            )
+        overview_sheets = _overview_sheets(database, plan["profiles"], output)
+        for index, risk in enumerate(plan["pair_risks"][:50], 1):
+            left = profiles_by_id[str(risk["left_profile_id"])]
+            right = profiles_by_id[str(risk["right_profile_id"])]
+            _pair_sheet(
+                database,
+                left,
+                right,
+                risk,
+                output / "pairs" / f"risk-{index:03d}.jpg",
+            )
+            pair_sheets += 1
+        for index, risk in enumerate(plan["nearest_pair_risks"], 1):
+            left = profiles_by_id[str(risk["left_profile_id"])]
+            right = profiles_by_id[str(risk["right_profile_id"])]
+            _pair_sheet(
+                database,
+                left,
+                right,
+                risk,
+                output / "nearest" / f"pair-{index:03d}.jpg",
+            )
+            nearest_pair_sheets += 1
+
+    manifest = {
+        "candidate_id": candidate_id,
+        "routing_input_captures": lifecycle["routing_input_captures"],
+        "full_profiles_loaded": lifecycle["full_profiles_loaded"],
+        "half_profiles": lifecycle["half_profiles"],
+        "locked_half_profiles": lifecycle["locked_half_profiles"],
+        "profile_review_order": [row["profile_id"] for row in plan["profiles"]],
+        "profiles": plan["profiles"],
+        "pair_risks": plan["pair_risks"],
+        "nearest_pair_risks": plan["nearest_pair_risks"],
+        "overview_sheets": overview_sheets,
+        "pair_sheets": pair_sheets,
+        "nearest_pair_sheets": nearest_pair_sheets,
+        "source": {
+            "gallery": str(gallery),
+            "gallery_sha256": _sha256(gallery),
+            "registry": str(registry),
+            "registry_sha256": _sha256(registry),
+            "candidate": str(candidate),
+            "candidate_sha256": _sha256(candidate),
+        },
+        "scope": (
+            "Post-routing visual-review packet. Profile sheets contain exact frozen "
+            "references plus one deterministic representative crop per admitted "
+            "encounter. Cross-profile similarities rank possible splits/duplicates. "
+            "Review never routes identity decisions."
+        ),
+    }
+    (output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gallery", type=Path, required=True)
+    parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument("--candidate", type=Path, default=DEFAULT_CANDIDATE_PATH)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    result = prepare_packet(
+        args.gallery,
+        args.registry,
+        args.output,
+        candidate=args.candidate,
+    )
+    print(json.dumps({
+        "candidate_id": result["candidate_id"],
+        "routing_input_captures": result["routing_input_captures"],
+        "full_profiles_loaded": result["full_profiles_loaded"],
+        "half_profiles": result["half_profiles"],
+        "locked_half_profiles": result["locked_half_profiles"],
+        "profile_sheets": len(result["profiles"]),
+        "pair_risks": len(result["pair_risks"]),
+        "overview_sheets": result["overview_sheets"],
+        "pair_sheets": result["pair_sheets"],
+        "nearest_pair_sheets": result["nearest_pair_sheets"],
+    }, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
