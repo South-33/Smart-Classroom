@@ -15,7 +15,13 @@ import shutil
 import time
 from typing import Any, Mapping, Sequence
 
-from pipeline.passage.scene_crossing import SceneCrossingRuntime
+from pipeline.passage.scene_crossing import (
+    DECISION_DELAY_MS,
+    EVENT_SUPPORT_MAX_DELAY_MS,
+    RETIRED_TRACKLET_MAX_AGE_MS,
+    TEMPORAL_RECEPTIVE_SPAN_MS,
+    SceneCrossingRuntime,
+)
 from pipeline.passage.training import rendered_observation as rendered
 from pipeline.passage.training.crowded_worlds import _dense_goal_world
 from pipeline.passage.training.physical_worlds import articulated_body_points, project_body
@@ -40,6 +46,12 @@ DEFAULT_WIDTH = 640
 DEFAULT_HEIGHT = 360
 PAIR_WINDOW_MS = 3_000.0
 DEFAULT_PRE_ROLL_MS = 3_000.0
+CAUSAL_WINDOW_WARMUP_MS = (
+    TEMPORAL_RECEPTIVE_SPAN_MS
+    + RETIRED_TRACKLET_MAX_AGE_MS
+    - DECISION_DELAY_MS
+)
+DEFAULT_POST_ROLL_MS = EVENT_SUPPORT_MAX_DELAY_MS
 DEFAULT_ASSET = ROOT / ".codex/tools/mpfb-walk-loop-clothed-clean.glb"
 
 
@@ -221,21 +233,39 @@ def _build_spec(args: argparse.Namespace, world: Any, output_dir: Path) -> dict[
         return full
     analysis_start_ms = float(args.window_start_ms)
     analysis_end_ms = float(args.window_end_ms)
-    pre_roll_ms = max(0.0, float(args.pre_roll_ms))
+    score_window = bool(getattr(args, "score_window", False))
+    requested_pre_roll_ms = max(0.0, float(getattr(args, "pre_roll_ms", DEFAULT_PRE_ROLL_MS)))
+    requested_post_roll_ms = max(0.0, float(getattr(args, "post_roll_ms", 0.0)))
+    pre_roll_ms = (
+        max(requested_pre_roll_ms, CAUSAL_WINDOW_WARMUP_MS)
+        if score_window
+        else requested_pre_roll_ms
+    )
+    post_roll_ms = (
+        max(requested_post_roll_ms, DEFAULT_POST_ROLL_MS)
+        if score_window
+        else requested_post_roll_ms
+    )
     render_start_ms = max(0.0, analysis_start_ms - pre_roll_ms)
+    render_end_ms = analysis_end_ms + post_roll_ms
     sliced = rendered.slice_owned_world_render_spec(
         full,
         output_dir=output_dir,
         world_start_ms=render_start_ms,
-        world_end_ms=analysis_end_ms,
+        world_end_ms=render_end_ms,
         width=int(args.width),
         height=int(args.height),
     )
     window = sliced["diagnostic_window"]
     window["analysis_world_start_ms"] = analysis_start_ms
     window["analysis_world_end_ms"] = analysis_end_ms
-    window["requested_pre_roll_ms"] = pre_roll_ms
+    window["requested_pre_roll_ms"] = requested_pre_roll_ms
+    window["requested_post_roll_ms"] = requested_post_roll_ms
     window["effective_pre_roll_ms"] = analysis_start_ms - float(window["world_clock_start_ms"])
+    window["effective_post_roll_ms"] = float(window["world_clock_end_ms"]) - analysis_end_ms
+    window["causal_warmup_required_ms"] = float(CAUSAL_WINDOW_WARMUP_MS)
+    window["settlement_tail_required_ms"] = float(DEFAULT_POST_ROLL_MS)
+    window["passage_scoring_eligible"] = score_window
     return sliced
 
 
@@ -322,22 +352,52 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             end_ms=float(window["analysis_world_end_ms"]) - render_world_start_ms,
         )
     passage = None
-    if window is None and not args.perception_only:
+    score_window = bool(getattr(args, "score_window", False))
+    if not args.perception_only and (window is None or score_window):
+        truth_rows = owner_truth
+        truth_shift_ms = 0.0
+        analysis_local_start_ms = None
+        analysis_local_end_ms = None
+        if window is not None:
+            render_world_start_ms = float(window["world_clock_start_ms"])
+            analysis_world_start_ms = float(window["analysis_world_start_ms"])
+            analysis_world_end_ms = float(window["analysis_world_end_ms"])
+            truth_rows = tuple(
+                row
+                for row in owner_truth
+                if analysis_world_start_ms - 1e-9
+                <= float(row.timestamp_ms)
+                <= analysis_world_end_ms + 1e-9
+            )
+            truth_shift_ms = render_world_start_ms
+            analysis_local_start_ms = analysis_world_start_ms - render_world_start_ms
+            analysis_local_end_ms = analysis_world_end_ms - render_world_start_ms
         truth = tuple(
             ScoringTruthEvent(
                 world_id=row.world_id,
                 family=world.pattern,
                 actor_id=row.actor_id,
                 direction=row.direction,
-                timestamp_ms=row.timestamp_ms,
+                timestamp_ms=float(row.timestamp_ms) - truth_shift_ms,
             )
-            for row in owner_truth
+            for row in truth_rows
         )
         runtime = SceneCrossingRuntime(checkpoint_path=passage_model, run_id=world.world_id)
         passage_started = time.perf_counter()
         snapshot = replay_runtime_tape(runtime, tape)
         passage_seconds = time.perf_counter() - passage_started
-        events = settled_events_from_snapshot(snapshot, stream_id=world.world_id)
+        public_events = list(snapshot.get("events") or ())
+        scoring_events = public_events
+        if analysis_local_start_ms is not None and analysis_local_end_ms is not None:
+            scoring_events = [
+                event
+                for event in public_events
+                if analysis_local_start_ms - 1e-9
+                <= float(event["timestamp_ms"])
+                <= analysis_local_end_ms + 1e-9
+            ]
+        scoring_snapshot = {**snapshot, "events": scoring_events}
+        events = settled_events_from_snapshot(scoring_snapshot, stream_id=world.world_id)
         metrics = _score_settled_events(
             events,
             truth_events=truth,
@@ -347,8 +407,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         passage = {
             "seconds": passage_seconds,
             "model_sha256": sha256_file(passage_model),
-            "events": list(snapshot.get("events") or ()),
+            "events": scoring_events,
+            "all_events": public_events if window is not None else scoring_events,
             "metrics": metrics,
+            "truth_timestamp_shift_ms": truth_shift_ms,
+            "analysis_local_start_ms": analysis_local_start_ms,
+            "analysis_local_end_ms": analysis_local_end_ms,
             "support_decisions": list(snapshot.get("recent_support_decisions") or ()),
             "support_edges": list(snapshot.get("recent_support_edges") or ()),
         }
@@ -360,7 +424,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "purpose": (
             "busy-world full rendered observation diagnostic"
             if window is None
-            else "busy-world rendered observer-fidelity window; Passage scoring intentionally disabled"
+            else (
+                "busy-world bounded-causal rendered Passage diagnostic"
+                if score_window
+                else "busy-world rendered observer-fidelity window; Passage scoring intentionally disabled"
+            )
         ),
         "world": {
             "world_id": world.world_id,
@@ -410,9 +478,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "Camera intrinsics, room photometry, furniture and body/appearance diversity remain approximate.",
         ],
     }
-    if window is not None:
+    if window is not None and not score_window:
         report["limitations"].append(
-            "This truncated world window carries tracker pre-roll but not the full 6.3 s P065 causal history; use it only for detector/tracker/pose observer-fidelity comparison."
+            "This truncated world window carries tracker pre-roll but not the full P065 causal warmup; use it only for detector/tracker/pose observer-fidelity comparison."
+        )
+    elif window is not None:
+        report["limitations"].append(
+            "The bounded-causal score is synthetic diagnostic evidence only. Its warmup covers P065's delayed 6.3 s neural history plus 2.5 s retired-track memory, and its tail covers the 3.0 s support deadline; it is not model-selection evidence."
         )
     report_path = output_dir / "report.json"
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -439,7 +511,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--pre-roll-ms",
         type=float,
         default=DEFAULT_PRE_ROLL_MS,
-        help="full-resolution observer warmup before --window-start-ms; defaults to the 45-frame TrackTrack buffer at 15 FPS",
+        help="observer warmup before --window-start-ms; --score-window automatically raises this to the causal minimum",
+    )
+    parser.add_argument(
+        "--post-roll-ms",
+        type=float,
+        default=0.0,
+        help="observer tail after --window-end-ms; --score-window automatically raises this to the support deadline",
+    )
+    parser.add_argument(
+        "--score-window",
+        action="store_true",
+        help="score only the requested world-time window after enforcing causal warmup and settlement tail",
     )
     parser.add_argument("--require-all-visible", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--prepare-only", action="store_true")
@@ -451,6 +534,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("--window-start-ms and --window-end-ms must be provided together")
     if args.reuse_render and args.prepare_only:
         parser.error("--reuse-render and --prepare-only cannot be combined")
+    if args.score_window and args.window_start_ms is None:
+        parser.error("--score-window requires --window-start-ms and --window-end-ms")
+    if args.score_window and args.perception_only:
+        parser.error("--score-window and --perception-only cannot be combined")
     result = run(args)
     print(json.dumps(result, indent=2, sort_keys=True))
 

@@ -262,33 +262,28 @@ def _place_actor_on_trajectory(
     return _root_position(armature, root_bone)
 
 
-def _configure_animated_action_time(
-    *,
-    armature,
-    action,
-    phases: list[float],
-    timeline_frames: list[int],
-) -> None:
-    """Drive one imported action at phases keyed on the owned world timeline."""
-    if len(phases) != len(timeline_frames) or not phases:
-        raise RuntimeError("animation phases and timeline frames must be non-empty and aligned")
-    if any(b <= a for a, b in zip(timeline_frames, timeline_frames[1:])):
-        raise RuntimeError("animation timeline frames must be strictly increasing")
+def _configure_direct_action_time(*, armature, action):
+    """Create one always-active strip whose action time is set explicitly per frame.
+
+    Keyframing ``strip_time`` over a sliced window makes Blender/NLA evaluation
+    depend on the slice extent.  A fixed-span strip plus direct ``strip_time``
+    assignment keeps the pose a function of the owned requested phase only.
+    """
     armature.animation_data_create()
     armature.animation_data.action = None
     track = armature.animation_data.nla_tracks.new()
     track.name = f"PassagePhase_{armature.name}"
-    start_frame = int(timeline_frames[0])
-    end_frame = int(timeline_frames[-1])
-    strip = track.strips.new(action.name, start_frame, action)
-    strip.frame_start = float(start_frame)
-    strip.frame_end = float(max(start_frame + 1, end_frame))
+    strip = track.strips.new(action.name, 0, action)
+    strip.frame_start = 0.0
+    # Rendered worlds are capped at 60 s / 60 FPS.  Keep the strip activation
+    # range fixed across full worlds and slices so window extent cannot affect
+    # pose evaluation.
+    strip.frame_end = 10_000.0
     strip.action_frame_start = float(action.frame_range[0])
     strip.action_frame_end = float(action.frame_range[1])
     strip.use_animated_time = True
-    for timeline_frame, phase in zip(timeline_frames, phases, strict=True):
-        strip.strip_time = float(phase)
-        strip.keyframe_insert(data_path="strip_time", frame=float(timeline_frame))
+    strip.strip_time = float(action.frame_range[0])
+    return strip
 
 
 def _place_actor_on_current_pose(
@@ -451,11 +446,9 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
             int(sample.get("world_source_frame", sample["source_frame"]))
             for sample in trajectory_samples
         ]
-        _configure_animated_action_time(
+        phase_strip = _configure_direct_action_time(
             armature=armature,
             action=action,
-            phases=phases,
-            timeline_frames=timeline_frames,
         )
         actor_id = str(actor_spec.get("actor_id") or actor_index)
         actors.append(
@@ -469,6 +462,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
                 "renderable_actor_objects": renderable_actor_objects,
                 "phases": phases,
                 "timeline_frames": timeline_frames,
+                "phase_strip": phase_strip,
             }
         )
         actor_manifest.append(
@@ -507,7 +501,10 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         timeline_frame = int(actors[0]["timeline_frames"][source_frame])
         if any(int(actor["timeline_frames"][source_frame]) != timeline_frame for actor in actors[1:]):
             raise RuntimeError("multi-actor render world timeline is not shared")
+        for actor in actors:
+            actor["phase_strip"].strip_time = float(actor["phases"][source_frame])
         scene.frame_set(timeline_frame)
+        bpy.context.view_layer.update()
         frame_actors = []
         for actor in actors:
             sample = actor["trajectory_samples"][source_frame]
