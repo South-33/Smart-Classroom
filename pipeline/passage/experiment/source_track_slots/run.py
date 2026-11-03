@@ -628,6 +628,7 @@ def _renumber(routes: torch.Tensor, *, seed: int) -> torch.Tensor:
 
 
 def _technical_smoke() -> dict[str, Any]:
+    torch.manual_seed(DEBUG_SEED)
     counts = {'multi_crossing': 2, 'continuous_stream': 0, 'local_multiplicity': 4, 'handoff_robustness': 0, 'dense_crowd': 2, 'tangential_edge_transfer': 0}
     items = _items('source-track-slots-routing-smoke', seed=DEBUG_SEED, scale=0.001, counts=counts)
     routed = [_routed_example_for_item(item, prove_feature_parity=True) for item in items]

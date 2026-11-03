@@ -20,7 +20,7 @@
     "synthetic_only": true
   },
   "date": "2026-11-04",
-  "helper_sha256": "a8c4c6d7aa148e6837124b1efdfea555dc6aef0a03fe372ee40e043a7b8f7dc1",
+  "helper_sha256": "fd1459497b9ca2729c0c7d259050d6d8ec990bb98f1058e519cb313df2311abe",
   "historical_distinction": {
     "endpoint_assignment": "This is not a post-hoc source/destination matcher or rescue. It has no cross-camera pair identity and trains event emission jointly with the frozen P065 scene context before the installed decoder.",
     "global_window_count": "The rejected dense count head ranked multiplicity but was imprecise in dense crowd. This experiment binds evidence to current source tracklets before anonymous competition instead of asking one scene count to explain all people.",
@@ -32,6 +32,39 @@
   },
   "if_passes": "Freeze the selected branch/checkpoint and a separate fresh synthetic holdout protocol before generating holdout data. Reviewed real remains veto-only after holdout passes.",
   "kind": "passage_source_track_slots_smoke_freeze",
+  "pre_data_contract_repair": {
+    "data_generated_before_repair": false,
+    "kind": "source_route_target_alignment_and_preservation_repair_before_train_or_dev_generation",
+    "prior_helper_sha256": "5331c3c654bb0fb1fe2cd766cb50bcb29de2205c79b2585e61499b8482e75ad2",
+    "reason": "The first freeze was written before two source-bound supervision details were finalized: a positive source route now centers on the nearest represented route tick within the existing 225 ms heatmap radius, and P065 scene-output divergence is permitted only on ticks carrying source-bound route target support. The helper hash guard prevented any fresh train/dev run under the stale freeze; only the fixed debug routing smoke was rerun.",
+    "reviewed_real_used": false,
+    "seeds_consumed_before_repair": false
+  },
+  "pre_data_reproducibility_repair": {
+    "action": "No fresh train/dev data had been generated. Seed the fixed debug routing proof explicitly, rerun it, confirm it reproduces the frozen invariant values, and bind the receipt to the corrected helper before using seeds 1801/1802/1803.",
+    "corrected_helper_sha256": "fd1459497b9ca2729c0c7d259050d6d8ec990bb98f1058e519cb313df2311abe",
+    "corrected_routing_smoke": {
+      "active_person_permutation_max_abs_error": 1.1920928955078125e-06,
+      "active_route_renumber_max_abs_error": 0.0,
+      "epoch0_max_abs_error_vs_p065_exit": 0.0,
+      "feature_tensor_parity": true,
+      "identity_policy": "camera-local numeric track IDs are routing keys only; values never enter learned tensors and are never linked across cameras",
+      "observable_exit_events": 11,
+      "person_permutation_max_abs_error": 9.5367431640625e-07,
+      "route_renumber_max_abs_error": 0.0,
+      "source_route_positive_centers": 9,
+      "source_route_supervised_ticks": 6248,
+      "track_birth_shift_max_abs_error": 0.0,
+      "worlds": 15
+    },
+    "issue": "Preflight found that the committed helper SHA did not match the frozen receipt, and the active-path routing proof used the process-global Torch RNG without explicitly reseeding inside the proof.",
+    "kind": "helper_binding_and_debug_seed_repair_before_train_or_dev_generation",
+    "preflight_helper_sha256": "5045935cc69612c59fd207c898f7cb6990fb2eacecba807ba95f7ccabb1a330b",
+    "prior_receipt_helper_sha256": "a8c4c6d7aa148e6837124b1efdfea555dc6aef0a03fe372ee40e043a7b8f7dc1",
+    "reviewed_real_used": false,
+    "seeds_consumed_before_repair": false,
+    "train_or_dev_generated_before_repair": false
+  },
   "pre_freeze_routing_smoke": {
     "active_person_permutation_max_abs_error": 1.1920928955078125e-06,
     "active_route_renumber_max_abs_error": 0.0,
@@ -45,14 +78,6 @@
     "source_route_supervised_ticks": 6248,
     "track_birth_shift_max_abs_error": 0.0,
     "worlds": 15
-  },
-  "pre_data_contract_repair": {
-    "data_generated_before_repair": false,
-    "kind": "source_route_target_alignment_and_preservation_repair_before_train_or_dev_generation",
-    "prior_helper_sha256": "5331c3c654bb0fb1fe2cd766cb50bcb29de2205c79b2585e61499b8482e75ad2",
-    "reason": "The first freeze was written before two source-bound supervision details were finalized: a positive source route now centers on the nearest represented route tick within the existing 225 ms heatmap radius, and P065 scene-output divergence is permitted only on ticks carrying source-bound route target support. The helper hash guard prevented any fresh train/dev run under the stale freeze; only the fixed debug routing smoke was rerun.",
-    "reviewed_real_used": false,
-    "seeds_consumed_before_repair": false
   },
   "production_baseline": {
     "changed": false,
@@ -118,7 +143,7 @@
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
-  "status": "frozen_after_pre_data_source_target_repair_before_fresh_train_or_dev_generation",
+  "status": "frozen_after_pre_data_reproducibility_repair_before_fresh_train_or_dev_generation",
   "supervision": {
     "global": "Installed synthetic physical-truth exit heatmap plus P065 source-preservation KL. Only ticks with positive source-bound route target support in local_multiplicity, multi_crossing and tangential_edge_transfer may diverge freely.",
     "population_validity": "Train and dev each require source-route positive-center coverage >= 0.65 of observable exit events before optimization/evaluation; otherwise reject the population without tuning.",
