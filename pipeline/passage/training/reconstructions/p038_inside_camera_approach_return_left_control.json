@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "p038-inside-camera-approach-return-left-control",
+  "real_evidence": {
+    "source": "pipeline/passage/review/labels/passage_20261102_154149_abbea579_blind.json",
+    "camera_role": "inside",
+    "interval_ms": {
+      "start": 7600.0,
+      "end": 8666.667
+    },
+    "truth": "synthetic_no_crossing_control",
+    "failure_type": "matched_control",
+    "notes": "Mechanism provenance only. This is the synthetic no-crossing sibling of P037: it shares the inside-camera approach and left return, but never crosses the partition. No recorded boxes, confidence, pose, timing, or identity values are copied."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "camera-local multi-horizon motion",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "ready",
+    "mechanism": "one actor follows the same inside-camera approach and left-return family as P037 but remains physically inside for the full trajectory",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "inside_camera_approach_return_left",
+          "x": [2.75, 3.02],
+          "height_m": [1.50, 1.95],
+          "start_ms": [200.0, 800.0],
+          "speed_m_s": [0.85, 1.65],
+          "motion_style": ["normal", "wide_stride", "backward"],
+          "near_y_m": [0.18, 0.48],
+          "retreat_x_m": [0.30, 0.72],
+          "retreat_y_m": [0.50, 1.05],
+          "sweep_width_m": [0.62, 1.15],
+          "sweep_depth_m": [0.03, 0.24]
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {},
+      "detector_artifacts": {},
+      "detector": {},
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "inside approach depth and lateral sweep",
+      "left-edge return distance",
+      "person height and gait",
+      "speed and timing"
+    ],
+    "acceptance": [
+      "every generated world remains physically inside and contains no crossing truth",
+      "the early and return trajectory ranges overlap P037",
+      "no forced visibility blackout or hand-authored confidence/dropout is required",
+      "a P037 adaptation must not increase false events on independently seeded P038 worlds"
+    ]
+  },
+  "next_steps": [
+    "score frozen P065 on independently seeded P037 and P038 worlds before adaptation",
+    "train only on synthetic train seeds and select on independent synthetic dev seeds",
+    "reject any candidate that gains P037 recall by firing on P038 or regressing the frozen broader synthetic suite"
+  ]
+}

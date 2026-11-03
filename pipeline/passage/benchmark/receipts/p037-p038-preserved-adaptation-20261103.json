@@ -1,0 +1,99 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Reproduce the reviewed November 2 left-edge exit miss with synthetic-only physical variation, pair it with a no-crossing control, and test whether a source-preserving P065 adaptation improves runtime recall without learning the shared left-return pattern as an exit shortcut.",
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "real_failure_provenance": {
+    "session_id": "20261102_154149_abbea579",
+    "ground_truth": "exit",
+    "use": "diagnosis_and_evaluation_only",
+    "p065_exit_peak_probability": 0.227435,
+    "p065_primary_exit_threshold": 0.45,
+    "note": "Real pixels and labels did not enter optimization, epoch selection, thresholds or synthetic parameter fitting."
+  },
+  "reconstruction": {
+    "positive": {
+      "path": "pipeline/passage/training/reconstructions/p037_inside_camera_approach_then_exit_left.json",
+      "sha256": "52373f062d4fbcd093b93db7906baa07b4d1ca3d3a0b8d6dd3fe1abeea44378f",
+      "mechanism": "inside-camera approach and left return followed by one physical exit; geometry and production-shaped synthetic observation only, with no forced confidence/dropout"
+    },
+    "matched_no_crossing_control": {
+      "path": "pipeline/passage/training/reconstructions/p038_inside_camera_approach_return_left_control.json",
+      "sha256": "3b6312898116b31729369bcd400e217886086fcb3a3ab5f66e51c2f0f6d02259",
+      "mechanism": "same inside-camera approach and left-return ranges while remaining physically inside"
+    },
+    "independent_p037_baselines": [
+      {
+        "base_seed": 37037,
+        "worlds": 32,
+        "tp": 10,
+        "fp": 0,
+        "fn": 22,
+        "observable_truth_events": 26,
+        "unobservable_truth_events": 6,
+        "report_sha256": "d7cabf92c12c551e048891e985590f12bddd8e38b239d6d43f89216ab6f064ca"
+      },
+      {
+        "base_seed": 47037,
+        "worlds": 32,
+        "tp": 8,
+        "fp": 0,
+        "fn": 24,
+        "observable_truth_events": 31,
+        "unobservable_truth_events": 1,
+        "report_sha256": "17c767ec3c790e455fe69f24b3328649560063c8313207384506453641d6053d"
+      }
+    ],
+    "interpretation": "The exit miss reproduces across independent synthetic seeds and retains correctly detected siblings. Most misses are observable, so this is not only an unobservable-truth artifact."
+  },
+  "paired_runtime_gate": {
+    "base_seed": 57037,
+    "family_worlds_each": 32,
+    "baseline_report_sha256": "5f7db54f4e83347870af128a2d482ae449652a329a88c017510f991f966071e3",
+    "baseline": {
+      "p037_exit": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 22
+      },
+      "p038_no_crossing": {
+        "fp": 0
+      }
+    }
+  },
+  "candidate": {
+    "sha256": "7139eae4ae199b48ddca3576cd84aef8d0d4c890cf046e57b621f8db68e2eec1",
+    "status": "rejected",
+    "training_report_sha256": "41d0bb0df60cde5dc4d865104329c487f142debb0d862315ad4c188f7915df66",
+    "training": {
+      "data_policy": "synthetic_only",
+      "initialization": "P065",
+      "reconstruction_families": [
+        "p037-inside-camera-approach-then-exit-left",
+        "p038-inside-camera-approach-return-left-control"
+      ],
+      "train_reconstruction_worlds_per_family": 64,
+      "dev_reconstruction_worlds_per_family": 32,
+      "epochs": 12,
+      "selected_epoch": 12,
+      "learning_rate": 0.0002,
+      "source_preservation_weight": 0.25,
+      "selected_dev_objective": 0.005243704115853148,
+      "decoder": "reuse P065 thresholds and peak prominence"
+    },
+    "paired_gate_report_sha256": "199b6946c85a1a2bd0f2ac6a760cb635a5c3069f48ed5ac5b5ca97aa70409aee",
+    "paired_gate": {
+      "p037_exit": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 22
+      },
+      "p038_no_crossing": {
+        "fp": 0
+      }
+    }
+  },
+  "decision": "Reject before reviewed-real scoring. The candidate lowers its synthetic dev objective but does not recover a single additional P037 exit on the frozen paired runtime gate. P038 remains clean, but unchanged target-family runtime recall means there is no evidence of a useful model improvement. Keep P065 and continue improving observation/representation fidelity rather than repeating this adaptation recipe."
+}

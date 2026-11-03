@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "mode": "passage-real-failure-reconstruction",
+  "case_id": "p037-inside-camera-approach-then-exit-left",
+  "real_evidence": {
+    "source": "pipeline/passage/review/labels/passage_20261102_154149_abbea579_blind.json",
+    "camera_role": "both",
+    "interval_ms": {
+      "start": 7600.0,
+      "end": 8666.667
+    },
+    "truth": "exit",
+    "failure_type": "false_negative",
+    "notes": "Mechanism provenance only. Candidate-blind review shows a real exit after a long inside-camera approach that shrinks into the extreme left image edge before outside evidence forms. Synthetic parameters vary physical path, timing, body size and gait; they do not copy recorded boxes, confidence, pose, or timestamps."
+  },
+  "observation_contract": {
+    "inspect": [
+      "person bbox/confidence",
+      "pose keypoints/confidence/missingness",
+      "camera-local multi-horizon motion",
+      "local track lifecycle",
+      "camera role/source timing",
+      "model crossing probability"
+    ],
+    "runtime_inputs_must_not_include": [
+      "real truth label",
+      "synthetic actor id",
+      "person identity",
+      "hand-authored failure label"
+    ]
+  },
+  "synthetic_family": {
+    "status": "ready",
+    "mechanism": "one actor approaches the inside camera from deeper in the room, returns toward the left image edge, then physically exits through the doorway; the difficult source-side endpoint is produced by geometry and production-shaped observation only",
+    "generator": {
+      "actors": [
+        {
+          "scenario": "inside_camera_approach_then_exit_left",
+          "x": [2.75, 3.02],
+          "height_m": [1.50, 1.95],
+          "start_ms": [200.0, 800.0],
+          "speed_m_s": [0.85, 1.65],
+          "motion_style": ["normal", "wide_stride", "backward"],
+          "near_y_m": [0.18, 0.48],
+          "retreat_x_m": [0.30, 0.72],
+          "retreat_y_m": [0.50, 1.05],
+          "sweep_width_m": [0.62, 1.15],
+          "sweep_depth_m": [0.03, 0.24],
+          "exit_crossing_offset_x_m": [0.05, 0.24]
+        }
+      ],
+      "pose": {},
+      "cadence": {},
+      "camera": {},
+      "visibility": {},
+      "detector_artifacts": {},
+      "detector": {},
+      "fps": 15.0
+    },
+    "variation_axes": [
+      "inside approach depth and lateral sweep",
+      "left-edge return distance",
+      "doorway crossing offset",
+      "crossing speed and timing",
+      "person height and gait"
+    ],
+    "acceptance": [
+      "every generated world contains exactly one physical exit",
+      "the actor spends most of the trajectory inside before the crossing continuation",
+      "no forced visibility blackout or hand-authored confidence/dropout is required",
+      "P065 produces direction-matched exit misses on an independently seeded subset before any training",
+      "nearby generated worlds still contain correctly detected exits so the family is not a blanket detector-off construction"
+    ]
+  },
+  "next_steps": [
+    "score P065 on independently seeded worlds before any model change",
+    "if the miss is reproduced, preserve correctly detected siblings as controls during synthetic-only adaptation",
+    "compare any candidate on frozen synthetic dev and the candidate-blind reviewed-real manifest"
+  ]
+}
