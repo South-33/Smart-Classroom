@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "kind": "passage_joint_anonymous_correspondence_dev_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_runtime_or_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "runtime_candidate_run": false,
+    "fresh_holdout_run": false,
+    "scorer_identity_use": "same-actor training/evaluation label only; never a model feature or Passage input"
+  },
+  "source_snapshot": {
+    "commit": "45bbd976",
+    "experiment_source_sha256": "b66e06dba4cfed16db55a59486fd5b34aefdb75e0d5bd2971c9cc9ac89666e82",
+    "report_sha256": "78c743a05ddf79ec60c57c8c1ee4a2e92ffe8d86862db85d02ec87251204a44c",
+    "checkpoint_sha256": "7c4e4043045e33177bcb4a052e66c785450e2d8a71d408c60df9ceef77393b4a",
+    "report_contract_note": "The generated report retained prototype wording that called the residual population subthreshold. The executed source instead excluded an outside-birth destination only when normal P065 settlement had confirmed an exit claiming that camera-local arrival track by the requested decision time. This receipt records the implemented contract."
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "question": "Can causal anonymous tracklet history plus joint bidirectional source/destination competition recover the oracle correspondence signal without the crowded false matches seen in independent endpoint classifiers?",
+  "mechanism": {
+    "candidate_roles": "inside-loss sources to outside-birth destinations within the existing 3 s support horizon",
+    "normal_ownership": "candidate filtering replays frozen P065 through the ordinary SceneCrossingSettlement and keys ownership to the emitted arrival track; development keeps only destinations P065 still has not claimed after the installed 700 ms delay",
+    "endpoint_baseline": "existing 93-D anonymous Passage person token at each endpoint",
+    "history_variant": "source-final 750 ms and destination-initial 700 ms causal anonymous token histories summarized by first, last, mean, standard deviation, sample count and observed span",
+    "assignment": "joint pair matrix with learned no-match logits for every source and destination; bidirectional set loss; a pair is accepted only when source and destination choose each other and both probabilities clear one validation-selected threshold",
+    "runtime_effect": "none; this experiment emits no Passage proposal or rescue pulse"
+  },
+  "development": {
+    "train_seed": 2026110521,
+    "dev_seed": 2026110522,
+    "model_seeds": {
+      "endpoint": 2026110523,
+      "history": 2026110524
+    },
+    "train_worlds": 292,
+    "dev_worlds": 272,
+    "fit_birth_candidates": {
+      "sets": 222,
+      "sources": 2293,
+      "destinations": 282,
+      "positive_pairs": 246
+    },
+    "validation_birth_candidates": {
+      "sets": 69,
+      "sources": 653,
+      "destinations": 77,
+      "positive_pairs": 64,
+      "target_positive_pairs": {
+        "tangential_edge_transfer": 13,
+        "local_multiplicity": 23,
+        "dense_crowd": 12
+      }
+    },
+    "delayed_dev_candidates": {
+      "sets": 224,
+      "sources": 3081,
+      "destinations": 280,
+      "positive_pairs": 113,
+      "target_positive_pairs": {
+        "tangential_edge_transfer": 10,
+        "local_multiplicity": 17,
+        "dense_crowd": 25,
+        "multi_crossing": 55
+      }
+    }
+  },
+  "results": {
+    "endpoint": {
+      "best_epoch": 26,
+      "best_validation_loss": 0.3317292332649231,
+      "selected_threshold": 0.89,
+      "validation": {
+        "tp": 8,
+        "fp": 0,
+        "precision": 1.0,
+        "destination_recall": 0.2857142857142857,
+        "source_recall": 0.13333333333333333
+      },
+      "dev": {
+        "tp": 8,
+        "fp": 0,
+        "precision": 1.0,
+        "destination_recall": 0.1702127659574468,
+        "source_recall": 0.07476635514018691,
+        "by_family_tp_fp": {
+          "tangential_edge_transfer": [6, 0],
+          "local_multiplicity": [0, 0],
+          "dense_crowd": [1, 0],
+          "multi_crossing": [0, 0]
+        }
+      }
+    },
+    "history": {
+      "best_epoch": 26,
+      "best_validation_loss": 0.3942357301712036,
+      "selected_threshold": 0.72,
+      "validation": {
+        "tp": 19,
+        "fp": 0,
+        "precision": 1.0,
+        "destination_recall": 0.6785714285714286,
+        "source_recall": 0.31666666666666665
+      },
+      "dev": {
+        "tp": 19,
+        "fp": 2,
+        "precision": 0.9047619047619048,
+        "destination_recall": 0.40425531914893614,
+        "source_recall": 0.17757009345794392,
+        "by_family_tp_fp": {
+          "tangential_edge_transfer": [6, 0],
+          "local_multiplicity": [1, 0],
+          "dense_crowd": [8, 1],
+          "multi_crossing": [3, 1]
+        }
+      }
+    },
+    "history_minus_endpoint_dev": {
+      "tp": 11,
+      "fp": 2,
+      "destination_recall": 0.23404255319148934,
+      "source_recall": 0.10280373831775701
+    }
+  },
+  "reason": "Short anonymous tracklet history materially improves residual same-actor assignment and recovers dense-crowd matches, but the frozen zero-FP validation operating point does not transfer at the required precision. Independent delayed dev adds one false dense-crowd match and one false multi-crossing match. Under the no-regression rule, stop before a runtime candidate, holdout, or reviewed-real replay and do not retune the 0.72 threshold on dev seed 2026110522.",
+  "lesson": "The missing information is not solved by another endpoint rescue classifier. Existing anonymous histories carry useful cross-camera relation signal, but correspondence remains uncertain enough that a post-hoc matcher cannot safely decide events in crowded traffic. If this line is revisited, integrate an ephemeral relation representation into the base temporal event model so event evidence and correspondence are learned together, rather than emitting another rescue pulse.",
+  "consumed_development_seeds": [
+    2026110511,
+    2026110512,
+    2026110521,
+    2026110522
+  ],
+  "promotion": "none_P065_retained"
+}

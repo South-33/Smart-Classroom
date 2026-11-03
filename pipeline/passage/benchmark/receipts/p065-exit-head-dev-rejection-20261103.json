@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p065_frozen_backbone_exit_head_dev_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_fresh_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_holdout_run": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_snapshot": {
+    "passage_commit": "2f8908433d22e3f4ee9b35f270ec94dc324385d1",
+    "experiment_source_sha256": "fa4996353d6d9ea3dac675160f19b48e8dd4db551c6f95a8136ba4b8efa057df",
+    "report_sha256": "a222cb05c2d4f24d0801b94e21d595451b5bd9ca477edc8e945d98895aaa02a5",
+    "checkpoint_sha256": "428a9f6d32c77eb282767234b2df65d799b89fbc5c467d7e68b8491562a2246f"
+  },
+  "development": {
+    "train_worlds": 510,
+    "dev_worlds": 462,
+    "train_steps": 129642,
+    "dev_steps": 124588,
+    "selected_epoch": 23,
+    "preservation_weight": 4.0,
+    "learning_rate": 0.0005,
+    "mechanism": "Freeze the complete P065 backbone and retrain only the exit expert head with synthetic event supervision plus non-target/source-function preservation."
+  },
+  "baseline_metrics": {
+    "tp": 524,
+    "fp": 75,
+    "fn": 121,
+    "duplicates": 48,
+    "wrong_direction": 15,
+    "precision": 0.8747913188647746,
+    "recall": 0.8124031007751938,
+    "f1": 0.842443729903537,
+    "tangential_edge_transfer": {
+      "tp": 15,
+      "fp": 0,
+      "fn": 9
+    }
+  },
+  "candidate_metrics": {
+    "tp": 525,
+    "fp": 78,
+    "fn": 120,
+    "duplicates": 51,
+    "wrong_direction": 15,
+    "precision": 0.8706467661691543,
+    "recall": 0.813953488372093,
+    "f1": 0.8413461538461539,
+    "tangential_edge_transfer": {
+      "tp": 15,
+      "fp": 0,
+      "fn": 9
+    }
+  },
+  "delta": {
+    "tp": 1,
+    "fp": 3,
+    "fn": -1,
+    "duplicates": 3,
+    "wrong_direction": 0,
+    "f1": -0.0010975760569990713
+  },
+  "regressions": {
+    "dense_crowd_fp": "24 -> 25",
+    "local_multiplicity_fp": "7 -> 8",
+    "mirrored_crowded_fp": "4 -> 5",
+    "multi_crossing_tp": "122 -> 123"
+  },
+  "reason": "The frozen-backbone head retrain recovered one multi-crossing event but added three false events and three duplicates, reduced aggregate F1, and did not recover any tangential exit. This fails the synthetic development no-regression rule and does not justify fresh holdout or reviewed-real scoring.",
+  "promotion": "none_P065_retained"
+}
