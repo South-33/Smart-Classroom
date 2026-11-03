@@ -647,9 +647,40 @@ own benchmark receipt records that limitation. Keep this replay only as evidence
 that downsampled/low-rate recording cannot answer the capture-coverage question;
 do not use it to tune or reject the live collector.
 
-Next, freeze one later occupied sample collected under the new request policy
-that actually produces accepted native identity evidence. The evaluation is
-predeclared before that sample exists:
+The predeclared native test now has a useful natural sample. The maintained
+freeze for 09:55-12:16 on November 3 contains 49 accepted native crops across
+23 encounters, with 10 encounters reaching three or four saved sources. After
+the frozen quality, norm-20 and 0.60 chronological consistency checks, 14
+encounters retain at least two identity-evidence crops and 9 retain at least
+three; 10 of the 12 saved sources after an encounter's first two crops remain
+strong evidence. The older November 2 16:00-17:10 packet had only 3 of 13
+encounters reach two strong crops and 1 reach three. The windows are not a
+controlled rate comparison, but natural traffic now demonstrates the exact
+post-second acquisition behavior that had been missing.
+
+The full-history v2 replay through that window routes all 1,405 retained
+captures before any review. Twelve of the 23 morning encounters clearly reuse
+six pre-existing half profiles whose frozen references come from October 20,
+October 21 or October 31; eleven routes target locked profiles and one targets a
+provisional profile. Two encounters create new provisional profiles and nine
+remain unresolved. All six full enrollments still compete in the same identity
+space; two morning observations land in the full-identity gray zone and remain
+unresolved instead of creating novelty.
+
+A post-routing model-assisted visual audit of the six reused profiles finds all
+12 resolved cross-day returns visually consistent and no obvious wrong-person
+join. One additional apparent return to `half:0032` is left unresolved at about
+0.598 versus the v2 locked threshold of 0.64; later same-morning evidence for
+that person clears the locked threshold. On this small audited subset that is
+12 resolved correct apparent returns out of 13 (92.3%). The only high-similarity
+unjoined strong encounter pair is this same near miss; after it, the highest
+unjoined pair is about 0.275, below the 0.28 novelty ceiling. Do not lower the
+locked threshold to recover one miss: unresolved evidence is the intended safe
+failure mode, and the sample is too small and non-human-attested to justify
+threshold tuning. See
+`jetson/receipts/half-enrollment-natural-native-20261103.json`.
+
+The evaluation contract for this first useful native test remains:
 
 1. Freeze the native candidate store, runtime status and matching telemetry before
    review. Keep exact face/source bindings and scene evidence. Do not route any
@@ -690,7 +721,18 @@ predeclared before that sample exists:
    and locked-profile coverage; do not present early card creation as automatic
    identity success.
 
-The primary question is whether extra native identity-grade captures raise pure
+This closes natural acquisition as the immediate blocker and gives encouraging
+multi-day continuity evidence, but it does not justify persistent production
+half identities yet. The remaining acceptance gap is independent identity truth
+and sample size: the 13 apparent return events cannot establish the <=0.1%
+wrong-person-admission target, nor can this convenience sample establish that
+90% of people have one pure useful profile by the third clear visit. Keep v2
+frozen, keep collecting ordinary native traffic, and score later source-bound
+windows without routing from review. Persistent half-profile state and the
+admin-facing half-to-full continuity step remain deferred until independent
+review supports those purity and coverage claims.
+
+The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1
 receipt and can still be replayed explicitly. A full-history audit exposed one

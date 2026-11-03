@@ -1,0 +1,206 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Evaluate the predeclared half-enrollment candidate on the first useful natural native-camera sample collected after the continue-after-two capture-request change.",
+  "status": "natural_acquisition_supported_reuse_encouraging_identity_rate_not_established",
+  "source_commit": "ceda5116bfe0f518119fd87f63d3747ca70fa7e3",
+  "finding": {
+    "acquisition": "The natural morning window closes the capture-mechanics blocker. Forty-nine accepted native crops span 23 encounters; 14 encounters retain at least two strong identity-evidence crops and 9 retain at least three after the frozen quality, norm-20 and 0.60 chronological consistency checks. Ten of 12 saved sources after an encounter's first two crops remain strong identity evidence.",
+    "continuity": "A full-history v2 shadow replay routes all 1405 retained captures before scoring or visual review. Twelve of the 23 morning encounters clearly reuse six anonymous half profiles whose frozen references were captured on October 20, October 21 or October 31. Eleven of those morning routes target already-locked profiles and one targets a provisional profile. Two morning encounters create new provisional profiles and nine remain unresolved.",
+    "purity_check": "A post-routing model-assisted visual audit of exact frozen face PNGs found all 12 resolved cross-day reuses visually consistent and no obvious wrong-person resolved reuse. One additional apparent return to half:0032 was left unresolved at 0.597957 versus the v2 locked threshold of 0.64; later same-morning evidence for that person matched the profile clearly. This yields 12 resolved correct apparent returns out of 13 apparent returns in this small audited subset (92.3%).",
+    "decision": "Keep candidate v2 and its thresholds unchanged. Natural acquisition and multi-day continuity are now supported well enough that more collector or threshold tuning is not the next step. Do not persist or publish the production half-enrollment state machine yet: this sample is model-assisted, correlated and far too small to establish the 0.1% wrong-person-admission target or population-level third-visit coverage."
+  },
+  "native_window": {
+    "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216",
+    "start_local_inclusive": "2026-11-03T09:55:00+07:00",
+    "end_local_exclusive": "2026-11-03T12:16:00+07:00",
+    "captures": 49,
+    "encounters": 23,
+    "scene_frames": 49,
+    "slots": {
+      "A": 39,
+      "B": 10
+    },
+    "captures_per_encounter": {
+      "1": 9,
+      "2": 4,
+      "3": 8,
+      "4": 2
+    },
+    "first_capture_local": "2026-11-03T09:55:17.053788+07:00",
+    "last_capture_local": "2026-11-03T12:14:15.976546+07:00"
+  },
+  "identity_evidence": {
+    "candidate_id": "adaface-staged-provisional-v2",
+    "quality_eligible_captures": 49,
+    "raw_capture_histogram": {
+      "1": 9,
+      "2": 4,
+      "3": 8,
+      "4": 2
+    },
+    "norm20_capture_histogram": {
+      "1": 5,
+      "2": 4,
+      "3": 8,
+      "4": 2
+    },
+    "strong_capture_histogram_after_consistency": {
+      "0": 4,
+      "1": 5,
+      "2": 5,
+      "3": 8,
+      "4": 1
+    },
+    "encounters_with_at_least_two_norm20_crops": 14,
+    "encounters_with_at_least_three_norm20_crops": 10,
+    "encounters_with_at_least_two_strong_crops": 14,
+    "encounters_with_at_least_three_strong_crops": 9,
+    "post_second_saved_sources": 12,
+    "post_second_sources_remaining_strong": 10
+  },
+  "prechange_comparator": {
+    "path": "pipeline/recognition/output/half-enrollment-20261102-1600-1710/gallery-sample.sqlite3",
+    "captures": 18,
+    "encounters": 13,
+    "raw_capture_histogram": {
+      "1": 9,
+      "2": 3,
+      "3": 1
+    },
+    "strong_capture_histogram_under_current_v2_evidence_rules": {
+      "1": 10,
+      "2": 2,
+      "3": 1
+    },
+    "encounters_with_at_least_two_strong_crops": 3,
+    "encounters_with_at_least_three_strong_crops": 1,
+    "interpretation": "The windows differ in occupancy and are not a controlled rate experiment, but the new natural window directly demonstrates the behavior that the old stop-after-two collector usually could not: useful third and fourth native identity sources are retained in ordinary traffic."
+  },
+  "window_only_v2_shadow": {
+    "routing_input_captures": 49,
+    "full_profiles_loaded": 6,
+    "half_profiles": 6,
+    "locked_half_profiles": 3,
+    "states": {
+      "provisional": 2,
+      "mature": 1,
+      "locked": 3
+    },
+    "profiles_reused_within_window": 3,
+    "actions": {
+      "unresolved": 11,
+      "create_provisional": 6,
+      "lock_half": 3,
+      "match_locked": 3
+    }
+  },
+  "full_history_through_window_v2_shadow": {
+    "routing_input_captures": 1405,
+    "full_profiles_loaded": 6,
+    "half_profiles": 87,
+    "locked_half_profiles": 37,
+    "morning_encounters": 23,
+    "morning_actions": {
+      "unresolved": 9,
+      "match_locked": 11,
+      "match_provisional": 1,
+      "create_provisional": 2
+    },
+    "morning_clear_half_reuses": 12,
+    "distinct_preexisting_half_profiles_reused": 6,
+    "morning_new_half_profiles": 2,
+    "morning_full_matches": 0,
+    "morning_full_identity_gray_zone_unresolved": 2,
+    "reference_dates_local": {
+      "half:0017": "2026-10-20",
+      "half:0019": "2026-10-21",
+      "half:0027": "2026-10-21",
+      "half:0032": "2026-10-21",
+      "half:0034": "2026-10-21",
+      "half:0077": "2026-10-31"
+    }
+  },
+  "model_assisted_visual_audit": {
+    "human_attestation": false,
+    "identity_accuracy_established": false,
+    "cross_day_profiles_audited": 6,
+    "resolved_cross_day_reuse_encounters": 12,
+    "resolved_reuses_visually_consistent": 12,
+    "obvious_wrong_resolved_reuses": 0,
+    "additional_apparent_return_left_unresolved": {
+      "encounter_id": "95f070bcbfa642cb",
+      "visually_consistent_with_profile": "half:0032",
+      "best_half_score": 0.5979573726654053,
+      "locked_threshold": 0.64
+    },
+    "apparent_cross_day_return_events_in_audited_subset": 13,
+    "resolved_correct_apparent_return_fraction": 0.9230769230769231,
+    "pairwise_fragmentation_check": "The only high-similarity unjoined strong encounter pair is the same half:0032 near miss. After those pairs, the highest unjoined strong-encounter similarity is 0.2751585, below the 0.28 novelty ceiling. The near miss stayed unresolved and did not create a duplicate profile."
+  },
+  "runtime_window": {
+    "recording_sessions_considered": 149,
+    "recording_sessions_with_tracks": 55,
+    "track_rows": 5423,
+    "distinct_session_camera_tracks": 230,
+    "candidate_rows": 2807,
+    "candidate_rows_without_match_frame": 0,
+    "recorded_collection_decisions": {
+      "pad": 329,
+      "quality": 517,
+      "rate": 51,
+      "queued": 31,
+      "no_improvement": 45,
+      "inconsistent": 7
+    },
+    "scope": "Recording snapshots can omit attempts, and queued is not durable-save proof. The frozen candidate SQLite store is the authority for the 49 retained captures."
+  },
+  "sources": {
+    "freeze_manifest": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/freeze-manifest.json",
+      "sha256": "358907122a5cade43209704f2e799a11cdb8c0e26c1d70bf403c00e5ba797044"
+    },
+    "gallery_sample": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/gallery-sample.sqlite3",
+      "sha256": "7df73bbfc1171bb5200a3e50ad71688abbce3af6fc2fdf0a7ba302948ac0a05c"
+    },
+    "registry": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/enrollment-registry.json",
+      "sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add"
+    },
+    "status": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/status-at-freeze.json",
+      "sha256": "3f01b4fb479bd2670e3c807b2a523c95365b15ac7da0d32e9b965a29c71e26e7"
+    },
+    "runtime_window_diagnostics": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/runtime-window-diagnostics.json",
+      "sha256": "287022a0537148fa76660ce5d4c6f63f8c008f77d675d2e576d842047338854f"
+    },
+    "window_shadow": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/v2-window-shadow.json",
+      "sha256": "7205bf39efd018bb9837a8ff0623e737d17579e2b58468b712ad1e9bcee8ea55"
+    },
+    "full_history_shadow": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/v2-full-history-through-window-shadow.json",
+      "sha256": "54a5d5a41cf3e4bcfaa2b20195715e3f8ff685cae8294ed7283469355bb5e528"
+    },
+    "visual_audit": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/v2-model-assisted-visual-audit.json",
+      "sha256": "7e873354b596fb4246ef398ecf800741e086a0be4c241d55edf6437e31bfc587"
+    },
+    "candidate_v2": {
+      "path": "pipeline/recognition/staged_half_candidate_v2.json",
+      "sha256": "abe3f118e73cecb97843050988e3fb4199d05f26c0b72fba34a14d932129b389"
+    },
+    "maintained_evaluator": {
+      "path": "pipeline/recognition/staged_half_eval.py",
+      "sha256": "c98f86fae686de231059e18f5216619d05f9ec9b60b47c2eefbf081c0550e428"
+    }
+  },
+  "limits": [
+    "The visual identity audit is model-assisted development evidence and has no human attestation. It cannot establish a production identity-error rate.",
+    "The 13 apparent return events are a small, correlated convenience sample. A 12/13 result can support the candidate direction but cannot establish population-level 90% coverage or the 0.1% wrong-person-admission target.",
+    "The natural morning and November 2 windows differ in occupancy and duration. Their capture-depth comparison demonstrates feasibility of post-second natural acquisition, not a controlled causal rate improvement.",
+    "No references were updated during replay, no reviewer labels routed decisions, and no production half identity was published or persisted.",
+    "Naming continuity and the admin-facing half-to-full transition remain unverified because persistent production half-enrollment state is intentionally still disabled."
+  ]
+}
