@@ -872,6 +872,13 @@ v3 the default read-only shadow candidate, not to claim a population error rate
 or enable persistent automatic identity state. See
 `jetson/receipts/half-enrollment-v3-locked-consensus-20261103.json`.
 
+That physical-visit result is now executable rather than hand-counted. The
+existing review owner accepts explicit physical visit groups inside the review
+partition, requires disjoint source encounters, excludes unresolved visits and
+fails a visit if any wrong automatic identity target appears during it. The
+frozen afternoon partition reproduces v2 at 4/5 and v3 at 5/5 exactly. See
+`jetson/receipts/half-enrollment-physical-return-reuse-20261103.json`.
+
 A follow-up harness audit found one evidence-accounting trap: reusing the old
 43-profile purity partition against the newer 1,452-capture history would count
 231 reviewed returns instead of the 229 that were actually reviewed in that

@@ -1,0 +1,81 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Make the reviewed physical-return reuse metric reproducible from explicit visit labels instead of hand arithmetic.",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false,
+    "policy": "Visit labels are downstream evaluation truth only. Uncertain visits are excluded rather than forced into the denominator."
+  },
+  "source": {
+    "gallery": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/gallery-full.sqlite3",
+    "gallery_sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9",
+    "registry": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/enrollment-registry.json",
+    "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+    "review_window": {
+      "start_local_inclusive": "2026-11-03T12:16:00+07:00",
+      "end_local_exclusive": "2026-11-03T16:06:00+07:00"
+    }
+  },
+  "physical_return_visits": [
+    {
+      "visit_id": "half0013-afternoon",
+      "encounter_ids": ["564b3ab1c11817c7", "c9600cdbae07b5a2", "889cf7dcc02d23d2"],
+      "accepted_targets": ["half:0013"]
+    },
+    {
+      "visit_id": "half0075-afternoon",
+      "encounter_ids": ["f9c18801a65f29f4"],
+      "accepted_targets": ["half:0075"]
+    },
+    {
+      "visit_id": "half0009-afternoon",
+      "encounter_ids": ["52b272aa809087ce"],
+      "accepted_targets": ["half:0009"]
+    },
+    {
+      "visit_id": "half0023-afternoon",
+      "encounter_ids": ["4d202097bba194ac"],
+      "accepted_targets": ["half:0023"]
+    },
+    {
+      "visit_id": "half0021-afternoon",
+      "encounter_ids": ["c024ce0cd4e193bc", "6e9bd6772ecb9fe7"],
+      "accepted_targets": ["half:0021"]
+    }
+  ],
+  "unresolved_physical_visits": [
+    {
+      "visit_id": "cap-near-half0049",
+      "encounter_ids": ["11e9e698ace4d92b", "6b9491924dc29662"],
+      "reason": "The cap-wearing person is visually plausible but not certain enough to bind to historical half:0049."
+    }
+  ],
+  "results": {
+    "v2": {
+      "candidate_id": "adaface-staged-provisional-v2",
+      "scored_visits": 5,
+      "successful_visits": 4,
+      "failed_visits": 1,
+      "reuse_rate": 0.8,
+      "unresolved_visits_excluded": 1,
+      "failure": "half0023-afternoon had no automatic target"
+    },
+    "v3": {
+      "candidate_id": "adaface-staged-provisional-v3",
+      "scored_visits": 5,
+      "successful_visits": 5,
+      "failed_visits": 0,
+      "reuse_rate": 1.0,
+      "unresolved_visits_excluded": 1,
+      "wrong_automatic_targets": 0
+    }
+  },
+  "harness": {
+    "owner": "pipeline.recognition.half_lifecycle_review",
+    "contract": "A reviewed visit succeeds only when at least one encounter routes to an accepted identity target and no encounter routes to a different automatic identity target. Encounter IDs and visit IDs must be unique across scored and unresolved visit groups.",
+    "cli": "Use physical_return_visits and unresolved_physical_visits inside --review-partition together with --review-start/--review-end. Physical-only partitions do not trigger person-level third-visit scoring.",
+    "focused_tests": "12 passed"
+  },
+  "interpretation": "The reviewed afternoon cohort meets the >=90% clear return-visit reuse target under v3 at 5/5. This is a small source-bound cohort and is candidate-selection evidence, not a population accuracy estimate. The <=0.1% wrong-person-admission target remains statistically unestablished."
+}

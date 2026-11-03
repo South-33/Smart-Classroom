@@ -10,6 +10,7 @@ from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
     review_plan,
     review_window,
+    score_physical_return_visits,
     score_reviewed_return_purity,
     score_third_visit_convergence,
 )
@@ -389,6 +390,82 @@ def test_reviewed_return_purity_exact_encounters_validate_scope() -> None:
             profiles,
             audited_return_encounter_ids=["return-a"],
             wrong_return_encounter_ids=["return-missing"],
+        )
+
+
+def test_physical_return_visits_score_reuse_and_wrong_targets() -> None:
+    window = {
+        "half_returns": [
+            {"encounter_id": "a2", "target": "half:0001"},
+            {"encounter_id": "b1", "target": "half:0002"},
+            {"encounter_id": "b2", "target": "half:9999"},
+        ],
+        "creations": [],
+        "full_matches": [],
+        "unresolved": [
+            {"encounter_id": "a1"},
+            {"encounter_id": "c1"},
+            {"encounter_id": "u1"},
+        ],
+    }
+
+    result = score_physical_return_visits(
+        window,
+        reviewed_visits=[
+            {
+                "visit_id": "visit-a",
+                "encounter_ids": ["a1", "a2"],
+                "accepted_targets": ["half:0001"],
+            },
+            {
+                "visit_id": "visit-b",
+                "encounter_ids": ["b1", "b2"],
+                "accepted_targets": ["half:0002"],
+            },
+            {
+                "visit_id": "visit-c",
+                "encounter_ids": ["c1"],
+                "accepted_targets": ["half:0003"],
+            },
+        ],
+        unresolved_visits=[
+            {"visit_id": "visit-u", "encounter_ids": ["u1"]}
+        ],
+    )
+
+    assert result["scored_visits"] == 3
+    assert result["successful_visits"] == 1
+    assert result["failed_visits"] == 2
+    assert result["reuse_rate"] == pytest.approx(1 / 3)
+    assert result["unresolved_visits_excluded"] == 1
+    assert result["failures"][0]["visit_id"] == "visit-b"
+    assert result["failures"][0]["reused_expected_identity"] is True
+    assert result["failures"][0]["wrong_automatic_targets"] == ["half:9999"]
+    assert result["failures"][1]["visit_id"] == "visit-c"
+    assert result["failures"][1]["reused_expected_identity"] is False
+
+
+def test_physical_return_visits_require_disjoint_window_encounters() -> None:
+    window = {
+        "half_returns": [{"encounter_id": "a", "target": "half:0001"}],
+        "creations": [],
+        "full_matches": [],
+        "unresolved": [],
+    }
+
+    with pytest.raises(ValueError, match="multiple groups"):
+        score_physical_return_visits(
+            window,
+            reviewed_visits=[
+                {
+                    "visit_id": "visit-a",
+                    "encounter_ids": ["a"],
+                    "accepted_targets": ["half:0001"],
+                }
+            ],
+            unresolved_visits=[
+                {"visit_id": "visit-u", "encounter_ids": ["a"]}
+            ],
         )
 
 

@@ -1194,6 +1194,152 @@ def score_reviewed_return_purity(
     }
 
 
+def score_physical_return_visits(
+    review_window: Mapping[str, Any],
+    *,
+    reviewed_visits: list[Mapping[str, Any]],
+    unresolved_visits: list[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Score reviewed physical return visits after routing.
+
+    Visit labels are evaluation truth only. A reviewed visit succeeds when at
+    least one encounter reuses an accepted identity target and no encounter is
+    automatically assigned to a different identity. Unresolved visit labels
+    are validated and excluded from the denominator rather than forced into a
+    success or failure.
+    """
+    targets_by_encounter: dict[str, str | None] = {}
+    for key in ("half_returns", "creations", "full_matches"):
+        for event in review_window.get(key) or []:
+            encounter_id = str(event["encounter_id"])
+            if encounter_id in targets_by_encounter:
+                raise ValueError(
+                    f"review window contains duplicate encounter {encounter_id}"
+                )
+            target = event.get("target")
+            targets_by_encounter[encounter_id] = (
+                None if target is None else str(target)
+            )
+    for event in review_window.get("unresolved") or []:
+        encounter_id = str(event["encounter_id"])
+        if encounter_id in targets_by_encounter:
+            raise ValueError(
+                f"review window contains duplicate encounter {encounter_id}"
+            )
+        targets_by_encounter[encounter_id] = None
+
+    claimed_encounters: set[str] = set()
+    claimed_visit_ids: set[str] = set()
+
+    def normalize_visit(
+        raw: Mapping[str, Any],
+        *,
+        require_targets: bool,
+    ) -> tuple[str, list[str], list[str]]:
+        visit_id = str(raw.get("visit_id") or "")
+        if not visit_id:
+            raise ValueError("physical visit requires visit_id")
+        if visit_id in claimed_visit_ids:
+            raise ValueError(f"duplicate physical visit id: {visit_id}")
+        claimed_visit_ids.add(visit_id)
+
+        encounter_ids = [str(value) for value in raw.get("encounter_ids") or []]
+        if not encounter_ids:
+            raise ValueError(f"physical visit {visit_id} requires encounter_ids")
+        if len(set(encounter_ids)) != len(encounter_ids):
+            raise ValueError(f"physical visit {visit_id} repeats an encounter")
+        unknown = [
+            encounter_id
+            for encounter_id in encounter_ids
+            if encounter_id not in targets_by_encounter
+        ]
+        if unknown:
+            raise ValueError(
+                f"physical visit {visit_id} contains encounters outside review window: {unknown}"
+            )
+        overlap = [
+            encounter_id
+            for encounter_id in encounter_ids
+            if encounter_id in claimed_encounters
+        ]
+        if overlap:
+            raise ValueError(
+                f"physical visit encounter appears in multiple groups: {overlap}"
+            )
+        claimed_encounters.update(encounter_ids)
+
+        accepted_targets = [
+            str(value) for value in raw.get("accepted_targets") or []
+        ]
+        if require_targets and not accepted_targets:
+            raise ValueError(
+                f"reviewed physical visit {visit_id} requires accepted_targets"
+            )
+        if len(set(accepted_targets)) != len(accepted_targets):
+            raise ValueError(
+                f"physical visit {visit_id} repeats an accepted target"
+            )
+        return visit_id, encounter_ids, accepted_targets
+
+    scored: list[dict[str, Any]] = []
+    for raw in reviewed_visits:
+        visit_id, encounter_ids, accepted_targets = normalize_visit(
+            raw,
+            require_targets=True,
+        )
+        automatic_targets = [
+            targets_by_encounter[encounter_id]
+            for encounter_id in encounter_ids
+            if targets_by_encounter[encounter_id] is not None
+        ]
+        reused = any(target in accepted_targets for target in automatic_targets)
+        wrong_targets = sorted(
+            {
+                target
+                for target in automatic_targets
+                if target not in accepted_targets
+            }
+        )
+        success = reused and not wrong_targets
+        scored.append(
+            {
+                "visit_id": visit_id,
+                "encounter_ids": encounter_ids,
+                "accepted_targets": accepted_targets,
+                "automatic_targets": automatic_targets,
+                "reused_expected_identity": reused,
+                "wrong_automatic_targets": wrong_targets,
+                "success": success,
+            }
+        )
+
+    excluded: list[dict[str, Any]] = []
+    for raw in unresolved_visits or []:
+        visit_id, encounter_ids, _accepted_targets = normalize_visit(
+            raw,
+            require_targets=False,
+        )
+        excluded.append(
+            {
+                "visit_id": visit_id,
+                "encounter_ids": encounter_ids,
+            }
+        )
+
+    successes = sum(bool(visit["success"]) for visit in scored)
+    failures = [visit for visit in scored if not visit["success"]]
+    return {
+        "scored_visits": len(scored),
+        "successful_visits": successes,
+        "failed_visits": len(failures),
+        "reuse_rate": successes / len(scored) if scored else None,
+        "unresolved_visits_excluded": len(excluded),
+        "failures": failures,
+        "visits": scored,
+        "unresolved": excluded,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gallery", type=Path, required=True)
@@ -1212,8 +1358,9 @@ def main() -> None:
         "--review-partition",
         type=Path,
         help=(
-            "Optional downstream review JSON with confirmed_same_groups and "
-            "unresolved_groups. Writes acceptance.json beside the packet."
+            "Optional downstream review JSON with person groups, exact return "
+            "audits and/or physical return visits. Writes acceptance.json "
+            "beside the packet."
         ),
     )
     args = parser.parse_args()
@@ -1238,12 +1385,22 @@ def main() -> None:
         partition = json.loads(args.review_partition.read_text(encoding="utf-8-sig"))
         if not isinstance(partition, dict):
             raise ValueError("review partition must be a JSON object")
-        acceptance = score_third_visit_convergence(
-            _rows(args.gallery),
-            result["profiles"],
-            confirmed_same_groups=list(partition.get("confirmed_same_groups") or []),
-            unresolved_groups=list(partition.get("unresolved_groups") or []),
-            minimum_visits=int(partition.get("minimum_visits", 3)),
+        person_partition_present = any(
+            key in partition
+            for key in ("confirmed_same_groups", "unresolved_groups", "minimum_visits")
+        )
+        acceptance = (
+            score_third_visit_convergence(
+                _rows(args.gallery),
+                result["profiles"],
+                confirmed_same_groups=list(
+                    partition.get("confirmed_same_groups") or []
+                ),
+                unresolved_groups=list(partition.get("unresolved_groups") or []),
+                minimum_visits=int(partition.get("minimum_visits", 3)),
+            )
+            if person_partition_present
+            else {}
         )
         audited_profile_ids = partition.get("audited_profile_ids")
         audited_return_ids = partition.get("audited_return_encounter_ids")
@@ -1268,6 +1425,18 @@ def main() -> None:
                 target_wrong_rate=float(
                     partition.get("target_wrong_rate", 0.001)
                 ),
+            )
+        physical_visits = partition.get("physical_return_visits")
+        unresolved_physical_visits = partition.get("unresolved_physical_visits")
+        if physical_visits is not None or unresolved_physical_visits is not None:
+            if result.get("review_window") is None:
+                raise ValueError(
+                    "physical return visit scoring requires --review-start or --review-end"
+                )
+            acceptance["physical_return_reuse"] = score_physical_return_visits(
+                result["review_window"],
+                reviewed_visits=list(physical_visits or []),
+                unresolved_visits=list(unresolved_physical_visits or []),
             )
         (args.output / "acceptance.json").write_text(
             json.dumps(acceptance, indent=2, sort_keys=True) + "\n",

@@ -451,6 +451,14 @@ was reviewed. On a growing history, use `audited_return_encounter_ids` and,
 when needed, `wrong_return_encounter_ids`; otherwise later admissions to an
 already-reviewed profile can be silently counted as reviewed evidence.
 
+The same review partition may include `physical_return_visits` and
+`unresolved_physical_visits` when source-bound physical-visit boundaries have
+been reviewed. Each scored visit lists its encounter IDs and accepted identity
+targets. A visit succeeds only when at least one encounter reuses an accepted
+target and no encounter is automatically assigned to a different target.
+Uncertain visits are excluded, and physical-visit scoring requires a bounded
+review window so labels cannot silently reach outside the reviewed source span.
+
 For later native windows, add `--review-start` and `--review-end` with
 offset-aware ISO-8601 timestamps. Routing still consumes the complete frozen
 gallery and registry, but the tool renders only automatic half returns,
