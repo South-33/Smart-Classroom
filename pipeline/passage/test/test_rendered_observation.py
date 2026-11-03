@@ -86,6 +86,37 @@ def test_sampled_actor_trajectory_uses_owned_path_and_holds_only_tail() -> None:
     assert distances[-1] == distances[20]
 
 
+def test_sampled_actor_trajectory_on_shared_clock_hides_outside_lifetime() -> None:
+    actor = Actor(
+        actor_id="shared-clock",
+        scenario="entry",
+        x=2.3,
+        height=1.72,
+        start_ms=1_000.0,
+        end_ms=2_000.0,
+    )
+
+    trajectory = rendered.sampled_actor_trajectory_on_clock(
+        actor,
+        fps=10.0,
+        duration_seconds=3.0,
+    )
+
+    assert len(trajectory["samples"]) == 31
+    assert trajectory["samples"][0]["world_timestamp_ms"] == 0.0
+    assert trajectory["samples"][0]["actor_timestamp_ms"] == 1_000.0
+    assert trajectory["samples"][0]["actor_present"] is False
+    assert trajectory["samples"][9]["actor_present"] is False
+    assert trajectory["samples"][10]["actor_present"] is True
+    assert trajectory["samples"][20]["actor_present"] is True
+    assert trajectory["samples"][21]["actor_present"] is False
+    assert trajectory["samples"][21]["held_after_actor_end"] is True
+    distances = [row["path_distance_m"] for row in trajectory["samples"]]
+    assert distances[9] == 0.0
+    assert distances[20] > 0.0
+    assert distances[-1] == distances[20]
+
+
 def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Path) -> None:
     actor = Actor(
         actor_id="render-trajectory",
@@ -229,6 +260,70 @@ def test_owned_actor_render_spec_binds_path_height_and_lifetime(tmp_path: Path) 
     assert spec["trajectory"]["samples"][10]["actor_present"] is True
     assert spec["trajectory"]["samples"][11]["actor_present"] is False
     assert spec["trajectory"]["samples"][-1]["actor_present"] is False
+
+
+def test_owned_world_render_spec_binds_multiple_actors_to_one_clock(tmp_path: Path) -> None:
+    actor_glb = tmp_path / "actor.glb"
+    actor_glb.write_bytes(b"diagnostic actor")
+    actors = (
+        Actor(
+            actor_id="world-entry",
+            scenario="entry",
+            x=2.1,
+            height=1.68,
+            start_ms=500.0,
+            end_ms=2_000.0,
+        ),
+        Actor(
+            actor_id="world-exit",
+            scenario="exit",
+            x=2.6,
+            height=1.84,
+            start_ms=1_000.0,
+            end_ms=2_500.0,
+        ),
+    )
+
+    spec = rendered.build_owned_world_render_spec(
+        output_dir=tmp_path / "world",
+        actors=actors,
+        fps=10.0,
+        width=640,
+        height=360,
+        clip="Walk_Loop",
+        animation_glb=actor_glb,
+        post_world_tail_ms=800.0,
+    )
+
+    assert spec["schema_version"] == 2
+    assert spec["direction"] == "mixed"
+    assert spec["duration_seconds"] == pytest.approx(3.3)
+    assert [row["actor_id"] for row in spec["actors"]] == ["world-entry", "world-exit"]
+    assert {len(row["trajectory"]["samples"]) for row in spec["actors"]} == {34}
+    assert spec["actors"][0]["trajectory"]["samples"][0]["actor_present"] is False
+    assert spec["actors"][0]["trajectory"]["samples"][5]["actor_present"] is True
+    assert spec["actors"][1]["trajectory"]["samples"][9]["actor_present"] is False
+    assert spec["actors"][1]["trajectory"]["samples"][10]["actor_present"] is True
+    assert spec["actors"][1]["trajectory"]["samples"][26]["actor_present"] is False
+
+
+def test_owned_world_render_spec_rejects_duplicate_actor_ids(tmp_path: Path) -> None:
+    actor_glb = tmp_path / "actor.glb"
+    actor_glb.write_bytes(b"diagnostic actor")
+    actors = (
+        Actor("duplicate", "entry", 2.1, 1.7),
+        Actor("duplicate", "exit", 2.5, 1.8),
+    )
+    with pytest.raises(ValueError, match="unique actor IDs"):
+        rendered.build_owned_world_render_spec(
+            output_dir=tmp_path / "world",
+            actors=actors,
+            fps=10.0,
+            width=640,
+            height=360,
+            clip="Walk_Loop",
+            animation_glb=actor_glb,
+        )
 
 
 @pytest.mark.parametrize("actor_height_m", (0.0, 3.1, float("nan"), float("inf")))

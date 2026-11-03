@@ -140,8 +140,42 @@ def sampled_actor_trajectory(
     the crossing. The actor is absent after its owned lifetime instead of being
     frozen visibly at its final state.
     """
+    lifetime_ms = float(actor.end_ms) - float(actor.start_ms)
+    if lifetime_ms <= 0.0:
+        raise ValueError("rendered actor trajectory requires positive lifetime")
+    duration_ms = lifetime_ms + float(post_actor_tail_ms)
+    intervals = int(math.ceil(duration_ms * float(fps) / 1000.0 - 1e-12))
+    duration_seconds = intervals / float(fps)
+    return sampled_actor_trajectory_on_clock(
+        actor,
+        fps=fps,
+        duration_seconds=duration_seconds,
+        clock_start_ms=float(actor.start_ms),
+        post_actor_tail_ms=post_actor_tail_ms,
+    )
+
+
+def sampled_actor_trajectory_on_clock(
+    actor: Actor,
+    *,
+    fps: float,
+    duration_seconds: float,
+    clock_start_ms: float = 0.0,
+    post_actor_tail_ms: float = 0.0,
+) -> dict[str, Any]:
+    """Sample one owned actor on a shared render clock.
+
+    The actor is hidden before ``start_ms`` and after ``end_ms``. Physical
+    position and heading still come only from ``actor_state``. This lets a
+    multi-person render preserve one world clock without shifting any actor's
+    owned trajectory.
+    """
     if not math.isfinite(fps) or fps < 5.0 or fps > 60.0:
         raise ValueError("fps must be finite and in [5, 60]")
+    if not math.isfinite(duration_seconds) or duration_seconds <= 0.0:
+        raise ValueError("duration must be finite and positive")
+    if not math.isfinite(clock_start_ms):
+        raise ValueError("clock_start_ms must be finite")
     if not math.isfinite(post_actor_tail_ms) or post_actor_tail_ms < 0.0:
         raise ValueError("post_actor_tail_ms must be finite and non-negative")
     lifetime_ms = float(actor.end_ms) - float(actor.start_ms)
@@ -150,16 +184,15 @@ def sampled_actor_trajectory(
     final_state = actor_state(actor, float(actor.end_ms))
     if final_state is None:
         raise ValueError("actor_state must exist at actor.end_ms")
-    duration_ms = lifetime_ms + float(post_actor_tail_ms)
-    intervals = int(math.ceil(duration_ms * float(fps) / 1000.0 - 1e-12))
-    duration_seconds = intervals / float(fps)
+    intervals = int(round(float(duration_seconds) * float(fps)))
     samples: list[dict[str, Any]] = []
     previous_heading = tuple(float(value) for value in final_state[1])
     previous_position: tuple[float, float, float] | None = None
     path_distance_m = 0.0
     for source_frame in range(intervals + 1):
         relative_ms = source_frame / float(fps) * 1000.0
-        actor_ms = min(float(actor.end_ms), float(actor.start_ms) + relative_ms)
+        world_ms = float(clock_start_ms) + relative_ms
+        actor_ms = min(float(actor.end_ms), max(float(actor.start_ms), world_ms))
         state = actor_state(actor, actor_ms)
         if state is None:
             raise RuntimeError(f"actor_state missing inside owned lifetime at {actor_ms:.3f} ms")
@@ -170,7 +203,7 @@ def sampled_actor_trajectory(
             heading_xy = previous_heading
         else:
             previous_heading = heading_xy
-        actor_present = relative_ms <= lifetime_ms + 1e-9
+        actor_present = float(actor.start_ms) - 1e-9 <= world_ms <= float(actor.end_ms) + 1e-9
         if actor_present:
             if previous_position is not None:
                 path_distance_m += math.hypot(
@@ -178,14 +211,17 @@ def sampled_actor_trajectory(
                     position_xyz[1] - previous_position[1],
                 )
             previous_position = position_xyz
+        else:
+            previous_position = None
         samples.append(
             {
                 "source_frame": source_frame,
                 "timestamp_ms": round(relative_ms, 6),
+                "world_timestamp_ms": round(world_ms, 6),
                 "actor_timestamp_ms": round(actor_ms, 6),
                 "position_m": [round(value, 8) for value in position_xyz],
                 "heading_xy": [round(float(value), 8) for value in heading_xy],
-                "held_after_actor_end": relative_ms > lifetime_ms + 1e-9,
+                "held_after_actor_end": world_ms > float(actor.end_ms) + 1e-9,
                 "actor_present": actor_present,
                 "path_distance_m": round(path_distance_m, 8),
             }
@@ -197,8 +233,9 @@ def sampled_actor_trajectory(
         "actor_start_ms": round(float(actor.start_ms), 6),
         "actor_end_ms": round(float(actor.end_ms), 6),
         "post_actor_tail_ms": round(float(post_actor_tail_ms), 6),
+        "clock_start_ms": round(float(clock_start_ms), 6),
         "animation_phase_source": "path_distance_m",
-        "duration_seconds": duration_seconds,
+        "duration_seconds": float(duration_seconds),
         "samples": samples,
     }
 
@@ -353,6 +390,97 @@ def build_owned_actor_render_spec(
         actor_height_m=float(actor.height),
         trajectory=trajectory,
     )
+
+
+def build_owned_world_render_spec(
+    *,
+    output_dir: Path,
+    actors: Sequence[Actor],
+    fps: float,
+    width: int,
+    height: int,
+    clip: str,
+    animation_glb: Path | None = None,
+    post_world_tail_ms: float = MIN_POST_CROSSING_DECISION_MS,
+) -> dict[str, Any]:
+    """Bind several owned actors to one shared rendered source clock.
+
+    This is an offline observation diagnostic only. The physical actor paths
+    remain owned by ``actor_state``; rendering changes appearance, occlusion and
+    production perception, not the synthetic world truth.
+    """
+    actor_rows = tuple(actors)
+    if not actor_rows:
+        raise ValueError("multi-actor render requires at least one actor")
+    if len(actor_rows) > 30:
+        raise ValueError("multi-actor render supports at most 30 actors")
+    actor_ids = [str(actor.actor_id) for actor in actor_rows]
+    if len(set(actor_ids)) != len(actor_ids):
+        raise ValueError("multi-actor render requires unique actor IDs")
+    if not math.isfinite(fps) or fps < 5.0 or fps > 60.0:
+        raise ValueError("fps must be finite and in [5, 60]")
+    if width < 320 or height < 240 or width > 3840 or height > 2160:
+        raise ValueError("render size must be between 320x240 and 3840x2160")
+    if not math.isfinite(post_world_tail_ms) or post_world_tail_ms < 0.0:
+        raise ValueError("post_world_tail_ms must be finite and non-negative")
+    selected_animation = (animation_glb or MOTION_GLb).resolve()
+    if not selected_animation.is_file():
+        raise FileNotFoundError(selected_animation)
+    world_end_ms = max(float(actor.end_ms) for actor in actor_rows)
+    duration_ms = world_end_ms + float(post_world_tail_ms)
+    intervals = int(math.ceil(duration_ms * float(fps) / 1000.0 - 1e-12))
+    duration_seconds = intervals / float(fps)
+    if not 1.0 <= duration_seconds <= 60.0:
+        raise ValueError("multi-actor render duration must be in [1, 60] seconds")
+
+    rendered_actors = []
+    for actor in actor_rows:
+        trajectory = sampled_actor_trajectory_on_clock(
+            actor,
+            fps=fps,
+            duration_seconds=duration_seconds,
+            clock_start_ms=0.0,
+            post_actor_tail_ms=max(0.0, duration_ms - float(actor.end_ms)),
+        )
+        rendered_actors.append(
+            {
+                "actor_id": str(actor.actor_id),
+                "scenario": str(actor.scenario),
+                "animation_glb": str(selected_animation),
+                "clip": str(clip),
+                "clip_fps": 24.0,
+                "route_x_m": float(actor.x),
+                "start_y_m": float(trajectory["samples"][0]["position_m"][1]),
+                "actor_height_m": float(actor.height),
+                "trajectory": _validated_trajectory(
+                    trajectory,
+                    fps=fps,
+                    duration_seconds=duration_seconds,
+                ),
+            }
+        )
+
+    return {
+        "schema_version": 2,
+        "scene_glb": str(SCENE_GLb.resolve()),
+        "output_dir": str(output_dir.resolve()),
+        "direction": "mixed",
+        "fps": float(fps),
+        "duration_seconds": duration_seconds,
+        "width": int(width),
+        "height": int(height),
+        "render_environment": {
+            "hall_opposite_wall": "photo_parapet_assumption",
+            "hall_parapet_height_m": HALL_PARAPET_HEIGHT_ASSUMPTION_M,
+            "exterior_backdrop_rgb": list(EXTERIOR_BACKDROP_COLOR_ASSUMPTION),
+            "source": (
+                "supplied doorway photo; parapet height and exterior photometry "
+                "are qualitative, not measured calibration"
+            ),
+        },
+        "cameras": active_camera_payload(),
+        "actors": rendered_actors,
+    }
 
 
 def physical_crossing(manifest: Mapping[str, Any], direction: str) -> dict[str, Any]:

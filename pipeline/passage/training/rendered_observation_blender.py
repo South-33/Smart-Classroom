@@ -99,6 +99,8 @@ def _apply_actor_height(
 
 def _build_actor(
     spec: dict,
+    *,
+    actor_index: int = 0,
 ) -> tuple[
     object,
     object,
@@ -111,9 +113,15 @@ def _build_actor(
     tuple[object, ...],
 ]:
     existing = set(bpy.context.scene.objects)
+    existing_actions = set(bpy.data.actions)
     bpy.ops.import_scene.gltf(filepath=str(Path(spec["animation_glb"])))
     imported = [obj for obj in bpy.context.scene.objects if obj not in existing]
-    armature = next(obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE")
+    armatures = [obj for obj in imported if obj.type == "ARMATURE"]
+    if len(armatures) != 1:
+        raise RuntimeError(
+            f"rendered observation actor import must contain one armature; got {len(armatures)}"
+        )
+    armature = armatures[0]
     for obj in imported:
         if obj.name.lower().startswith("icosphere"):
             obj.hide_render = True
@@ -122,7 +130,8 @@ def _build_actor(
     )
     if not renderable_actor_objects:
         raise RuntimeError("rendered observation actor has no renderable mesh")
-    route_root = bpy.data.objects.new("PassageRouteRoot", None)
+    actor_id = str(spec.get("actor_id") or actor_index)
+    route_root = bpy.data.objects.new(f"PassageRouteRoot_{actor_id}", None)
     bpy.context.collection.objects.link(route_root)
     for obj in imported:
         if obj.parent is not None:
@@ -130,7 +139,26 @@ def _build_actor(
         world = obj.matrix_world.copy()
         obj.parent = route_root
         obj.matrix_world = world
-    action = bpy.data.actions.get(str(spec["clip"]))
+    clip_name = str(spec["clip"])
+    action = None
+    if armature.animation_data is not None:
+        candidate = armature.animation_data.action
+        if candidate is not None and (
+            candidate.name == clip_name or candidate.name.startswith(clip_name + ".")
+        ):
+            action = candidate
+    if action is None:
+        imported_actions = [action for action in bpy.data.actions if action not in existing_actions]
+        action = next(
+            (
+                candidate
+                for candidate in imported_actions
+                if candidate.name == clip_name or candidate.name.startswith(clip_name + ".")
+            ),
+            None,
+        )
+    if action is None:
+        action = bpy.data.actions.get(clip_name)
     if action is None:
         raise RuntimeError(f"animation clip not found: {spec['clip']}")
     armature.animation_data_create()
@@ -142,7 +170,7 @@ def _build_actor(
         raise RuntimeError("rendered observation requires a root-motion animation clip")
 
     scene = bpy.context.scene
-    direction = str(spec["direction"])
+    direction = str(spec.get("direction") or "mixed")
     expected_sign = 1.0 if direction == "entry" else -1.0
     trajectory = spec.get("trajectory")
     route_root.location = (0.0, 0.0, 0.0)
@@ -158,6 +186,8 @@ def _build_actor(
     _frame_set(scene, end_frame)
     root_end = _root_position(armature, root_bone).copy()
     stride = root_end - root_start
+    if trajectory is None and direction not in {"entry", "exit"}:
+        raise RuntimeError("clock-driven actor requires entry or exit direction")
     if trajectory is None and stride.y * expected_sign <= 0.05:
         route_root.rotation_euler[2] = math.pi
         bpy.context.view_layer.update()
@@ -214,6 +244,53 @@ def _place_actor_on_trajectory(
     route_root.location.y += target.y - root_world.y
     bpy.context.view_layer.update()
     _frame_set(bpy.context.scene, phase)
+    return _root_position(armature, root_bone)
+
+
+def _configure_animated_action_time(
+    *,
+    armature,
+    action,
+    phases: list[float],
+) -> None:
+    """Drive one imported action at independent per-source-frame phases."""
+    armature.animation_data_create()
+    armature.animation_data.action = None
+    track = armature.animation_data.nla_tracks.new()
+    track.name = f"PassagePhase_{armature.name}"
+    strip = track.strips.new(action.name, 0, action)
+    strip.frame_start = 0.0
+    strip.frame_end = float(max(1, len(phases) - 1))
+    strip.action_frame_start = float(action.frame_range[0])
+    strip.action_frame_end = float(action.frame_range[1])
+    strip.use_animated_time = True
+    for source_frame, phase in enumerate(phases):
+        strip.strip_time = float(phase)
+        strip.keyframe_insert(data_path="strip_time", frame=float(source_frame))
+
+
+def _place_actor_on_current_pose(
+    *,
+    route_root,
+    armature,
+    root_bone,
+    stride: Vector,
+    sample: dict,
+) -> Vector:
+    """Place one actor after its independent NLA phase has been evaluated."""
+    target = Vector(tuple(float(value) for value in sample["position_m"]))
+    heading = Vector((float(sample["heading_xy"][0]), float(sample["heading_xy"][1])))
+    if heading.length <= 1e-9:
+        raise RuntimeError("render trajectory heading cannot be zero")
+    source_angle = math.atan2(float(stride.y), float(stride.x))
+    target_angle = math.atan2(float(heading.y), float(heading.x))
+    route_root.rotation_euler[2] = target_angle - source_angle
+    route_root.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    root_world = _root_position(armature, root_bone)
+    route_root.location.x += target.x - root_world.x
+    route_root.location.y += target.y - root_world.y
+    bpy.context.view_layer.update()
     return _root_position(armature, root_bone)
 
 
@@ -289,9 +366,168 @@ def _configure_scene(spec: dict) -> None:
     fill.data.size = 4.0
 
 
+def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
+    output = Path(spec["output_dir"])
+    output.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(Path(spec["scene_glb"])))
+    _make_glass_transmissive()
+    _apply_render_environment(spec)
+
+    fps = float(spec["fps"])
+    source_frames = int(round(float(spec["duration_seconds"]) * fps)) + 1
+    actors = []
+    actor_manifest = []
+    for actor_index, actor_spec in enumerate(spec.get("actors") or ()):
+        if actor_spec.get("trajectory") is None:
+            raise RuntimeError("multi-actor render requires an owned trajectory for every actor")
+        (
+            route_root,
+            armature,
+            root_bone,
+            action,
+            clip_frames,
+            stride,
+            _base_location,
+            actor_geometry,
+            renderable_actor_objects,
+        ) = _build_actor(actor_spec, actor_index=actor_index)
+        trajectory_samples = list(actor_spec["trajectory"].get("samples") or ())
+        if len(trajectory_samples) != source_frames:
+            raise RuntimeError(
+                f"render trajectory has {len(trajectory_samples)} samples; expected {source_frames}"
+            )
+        stride_distance_m = math.hypot(float(stride.x), float(stride.y))
+        if stride_distance_m <= 0.05:
+            raise RuntimeError("multi-actor render requires a usable root stride")
+        action_start = float(action.frame_range[0])
+        phases = []
+        for sample in trajectory_samples:
+            animation_frame = (
+                float(sample["path_distance_m"]) / stride_distance_m * clip_frames
+            )
+            cycle = int(math.floor(animation_frame / clip_frames))
+            phases.append(action_start + (animation_frame - cycle * clip_frames))
+        _configure_animated_action_time(
+            armature=armature,
+            action=action,
+            phases=phases,
+        )
+        actor_id = str(actor_spec.get("actor_id") or actor_index)
+        actors.append(
+            {
+                "actor_id": actor_id,
+                "route_root": route_root,
+                "armature": armature,
+                "root_bone": root_bone,
+                "stride": stride,
+                "trajectory_samples": trajectory_samples,
+                "renderable_actor_objects": renderable_actor_objects,
+                "phases": phases,
+            }
+        )
+        actor_manifest.append(
+            {
+                "actor_id": actor_id,
+                "scenario": str(actor_spec.get("scenario") or ""),
+                "clip": str(actor_spec["clip"]),
+                "clip_frame_range": [
+                    float(action.frame_range[0]),
+                    float(action.frame_range[1]),
+                ],
+                "actor_geometry": actor_geometry,
+                "root_stride_m": [round(float(value), 8) for value in stride],
+                "trajectory_animation_phase": "path_distance_over_scaled_root_stride",
+                "trajectory": {
+                    key: value
+                    for key, value in actor_spec["trajectory"].items()
+                    if key != "samples"
+                },
+            }
+        )
+    if not actors:
+        raise RuntimeError("multi-actor render spec contains no actors")
+
+    cameras = _build_cameras(spec)
+    _configure_scene(spec)
+    scene = bpy.context.scene
+    samples: list[dict] = []
+    images: list[dict] = []
+    render_started = time.perf_counter()
+    for source_frame in range(source_frames):
+        timestamp_ms = source_frame / fps * 1000.0
+        scene.frame_set(source_frame)
+        frame_actors = []
+        for actor in actors:
+            sample = actor["trajectory_samples"][source_frame]
+            actor_present = bool(sample.get("actor_present", True))
+            for obj in actor["renderable_actor_objects"]:
+                obj.hide_render = not actor_present
+            root_world = _place_actor_on_current_pose(
+                route_root=actor["route_root"],
+                armature=actor["armature"],
+                root_bone=actor["root_bone"],
+                stride=actor["stride"],
+                sample=sample,
+            )
+            frame_actors.append(
+                {
+                    "actor_id": actor["actor_id"],
+                    "actor_present": actor_present,
+                    "animation_frame": round(float(actor["phases"][source_frame]), 6),
+                    "path_distance_m": sample.get("path_distance_m"),
+                    "root_m": [round(float(value), 8) for value in root_world],
+                }
+            )
+        samples.append(
+            {
+                "source_frame": source_frame,
+                "timestamp_ms": round(timestamp_ms, 6),
+                "actors": frame_actors,
+            }
+        )
+        for role, camera in cameras.items():
+            scene.camera = camera
+            path = output / f"{role}-{source_frame:04d}.png"
+            scene.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True)
+            images.append(
+                {
+                    "role": role,
+                    "source_frame": source_frame,
+                    "timestamp_ms": round(timestamp_ms, 6),
+                    "path": path.name,
+                }
+            )
+
+    manifest = {
+        "schema_version": 2,
+        "spec_sha256": hashlib.sha256(spec_bytes).hexdigest(),
+        "renderer": dict(spec.get("renderer") or {}),
+        "fps": fps,
+        "duration_seconds": float(spec["duration_seconds"]),
+        "source_frames": source_frames,
+        "direction": "mixed",
+        "actor_count": len(actors),
+        "actors": actor_manifest,
+        "samples": samples,
+        "images": images,
+        "render_seconds": time.perf_counter() - render_started,
+        "total_seconds": time.perf_counter() - started,
+    }
+    (output / "render-manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return manifest
+
+
 def render(spec_path: Path) -> dict:
     spec_bytes = spec_path.read_bytes()
     spec = json.loads(spec_bytes.decode("utf-8"))
+    if spec.get("actors") is not None:
+        return _render_multi_actor(spec_bytes, spec)
     output = Path(spec["output_dir"])
     output.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
