@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
+from pipeline.recognition.half_lifecycle import retention_evidence_encounters
 from pipeline.recognition.staged_half_eval import (
     DEFAULT_CANDIDATE_PATH,
     StagedRules,
@@ -76,6 +77,28 @@ def _routing(result: dict) -> list[tuple[str, str | None, str]]:
         (row["encounter_id"], row["target"], row["reason"])
         for row in result["trace"]
     ]
+
+
+def test_retention_evidence_protects_mature_and_lock_defining_encounters() -> None:
+    rows = [
+        _row(1, 0, encounter="mature-root"),
+        _row(2, 0, encounter="mature-root"),
+        _row(3, 0, encounter="mature-root"),
+        _row(4, 60, encounter="possible-lock"),
+        _row(5, 180, encounter="unrelated-single"),
+        _row(6, 90, encounter="provisional-root"),
+        _row(7, 90, encounter="provisional-root"),
+        _row(8, 90, encounter="strict-mature-return"),
+        _row(9, 90, encounter="strict-mature-return"),
+        _row(10, 90, encounter="strict-mature-return"),
+    ]
+
+    assert retention_evidence_encounters(rows, rules=RULES) == {
+        "mature-root",
+        "possible-lock",
+        "provisional-root",
+        "strict-mature-return",
+    }
 
 
 def test_truth_does_not_select_routing_inputs_or_targets() -> None:

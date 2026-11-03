@@ -1379,6 +1379,78 @@ def test_retention_leaves_room_for_new_visits_without_repeated_eviction(tmp_path
     assert all(row["capture_count"] == 2 for row in after["encounters"])
 
 
+def test_retention_preserves_possible_half_lifecycle_root_and_lock_evidence(tmp_path) -> None:
+    path = tmp_path / "faces.sqlite3"
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        min_interval_seconds=0.0,
+        max_captures=8,
+        max_captures_per_encounter=3,
+    )
+
+    # Three strong crops make the oldest encounter a possible mature half root.
+    for index in (1, 2, 3):
+        assert _record(
+            store,
+            track_id=1,
+            frame_index=index,
+            timestamp_ms=index * 1000,
+            vector=[1.0, 0.0],
+            face_value=50 + index,
+        )
+    # A later one-crop visit is too small to become a root, but similarity 0.5
+    # can independently confirm a mature profile under the frozen v2 rule.
+    assert _record(
+        store,
+        track_id=2,
+        frame_index=20,
+        timestamp_ms=4000,
+        vector=[0.5, math.sqrt(0.75)],
+        face_value=60,
+    )
+    for track in (3, 4, 5, 6):
+        angle = math.radians(80 + track * 10)
+        assert _record(
+            store,
+            track_id=track,
+            frame_index=track * 10,
+            timestamp_ms=(track + 2) * 1000,
+            vector=[math.cos(angle), math.sin(angle)],
+            face_value=60 + track,
+        )
+    store.flush()
+    before = candidate_review_payload(path)
+    protected = {
+        row["track_id"]: row["encounter_id"]
+        for row in before["encounters"]
+        if row["track_id"] in (1, 2)
+    }
+    assert set(protected) == {1, 2}
+    with sqlite3.connect(path) as database:
+        database.execute("UPDATE captures SET created_at=timestamp_ms/1000")
+        database.commit()
+
+    # Crossing the cap used to evict the oldest legacy suggestion as one
+    # group, which could remove the mature root and silently erase continuity.
+    assert _record(
+        store,
+        track_id=7,
+        frame_index=70,
+        timestamp_ms=9000,
+        vector=[-1.0, 0.0],
+        face_value=77,
+    )
+    store.flush()
+
+    after = candidate_review_payload(path)
+    remaining = {row["encounter_id"] for row in after["encounters"]}
+    assert protected[1] in remaining
+    assert protected[2] in remaining
+    assert after["review_store"]["captures"] <= 8
+    store.close()
+
+
 def test_writer_reuses_unchanged_samples_but_observes_external_edits(tmp_path, monkeypatch) -> None:
     from pipeline.recognition import candidate_gallery
 

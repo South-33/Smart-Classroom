@@ -28,6 +28,7 @@ import numpy as np
 
 from pipeline.recognition.gallery_ids import candidate_encounter_id
 from pipeline.recognition.face_diagnostics import measure_aligned_face
+from pipeline.recognition.half_lifecycle import retention_evidence_encounters
 from pipeline.recognition.candidate_profiles import (
     PROFILE_MATCH_THRESHOLD,
     CAPTURE_CONTRACT,
@@ -999,7 +1000,15 @@ class CandidateFaceStore:
                     # not repeat the full grouping work at the storage cap.
                     target = excess + max(1, self.max_captures // 10)
                     topology = replay_review_topology(_existing_encounter_ids(database), actions)
-                    profiles = build_candidate_profiles(_capture_rows(database), topology)
+                    rows = _capture_rows(database)
+                    # Automatic half identities are not published yet, but
+                    # bounded retention must not destroy evidence that could
+                    # define their creation/reference/lock state. The helper
+                    # deliberately protects a superset without reviewer truth
+                    # or full-identity routing; review evidence remains an
+                    # independent protection source above.
+                    protected.update(retention_evidence_encounters(rows))
+                    profiles = build_candidate_profiles(rows, topology)
                     removed = 0
                     for profile in sorted(profiles, key=lambda item: (item["last_seen_at"], item["profile_id"])):
                         if protected.intersection(profile["encounter_ids"]):
