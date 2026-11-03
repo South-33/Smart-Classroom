@@ -1,0 +1,561 @@
+{
+  "acceptance": {
+    "checks": {
+      "close_family_dev_tp": true,
+      "fixed_boundary_dev_fp": false,
+      "fixed_boundary_dev_tp": true,
+      "overall_ap": false,
+      "overall_auc": false,
+      "tangential_dev_tp": false
+    },
+    "pass": false,
+    "required_recoveries": {
+      "close_family": 2,
+      "tangential_edge_transfer": 1
+    }
+  },
+  "baseline_dev": {
+    "by_family": {
+      "archive_failure": {
+        "ap": 0.3333333333333333,
+        "auc": 0.0,
+        "candidates": 3,
+        "positives": 1
+      },
+      "continuous_stream": {
+        "ap": 0.034482758620689655,
+        "auc": 0.06666666666666667,
+        "candidates": 31,
+        "positives": 1
+      },
+      "crowded": {
+        "ap": null,
+        "auc": null,
+        "candidates": 2,
+        "positives": 0
+      },
+      "dense_crowd": {
+        "ap": 0.04290951190084906,
+        "auc": 0.12224231464737793,
+        "candidates": 409,
+        "positives": 14
+      },
+      "handoff_robustness": {
+        "ap": 0.037037037037037035,
+        "auc": 0.21212121212121213,
+        "candidates": 34,
+        "positives": 1
+      },
+      "local_multiplicity": {
+        "ap": 0.034567729576072175,
+        "auc": 0.28,
+        "candidates": 78,
+        "positives": 3
+      },
+      "mirrored_crowded": {
+        "ap": null,
+        "auc": null,
+        "candidates": 2,
+        "positives": 0
+      },
+      "multi_crossing": {
+        "ap": 0.062333157816351105,
+        "auc": 0.11648351648351649,
+        "candidates": 72,
+        "positives": 7
+      },
+      "ordinary": {
+        "ap": null,
+        "auc": null,
+        "candidates": 1,
+        "positives": 0
+      },
+      "reverse_edge_negative": {
+        "ap": null,
+        "auc": null,
+        "candidates": 1,
+        "positives": 0
+      },
+      "slow_out_and_back": {
+        "ap": null,
+        "auc": null,
+        "candidates": 2,
+        "positives": 0
+      },
+      "tangential_edge_transfer": {
+        "ap": 0.08333333333333333,
+        "auc": 0.5217391304347826,
+        "candidates": 24,
+        "positives": 1
+      }
+    },
+    "overall": {
+      "ap": 0.033133475332779175,
+      "auc": 0.145687117953362,
+      "candidates": 659,
+      "positives": 28
+    }
+  },
+  "candidate_dev": {
+    "by_family": {
+      "archive_failure": {
+        "ap": 1.0,
+        "auc": 1.0,
+        "candidates": 3,
+        "fn": 0,
+        "fp": 0,
+        "positives": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 1
+      },
+      "continuous_stream": {
+        "ap": 0.5,
+        "auc": 0.9666666666666667,
+        "candidates": 31,
+        "fn": 0,
+        "fp": 5,
+        "positives": 1,
+        "precision": 0.16666666666666666,
+        "recall": 1.0,
+        "tp": 1
+      },
+      "crowded": {
+        "ap": null,
+        "auc": null,
+        "candidates": 2,
+        "fn": 0,
+        "fp": 1,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "dense_crowd": {
+        "ap": 0.49177407539304924,
+        "auc": 0.9737793851717902,
+        "candidates": 409,
+        "fn": 1,
+        "fp": 26,
+        "positives": 14,
+        "precision": 0.3333333333333333,
+        "recall": 0.9285714285714286,
+        "tp": 13
+      },
+      "handoff_robustness": {
+        "ap": 0.125,
+        "auc": 0.7878787878787878,
+        "candidates": 34,
+        "fn": 0,
+        "fp": 7,
+        "positives": 1,
+        "precision": 0.125,
+        "recall": 1.0,
+        "tp": 1
+      },
+      "local_multiplicity": {
+        "ap": 0.2333333333333333,
+        "auc": 0.9066666666666666,
+        "candidates": 78,
+        "fn": 0,
+        "fp": 29,
+        "positives": 3,
+        "precision": 0.09375,
+        "recall": 1.0,
+        "tp": 3
+      },
+      "mirrored_crowded": {
+        "ap": null,
+        "auc": null,
+        "candidates": 2,
+        "fn": 0,
+        "fp": 1,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "multi_crossing": {
+        "ap": 0.3103896103896104,
+        "auc": 0.8307692307692308,
+        "candidates": 72,
+        "fn": 0,
+        "fp": 30,
+        "positives": 7,
+        "precision": 0.1891891891891892,
+        "recall": 1.0,
+        "tp": 7
+      },
+      "ordinary": {
+        "ap": null,
+        "auc": null,
+        "candidates": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "reverse_edge_negative": {
+        "ap": null,
+        "auc": null,
+        "candidates": 1,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "ap": null,
+        "auc": null,
+        "candidates": 2,
+        "fn": 0,
+        "fp": 1,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "tangential_edge_transfer": {
+        "ap": 0.07692307692307693,
+        "auc": 0.4782608695652174,
+        "candidates": 24,
+        "fn": 1,
+        "fp": 12,
+        "positives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      }
+    },
+    "overall": {
+      "ap": 0.28630718301476105,
+      "auc": 0.9145347520941816,
+      "candidates": 659,
+      "fn": 2,
+      "fp": 112,
+      "positives": 28,
+      "precision": 0.18840579710144928,
+      "recall": 0.9285714285714286,
+      "tp": 26
+    }
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_runtime_integration",
+  "dev_candidates": 659,
+  "dev_population": {
+    "by_family": {
+      "archive_failure": {
+        "candidates": 3,
+        "positives": 1
+      },
+      "continuous_stream": {
+        "candidates": 31,
+        "positives": 1
+      },
+      "crowded": {
+        "candidates": 2,
+        "positives": 0
+      },
+      "dense_crowd": {
+        "candidates": 409,
+        "positives": 14
+      },
+      "handoff_robustness": {
+        "candidates": 34,
+        "positives": 1
+      },
+      "local_multiplicity": {
+        "candidates": 78,
+        "positives": 3
+      },
+      "mirrored_crowded": {
+        "candidates": 2,
+        "positives": 0
+      },
+      "multi_crossing": {
+        "candidates": 72,
+        "positives": 7
+      },
+      "ordinary": {
+        "candidates": 1,
+        "positives": 0
+      },
+      "reverse_edge_negative": {
+        "candidates": 1,
+        "positives": 0
+      },
+      "slow_out_and_back": {
+        "candidates": 2,
+        "positives": 0
+      },
+      "tangential_edge_transfer": {
+        "candidates": 24,
+        "positives": 1
+      }
+    },
+    "candidates": 659,
+    "p065_matched_exit_source_ends": 91,
+    "positives": 28
+  },
+  "dev_residual_truth": {
+    "observable_exit_truth_events": 121,
+    "p065_matched_exit_truth_events": 91,
+    "represented_positive_events": 28,
+    "residual_exit_truth_events": 30,
+    "residual_source_coverage": 0.9333333333333333
+  },
+  "fixed_probability_boundary": 0.5,
+  "helper_sha256": "7921e6859a876a0f6b80d80e342ede6e3181b25a01a93c3a765ad0491a6154ad",
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.1292116979757945,
+      "validation_loss": 0.7225638031959534
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.9508837719758352,
+      "validation_loss": 0.6140978336334229
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.8138016780217489,
+      "validation_loss": 0.5926783084869385
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.7769577145576477,
+      "validation_loss": 0.5839388966560364
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.756593237320582,
+      "validation_loss": 0.5785267353057861
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.6912011166413625,
+      "validation_loss": 0.5769299864768982
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.6461554328600566,
+      "validation_loss": 0.5832399725914001
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.5745566328366597,
+      "validation_loss": 0.6022027730941772
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.5812033206224442,
+      "validation_loss": 0.61998051404953
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.5278332114219666,
+      "validation_loss": 0.6099548935890198
+    }
+  ],
+  "kind": "passage_source_end_residual_information_result",
+  "policy": "Synthetic-only source-end residual information gate. One decision per inside source-track end. No runtime emission, no cross-camera identity, no threshold tuning, no reviewed-real replay.",
+  "pos_weight": 21.475,
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 64,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 40,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "tangential_edge_transfer": 24
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026112402,
+    "epochs": 10,
+    "hidden_dim": 64,
+    "learning_rate": 0.0003,
+    "min_dev_positive_candidates": 6,
+    "min_train_positive_candidates": 12,
+    "model_seed": 2026112403,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 16,
+      "local_multiplicity": 96,
+      "multi_crossing": 48,
+      "tangential_edge_transfer": 32
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026112401,
+    "validation_modulus": 5,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selected_epoch": 6,
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "train_candidates": 1192,
+  "train_population": {
+    "by_family": {
+      "archive_failure": {
+        "candidates": 3,
+        "positives": 0
+      },
+      "continuous_stream": {
+        "candidates": 59,
+        "positives": 2
+      },
+      "crowded": {
+        "candidates": 2,
+        "positives": 0
+      },
+      "dense_crowd": {
+        "candidates": 714,
+        "positives": 24
+      },
+      "handoff_robustness": {
+        "candidates": 71,
+        "positives": 0
+      },
+      "local_multiplicity": {
+        "candidates": 166,
+        "positives": 7
+      },
+      "mirrored_crowded": {
+        "candidates": 1,
+        "positives": 0
+      },
+      "multi_crossing": {
+        "candidates": 144,
+        "positives": 12
+      },
+      "ordinary": {
+        "candidates": 1,
+        "positives": 0
+      },
+      "reverse_edge_negative": {
+        "candidates": 1,
+        "positives": 0
+      },
+      "slow_out_and_back": {
+        "candidates": 2,
+        "positives": 0
+      },
+      "tangential_edge_transfer": {
+        "candidates": 28,
+        "positives": 1
+      }
+    },
+    "candidates": 1192,
+    "p065_matched_exit_source_ends": 166,
+    "positives": 46
+  },
+  "train_residual_truth": {
+    "observable_exit_truth_events": 217,
+    "p065_matched_exit_truth_events": 166,
+    "represented_positive_events": 46,
+    "residual_exit_truth_events": 51,
+    "residual_source_coverage": 0.9019607843137255
+  },
+  "validation_metrics": {
+    "by_family": {
+      "continuous_stream": {
+        "ap": null,
+        "auc": null,
+        "candidates": 3,
+        "fn": 0,
+        "fp": 0,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "dense_crowd": {
+        "ap": null,
+        "auc": null,
+        "candidates": 178,
+        "fn": 0,
+        "fp": 12,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "handoff_robustness": {
+        "ap": null,
+        "auc": null,
+        "candidates": 26,
+        "fn": 0,
+        "fp": 7,
+        "positives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "local_multiplicity": {
+        "ap": 0.13333333333333333,
+        "auc": 0.7432432432432432,
+        "candidates": 39,
+        "fn": 0,
+        "fp": 15,
+        "positives": 2,
+        "precision": 0.11764705882352941,
+        "recall": 1.0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "ap": 0.15406162464985992,
+        "auc": 0.6862745098039216,
+        "candidates": 37,
+        "fn": 0,
+        "fp": 18,
+        "positives": 3,
+        "precision": 0.14285714285714285,
+        "recall": 1.0,
+        "tp": 3
+      },
+      "tangential_edge_transfer": {
+        "ap": 0.125,
+        "auc": 0.2222222222222222,
+        "candidates": 10,
+        "fn": 1,
+        "fp": 2,
+        "positives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      }
+    },
+    "overall": {
+      "ap": 0.09113756613756613,
+      "auc": 0.8745644599303136,
+      "candidates": 293,
+      "fn": 1,
+      "fp": 54,
+      "positives": 6,
+      "precision": 0.0847457627118644,
+      "recall": 0.8333333333333334,
+      "tp": 5
+    }
+  }
+}
