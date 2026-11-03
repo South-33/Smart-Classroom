@@ -119,6 +119,7 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
     half_profiles?: number;
     locked_half_profiles?: number;
     persisted?: boolean;
+    generated_at?: number;
   };
   review_store?: UnknownRecord | null;
   privacy?: string;

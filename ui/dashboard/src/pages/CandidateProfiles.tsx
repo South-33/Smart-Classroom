@@ -47,6 +47,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   });
   const [message, setMessage] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedSource, setSelectedSource] = useState<"lifecycle" | "review" | null>(null);
   const [snapshot, setSnapshot] = useState<FaceGalleryReviewPayload | null>(null);
   const [combineId, setCombineId] = useState("");
   const [lastSeparation, setLastSeparation] = useState<[string, string] | null>(null);
@@ -55,17 +56,25 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const [working, setWorking] = useState(false);
   const [page, setPage] = useState(0);
   const [showExcluded, setShowExcluded] = useState(false);
+  const [profileSource, setProfileSource] = useState<"lifecycle" | "review">("lifecycle");
 
-  const allProfiles = report?.profiles ?? [];
-  const excludedProfiles = allProfiles.filter((profile) => !profile.current_crop_contract || !profile.usable_capture_count).length;
-  const profiles = allProfiles.filter((profile) => showExcluded || (profile.current_crop_contract && profile.usable_capture_count > 0));
+  const lifecycle = record(report?.lifecycle);
+  const lifecycleHalfProfiles = number(lifecycle.half_profiles);
+  const lifecycleLockedProfiles = number(lifecycle.locked_half_profiles);
+  const lifecycleFullProfiles = number(lifecycle.full_profiles_loaded);
+  const lifecyclePersisted = lifecycle.persisted === true;
+  const usingLifecycle = lifecyclePersisted && profileSource === "lifecycle";
+  const allProfiles = usingLifecycle ? (report?.lifecycle_profiles ?? []) : (report?.profiles ?? []);
+  const excludedProfiles = usingLifecycle ? 0 : allProfiles.filter((profile) => !profile.current_crop_contract || !profile.usable_capture_count).length;
+  const profiles = usingLifecycle ? allProfiles : allProfiles.filter((profile) => showExcluded || (profile.current_crop_contract && profile.usable_capture_count > 0));
   const encounters = report?.encounters ?? [];
   const captures = useMemo(() => new Map([...encounters, ...(snapshot?.encounters ?? [])].flatMap((encounter) =>
     (encounter.captures ?? []).map((capture) => [text(capture.capture_id), capture] as const),
   )), [report, snapshot]);
   const selected = snapshot?.profiles?.find((profile) => profile.profile_id === selectedId);
+  const selectedFromLifecycle = selectedSource === "lifecycle";
   const members = snapshot?.encounters ?? [];
-  const included = members.filter((encounter) => !excluded.includes(text(encounter.encounter_id)));
+  const included = selectedFromLifecycle ? members : members.filter((encounter) => !excluded.includes(text(encounter.encounter_id)));
   const sourceIds = included.flatMap((encounter) => (encounter.captures ?? []).filter((capture) => capture.eligible === true).map((capture) => text(capture.capture_id)));
   const distinctSources = new Set(included.flatMap((encounter) =>
     (encounter.captures ?? []).filter((capture) => capture.eligible === true).map((capture) => text(capture.face_sha256, text(capture.capture_id))),
@@ -73,16 +82,29 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const lastPage = Math.max(0, Math.ceil(profiles.length / 24) - 1);
   const currentPage = Math.min(page, lastPage);
   const capacity = number(record(record(status?.health).face_gallery).max_captures);
-  const lifecycle = record(report?.lifecycle);
-  const lifecycleHalfProfiles = number(lifecycle.half_profiles);
-  const lifecycleLockedProfiles = number(lifecycle.locked_half_profiles);
-  const lifecycleFullProfiles = number(lifecycle.full_profiles_loaded);
+
+  function switchProfileSource(source: "lifecycle" | "review") {
+    setProfileSource(source);
+    setSelectedId(null);
+    setSelectedSource(null);
+    setSnapshot(null);
+    setCombineId("");
+    setExcluded([]);
+    setName("");
+    setPage(0);
+    setShowExcluded(false);
+  }
 
   function select(profileId: string) {
     const profile = profiles.find((item) => item.profile_id === profileId);
     if (!profile) return;
+    const byEncounter = new Map(encounters.map((encounter) => [text(encounter.encounter_id), encounter]));
+    const profileEncounters = profile.encounter_ids
+      .map((encounterId) => byEncounter.get(encounterId))
+      .filter((encounter) => encounter !== undefined);
     setSelectedId(profileId);
-    setSnapshot({ profiles: [profile], encounters: encounters.filter((encounter) => profile.encounter_ids.includes(text(encounter.encounter_id))) });
+    setSelectedSource(usingLifecycle ? "lifecycle" : "review");
+    setSnapshot({ profiles: [profile], encounters: profileEncounters });
     setCombineId("");
     setExcluded([]);
     setName("");
@@ -95,15 +117,18 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
     setWorking(true);
     setMessage(null);
     try {
-      const result = await sendControl("face_gallery.promote", {
-        encounter_id: text(included[0]?.encounter_id),
+      const params: Record<string, unknown> = {
+        encounter_id: selectedFromLifecycle ? selected.encounter_id : text(included[0]?.encounter_id),
         label: name.trim(),
         confirmed_encounter_ids: included.map((encounter) => text(encounter.encounter_id)),
         capture_ids: sourceIds,
-      });
+      };
+      if (selectedFromLifecycle) params.lifecycle_profile_id = selected.profile_id;
+      const result = await sendControl("face_gallery.promote", params);
       if (result.ok === false) throw new Error(text(result.error, "Enrollment failed"));
       setMessage(result.already_enrolled ? `Confirmed sightings for ${name.trim()}.` : `Enrolled as ${name.trim()}.`);
       setSelectedId(null);
+      setSelectedSource(null);
       setSnapshot(null);
       setName("");
       refresh();
@@ -121,6 +146,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       await setFaceGalleryReviewAction("separate", selected.encounter_id, encounterId);
       setLastSeparation([selected.encounter_id, encounterId]);
       setSelectedId(null);
+      setSelectedSource(null);
       setSnapshot(null);
       setExcluded([]);
       refresh();
@@ -138,6 +164,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
     try {
       await setFaceGalleryReviewAction("delete", encounterId);
       setSelectedId(null);
+      setSelectedSource(null);
       setSnapshot(null);
       refresh();
       setMessage("Encounter evidence deleted.");
@@ -160,6 +187,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
         await setFaceGalleryReviewAction(action, pair[0], pair[1]);
       }
       setSelectedId(null);
+      setSelectedSource(null);
       setSnapshot(null);
       setLastSeparation(null);
       refresh();
@@ -173,25 +201,29 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
 
   return <div className="page candidate-profiles-page">
     <header className="candidate-profiles-heading">
-      <div><h2>Profiles</h2><p>Faces collected during normal visits, including people already enrolled. Review a profile before adding a name.</p></div>
+      <div><h2>Profiles</h2><p>{usingLifecycle ? "Automatic anonymous identities collected across visits. Inspect the exact source faces before adding a name." : "Operator review groups for correcting or naming collected face evidence."}</p></div>
       <span>{profiles.length} profile{profiles.length === 1 ? "" : "s"}</span>
     </header>
     {error && <div className="row row--note is-warn" role="alert"><span>{error}</span></div>}
     {message && <div className="row row--note" role="status"><span>{message}</span></div>}
     {report?.lifecycle && <div className="row row--note" role="status"><span>
-      Automatic lifecycle preview: {lifecycleHalfProfiles} half profile{lifecycleHalfProfiles === 1 ? "" : "s"}, {lifecycleLockedProfiles} locked, {lifecycleFullProfiles} full enrollment{lifecycleFullProfiles === 1 ? "" : "s"} competing. Read-only; review groups below remain operator-controlled.
+      Automatic lifecycle {lifecyclePersisted ? "state" : "preview"}: {lifecycleHalfProfiles} half profile{lifecycleHalfProfiles === 1 ? "" : "s"}, {lifecycleLockedProfiles} locked, {lifecycleFullProfiles} full enrollment{lifecycleFullProfiles === 1 ? "" : "s"} competing. {lifecyclePersisted ? "Persisted automatic profiles can be named from their exact source evidence; " : "Not yet persisted; automatic profiles are read-only; "}review groups remain operator-controlled and do not route identities.
     </span></div>}
     <div className="candidate-profile-tools">
-    {excludedProfiles > 0 && <button className="btn btn--ghost" onClick={() => setShowExcluded((value) => !value)}>
+    {lifecyclePersisted && <>
+      <button className={usingLifecycle ? "btn" : "btn btn--ghost"} disabled={working} onClick={() => switchProfileSource("lifecycle")}>Automatic profiles</button>
+      <button className={!usingLifecycle ? "btn" : "btn btn--ghost"} disabled={working} onClick={() => switchProfileSource("review")}>Review groups</button>
+    </>}
+    {!usingLifecycle && excludedProfiles > 0 && <button className="btn btn--ghost" onClick={() => setShowExcluded((value) => !value)}>
       {showExcluded ? "Hide excluded profiles" : `Show excluded profiles (${excludedProfiles})`}
     </button>}
-    {lastSeparation && <button className="btn btn--ghost" disabled={working} onClick={() => void correctGroup("allow_link")}>Clear last separation</button>}
+    {!usingLifecycle && lastSeparation && <button className="btn btn--ghost" disabled={working} onClick={() => void correctGroup("allow_link")}>Clear last separation</button>}
     </div>
     {capacity > 0 && number(report?.review_store?.captures) >= capacity &&
       <div className="row row--note is-warn" role="status"><span>Capture storage is full. Name or delete reviewed profiles to make room.</span></div>}
     <div className="candidate-profile-workspace">
       <section aria-label="Profile list" className="candidate-profile-browser card">
-        <header className="card-h"><b>Profiles</b><span className="card-m">{profiles.length} reviewable</span></header>
+        <header className="card-h"><b>{usingLifecycle ? "Automatic profiles" : "Review groups"}</b><span className="card-m">{profiles.length} reviewable</span></header>
         <div className="candidate-profile-grid">
           {profiles.slice(currentPage * 24, currentPage * 24 + 24).map((profile) => {
             const cover = captures.get(profile.selected_capture_ids[0]);
@@ -199,7 +231,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
               aria-pressed={selectedId === profile.profile_id} onClick={() => select(profile.profile_id)}>
               {cover && <FaceImage capture={cover} />}
               <strong>{profile.display_name}</strong>
-              <span>{!profile.current_crop_contract ? "Needs new capture" : !profile.usable_capture_count ? "Needs clearer faces" : profile.coverage_complete ? "View set filled" : profile.ready_to_review ? "Ready for review" : "Collecting"}</span>
+              <span>{usingLifecycle && profile.lifecycle_state ? `${profile.lifecycle_state === "locked" ? "Locked" : "Provisional"} half identity` : !profile.current_crop_contract ? "Needs new capture" : !profile.usable_capture_count ? "Needs clearer faces" : profile.coverage_complete ? "View set filled" : profile.ready_to_review ? "Ready for review" : "Collecting"}</span>
               <span>{profile.encounter_ids.length} capture set{profile.encounter_ids.length === 1 ? "" : "s"}</span>
             </button>;
           })}
@@ -214,7 +246,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
       <section className="candidate-profile-detail card" aria-label="Selected unnamed profile">
         {selected ? <>
           <header className="candidate-profile-detail-head card-h"><div><h2>{selected.display_name}</h2><p>First saved {seenAt(selected.created_at)} · Last saved {seenAt(selected.last_seen_at)}</p></div><span className="card-m">{members.length} set{members.length === 1 ? "" : "s"}</span></header>
-          {selected.suggested_group && <p className="candidate-profile-notice">These encounters are a suggested group. Confirm the included faces belong to one person before naming.</p>}
+          {selectedFromLifecycle ? <p className="candidate-profile-notice">This is the persisted automatic half identity. Naming binds a label to this exact source snapshot; it does not increase biometric confidence.</p> : selected.suggested_group && <p className="candidate-profile-notice">These encounters are a suggested group. Confirm the included faces belong to one person before naming.</p>}
           {!selected.current_crop_contract && <p className="candidate-profile-notice">These earlier images are incomplete. Fresh face captures are needed before enrollment.</p>}
           <div className="candidate-profile-slots" aria-label="Observed face views">
             {selected.slots.map((slot) => {
@@ -228,7 +260,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
           </div>
           <p className="candidate-profile-note">Views are approximate. Only faces that pass capture quality checks can be enrolled. Rank orders those samples; it does not confirm identity.</p>
           <form className="candidate-profile-name" onSubmit={(event) => void nameProfile(event)}>
-            <label htmlFor="candidate-profile-name">Name for the included faces</label>
+            <label htmlFor="candidate-profile-name">{selectedFromLifecycle ? "Name for this automatic half profile" : "Name for the included faces"}</label>
             <div><input className="field" id="candidate-profile-name" value={name} onChange={(event) => setName(event.target.value)} disabled={working} autoComplete="off" />
               <button className="btn" type="submit" disabled={working || !selected.current_crop_contract || !name.trim() || distinctSources < 2}>Name and enroll</button></div>
             {distinctSources < 2 && <span>Waiting for two distinct faces that pass quality checks.</span>}
@@ -237,12 +269,13 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
             {members.map((encounter) => {
               const encounterId = text(encounter.encounter_id);
               return <section key={encounterId} className="candidate-profile-encounter">
-                <header><label><input type="checkbox" checked={!excluded.includes(encounterId)} disabled={working}
-                  onChange={() => setExcluded((current) => current.includes(encounterId) ? current.filter((value) => value !== encounterId) : [...current, encounterId])} />
-                  Include face set · {seenAt(encounter.created_at)}</label>
+                <header>{selectedFromLifecycle ? <span>Included face set · {seenAt(encounter.created_at)}</span> : <>
+                  <label><input type="checkbox" checked={!excluded.includes(encounterId)} disabled={working}
+                    onChange={() => setExcluded((current) => current.includes(encounterId) ? current.filter((value) => value !== encounterId) : [...current, encounterId])} />
+                    Include face set · {seenAt(encounter.created_at)}</label>
                   <div>{encounterId !== selected.encounter_id && <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void separate(encounterId)}>Separate person</button>}
                     <button className="btn btn--ghost btn--sm" disabled={working} onClick={() => void remove(encounterId)}>Delete</button></div>
-                </header>
+                </>}</header>
                 <div className="candidate-source-faces">{(encounter.captures ?? []).map((capture) => <figure key={capture.capture_id}>
                   <FaceImage capture={capture} />
                   <figcaption>{number(capture.native_face_side_px)} native px · {capture.eligible ? `rank ${Math.round(number(capture.selection_score) * 100)}` : "Excluded from enrollment"}
@@ -251,7 +284,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
               </section>;
             })}
           </div>
-          <details className="candidate-profile-correction"><summary className="disclosure"><span className="label">Combine a duplicate profile</span><span className="muted">Advanced <i className="chev">›</i></span></summary>
+          {!selectedFromLifecycle && <details className="candidate-profile-correction"><summary className="disclosure"><span className="label">Combine a duplicate profile</span><span className="muted">Advanced <i className="chev">›</i></span></summary>
             <label>Another profile of this person<Picker
               className="pick--field"
               value={combineId}
@@ -273,7 +306,7 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
                 <div className="candidate-source-faces">{sources.map((capture) => <FaceImage key={capture.capture_id} capture={capture} />)}</div>
                 <button className="btn" disabled={working || !selected.current_crop_contract} onClick={() => void correctGroup("link")}>Same person</button></div>;
             })()}
-          </details>
+          </details>}
         </> : <div className="empty-detail"><h2>Select a profile</h2><p>Inspect its saved face images and capture quality before adding a name.</p></div>}
       </section>
     </div>

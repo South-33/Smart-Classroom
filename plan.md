@@ -58,8 +58,11 @@ The current research hypothesis is deliberately small:
 5. admin naming changes the external identity binding, not the automatic
    confidence calculation.
 
-This is a research state model, not an implemented production state machine.
-Test whether it is supported before adding persistent fields or dashboard states.
+This state model is now implemented as durable frozen-v4 anonymous lifecycle
+state plus the existing named enrollment registry. It remains conservative:
+ambiguous evidence stays unresolved, review labels never route identities, and
+anonymous state does not become attendance. The evidence history below explains
+why those boundaries exist.
 
 Reuse the current detector, tracker, quality measurements, AdaFace vectors,
 recording reader and identity stores first. Choose the simplest reference/match
@@ -100,10 +103,19 @@ routing. Ask the reviewer only for missing evidence that changes a decision.
 
 ## Current state
 
-The pilot collects anonymous evidence even for known people, groups encounters
-against fixed original references, and does not maintain profile-wide replacement
-across visits. Naming can release candidate evidence and a later known-person
-capture can create another anonymous card. This is not the required lifecycle.
+Frozen v4 now persists stable anonymous half identities, competes them with full
+enrollments in one identity space, protects state-defining evidence from
+retention, and supports source-exact admin naming into the existing full-enrollment
+owner. A registry change invalidates and rebuilds anonymous state, so the named
+full identity supersedes its old half profile. Half IDs are not written to
+attendance. The investigation history below is chronological; earlier pilot and
+shadow descriptions are retained as historical evidence, not current behavior.
+
+Before lifecycle integration, the pilot collected anonymous evidence even for
+known people, grouped encounters against fixed original references, and did not
+maintain cross-visit automatic identity state. Naming could release candidate
+evidence and a later known-person capture could create another anonymous card.
+That behavior did not satisfy the required lifecycle.
 
 After the disk loss, the original 252 native crops, batch order and enrollment
 registry were reconstructed from hash-verified surviving sources. Exported reviewer
@@ -768,37 +780,33 @@ The evaluation contract for this first useful native test remains:
    and locked-profile coverage; do not present early card creation as automatic
    identity success.
 
-This closes natural acquisition as the immediate blocker and gives encouraging
-multi-day continuity evidence, but it does not justify persistent production
-half identities yet. The user has explicitly authorized source-bound assistant
-visual review as development/evaluation truth; keep that provenance explicit
-and do not call it independent human attestation. The remaining acceptance gap
-is now mainly wrong-person sample size plus unresolved identity partitions. A
-source-bound person-level review scores 36 of 39 adjudicated people, or 92.3%,
-on one automatic profile through the first three clear visits. This clears the
->=90% convergence target on that adjudicated cohort, but six additional people
-with at least three visits remain explicitly unresolved and are excluded rather
-than counted as successes. The current evidence still cannot establish the
-<=0.1% wrong-person-admission target. Keep v2 and v3 frozen for provenance and use v4
-only as the current read-only shadow candidate while collecting ordinary native
-traffic and scoring later source-bound windows without routing from review.
-Persistent half-profile state and the admin-facing half-to-full
-continuity step remain deferred until the remaining purity evidence is strong
-enough.
+Natural acquisition is no longer the immediate blocker. Source-bound assistant
+visual review remains evaluation truth with explicit provenance; it is not
+independent human attestation and never feeds runtime routing. Person-level
+third-clear-visit convergence is 38/41 (92.7%) on the adjudicated cohort, clearing
+the >=90% target there; six additional identity groups remain unresolved/excluded
+rather than forced. Reviewed physical half-return visits are 8/8 under frozen v4,
+but the cumulative reviewed automatic half-return sample is only 272 admissions
+with zero observed wrong-person admissions. The simple one-sided 95% zero-error
+upper bound is therefore about 1.095%, so the <=0.1% population target is not
+statistically established. The local frozen archive is exhausted for useful
+additional current-contract return evidence; collect ordinary future traffic
+instead of tuning another representation or threshold against the archive.
 
-The operator read path can still advance without crossing that evidence boundary.
-`candidate_review_payload` now computes the current frozen staged routing as a separate
-shadow lifecycle whenever the sibling enrollment registry is present. Full
-enrollments compete before shadow half profiles are emitted, lifecycle state is
-non-persistent, and registry changes invalidate the cached/revisioned result.
-Actionable review cards keep their explicit Same person/Separate semantics and do
-not route the automatic shadow state. The existing exact-source naming action
-remains the authority that turns a reviewed anonymous source snapshot into a full
-enrollment. This makes the current staged behavior continuously observable without
-claiming that automatic half identities are production-authoritative. V4 is the
-current default shadow candidate; v3 and v2 remain explicit for historical replay. The deployed
-full-alignment verification is recorded in
-`jetson/receipts/half-enrollment-shadow-view-20261103.json`.
+Frozen v4 now owns durable anonymous lifecycle state. The candidate-store writer
+persists stable `half:<root-encounter-id>` profiles to
+`data/runtime/half_lifecycle_state.json`, validates the sidecar against the exact
+candidate-gallery revision, enrollment-registry SHA-256 and v4 SHA-256, and
+protects root/reference/lock evidence from retention. A stale sidecar is derived
+fresh for read-only display with `persisted=false` until the writer refreshes it.
+Full and half identities still compete in one automatic identity space, and a
+registry change invalidates/rebuilds the lifecycle so full enrollment supersedes
+anonymous state without review labels. The dashboard now names a current persisted
+automatic profile from its exact encounter/capture snapshot and stable half ID;
+the backend revalidates that source before reusing the existing source-backed
+enrollment path. Review groups remain a separate operator correction surface and
+never feed automatic lifecycle routing. Attendance remains named-only. V3/v2/v1
+stay frozen for provenance and explicit historical replay.
 
 The review path is source-bound as well. Run
 `python -m pipeline.recognition.half_lifecycle_review` on a frozen gallery and
@@ -866,10 +874,10 @@ to source-bound visually correct locked-profile returns; every previously
 resolved decision, all 88 profile IDs and all 37 lock states remain unchanged.
 The fresh five-visit cohort becomes 5/5 correct reuse, while October and November
 reviewed truth metrics remain exactly 36/54 and 9/13 with no reviewed mixed or
-duplicate profiles. The full recognition suite passes 331 tests and the v2/v3
-retention-protection sets are identical at 411 encounters. This is enough to make
-v3 the default read-only shadow candidate, not to claim a population error rate
-or enable persistent automatic identity state. See
+duplicate profiles. The full recognition suite passed 331 tests and the v2/v3
+retention-protection sets were identical at 411 encounters. At that stage this
+was enough to make v3 the default read-only shadow candidate, not to claim a
+population error rate or enable persistent automatic identity state. See
 `jetson/receipts/half-enrollment-v3-locked-consensus-20261103.json`.
 
 That physical-visit result is now executable rather than hand-counted. The
@@ -897,10 +905,10 @@ one-sided 95% zero-error bound improves only to about 1.25%, so the <=0.1%
 population target remains unestablished. See
 `jetson/receipts/half-enrollment-v3-return-purity-20261103.json`.
 
-Broader physical-visit review adds three clear half-identity return visits from
+Broader physical-visit review added three clear half-identity return visits from
 the November 2 packets. V3 reuses two of them, so the combined November 2 +
 November 3 half-return cohort is only 7/8 = 87.5%, below the >=90% target. The
-v4 shadow candidate adds one reuse-only provisional consensus path after the
+then-shadow v4 candidate added one reuse-only provisional consensus path after the
 ordinary 0.64 route declines: at least two strong crops, peak >=0.60, every
 strong crop >=0.58, unchanged 0.06 rival margin and a clear full-identity gray
 zone. It never matures/locks the provisional profile and never replaces its
@@ -914,16 +922,17 @@ with zero observed wrong joins, but its 95% zero-error upper bound is still abou
 1.22%, so <=0.1% remains unestablished. See
 `jetson/receipts/half-enrollment-v4-provisional-consensus-20261103.json`.
 
-The frozen archive adds one more non-overlapping evidence source without changing
+The frozen archive added one more non-overlapping evidence source without changing
 the candidate. Deduplicating the November 2 frozen gallery with the current
 1,452-capture gallery yields 1,603 unique captures and 937 encounters; 151
 captures / 92 encounters exist only in the older snapshot. V4 produces 27
 automatic half returns on those archived-only encounters. Source-bound review of
 all 27, including expanded all-crop checks for four compact-sheet ambiguities,
 finds no visible wrong-person admission. The cumulative reviewed v4 return sample
-therefore grows from 245 to 272 with zero observed errors. The one-sided 95%
-zero-error upper bound improves only to about 1.10%, so the <=0.1% target remains
-far from statistically established and authoritative persistence stays deferred.
+therefore grew from 245 to 272 with zero observed errors. The one-sided 95%
+zero-error upper bound improved only to about 1.10%; at that evidence checkpoint,
+the <=0.1% target was still far from statistically established and authoritative
+persistence remained deferred pending the later integration decision.
 See `jetson/receipts/half-enrollment-archive-return-purity-20261103.json`.
 
 The primary question was whether extra native identity-grade captures raise pure
@@ -977,14 +986,13 @@ six full identities and creating five anonymous half profiles in either case.
 `model-full-review/frozen-staged-candidate-v1-registry-routing.json` freezes that
 correction. Future registry additions therefore compete automatically even when
 review metadata has not yet been prepared.
-The active rule contract is mirrored into the tracked, non-personal
-`pipeline/recognition/staged_half_candidate_v3.json` so shadow replay does not
-depend on an ignored research packet being present. The maintained evaluator
-uses v3 by default. Explicit v2 and v1 candidates preserve the earlier strict
-locked and legacy 0.40-locked behaviors for provenance. Shadow output reports each anonymous half
-profile's state, encounter IDs and exact reference capture IDs. This is still
-read-only research state: it does not publish identities, mutate the candidate
-gallery or add persistent production lifecycle fields.
+At that stage, the active rule contract was mirrored into the tracked,
+non-personal `pipeline/recognition/staged_half_candidate_v3.json` so shadow replay
+did not depend on an ignored research packet being present. The evaluator used
+v3 by default; explicit v2 and v1 candidates preserved the earlier strict locked
+and legacy 0.40-locked behaviors for provenance. Shadow output reported each
+anonymous half profile's state, encounter IDs and exact reference capture IDs.
+This was read-only research state before the later v4 persistence integration.
 ArcFace remains useful offline comparison evidence, but its supplied pretrained
 weights are research/non-commercial by default and the original source pixels for
 all full-enrollment references were not restored, so it is not a source-equivalent

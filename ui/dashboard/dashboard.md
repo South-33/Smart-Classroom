@@ -272,7 +272,7 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Saved frame evidence | Recording owner's `samples.jsonl` and `timing.jsonl` | Detector rows, tracker membership/association, pose, identity/candidate/quality/PAD facts and availability for saved frames; no generic raw-observation endpoint. |
 | Passage and review | Runtime/recording predictions; canonical Passage review state | Predicted crossings, operator identity corrections and visually reviewed truth remain separate. `needs_review` is unconfirmed recorded crossings, not unknown people. |
 | Enrollment | Local registry, hosted sessions/source media; current status identity list | Labels, enabled state, roles, template/sample provenance and source integrity. Desktop list exposes embedding count, not bucket progress or per-person update time. |
-| Profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | The payload keeps correction-safe review cards and, when the live enrollment registry is available, adds a separate read-only frozen-v2 full+half lifecycle preview. Clear full-enrollment matches do not become shadow half profiles; unresolved encounters stay unresolved. Shadow lifecycle state is marked non-persistent and never consumes review corrections. Actionable cards show coarse views, native pixel size, selection scores, defects and source encounters; vectors and similarity scores stay server-side. Review freezes the selected sources. Naming and Same person/Separate corrections use the [pipeline's review contract](../../pipeline/pipeline.md#candidate-review-and-promotion); `RemoteClient` uses that same contract. |
+| Profiles | `/api/v1/face-gallery/review`, exact capture images and explicit corrections behind the existing dashboard access boundary | The payload keeps correction-safe review groups and the separate frozen-v4 full+half lifecycle. Current persisted `half:*` profiles are the default naming view; stale derived lifecycle results are shown only as read-only previews. Naming an automatic profile sends its exact displayed encounter/source IDs plus the stable half-profile ID, and the backend revalidates that snapshot before enrollment. Review Same person/Separate actions stay operator-only and never route the automatic lifecycle. Vectors and similarity scores stay server-side. `RemoteClient` uses the same pipeline contract. |
 | Room | `/api/v1/room`, controller/automation/door owners | Relay readback, AC virtual state, policies/countdowns/action/error. IR has no physical readback; logical door state is not measured lock position. |
 | Health history and diagnostics | Bounded telemetry, service logs and explicit benchmark/trace runs | Sampled resources/exposure/camera health; telemetry excludes identities/pixels. Deep traces are explicit engineering evidence. |
 
@@ -288,14 +288,17 @@ does not establish arrival; no observation does not prove absence. Missing raw
 face crops, embeddings, sensor exposures or physical device readback cannot be
 reconstructed by rearranging existing metadata.
 
-Profiles show usable review sets by default. **Show excluded profiles** keeps
-earlier poor evidence available for inspection. Naming sends only eligible source
-images and requires two distinct sources; the pipeline owner enforces the same
-rule on the server. Selection rank orders samples after quality checks. The three
-observed-view cards summarize a review group's sources; promotion can select up
-to five images. A separate v2 lifecycle summary is read-only until independent
-accuracy evidence supports production persistence. The product goal and
-unresolved identity-accuracy gap are tracked in [plan.md](../../plan.md).
+Profiles default to the persisted automatic half identities when that state is
+current. Each automatic card is read-only except for naming: the administrator
+inspects its exact source encounters and eligible faces, then the server validates
+that same `half:*` snapshot before publication. **Review groups** switches to the
+older operator correction view; **Show excluded profiles**, Same person, Separate
+and delete remain there and do not feed automatic routing. Both naming paths
+require at least two distinct eligible source faces and can publish at most five
+representative enrollment images. A stale lifecycle is preview-only until the
+writer persists the current gallery/registry/candidate revision. Attendance stays
+named-only. The remaining population-accuracy evidence gap is tracked in
+[plan.md](../../plan.md).
 
 ## Query costs
 

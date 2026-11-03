@@ -812,6 +812,35 @@ def test_naming_cannot_ignore_an_explicit_source_snapshot_without_member_ids(tmp
         sync.promote_candidate_profile(tmp_path / "faces.sqlite3", "encounter", "fixture", capture_ids=["selected-source"])
 
 
+def test_lifecycle_promotion_passes_the_registry_bound_snapshot_to_candidate_export(tmp_path, monkeypatch) -> None:
+    registry = tmp_path / "enrollment_registry.json"
+
+    def export(_path, _encounter, **options):
+        assert options == {
+            "confirmed_encounter_ids": ["encounter"],
+            "capture_ids": ["one", "two"],
+            "lifecycle_profile_id": "half:encounter",
+            "registry_path": registry,
+        }
+        raise ValueError("checked lifecycle source")
+
+    monkeypatch.setattr(hosted, "candidate_profile_export", export)
+    sync = HostedEnrollmentSync(
+        runtime=SimpleNamespace(registry_path=registry),
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    with pytest.raises(ValueError, match="checked lifecycle source"):
+        sync.promote_candidate_profile(
+            tmp_path / "faces.sqlite3",
+            "encounter",
+            "fixture",
+            confirmed_encounter_ids=["encounter"],
+            capture_ids=["one", "two"],
+            lifecycle_profile_id="half:encounter",
+        )
+
+
 def test_reviewed_known_person_confirms_sources_without_replacing_enrollment(tmp_path, monkeypatch) -> None:
     backend = "test-rgb"
     existing = {"label": "alice", "enabled": True, "embeddingKeys": ["existing-reference"],

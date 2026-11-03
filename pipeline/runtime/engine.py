@@ -2431,13 +2431,21 @@ class ProductionEngine:
                 ):
                     raise ValueError("naming requires the reviewed encounter and source-face IDs")
                 options = {"confirmed_encounter_ids": members, "capture_ids": capture_ids}
+            if "lifecycle_profile_id" in params:
+                lifecycle_profile_id = str(params.get("lifecycle_profile_id") or "").strip()
+                if not lifecycle_profile_id.startswith("half:") or not options:
+                    raise ValueError("automatic lifecycle naming requires a half profile and exact source IDs")
+                options["lifecycle_profile_id"] = lifecycle_profile_id
             result = self.enrollment.promote_candidate(
                 self.face_gallery.path,
                 encounter_id,
                 label,
                 **options,
             )
-            self.face_gallery.flush()
+            # Promotion changes both candidate evidence and the enrollment
+            # registry. Bypass the normal lifecycle refresh throttle so the
+            # persisted half state cannot lag the completed naming action.
+            self.face_gallery.flush(force_lifecycle=True)
             self._request_status("running")
             return result
         raise ValueError(f"Unsupported control action: {request.action}")

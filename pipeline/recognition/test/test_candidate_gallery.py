@@ -1161,6 +1161,81 @@ def test_naming_uses_only_the_operator_confirmed_source_snapshot(tmp_path) -> No
         candidate_profile_export(path, identifier, confirmed_encounter_ids=[identifier], capture_ids=[*source_ids, "stale-source"])
 
 
+def test_persisted_lifecycle_naming_requires_its_exact_sources_without_using_review_labels(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        lifecycle_refresh_seconds=0.0,
+        min_interval_seconds=0.0,
+        max_captures=100,
+        max_captures_per_encounter=3,
+    )
+    for track, indices in ((1, (1, 2)), (2, (1, 2, 3))):
+        for index in indices:
+            assert _record(
+                store,
+                track_id=track,
+                frame_index=track * 10 + index,
+                timestamp_ms=track * 10000 + index * 1000,
+                vector=[1.0, 0.0],
+                face_value=40 + track * 10 + index,
+            )
+    store.flush()
+    report = candidate_review_payload(path)
+    assert report["lifecycle"]["persisted"] is True
+    profile = report["lifecycle_profiles"][0]
+    assert profile["lifecycle_state"] == "locked"
+    members = profile["encounter_ids"]
+    assert len(members) == 2
+    source_ids = [
+        capture["capture_id"]
+        for encounter in report["encounters"]
+        if encounter["encounter_id"] in members
+        for capture in encounter["captures"]
+        if capture["eligible"]
+    ]
+
+    # Review labels are evaluation/operator state. They must not alter the
+    # automatic profile used for direct naming.
+    apply_candidate_review_action(path, "cannot_link", members[0], members[1])
+    exported = candidate_profile_export(
+        path,
+        members[0],
+        confirmed_encounter_ids=members,
+        capture_ids=source_ids,
+        lifecycle_profile_id=profile["profile_id"],
+        registry_path=registry,
+    )
+    assert exported["profile_id"] == profile["profile_id"]
+    assert set(exported["encounter_ids"]) == set(members)
+    assert len(exported["reviewed_source_sha256s"]) == len(source_ids)
+
+    with pytest.raises(ValueError, match="source faces changed"):
+        candidate_profile_export(
+            path,
+            members[0],
+            confirmed_encounter_ids=members,
+            capture_ids=source_ids[:-1],
+            lifecycle_profile_id=profile["profile_id"],
+            registry_path=registry,
+        )
+
+    _write_registry(registry, [[1.0, 0.0]])
+    with pytest.raises(ValueError, match="lifecycle state changed"):
+        candidate_profile_export(
+            path,
+            members[0],
+            confirmed_encounter_ids=members,
+            capture_ids=source_ids,
+            lifecycle_profile_id=profile["profile_id"],
+            registry_path=registry,
+        )
+    store.close()
+
+
 def test_naming_receipts_cover_exact_reviewed_sources_beyond_export_limit(tmp_path) -> None:
     path = tmp_path / "faces.sqlite3"
     store = _store(path)

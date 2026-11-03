@@ -861,7 +861,46 @@ it("shows the automatic lifecycle only as a read-only preview", async () => {
   vi.mocked(apiGet).mockResolvedValue(report);
   await act(async () => root.render(<CandidateProfilesPage active />));
   expect(host.textContent).toContain("Automatic lifecycle preview: 87 half profiles, 37 locked, 6 full enrollments competing.");
-  expect(host.textContent).toContain("Read-only; review groups below remain operator-controlled.");
+  expect(host.textContent).toContain("Not yet persisted; automatic profiles are read-only; review groups remain operator-controlled and do not route identities.");
+});
+
+it("names a persisted automatic profile from its exact lifecycle source snapshot", async () => {
+  const report = candidateReport();
+  report.lifecycle = {
+    candidate_id: "adaface-staged-provisional-v4",
+    full_profiles_loaded: 6,
+    half_profiles: 1,
+    locked_half_profiles: 1,
+    persisted: true,
+  };
+  report.lifecycle_profiles = [{
+    ...report.profiles![0]!,
+    profile_id: "half:encounter-a",
+    display_name: "Unnamed encounter-a",
+    lifecycle_state: "locked",
+  }];
+  report.encounters = [...(report.encounters ?? [])].reverse();
+  vi.mocked(apiGet).mockResolvedValue(report);
+  vi.mocked(sendControl).mockResolvedValue({ ok: true });
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  expect(host.textContent).toContain("Automatic lifecycle state: 1 half profile, 1 locked, 6 full enrollments competing.");
+  expect(host.textContent).toContain("Automatic profiles");
+  await act(async () => host.querySelector<HTMLButtonElement>(".candidate-profile-card")?.click());
+  expect(host.textContent).toContain("persisted automatic half identity");
+  expect(host.textContent).not.toContain("Separate person");
+  const input = host.querySelector<HTMLInputElement>("#candidate-profile-name")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Student One");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLFormElement>(".candidate-profile-name")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(sendControl).toHaveBeenCalledWith("face_gallery.promote", {
+    encounter_id: "encounter-a",
+    label: "Student One",
+    confirmed_encounter_ids: ["encounter-a", "encounter-b"],
+    capture_ids: ["capture-a", "capture-b"],
+    lifecycle_profile_id: "half:encounter-a",
+  });
 });
 
 it("names only explicitly included encounters and the displayed source faces", async () => {

@@ -298,7 +298,7 @@ def test_candidate_promotion_control_is_reachable_and_uses_existing_enrollment_o
     candidate_path = tmp_path / "candidate_faces.sqlite3"
     engine.face_gallery = SimpleNamespace(
         path=candidate_path,
-        flush=lambda: events.append("flush"),
+        flush=lambda *, force_lifecycle=False: events.append(("flush", force_lifecycle)),
     )
     engine.enrollment = SimpleNamespace(
         promote_candidate=lambda path, encounter_id, label: (
@@ -317,11 +317,45 @@ def test_candidate_promotion_control_is_reachable_and_uses_existing_enrollment_o
 
     assert result == {"promoted": True, "label": "alice"}
     assert events == [
-        "flush",
+        ("flush", False),
         ("promote", candidate_path, "enc-1", "alice"),
-        "flush",
+        ("flush", True),
         ("status", "running"),
     ]
+
+
+def test_candidate_promotion_control_preserves_lifecycle_source_authority(tmp_path: Path) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    candidate_path = tmp_path / "candidate_faces.sqlite3"
+    engine.face_gallery = SimpleNamespace(path=candidate_path, flush=lambda **_kwargs: None)
+    engine.production_config = SimpleNamespace(face_gallery=SimpleNamespace(max_captures=100))
+    calls: list[tuple[object, ...]] = []
+    engine.enrollment = SimpleNamespace(
+        promote_candidate=lambda path, encounter_id, label, **options: (
+            calls.append((path, encounter_id, label, options))
+            or {"promoted": True}
+        ),
+    )
+    engine._request_status = lambda *_args, **_kwargs: None
+
+    result = engine._dispatch_control(ControlRequest.create("face_gallery.promote", {
+        "encounter_id": "enc-1",
+        "label": "alice",
+        "confirmed_encounter_ids": ["enc-1", "enc-2"],
+        "capture_ids": ["cap-1", "cap-2"],
+        "lifecycle_profile_id": "half:enc-1",
+    }))
+
+    assert result == {"promoted": True}
+    assert calls == [(candidate_path, "enc-1", "alice", {
+        "confirmed_encounter_ids": ["enc-1", "enc-2"],
+        "capture_ids": ["cap-1", "cap-2"],
+        "lifecycle_profile_id": "half:enc-1",
+    })]
 
 
 def test_identity_controls_persist_enabled_and_role_membership(tmp_path: Path) -> None:

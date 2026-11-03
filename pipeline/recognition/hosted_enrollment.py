@@ -1555,6 +1555,7 @@ class HostedEnrollmentSync:
         *,
         confirmed_encounter_ids: list[str] | None = None,
         capture_ids: list[str] | None = None,
+        lifecycle_profile_id: str | None = None,
     ) -> dict[str, Any]:
         """Publish one operator-confirmed profile as source-backed enrollment."""
         if not self.worker_token:
@@ -1568,6 +1569,9 @@ class HostedEnrollmentSync:
             export_options["confirmed_encounter_ids"] = confirmed_encounter_ids
         if capture_ids is not None:
             export_options["capture_ids"] = capture_ids
+        if lifecycle_profile_id is not None:
+            export_options["lifecycle_profile_id"] = lifecycle_profile_id
+            export_options["registry_path"] = self.runtime.registry_path
         profile = candidate_profile_export(candidate_db_path, encounter_id, **export_options)
         backend_id = str(profile["backend_id"])
         active_backend = str(self.runtime._embedder_proxy.backend_id)

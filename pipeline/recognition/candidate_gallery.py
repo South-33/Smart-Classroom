@@ -1210,14 +1210,14 @@ class CandidateFaceStore:
             item.quality_json,
         )
 
-    def flush(self) -> int:
+    def flush(self, *, force_lifecycle: bool = False) -> int:
         # Encoding stays off the camera thread. Serialize flushes so a later
         # replacement cannot commit before the source it supersedes.
         with self._flush_lock:
             flushed = self._flush_pending()
             # Lifecycle persistence is intentionally downstream of durable
             # capture writes. A sidecar failure must not lose native evidence.
-            self._refresh_lifecycle_state_safely()
+            self._refresh_lifecycle_state_safely(force=force_lifecycle)
             return flushed
 
     def _flush_pending(self) -> int:
@@ -1870,8 +1870,10 @@ def candidate_profile_export(
     max_samples: int = 5,
     confirmed_encounter_ids: list[str] | None = None,
     capture_ids: list[str] | None = None,
+    lifecycle_profile_id: str | None = None,
+    registry_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Return one explicitly linked profile for source-backed enrollment."""
+    """Return one exact review or persisted-lifecycle source snapshot."""
     source = Path(path)
     target = str(encounter_id).strip()
     if not target:
@@ -1886,28 +1888,60 @@ def candidate_profile_export(
         database.row_factory = sqlite3.Row
         _require_candidate_schema(database)
         encounter_ids = _existing_encounter_ids(database)
-        topology = replay_review_topology(
-            encounter_ids,
-            _read_actions(database),
-        )
-        members = next(
-            (tuple(group) for group in topology["profiles"] if target in group),
-            None,
-        )
-        if members is None:
-            raise ValueError("encounter is not available")
-        if confirmed_encounter_ids is not None:
-            members = tuple(sorted(set(confirmed_encounter_ids)))
-            if target not in members or not set(members).issubset(encounter_ids):
-                raise ValueError("confirmed profile encounters are no longer available")
-            if any(set(pair).issubset(members) for pair in topology["cannot_link_pairs"]):
-                raise ValueError("different-person review evidence blocks this promotion")
-        elif len(members) < 2:
-            raise ValueError(
-                "promotion requires at least two encounters explicitly reviewed as the same person"
+        lifecycle_id = str(lifecycle_profile_id or "").strip()
+        if lifecycle_id:
+            if registry_path is None or confirmed_encounter_ids is None or capture_ids is None:
+                raise ValueError("automatic lifecycle naming requires its exact source snapshot")
+            persisted = _load_persisted_lifecycle_state(
+                source.with_name("half_lifecycle_state.json"),
+                _capture_rows(database),
+                Path(registry_path),
             )
+            if persisted is None:
+                raise ValueError("automatic lifecycle state changed; refresh the profile before naming it")
+            state = next(
+                (
+                    item
+                    for item in persisted["lifecycle"].get("half_profile_states") or []
+                    if str(item.get("profile_id") or "") == lifecycle_id
+                ),
+                None,
+            )
+            if state is None:
+                raise ValueError("automatic lifecycle profile changed; refresh before naming it")
+            members = tuple(str(value) for value in state.get("encounter_ids") or [])
+            supplied_members = [str(value) for value in confirmed_encounter_ids]
+            if (
+                not members
+                or target != members[0]
+                or len(supplied_members) != len(set(supplied_members))
+                or set(supplied_members) != set(members)
+                or not set(members).issubset(encounter_ids)
+            ):
+                raise ValueError("automatic lifecycle encounters changed; refresh before naming it")
+        else:
+            topology = replay_review_topology(
+                encounter_ids,
+                _read_actions(database),
+            )
+            members = next(
+                (tuple(group) for group in topology["profiles"] if target in group),
+                None,
+            )
+            if members is None:
+                raise ValueError("encounter is not available")
+            if confirmed_encounter_ids is not None:
+                members = tuple(sorted(set(confirmed_encounter_ids)))
+                if target not in members or not set(members).issubset(encounter_ids):
+                    raise ValueError("confirmed profile encounters are no longer available")
+                if any(set(pair).issubset(members) for pair in topology["cannot_link_pairs"]):
+                    raise ValueError("different-person review evidence blocks this promotion")
+            elif len(members) < 2:
+                raise ValueError(
+                    "promotion requires at least two encounters explicitly reviewed as the same person"
+                )
         placeholders = ",".join("?" for _ in members)
-        rows = database.execute(
+        member_rows = database.execute(
             "SELECT capture_id,encounter_id,created_at,track_id,frame_index,"
             "timestamp_ms,backend_id,embedding,embedding_dim,embedding_norm,"
             "face_png,face_sha256,face_bbox_json,quality_json "
@@ -1915,11 +1949,23 @@ def candidate_profile_export(
             "ORDER BY encounter_id,timestamp_ms,capture_id",
             members,
         ).fetchall()
+        rows = member_rows
         if capture_ids is not None:
-            selected_ids = set(capture_ids)
-            rows = [row for row in rows if str(row["capture_id"]) in selected_ids]
+            selected_ids = {str(value) for value in capture_ids}
+            rows = [row for row in member_rows if str(row["capture_id"]) in selected_ids]
             if not selected_ids or {str(row["capture_id"]) for row in rows} != selected_ids:
                 raise ValueError("reviewed face samples changed; refresh the profile before naming it")
+            if lifecycle_id:
+                eligible_ids = {
+                    str(row["capture_id"])
+                    for row in member_rows
+                    if capture_quality(row)["eligible"]
+                }
+                if (
+                    len(capture_ids) != len(selected_ids)
+                    or selected_ids != eligible_ids
+                ):
+                    raise ValueError("automatic lifecycle source faces changed; refresh before naming it")
     if not rows:
         raise ValueError("reviewed profile has no retained candidate faces")
     if any(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") != CAPTURE_CONTRACT for row in rows):
@@ -1981,7 +2027,7 @@ def candidate_profile_export(
             "quality": quality if isinstance(quality, dict) else {},
         })
     return {
-        "profile_id": _profile_id(members),
+        "profile_id": lifecycle_id or _profile_id(members),
         "encounter_ids": list(members),
         "backend_id": next(iter(backend_ids)),
         "embedding_dim": next(iter(dimensions)),
