@@ -19,6 +19,9 @@
     "checkpoint_sha256": "428a9f6d32c77eb282767234b2df65d799b89fbc5c467d7e68b8491562a2246f"
   },
   "development": {
+    "train_seed": 2026110411,
+    "dev_seed": 2026110412,
+    "seed_provenance_note": "This job was launched concurrently with the anonymous-correspondence diagnostic before those same development seed numbers were recorded as consumed there. Treat this result as synthetic development rejection evidence only, not as an independent candidate-blind gate.",
     "train_worlds": 510,
     "dev_worlds": 462,
     "train_steps": 129642,
@@ -73,5 +76,6 @@
     "multi_crossing_tp": "122 -> 123"
   },
   "reason": "The frozen-backbone head retrain recovered one multi-crossing event but added three false events and three duplicates, reduced aggregate F1, and did not recover any tangential exit. This fails the synthetic development no-regression rule and does not justify fresh holdout or reviewed-real scoring.",
+  "consumed_development_seeds": [2026110411, 2026110412],
   "promotion": "none_P065_retained"
 }
