@@ -1,0 +1,123 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Reproduce the reviewed low-score exit mechanism after corrected full-resolution RGB perception without copying reviewed boxes, confidences, timing, tracker IDs or detector dropout into synthetic data.",
+  "data_policy": {
+    "reviewed_real_use": "diagnosis_only",
+    "synthetic_selection": "source-track continuity and rendered fragment shape only",
+    "training_or_calibration": "none",
+    "note": "The reviewed miss defines the mechanism to reproduce. All path geometry, body height, detector outputs, tracker behavior and Passage scores in the candidate are synthetic or production-derived from synthetic RGB."
+  },
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "reviewed_reference": {
+    "session": "20261102_154149_abbea579",
+    "event": "exit-00007600-00008667",
+    "primary_exit_peak": 0.227435,
+    "final_source_track": {
+      "bbox_width_fraction": 0.020313,
+      "bbox_height_fraction": 0.265741,
+      "detection_confidence": 0.199951,
+      "track_id": 970
+    },
+    "lifecycle": "The source track narrows over many frames, is lost for two frames, then the same TrackTrack ID reacquires and remains attached through the final tall narrow fragment.",
+    "interpretation": "The causal reconstruction target is gradual source-edge narrowing with a low-confidence tracked tail and later destination support. The exact two-frame reacquisition gap is diagnostic detail, not assumed causal."
+  },
+  "renderer_owner": {
+    "rendered_observation_sha256": "4b85d13d5739e00036f41e0d66813ff01893bbc022e8f7dd9c7eb2bd6ef9aa4b",
+    "blender_worker_sha256": "41420ca21ecf5b1fbd51210c014d8e33d25efb4b424534127dbecceb2e40330c",
+    "animation_phase": "path_distance_over_scaled_root_stride",
+    "change": "Owned trajectory renders advance the walk cycle by accumulated physical path distance instead of wall-clock time. The actor still follows the owned root path, height and lifetime.",
+    "verification": {
+      "focused_render_tests": "23 passed",
+      "passage_test_suite": "268 passed"
+    }
+  },
+  "geometry_selection": {
+    "scope": "predetermined 3x3 tangential radius/bearing sweep",
+    "resolution_px": [
+      640,
+      360
+    ],
+    "fps": 15.0,
+    "radii_m": [
+      1.0,
+      1.5,
+      2.0
+    ],
+    "end_bearings_deg": [
+      -60.0,
+      -63.0,
+      -65.0
+    ],
+    "start_bearing_deg": -35.0,
+    "selection_rule": "Retain every declared case and select by source TrackTrack continuity plus rendered width/height/confidence shape only. Passage score is not used.",
+    "protocol_sha256": "3b4437a4ce78c9e5e6cb97a4b5da0316384e2835b4766e5b86a4c7a721136200",
+    "summary_sha256": "991ceaa5cde02d07b041676f11ad47b6699f01334d824cfaa60b02332c2a7aa5",
+    "selected": {
+      "radius_m": 2.0,
+      "end_bearing_deg": -60.0,
+      "reason": "This case retained one source track ID and ended near the reviewed fragment envelope: approximately 5.2% frame width, 30.8% frame height and 0.205 detector confidence at 640x360."
+    }
+  },
+  "full_resolution_transfer": {
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "fps": 15.0,
+    "actor_height_m": 1.7,
+    "pair_summary_sha256": "7f3d8a401bbdccb1715e4846576ccf22073ea088dd03690e9ca8f30e5d9e46ea",
+    "positive_render_spec_sha256": "8b7db358ff19347fcf2af5b6dcc7a21c2512ae627705836175e19186db284dc3",
+    "positive_runtime_tape_sha256": "64800f61b129c1e1e5e74655bcd07d2bb8509f805686af614af7acbd7e3beefa",
+    "control_runtime_tape_sha256": "b62cd1f3096af814da55572df97d412b5b06b6d70737f3fe1a580a59612740ec",
+    "positive": {
+      "truth_crossing_ms": 2681.431868,
+      "primary_exit_peak": 0.183361,
+      "exit_event_count": 0,
+      "source_track_ids": [
+        1
+      ],
+      "source_last": {
+        "from_crossing_ms": -548.099,
+        "bbox_width_fraction": 0.063542,
+        "bbox_height_fraction": 0.316667,
+        "detection_confidence": 0.195623,
+        "pose_keypoints_at_025": 4
+      },
+      "destination_first": {
+        "from_crossing_ms": 1051.901,
+        "bbox_width_fraction": 0.042188,
+        "bbox_height_fraction": 0.411111,
+        "detection_confidence": 0.530923
+      },
+      "track_gap_ms": 1600.0,
+      "detection_gap_ms": 1066.667,
+      "interpretation": "The corrected RGB route produces a genuine low-score P065 miss while a destination track forms. One source TrackTrack ID narrows smoothly from roughly 19% to 6.35% frame width and finishes at nearly the reviewed confidence/height regime."
+    },
+    "matched_turnback_control": {
+      "min_root_y_m": 0.22109999,
+      "primary_exit_peak": 0.17061,
+      "exit_event_count": 0,
+      "interpretation": "The matched shared source-edge prefix does not produce a false exit when the actor turns back inside."
+    },
+    "independent_comparison": {
+      "radius_m": 1.5,
+      "end_bearing_deg": -60.0,
+      "positive_primary_exit_peak": 0.172816,
+      "control_primary_exit_peak": 0.17937,
+      "positive_exit_event_count": 0,
+      "control_exit_event_count": 0,
+      "positive_source_last_width_fraction": 0.080208,
+      "positive_source_last_height_fraction": 0.288889,
+      "positive_source_last_confidence": 0.746156,
+      "decision": "Keep as sensitivity evidence only. It matches height well but detector confidence is much higher than the reviewed fragment, so the 2.0 m case remains the better observation reconstruction."
+    }
+  },
+  "rejected_followup": {
+    "constant_depth_absolute_lateral_grid": "Stopped after four declared cases because the geometry kept the actor physically too close and about 38-39% frame width. The grid did not test the intended narrow-fragment regime efficiently.",
+    "constant_forward_depth_grid": "The first two valid cases confirmed that forward-depth control can stabilize apparent height, but they remained too wide; the third path left the intended inside-only geometry. Do not use these partial grids as model evidence."
+  },
+  "decision": "The low-score reviewed mechanism is now reproduced after corrected RGB perception with a matched no-crossing control. The exact reviewed two-frame same-ID reacquisition gap is not necessary for the low-score failure, because the selected positive keeps one continuous ID and still misses. Resume model/representation work only through an independent varied synthetic tangential-edge family with matched turnback controls. Do not train directly on this single selected pair, and keep reviewed recordings evaluation-only."
+}

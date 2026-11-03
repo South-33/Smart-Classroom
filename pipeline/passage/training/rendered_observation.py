@@ -155,6 +155,8 @@ def sampled_actor_trajectory(
     duration_seconds = intervals / float(fps)
     samples: list[dict[str, Any]] = []
     previous_heading = tuple(float(value) for value in final_state[1])
+    previous_position: tuple[float, float, float] | None = None
+    path_distance_m = 0.0
     for source_frame in range(intervals + 1):
         relative_ms = source_frame / float(fps) * 1000.0
         actor_ms = min(float(actor.end_ms), float(actor.start_ms) + relative_ms)
@@ -162,20 +164,30 @@ def sampled_actor_trajectory(
         if state is None:
             raise RuntimeError(f"actor_state missing inside owned lifetime at {actor_ms:.3f} ms")
         position, heading = state
+        position_xyz = tuple(float(value) for value in position)
         heading_xy = (float(heading[0]), float(heading[1]))
         if math.hypot(*heading_xy) <= 1e-9:
             heading_xy = previous_heading
         else:
             previous_heading = heading_xy
+        actor_present = relative_ms <= lifetime_ms + 1e-9
+        if actor_present:
+            if previous_position is not None:
+                path_distance_m += math.hypot(
+                    position_xyz[0] - previous_position[0],
+                    position_xyz[1] - previous_position[1],
+                )
+            previous_position = position_xyz
         samples.append(
             {
                 "source_frame": source_frame,
                 "timestamp_ms": round(relative_ms, 6),
                 "actor_timestamp_ms": round(actor_ms, 6),
-                "position_m": [round(float(value), 8) for value in position],
+                "position_m": [round(value, 8) for value in position_xyz],
                 "heading_xy": [round(float(value), 8) for value in heading_xy],
                 "held_after_actor_end": relative_ms > lifetime_ms + 1e-9,
-                "actor_present": relative_ms <= lifetime_ms + 1e-9,
+                "actor_present": actor_present,
+                "path_distance_m": round(path_distance_m, 8),
             }
         )
     return {
@@ -185,6 +197,7 @@ def sampled_actor_trajectory(
         "actor_start_ms": round(float(actor.start_ms), 6),
         "actor_end_ms": round(float(actor.end_ms), 6),
         "post_actor_tail_ms": round(float(post_actor_tail_ms), 6),
+        "animation_phase_source": "path_distance_m",
         "duration_seconds": duration_seconds,
         "samples": samples,
     }
@@ -203,6 +216,8 @@ def _validated_trajectory(
         raise ValueError(
             f"render trajectory must contain {expected} samples for duration/fps; got {len(samples)}"
         )
+    has_path_distance = any("path_distance_m" in row for row in samples)
+    previous_path_distance = -float("inf")
     for index, row in enumerate(samples):
         if int(row.get("source_frame", -1)) != index:
             raise ValueError("render trajectory source_frame values must be contiguous from zero")
@@ -221,6 +236,21 @@ def _validated_trajectory(
             raise ValueError("render trajectory heading_xy must contain a non-zero finite direction")
         if not isinstance(row.get("actor_present", True), bool):
             raise ValueError("render trajectory actor_present must be boolean")
+        if has_path_distance:
+            if "path_distance_m" not in row:
+                raise ValueError(
+                    "render trajectory path_distance_m must be present on every sample"
+                )
+            path_distance = float(row["path_distance_m"])
+            if not math.isfinite(path_distance) or path_distance < 0.0:
+                raise ValueError(
+                    "render trajectory path_distance_m must be finite and non-negative"
+                )
+            if path_distance + 1e-8 < previous_path_distance:
+                raise ValueError(
+                    "render trajectory path_distance_m must be monotone"
+                )
+            previous_path_distance = path_distance
     payload["samples"] = samples
     return payload
 

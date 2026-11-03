@@ -317,11 +317,21 @@ def render(spec_path: Path) -> dict:
     clip_fps = float(spec["clip_fps"])
     source_frames = int(round(float(spec["duration_seconds"]) * fps)) + 1
     trajectory_samples = None
+    trajectory_phase_from_distance = False
+    stride_distance_m = math.hypot(float(stride.x), float(stride.y))
     if spec.get("trajectory") is not None:
         trajectory_samples = list(spec["trajectory"].get("samples") or ())
         if len(trajectory_samples) != source_frames:
             raise RuntimeError(
                 f"render trajectory has {len(trajectory_samples)} samples; expected {source_frames}"
+            )
+        trajectory_phase_from_distance = (
+            str(spec["trajectory"].get("animation_phase_source") or "")
+            == "path_distance_m"
+        )
+        if trajectory_phase_from_distance and stride_distance_m <= 0.05:
+            raise RuntimeError(
+                "render trajectory distance-driven animation requires a usable root stride"
             )
     action_start = float(action.frame_range[0])
     samples: list[dict] = []
@@ -330,7 +340,14 @@ def render(spec_path: Path) -> dict:
     render_started = time.perf_counter()
     for source_frame in range(source_frames):
         timestamp_ms = source_frame / fps * 1000.0
-        animation_frame = source_frame / fps * clip_fps
+        if trajectory_phase_from_distance:
+            animation_frame = (
+                float(trajectory_samples[source_frame]["path_distance_m"])
+                / stride_distance_m
+                * clip_frames
+            )
+        else:
+            animation_frame = source_frame / fps * clip_fps
         cycle = int(math.floor(animation_frame / clip_frames))
         phase = action_start + (animation_frame - cycle * clip_frames)
         if trajectory_samples is None:
@@ -357,6 +374,11 @@ def render(spec_path: Path) -> dict:
                 "timestamp_ms": round(timestamp_ms, 6),
                 "animation_frame": round(phase, 6),
                 "cycle": cycle,
+                "path_distance_m": (
+                    None
+                    if trajectory_samples is None
+                    else trajectory_samples[source_frame].get("path_distance_m")
+                ),
                 "root_m": [round(float(value), 8) for value in root_world],
                 "actor_present": (
                     True
@@ -394,6 +416,11 @@ def render(spec_path: Path) -> dict:
         "clip_frame_range": [float(action.frame_range[0]), float(action.frame_range[1])],
         "actor_geometry": actor_geometry,
         "root_stride_m": [round(float(value), 8) for value in stride],
+        "trajectory_animation_phase": (
+            "fixed_clock"
+            if trajectory_samples is None or not trajectory_phase_from_distance
+            else "path_distance_over_scaled_root_stride"
+        ),
         "trajectory": (
             None
             if spec.get("trajectory") is None

@@ -1,0 +1,112 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Reclassify the current P037 regression by causal Passage support and test the only mechanism-matched low-score subset through corrected full-resolution RGB perception before any further model work.",
+  "data_policy": "synthetic_only; reviewed real evidence selected the mechanism question but no real label, feature tape, threshold or pixel entered optimization or candidate selection",
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "family": {
+    "path": "pipeline/passage/training/reconstructions/p037_inside_camera_approach_then_exit_left.json",
+    "sha256": "52373f062d4fbcd093b93db7906baa07b4d1ca3d3a0b8d6dd3fe1abeea44378f",
+    "split": "production-runtime-synthetic-eval",
+    "base_seed": 38038,
+    "worlds": 64
+  },
+  "current_runtime_gate": {
+    "tp": 20,
+    "fn": 44,
+    "observable_truth_events": 58,
+    "observable_misses": 38
+  },
+  "support_diagnosis": {
+    "above_threshold_candidate_missing_destination_arrival": 30,
+    "missing_destination_worlds_with_any_outside_passage_observation": 0,
+    "low_score_misses": 14,
+    "observable_low_score_misses": 8,
+    "low_score_misses_with_any_outside_passage_observation": 5,
+    "observable_low_score_misses_with_destination_arrival": [
+      12,
+      21,
+      41,
+      47
+    ],
+    "interpretation": "Most P037 misses cannot settle regardless of neural score because the procedural observer supplies no Passage-visible outside track. The only family-observable low-score misses with destination support are indices 12, 21, 41 and 47."
+  },
+  "rendered_transfer": {
+    "selection_rule": "Select all current 64-world P037 misses that are family-observable, below both lane thresholds near truth, and have a procedural outside destination-arrival support edge.",
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "fps": 15.0,
+    "actor_asset_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
+    "render_owner_sha256": "e388bb25e7d90f6fbf7c68ed826d83b8fd459685ec3dd2c7328c970efb634c61",
+    "blender_worker_sha256": "10d896f490fbb8d294152f151396af03683eafaa4bb159305a53727f75cb2cae",
+    "cases": [
+      {
+        "index": 12,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:12:2109437967576170372",
+        "actor_height_m": 1.72508928293592,
+        "procedural_primary_exit_peak": 0.442838,
+        "procedural_overflow_exit_peak": 0.09862,
+        "procedural_destination_arrival_edges": 1,
+        "rendered_exit_peak": 0.688302,
+        "rendered_exit_event_count": 1,
+        "rendered_track_gap_ms": 733.333,
+        "rendered_source_last_from_crossing_ms": -400.862,
+        "rendered_destination_first_from_crossing_ms": 332.472,
+        "root_xy_max_error_m": 3.5057096251154166e-07
+      },
+      {
+        "index": 21,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:21:6983790382558027703",
+        "actor_height_m": 1.6795066671819932,
+        "procedural_primary_exit_peak": 0.160348,
+        "procedural_overflow_exit_peak": 0.06446,
+        "procedural_destination_arrival_edges": 1,
+        "rendered_exit_peak": 0.728115,
+        "rendered_exit_event_count": 1,
+        "rendered_track_gap_ms": 600.0,
+        "rendered_source_last_from_crossing_ms": -534.014,
+        "rendered_destination_first_from_crossing_ms": 65.986,
+        "root_xy_max_error_m": 3.605551275783214e-07
+      },
+      {
+        "index": 41,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:41:16677685811443025428",
+        "actor_height_m": 1.6122435070283296,
+        "procedural_primary_exit_peak": 0.117823,
+        "procedural_overflow_exit_peak": 0.060676,
+        "procedural_destination_arrival_edges": 1,
+        "rendered_exit_peak": 0.659664,
+        "rendered_exit_event_count": 1,
+        "rendered_track_gap_ms": 266.667,
+        "rendered_source_last_from_crossing_ms": -278.454,
+        "rendered_destination_first_from_crossing_ms": -11.788,
+        "root_xy_max_error_m": 3.512833615013883e-07
+      },
+      {
+        "index": 47,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:47:391125452416101032",
+        "actor_height_m": 1.896248203890508,
+        "procedural_primary_exit_peak": 0.321783,
+        "procedural_overflow_exit_peak": 0.113292,
+        "procedural_destination_arrival_edges": 1,
+        "rendered_exit_peak": 0.692102,
+        "rendered_exit_event_count": 1,
+        "rendered_track_gap_ms": 200.0,
+        "rendered_source_last_from_crossing_ms": -360.371,
+        "rendered_destination_first_from_crossing_ms": -160.371,
+        "root_xy_max_error_m": 2.8000000007466497e-07
+      }
+    ],
+    "aggregate": {
+      "rendered_exits": 4,
+      "total": 4,
+      "misses": 0
+    },
+    "interpretation": "All four mechanism-matched procedural low-score misses become correct P065 exits after owned height/lifetime full-resolution RGB is processed by production detector, TrackTrack and pose. P037 therefore does not currently transfer the reviewed low-score edge-miss mechanism."
+  },
+  "decision": "Retire aggregate P037 recall as a model-work gate for the reviewed low-score edge miss. Keep P037/P038 as observer, tracker-support and matched no-crossing regression coverage. Do not train another P037 exit expert from this family. Reconstruct a synthetic case that preserves both destination support and the low-score miss after corrected RGB perception before model or representation work resumes."
+}

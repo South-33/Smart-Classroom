@@ -64,6 +64,7 @@ def test_sampled_actor_trajectory_uses_owned_path_and_holds_only_tail() -> None:
     )
 
     assert trajectory["source"] == "pipeline.passage.training.worlds.actor_state"
+    assert trajectory["animation_phase_source"] == "path_distance_m"
     assert trajectory["duration_seconds"] == pytest.approx(2.8)
     assert len(trajectory["samples"]) == 29
     assert trajectory["samples"][0]["held_after_actor_end"] is False
@@ -78,6 +79,11 @@ def test_sampled_actor_trajectory_uses_owned_path_and_holds_only_tail() -> None:
     assert trajectory["samples"][17]["position_m"][1] > 0.0
     assert trajectory["samples"][18]["position_m"][1] < 0.0
     assert trajectory["samples"][20]["position_m"][1] < 0.0
+    distances = [row["path_distance_m"] for row in trajectory["samples"]]
+    assert distances[0] == 0.0
+    assert distances[20] > 0.0
+    assert distances == sorted(distances)
+    assert distances[-1] == distances[20]
 
 
 def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Path) -> None:
@@ -107,6 +113,7 @@ def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Pat
     )
 
     assert spec["trajectory"]["scenario"] == "inside_camera_approach_then_exit_left"
+    assert spec["trajectory"]["animation_phase_source"] == "path_distance_m"
     assert len(spec["trajectory"]["samples"]) == 19
     assert spec["trajectory"]["samples"][-1]["actor_present"] is False
     bad = dict(trajectory)
@@ -122,6 +129,26 @@ def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Pat
             route_x_m=2.9,
             clip="Walk_Loop",
             trajectory=bad,
+        )
+
+    bad_distance = dict(trajectory)
+    bad_distance["samples"] = [
+        dict(row) for row in trajectory["samples"]
+    ]
+    bad_distance["samples"][4]["path_distance_m"] = (
+        bad_distance["samples"][3]["path_distance_m"] - 0.1
+    )
+    with pytest.raises(ValueError, match="path_distance_m must be monotone"):
+        rendered.build_render_spec(
+            output_dir=tmp_path,
+            direction="exit",
+            fps=10.0,
+            duration_seconds=trajectory["duration_seconds"],
+            width=640,
+            height=360,
+            route_x_m=2.9,
+            clip="Walk_Loop",
+            trajectory=bad_distance,
         )
 
 
