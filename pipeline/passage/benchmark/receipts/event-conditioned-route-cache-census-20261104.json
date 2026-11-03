@@ -1,0 +1,146 @@
+{
+  "assigned_extra_truth_events": 13,
+  "counts": {
+    "continuous_stream": 8,
+    "dense_crowd": 32,
+    "handoff_robustness": 8,
+    "local_multiplicity": 64,
+    "multi_crossing": 32,
+    "tangential_edge_transfer": 8
+  },
+  "date": "2026-11-04",
+  "debug_seed": 2026112690,
+  "decision": "route_cache_representation_eligible_for_fresh_information_gate",
+  "extra_actor_mapping_coverage": 0.9230769230769231,
+  "extra_actors_mapped_to_unambiguous_local_routes": 12,
+  "extra_truth_actors": 13,
+  "identity_policy": "Synthetic actor identity is scorer-only and measures oracle route coverage after runtime-visible route histories are built. Numeric camera-local tracker IDs are routing keys only and never model features or cross-camera identity.",
+  "incomplete_decisions": 0,
+  "kind": "passage_event_conditioned_route_cache_census",
+  "lesson": "Waiting for source-track retirement failed causal coverage, but retaining recently represented anonymous inside routes does not. A 3000 ms cache covers 10/11 positive split events and 12/13 extra actors at the existing event-conditioned decision time. Candidate competition remains nontrivial (positive median 3, p95 10), so the next step must train/evaluate route competition under an already-settled P065 event rather than emit a free-standing residual or use raw cardinality.",
+  "multiplicity_window_ms": 1500.0,
+  "p065_exit_events": 116,
+  "p065_truth_matched_exit_events": 108,
+  "positive_families": {
+    "dense_crowd": {
+      "events": 2,
+      "extra_truth": 2
+    },
+    "local_multiplicity": {
+      "events": 1,
+      "extra_truth": 1
+    },
+    "multi_crossing": {
+      "events": 8,
+      "extra_truth": 10
+    }
+  },
+  "positive_split_events": 11,
+  "production_action": "none_P065_retained",
+  "provenance_note": "The diagnostic was run once on debug seed 2026112690. This receipt records that observed output; the seed is consumed and was not rerun to create the receipt.",
+  "reviewed_real_used": false,
+  "route_cache_ttls_ms": [
+    350.0,
+    700.0,
+    1000.0,
+    1500.0,
+    2000.0,
+    3000.0
+  ],
+  "schema_version": 1,
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "ttl_summary": {
+    "1000": {
+      "any_positive_event_coverage": 0.7272727272727273,
+      "candidate_set_all": {
+        "max": 10,
+        "median": 2,
+        "p95": 9
+      },
+      "candidate_set_positive": {
+        "max": 9,
+        "median": 3,
+        "p95": 9
+      },
+      "complete_positive_event_coverage": 0.6363636363636364,
+      "extra_actor_coverage": 0.6923076923076923
+    },
+    "1500": {
+      "any_positive_event_coverage": 0.8181818181818182,
+      "candidate_set_all": {
+        "max": 11,
+        "median": 2,
+        "p95": 9
+      },
+      "candidate_set_positive": {
+        "max": 9,
+        "median": 3,
+        "p95": 9
+      },
+      "complete_positive_event_coverage": 0.7272727272727273,
+      "extra_actor_coverage": 0.7692307692307693
+    },
+    "2000": {
+      "any_positive_event_coverage": 0.8181818181818182,
+      "candidate_set_all": {
+        "max": 12,
+        "median": 2,
+        "p95": 9
+      },
+      "candidate_set_positive": {
+        "max": 9,
+        "median": 3,
+        "p95": 9
+      },
+      "complete_positive_event_coverage": 0.7272727272727273,
+      "extra_actor_coverage": 0.7692307692307693
+    },
+    "3000": {
+      "any_positive_event_coverage": 0.9090909090909091,
+      "candidate_set_all": {
+        "max": 14,
+        "median": 2,
+        "p95": 10
+      },
+      "candidate_set_positive": {
+        "max": 10,
+        "median": 3,
+        "p95": 10
+      },
+      "complete_positive_event_coverage": 0.9090909090909091,
+      "extra_actor_coverage": 0.9230769230769231
+    },
+    "350": {
+      "any_positive_event_coverage": 0.5454545454545454,
+      "candidate_set_all": {
+        "max": 9,
+        "median": 1,
+        "p95": 8
+      },
+      "candidate_set_positive": {
+        "max": 8,
+        "median": 2,
+        "p95": 8
+      },
+      "complete_positive_event_coverage": 0.36363636363636365,
+      "extra_actor_coverage": 0.46153846153846156
+    },
+    "700": {
+      "any_positive_event_coverage": 0.7272727272727273,
+      "candidate_set_all": {
+        "max": 10,
+        "median": 2,
+        "p95": 8
+      },
+      "candidate_set_positive": {
+        "max": 8,
+        "median": 2,
+        "p95": 8
+      },
+      "complete_positive_event_coverage": 0.5454545454545454,
+      "extra_actor_coverage": 0.6153846153846154
+    }
+  },
+  "worlds": 159
+}

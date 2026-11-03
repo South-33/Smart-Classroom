@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-04",
+  "diagnosis": "The rejected 2501 event-conditioned helper gated routes on source-end lifecycle decision_timestamp_ms. Fresh diagnostic 2603 shows that the underlying track evidence and recent route history are usually present by the event split deadline while the lifecycle decision is not yet available at all. The 2501 30% coverage failure therefore does not establish missing track evidence; it establishes that retirement-decision timing is too late for this use.",
+  "kind": "passage_event_conditioned_route_history_census",
+  "next_test": "If multiplicity work continues, condition only on an existing P065 exit and pool recent causal inside-route histories directly, without waiting for track retirement. Keep local tracker IDs routing-only and make no free-standing event proposal.",
+  "production_action": "none_P065_retained",
+  "question": "Is the hidden extra crosser already present in camera-local route history by an existing P065 event split deadline, even when the source-end lifecycle decision is not yet available?",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "candidate_route_set_size": {
+        "max": 14,
+        "median": 3,
+        "min": 2,
+        "p95": 7
+      },
+      "extra_truth_events": 14,
+      "extra_truth_route_any": 1.0,
+      "extra_truth_route_unambiguous": 0.9285714285714286,
+      "p065_exit_events": 106,
+      "positive_event_all_extra_route_any": 1.0,
+      "positive_event_all_extra_route_unambiguous": 0.9166666666666666,
+      "positive_split_events": 12,
+      "seed": 2026112601,
+      "source_end_evidence_by_split": 1.0,
+      "worlds": 179
+    },
+    {
+      "candidate_route_set_size": {
+        "max": 12,
+        "median": 3,
+        "min": 2,
+        "p95": 12
+      },
+      "extra_truth_events": 10,
+      "extra_truth_route_any": 1.0,
+      "extra_truth_route_unambiguous": 1.0,
+      "p065_exit_events": 124,
+      "positive_event_all_extra_route_any": 1.0,
+      "positive_event_all_extra_route_unambiguous": 1.0,
+      "positive_split_events": 9,
+      "seed": 2026112602,
+      "source_end_evidence_by_split": 1.0,
+      "worlds": 179
+    },
+    {
+      "by_family_positive_split_events": {
+        "dense_crowd": 1,
+        "local_multiplicity": 1,
+        "multi_crossing": 5
+      },
+      "candidate_route_set_size": {
+        "max": 7,
+        "median": 3,
+        "min": 1,
+        "p95": 7
+      },
+      "extra_truth_events": 8,
+      "extra_truth_route_any": 0.875,
+      "extra_truth_route_unambiguous": 0.875,
+      "p065_exit_events": 122,
+      "positive_event_all_extra_route_any": 0.8571428571428571,
+      "positive_event_all_extra_route_unambiguous": 0.8571428571428571,
+      "positive_split_events": 7,
+      "seed": 2026112603,
+      "source_end_evidence_by_split": 0.875,
+      "source_end_lifecycle_decision_by_split": 0.0,
+      "worlds": 179
+    }
+  ],
+  "schema_version": 1,
+  "seed_policy": "2601/2602/2603 are consumed diagnostic seeds and must not be reused for selection.",
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true
+}
