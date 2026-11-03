@@ -20,7 +20,7 @@ import numpy as np
 from pipeline.recognition.candidate_profiles import capture_quality
 
 
-DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v3.json")
+DEFAULT_CANDIDATE_PATH = Path(__file__).with_name("staged_half_candidate_v4.json")
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +38,9 @@ class StagedRules:
     locked_consensus_min_strong: int = 0
     locked_consensus_peak: float | None = None
     locked_consensus_per_crop: float | None = None
+    provisional_consensus_min_strong: int = 0
+    provisional_consensus_peak: float | None = None
+    provisional_consensus_per_crop: float | None = None
 
 
 @dataclass(slots=True)
@@ -174,6 +177,35 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
                 ]
             )
         ),
+        provisional_consensus_min_strong=int(
+            (half.get("provisional_consensus_rescue") or {}).get(
+                "min_strong", 0
+            )
+        ),
+        provisional_consensus_peak=(
+            None
+            if (half.get("provisional_consensus_rescue") or {}).get(
+                "peak_threshold"
+            )
+            is None
+            else float(
+                (half.get("provisional_consensus_rescue") or {})[
+                    "peak_threshold"
+                ]
+            )
+        ),
+        provisional_consensus_per_crop=(
+            None
+            if (half.get("provisional_consensus_rescue") or {}).get(
+                "per_crop_threshold"
+            )
+            is None
+            else float(
+                (half.get("provisional_consensus_rescue") or {})[
+                    "per_crop_threshold"
+                ]
+            )
+        ),
     )
     if (
         staged.provisional_creation_min < 1
@@ -197,6 +229,29 @@ def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
             raise ValueError("invalid locked consensus rescue rules")
     elif rescue_values[1] is not None or rescue_values[2] is not None:
         raise ValueError("locked consensus rescue thresholds require min_strong")
+    provisional_rescue_values = (
+        staged.provisional_consensus_min_strong,
+        staged.provisional_consensus_peak,
+        staged.provisional_consensus_per_crop,
+    )
+    provisional_rescue_enabled = staged.provisional_consensus_min_strong > 0
+    if provisional_rescue_enabled:
+        if (
+            staged.provisional_consensus_min_strong < 2
+            or staged.provisional_consensus_peak is None
+            or staged.provisional_consensus_per_crop is None
+            or staged.provisional_consensus_per_crop
+            > staged.provisional_consensus_peak
+            or staged.provisional_consensus_peak >= staged.provisional_match
+        ):
+            raise ValueError("invalid provisional consensus rescue rules")
+    elif (
+        provisional_rescue_values[1] is not None
+        or provisional_rescue_values[2] is not None
+    ):
+        raise ValueError(
+            "provisional consensus rescue thresholds require min_strong"
+        )
     candidate_id = document.get("candidate_id")
     if not isinstance(candidate_id, str) or not candidate_id:
         raise ValueError("frozen candidate requires candidate_id")
@@ -385,13 +440,9 @@ def route_half_lifecycle(
             if target is None:
                 full_best = full_ranked[0][1] if full_ranked else -1.0
                 half_best = half_ranked[0][1] if half_ranked else -1.0
-                rescued_locked = False
+                rescued_half = False
                 if (
                     full_best <= rules.novelty_ceiling
-                    and rules.locked_consensus_min_strong >= 2
-                    and len(strong) >= rules.locked_consensus_min_strong
-                    and rules.locked_consensus_peak is not None
-                    and rules.locked_consensus_per_crop is not None
                     and half_ranked
                 ):
                     rescue_id, rescue_best = half_ranked[0]
@@ -413,19 +464,42 @@ def route_half_lifecycle(
                         _score(vector.reshape(1, -1), rescue_profile.references)
                         for _row, vector in strong
                     ]
+                    margin_ok = rescue_best - second_value >= rules.margin
                     if (
                         rescue_profile.state == "locked"
+                        and rules.locked_consensus_min_strong >= 2
+                        and len(strong) >= rules.locked_consensus_min_strong
+                        and rules.locked_consensus_peak is not None
+                        and rules.locked_consensus_per_crop is not None
                         and rescue_best >= rules.locked_consensus_peak
-                        and rescue_best - second_value >= rules.margin
+                        and margin_ok
                         and min(per_crop) >= rules.locked_consensus_per_crop
                     ):
                         target = rescue_id
                         action = "match_locked"
                         reason = "locked_multi_crop_consensus"
                         rescue_profile.encounter_ids.append(encounter["encounter_id"])
-                        rescued_locked = True
+                        rescued_half = True
+                    elif (
+                        rescue_profile.state == "provisional"
+                        and rules.provisional_consensus_min_strong >= 2
+                        and len(strong) >= rules.provisional_consensus_min_strong
+                        and rules.provisional_consensus_peak is not None
+                        and rules.provisional_consensus_per_crop is not None
+                        and rescue_best >= rules.provisional_consensus_peak
+                        and margin_ok
+                        and min(per_crop)
+                        >= rules.provisional_consensus_per_crop
+                    ):
+                        target = rescue_id
+                        action = "match_provisional"
+                        reason = "provisional_multi_crop_consensus"
+                        rescue_profile.encounter_ids.append(encounter["encounter_id"])
+                        # Reuse only: moderate independent evidence does not
+                        # mature the profile, lock it, or replace references.
+                        rescued_half = True
 
-                if rescued_locked:
+                if rescued_half:
                     pass
                 elif full_best > rules.novelty_ceiling:
                     reason = "full_identity_gray_zone"
@@ -489,6 +563,9 @@ def route_half_lifecycle(
             "locked_consensus_min_strong": rules.locked_consensus_min_strong,
             "locked_consensus_peak": rules.locked_consensus_peak,
             "locked_consensus_per_crop": rules.locked_consensus_per_crop,
+            "provisional_consensus_min_strong": rules.provisional_consensus_min_strong,
+            "provisional_consensus_peak": rules.provisional_consensus_peak,
+            "provisional_consensus_per_crop": rules.provisional_consensus_per_crop,
         },
         "routing_input_captures": sum(len(rows) for rows in datasets),
         "full_profiles_loaded": len(full_references),

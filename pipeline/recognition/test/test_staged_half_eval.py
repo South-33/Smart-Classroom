@@ -101,6 +101,26 @@ def test_retention_evidence_protects_mature_and_lock_defining_encounters() -> No
     }
 
 
+def test_v4_reuse_only_consensus_does_not_expand_state_retention() -> None:
+    rows = [
+        _row(1, 0, encounter="provisional-root"),
+        _row(2, 0, encounter="provisional-root"),
+        _row(3, 52, encounter="consensus-return"),
+        _row(4, 54, encounter="consensus-return"),
+        _row(5, 120, encounter="unrelated"),
+        _row(6, 120, encounter="unrelated"),
+    ]
+    _v3_id, v3_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+    _v4_id, v4_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v4.json")
+    )
+
+    assert retention_evidence_encounters(rows, rules=v3_rules) == set()
+    assert retention_evidence_encounters(rows, rules=v4_rules) == set()
+
+
 def test_truth_does_not_select_routing_inputs_or_targets() -> None:
     rows = [
         _row(1, 0, encounter="first"),
@@ -276,6 +296,71 @@ def test_v3_locked_consensus_rescue_rejects_single_crop_and_provisional_profile(
 
     assert provisional["trace"][1]["target"] is None
     assert provisional["trace"][1]["reason"] == "half_identity_gray_zone"
+
+
+def test_v4_provisional_consensus_reuses_without_locking_or_updating_refs() -> None:
+    rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 52, encounter="visit-2"),
+        _row(4, 54, encounter="visit-2"),
+    ]
+    _v3_id, v3_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+    v4_id, v4_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v4.json")
+    )
+
+    v3 = replay_staged_half_enrollment([rows], {}, rules=v3_rules)
+    v4 = replay_staged_half_enrollment([rows], {}, rules=v4_rules)
+
+    assert v3["trace"][1]["target"] is None
+    assert v3["trace"][1]["reason"] == "half_identity_gray_zone"
+    assert v4_id == "adaface-staged-provisional-v4"
+    assert v4_rules.provisional_consensus_min_strong == 2
+    assert v4_rules.provisional_consensus_peak == 0.60
+    assert v4_rules.provisional_consensus_per_crop == 0.58
+    assert v4["trace"][1]["target"] == "half:0001"
+    assert v4["trace"][1]["action"] == "match_provisional"
+    assert v4["trace"][1]["reason"] == "provisional_multi_crop_consensus"
+    assert v4["half_profile_states"] == [
+        {
+            "profile_id": "half:0001",
+            "state": "provisional",
+            "encounter_ids": ["visit-1", "visit-2"],
+            "reference_capture_ids": ["S0001", "S0002"],
+            "reviewed_truth": [],
+        }
+    ]
+
+
+def test_v4_provisional_consensus_preserves_full_gray_zone() -> None:
+    rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 52, encounter="visit-2"),
+        _row(4, 54, encounter="visit-2"),
+    ]
+    _candidate_id, v4_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v4.json")
+    )
+    full_reference = np.array(
+        [
+            math.cos(math.radians(125)),
+            math.sin(math.radians(125)),
+        ],
+        dtype=np.float32,
+    )
+
+    result = replay_staged_half_enrollment(
+        [rows],
+        {"registry:0000": [full_reference]},
+        rules=v4_rules,
+    )
+
+    assert result["trace"][1]["target"] is None
+    assert result["trace"][1]["reason"] == "full_identity_gray_zone"
 
 
 def test_v3_locked_consensus_rescue_preserves_full_identity_gray_zone() -> None:
@@ -491,7 +576,7 @@ def test_full_truth_binding_does_not_change_routing() -> None:
 
 def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
     candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
-    assert candidate_id == "adaface-staged-provisional-v3"
+    assert candidate_id == "adaface-staged-provisional-v4"
     assert rules.full_match == RULES.full_match
     assert rules.provisional_match == RULES.provisional_match
     assert rules.mature_match == RULES.mature_match
@@ -500,6 +585,20 @@ def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
     assert rules.locked_consensus_min_strong == 2
     assert rules.locked_consensus_peak == 0.60
     assert rules.locked_consensus_per_crop == 0.54
+    assert rules.provisional_consensus_min_strong == 2
+    assert rules.provisional_consensus_peak == 0.60
+    assert rules.provisional_consensus_per_crop == 0.58
+
+
+def test_v3_candidate_keeps_provisional_consensus_rescue_disabled() -> None:
+    candidate_id, rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+
+    assert candidate_id == "adaface-staged-provisional-v3"
+    assert rules.provisional_consensus_min_strong == 0
+    assert rules.provisional_consensus_peak is None
+    assert rules.provisional_consensus_per_crop is None
 
 
 def test_v2_candidate_keeps_locked_consensus_rescue_disabled() -> None:

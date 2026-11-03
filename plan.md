@@ -897,6 +897,23 @@ one-sided 95% zero-error bound improves only to about 1.25%, so the <=0.1%
 population target remains unestablished. See
 `jetson/receipts/half-enrollment-v3-return-purity-20261103.json`.
 
+Broader physical-visit review adds three clear half-identity return visits from
+the November 2 packets. V3 reuses two of them, so the combined November 2 +
+November 3 half-return cohort is only 7/8 = 87.5%, below the >=90% target. The
+v4 shadow candidate adds one reuse-only provisional consensus path after the
+ordinary 0.64 route declines: at least two strong crops, peak >=0.60, every
+strong crop >=0.58, unchanged 0.06 rival margin and a clear full-identity gray
+zone. It never matures/locks the provisional profile and never replaces its
+references. On the 1,452-capture history it changes exactly six unresolved
+decisions to source-bound visually correct provisional returns; profile count
+(88), lock count (37), third-visit convergence (38/41 = 92.7%) and the 411
+state-defining retention encounters remain unchanged. October stays 36/54;
+combined November 2 improves from 9/13 to 10/13; the combined reviewed physical
+half-return cohort becomes 8/8. The cumulative reviewed v4 return set is 245/245
+with zero observed wrong joins, but its 95% zero-error upper bound is still about
+1.22%, so <=0.1% remains unestablished. See
+`jetson/receipts/half-enrollment-v4-provisional-consensus-20261103.json`.
+
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1

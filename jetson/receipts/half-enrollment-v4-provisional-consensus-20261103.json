@@ -1,0 +1,104 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Recover repeated provisional-profile return visits without weakening profile creation, maturity, lock, full-identity competition or retention state.",
+  "candidate": {
+    "candidate_id": "adaface-staged-provisional-v4",
+    "path": "pipeline/recognition/staged_half_candidate_v4.json",
+    "sha256": "4d200a8adcca49438f008e8b281db57422fb894a4992698baf1112bba8828201",
+    "status": "shadow_only_not_authoritative",
+    "base_candidate": "adaface-staged-provisional-v3",
+    "provisional_consensus_rescue": {
+      "min_strong": 2,
+      "peak_threshold": 0.6,
+      "per_crop_threshold": 0.58,
+      "rival_margin": 0.06,
+      "full_gray_zone_preserved": true,
+      "effect": "reuse provisional profile only; do not mature, lock or replace references"
+    }
+  },
+  "source": {
+    "gallery": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/gallery-full.sqlite3",
+    "gallery_sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9",
+    "routing_input_captures": 1452,
+    "full_profiles_loaded": 6
+  },
+  "v3_to_v4_trace_diff": {
+    "changed_encounters": 6,
+    "all_changes": "unresolved to match_provisional",
+    "all_other_routing_decisions_identical": true,
+    "half_profiles_v3": 88,
+    "half_profiles_v4": 88,
+    "locked_half_profiles_v3": 37,
+    "locked_half_profiles_v4": 37,
+    "v3_unresolved": 440,
+    "v4_unresolved": 434,
+    "v3_match_provisional": 83,
+    "v4_match_provisional": 89,
+    "changes": [
+      {"encounter_id": "1804cc22bd46b8b0", "target": "half:0013", "peak_score": 0.6225107312202454, "minimum_strong_crop_score": 0.6052002906799316, "review": "same person"},
+      {"encounter_id": "8a2670e4e9e12739", "target": "half:0026", "peak_score": 0.6341118216514587, "minimum_strong_crop_score": 0.5824925899505615, "review": "same person"},
+      {"encounter_id": "0d995bcc5e95fe53", "target": "half:0063", "peak_score": 0.6174982786178589, "minimum_strong_crop_score": 0.6111937165260315, "review": "same person"},
+      {"encounter_id": "5670a251be8e5eea", "target": "half:0066", "peak_score": 0.6103432774543762, "minimum_strong_crop_score": 0.6103123426437378, "review": "same person"},
+      {"encounter_id": "e2c679d901bd7d93", "target": "half:0041", "peak_score": 0.6366435289382935, "minimum_strong_crop_score": 0.6285896301269531, "review": "same person"},
+      {"encounter_id": "1d31fa07ef7f514e", "target": "half:0083", "peak_score": 0.6005023121833801, "minimum_strong_crop_score": 0.5912665128707886, "review": "same person"}
+    ]
+  },
+  "reviewed_regression": {
+    "october_28": {
+      "v3": "36/54 correct returns, 18 unresolved",
+      "v4": "36/54 correct returns, 18 unresolved",
+      "mixed_half_profiles": 0,
+      "duplicate_people": 0
+    },
+    "november_2_combined": {
+      "v3": "9/13 correct returns, 4 unresolved",
+      "v4": "10/13 correct returns, 3 unresolved",
+      "mixed_half_profiles": 0,
+      "duplicate_people": 0
+    },
+    "third_visit_convergence": {
+      "v3": "38/41 = 92.7%",
+      "v4": "38/41 = 92.7%",
+      "failed_people": 3,
+      "unresolved_people_excluded": 6
+    }
+  },
+  "physical_return_reuse": {
+    "review_authority": "user-authorized assistant source-bound visual review",
+    "human_attestation": false,
+    "november_2_half_identity_visits": {"v3": "2/3", "v4": "3/3"},
+    "november_3_half_identity_visits": {"v3": "5/5", "v4": "5/5", "unresolved_visit_excluded": 1},
+    "combined": {"v3": "7/8 = 87.5%", "v4": "8/8 = 100%", "target": ">=90%", "target_met_on_reviewed_cohort": true}
+  },
+  "retention": {
+    "v3_protected_encounters": 411,
+    "v4_protected_encounters": 411,
+    "sets_identical": true,
+    "reason": "The provisional consensus rescue is reuse-only and does not define profile references, maturity or lock state, so it does not expand state-defining retention."
+  },
+  "qualification": {
+    "focused_lifecycle_and_gallery_tests": "71 passed",
+    "full_recognition_tests": "337 passed",
+    "diff_check": "passed"
+  },
+  "reviewed_return_purity": {
+    "prior_v3_reviewed_returns": 239,
+    "new_v4_only_reviewed_returns": 6,
+    "cumulative_reviewed_returns": 245,
+    "observed_wrong_person_admissions": 0,
+    "observed_wrong_rate": 0.0,
+    "confidence": 0.95,
+    "one_sided_zero_error_upper_bound": 0.012153026812062317,
+    "target_wrong_rate": 0.001,
+    "target_statistically_established": false,
+    "independent_zero_error_admissions_needed": 2995,
+    "independence_caution": "Repeated visits from the same people can be correlated, so the binomial bound is optimistic unless independence is justified."
+  },
+  "limits": [
+    "The reviewed physical-return cohort is small and is candidate-selection evidence, not a population accuracy estimate.",
+    "Assistant review is explicitly authorized by the user but is not independent human attestation.",
+    "V4 remains read-only shadow identity state and does not publish or persist automatic half identities.",
+    "The <=0.1% wrong-person-admission target remains statistically unestablished."
+  ],
+  "decision": "Use v4 as the default read-only shadow candidate. Keep v3, v2 and v1 explicit for provenance. Continue accumulating ordinary native return evidence before considering authoritative persistent half-profile state."
+}

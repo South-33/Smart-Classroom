@@ -137,7 +137,7 @@ def test_review_uses_default_full_and_half_competition_without_persisting_links(
     assert report["grouping_role"] == "suggestion_only"
     assert report["automatic_linking"] is False
     assert report["lifecycle"] == {
-        "candidate_id": "adaface-staged-provisional-v3",
+        "candidate_id": "adaface-staged-provisional-v4",
         "full_profiles_loaded": 1,
         "half_profiles": 1,
         "locked_half_profiles": 1,
