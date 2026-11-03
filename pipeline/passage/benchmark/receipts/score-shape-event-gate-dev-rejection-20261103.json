@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "kind": "passage_score_shape_event_gate_dev_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_fresh_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_holdout_run": false
+  },
+  "source_snapshot": {
+    "commit": "c1317de95d50039796f954b2883a629c1d98711e",
+    "isolated_from_shared_worktree": true
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "experiment": {
+    "source_sha256": "18d892184028fc1910aef25e17a3884db136308b4b713098701564d7e19f3190",
+    "report_sha256": "c8e9620d8a62f4d4fc434fa4dec4c360cc11a2c36a19df8568128daec4806f6a",
+    "checkpoint_sha256": "51dbb30a3c000719bac2231bdb1fec54735cd2531cf0fc5fa952df6a28cf654a",
+    "classifier_selection": {
+      "threshold": 0.86,
+      "tp": 7,
+      "fp": 0,
+      "fn": 2
+    },
+    "training": {
+      "best_epoch": 80,
+      "best_validation_loss": 0.5658275485038757,
+      "train_rows": 264,
+      "validation_rows": 67,
+      "validation_positive": 9,
+      "validation_negative": 58
+    },
+    "candidate_counts": {
+      "local_multiplicity": {
+        "rows": 51,
+        "positive": 12,
+        "negative": 39
+      },
+      "dense_crowd": {
+        "rows": 265,
+        "positive": 16,
+        "negative": 249
+      },
+      "tangential_edge_transfer": {
+        "rows": 15,
+        "positive": 15,
+        "negative": 0
+      }
+    },
+    "candidate_rows": 331,
+    "candidate_positive": 43,
+    "mechanism": "8-value recent P065 exit score-shape classifier at anonymous outside-birth/recent-inside-loss candidate ticks; installed 700 ms ownership delay; one internally selected zero-FP classifier threshold"
+  },
+  "development": {
+    "worlds": 462,
+    "counters": {
+      "candidates": 285,
+      "classifier_positive": 12,
+      "rescues": 6,
+      "owned_during_delay": 6
+    },
+    "baseline": {
+      "truth_events": 626,
+      "observable_truth_events": 584,
+      "tp": 490,
+      "fp": 70,
+      "fn": 136,
+      "duplicates": 41,
+      "wrong_direction": 12,
+      "precision": 0.875,
+      "recall": 0.7827476038338658,
+      "f1": 0.8263069139966273,
+      "by_family": {
+        "archive_failure": {
+          "tp": 18,
+          "fp": 3,
+          "fn": 0
+        },
+        "continuous_stream": {
+          "tp": 77,
+          "fp": 8,
+          "fn": 19
+        },
+        "crowded": {
+          "tp": 30,
+          "fp": 4,
+          "fn": 3
+        },
+        "dense_crowd": {
+          "tp": 89,
+          "fp": 31,
+          "fn": 48
+        },
+        "handoff_robustness": {
+          "tp": 12,
+          "fp": 2,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 81,
+          "fp": 8,
+          "fn": 15
+        },
+        "mirrored_crowded": {
+          "tp": 29,
+          "fp": 5,
+          "fn": 4
+        },
+        "multi_crossing": {
+          "tp": 114,
+          "fp": 4,
+          "fn": 30
+        },
+        "ordinary": {
+          "tp": 11,
+          "fp": 2,
+          "fn": 4
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 5
+        },
+        "tangential_edge_transfer": {
+          "tp": 16,
+          "fp": 1,
+          "fn": 8
+        }
+      }
+    },
+    "candidate": {
+      "truth_events": 626,
+      "observable_truth_events": 584,
+      "tp": 494,
+      "fp": 71,
+      "fn": 132,
+      "duplicates": 41,
+      "wrong_direction": 13,
+      "precision": 0.8743362831858407,
+      "recall": 0.7891373801916933,
+      "f1": 0.8295549958018472,
+      "by_family": {
+        "archive_failure": {
+          "tp": 18,
+          "fp": 3,
+          "fn": 0
+        },
+        "continuous_stream": {
+          "tp": 77,
+          "fp": 8,
+          "fn": 19
+        },
+        "crowded": {
+          "tp": 30,
+          "fp": 4,
+          "fn": 3
+        },
+        "dense_crowd": {
+          "tp": 91,
+          "fp": 32,
+          "fn": 46
+        },
+        "handoff_robustness": {
+          "tp": 12,
+          "fp": 2,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 81,
+          "fp": 8,
+          "fn": 15
+        },
+        "mirrored_crowded": {
+          "tp": 29,
+          "fp": 5,
+          "fn": 4
+        },
+        "multi_crossing": {
+          "tp": 114,
+          "fp": 4,
+          "fn": 30
+        },
+        "ordinary": {
+          "tp": 11,
+          "fp": 2,
+          "fn": 4
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 5
+        },
+        "tangential_edge_transfer": {
+          "tp": 18,
+          "fp": 1,
+          "fn": 6
+        }
+      }
+    },
+    "viable_for_fresh_holdout": false
+  },
+  "delta": {
+    "tp": 4,
+    "fp": 1,
+    "fn": -4,
+    "duplicates": 0,
+    "wrong_direction": 1,
+    "f1": 0.00324808180521996
+  },
+  "reason": "The frozen internally selected score-shape readout recovered four events and two tangential exits on broad synthetic development, but added one false event and one wrong-direction event in dense crowd. This repeats the failure pattern of post-hoc rescue pulses even though candidate ranking is strong. Reject before holdout; do not tune the classifier threshold on this broad development result.",
+  "promotion": "none_P065_retained",
+  "next_clean_hypothesis": "Use the information already present in P065 hidden states by retraining only the exit readout on a frozen P065 backbone, with non-target preservation. Do not add another settlement-side rescue pulse."
+}
