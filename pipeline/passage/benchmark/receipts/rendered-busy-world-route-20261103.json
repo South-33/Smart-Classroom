@@ -188,6 +188,12 @@
       "fps": 15.0,
       "height": 360,
       "manifest_sha256": "ef31da210324822601f95c8c56e6f18d06cb01919a970c2fdf7f39d3e7453ce8",
+      "peak_process_memory_snapshot": {
+        "peak_paged_memory_bytes": 3813826560,
+        "peak_virtual_memory_bytes": 10717147136,
+        "peak_working_set_bytes": 1512185856,
+        "scope": "Windows Blender process counters captured during the successful 11-actor render near frame 281; peak fields are process-lifetime counters, not whole-system memory."
+      },
       "render_seconds": 977.5574422999998,
       "setup_seconds": 2.0825667999997677,
       "source_frames": 339,
@@ -206,7 +212,7 @@
     "truth_event_count": 8,
     "world_id": "rendered-busy-qualified-dev-0038"
   },
-  "decision": "Keep P065 in production. Accept the multi-actor rendered route and seeded phase-diversity correction. Do not start another Passage model experiment yet. Next rerender phase-corrected busy/edge slices, confirm selected edge-sensitive cases at 1920x1080, and compare joint crop/motion/confidence/pose/lifecycle timing against the existing real diagnosis windows before changing training or settlement.",
+  "decision": "Keep P065 in production. Accept the multi-actor rendered route and seeded phase-diversity correction. The matched procedural observer misses the same two close exits, so do not blame those misses on RGB-versus-procedural fidelity or reopen threshold/post-hoc rescue tuning. Confirm phase-corrected edge-sensitive slices at 1920x1080, improve generic fragmentation realism from rendered evidence, and only then test a joint event-ownership/multiplicity mechanism on fresh synthetic development.",
   "first_busy_route": {
     "actor_count": 8,
     "base_seed": 2026110701,
@@ -330,8 +336,8 @@
     "The current MPFB body/clothing asset is shared across actors; body/appearance diversity remains unproven.",
     "Camera intrinsics, room photometry and furniture remain approximate.",
     "Canonical runtime-tape observability cannot be actor-bound without using synthetic identity as an oracle; physical camera visibility is therefore reported separately.",
-    "Peak memory was not measured in this run.",
-    "This is synthetic diagnostic evidence only and is not model-selection or reviewed-real qualification evidence."
+    "This is synthetic diagnostic evidence only and is not model-selection or reviewed-real qualification evidence.",
+    "Peak memory is a manual Blender-process snapshot, not a harness-integrated or whole-system memory measurement."
   ],
   "miss_diagnosis": [
     {
@@ -386,6 +392,65 @@
       "git diff --check passes",
       "Real Blender/NLA smoke preserved owned XY roots while applying distinct seeded phases"
     ]
+  },
+  "procedural_observer_comparison": {
+    "decision": "Do not use these misses to justify more procedural detector tuning or a threshold rescue. Preserve them as joint event-ownership/multiplicity diagnostics; use rendered perception to improve generic fragmentation realism separately.",
+    "finding": "Both observers miss the same two close exits. The rendered route is more fragmentary overall, while the procedural route adds one duplicate. Therefore RGB-versus-procedural observer mismatch is not the primary cause of these two misses, although lifecycle/fragmentation realism still differs materially and remains an observer-fidelity issue.",
+    "procedural_observer": {
+      "boundaries": 53,
+      "confusion": {
+        "fn": 2,
+        "fp": 1,
+        "tp": 6
+      },
+      "duplicates": 1,
+      "extra_false_event": {
+        "classification": "duplicate",
+        "direction": "entry",
+        "emitted_at_ms": 16666.667
+      },
+      "max_simultaneous_detections": {
+        "inside": 10,
+        "outside": 2
+      },
+      "missed_truth_ms": [
+        8249.450019655831,
+        12489.009603344068
+      ],
+      "occlusion_drops": {
+        "inside": 808,
+        "outside": 17
+      },
+      "runtime_observations": 2062,
+      "stress_drops": {
+        "inside": 45,
+        "outside": 2
+      },
+      "track_id_counts": {
+        "inside": 17,
+        "outside": 8
+      },
+      "wrong_direction": 0
+    },
+    "purpose": "Hold the qualified physical world, exact active camera payload, 15 FPS clock, production TrackTrack/pose path, and P065 fixed while replacing rendered RGB/production detector observations with the current procedural synthetic observer. Synthetic actor identity is used only in the scorer-side fragmentation ledger.",
+    "rendered_production_perception": {
+      "confusion": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 6
+      },
+      "duplicates": 0,
+      "missed_truth_ms": [
+        8249.450019655831,
+        12489.009603344068
+      ],
+      "track_id_counts": {
+        "inside": 26,
+        "outside": 10
+      },
+      "wrong_direction": 0
+    },
+    "stream_digest_sha256": "a55e5fe04de1ef7f37b9fa175d4d9d3a1f7eb62a5aad5df886ff819f78bbfb33"
   },
   "production_baseline": {
     "changed": false,
