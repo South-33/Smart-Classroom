@@ -12,7 +12,7 @@
     "synthetic_only": true
   },
   "date": "2026-11-04",
-  "helper_sha256": "72275ae7bd4ce1e6ae34b043495b9b9ba59b6a2af90e37e0bddc1bf90f45c4ba",
+  "helper_sha256": "42d61ed211381ca9ea6dac9374fdee1b8b506843c719fea4c65f032ef236619f",
   "historical_distinction": {
     "P074": "Historical P074 adapted already-pooled exit temporal blocks/head. This probe leaves those frozen and changes only pre-pooling per-track temporal representation.",
     "identity": "This is not ReID or persistent identity: route labels are arbitrary, renumber-invariant, camera-local, and never learned values.",
@@ -24,6 +24,14 @@
     "editable_supervision": "Only supervised exit-positive heatmap support in local_multiplicity and multi_crossing may diverge freely; all other ticks/families receive full P065 source-preservation KL.",
     "epoch_zero_eligible": true,
     "selection": "minimum fresh synthetic dev focal + preservation objective"
+  },
+  "pre_data_generation_amendment": {
+    "committed_helper_sha256": "42d61ed211381ca9ea6dac9374fdee1b8b506843c719fea4c65f032ef236619f",
+    "kind": "committed_line_ending_normalization_only",
+    "old_helper_sha256": "72275ae7bd4ce1e6ae34b043495b9b9ba59b6a2af90e37e0bddc1bf90f45c4ba",
+    "protocol_changed": false,
+    "reason": "The first invocation stopped at the helper SHA guard before acquiring the heavy-job lock or generating train/dev data. Git normalized CRLF to LF during the freeze commit, changing bytes but not Python semantics.",
+    "seeds_consumed": false
   },
   "pre_freeze_routing_smoke": {
     "debug_seed": 2026111390,
