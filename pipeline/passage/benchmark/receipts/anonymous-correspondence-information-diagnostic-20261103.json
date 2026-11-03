@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "kind": "passage_anonymous_correspondence_information_diagnostic",
+  "date": "2026-11-03",
+  "decision": "informative_but_not_runtime_viable_stop_before_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_holdout_run": false,
+    "scorer_identity_use": "same-actor training/evaluation label only; never a model feature or Passage input"
+  },
+  "source_snapshot": {
+    "passage_commit": "2f890843",
+    "note": "main advanced concurrently only in Recognition/UI/runtime integration files; no Passage files used by this diagnostic changed during the run",
+    "experiment_source_sha256": "51b90673d07565cddfb358b7ff354bcbb032cc35c2dbef1c2c2b8b65261fe758",
+    "report_sha256": "d086fff0be47b3d6589257ce323de5235e03cd0a19182f6e10be28f485f672f6",
+    "checkpoint_sha256": "5faf4a4225348d44512bd4664f19af9210793d5d81415cb4a3c30c17e4fe907d"
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "development": {
+    "train_seed": 2026110411,
+    "dev_seed": 2026110412,
+    "model_seeds": {
+      "geometry": 2026110413,
+      "body_pose": 2026110414,
+      "body_pose_motion": 2026110415
+    },
+    "worlds_per_split": 102,
+    "family_worlds_per_split": {
+      "tangential_edge_transfer": 24,
+      "local_multiplicity": 24,
+      "dense_crowd": 24,
+      "multi_crossing": 12,
+      "continuous_stream": 12,
+      "handoff_robustness": 6
+    },
+    "train_pairs": 1821,
+    "train_positive_pairs": 141,
+    "dev_pairs": 2293,
+    "dev_positive_pairs": 172,
+    "train_pair_rows_after_validation_split": 1541,
+    "validation_pair_rows": 280
+  },
+  "feature_contract": {
+    "candidate_window_ms": 3000,
+    "geometry": "ordered source/destination normalized bbox center/shape/confidence, absolute endpoint difference, normalized time gap",
+    "body_pose": "geometry plus the existing 17 normalized pose keypoints/confidences and anonymous tracker-association fields from scene_people_features()",
+    "body_pose_motion": "the full existing 93-D Passage person token: 68-D body/pose/association observation plus 25-D short motion/history summary; ordered endpoints, absolute difference and normalized gap",
+    "endpoint_roles": "inside loss to outside birth",
+    "assignment_reporting": "destination and source competition are measured separately; no Passage rescue pulse is emitted"
+  },
+  "results": {
+    "geometry": {
+      "dev_pair_auc": 0.8987642950341546,
+      "dev_pair_ap": 0.4741760099452127,
+      "destination_top1": {
+        "correct": 50,
+        "matched_groups": 62,
+        "accuracy": 0.8064516129032258
+      },
+      "source_top1": {
+        "correct": 140,
+        "matched_groups": 171,
+        "accuracy": 0.8187134502923976
+      },
+      "validation_selected_threshold": 0.95,
+      "dev_thresholded_assignment": {
+        "tp": 20,
+        "fp": 13,
+        "fn": 42,
+        "precision": 0.6060606060606061,
+        "recall": 0.3225806451612903
+      }
+    },
+    "body_pose": {
+      "dev_pair_auc": 0.9413341666392553,
+      "dev_pair_ap": 0.6226058082544704,
+      "destination_top1": {
+        "correct": 51,
+        "matched_groups": 62,
+        "accuracy": 0.8225806451612904
+      },
+      "source_top1": {
+        "correct": 140,
+        "matched_groups": 171,
+        "accuracy": 0.8187134502923976
+      },
+      "validation_selected_threshold": 0.99,
+      "dev_thresholded_assignment": {
+        "tp": 16,
+        "fp": 2,
+        "fn": 46,
+        "precision": 0.8888888888888888,
+        "recall": 0.25806451612903225
+      }
+    },
+    "body_pose_motion": {
+      "dev_pair_auc": 0.9597025317149656,
+      "dev_pair_ap": 0.6766733474084912,
+      "destination_top1": {
+        "correct": 55,
+        "matched_groups": 62,
+        "accuracy": 0.8870967741935484,
+        "margin_median": 0.664019376039505,
+        "margin_p10": -0.0003566861152648922,
+        "by_family": {
+          "tangential_edge_transfer": "11/11",
+          "local_multiplicity": "12/15",
+          "dense_crowd": "11/11",
+          "multi_crossing": "14/18"
+        }
+      },
+      "source_top1": {
+        "correct": 140,
+        "matched_groups": 171,
+        "accuracy": 0.8187134502923976,
+        "by_family": {
+          "tangential_edge_transfer": "21/21",
+          "local_multiplicity": "36/45",
+          "dense_crowd": "36/41",
+          "multi_crossing": "37/54"
+        }
+      },
+      "validation_zero_fp_threshold_with_true_matches_found": false,
+      "fallback_threshold": 0.99,
+      "fallback_validation_assignment": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 10
+      },
+      "dev_thresholded_assignment": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 55,
+        "precision": 1.0,
+        "recall": 0.11290322580645161,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 5
+          },
+          "local_multiplicity": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15
+          },
+          "dense_crowd": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "multi_crossing": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 17
+          }
+        }
+      }
+    }
+  },
+  "interpretation": "The existing anonymous body/pose/motion observations contain materially more same-actor correspondence information than endpoint box geometry alone. The full token improves pair ranking and destination-side competition, including 11/11 top-1 destination matches in dense crowd on this dev population. That gain is not yet a usable Passage mechanism: source-side competition does not improve, local/multi-person assignment remains imperfect, and no validation threshold produced both any true matches and zero false matches. The conservative fallback is effectively tangential-only and does not approach the oracle's useful dense-crowd recovery.",
+  "next_clean_hypothesis": "If correspondence is revisited, aggregate short anonymous tracklet histories and score the competing source/destination set jointly with an explicit no-match outcome and bidirectional competition. Use fresh synthetic seeds and require stable crowded precision before any runtime candidate or holdout. Do not add another post-hoc rescue pulse and do not route scorer or Recognition identity into Passage.",
+  "consumed_development_seeds": [
+    2026110411,
+    2026110412
+  ],
+  "promotion": "none_P065_retained"
+}
