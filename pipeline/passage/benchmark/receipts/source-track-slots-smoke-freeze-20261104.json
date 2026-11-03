@@ -20,7 +20,7 @@
     "synthetic_only": true
   },
   "date": "2026-11-04",
-  "helper_sha256": "fd1459497b9ca2729c0c7d259050d6d8ec990bb98f1058e519cb313df2311abe",
+  "helper_sha256": "60acc1c604332db0c1fb34a2a7f849315ac4c8b054c9fd14f294df79a1e6a6ff",
   "historical_distinction": {
     "endpoint_assignment": "This is not a post-hoc source/destination matcher or rescue. It has no cross-camera pair identity and trains event emission jointly with the frozen P065 scene context before the installed decoder.",
     "global_window_count": "The rejected dense count head ranked multiplicity but was imprecise in dense crowd. This experiment binds evidence to current source tracklets before anonymous competition instead of asking one scene count to explain all people.",
@@ -39,6 +39,23 @@
     "reason": "The first freeze was written before two source-bound supervision details were finalized: a positive source route now centers on the nearest represented route tick within the existing 225 ms heatmap radius, and P065 scene-output divergence is permitted only on ticks carrying source-bound route target support. The helper hash guard prevented any fresh train/dev run under the stale freeze; only the fixed debug routing smoke was rerun.",
     "reviewed_real_used": false,
     "seeds_consumed_before_repair": false
+  },
+  "pre_data_duplicate_job_collision": {
+    "action": "Abort the superseded information-only probe before any scored result, mark 1801/1802/1803 consumed, and freeze fresh 1901/1902/1903 seeds for the source-slot smoke before regeneration.",
+    "consumed_seeds": {
+      "dev": 2026111802,
+      "model": 2026111803,
+      "train": 2026111801
+    },
+    "fresh_authoritative_seeds": {
+      "dev": 2026111902,
+      "model": 2026111903,
+      "train": 2026111901
+    },
+    "issue": "The older source-track information-only probe acquired the heavy-job lock and began generating the same 1801/1802 population before the source-slot runtime smoke could start.",
+    "kind": "superseded_information_probe_started_shared_seed_generation_before_authoritative_smoke",
+    "reviewed_real_used": false,
+    "scored_result_produced": false
   },
   "pre_data_reproducibility_repair": {
     "action": "No fresh train/dev data had been generated. Seed the fixed debug routing proof explicitly, rerun it, confirm it reproduces the frozen invariant values, and bind the receipt to the corrected helper before using seeds 1801/1802/1803.",
@@ -107,11 +124,11 @@
       "tangential_edge_transfer": 24
     },
     "dev_scale": 0.001,
-    "dev_seed": 2026111802,
+    "dev_seed": 2026111902,
     "epochs": 6,
     "learning_rate": 0.0003,
     "min_route_positive_center_coverage": 0.65,
-    "model_seed": 2026111803,
+    "model_seed": 2026111903,
     "route_supervision_weight": 0.5,
     "source_fps": [
       15.0,
@@ -134,7 +151,7 @@
       "tangential_edge_transfer": 32
     },
     "train_scale": 0.001,
-    "train_seed": 2026111801,
+    "train_seed": 2026111901,
     "weight_decay": 0.0001
   },
   "question": "Can source-bound anonymous inside-camera tracklet hypotheses recover close/tangential exit multiplicity without the dense-crowd false-event regression of globally pooled track traces?",
@@ -143,7 +160,7 @@
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
-  "status": "frozen_after_pre_data_reproducibility_repair_before_fresh_train_or_dev_generation",
+  "status": "frozen_after_duplicate_job_collision_before_fresh_1901_1902_generation",
   "supervision": {
     "global": "Installed synthetic physical-truth exit heatmap plus P065 source-preservation KL. Only ticks with positive source-bound route target support in local_multiplicity, multi_crossing and tangential_edge_transfer may diverge freely.",
     "population_validity": "Train and dev each require source-route positive-center coverage >= 0.65 of observable exit events before optimization/evaluation; otherwise reject the population without tuning.",

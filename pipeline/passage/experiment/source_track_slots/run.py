@@ -48,9 +48,9 @@ CHECKPOINT = OUT / 'source-track-slots-smoke-20261104.pt'
 
 DEBUG_SEED = 2026111890
 PROTOCOL = {
-    'train_seed': 2026111801,
-    'dev_seed': 2026111802,
-    'model_seed': 2026111803,
+    'train_seed': 2026111901,
+    'dev_seed': 2026111902,
+    'model_seed': 2026111903,
     'train_scale': 0.001,
     'dev_scale': 0.001,
     'train_counts': {

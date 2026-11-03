@@ -1,4 +1,16 @@
 {
+  "abort": {
+    "kind": "superseded_by_source_track_slots_runtime_smoke",
+    "production_changed": false,
+    "reason": "The newer source-track-slots smoke tests the same source-bound hypothesis through the installed decoder and no-regression gates, so the information-only probe would duplicate the question while consuming the same fresh population.",
+    "reviewed_real_used": false,
+    "scored_result_produced": false,
+    "shared_seeds_consumed": {
+      "dev": 2026111802,
+      "model": 2026111803,
+      "train": 2026111801
+    }
+  },
   "acceptance": {
     "dense_crowd_ap_min": 0.8,
     "failure": "Reject before event-slot runtime integration. Do not retune these dev seeds.",
@@ -173,5 +185,5 @@
     "epoch": "Minimum source-hypothesis BCE on deterministic train-world internal validation; independent dev is not used for epoch selection.",
     "threshold": "Internal-validation threshold immediately above the highest negative score, fixed before independent dev; no dev threshold search."
   },
-  "status": "frozen_before_fresh_synthetic_train_or_dev_generation"
+  "status": "superseded_aborted_before_scored_result_shared_seeds_consumed"
 }
