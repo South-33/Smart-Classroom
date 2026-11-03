@@ -1,0 +1,78 @@
+{
+  "by_family": {
+    "dense_crowd": {
+      "extra_pair_unambiguous": 3,
+      "extra_truth_events": 4,
+      "positive_pair_complete": 3,
+      "positive_split_events": 4
+    },
+    "local_multiplicity": {
+      "extra_pair_unambiguous": 3,
+      "extra_truth_events": 4,
+      "positive_pair_complete": 3,
+      "positive_split_events": 4
+    },
+    "multi_crossing": {
+      "extra_pair_unambiguous": 1,
+      "extra_truth_events": 7,
+      "positive_pair_complete": 1,
+      "positive_split_events": 7
+    }
+  },
+  "candidate_sizes": {
+    "cartesian_pairs": {
+      "max": 48,
+      "median": 4,
+      "p95": 33
+    },
+    "destination": {
+      "max": 4,
+      "median": 2,
+      "p95": 3
+    },
+    "source": {
+      "max": 12,
+      "median": 3,
+      "p95": 11
+    }
+  },
+  "counts": {
+    "continuous_stream": 12,
+    "dense_crowd": 40,
+    "handoff_robustness": 8,
+    "local_multiplicity": 64,
+    "multi_crossing": 32,
+    "tangential_edge_transfer": 16
+  },
+  "coverage": {
+    "extra_destination_unambiguous": 0.6,
+    "extra_source_destination_pair_unambiguous": 0.4666666666666667,
+    "extra_source_unambiguous": 0.8666666666666667,
+    "positive_destination_complete": 0.6,
+    "positive_source_complete": 0.8666666666666667,
+    "positive_source_destination_pair_complete": 0.4666666666666667
+  },
+  "date": "2026-11-04",
+  "decision": "destination_relation_evidence_insufficient",
+  "kind": "passage_event_conditioned_destination_route_census",
+  "multiplicity_window_ms": 1500.0,
+  "policy": "Diagnostic coverage only. Synthetic actor identity is scorer-only after runtime-visible P065 events and camera-local route caches are built. No learned model, threshold, runtime split, cross-camera identity, holdout or reviewed-real evaluation is used.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "route_cache_ms": 3000.0,
+  "schema_version": 1,
+  "seed": 2026112801,
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "totals": {
+    "extra_destination_unambiguous": 9,
+    "extra_pair_unambiguous": 7,
+    "extra_source_unambiguous": 13,
+    "extra_truth_events": 15,
+    "positive_destination_complete": 9,
+    "positive_pair_complete": 7,
+    "positive_source_complete": 13,
+    "positive_split_events": 15
+  },
+  "worlds": 179
+}
