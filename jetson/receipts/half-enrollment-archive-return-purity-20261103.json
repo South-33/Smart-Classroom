@@ -27,6 +27,16 @@
     "automatic_half_returns": 318,
     "archived_only_automatic_half_returns": 27
   },
+  "all_sqlite_inventory": {
+    "capture_databases_scanned": 27,
+    "unique_capture_ids": 2602,
+    "captures_not_in_current_gallery": 1150,
+    "encounters_not_in_current_gallery": 719,
+    "current_contract_eligible_archived_only_captures": 150,
+    "eligible_archived_only_half_returns": 27,
+    "additional_half_returns_beyond_reviewed_archive_union": 0,
+    "interpretation": "Older passive/quality snapshots add many pre-contract captures but no additional current-contract automatic half-return evidence. The local frozen SQLite archive is exhausted for this purity metric."
+  },
   "archived_only_review": {
     "reviewed_returns": 27,
     "observed_wrong_person_admissions": 0,
