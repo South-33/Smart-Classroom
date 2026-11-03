@@ -769,7 +769,9 @@ Actionable review cards keep their explicit Same person/Separate semantics and d
 not route the automatic shadow state. The existing exact-source naming action
 remains the authority that turns a reviewed anonymous source snapshot into a full
 enrollment. This makes live v2 behavior continuously observable without claiming
-that automatic half identities are production-authoritative.
+that automatic half identities are production-authoritative. The deployed
+full-alignment verification is recorded in
+`jetson/receipts/half-enrollment-shadow-view-20261103.json`.
 
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.

@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Expose the validated v2 full-and-half lifecycle continuously on the live operator read path without making automatic half identities authoritative.",
+  "status": "deployed_read_only_shadow_verified",
+  "source_commit": "35ff356b93ab9020a5ddc5cf79cabedb29b07755",
+  "design": {
+    "routing_owner": "pipeline/recognition/half_lifecycle.py",
+    "candidate_id": "adaface-staged-provisional-v2",
+    "truth_routing": false,
+    "persistent_automatic_identity_state": false,
+    "review_actions_route_shadow_state": false,
+    "operator_behavior": "The existing correction-safe review profiles remain actionable. A separate lifecycle_profiles result exposes frozen-v2 provisional/mature/locked shadow profiles after full enrollments compete in the same identity space.",
+    "naming_authority": "The existing exact-source operator naming action remains the only transition from anonymous candidate evidence to a full enrollment.",
+    "cache_contract": "Candidate SQLite, WAL and sibling enrollment-registry revisions all invalidate the review result."
+  },
+  "frozen_history_verification": {
+    "source": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/gallery-full.sqlite3",
+    "captures": 1405,
+    "full_profiles_loaded": 6,
+    "shadow_half_profiles": 87,
+    "shadow_locked_profiles": 37,
+    "profile_state_and_membership_exactly_match_frozen_replay": true,
+    "actionable_review_profiles": 681,
+    "review_actions": 0,
+    "laptop_cold_seconds": 1.713,
+    "laptop_cached_seconds": 0.041
+  },
+  "verification": {
+    "repository_verify": "PASS; all local verification checks passed",
+    "recognition_tests": "316 passed",
+    "dashboard_ui_tests": "121 passed",
+    "dashboard_build_and_typecheck": "PASS",
+    "full_deploy_alignment": "PASS; commit 35ff356b93ab, 703/703 files",
+    "post_deploy_health": "PASS; both cameras settled at 30.0 FPS and recorder background 2 FPS",
+    "jetson_live_reader": {
+      "full_profiles_loaded": 6,
+      "shadow_half_profiles": 87,
+      "shadow_locked_profiles": 37,
+      "shadow_profiles_returned": 87,
+      "actionable_review_profiles": 684,
+      "review_actions": 0,
+      "cold_seconds": 2.211,
+      "cached_seconds": 0.084
+    },
+    "operator_http": {
+      "status": 200,
+      "revision_present": true,
+      "grouping_role": "suggestion_only",
+      "shadow_persisted": false,
+      "full_profiles_loaded": 6,
+      "shadow_half_profiles": 87,
+      "shadow_locked_profiles": 37,
+      "shadow_profiles_returned": 87,
+      "actionable_review_profiles": 684
+    },
+    "deployed_ui_shadow_summary": true
+  },
+  "limits": [
+    "The shadow result is automatic routing evidence, not independent identity truth.",
+    "The 13 model-assisted apparent morning returns and low-margin visual audits remain too small to establish the <=0.1% wrong-person-admission target.",
+    "No automatic half identity is persisted, named, published to enrollment, or used for attendance.",
+    "The actionable review card list intentionally remains separate so Same person/Separate corrections cannot leak into automatic lifecycle routing."
+  ]
+}
+
