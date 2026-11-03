@@ -1,0 +1,207 @@
+{
+    "schema_version":  1,
+    "kind":  "passage_synthetic_broad_holdout_rejection",
+    "date":  "2026-11-03",
+    "decision":  "Reject the corrected tangential-exit candidate despite strong tangential and close-event gains. The 462-world independent broad synthetic holdout regressed precision, duplicates, dense crowd, continuous streams, and overall F1. Keep production P065 unchanged and do not replay reviewed real recordings for this rejected candidate.",
+    "data_policy":  {
+                        "training_and_selection":  "synthetic_only",
+                        "reviewed_real_used_for_training":  false,
+                        "reviewed_real_used_for_threshold_selection":  false,
+                        "reviewed_real_replay_performed":  false,
+                        "candidate_blind_holdouts":  true
+                    },
+    "exit_training":  {
+                          "checkpoint":  "pipeline/passage/output/tmp/p063-strict-tangential-positive-full.pt",
+                          "checkpoint_sha256":  "80162c202287128fe263ae37dd950a1db43d2cf6e281db2c7ca8a233629a1b7d",
+                          "training_report":  "pipeline/passage/output/tmp/p063-strict-tangential-positive-full-train.json",
+                          "selected_epoch":  12,
+                          "selected_dev_loss":  0.008270465168970962,
+                          "train_worlds":  720,
+                          "dev_worlds":  264,
+                          "removed_tangential_turnbacks_from_optimizer":  {
+                                                                              "train":  64,
+                                                                              "dev":  24
+                                                                          },
+                          "policy":  "Tangential exits augment the optimizer; matched tangential turnbacks remain runtime model-selection gates. Direct detector confidence, pose and association columns [6,68) stay excluded.",
+                          "excluded_field_invariance":  true,
+                          "batch_stream_max_error":  1.19209289550781E-06
+                      },
+    "independent_tangential_gates":  [
+                                         {
+                                             "base_seed":  71403,
+                                             "report":  "pipeline/passage/output/tmp/p063-strict-tangential-positive-gate-71403.json",
+                                             "report_sha256":  "46c2d2d6511656b6d3bf00f34f0b506e2c130ae204f66ebc2dcc85a55bfad387",
+                                             "baseline":  {
+                                                              "tp":  19,
+                                                              "fp":  1,
+                                                              "fn":  5,
+                                                              "duplicates":  1,
+                                                              "wrong_direction":  0
+                                                          },
+                                             "candidate":  {
+                                                               "tp":  24,
+                                                               "fp":  1,
+                                                               "fn":  0,
+                                                               "duplicates":  1,
+                                                               "wrong_direction":  0
+                                                           }
+                                         },
+                                         {
+                                             "base_seed":  71503,
+                                             "report":  "pipeline/passage/output/tmp/p063-strict-tangential-positive-gate-71503.json",
+                                             "report_sha256":  "721ff620c7573d773323a9203098b8c39a349cb115f627a03cbccb4eb430d922",
+                                             "baseline":  {
+                                                              "tp":  15,
+                                                              "fp":  0,
+                                                              "fn":  9,
+                                                              "duplicates":  0,
+                                                              "wrong_direction":  0
+                                                          },
+                                             "candidate":  {
+                                                               "tp":  18,
+                                                               "fp":  1,
+                                                               "fn":  6,
+                                                               "duplicates":  1,
+                                                               "wrong_direction":  0
+                                                           }
+                                         }
+                                     ],
+    "directional_composition":  {
+                                    "entry":  "Exact frozen P048 entry function",
+                                    "exit":  "Corrected fresh P063-style tangential exit function",
+                                    "candidate_checkpoint":  "pipeline/passage/output/tmp/scene-crossing-tangential-positive-directions-calibrated.pt",
+                                    "candidate_sha256":  "19e880fc9b4cab0cc8755b806c8b1a18a448f3ef2e61c8e783e27ff5dfa8e78f",
+                                    "thresholds":  [
+                                                       [
+                                                           0.45,
+                                                           0.45
+                                                       ],
+                                                       [
+                                                           0.55,
+                                                           0.35
+                                                       ]
+                                                   ],
+                                    "peak_prominence":  0.25,
+                                    "calibration_report":  "pipeline/passage/output/tmp/tangential-positive-directional-exit-calibration.json",
+                                    "calibration_report_sha256":  "0fd7113dc08d2ca4d4c781e4c52fce746546f0c9b4dea4d14c35ef85d9b27cc7",
+                                    "calibration_policy":  "Fix P048 entry thresholds and P048 shared prominence. Select only candidate exit primary/overflow thresholds on exact synthetic development data. No holdout or reviewed-real tuning."
+                                },
+    "close_event_holdout":  {
+                                "worlds":  300,
+                                "truth_events":  600,
+                                "report":  "pipeline/passage/output/tmp/tangential-positive-close-event-devcal.json",
+                                "report_sha256":  "61be817fc5230a4e56ad6a43b1df23d8fc06655bc118f4de2067ddf6e73bf4b8",
+                                "baseline":  {
+                                                 "tp":  511,
+                                                 "fp":  43,
+                                                 "fn":  89,
+                                                 "duplicates":  42,
+                                                 "wrong_direction":  1,
+                                                 "f1":  0.8856152512998267
+                                             },
+                                "candidate":  {
+                                                  "tp":  524,
+                                                  "fp":  33,
+                                                  "fn":  76,
+                                                  "duplicates":  33,
+                                                  "wrong_direction":  0,
+                                                  "f1":  0.905790838375108
+                                              },
+                                "result":  "Pass. The candidate is materially better on the predeclared close-event population."
+                            },
+    "broad_holdout":  {
+                          "base_seed":  92103,
+                          "worlds":  462,
+                          "truth_events":  658,
+                          "observable_truth_events":  616,
+                          "aggregate_report":  ".codex/state/passage-broad-92103-7f3c/aggregate.json",
+                          "aggregate_report_sha256":  "332d30a7a917d1904d5e4941e088eb01fc9bc94e3fff8eb809f18b7e2a543d50",
+                          "helper_sha256":  "f652ce69e8821cd0663d76be4d527f670de4d32a38a956873cd2364044898d2c",
+                          "process_isolated_batches":  true,
+                          "paired_observations":  true,
+                          "baseline":  {
+                                           "tp":  521,
+                                           "fp":  77,
+                                           "fn":  137,
+                                           "duplicates":  46,
+                                           "wrong_direction":  16,
+                                           "precision":  0.8712374581939799,
+                                           "recall":  0.7917933130699089,
+                                           "f1":  0.8296178343949046
+                                       },
+                          "candidate":  {
+                                            "tp":  526,
+                                            "fp":  95,
+                                            "fn":  132,
+                                            "duplicates":  64,
+                                            "wrong_direction":  16,
+                                            "precision":  0.8470209339774557,
+                                            "recall":  0.7993920972644377,
+                                            "f1":  0.8225175918686474
+                                        },
+                          "family_deltas":  {
+                                                "continuous_stream":  {
+                                                                          "baseline":  {
+                                                                                           "tp":  91,
+                                                                                           "fp":  4,
+                                                                                           "fn":  5
+                                                                                       },
+                                                                          "candidate":  {
+                                                                                            "tp":  90,
+                                                                                            "fp":  11,
+                                                                                            "fn":  6
+                                                                                        }
+                                                                      },
+                                                "dense_crowd":  {
+                                                                    "baseline":  {
+                                                                                     "tp":  120,
+                                                                                     "fp":  45,
+                                                                                     "fn":  49
+                                                                                 },
+                                                                    "candidate":  {
+                                                                                      "tp":  114,
+                                                                                      "fp":  52,
+                                                                                      "fn":  55
+                                                                                  }
+                                                                },
+                                                "local_multiplicity":  {
+                                                                           "baseline":  {
+                                                                                            "tp":  82,
+                                                                                            "fp":  2,
+                                                                                            "fn":  14
+                                                                                        },
+                                                                           "candidate":  {
+                                                                                             "tp":  81,
+                                                                                             "fp":  5,
+                                                                                             "fn":  15
+                                                                                         }
+                                                                       },
+                                                "multi_crossing":  {
+                                                                       "baseline":  {
+                                                                                        "tp":  100,
+                                                                                        "fp":  10,
+                                                                                        "fn":  44
+                                                                                    },
+                                                                       "candidate":  {
+                                                                                         "tp":  106,
+                                                                                         "fp":  12,
+                                                                                         "fn":  38
+                                                                                     }
+                                                                   },
+                                                "tangential_edge_transfer":  {
+                                                                                 "baseline":  {
+                                                                                                  "tp":  15,
+                                                                                                  "fp":  0,
+                                                                                                  "fn":  9
+                                                                                              },
+                                                                                 "candidate":  {
+                                                                                                   "tp":  22,
+                                                                                                   "fp":  1,
+                                                                                                   "fn":  2
+                                                                                               }
+                                                                             }
+                                            },
+                          "result":  "Fail. Net +5 TP / -5 FN costs +18 FP and +18 duplicates, with lower overall F1. Dense crowd and continuous streams materially regress."
+                      },
+    "conclusion":  "The corrected tangential family is useful and the positive-only exit representation genuinely learns that mechanism, but broad P065 behavior is not preserved: the candidate adds too many false events and duplicates. Do not tune this rejected checkpoint on the broad holdout or reviewed recordings. The next clean experiment is one fresh P063-style run with both corrected tangential exits and matched turnbacks in optimizer/dev loss; this directly tests whether the now-balanced negatives retain edge-exit gains without the positive-only candidate\u0027s broad false-event/duplicate cost."
+}
