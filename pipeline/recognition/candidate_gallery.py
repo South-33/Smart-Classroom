@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from contextlib import closing, contextmanager
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from copy import deepcopy
 from functools import lru_cache
@@ -55,9 +55,11 @@ if TYPE_CHECKING:
 
 
 CANDIDATE_GALLERY_SCHEMA_VERSION = 1
+LIFECYCLE_STATE_SCHEMA_VERSION = 1
 _REVIEW_ACTIONS = {"link", "split", "cannot_link", "allow_link"}
 _REVIEW_CACHE_LOCK = threading.Lock()
 _COMPLETE_VIEW_SCORE = 0.7
+_LIFECYCLE_REFRESH_SECONDS = 10.0
 
 
 def _capture_views_complete(samples: list[dict[str, Any]]) -> bool:
@@ -267,6 +269,163 @@ def _tighten_private_permissions(path: Path) -> None:
             continue
 
 
+def _atomic_private_json_write(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+            json.dump(payload, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        if os.name != "nt":
+            path.chmod(0o600)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _gallery_revision(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
+    return {
+        "capture_count": len(rows),
+        "last_capture_sequence": (
+            None if not rows else int(rows[-1]["capture_sequence"])
+        ),
+        "last_capture_id": None if not rows else str(rows[-1]["capture_id"]),
+    }
+
+
+def _stable_lifecycle_projection(
+    rows: list[Mapping[str, Any]],
+    lifecycle: Mapping[str, Any],
+) -> tuple[dict[str, Any], set[str]]:
+    """Project replay-local half IDs to stable source-root identifiers."""
+    capture_encounter = {
+        str(row["capture_id"]): str(row["encounter_id"])
+        for row in rows
+    }
+    route_to_stable: dict[str, str] = {}
+    for state in lifecycle.get("half_profile_states") or []:
+        encounters = [str(value) for value in state.get("encounter_ids") or []]
+        if encounters:
+            route_to_stable[str(state["profile_id"])] = f"half:{encounters[0]}"
+
+    traces_by_target: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for decision in lifecycle.get("trace") or []:
+        target = decision.get("target")
+        if isinstance(target, str) and target.startswith("half:"):
+            traces_by_target[target].append(decision)
+
+    protected: set[str] = set()
+    states: list[dict[str, Any]] = []
+    for state in lifecycle.get("half_profile_states") or []:
+        route_id = str(state["profile_id"])
+        encounters = [str(value) for value in state.get("encounter_ids") or []]
+        if not encounters:
+            continue
+        references = [
+            str(value) for value in state.get("reference_capture_ids") or []
+        ]
+        defining = {encounters[0]}
+        defining.update(
+            capture_encounter[capture_id]
+            for capture_id in references
+            if capture_id in capture_encounter
+        )
+        defining.update(
+            str(decision["encounter_id"])
+            for decision in traces_by_target.get(route_id, [])
+            if str(decision.get("action")) == "lock_half"
+        )
+        protected.update(defining)
+        states.append({
+            **dict(state),
+            "profile_id": route_to_stable[route_id],
+            "root_encounter_id": encounters[0],
+            "state_defining_encounter_ids": sorted(defining),
+        })
+    return (
+        {
+            "candidate_id": str(lifecycle["candidate_id"]),
+            "full_profiles_loaded": int(lifecycle["full_profiles_loaded"]),
+            "half_profiles": len(states),
+            "locked_half_profiles": sum(
+                str(state.get("state")) == "locked" for state in states
+            ),
+            "half_profile_states": states,
+        },
+        protected,
+    )
+
+
+def _derive_lifecycle_state(
+    rows: list[Mapping[str, Any]],
+    registry_path: Path,
+) -> tuple[dict[str, Any], set[str]]:
+    if not rows:
+        candidate_id, _rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+        return ({
+            "candidate_id": candidate_id,
+            "full_profiles_loaded": 0,
+            "half_profiles": 0,
+            "locked_half_profiles": 0,
+            "half_profile_states": [],
+        }, set())
+    backend_id, embedding_dim = gallery_embedding_namespace([rows])
+    candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    full_references = load_full_registry_references(
+        registry_path,
+        backend_id=backend_id,
+        embedding_dim=embedding_dim,
+        allow_missing=True,
+    )
+    routed = route_half_lifecycle(
+        [rows],
+        full_references,
+        rules=rules,
+        candidate_id=candidate_id,
+    )
+    return _stable_lifecycle_projection(rows, routed)
+
+
+def _load_persisted_lifecycle_state(
+    path: Path,
+    rows: list[Mapping[str, Any]],
+    registry_path: Path,
+) -> dict[str, Any] | None:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, ValueError, TypeError):
+        return None
+    if int(document.get("schema_version", -1)) != LIFECYCLE_STATE_SCHEMA_VERSION:
+        return None
+    source = document.get("source")
+    lifecycle = document.get("lifecycle")
+    if not isinstance(source, dict) or not isinstance(lifecycle, dict):
+        return None
+    try:
+        if source.get("gallery_revision") != _gallery_revision(rows):
+            return None
+        if source.get("registry_sha256") != _sha256_file(registry_path):
+            return None
+        if source.get("candidate_sha256") != _sha256_file(DEFAULT_CANDIDATE_PATH):
+            return None
+    except OSError:
+        return None
+    candidate_id, _rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    if lifecycle.get("candidate_id") != candidate_id:
+        return None
+    return document
+
+
 def _schema_tables(database: sqlite3.Connection) -> set[str]:
     return {
         str(row[0])
@@ -346,11 +505,28 @@ class CandidateFaceStore:
         path: Path,
         *,
         backend_id: str,
+        registry_path: Path | None = None,
+        lifecycle_state_path: Path | None = None,
+        lifecycle_refresh_seconds: float = _LIFECYCLE_REFRESH_SECONDS,
         min_interval_seconds: float = 0.35,
         max_captures: int = 1_500,
         max_captures_per_encounter: int = 5,
     ) -> None:
         self.path = Path(path)
+        self.registry_path = (
+            self.path.with_name("enrollment_registry.json")
+            if registry_path is None
+            else Path(registry_path)
+        )
+        self.lifecycle_state_path = (
+            self.path.with_name("half_lifecycle_state.json")
+            if lifecycle_state_path is None
+            else Path(lifecycle_state_path)
+        )
+        self.lifecycle_refresh_seconds = max(
+            0.0,
+            float(lifecycle_refresh_seconds),
+        )
         self.backend_id = str(backend_id)
         self.min_interval_ms = max(0.0, float(min_interval_seconds) * 1_000.0)
         self.max_captures = max(1, int(max_captures))
@@ -365,6 +541,21 @@ class CandidateFaceStore:
         self._last_by_encounter: dict[str, float] = {}
         self._deleted_encounters: set[str] = set()
         self._protected_encounters: set[str] = set()
+        self._lifecycle_protected_encounters: set[str] = set()
+        self._lifecycle_last_refresh_at = 0.0
+        self._lifecycle_source_signature: tuple[
+            tuple[int, int] | None,
+            tuple[int, int] | None,
+            tuple[int, int] | None,
+        ] | None = None
+        self._lifecycle_status: dict[str, Any] = {
+            "enabled": True,
+            "persisted": False,
+            "candidate_id": None,
+            "half_profiles": 0,
+            "locked_half_profiles": 0,
+            "error": None,
+        }
         self._samples_by_encounter: dict[str, list[dict[str, Any]]] = {}
         self._storage_signature: tuple[
             tuple[int, int] | None,
@@ -386,6 +577,7 @@ class CandidateFaceStore:
         self._skipped_complete = 0
         self._ensure_database()
         self._refresh_runtime_state()
+        self._refresh_lifecycle_state_safely(force=True)
 
     def _database_signature(
         self,
@@ -541,6 +733,7 @@ class CandidateFaceStore:
                     )
                     if encounter_id is not None
                 }
+                protected.update(self._lifecycle_protected_encounters)
                 persisted = len(rows)
             signature = self._database_signature()
             if before == signature or attempt == 1:
@@ -571,6 +764,89 @@ class CandidateFaceStore:
             self._protected_encounters = protected
             self._persisted = persisted
             self._storage_signature = signature
+
+    def _lifecycle_source_revision(
+        self,
+    ) -> tuple[
+        tuple[int, int] | None,
+        tuple[int, int] | None,
+        tuple[int, int] | None,
+    ]:
+        database, wal = self._database_signature()
+        return database, wal, _file_signature(self.registry_path)
+
+    def _refresh_lifecycle_state_safely(self, *, force: bool = False) -> bool:
+        try:
+            return self.refresh_lifecycle_state(force=force)
+        except Exception as exc:
+            with self._lock:
+                self._lifecycle_status = {
+                    **self._lifecycle_status,
+                    "persisted": False,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            return False
+
+    def refresh_lifecycle_state(self, *, force: bool = False) -> bool:
+        """Persist stable anonymous lifecycle state from exact retained evidence."""
+        if not self.registry_path.is_file():
+            with self._lock:
+                self._lifecycle_status = {
+                    **self._lifecycle_status,
+                    "persisted": False,
+                    "error": "Enrollment registry is unavailable",
+                }
+            return False
+        revision = self._lifecycle_source_revision()
+        now = time.monotonic()
+        with self._lock:
+            unchanged = revision == self._lifecycle_source_signature
+            throttled = (
+                not force
+                and now - self._lifecycle_last_refresh_at
+                < self.lifecycle_refresh_seconds
+            )
+        if unchanged:
+            return False
+        if throttled:
+            return False
+
+        with closing(sqlite3.connect(
+            f"{self.path.resolve().as_uri()}?mode=ro",
+            uri=True,
+            timeout=2.0,
+        )) as database:
+            database.row_factory = sqlite3.Row
+            database.execute("BEGIN")
+            _require_candidate_schema(database)
+            rows = _capture_rows(database)
+        lifecycle, protected = _derive_lifecycle_state(rows, self.registry_path)
+        payload = {
+            "schema_version": LIFECYCLE_STATE_SCHEMA_VERSION,
+            "generated_at": time.time(),
+            "source": {
+                "gallery_revision": _gallery_revision(rows),
+                "registry_sha256": _sha256_file(self.registry_path),
+                "candidate_sha256": _sha256_file(DEFAULT_CANDIDATE_PATH),
+            },
+            "lifecycle": lifecycle,
+        }
+        _atomic_private_json_write(self.lifecycle_state_path, payload)
+        with self._lock:
+            self._lifecycle_protected_encounters = set(protected)
+            self._protected_encounters.update(protected)
+            self._lifecycle_source_signature = revision
+            self._lifecycle_last_refresh_at = now
+            self._lifecycle_status = {
+                "enabled": True,
+                "persisted": True,
+                "candidate_id": lifecycle["candidate_id"],
+                "half_profiles": lifecycle["half_profiles"],
+                "locked_half_profiles": lifecycle["locked_half_profiles"],
+                "error": None,
+            }
+        _candidate_review_payload.cache_clear()
+        return True
 
     def initial_capture_interval(
         self,
@@ -938,7 +1214,11 @@ class CandidateFaceStore:
         # Encoding stays off the camera thread. Serialize flushes so a later
         # replacement cannot commit before the source it supersedes.
         with self._flush_lock:
-            return self._flush_pending()
+            flushed = self._flush_pending()
+            # Lifecycle persistence is intentionally downstream of durable
+            # capture writes. A sidecar failure must not lose native evidence.
+            self._refresh_lifecycle_state_safely()
+            return flushed
 
     def _flush_pending(self) -> int:
         with self._lock:
@@ -1009,6 +1289,19 @@ class CandidateFaceStore:
                     target = excess + max(1, self.max_captures // 10)
                     topology = replay_review_topology(_existing_encounter_ids(database), actions)
                     rows = _capture_rows(database)
+                    # Persisted anonymous identities own their source roots.
+                    # At the retention boundary derive the current lifecycle
+                    # from the just-inserted transaction so a fresh provisional
+                    # root cannot be evicted before the normal sidecar refresh.
+                    if self.registry_path.is_file():
+                        try:
+                            _lifecycle, lifecycle_protected = _derive_lifecycle_state(
+                                rows,
+                                self.registry_path,
+                            )
+                        except Exception:
+                            lifecycle_protected = set()
+                        protected.update(lifecycle_protected)
                     # Automatic half identities are not published yet, but
                     # bounded retention must not destroy evidence that could
                     # define their creation/reference/lock state. The helper
@@ -1082,6 +1375,7 @@ class CandidateFaceStore:
                 "min_interval_seconds": self.min_interval_ms / 1_000.0,
                 "stores_exact_aligned_faces": True,
                 "automatic_linking": False,
+                "lifecycle": dict(self._lifecycle_status),
             }
 
     def close(self) -> None:
@@ -1213,14 +1507,18 @@ def candidate_review_payload(
         if registry_path is None
         else Path(registry_path).resolve()
     )
+    lifecycle_state = source.with_name("half_lifecycle_state.json")
     signature = (_file_signature(source), _file_signature(Path(str(source) + "-wal")))
     registry_signature = _file_signature(registry)
+    lifecycle_signature = _file_signature(lifecycle_state)
     with _REVIEW_CACHE_LOCK:
         report = _candidate_review_payload(
             source,
             signature,
             registry,
             registry_signature,
+            lifecycle_state,
+            lifecycle_signature,
         )
     return deepcopy(report)
 
@@ -1231,6 +1529,8 @@ def _candidate_review_payload(
     signature: tuple[Any, ...],
     registry_path: Path,
     registry_signature: tuple[int, int] | None,
+    lifecycle_state_path: Path,
+    lifecycle_signature: tuple[int, int] | None,
 ) -> dict[str, Any]:
     """Return source metadata and provisional profiles, never vectors or pixels."""
     source = Path(path)
@@ -1311,21 +1611,20 @@ def _candidate_review_payload(
     registry = registry_path
     lifecycle = None
     lifecycle_profiles = None
+    lifecycle_persisted = False
+    lifecycle_generated_at = None
     if rows and registry.is_file():
-        backend_id, embedding_dim = gallery_embedding_namespace([rows])
-        candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
-        full_references = load_full_registry_references(
+        persisted = _load_persisted_lifecycle_state(
+            lifecycle_state_path,
+            rows,
             registry,
-            backend_id=backend_id,
-            embedding_dim=embedding_dim,
-            allow_missing=True,
         )
-        lifecycle = route_half_lifecycle(
-            [rows],
-            full_references,
-            rules=rules,
-            candidate_id=candidate_id,
-        )
+        if persisted is not None:
+            lifecycle = dict(persisted["lifecycle"])
+            lifecycle_persisted = True
+            lifecycle_generated_at = persisted.get("generated_at")
+        else:
+            lifecycle, _protected = _derive_lifecycle_state(rows, registry)
         lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle)
     profiles = build_candidate_profiles(rows, topology)
 
@@ -1335,10 +1634,10 @@ def _candidate_review_payload(
         "automatic_linking": False,
         "grouping_role": "suggestion_only",
         "reason": (
-            "Profile groups are suggestions. A separate frozen-v2 lifecycle "
-            "preview routes full and half identities read-only; review actions "
-            "do not change that automatic shadow result. Confirm the exact "
-            "saved faces before naming or combining people."
+            "Profile groups are suggestions. A separate qualified lifecycle "
+            "routes full and half identities independently; review actions do "
+            "not change that automatic result. Confirm the exact saved faces "
+            "before naming or combining people."
             if lifecycle is not None
             else "Profile groups are suggestions. Confirm the exact saved faces "
             "before naming or combining people."
@@ -1352,7 +1651,12 @@ def _candidate_review_payload(
                     "full_profiles_loaded": lifecycle["full_profiles_loaded"],
                     "half_profiles": lifecycle["half_profiles"],
                     "locked_half_profiles": lifecycle["locked_half_profiles"],
-                    "persisted": False,
+                    "persisted": lifecycle_persisted,
+                    **(
+                        {"generated_at": lifecycle_generated_at}
+                        if lifecycle_generated_at is not None
+                        else {}
+                    ),
                 },
                 "lifecycle_profiles": lifecycle_profiles,
             }

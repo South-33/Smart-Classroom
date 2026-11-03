@@ -187,6 +187,118 @@ def test_review_v2_allows_registry_before_first_full_enrollment(tmp_path) -> Non
     assert len(report["lifecycle_profiles"]) == 1
 
 
+def test_writer_persists_stable_half_lifecycle_across_restart_and_registry_change(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        lifecycle_refresh_seconds=0.0,
+        min_interval_seconds=0.0,
+        max_captures=100,
+        max_captures_per_encounter=3,
+    )
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=1,
+            frame_index=index,
+            timestamp_ms=index * 1000,
+            vector=[0.0, 1.0],
+            face_value=80 + index,
+        )
+    store.flush()
+    report = candidate_review_payload(path)
+    assert report["lifecycle"]["persisted"] is True
+    assert report["lifecycle"]["half_profiles"] == 1
+    root = report["lifecycle_profiles"][0]["encounter_ids"][0]
+    stable_id = report["lifecycle_profiles"][0]["profile_id"]
+    assert stable_id == f"half:{root}"
+    state_path = tmp_path / "half_lifecycle_state.json"
+    saved = json.loads(state_path.read_text(encoding="utf-8"))
+    assert saved["lifecycle"]["half_profile_states"][0]["profile_id"] == stable_id
+    assert saved["lifecycle"]["half_profile_states"][0]["root_encounter_id"] == root
+    store.close()
+
+    reopened = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        lifecycle_refresh_seconds=0.0,
+    )
+    restarted = candidate_review_payload(path)
+    assert restarted["lifecycle"]["persisted"] is True
+    assert restarted["lifecycle_profiles"][0]["profile_id"] == stable_id
+
+    # A new full enrollment invalidates the old anonymous snapshot without
+    # requiring candidate SQLite bytes to change. The reader derives the fresh
+    # result immediately; the writer then persists the same superseding state.
+    _write_registry(registry, [[0.0, 1.0]])
+    stale = candidate_review_payload(path)
+    assert stale["lifecycle"]["persisted"] is False
+    assert stale["lifecycle"]["full_profiles_loaded"] == 1
+    assert stale["lifecycle"]["half_profiles"] == 0
+    assert reopened.refresh_lifecycle_state(force=True) is True
+    refreshed = candidate_review_payload(path)
+    assert refreshed["lifecycle"]["persisted"] is True
+    assert refreshed["lifecycle"]["half_profiles"] == 0
+    reopened.close()
+
+
+def test_persisted_provisional_root_is_protected_at_retention_cap(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [])
+    store = CandidateFaceStore(
+        path,
+        backend_id="adaface-test-rgb-v1",
+        lifecycle_refresh_seconds=0.0,
+        min_interval_seconds=0.0,
+        max_captures=4,
+        max_captures_per_encounter=2,
+    )
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=1,
+            frame_index=index,
+            timestamp_ms=index * 1000,
+            vector=[1.0, 0.0],
+            face_value=90 + index,
+        )
+    for track, vector in ((2, [0.0, 1.0]), (3, [-1.0, 0.0])):
+        assert _record(
+            store,
+            track_id=track,
+            frame_index=track * 10,
+            timestamp_ms=track * 10000,
+            vector=vector,
+            face_value=90 + track,
+        )
+    store.flush()
+    before = candidate_review_payload(path)
+    provisional = before["lifecycle_profiles"][0]
+    assert provisional["lifecycle_state"] == "provisional"
+    root = provisional["encounter_ids"][0]
+    assert before["lifecycle"]["persisted"] is True
+
+    assert _record(
+        store,
+        track_id=4,
+        frame_index=40,
+        timestamp_ms=40000,
+        vector=[0.0, -1.0],
+        face_value=94,
+    )
+    store.flush()
+    after = candidate_review_payload(path)
+    remaining = {row["encounter_id"] for row in after["encounters"]}
+    assert root in remaining
+    assert any(profile["profile_id"] == f"half:{root}" for profile in after["lifecycle_profiles"])
+    assert after["review_store"]["captures"] <= 4
+    store.close()
+
+
 def test_saved_scene_is_shared_exported_and_released_with_its_last_capture(tmp_path, monkeypatch):
     import weakref
     from pipeline.recognition.live import CaptureScene
