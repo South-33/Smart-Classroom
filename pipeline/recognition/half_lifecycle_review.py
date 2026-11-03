@@ -9,7 +9,8 @@ derived half profile plus a ranked list of cross-profile similarity risks.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
+import datetime as dt
 import hashlib
 import io
 import json
@@ -548,6 +549,157 @@ def _unresolved_sheet(
     image.save(output, quality=92)
 
 
+def _return_sheet(
+    database: sqlite3.Connection,
+    event: Mapping[str, Any],
+    profile: Mapping[str, Any],
+    output: Path,
+) -> None:
+    """Render one automatic half return against its routed target profile."""
+    width, height = 150, 168
+    columns = 6
+    image = Image.new("RGB", (columns * width, 56 + 2 * height), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default()
+    score = event.get("target_score")
+    score_text = "-" if score is None else f"{float(score):.3f}"
+    draw.text(
+        (8, 8),
+        (
+            f"return {str(event['encounter_id'])[:8]}  "
+            f"action={event['action']}  half={score_text}"
+        ),
+        fill="black",
+        font=font,
+    )
+    capture_id = str(event["representative_capture_id"])
+    query_items: list[tuple[str, Image.Image]] = [
+        ("QUERY", _load_face(database, capture_id))
+    ]
+    context = _load_person_context(database, capture_id)
+    if context is not None:
+        query_items.append(("CTX", context))
+    for column, (kind, face) in enumerate(query_items):
+        face.thumbnail((124, 124))
+        x = column * width + 8
+        y = 52
+        image.paste(face, (x, y))
+        draw.text((x, y + 128), kind, fill="black", font=font)
+    draw.text(
+        (8, 30 + height),
+        f"target {profile['profile_id']} {profile['state']}",
+        fill="black",
+        font=font,
+    )
+    for column, (kind, face) in enumerate(
+        _profile_images(database, profile, maximum=columns)
+    ):
+        face.thumbnail((124, 124))
+        x = column * width + 8
+        y = 52 + height
+        image.paste(face, (x, y))
+        draw.text((x, y + 128), kind, fill="black", font=font)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output, quality=92)
+
+
+def review_window(
+    rows: list[Mapping[str, Any]],
+    lifecycle: Mapping[str, Any],
+    plan: Mapping[str, Any],
+    *,
+    start: float | None,
+    end: float | None,
+) -> dict[str, Any]:
+    """Summarize one post-routing review window from full-history routing."""
+    if start is not None and end is not None and end <= start:
+        raise ValueError("review window end must be after start")
+
+    by_encounter: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in rows:
+        by_encounter[str(row["encounter_id"])].append(row)
+    encounter_start = {
+        encounter_id: min(float(row["created_at"]) for row in encounter_rows)
+        for encounter_id, encounter_rows in by_encounter.items()
+    }
+    unresolved_by_encounter = {
+        str(risk["encounter_id"]): risk
+        for risk in plan.get("unresolved_risks") or []
+    }
+
+    events: list[dict[str, Any]] = []
+    half_returns: list[dict[str, Any]] = []
+    creations: list[dict[str, Any]] = []
+    unresolved: list[dict[str, Any]] = []
+    full_matches: list[dict[str, Any]] = []
+    action_counts: Counter[str] = Counter()
+
+    for decision in lifecycle.get("trace") or []:
+        encounter_id = str(decision["encounter_id"])
+        created_at = encounter_start.get(encounter_id)
+        if created_at is None:
+            continue
+        if start is not None and created_at < start:
+            continue
+        if end is not None and created_at >= end:
+            continue
+        encounter_rows = by_encounter[encounter_id]
+        representative = _representative(encounter_rows)
+        target = decision.get("target")
+        ranked = [
+            (str(candidate), float(score))
+            for candidate, score in decision.get("half_best") or []
+        ]
+        target_score = None
+        if isinstance(target, str) and target.startswith("half:"):
+            target_score = next(
+                (score for candidate, score in ranked if candidate == target),
+                None,
+            )
+        event = {
+            "encounter_id": encounter_id,
+            "created_at": created_at,
+            "action": str(decision["action"]),
+            "reason": str(decision["reason"]),
+            "target": target,
+            "created_here": bool(decision["created_here"]),
+            "strong": int(decision["strong"]),
+            "representative_capture_id": str(representative["capture_id"]),
+            "target_score": target_score,
+        }
+        events.append(event)
+        action_counts[event["action"]] += 1
+        if isinstance(target, str) and target.startswith("half:"):
+            if event["created_here"]:
+                creations.append(event)
+            else:
+                half_returns.append(event)
+        elif isinstance(target, str) and target.startswith("full:"):
+            full_matches.append(event)
+        elif target is None:
+            risk = unresolved_by_encounter.get(encounter_id)
+            unresolved.append(dict(risk) if risk is not None else event)
+
+    events.sort(key=lambda row: (float(row["created_at"]), str(row["encounter_id"])))
+    half_returns.sort(key=lambda row: (float(row["created_at"]), str(row["encounter_id"])))
+    creations.sort(key=lambda row: (float(row["created_at"]), str(row["encounter_id"])))
+    full_matches.sort(key=lambda row: (float(row["created_at"]), str(row["encounter_id"])))
+    return {
+        "start": start,
+        "end": end,
+        "encounters": len(events),
+        "action_counts": dict(sorted(action_counts.items())),
+        "half_returns": half_returns,
+        "half_return_count": len(half_returns),
+        "creations": creations,
+        "creation_count": len(creations),
+        "full_matches": full_matches,
+        "full_match_count": len(full_matches),
+        "unresolved": unresolved,
+        "unresolved_count": len(unresolved),
+    }
+
+
 def _overview_sheets(
     database: sqlite3.Connection,
     profiles: list[Mapping[str, Any]],
@@ -594,6 +746,8 @@ def prepare_packet(
     output: Path,
     *,
     candidate: Path = DEFAULT_CANDIDATE_PATH,
+    review_start: float | None = None,
+    review_end: float | None = None,
 ) -> dict[str, Any]:
     gallery = gallery.resolve()
     registry = registry.resolve()
@@ -615,56 +769,105 @@ def prepare_packet(
         candidate_id=candidate_id,
     )
     plan = review_plan(rows, lifecycle)
+    window = None
+    if review_start is not None or review_end is not None:
+        window = review_window(
+            rows,
+            lifecycle,
+            plan,
+            start=review_start,
+            end=review_end,
+        )
 
     output.mkdir(parents=True, exist_ok=True)
     overview_sheets = 0
     pair_sheets = 0
     nearest_pair_sheets = 0
     unresolved_sheets = 0
+    profile_sheets = 0
+    window_return_sheets = 0
+    window_creation_sheets = 0
     profiles_by_id = {row["profile_id"]: row for row in plan["profiles"]}
     with sqlite3.connect(gallery) as database:
-        for profile in plan["profiles"]:
-            _sheet(
-                database,
-                profile,
-                output / "profiles" / f"{profile['profile_id'].replace(':', '_')}.jpg",
-            )
-        overview_sheets = _overview_sheets(database, plan["profiles"], output)
-        for index, risk in enumerate(plan["pair_risks"][:50], 1):
-            left = profiles_by_id[str(risk["left_profile_id"])]
-            right = profiles_by_id[str(risk["right_profile_id"])]
-            _pair_sheet(
-                database,
-                left,
-                right,
-                risk,
-                output / "pairs" / f"risk-{index:03d}.jpg",
-            )
-            pair_sheets += 1
-        for index, risk in enumerate(plan["nearest_pair_risks"], 1):
-            left = profiles_by_id[str(risk["left_profile_id"])]
-            right = profiles_by_id[str(risk["right_profile_id"])]
-            _pair_sheet(
-                database,
-                left,
-                right,
-                risk,
-                output / "nearest" / f"pair-{index:03d}.jpg",
-            )
-            nearest_pair_sheets += 1
-        for risk in plan["unresolved_risks"]:
-            profile_id = risk.get("top_half_profile_id")
-            if profile_id not in profiles_by_id:
-                continue
-            unresolved_sheets += 1
-            _unresolved_sheet(
-                database,
-                risk,
-                profiles_by_id[str(profile_id)],
-                output / "unresolved" / f"case-{unresolved_sheets:03d}.jpg",
-            )
-            if unresolved_sheets >= 50:
-                break
+        if window is None:
+            for profile in plan["profiles"]:
+                _sheet(
+                    database,
+                    profile,
+                    output / "profiles" / f"{profile['profile_id'].replace(':', '_')}.jpg",
+                )
+                profile_sheets += 1
+            overview_sheets = _overview_sheets(database, plan["profiles"], output)
+            for index, risk in enumerate(plan["pair_risks"][:50], 1):
+                left = profiles_by_id[str(risk["left_profile_id"])]
+                right = profiles_by_id[str(risk["right_profile_id"])]
+                _pair_sheet(
+                    database,
+                    left,
+                    right,
+                    risk,
+                    output / "pairs" / f"risk-{index:03d}.jpg",
+                )
+                pair_sheets += 1
+            for index, risk in enumerate(plan["nearest_pair_risks"], 1):
+                left = profiles_by_id[str(risk["left_profile_id"])]
+                right = profiles_by_id[str(risk["right_profile_id"])]
+                _pair_sheet(
+                    database,
+                    left,
+                    right,
+                    risk,
+                    output / "nearest" / f"pair-{index:03d}.jpg",
+                )
+                nearest_pair_sheets += 1
+            for risk in plan["unresolved_risks"]:
+                profile_id = risk.get("top_half_profile_id")
+                if profile_id not in profiles_by_id:
+                    continue
+                unresolved_sheets += 1
+                _unresolved_sheet(
+                    database,
+                    risk,
+                    profiles_by_id[str(profile_id)],
+                    output / "unresolved" / f"case-{unresolved_sheets:03d}.jpg",
+                )
+                if unresolved_sheets >= 50:
+                    break
+        else:
+            for event in window["half_returns"]:
+                profile_id = str(event["target"])
+                profile = profiles_by_id.get(profile_id)
+                if profile is None:
+                    continue
+                _return_sheet(
+                    database,
+                    event,
+                    profile,
+                    output / "window" / "returns" / f"{event['encounter_id']}.jpg",
+                )
+                window_return_sheets += 1
+            for risk in window["unresolved"]:
+                profile_id = risk.get("top_half_profile_id")
+                if profile_id not in profiles_by_id:
+                    continue
+                _unresolved_sheet(
+                    database,
+                    risk,
+                    profiles_by_id[str(profile_id)],
+                    output / "window" / "unresolved" / f"{risk['encounter_id']}.jpg",
+                )
+                unresolved_sheets += 1
+            for event in window["creations"]:
+                profile_id = str(event["target"])
+                profile = profiles_by_id.get(profile_id)
+                if profile is None:
+                    continue
+                _sheet(
+                    database,
+                    profile,
+                    output / "window" / "created" / f"{profile_id.replace(':', '_')}.jpg",
+                )
+                window_creation_sheets += 1
 
     manifest = {
         "candidate_id": candidate_id,
@@ -681,6 +884,10 @@ def prepare_packet(
         "pair_sheets": pair_sheets,
         "nearest_pair_sheets": nearest_pair_sheets,
         "unresolved_sheets": unresolved_sheets,
+        "profile_sheets": profile_sheets,
+        "window_return_sheets": window_return_sheets,
+        "window_creation_sheets": window_creation_sheets,
+        "review_window": window,
         "source": {
             "gallery": str(gallery),
             "gallery_sha256": _sha256(gallery),
@@ -694,7 +901,9 @@ def prepare_packet(
             "references plus one deterministic representative crop per admitted "
             "encounter. Cross-profile similarities rank possible splits/duplicates. "
             "Unresolved encounters are ranked against their nearest half profile. "
-            "Review never routes identity decisions."
+            "When a review window is supplied, routing still uses full history but "
+            "only window-specific half returns, unresolved cases and creations are "
+            "rendered. Review never routes identity decisions."
         ),
     }
     (output / "manifest.json").write_text(
@@ -904,6 +1113,14 @@ def main() -> None:
     parser.add_argument("--candidate", type=Path, default=DEFAULT_CANDIDATE_PATH)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
+        "--review-start",
+        help="Optional inclusive ISO-8601 review-window start with UTC offset.",
+    )
+    parser.add_argument(
+        "--review-end",
+        help="Optional exclusive ISO-8601 review-window end with UTC offset.",
+    )
+    parser.add_argument(
         "--review-partition",
         type=Path,
         help=(
@@ -912,11 +1129,21 @@ def main() -> None:
         ),
     )
     args = parser.parse_args()
+    def parse_review_time(value: str | None) -> float | None:
+        if value is None:
+            return None
+        parsed = dt.datetime.fromisoformat(value)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("review window times must include a UTC offset")
+        return parsed.timestamp()
+
     result = prepare_packet(
         args.gallery,
         args.registry,
         args.output,
         candidate=args.candidate,
+        review_start=parse_review_time(args.review_start),
+        review_end=parse_review_time(args.review_end),
     )
     acceptance = None
     if args.review_partition is not None:
@@ -953,12 +1180,15 @@ def main() -> None:
         "full_profiles_loaded": result["full_profiles_loaded"],
         "half_profiles": result["half_profiles"],
         "locked_half_profiles": result["locked_half_profiles"],
-        "profile_sheets": len(result["profiles"]),
+        "profile_sheets": result["profile_sheets"],
         "pair_risks": len(result["pair_risks"]),
         "overview_sheets": result["overview_sheets"],
         "pair_sheets": result["pair_sheets"],
         "nearest_pair_sheets": result["nearest_pair_sheets"],
         "unresolved_sheets": result["unresolved_sheets"],
+        "window_return_sheets": result["window_return_sheets"],
+        "window_creation_sheets": result["window_creation_sheets"],
+        "review_window": result["review_window"],
         "third_visit_convergence": acceptance,
     }, sort_keys=True))
 

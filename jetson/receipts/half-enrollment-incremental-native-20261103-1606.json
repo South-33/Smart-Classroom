@@ -1,0 +1,137 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Extend automatic half-enrollment evidence with the next ordinary native window and validate the incremental review path without changing v2 routing.",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false,
+    "policy": "Source-bound visual judgments are downstream evaluation truth only. Uncertain cases stay unresolved and never alter lifecycle routing."
+  },
+  "freeze": {
+    "path": "pipeline/recognition/output/half-enrollment-20261103-1216-1606",
+    "manifest_sha256": "d14e7574cea70941716bc1cd0ad89938b3d8c8106bab77c030f4255c4067a40c",
+    "gallery_full_sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9",
+    "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+    "start_local_inclusive": "2026-11-03T12:16:00+07:00",
+    "end_local_exclusive": "2026-11-03T16:06:00+07:00",
+    "first_capture_local": "2026-11-03T12:38:57.165537+07:00",
+    "last_capture_local": "2026-11-03T16:05:48.124238+07:00",
+    "captures": 47,
+    "encounters": 24,
+    "scene_frames": 47,
+    "slots": {
+      "A": 16,
+      "B": 31
+    }
+  },
+  "full_history_routing": {
+    "captures": 1452,
+    "full_profiles_loaded": 6,
+    "half_profiles": 88,
+    "locked_half_profiles": 37,
+    "window_actions": {
+      "create_provisional": 1,
+      "match_full": 6,
+      "match_locked": 3,
+      "match_provisional": 1,
+      "unresolved": 13
+    }
+  },
+  "incremental_review": {
+    "automatic_half_returns": 4,
+    "reviewed_correct_half_returns": 4,
+    "reviewed_wrong_person_half_returns": 0,
+    "return_targets": [
+      "half:0013",
+      "half:0075",
+      "half:0009",
+      "half:0021"
+    ],
+    "unresolved": {
+      "total": 13,
+      "no_identity_grade_capture": 4,
+      "insufficient_creation_evidence": 3,
+      "half_identity_gray_zone": 6,
+      "clear_same_person_gray_zone_misses": [
+        {
+          "encounter_id": "564b3ab1c11817c7",
+          "nearest_profile": "half:0013",
+          "score": 0.6260242462158203
+        },
+        {
+          "encounter_id": "c9600cdbae07b5a2",
+          "nearest_profile": "half:0013",
+          "score": 0.4812034070491791
+        },
+        {
+          "encounter_id": "4d202097bba194ac",
+          "nearest_profile": "half:0023",
+          "score": 0.6084837913513184
+        },
+        {
+          "encounter_id": "6e9bd6772ecb9fe7",
+          "nearest_profile": "half:0021",
+          "score": 0.5692577362060547
+        }
+      ],
+      "uncertain_gray_zone_encounters": [
+        "11e9e698ace4d92b",
+        "6b9491924dc29662"
+      ],
+      "insufficient_creation_nearest_profiles_reviewed_different": [
+        {
+          "encounter_id": "cd66c1b1e10f2c35",
+          "nearest_profile": "half:0007"
+        },
+        {
+          "encounter_id": "457a15b0ac21702b",
+          "nearest_profile": "half:0007"
+        },
+        {
+          "encounter_id": "02efea8f435024fa",
+          "nearest_profile": "half:0009"
+        }
+      ]
+    },
+    "new_profile": {
+      "profile_id": "half:0088",
+      "state": "mature",
+      "source_encounters": 1,
+      "review": "visually distinct from the three highest-similarity existing rivals inspected; no obvious duplicate found"
+    }
+  },
+  "cumulative_return_purity": {
+    "previous_reviewed_half_returns": 229,
+    "new_reviewed_half_returns": 4,
+    "reviewed_half_returns": 233,
+    "all_full_history_half_returns": 277,
+    "reviewed_share": 0.8411552346570397,
+    "observed_wrong_person_admissions": 0,
+    "observed_wrong_rate": 0.0,
+    "one_sided_95_percent_zero_error_upper_bound": 0.012774919102451876,
+    "target_wrong_rate": 0.001,
+    "target_statistically_established": false,
+    "independent_zero_error_admissions_needed": 2995,
+    "independence_caution": "Repeated admissions from the same people are correlated; the binomial bound is optimistic unless independence is justified."
+  },
+  "coverage_limit": {
+    "physical_return_visit_rate_scored": false,
+    "reason": "The project contract requires physical-visit labels for physical-return metrics. This window has source-bound encounter review but no completed physical-visit partition.",
+    "observation": "Four visually clear same-person half encounters remained in the gray zone. They are safe false negatives, but they show that fresh return coverage is still imperfect and do not justify lowering thresholds."
+  },
+  "harness": {
+    "owner": "pipeline.recognition.half_lifecycle_review",
+    "change": "Offset-aware review windows now keep full-history routing but render only window-specific half returns, relevant unresolved cases and created half profiles.",
+    "focused_tests": "8 passed",
+    "real_window_output": {
+      "profile_sheets": 0,
+      "pair_sheets": 0,
+      "nearest_pair_sheets": 0,
+      "window_return_sheets": 4,
+      "window_creation_sheets": 1,
+      "unresolved_sheets": 9
+    }
+  },
+  "decision": "Keep v2 thresholds and routing unchanged. The four new automatic half returns are visually correct, while conservative gray-zone handling prevents wrong joins at the cost of some fresh coverage. Continue accumulating ordinary native windows with incremental review; do not promote the <=0.1% statistical claim or invent a physical-visit rate without visit labels."
+}

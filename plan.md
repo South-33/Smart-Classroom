@@ -829,6 +829,23 @@ same bound below 0.1%. Stop spending effort on exhaustive review of the remainin
 instead. See
 `jetson/receipts/half-enrollment-reviewed-return-purity-20261103.json`.
 
+The next ordinary native window, 12:16-16:06 local on November 3, adds 47
+captures across 24 encounters without changing the frozen v2 rules. Full-history
+routing grows to 1,452 captures, 88 half profiles and the same 37 locked half
+profiles. Four automatic half returns are all source-bound visually correct,
+raising the cumulative reviewed half-return sample to 233/277 with zero observed
+wrong-person admissions; the one-sided 95% zero-error upper bound is still about
+1.28%, so the <=0.1% target remains unestablished. Six half gray-zone encounters
+remain unresolved: four are visually clear same-person misses and two remain
+uncertain. Three lower-similarity strong encounters are visibly different from
+their nearest half profiles, so conservative non-creation is correct. The one
+new mature profile is not an obvious duplicate of its inspected nearest rivals.
+Physical-return reuse is not scored from this window because the project contract
+requires physical-visit labels rather than raw tracker encounters. The review
+tool now accepts offset-aware `--review-start`/`--review-end` bounds so later
+windows route full history but render only incremental review evidence. See
+`jetson/receipts/half-enrollment-incremental-native-20261103-1606.json`.
+
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1

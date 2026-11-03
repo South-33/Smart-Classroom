@@ -442,6 +442,14 @@ zero-error binomial upper bound plus the independent sample needed for the
 configured wrong-admission target. Repeated visits from the same people are not
 guaranteed independent, so the bound must be reported with that caution.
 
+For later native windows, add `--review-start` and `--review-end` with
+offset-aware ISO-8601 timestamps. Routing still consumes the complete frozen
+gallery and registry, but the tool renders only automatic half returns,
+unresolved cases with a nearest half profile, and newly created half profiles
+whose encounter starts inside the half-open review window. This is the normal
+way to accumulate new purity evidence without regenerating the full profile and
+pair atlas on every freeze.
+
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible
 images make a profile ready for review. Old rejected samples remain inspectable,

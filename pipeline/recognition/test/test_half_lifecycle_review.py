@@ -9,6 +9,7 @@ import pytest
 from pipeline.recognition.candidate_profiles import CAPTURE_CONTRACT
 from pipeline.recognition.half_lifecycle_review import (
     review_plan,
+    review_window,
     score_reviewed_return_purity,
     score_third_visit_convergence,
 )
@@ -319,3 +320,104 @@ def test_reviewed_return_purity_counts_returns_and_zero_error_bound() -> None:
         "match_locked": 1,
         "match_provisional": 1,
     }
+
+
+def test_review_window_filters_full_history_without_changing_routing() -> None:
+    rows = [
+        _row(1, 0, encounter="root"),
+        _row(2, 1, encounter="return"),
+        _row(3, 40, encounter="unresolved"),
+        _row(4, 80, encounter="new-root"),
+        _row(5, 120, encounter="full"),
+    ]
+    lifecycle = {
+        "half_profile_states": [
+            {
+                "profile_id": "half:0001",
+                "state": "locked",
+                "encounter_ids": ["root", "return"],
+                "reference_capture_ids": ["S0001"],
+            },
+            {
+                "profile_id": "half:0002",
+                "state": "provisional",
+                "encounter_ids": ["new-root"],
+                "reference_capture_ids": ["S0004"],
+            },
+        ],
+        "trace": [
+            {
+                "encounter_id": "root",
+                "target": "half:0001",
+                "created_here": True,
+                "action": "create_provisional",
+                "reason": "consistent_novel_capture_bundle",
+                "strong": 1,
+                "half_best": [],
+                "full_best": [],
+            },
+            {
+                "encounter_id": "return",
+                "target": "half:0001",
+                "created_here": False,
+                "action": "match_locked",
+                "reason": "clear_half_match",
+                "strong": 1,
+                "half_best": [["half:0001", 0.8]],
+                "full_best": [],
+            },
+            {
+                "encounter_id": "unresolved",
+                "target": None,
+                "created_here": False,
+                "action": "unresolved",
+                "reason": "half_identity_gray_zone",
+                "strong": 1,
+                "half_best": [["half:0001", 0.55]],
+                "full_best": [],
+            },
+            {
+                "encounter_id": "new-root",
+                "target": "half:0002",
+                "created_here": True,
+                "action": "create_provisional",
+                "reason": "consistent_novel_capture_bundle",
+                "strong": 1,
+                "half_best": [],
+                "full_best": [],
+            },
+            {
+                "encounter_id": "full",
+                "target": "full:registry:0000",
+                "created_here": False,
+                "action": "match_full",
+                "reason": "clear_full_match",
+                "strong": 1,
+                "half_best": [],
+                "full_best": [["registry:0000", 0.8]],
+            },
+        ],
+    }
+    plan = review_plan(rows, lifecycle)
+
+    window = review_window(rows, lifecycle, plan, start=2.0, end=5.0)
+
+    assert window["encounters"] == 3
+    assert window["action_counts"] == {
+        "create_provisional": 1,
+        "match_locked": 1,
+        "unresolved": 1,
+    }
+    assert window["half_return_count"] == 1
+    assert window["half_returns"][0]["target"] == "half:0001"
+    assert window["half_returns"][0]["target_score"] == 0.8
+    assert window["creation_count"] == 1
+    assert window["creations"][0]["target"] == "half:0002"
+    assert window["unresolved_count"] == 1
+    assert window["unresolved"][0]["encounter_id"] == "unresolved"
+    assert window["full_match_count"] == 0
+
+
+def test_review_window_rejects_reversed_bounds() -> None:
+    with pytest.raises(ValueError, match="end must be after start"):
+        review_window([], {"trace": []}, {"unresolved_risks": []}, start=5.0, end=5.0)
