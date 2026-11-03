@@ -1,0 +1,413 @@
+{
+  "camera_qualified_busy_route": {
+    "actor_count": 11,
+    "artifacts": {
+      "manifest_sha256": "ef31da210324822601f95c8c56e6f18d06cb01919a970c2fdf7f39d3e7453ce8",
+      "render_worker_sha256": "86f2e66b94b48b4ba43dfdc14b5bf453144d495e96dc080fb5873a87aaef0de4",
+      "report_sha256": "9089ef6d1184ea658b9cd9836740ca00ed7d10453a8a7a5caf82565227474fd5",
+      "runtime_tape_sha256": "7a49fda8073205ff4a92f1226942aeb891940f78bf312fc8e55123a3a5662fb1"
+    },
+    "passage": {
+      "confusion": {
+        "fn": 2,
+        "fp": 0,
+        "tp": 6
+      },
+      "duplicates": 0,
+      "event_count": 6,
+      "f1": 0.8571428571428571,
+      "missed_truth_preview": [
+        {
+          "covered_in_observable_scoring": false,
+          "crossing_event_ms": 8249.450019655831,
+          "direction": "exit",
+          "family": "dense_shuttle",
+          "kind": "missed_truth_event",
+          "observable": false,
+          "world_id": "rendered-busy-qualified-dev-0038"
+        },
+        {
+          "covered_in_observable_scoring": false,
+          "crossing_event_ms": 12489.009603344068,
+          "direction": "exit",
+          "family": "dense_shuttle",
+          "kind": "missed_truth_event",
+          "observable": false,
+          "world_id": "rendered-busy-qualified-dev-0038"
+        }
+      ],
+      "precision": 1.0,
+      "recall": 0.75,
+      "wrong_direction": 0
+    },
+    "pattern": "dense_shuttle",
+    "perception": {
+      "boundary_count": 36,
+      "observation_count": 2245,
+      "pose": {
+        "cached_instances": 13,
+        "fresh_instances": 2214
+      },
+      "roles": {
+        "inside": {
+          "detected_frames": 327,
+          "max_active_tracks": 8,
+          "max_detector_candidates": 14,
+          "max_known_tracks": 13,
+          "pose_matched_frames": 327,
+          "track_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            11,
+            12,
+            19,
+            22,
+            24,
+            25,
+            27,
+            33,
+            37,
+            40,
+            41,
+            44,
+            45,
+            46,
+            48,
+            51,
+            53,
+            57,
+            59
+          ],
+          "tracked_frames": 327
+        },
+        "outside": {
+          "detected_frames": 218,
+          "max_active_tracks": 2,
+          "max_detector_candidates": 5,
+          "max_known_tracks": 5,
+          "pose_matched_frames": 199,
+          "track_ids": [
+            7,
+            8,
+            14,
+            16,
+            17,
+            21,
+            23,
+            31,
+            39,
+            55
+          ],
+          "tracked_frames": 199
+        }
+      },
+      "seconds": 50.55129329999909
+    },
+    "physical_visibility": {
+      "dense-0038-0:0:entry": {
+        "destination_first_visible_ms": 4200.0,
+        "destination_gap_ms": 64.47617953761983,
+        "destination_role": "inside",
+        "qualified": true,
+        "source_gap_ms": 285.5238204623802,
+        "source_last_visible_ms": 3850.0,
+        "source_role": "outside"
+      },
+      "dense-0038-0:1:exit": {
+        "destination_first_visible_ms": 9600.0,
+        "destination_gap_ms": 1350.549980344169,
+        "destination_role": "outside",
+        "qualified": true,
+        "source_gap_ms": 199.45001965583106,
+        "source_last_visible_ms": 8050.0,
+        "source_role": "inside"
+      },
+      "dense-0038-0:2:entry": {
+        "destination_first_visible_ms": 11700.0,
+        "destination_gap_ms": 137.3839563045767,
+        "destination_role": "inside",
+        "qualified": true,
+        "source_gap_ms": 12.616043695423286,
+        "source_last_visible_ms": 11550.0,
+        "source_role": "outside"
+      },
+      "dense-0038-0:3:exit": {
+        "destination_first_visible_ms": 13200.0,
+        "destination_gap_ms": 22.52854687359286,
+        "destination_role": "outside",
+        "qualified": true,
+        "source_gap_ms": 127.47145312640714,
+        "source_last_visible_ms": 13050.0,
+        "source_role": "inside"
+      },
+      "dense-0038-1:0:exit": {
+        "destination_first_visible_ms": 7150.0,
+        "destination_gap_ms": 17.760748818384855,
+        "destination_role": "outside",
+        "qualified": true,
+        "source_gap_ms": 132.23925118161515,
+        "source_last_visible_ms": 7000.0,
+        "source_role": "inside"
+      },
+      "dense-0038-1:1:entry": {
+        "destination_first_visible_ms": 10250.0,
+        "destination_gap_ms": 145.755143322207,
+        "destination_role": "inside",
+        "qualified": true,
+        "source_gap_ms": 304.244856677793,
+        "source_last_visible_ms": 9800.0,
+        "source_role": "outside"
+      },
+      "dense-0038-1:2:exit": {
+        "destination_first_visible_ms": 13050.0,
+        "destination_gap_ms": 560.9903966559323,
+        "destination_role": "outside",
+        "qualified": true,
+        "source_gap_ms": 189.00960334406773,
+        "source_last_visible_ms": 12300.0,
+        "source_role": "inside"
+      },
+      "dense-0038-1:3:entry": {
+        "destination_first_visible_ms": 15450.0,
+        "destination_gap_ms": 171.08700508306174,
+        "destination_role": "inside",
+        "qualified": true,
+        "source_gap_ms": 478.91299491693826,
+        "source_last_visible_ms": 14800.0,
+        "source_role": "outside"
+      }
+    },
+    "render": {
+      "animation_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
+      "duration_seconds": 22.533333333333335,
+      "fps": 15.0,
+      "height": 360,
+      "manifest_sha256": "ef31da210324822601f95c8c56e6f18d06cb01919a970c2fdf7f39d3e7453ce8",
+      "render_seconds": 977.5574422999998,
+      "setup_seconds": 2.0825667999997677,
+      "source_frames": 339,
+      "spec_sha256": "c80be447ce651dc7853e688bfacf959485f222dc4f6fed97464dd154c56f915e",
+      "useful_seconds_per_wall_second": 0.02305064885017585,
+      "width": 640,
+      "worker_sha256": "86f2e66b94b48b4ba43dfdc14b5bf453144d495e96dc080fb5873a87aaef0de4"
+    },
+    "selection": {
+      "base_seed": 2026110711,
+      "criteria": "fresh dense-crowd world, at least 10 actors, mixed entry/exit truth, and every truth event has source/destination physical body visibility within 3 s using the exact camera payload written into the render spec",
+      "selected_before_render_or_passage_scoring": true,
+      "world_index": 38,
+      "world_seed": 13943182521238839284
+    },
+    "truth_event_count": 8,
+    "world_id": "rendered-busy-qualified-dev-0038"
+  },
+  "decision": "Keep P065 in production. Accept the multi-actor rendered route and seeded phase-diversity correction. Do not start another Passage model experiment yet. Next rerender phase-corrected busy/edge slices, confirm selected edge-sensitive cases at 1920x1080, and compare joint crop/motion/confidence/pose/lifecycle timing against the existing real diagnosis windows before changing training or settlement.",
+  "first_busy_route": {
+    "actor_count": 8,
+    "base_seed": 2026110701,
+    "decision": "Valid multi-actor render/perception route proof, but invalid as a cross-camera Passage accuracy diagnostic because neither truth event satisfies the physical two-camera visibility contract.",
+    "exact_render_camera_visibility": {
+      "dense-0004-0:0:entry": {
+        "destination_first_visible_ms": 4850.0,
+        "destination_gap_ms": 93.28271909484829,
+        "destination_role": "inside",
+        "qualified": false,
+        "source_last_visible_ms": null,
+        "source_role": "outside"
+      },
+      "dense-0004-1:0:exit": {
+        "destination_first_visible_ms": 14250.0,
+        "destination_gap_ms": 8725.610365900731,
+        "destination_role": "outside",
+        "qualified": false,
+        "source_gap_ms": 74.38963409926782,
+        "source_last_visible_ms": 5450.0,
+        "source_role": "inside"
+      }
+    },
+    "passage_confusion": {
+      "fn": 2,
+      "fp": 0,
+      "tp": 0
+    },
+    "pattern": "dense_counterflow",
+    "perception": {
+      "boundary_count": 24,
+      "observation_count": 2315,
+      "pose": {
+        "cached_instances": 2,
+        "fresh_instances": 2292
+      },
+      "roles": {
+        "inside": {
+          "detected_frames": 362,
+          "max_active_tracks": 7,
+          "max_detector_candidates": 14,
+          "max_known_tracks": 12,
+          "pose_matched_frames": 362,
+          "track_ids": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10,
+            11,
+            12,
+            14,
+            23,
+            27,
+            29,
+            33,
+            35,
+            36,
+            43,
+            46,
+            54
+          ],
+          "tracked_frames": 362
+        },
+        "outside": {
+          "detected_frames": 111,
+          "max_active_tracks": 1,
+          "max_detector_candidates": 2,
+          "max_known_tracks": 3,
+          "pose_matched_frames": 102,
+          "track_ids": [
+            32,
+            48,
+            55,
+            57
+          ],
+          "tracked_frames": 102
+        }
+      },
+      "seconds": 59.095072200001596
+    },
+    "render": {
+      "animation_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
+      "duration_seconds": 24.866666666666667,
+      "fps": 15.0,
+      "height": 360,
+      "manifest_sha256": "a6b3b8a3915e32146052da873ad3abba5561e9ea9b9387c5dc67378cb9bfa69c",
+      "render_seconds": 634.0678550999983,
+      "setup_seconds": 1.4313819000017247,
+      "source_frames": 374,
+      "spec_sha256": "66d28f2b588a1c1d7b8f1c494895c5773ab1744f25b529c36c24037d16e707d1",
+      "useful_seconds_per_wall_second": 0.03921767436506455,
+      "width": 640,
+      "worker_sha256": "86f2e66b94b48b4ba43dfdc14b5bf453144d495e96dc080fb5873a87aaef0de4"
+    },
+    "report_sha256": "739b3f8faf171f5d3051f3c4c24ee3fa0d8cef8e9a168f7d160648060cdfdfe9",
+    "truth_events": [
+      {
+        "actor_id": "dense-0004-0",
+        "direction": "entry",
+        "occurrence": 0,
+        "timestamp_ms": 4756.717280905152,
+        "world_id": "rendered-busy-dev-0004"
+      },
+      {
+        "actor_id": "dense-0004-1",
+        "direction": "exit",
+        "occurrence": 0,
+        "timestamp_ms": 5524.389634099268,
+        "world_id": "rendered-busy-dev-0004"
+      }
+    ],
+    "world_id": "rendered-busy-dev-0004"
+  },
+  "limitations": [
+    "The qualified 640x360 busy render predates the seeded phase-offset fix, so its Passage/perception numbers are diagnostic route evidence, not final observer-fidelity measurements.",
+    "640x360 is a coarse route/performance proof. Edge-sensitive observer conclusions require 1920x1080 confirmation.",
+    "The current MPFB body/clothing asset is shared across actors; body/appearance diversity remains unproven.",
+    "Camera intrinsics, room photometry and furniture remain approximate.",
+    "Canonical runtime-tape observability cannot be actor-bound without using synthetic identity as an oracle; physical camera visibility is therefore reported separately.",
+    "Peak memory was not measured in this run.",
+    "This is synthetic diagnostic evidence only and is not model-selection or reviewed-real qualification evidence."
+  ],
+  "miss_diagnosis": [
+    {
+      "causal_support": "An older exit proposal at 6700 ms remained deferred and consumed the outside arrival at 9666.667 ms when it finally confirmed. The 8233.333 ms exit proposal then expired without destination support.",
+      "direction": "exit",
+      "interpretation": "This is not a low P065 score miss. Rendered production perception plus settlement support timing causes the collision.",
+      "mechanism": "support collision after delayed/fragmented destination evidence",
+      "model_evidence": {
+        "deferred_at_ms": 9000.0,
+        "expired_at_ms": 11266.667,
+        "selected_exit_peak_ms": 8233.333,
+        "selected_exit_probability": 0.588946,
+        "threshold": 0.55
+      },
+      "perception_trace": "Outside tracks 23 (6533-7400 ms), 31 (7466-9200 ms), then a new birth-backed track 39 at 9666.667 ms show edge/fragment timing around the two exits. The older physical exit had destination visibility only 17.8 ms after truth, so the long usable-arrival delay is not explained by camera geometry alone.",
+      "truth_ms": 8249.450019655831
+    },
+    {
+      "causal_support": "One exit was confirmed at evidence timestamp 13300 ms from an inside departure at 12933.333 ms and outside arrival at 13200 ms. Canonical matching assigns that single event to the later, closer exit truth, leaving the earlier exit unmatched.",
+      "direction": "exit",
+      "interpretation": "The busy route reproduces a close/multiplicity failure. It does not justify threshold retuning; observer fidelity and event multiplicity must be separated first.",
+      "mechanism": "close-exit multiplicity collapse",
+      "model_evidence": {
+        "max_exit_overflow_probability": 0.290226,
+        "overflow_threshold": 0.35,
+        "primary_exit_peak_ms": 14000.0,
+        "primary_exit_probability": 0.610301,
+        "primary_threshold": 0.55
+      },
+      "neighbor_truth_ms": 13177.471453126407,
+      "truth_gap_ms": 688.4618497823386,
+      "truth_ms": 12489.009603344068
+    }
+  ],
+  "multi_actor_phase_fix": {
+    "blender_smoke": {
+      "animation_phase_seed": 9876,
+      "manifest_sha256": "cd3d9374d785c1201a2328d31ac807462b12ab783fc63e8a33de0a3f9617c3af",
+      "offset_fractions": [
+        0.420276185,
+        0.815272407
+      ],
+      "render_seconds": 7.309850200002984,
+      "source_frames": 7,
+      "worker_sha256": "d7639aebcb1f1ca99ee7000b96f054e3ca1fff82c402b35eea189fbd7a3c7dca"
+    },
+    "finding": "The first busy renders froze stationary people at the same walk-cycle phase because all zero-distance actors had phase 0, producing an unrealistic synchronized background pose.",
+    "fix": "Schema-v2 specs now require a world-owned animation_phase_seed. A salted hash stream derives per-actor phase offsets from that seed and presentation index. Actor identity and scorer labels are not inputs. Path distance still advances the phase, and owned position/heading/lifetime remain unchanged.",
+    "verification": [
+      "pipeline/passage/test/test_rendered_observation.py: 26 passed",
+      "Both rendered-observation Python modules compile",
+      "git diff --check passes",
+      "Real Blender/NLA smoke preserved owned XY roots while applying distinct seeded phases"
+    ]
+  },
+  "production_baseline": {
+    "changed": false,
+    "checkpoint": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "purpose": "Prove the multi-actor rendered RGB -> production detector -> TrackTrack -> pose -> frozen P065 route on busy physical worlds before any further Passage model experiment.",
+  "recorded_on": "2026-11-03",
+  "schema_version": 1,
+  "source_sha256": {
+    "pipeline/passage/training/rendered_observation.py": "c6c48775500201beac392c68ed59cdc2593ecd52b7bad3a7ae1cfeb83d9db568",
+    "pipeline/passage/training/rendered_observation_blender.py": "d7639aebcb1f1ca99ee7000b96f054e3ca1fff82c402b35eea189fbd7a3c7dca"
+  },
+  "synthetic_only": true
+}

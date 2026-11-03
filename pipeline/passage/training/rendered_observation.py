@@ -400,6 +400,7 @@ def build_owned_world_render_spec(
     width: int,
     height: int,
     clip: str,
+    animation_phase_seed: int,
     animation_glb: Path | None = None,
     post_world_tail_ms: float = MIN_POST_CROSSING_DECISION_MS,
 ) -> dict[str, Any]:
@@ -423,6 +424,8 @@ def build_owned_world_render_spec(
         raise ValueError("render size must be between 320x240 and 3840x2160")
     if not math.isfinite(post_world_tail_ms) or post_world_tail_ms < 0.0:
         raise ValueError("post_world_tail_ms must be finite and non-negative")
+    if not isinstance(animation_phase_seed, int) or isinstance(animation_phase_seed, bool):
+        raise ValueError("animation_phase_seed must be an integer")
     selected_animation = (animation_glb or MOTION_GLb).resolve()
     if not selected_animation.is_file():
         raise FileNotFoundError(selected_animation)
@@ -433,8 +436,15 @@ def build_owned_world_render_spec(
     if not 1.0 <= duration_seconds <= 60.0:
         raise ValueError("multi-actor render duration must be in [1, 60] seconds")
 
+    phase_namespace = hashlib.sha256(
+        f"rendered-observation-phase-v1:{animation_phase_seed}".encode("utf-8")
+    ).digest()
     rendered_actors = []
-    for actor in actor_rows:
+    for actor_index, actor in enumerate(actor_rows):
+        phase_digest = hashlib.sha256(
+            phase_namespace + actor_index.to_bytes(4, "big", signed=False)
+        ).digest()
+        phase_offset_fraction = int.from_bytes(phase_digest[:8], "big") / float(1 << 64)
         trajectory = sampled_actor_trajectory_on_clock(
             actor,
             fps=fps,
@@ -449,6 +459,11 @@ def build_owned_world_render_spec(
                 "animation_glb": str(selected_animation),
                 "clip": str(clip),
                 "clip_fps": 24.0,
+                # Rendering-only nuisance variation prevents a busy scene from
+                # freezing every stationary actor at the same walk pose.  The
+                # world-owned seed is a separate hash stream, so actor identity
+                # and scorer labels never enter the rendered phase.
+                "animation_phase_offset_fraction": phase_offset_fraction,
                 "route_x_m": float(actor.x),
                 "start_y_m": float(trajectory["samples"][0]["position_m"][1]),
                 "actor_height_m": float(actor.height),
@@ -465,6 +480,7 @@ def build_owned_world_render_spec(
         "scene_glb": str(SCENE_GLb.resolve()),
         "output_dir": str(output_dir.resolve()),
         "direction": "mixed",
+        "animation_phase_seed": int(animation_phase_seed),
         "fps": float(fps),
         "duration_seconds": duration_seconds,
         "width": int(width),

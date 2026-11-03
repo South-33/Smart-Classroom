@@ -402,10 +402,23 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         if stride_distance_m <= 0.05:
             raise RuntimeError("multi-actor render requires a usable root stride")
         action_start = float(action.frame_range[0])
+        phase_offset_fraction = float(
+            actor_spec.get("animation_phase_offset_fraction", 0.0)
+        )
+        if (
+            not math.isfinite(phase_offset_fraction)
+            or phase_offset_fraction < 0.0
+            or phase_offset_fraction >= 1.0
+        ):
+            raise RuntimeError(
+                "animation_phase_offset_fraction must be finite and in [0, 1)"
+            )
+        phase_offset_frames = phase_offset_fraction * clip_frames
         phases = []
         for sample in trajectory_samples:
             animation_frame = (
-                float(sample["path_distance_m"]) / stride_distance_m * clip_frames
+                phase_offset_frames
+                + float(sample["path_distance_m"]) / stride_distance_m * clip_frames
             )
             cycle = int(math.floor(animation_frame / clip_frames))
             phases.append(action_start + (animation_frame - cycle * clip_frames))
@@ -439,6 +452,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
                 "actor_geometry": actor_geometry,
                 "root_stride_m": [round(float(value), 8) for value in stride],
                 "trajectory_animation_phase": "path_distance_over_scaled_root_stride",
+                "animation_phase_offset_fraction": phase_offset_fraction,
                 "trajectory": {
                     key: value
                     for key, value in actor_spec["trajectory"].items()

@@ -291,14 +291,19 @@ def test_owned_world_render_spec_binds_multiple_actors_to_one_clock(tmp_path: Pa
         width=640,
         height=360,
         clip="Walk_Loop",
+        animation_phase_seed=12345,
         animation_glb=actor_glb,
         post_world_tail_ms=800.0,
     )
 
     assert spec["schema_version"] == 2
     assert spec["direction"] == "mixed"
+    assert spec["animation_phase_seed"] == 12345
     assert spec["duration_seconds"] == pytest.approx(3.3)
     assert [row["actor_id"] for row in spec["actors"]] == ["world-entry", "world-exit"]
+    offsets = [row["animation_phase_offset_fraction"] for row in spec["actors"]]
+    assert all(0.0 <= value < 1.0 for value in offsets)
+    assert len(set(offsets)) == 2
     assert {len(row["trajectory"]["samples"]) for row in spec["actors"]} == {34}
     assert spec["actors"][0]["trajectory"]["samples"][0]["actor_present"] is False
     assert spec["actors"][0]["trajectory"]["samples"][5]["actor_present"] is True
@@ -322,6 +327,7 @@ def test_owned_world_render_spec_rejects_duplicate_actor_ids(tmp_path: Path) -> 
             width=640,
             height=360,
             clip="Walk_Loop",
+            animation_phase_seed=12345,
             animation_glb=actor_glb,
         )
 
