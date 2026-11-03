@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "kind": "passage_competitive_endpoint_assignment_development_policy",
+  "date": "2026-11-03",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "holdout_used": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source": {
+    "path": "pipeline/passage/experiment/competitive_endpoint_assignment/train.py",
+    "sha256": "c3a817af08a53bb4537a081704401ce5628d9358ea3d6f3ec2a5f800a561bf1e",
+    "snapshot_commit_declared_by_report": "9ba78bbd78b537f649b7124f5d9a57c5a834c9ff"
+  },
+  "smoke": {
+    "report_sha256": "e64589d482e4274960f7878fd1fc9a469cd519a97e0c8a9af8833c3c5fba71aa",
+    "train_worlds": 126,
+    "dev_worlds": 126,
+    "train_groups": 88,
+    "train_positive_groups": 9,
+    "dev_groups": 98,
+    "dev_positive_groups": 8,
+    "baseline": {
+      "truth_events": 172,
+      "observable_truth_events": 159,
+      "tp": 138,
+      "fp": 12,
+      "fn": 34,
+      "duplicates": 7,
+      "wrong_direction": 1,
+      "precision": 0.92,
+      "recall": 0.8023255813953488,
+      "f1": 0.8571428571428572,
+      "by_family": {
+        "archive_failure": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0
+        },
+        "continuous_stream": {
+          "tp": 24,
+          "fp": 1,
+          "fn": 0
+        },
+        "crowded": {
+          "tp": 6,
+          "fp": 1,
+          "fn": 3
+        },
+        "dense_crowd": {
+          "tp": 26,
+          "fp": 4,
+          "fn": 19
+        },
+        "handoff_robustness": {
+          "tp": 3,
+          "fp": 1,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 18,
+          "fp": 0,
+          "fn": 4
+        },
+        "mirrored_crowded": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 2
+        },
+        "multi_crossing": {
+          "tp": 33,
+          "fp": 2,
+          "fn": 3
+        },
+        "ordinary": {
+          "tp": 4,
+          "fp": 1,
+          "fn": 0
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 4,
+          "fp": 2,
+          "fn": 0
+        },
+        "tangential_edge_transfer": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 3
+        }
+      }
+    },
+    "selected": {
+      "relation_threshold": 0.6,
+      "counters": {
+        "groups": 98,
+        "rescues": 2,
+        "no_match": 92,
+        "below_threshold": 0,
+        "owned_before_delay": 4,
+        "source_reused": 0
+      },
+      "metrics": {
+        "truth_events": 172,
+        "observable_truth_events": 159,
+        "tp": 140,
+        "fp": 12,
+        "fn": 32,
+        "duplicates": 7,
+        "wrong_direction": 1,
+        "precision": 0.9210526315789473,
+        "recall": 0.813953488372093,
+        "f1": 0.8641975308641974,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 24,
+            "fp": 1,
+            "fn": 0
+          },
+          "crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "dense_crowd": {
+            "tp": 26,
+            "fp": 4,
+            "fn": 19
+          },
+          "handoff_robustness": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 0
+          },
+          "local_multiplicity": {
+            "tp": 18,
+            "fp": 0,
+            "fn": 4
+          },
+          "mirrored_crowded": {
+            "tp": 7,
+            "fp": 0,
+            "fn": 2
+          },
+          "multi_crossing": {
+            "tp": 33,
+            "fp": 2,
+            "fn": 3
+          },
+          "ordinary": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 2,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 11,
+            "fp": 0,
+            "fn": 1
+          }
+        }
+      }
+    }
+  },
+  "full_run_recipe": {
+    "model_seed": 2026110381,
+    "train_seed": 2026110382,
+    "dev_seed": 2026110383,
+    "population": "DEFAULT_COUNTS scale 0.02 with multi_crossing=32, continuous_stream=32, local_multiplicity=64, handoff_robustness=16, dense_crowd=72, tangential_edge_transfer=72",
+    "positive_group_weight": "min(5.0, negative_groups / positive_groups)",
+    "epochs": 120,
+    "relation_threshold_grid": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      0.95
+    ],
+    "P065_weights_thresholds_peak_prominence": "frozen",
+    "reviewed_real": "not used"
+  },
+  "development_acceptance_rule": {
+    "aggregate": [
+      "candidate TP > baseline TP",
+      "candidate FP <= baseline FP",
+      "candidate FN < baseline FN",
+      "duplicates <= baseline",
+      "wrong_direction <= baseline",
+      "F1 >= baseline"
+    ],
+    "tangential_edge_transfer": [
+      "TP strictly greater",
+      "FP <= baseline",
+      "FN < baseline"
+    ],
+    "local_multiplicity": [
+      "TP >= baseline",
+      "FP <= baseline",
+      "FN <= baseline"
+    ],
+    "dense_crowd": [
+      "TP >= baseline",
+      "FP <= baseline",
+      "FN <= baseline"
+    ],
+    "selection_if_multiple": "maximum aggregate TP, then maximum F1, then highest relation threshold",
+    "failure_action": "reject before any fresh holdout; no threshold rescue outside the predeclared grid"
+  },
+  "holdout_policy": "Only after the full synthetic development report satisfies the rule above. Freeze exact checkpoint/source/threshold and entirely new, previously unused seeds before scoring."
+}
