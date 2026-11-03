@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p063_balanced_tangential_fresh_synthetic_rejection",
+  "date": "2026-11-03",
+  "decision": "rejected_at_second_tangential_gate",
+  "production_model": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+  "production_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "protocol": "pipeline/passage/benchmark/receipts/p063-balanced-tangential-freeze-20261103.json",
+  "training": {
+    "train_worlds": 784,
+    "dev_worlds": 288,
+    "selected_epoch": 13,
+    "selected_dev_loss": 0.008019659022668362,
+    "both_corrected_tangential_exits_and_turnbacks_in_optimizer": true,
+    "synthetic_only": true,
+    "exit_checkpoint_sha256": "5c8da1b45641eac957fe4858eb8be4d310b5b72f37d8cf699b3fe8d1d833884e",
+    "excluded_field_invariance": true,
+    "exit_batch_stream_max_error": 1.9073486328125e-06
+  },
+  "composition": {
+    "entry_sha256": "2ca04d096bb239ec20c77b0cd9279413d028d7099aca6d139969cce5e9c21005",
+    "exact_entry_exit_function_identity": true,
+    "excluded_field_invariance": true,
+    "batch_stream_max_error": 1.9073486328125e-06,
+    "shared_peak_prominence": 0.25
+  },
+  "synthetic_dev_calibration": {
+    "worlds": 288,
+    "selected_thresholds": [
+      [
+        0.45,
+        0.55
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "candidate_checkpoint_sha256": "be7b0b8d2a451a66a6b45ea392b5df1d6c703c3d97a173b6b8b50826b8d70cd4",
+    "entry_thresholds_fixed": [
+      0.45,
+      0.55
+    ],
+    "selection": "Minimum full-runtime FP+FN on exact synthetic dev after P048 entry composition; then early/wrong-direction/duplicate/F1 tie-breakers."
+  },
+  "fresh_tangential_gates": {
+    "tangential-71603": {
+      "worlds": 48,
+      "family_worlds": {
+        "tangential_edge_exit": 24,
+        "tangential_edge_turnback": 24
+      },
+      "baseline_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "candidate_sha256": "be7b0b8d2a451a66a6b45ea392b5df1d6c703c3d97a173b6b8b50826b8d70cd4",
+      "baseline": {
+        "tp": 14,
+        "fp": 0,
+        "fn": 10,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "f1": 0.7368421052631579,
+        "by_family": {
+          "tangential_edge_exit": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 10
+          },
+          "tangential_edge_turnback": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "candidate": {
+        "tp": 17,
+        "fp": 0,
+        "fn": 7,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "f1": 0.8292682926829268,
+        "by_family": {
+          "tangential_edge_exit": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 7
+          },
+          "tangential_edge_turnback": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        }
+      },
+      "pass": true
+    },
+    "tangential-71703": {
+      "worlds": 48,
+      "family_worlds": {
+        "tangential_edge_exit": 24,
+        "tangential_edge_turnback": 24
+      },
+      "baseline_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "candidate_sha256": "be7b0b8d2a451a66a6b45ea392b5df1d6c703c3d97a173b6b8b50826b8d70cd4",
+      "baseline": {
+        "tp": 23,
+        "fp": 2,
+        "fn": 1,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "f1": 0.9387755102040817,
+        "by_family": {
+          "tangential_edge_exit": {
+            "tp": 23,
+            "fp": 0,
+            "fn": 1
+          },
+          "tangential_edge_turnback": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0
+          }
+        }
+      },
+      "candidate": {
+        "tp": 19,
+        "fp": 2,
+        "fn": 5,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "f1": 0.8444444444444444,
+        "by_family": {
+          "tangential_edge_exit": {
+            "tp": 19,
+            "fp": 0,
+            "fn": 5
+          },
+          "tangential_edge_turnback": {
+            "tp": 0,
+            "fp": 2,
+            "fn": 0
+          }
+        }
+      },
+      "pass": false
+    }
+  },
+  "combined_tangential_tp_improved": false,
+  "failure_reason": "Seed 71703 lost four true positives and added four false negatives versus P065, with two false events on matched turnbacks; per-seed monotonicity and zero-control-FP rules failed. Combined TP fell from 37 to 36.",
+  "close_event_gate": "not_run_after_tangential_failure",
+  "broad_runtime_gate": "not_run_after_tangential_failure",
+  "reviewed_real_replay": "not_run_after_synthetic_rejection",
+  "thresholds_or_weights_changed_after_holdout": false,
+  "promotion": "none_P065_retained",
+  "paired_runtime_source_bindings": {
+    "dev.ps1": "f97e7e2db9877c89ac08b49daf86c8f65a5095ecb49cf7c4d9664418d9366c98",
+    "pipeline/__init__.py": "928d90e4db5a62f093dda3850210256d6a3192920e4090de863116d8801501a7",
+    "pipeline/attendance/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/attendance/calendar.py": "c9ffb424e286b5b6d28b0ba833823def3950aa08da1a6030ebb7224dbe9b1ccf",
+    "pipeline/attendance/store.py": "2fe96dc85662fac8562216a1690399b73494571877a1e4af9e09495aefd94b06",
+    "pipeline/cameras/__init__.py": "aa55ec12b6a0e11180a91244e0c461f9029ee2796d6f59bccb3ce91027de5239",
+    "pipeline/cameras/adaptive_exposure.py": "6b2dc33612a482b7f24b68746d0cefbd51ac8507b28131ddffd63ccb9925159c",
+    "pipeline/cameras/camera_capture.py": "358f460a5a1b1645c4dffcf402b1d911911c247a9defeea0d835db40203c7fd1",
+    "pipeline/cameras/camera_controls.py": "5943d7ab1f18c3af3040b8b3de88ad94763bdd02f9c9499013f82df294162482",
+    "pipeline/cameras/camera_reader_process.py": "d1fd36c360baef74f79ace437a09d5507db054afd0aaa263081e04a06e033a0c",
+    "pipeline/cameras/camera_selection.py": "1c4bce3c5cba1ce21959d81edb9e18a86522c103cdd9d8733020fdf8d9ab57a5",
+    "pipeline/cameras/devices.py": "a2c7740fa575933bdd697d05967f81b9082da060ed6e9946b3565a3d953b880a",
+    "pipeline/cameras/frame_lease.py": "15631554ef33a5420290a5aec6ad85545d3cc490ca8f699a2adb5caf343ffa4d",
+    "pipeline/cameras/linux_camera_capture.py": "c1402919e51b6e2fe2cb8cd677139bee3f626cce068c7a4d79588b5c3944ba71",
+    "pipeline/cameras/native_yuyv.py": "e4485e486076b4765ea7dd67553a6a283e0b079e710884c5b5df62aea34ae8a1",
+    "pipeline/cameras/record.py": "48e5503d7bca7ed8992785e93afa7c331214ff0f81bd27462e1d4151522efa2d",
+    "pipeline/cameras/windows_camera_controls.py": "dc8a9c873bc305867751240388189990cdee10239ff48819af8e0dc6aa6af81b",
+    "pipeline/cameras/yuyv.py": "6d2c604a3a927d01a52f1a16293b5c2a0b2afa97c2ae2c6771f341f5ae038eb0",
+    "pipeline/detection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/detection/build.py": "b961bad309997995408e5779b834d42044d4a460c848cf6fd9415226c084a81e",
+    "pipeline/detection/prepare.py": "326a00905105bfef34d1235375413b49cd10725e7ab4422c182fe4890bc07513",
+    "pipeline/passage/__init__.py": "55cbed02b54c720a472057cc74f6d7641a67ea5ace1c4194d1f4b5a43b49db85",
+    "pipeline/passage/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/passage/benchmark/replay.py": "7ee7e9146a41a698151cbdc006e5221e988444dcf3537fa3930082004e6ea95d",
+    "pipeline/passage/features.py": "c664765bbcbda867a7c418461fed9afc0369395d20b54357e5b89e6fb48b985e",
+    "pipeline/passage/review/__init__.py": "6514be87c1cacd0d5b4a31e6fe755e072cfc60fc3aecced98ef2c4a201edbe5e",
+    "pipeline/passage/review/evaluate.py": "294219d0403854bdbded75afb272f556bc0ee07ddebbe5474c81fbb048eef5c1",
+    "pipeline/passage/review/package.py": "5fdb0dfaff87dfcc355c2af249aa4bfb0b3892243fc6814808bb798d420cd51b",
+    "pipeline/passage/review/recordings.py": "122fcf9f70763644ed1ba8aedd6faa06c8fda32783807d685eb24027826c148c",
+    "pipeline/passage/review/replay.py": "6b2eaaa3199f4854414568e88bf81eb4f8813cc5525a38fb7929ccefb5f61f3a",
+    "pipeline/passage/scene_crossing.py": "e2ed5316524867bbfbab95c72c726114259c8e9d8f89ebba7f6b4aa40e13c054",
+    "pipeline/passage/settlement.py": "2045ab1b7272bc1b7570bd20d7a9d64973e68d16e30d8542e9ec872c340393ad",
+    "pipeline/passage/track_sequence.py": "97342a9454321ffde434acaff68dbdfe2b1e9a6a4e9aceceb921f97fbbec5677",
+    "pipeline/passage/training/__init__.py": "66286e668a0adc557413f6ea939e3a195e2dfadcfe7d14bc974bb576951d3f5f",
+    "pipeline/passage/training/__main__.py": "11b08d1e517e0e69ca2ca21c095fb93cb9bd96481ff64c7907411a9b62084bba",
+    "pipeline/passage/training/crowd_motion.py": "42fe10ada9bb40eeb943d8c70418ec00642ff8907517c065bf1d84309e863008",
+    "pipeline/passage/training/crowded_worlds.py": "13ce194d4258b1b1eac99b6f9b5852fb4324823dda9540544cac23d00ac03f1b",
+    "pipeline/passage/training/curriculum.py": "396ea7708ebb78685bd3945bab3a167f2b5a528fcf960e92f46db6db6bc83b4a",
+    "pipeline/passage/training/failure_reconstruction.py": "d68e5b92d73d81d5f63c4ed3a6f2438ebf5ed5fbc0c7e3b9c854fbe8c2b04b93",
+    "pipeline/passage/training/geometry.py": "3794ba214ab49a1821dc5e01375f7a6889fef324166dcef49d8be4a68d697da0",
+    "pipeline/passage/training/installed_benchmark.py": "2c38053da4dd8e7c3c1e5b02594eb5d6d94b048e131a130bc07fdca820bd2999",
+    "pipeline/passage/training/installed_evaluation.py": "06710f1cd72f261bdd60f74c497eac62eeed8cc7fff4ba9c3fe69a7891b12841",
+    "pipeline/passage/training/installed_replay.py": "ab1a1ac1eb47ffb9a91e093725f77bb836151ba816bbce32686f2fc1597f763b",
+    "pipeline/passage/training/motion.py": "8e54d8008389292a1ab9955f194d5905e8fb8e154487dc41f022e2d9e6242934",
+    "pipeline/passage/training/physical_worlds.py": "2fb89fff777c61f3ea7ed7b595b33d06df9e18c138da8939ae834a22a5e01d15",
+    "pipeline/passage/training/recording_evidence.py": "9a0009ae0e0ba6519df1fe6a47bf3a4dfc686419668d80cc7c66e0a8e4c55ecf",
+    "pipeline/passage/training/rendered_observation.py": "4b85d13d5739e00036f41e0d66813ff01893bbc022e8f7dd9c7eb2bd6ef9aa4b",
+    "pipeline/passage/training/rendered_observation_blender.py": "41420ca21ecf5b1fbd51210c014d8e33d25efb4b424534127dbecceb2e40330c",
+    "pipeline/passage/training/resource_policy.py": "308c69604465a0360c476f2ddb86cbf01e2683e056be534c9740d879d33a206b",
+    "pipeline/passage/training/runtime_replay.py": "9ff3673014ed231cf3ca698d4a05079490a8689e77b9d741200fc33419ffe8d6",
+    "pipeline/passage/training/runtime_tape.py": "c1a0934244cdba094af4d5169a2a501b4b630d9c83e6c57860b0bb42c224a8c4",
+    "pipeline/passage/training/scene_crossing.py": "f581cee0797c49a946af17792eae8d19307ba773f253e756def01ea92492f7d1",
+    "pipeline/passage/training/scenes/classroom/scene.json": "2f7da00038e9ab63d4553cbf4eee189c6175b45e456a21d86edb895a56fb5c84",
+    "pipeline/passage/training/source_binding.py": "c80a31a4287f307c87448785bd24af1c38fa25fb0e480599e3c8af7910d43444",
+    "pipeline/passage/training/synthetic.py": "57fab048d5fc04370e12143a4229cff87747c3c70a6927317d8a669e5b119592",
+    "pipeline/passage/training/synthetic_runtime_evaluation.py": "f00cc9b8cd181e9846c7e8d077ca7f14f22fd6e81e68f75d532f11db679d6a62",
+    "pipeline/passage/training/timing.py": "e4aca5c7dbbc8a89fec3657c277bd3e35a845ba73909a196a1efde1c979e3d63",
+    "pipeline/passage/training/train.py": "85b96dfbe8898e85661a502baf9a3c8a4f046d1c5ad4711a723980784fad3fd6",
+    "pipeline/passage/training/worlds.py": "35975659452798b7e4d7610fdf7b63c4b2344d3d00618566f419dbc9b6dc02a4",
+    "pipeline/pose/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/pose/body_pose.py": "ae954257887bcdad5a8ca3b79f460f4b5cdaeb665fd07d4c89efa51c678ea089",
+    "pipeline/pose/pose.py": "1583df73254cab745f105ae1d1f7c29ed3444d11b4692dfb981b85fdb0a0c016",
+    "pipeline/pose/topdown_pose.py": "e091343601f029ec5f1e8c336e9965cf868d077fcd5157d746b9eacb756fd87d",
+    "pipeline/pose/yolo_pose_frame.py": "ee5475eb63c775fd4c67184ac90827da6fd705a94a3acc212ba400a3a13b68ff",
+    "pipeline/preview/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/preview/ipc.py": "c37471d507700f00e08102a7caee284e897af9a1f04584030d682fa0c843cf5b",
+    "pipeline/preview/native_area_resize.py": "b26028ada8949edceb7f078ed1bea871139e358fcb0874edf17db098b4e45fc1",
+    "pipeline/preview/publish.py": "17c651425f4602dd0664f135793a6b6e2759a3658b6c08f4f1c17d441906863e",
+    "pipeline/recognition/__init__.py": "9d77bc94586dd0e5a1ece08e9832a5d4c411a0e1f68cc218e0a3905174da9296",
+    "pipeline/recognition/adaface_embedder.py": "3de2ce9bfa277c1254022dfee73d1f8751618254657d2606f6b974149ef3a655",
+    "pipeline/recognition/adaface_net.py": "29e73e3c5c2d859197e19f19bd00354284d2fab0b35ecc5302f2a33af0e652b7",
+    "pipeline/recognition/adaface_tensorrt.py": "e609f45224f4d80ef61ab5723194f290610cc38f3e164323d09d290368f5491c",
+    "pipeline/recognition/anti_spoof.py": "f3dc053c4858bad30961a00fb95632393a16edde6bbdd2b5d574c8f354901a9c",
+    "pipeline/recognition/anti_spoof_tensorrt.py": "79308c559eadcd04173e7dd161dabe66a254a7c3c92cbce44a368a9f5c63f236",
+    "pipeline/recognition/backend_ids.py": "3d213c589f8fa28d5446f273ba02aa20e16874b4d14dfdc3180c1ee1d97452b1",
+    "pipeline/recognition/build_adaface.py": "431671586369d78bd5d2a8f66ead6a983966c87ed7bb19c081355f9c15402081",
+    "pipeline/recognition/build_pad.py": "c5a0fe725fcb763d3605afdc8ef27606e44b4e166be12fe111042c0bf1040c0f",
+    "pipeline/recognition/candidate_gallery.py": "e8f46df9bc081c9dcc75b15a025fa9c1e86ed1d26ef8dcf510d735a7af0ecaba",
+    "pipeline/recognition/candidate_profiles.py": "ae61a5ce4c9440d80792b89fd29712d59645788463da9c2cda07680a24642dfe",
+    "pipeline/recognition/enrollment.py": "4e47295d2fab063567efc30cd5626f911c4f59951af204b1fd84ee4efa8eceb1",
+    "pipeline/recognition/enrollment_face_detector.py": "1413062741e4b63862f1b77597278f89439cf3c3da69838e8478dfa5ebfc0cf0",
+    "pipeline/recognition/enrollment_pose_targets.py": "80fee03283005946943d25b4e15da66dda2bcdfd6826ff0e432f2b47636548c1",
+    "pipeline/recognition/enrollment_video.py": "8597d3ddb93cb5f206e4a49bfa555f18077ae686d35c2654568e2901593561ca",
+    "pipeline/recognition/face_diagnostics.py": "1d81ed108feaf952088169f4673c7314420d633ec7b1ef03ff50704ee5ee6014",
+    "pipeline/recognition/freeze_half_sample.py": "6532c340d38df82ad14e3cd939d2a24898d2281e0d36a7813bd1f770c4398a86",
+    "pipeline/recognition/gallery_ids.py": "05aacb1b918981c1e74b2c8bc47c98ab5614d472eb80eaeea1043bca21e9baba",
+    "pipeline/recognition/half_lifecycle.py": "35e80e2ea8e07ad0d0e3034f1ae44898bac1a4f2e45296792f46b7453473e861",
+    "pipeline/recognition/half_lifecycle_review.py": "c5b84f1dda5d2d2c50028d8c89eac5add130e14a951b6d05bddb882012dfbfd3",
+    "pipeline/recognition/hosted_enrollment.py": "fee228fd2c4d958f511dcaec7cbee0da029cd8dc90442b02ae4292a717f30e0a",
+    "pipeline/recognition/identity.py": "8b9e242a8b67b7cde887731b39737c269818114c905008778186fceb0ba55dcf",
+    "pipeline/recognition/label_audit.py": "870356ee4571b223c51353f20f8765f93bd4020a7345a05c3018c821e99846e9",
+    "pipeline/recognition/live.py": "550c965f2864ea9a1e58e28238ce18b615f08c76dd66dfeec4987f4d5b42b4e9",
+    "pipeline/recognition/native_pose_geometry.py": "c9b75cd3dc8e2330aff3f436af0c3f251cfcda9323d2aeeafb4db9cb370e125f",
+    "pipeline/recognition/pilot_gallery_eval.py": "a2fd057bf786923116abd01196c22f238938b4c2c31bb383e074313455e93d7a",
+    "pipeline/recognition/pose_face_crop.py": "b5a9b5895dae92403a9667204623fa0ff5c3aa3a853a8497db6d5bd10c2cd623",
+    "pipeline/recognition/profile_images.py": "afda7a6810a9a2d9759900b85a7e8396e5608b2ed6c147cf5ebbb1860507864b",
+    "pipeline/recognition/staged_half_eval.py": "70b00b42c257f519a482c309316b96e9c765e1f1ad9f5d23a4ada0b2abe0c675",
+    "pipeline/recording/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/recording/ipc.py": "eac63fc6de505026e28146142ec4eb044305f3958d5943c97ca280421649146d",
+    "pipeline/recording/library.py": "9f1697254037455ecb1202a39d1cff26096db383399d85e54a1711f7912687bf",
+    "pipeline/recording/policy.py": "62fd6aac80d82f3e613871fc584ddc4605017d8629e0afae1f9362bfecb99da7",
+    "pipeline/recording/publish.py": "ba7a1d789e9258689eb14184764a2dfe2de1a21d39470f043156b497ddf96c8d",
+    "pipeline/recording/recorder.py": "eb78fa71c7e9b86a2b8803e4d75552a5995c85238f61037de71d42ec1f894df0",
+    "pipeline/recording/sidecars.py": "79449812f5f59a734247ebd552f710535d85a87dc6c88324dbf7aa5173286932",
+    "pipeline/recording/status.py": "14b1f3906b10ff699066e77b35346fd1ba6ed0de20e1326f9e22b4ccab1a633d",
+    "pipeline/recording/timing.py": "23407270cf6087aa635ee21ec37443634c9a1a181b2a248f75e2868ba3f47c86",
+    "pipeline/recording/writer.py": "05aa342da3356430405f6acbaf89250dd8f2ce1b391ac0d1b5f3344fa64d75e4",
+    "pipeline/runtime/__init__.py": "f59b1a0f0df6933b72d273be226bb045c5197c8138edcb9cdea747c3cb630816",
+    "pipeline/runtime/backends.py": "98d2eea9bb2d35719c8fc3a6a5f712a66c3239ba753e0c902840051ccb733f67",
+    "pipeline/runtime/config.json": "03e6bb218431cf667ed4bfb4fd8429fe55757aaa30c56d74ad2033c4672c216d",
+    "pipeline/runtime/config.py": "5d84be20fb9ea82e0bfa86f3b9085793247e7055657b92d93a4079006400b6ce",
+    "pipeline/runtime/control_ipc.py": "d384e572966708138819d1f9c0100bd35979c4adf167c4bea274e86d544c9661",
+    "pipeline/runtime/doorway.py": "8c94b074184a110ee69e212ffc70a329ee2ffd638dcf575595e2fbcd00855f4b",
+    "pipeline/runtime/engine.py": "4a7001f0b19370582362a8a711fec71a5f6e7037ca8cf8e2310c0c4dccfdd993",
+    "pipeline/runtime/frame_signal.py": "556788b85404290d470ac2a59eb15a255a8cd9ea0ac7933c7d137ad17e0d73d3",
+    "pipeline/runtime/gpu_queue.py": "de6b691ed40eb36b0aad7484ae18f478d4e21a92690b3f0059c5df18a7cdb717",
+    "pipeline/runtime/inference_batch.py": "e68963c733b988747cc3d2470c72492f30290bad05e965c6607b605d40d8b2e1",
+    "pipeline/runtime/ipc_contracts.py": "844d591e6954fa24addbc6a6e8136a4b09b042c913ea7530626fa6babc652187",
+    "pipeline/runtime/ipc_paths.py": "ecab856a847cc5bb5c79d0ec7cdb5e5011bf5e7826be98fba7d537e8eb38cb44",
+    "pipeline/runtime/jetson_performance.py": "257f6abde412a52a1cd9c99808d94022fd59607469faa4e65d8aa7cc0b0d31f7",
+    "pipeline/runtime/logging_config.py": "cd69bc93d41705274cfc607f9720fe21821833fcd1f1ad6c4d3509b93a33343f",
+    "pipeline/runtime/passage_publish.py": "3dc36b4c8fa2bf1b86e4f53f02f9f6685126e0134bc792323f48a300bb326f1d",
+    "pipeline/runtime/presence.py": "4bb5b1d298fe6ee6c9bd7d1f0836ebf83e6a6e9e0021a29b2647986bf7308b40",
+    "pipeline/runtime/run.py": "3e68f5becc18136ec48b8acec9635c915446fe3459a62345856559408f1a601a",
+    "pipeline/runtime/runtime_env.py": "28913372d8b468dc81b26f877be4ce58565fdb2f6353341a0140e3235c83a486",
+    "pipeline/runtime/runtime_metrics.py": "d5c2b1895ec1610eb6d475f1ecca1956a47c8daaefb3c979482f344adce8d255",
+    "pipeline/runtime/runtime_provenance.py": "084cf96c67cb5871f464244d35ce2f957a17f83e03d1d3ef439f11237c904a4c",
+    "pipeline/runtime/scheduler.py": "3b8373a7725a642caedf8018ff5c74b3459f76cc2bc3b28988cd821e203b3ffb",
+    "pipeline/runtime/site_time.py": "a151c60dac7585fdae3b61a82efdc2d4c75f4852a6f0a8d98d70f161071bbfe9",
+    "pipeline/runtime/system_resources.py": "f250f08b0528e668cd0d9c7d37fe487cca521996d206c08e23398fdda21bf394",
+    "pipeline/runtime/tensorrt_graph.py": "031ef123a4276514c8b4ab46881c9e64910d66d0158e270ffcd0336417128766",
+    "pipeline/runtime/tensorrt_manifest.py": "fff647d4f10f2464c5c4a14c2aa175e2860e49fa11f35484f1106f3455b38f1a",
+    "pipeline/runtime/timing_trace.py": "5c05c3dbab711dd5449caf7ca3f7c872ddb929d42c5ff62789e1a4dda065d145",
+    "pipeline/runtime/types.py": "1261f1dd27242d93fa8fec904b304d69a066dc280994c2e05ecd558a7dcf00c9",
+    "pipeline/runtime/utils.py": "d02f5f22f48bcc73c16927e9c35caa02683b9c2bf8bbce6e71925d4e0eec09da",
+    "pipeline/tracking/__init__.py": "2e04b1adad9cba292923078b30ec77f3deaa0eea94ab1032bc9174567dda5803",
+    "pipeline/tracking/benchmark/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pipeline/tracking/benchmark/tracker_benchmark.py": "a3a80379e4793c2e5fd9ede1a40773d68698d6fa6cdec1b4dd0d74870f54aeaa",
+    "pipeline/tracking/benchmark/tracker_comparison.py": "3fb6a33b387909174db66bb2b8fe80f4db2c4687df5f8d0b0b204d88315fc27b",
+    "pipeline/tracking/benchmark/tracker_configs/bytetrack_smartcampus.yaml": "9041ad6c4ec46affa006d46d67cd3f965e82e080347e390c2509ecda7deb9e0d",
+    "pipeline/tracking/benchmark/tracker_configs/ocsort_smartcampus.yaml": "a39822afe2c949e6526606eb952ff24bccb30a8d4822ff1f0db9e4e11239cef3",
+    "pipeline/tracking/native_tracktrack.py": "3aced08a8418c3e07fc77135366cf1ff1676a7e3d1eed664264dcd0a2b32bf20",
+    "pipeline/tracking/tracker.py": "4a41068a3777eb5182b352e4c0c09be9d00e673df743f829fec73f2c51319ebf",
+    "pipeline/tracking/tracktrack.yaml": "2945d4144fa927b7d9f0b2f14206d38294851b93a93d99828e042ff098e33b99"
+  }
+}
