@@ -1,0 +1,107 @@
+{
+  "acceptance": {
+    "failure": "Any failed check rejects before holdout/reviewed-real. Do not change thresholds, seeds, preservation weight, architecture or data after reading dev.",
+    "family_veto": "multi_crossing, dense_crowd, continuous_stream, tangential_edge_transfer and handoff_robustness FP+FN must each not increase.",
+    "overall": "TP>=P065, FP<=P065, FN<=P065, duplicates<=P065, wrong_direction<=P065.",
+    "target": "local_multiplicity FP+FN must strictly decrease."
+  },
+  "data_policy": {
+    "consumed_rendered_close_pair_used_for_selection": false,
+    "no_rescue_tuning_after_failed_dev": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "date": "2026-11-04",
+  "helper_sha256": "72275ae7bd4ce1e6ae34b043495b9b9ba59b6a2af90e37e0bddc1bf90f45c4ba",
+  "historical_distinction": {
+    "P074": "Historical P074 adapted already-pooled exit temporal blocks/head. This probe leaves those frozen and changes only pre-pooling per-track temporal representation.",
+    "identity": "This is not ReID or persistent identity: route labels are arbitrary, renumber-invariant, camera-local, and never learned values.",
+    "soft_slot_trace": "Fresh soft set-slot temporal residual selected epoch 0 and made no metric change. This probe routes state using real camera-local TrackTrack continuity before anonymous pooling instead of treating learned set-query slots as persistent traces."
+  },
+  "if_passes": "Freeze branch/checkpoint and a fresh independent holdout protocol before generating holdout seeds; reviewed real remains veto-only after synthetic holdout passes.",
+  "kind": "passage_track_routed_temporal_smoke_freeze",
+  "optimization": {
+    "editable_supervision": "Only supervised exit-positive heatmap support in local_multiplicity and multi_crossing may diverge freely; all other ticks/families receive full P065 source-preservation KL.",
+    "epoch_zero_eligible": true,
+    "selection": "minimum fresh synthetic dev focal + preservation objective"
+  },
+  "pre_freeze_routing_smoke": {
+    "debug_seed": 2026111390,
+    "epoch0_max_abs_error_vs_p065_exit": 0.0,
+    "feature_tensor_parity": true,
+    "person_permutation_max_abs_error": 1.430511474609375e-06,
+    "route_renumber_max_abs_error": 0.0,
+    "worlds": 15
+  },
+  "production_baseline": {
+    "changed": false,
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "peak_prominence": 0.25,
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "protocol": {
+    "batch_size": 4,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026111302,
+    "epochs": 8,
+    "learning_rate": 0.0003,
+    "model_seed": 2026111303,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 1.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026111301,
+    "weight_decay": 0.0001
+  },
+  "question": "Can camera-local ephemeral TrackTrack continuity, used only to route a shared causal hidden state before anonymous pooling, separate close same-direction exits without exposing numeric identity or regressing crowd/control traffic?",
+  "routing_contract": {
+    "decoder": "Installed P065 thresholds/prominence fixed; no calibration in smoke.",
+    "entry": "P048/P065 entry remains exact and frozen.",
+    "feature_contract": "The routing sidecar must leave production people, people_mask and camera_meta tensors exactly unchanged.",
+    "key_scope": "camera-local ephemeral tracker key; no key is linked across cameras",
+    "key_value_policy": "numeric key values are Python routing metadata only and never enter a learned tensor",
+    "model": "Freeze P065 exit person encoder, set pool, camera/joint pooling, temporal stack and event head. A shared 32-D causal track TCN processes each routed local track before ordinary anonymous pooling; a zero-initialized projection adds only a per-person embedding residual."
+  },
+  "schema_version": 1,
+  "source_binding": {
+    "owner_source_count": 52,
+    "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
+  },
+  "status": "frozen_before_train_or_dev_generation"
+}
