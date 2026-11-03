@@ -99,7 +99,17 @@ def _apply_actor_height(
 
 def _build_actor(
     spec: dict,
-) -> tuple[object, object, object, object, float, Vector, Vector, dict]:
+) -> tuple[
+    object,
+    object,
+    object,
+    object,
+    float,
+    Vector,
+    Vector,
+    dict,
+    tuple[object, ...],
+]:
     existing = set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=str(Path(spec["animation_glb"])))
     imported = [obj for obj in bpy.context.scene.objects if obj not in existing]
@@ -107,6 +117,11 @@ def _build_actor(
     for obj in imported:
         if obj.name.lower().startswith("icosphere"):
             obj.hide_render = True
+    renderable_actor_objects = tuple(
+        obj for obj in imported if obj.type == "MESH" and not obj.hide_render
+    )
+    if not renderable_actor_objects:
+        raise RuntimeError("rendered observation actor has no renderable mesh")
     route_root = bpy.data.objects.new("PassageRouteRoot", None)
     bpy.context.collection.objects.link(route_root)
     for obj in imported:
@@ -162,7 +177,17 @@ def _build_actor(
     route_x = float(spec["route_x_m"])
     start_y = float(spec["start_y_m"])
     base_location = Vector((route_x - root_start.x, start_y - root_start.y, 0.0))
-    return route_root, armature, root_bone, action, clip_frames, stride, base_location, actor_geometry
+    return (
+        route_root,
+        armature,
+        root_bone,
+        action,
+        clip_frames,
+        stride,
+        base_location,
+        actor_geometry,
+        renderable_actor_objects,
+    )
 
 
 def _place_actor_on_trajectory(
@@ -283,6 +308,7 @@ def render(spec_path: Path) -> dict:
         stride,
         base_location,
         actor_geometry,
+        renderable_actor_objects,
     ) = _build_actor(spec)
     cameras = _build_cameras(spec)
     _configure_scene(spec)
@@ -312,6 +338,11 @@ def render(spec_path: Path) -> dict:
             _frame_set(scene, phase)
             root_world = _root_position(armature, root_bone)
         else:
+            actor_present = bool(
+                trajectory_samples[source_frame].get("actor_present", True)
+            )
+            for obj in renderable_actor_objects:
+                obj.hide_render = not actor_present
             root_world = _place_actor_on_trajectory(
                 route_root=route_root,
                 armature=armature,
@@ -327,6 +358,13 @@ def render(spec_path: Path) -> dict:
                 "animation_frame": round(phase, 6),
                 "cycle": cycle,
                 "root_m": [round(float(value), 8) for value in root_world],
+                "actor_present": (
+                    True
+                    if trajectory_samples is None
+                    else bool(
+                        trajectory_samples[source_frame].get("actor_present", True)
+                    )
+                ),
             }
         )
         for role, camera in cameras.items():

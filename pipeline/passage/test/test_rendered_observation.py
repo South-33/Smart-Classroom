@@ -69,6 +69,10 @@ def test_sampled_actor_trajectory_uses_owned_path_and_holds_only_tail() -> None:
     assert trajectory["samples"][0]["held_after_actor_end"] is False
     assert trajectory["samples"][20]["held_after_actor_end"] is False
     assert trajectory["samples"][21]["held_after_actor_end"] is True
+    assert trajectory["samples"][0]["actor_present"] is True
+    assert trajectory["samples"][20]["actor_present"] is True
+    assert trajectory["samples"][21]["actor_present"] is False
+    assert trajectory["samples"][-1]["actor_present"] is False
     assert trajectory["samples"][-1]["position_m"] == trajectory["samples"][20]["position_m"]
     assert trajectory["samples"][0]["position_m"][1] > 0.0
     assert trajectory["samples"][17]["position_m"][1] > 0.0
@@ -104,6 +108,7 @@ def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Pat
 
     assert spec["trajectory"]["scenario"] == "inside_camera_approach_then_exit_left"
     assert len(spec["trajectory"]["samples"]) == 19
+    assert spec["trajectory"]["samples"][-1]["actor_present"] is False
     bad = dict(trajectory)
     bad["samples"] = list(trajectory["samples"][:-1])
     with pytest.raises(ValueError, match="trajectory must contain"):
@@ -165,6 +170,38 @@ def test_render_spec_binds_optional_actor_height(tmp_path: Path) -> None:
     )
 
     assert spec["actor_height_m"] == 1.63
+
+
+def test_owned_actor_render_spec_binds_path_height_and_lifetime(tmp_path: Path) -> None:
+    actor = Actor(
+        actor_id="owned-render",
+        scenario="inside_camera_approach_then_exit_left",
+        x=2.73,
+        height=1.81,
+        start_ms=250.0,
+        end_ms=1_250.0,
+    )
+
+    spec = rendered.build_owned_actor_render_spec(
+        output_dir=tmp_path,
+        actor=actor,
+        direction="exit",
+        fps=10.0,
+        width=640,
+        height=360,
+        clip="Walk_Loop",
+        post_actor_tail_ms=800.0,
+    )
+
+    assert spec["route_x_m"] == pytest.approx(actor.x)
+    assert spec["actor_height_m"] == pytest.approx(actor.height)
+    assert spec["duration_seconds"] == pytest.approx(1.8)
+    assert spec["trajectory"]["world_actor_id"] == actor.actor_id
+    assert spec["trajectory"]["actor_start_ms"] == pytest.approx(actor.start_ms)
+    assert spec["trajectory"]["actor_end_ms"] == pytest.approx(actor.end_ms)
+    assert spec["trajectory"]["samples"][10]["actor_present"] is True
+    assert spec["trajectory"]["samples"][11]["actor_present"] is False
+    assert spec["trajectory"]["samples"][-1]["actor_present"] is False
 
 
 @pytest.mark.parametrize("actor_height_m", (0.0, 3.1, float("nan"), float("inf")))

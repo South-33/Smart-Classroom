@@ -135,9 +135,10 @@ def sampled_actor_trajectory(
 ) -> dict[str, Any]:
     """Sample one owned synthetic actor path for offline RGB rendering.
 
-    ``actor_state`` remains the physical path owner. The extra tail does not
-    extend or rewrite the path: it holds the actor's final physical state so a
-    delayed Passage decision can still be observed after the crossing.
+    ``actor_state`` remains the physical path owner. The extra tail extends only
+    the camera clock so a delayed Passage decision can still be observed after
+    the crossing. The actor is absent after its owned lifetime instead of being
+    frozen visibly at its final state.
     """
     if not math.isfinite(fps) or fps < 5.0 or fps > 60.0:
         raise ValueError("fps must be finite and in [5, 60]")
@@ -174,6 +175,7 @@ def sampled_actor_trajectory(
                 "position_m": [round(float(value), 8) for value in position],
                 "heading_xy": [round(float(value), 8) for value in heading_xy],
                 "held_after_actor_end": relative_ms > lifetime_ms + 1e-9,
+                "actor_present": relative_ms <= lifetime_ms + 1e-9,
             }
         )
     return {
@@ -217,6 +219,8 @@ def _validated_trajectory(
             or math.hypot(*heading) <= 1e-9
         ):
             raise ValueError("render trajectory heading_xy must contain a non-zero finite direction")
+        if not isinstance(row.get("actor_present", True), bool):
+            raise ValueError("render trajectory actor_present must be boolean")
     payload["samples"] = samples
     return payload
 
@@ -286,6 +290,39 @@ def build_render_spec(
             duration_seconds=duration_seconds,
         )
     return spec
+
+
+def build_owned_actor_render_spec(
+    *,
+    output_dir: Path,
+    actor: Actor,
+    direction: str,
+    fps: float,
+    width: int,
+    height: int,
+    clip: str,
+    animation_glb: Path | None = None,
+    post_actor_tail_ms: float = MIN_POST_CROSSING_DECISION_MS,
+) -> dict[str, Any]:
+    """Bind one physical actor to the render inputs that can change perception."""
+    trajectory = sampled_actor_trajectory(
+        actor,
+        fps=fps,
+        post_actor_tail_ms=post_actor_tail_ms,
+    )
+    return build_render_spec(
+        output_dir=output_dir,
+        direction=direction,
+        fps=fps,
+        duration_seconds=float(trajectory["duration_seconds"]),
+        width=width,
+        height=height,
+        route_x_m=float(actor.x),
+        clip=clip,
+        animation_glb=animation_glb,
+        actor_height_m=float(actor.height),
+        trajectory=trajectory,
+    )
 
 
 def physical_crossing(manifest: Mapping[str, Any], direction: str) -> dict[str, Any]:

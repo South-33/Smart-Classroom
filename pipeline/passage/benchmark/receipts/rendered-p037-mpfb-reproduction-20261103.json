@@ -1,7 +1,7 @@
 {
   "date": "2026-11-03",
   "purpose": "Verify that a frozen-P065 P037 synthetic miss survives offline RGB rendering and the production detector/TrackTrack/pose path without hand-authored confidence or dropout.",
-  "status": "fixed_height_reproduction_invalidated_by_owned_height_transfer",
+  "status": "fixed_height_reproduction_invalidated_by_owned_height_and_lifetime_transfer",
   "source_model": {
     "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
     "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
@@ -161,7 +161,7 @@
     "The P037/P038 procedural synthetic regression remains valid and independently source-bound; only the fixed-height rendered-transfer interpretation is retracted.",
     "Body height is therefore a first-order observation variable for this edge case and must be transferred before a rendered cohort can qualify training or representation changes."
   ],
-  "decision": "Keep P037/P038 as the procedural exit-miss/control regression and keep the rendered-observation harness. Retract the claim that the fixed-height MPFB world is an exact rendered P037 miss. Do not train from the fixed-height rendered cohorts. First rerender a small predetermined P037/P038 cohort with each world's owned Actor.height transferred into the mesh, then require both misses/successes and P038 controls before any model/representation change.",
+  "decision": "Keep P037/P038 as the procedural exit-miss/control regression and keep the rendered-observation harness. Retract the claim that the fixed-height MPFB world is an exact rendered P037 miss. Do not train from the fixed-height rendered cohorts. Qualification renders must transfer each world's owned Actor.height and Actor lifetime into RGB, then require both misses/successes and P038 controls before any model/representation change.",
   "fresh_family_control_gate": {
     "base_seed": 38038,
     "worlds": 128,
@@ -411,5 +411,27 @@
       ]
     },
     "outcome": "The height-corrected render emits a confirmed exit at peak 0.466603, so it does not reproduce the P037 miss."
+  },
+  "actor_lifetime_transfer_verification": {
+    "world_id": "rendered-observation-independent-20261103:p037-inside-camera-approach-then-exit-left:0:1026650749641941913",
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "fps": 15.0,
+    "actor_height_m": 1.8391127248394044,
+    "rendered_height_m": 1.83911274,
+    "actor_present_frames": 41,
+    "actor_absent_decision_tail_frames": 12,
+    "runtime_observations_in_absent_tail": 0,
+    "root_xy_max_error_m": 3.67695526289174e-07,
+    "peak_exit_probability": 0.646889,
+    "exit_event_count": 1,
+    "track_gap_ms": 600.0,
+    "render_owner_sha256": "fc85e627dc6ee08ffffa5a42ae69d7e6731233fd5c552c6d641fb848b67a06ec",
+    "blender_worker_sha256": "10d896f490fbb8d294152f151396af03683eafaa4bb159305a53727f75cb2cae",
+    "focused_tests": "22 passed",
+    "passage_regression_tests": "264 passed",
+    "interpretation": "The camera clock may continue for delayed Passage settlement, but the physical actor no longer remains frozen in RGB after Actor.end_ms. The full-resolution verification kept the expected P037 exit while the absent tail produced no runtime person observations."
   }
 }
