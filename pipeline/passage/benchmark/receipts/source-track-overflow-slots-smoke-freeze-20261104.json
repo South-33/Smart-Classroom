@@ -137,7 +137,7 @@
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
-  "status": "frozen_after_pre_data_incremental_overflow_contract_repair_before_fresh_2101_2102_generation",
+  "status": "frozen_final_incremental_overflow_contract_before_fresh_2101_2102_generation",
   "supervision": {
     "global_preservation": "P065 source-preservation KL is full except on positive incremental route-target ticks, where overflow is allowed to diverge. Primary is structurally exact regardless of preservation mode.",
     "optimization": "Select minimum fresh synthetic dev objective = source-preservation KL + 0.5 * source-route focal. The old scene heatmap focal is not optimized by this branch.",
