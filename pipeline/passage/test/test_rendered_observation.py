@@ -183,6 +183,51 @@ def test_perception_endpoint_summary_reports_edge_fragment_shape() -> None:
     assert summary["destination_first"]["clipped_edges"]["bottom"] is True
 
 
+def test_raw_detector_snapshot_maps_to_original_pixels_and_keeps_candidates() -> None:
+    result = SimpleNamespace(
+        detection_rows=np.array(
+            [
+                [10.0, 20.0, 110.0, 220.0, 0.25, 0.0],
+                [100.0, 50.0, 300.0, 350.0, 0.80, 0.0],
+            ],
+            dtype=np.float32,
+        ),
+        detection_frame_shape=None,
+    )
+
+    snapshot = rendered._raw_detector_snapshot(
+        result,
+        frame_index=7,
+        timestamp_ms=466.6667,
+        original_shape=(360, 640),
+    )
+
+    assert snapshot == {
+        "frame_index": 7,
+        "timestamp_ms": 466.667,
+        "candidates": [
+            {
+                "bbox_px": [100, 50, 300, 350],
+                "bbox_width_fraction": 0.3125,
+                "bbox_height_fraction": 0.833333,
+                "bbox_center_x_fraction": 0.3125,
+                "bbox_center_y_fraction": 0.555556,
+                "confidence": 0.8,
+                "class_id": 0,
+            },
+            {
+                "bbox_px": [10, 20, 110, 220],
+                "bbox_width_fraction": 0.15625,
+                "bbox_height_fraction": 0.555556,
+                "bbox_center_x_fraction": 0.09375,
+                "bbox_center_y_fraction": 0.333333,
+                "confidence": 0.25,
+                "class_id": 0,
+            },
+        ],
+    }
+
+
 def test_render_resolutions_keep_fidelity_default_and_fast_sweep_size() -> None:
     assert (rendered.DEFAULT_RENDER_WIDTH, rendered.DEFAULT_RENDER_HEIGHT) == (1920, 1080)
     assert (rendered.FAST_RENDER_WIDTH, rendered.FAST_RENDER_HEIGHT) == (640, 360)
@@ -277,6 +322,8 @@ def test_production_tape_uses_production_pose_enricher_output(
     assert len(tape.observations) == 1
     assert tape.observations[0]["pose_keypoints"] == [list(point) for point in keypoints]
     assert stats["roles"]["inside"]["pose_matched_frames"] == [0]
+    assert stats["roles"]["inside"]["raw_detector_first"] is not None
+    assert stats["roles"]["inside"]["raw_detector_last"] is not None
     assert stats["pose"] == {"fresh_instances": 0, "cached_instances": 1}
 
 

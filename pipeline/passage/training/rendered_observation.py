@@ -20,7 +20,7 @@ from typing import Any, Mapping, Sequence
 
 import cv2
 
-from pipeline.detection.prepare import prepare_detector_frame_for_shape
+from pipeline.detection.prepare import detector_to_original_xyxy, prepare_detector_frame_for_shape
 from pipeline.passage.scene_crossing import DECISION_DELAY_MS, SAMPLE_PERIOD_MS, SceneCrossingRuntime
 from pipeline.passage.training.geometry import recording_constrained_cameras
 from pipeline.passage.training.physical_worlds import Scene
@@ -447,6 +447,46 @@ def _frame_map(output_dir: Path, manifest: Mapping[str, Any]) -> dict[tuple[str,
     }
 
 
+def _raw_detector_snapshot(
+    result: Any,
+    *,
+    frame_index: int,
+    timestamp_ms: float,
+    original_shape: Sequence[int],
+) -> dict[str, Any] | None:
+    """Return compact original-pixel detector evidence for one camera frame."""
+    rows = getattr(result, "detection_rows", None)
+    if rows is None or not len(rows):
+        return None
+    height, width = (int(original_shape[0]), int(original_shape[1]))
+    detector_shape = getattr(result, "detection_frame_shape", None)
+    candidates: list[dict[str, Any]] = []
+    for row in rows:
+        bbox = tuple(float(value) for value in row[:4])
+        if detector_shape is not None:
+            bbox = detector_to_original_xyxy(bbox, detector_shape, (height, width))
+        x1, y1, x2, y2 = (float(value) for value in bbox)
+        box_width = max(0.0, x2 - x1)
+        box_height = max(0.0, y2 - y1)
+        candidates.append(
+            {
+                "bbox_px": [int(round(value)) for value in (x1, y1, x2, y2)],
+                "bbox_width_fraction": round(box_width / max(width, 1), 6),
+                "bbox_height_fraction": round(box_height / max(height, 1), 6),
+                "bbox_center_x_fraction": round((x1 + x2) * 0.5 / max(width, 1), 6),
+                "bbox_center_y_fraction": round((y1 + y2) * 0.5 / max(height, 1), 6),
+                "confidence": round(float(row[4]), 6),
+                "class_id": int(round(float(row[5]))) if len(row) > 5 else None,
+            }
+        )
+    candidates.sort(key=lambda value: float(value["confidence"]), reverse=True)
+    return {
+        "frame_index": int(frame_index),
+        "timestamp_ms": round(float(timestamp_ms), 3),
+        "candidates": candidates,
+    }
+
+
 def _production_tape(
     *,
     output_dir: Path,
@@ -471,6 +511,8 @@ def _production_tape(
             "tracked_frames": [],
             "pose_matched_frames": [],
             "track_ids": set(),
+            "raw_detector_first": None,
+            "raw_detector_last": None,
         }
         for role, _, _ in roles
     }
@@ -531,8 +573,17 @@ def _production_tape(
                         )
                     )
                 previous_known[slot_id] = known
-                if result.detection_rows is not None and len(result.detection_rows):
+                detector_snapshot = _raw_detector_snapshot(
+                    result,
+                    frame_index=frame_index,
+                    timestamp_ms=timestamp_ms,
+                    original_shape=originals[stream_index].shape[:2],
+                )
+                if detector_snapshot is not None:
                     stats[role]["detected_frames"].append(frame_index)
+                    if stats[role]["raw_detector_first"] is None:
+                        stats[role]["raw_detector_first"] = detector_snapshot
+                    stats[role]["raw_detector_last"] = detector_snapshot
                 if result.person_tracks:
                     stats[role]["tracked_frames"].append(frame_index)
                 if any(track.pose_keypoints is not None for track in result.person_tracks):
