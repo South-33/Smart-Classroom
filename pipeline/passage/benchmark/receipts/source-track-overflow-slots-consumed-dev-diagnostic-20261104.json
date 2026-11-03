@@ -1,0 +1,37 @@
+{
+  "data_policy": {
+    "purpose": "post-rejection mechanism diagnosis only",
+    "reviewed_real_used": false,
+    "selection_or_tuning": false,
+    "split": "already-consumed dev seed 2026112102"
+  },
+  "date": "2026-11-04",
+  "dev_ticks": 41485,
+  "interpretation": "The per-tick route focal objective learned ranking but left every incremental positive center below the runtime zero-residual boundary. The monotone overflow merge therefore remained exactly inactive. Do not tune an offset or merge threshold on consumed 2101/2102; change the route objective to an event-level or route-balanced decision before any new runtime integration.",
+  "kind": "passage_source_track_overflow_slots_consumed_dev_diagnostic",
+  "max_overflow_logit_delta": 0.0,
+  "overflow_threshold": 0.35,
+  "overflow_threshold_logit": -0.6190392084062235,
+  "positive_center_overflow_probability": {
+    "baseline_q50": 0.25614917278289795,
+    "candidate_q50": 0.25614917278289795
+  },
+  "positive_center_route_score": {
+    "max": -0.15456537902355194,
+    "q50": -0.36030063033103943,
+    "q90": -0.189179328083992
+  },
+  "positive_centers_by_family": {
+    "dense_crowd": 3,
+    "local_multiplicity": 6,
+    "multi_crossing": 16
+  },
+  "positive_centers_with_positive_delta": 0,
+  "positive_target_centers": 25,
+  "schema_version": 1,
+  "selected_epoch": 5,
+  "source_checkpoint_sha256": "96be246e502b319931ae590df9f88eb473b217e4f0710b69d549052f78baa753",
+  "source_result": "pipeline/passage/benchmark/receipts/source-track-overflow-slots-smoke-result-20261104.json",
+  "ticks_crossing_overflow_threshold_upward": 0,
+  "ticks_with_positive_overflow_delta": 0
+}
