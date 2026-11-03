@@ -179,5 +179,91 @@
     "duplicates": 0,
     "wrong_direction": 0,
     "interpretation": "P038 remains quiet while P037 recall stays low, so the paired family is not a blanket left-return firing ambiguity under the installed runtime."
+  },
+  "rendered_three_world_cohort": {
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "fps": 15.0,
+    "actor_asset_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
+    "cases": {
+      "p037_miss": {
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:0:17813780220521072426",
+        "peak_exit_probability": 0.439374,
+        "exit_event_count": 0,
+        "track_gap_ms": 800.0
+      },
+      "p037_success": {
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:4:11143069858653069526",
+        "peak_exit_probability": 0.691949,
+        "exit_event_count": 1,
+        "track_gap_ms": 800.0
+      },
+      "p038_control": {
+        "world_id": "production-runtime-synthetic-eval:p038-inside-camera-approach-return-left-control:0:16730620808832120287",
+        "peak_exit_probability": 0.044887,
+        "exit_event_count": 0,
+        "min_root_y_m": 0.38030571,
+        "max_root_y_m": 0.98918456
+      }
+    },
+    "interpretation": "With one fixed cleaned MPFB diagnostic actor, full-resolution rendering preserves both sides of the regression pair: one known P037 miss remains a miss, one known P037 success remains an exit, and the P038 no-crossing sibling remains quiet."
+  },
+  "independent_rendered_cohort": {
+    "protocol": {
+      "base_seed": 39039,
+      "split": "rendered-observation-independent-20261103",
+      "count_per_family": 2,
+      "resolution_px": [
+        1920,
+        1080
+      ],
+      "fps": 15.0,
+      "selection_policy": "All declared family/index cases are rendered and retained regardless of outcome.",
+      "actor_asset_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
+      "passage_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+    },
+    "aggregate": {
+      "p037_detected": 2,
+      "p037_total": 2,
+      "p038_false_exits": 0,
+      "p038_total": 2
+    },
+    "cases": [
+      {
+        "case": "p037-00",
+        "family": "p037",
+        "world_id": "rendered-observation-independent-20261103:p037-inside-camera-approach-then-exit-left:0:1026650749641941913",
+        "peak_exit_probability": 0.704221,
+        "exit_event_count": 1,
+        "matched_exit": true
+      },
+      {
+        "case": "p037-01",
+        "family": "p037",
+        "world_id": "rendered-observation-independent-20261103:p037-inside-camera-approach-then-exit-left:1:4982497718503529490",
+        "peak_exit_probability": 0.59395,
+        "exit_event_count": 1,
+        "matched_exit": true
+      },
+      {
+        "case": "p038-00",
+        "family": "p038",
+        "world_id": "rendered-observation-independent-20261103:p038-inside-camera-approach-return-left-control:0:16647706434611593838",
+        "peak_exit_probability": 0.051012,
+        "exit_event_count": 0,
+        "false_exit": false
+      },
+      {
+        "case": "p038-01",
+        "family": "p038",
+        "world_id": "rendered-observation-independent-20261103:p038-inside-camera-approach-return-left-control:1:3134282189742198158",
+        "peak_exit_probability": 0.096467,
+        "exit_event_count": 0,
+        "false_exit": false
+      }
+    ],
+    "interpretation": "A predetermined independent 2+2 full-resolution cohort under a new seed produced two detected P037 exits and zero P038 false exits. This small cohort does not estimate production accuracy, but it shows the rendered route is not uniformly biased toward either misses or exit firing."
   }
 }
