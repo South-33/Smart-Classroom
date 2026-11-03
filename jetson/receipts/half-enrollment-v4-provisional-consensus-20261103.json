@@ -79,7 +79,20 @@
   "qualification": {
     "focused_lifecycle_and_gallery_tests": "71 passed",
     "full_recognition_tests": "337 passed",
-    "diff_check": "passed"
+    "diff_check": "passed",
+    "jetson_shadow_deployment": {
+      "half_lifecycle_sha256": "a95b119575fc829ef8b78b3b66d91c8ba8606bb5e31c158da0e758211ccb8abb",
+      "candidate_v4_sha256": "f0136de6d237b225c07dc65f736ed1eccb0ed959a986e8fb49f8b6d565990ba4",
+      "live_candidate_id": "adaface-staged-provisional-v4",
+      "live_full_profiles_loaded": 6,
+      "live_half_profiles": 88,
+      "live_locked_half_profiles": 37,
+      "persisted": false,
+      "dashboard_readers_restarted": true,
+      "engine_restarted": false,
+      "recorder_restarted": false,
+      "post_restart_health": "PASS"
+    }
   },
   "reviewed_return_purity": {
     "prior_v3_reviewed_returns": 239,
