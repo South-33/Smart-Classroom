@@ -17,9 +17,22 @@
     "threshold_rescue_allowed": false
   },
   "date": "2026-11-04",
-  "decision": "Keep P065 and installed thresholds in production. Do not tune on this consumed world. The next clean experiment is synthetic-only, P065-initialized, exit-only temporal/readout adaptation with P048 entry and exit spatial/person encoding frozen, followed by fresh strict no-regression synthetic gates before any reviewed-real replay.",
+  "decision": "Keep P065 and installed thresholds in production. Do not tune on this consumed world and do not repeat the historically rejected P074 frozen-frame exit temporal/readout adaptation. The next clean experiment is fresh synthetic trace preservation: keep P048 entry exact and P065 input privacy unchanged, preserve several anonymous camera-local person/set traces through learned temporal processing before global scene pooling, and require strict close/crowd no-regression gates before any reviewed-real replay.",
   "diagnosis": "Full-resolution production detector/TrackTrack/pose exposes two outside tracks in the analysis interval, but frozen P065 still emits only one exit. The earlier exit never forms a qualifying neural proposal; the pair later becomes one broad primary response and overflow remains subthreshold. This is neural temporal multiplicity undercount, not a 640p observer or settlement-only failure.",
+  "historical_veto": {
+    "experiment": "P074 convoy temporal adaptation",
+    "outcome": "Rejected after reviewed-real evaluation: 3 gained truths, 16 lost truths, recall 0.822314 versus P065 0.876033.",
+    "rule": "Do not spend a fresh seed repeating temporal-block/head-only adaptation under a new name.",
+    "scope": "Frozen frame encoder; exit temporal blocks plus readout trainable."
+  },
   "kind": "passage_rendered_busy_close_pair_1080_confirmation",
+  "next_experiment_contract": {
+    "decoder": "Keep installed decoder/thresholds fixed for the first mechanism gate.",
+    "entry": "P048 entry remains exact.",
+    "identity_policy": "Camera-local tracker IDs may be ephemeral state keys only. Numeric tracker IDs, Recognition identity, persistent identity and cross-camera identity are forbidden model/runtime features.",
+    "mechanism": "Preserve multiple anonymous camera-local traces through learned temporal processing before global scene pooling.",
+    "selection": "Synthetic-only fresh close-exit plus matched confuser/crowd development; stop on any FP+FN, duplicate or wrong-direction regression before broader holdout or reviewed-real replay."
+  },
   "p065_result": {
     "confirmed_exit": {
       "confidence": 0.592514,
