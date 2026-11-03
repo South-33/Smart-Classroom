@@ -200,12 +200,10 @@ class RecordingReviewSummary:
         self._camera_max_bottom_ratio = {"A": 0.0, "B": 0.0}
         self._camera_first_person_sample: dict[str, int | None] = {"A": None, "B": None}
         self._camera_last_person_sample: dict[str, int | None] = {"A": None, "B": None}
-        self._camera_unknown_intervals: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
         self._camera_first_bottom_contact_sample: dict[str, int | None] = {"A": None, "B": None}
         self._camera_last_bottom_contact_sample: dict[str, int | None] = {"A": None, "B": None}
         self._known_labels: set[str] = set()
         self._known_presence: dict[tuple[str, str], dict[str, Any]] = {}
-        self._unknown_track_keys: set[tuple[str, int]] = set()
         self._passage_events: dict[str, dict[str, Any]] = {}
         self._first_person_sample: int | None = None
         self._last_person_sample: int | None = None
@@ -245,7 +243,6 @@ class RecordingReviewSummary:
                 except (TypeError, ValueError):
                     frame_height = None
             sample_bottom_contact = False
-            sample_has_unknown = False
             for track in people:
                 bottom_ratio = _track_bottom_ratio(track, frame_height=frame_height)
                 if bottom_ratio is not None:
@@ -278,11 +275,6 @@ class RecordingReviewSummary:
                 if known:
                     self._known_labels.add(label)
                     self._camera_known_labels[slot].add(label)
-                    if track_id >= 0:
-                        self._unknown_track_keys.discard((slot, track_id))
-                elif track_id >= 0:
-                    self._unknown_track_keys.add((slot, track_id))
-                    sample_has_unknown = True
 
                 decision_status = str(track.get("decision_status") or "").casefold()
                 accepted_label = str(track.get("decision_label") or label or "").strip()
@@ -322,20 +314,6 @@ class RecordingReviewSummary:
                 if self._camera_first_bottom_contact_sample[slot] is None:
                     self._camera_first_bottom_contact_sample[slot] = int(sample_index)
                 self._camera_last_bottom_contact_sample[slot] = int(sample_index)
-            if sample_has_unknown:
-                at_seconds = self._seconds(sample_index)
-                intervals = self._camera_unknown_intervals[slot]
-                continuity_seconds = max(1.0, 2.0 / max(self.fps, 1.0))
-                if intervals and at_seconds - float(intervals[-1]["end_seconds"]) <= continuity_seconds:
-                    intervals[-1]["end_seconds"] = at_seconds
-                    intervals[-1]["samples"] = int(intervals[-1]["samples"]) + 1
-                else:
-                    intervals.append({
-                        "start_seconds": at_seconds,
-                        "end_seconds": at_seconds,
-                        "samples": 1,
-                    })
-
         if total_people:
             self._peak_people_total = max(self._peak_people_total, total_people)
             if self._first_person_sample is None:
@@ -438,14 +416,6 @@ class RecordingReviewSummary:
                 "known_labels": sorted(self._camera_known_labels[slot]),
                 "first_person_at_seconds": self._seconds_optional(self._camera_first_person_sample[slot]),
                 "last_person_at_seconds": self._seconds_optional(self._camera_last_person_sample[slot]),
-                "unnamed_activity": [
-                    {
-                        "start_seconds": round(float(interval["start_seconds"]), 3),
-                        "end_seconds": round(float(interval["end_seconds"]), 3),
-                        "samples": int(interval["samples"]),
-                    }
-                    for interval in self._camera_unknown_intervals[slot]
-                ],
                 "bottom_contact_intervals": [
                     {"first_sample_index": first, "last_sample_index": last,
                      "start_seconds": self._seconds(first), "end_seconds": self._seconds(last)}
@@ -485,7 +455,6 @@ class RecordingReviewSummary:
             "known_labels": sorted(self._known_labels),
             "known_count": len(self._known_labels),
             "known_presence": known_presence,
-            "unknown_track_count": len(self._unknown_track_keys),
             "peak_people": self._peak_people_total,
             "has_people": self._first_person_sample is not None,
             "first_person_at_seconds": self._seconds_optional(self._first_person_sample),

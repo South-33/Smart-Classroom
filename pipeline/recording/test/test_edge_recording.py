@@ -22,7 +22,7 @@ from pipeline.preview.ipc import PreviewFrame
 from pipeline.recording.ipc import RecordingFrame
 
 
-def test_review_summary_keeps_unnamed_activity_as_time_ranges_not_people() -> None:
+def test_review_summary_does_not_persist_generic_unknown_track_attendance() -> None:
     summary = RecordingReviewSummary(2.0)
     summary.observe(0, {
         "A": {"tracks": [{"track_id": 7, "is_known": False}]},
@@ -44,14 +44,10 @@ def test_review_summary_keeps_unnamed_activity_as_time_ranges_not_people() -> No
     payload = summary.payload()
 
     assert payload["version"] >= 9
-    assert payload["unknown_track_count"] == 2
-    assert payload["cameras"]["A"]["unnamed_activity"] == [
-        {"start_seconds": 0.0, "end_seconds": 0.5, "samples": 2},
-        {"start_seconds": 3.0, "end_seconds": 3.0, "samples": 1},
-    ]
-    assert payload["cameras"]["B"]["unnamed_activity"] == [
-        {"start_seconds": 0.5, "end_seconds": 0.5, "samples": 1},
-    ]
+    assert "unknown_track_count" not in payload
+    assert "unnamed_activity" not in payload["cameras"]["A"]
+    assert "unnamed_activity" not in payload["cameras"]["B"]
+    assert payload["known_labels"] == ["Alice"]
 
 
 def test_durability_sync_runs_off_the_recording_drain_thread(tmp_path, monkeypatch):

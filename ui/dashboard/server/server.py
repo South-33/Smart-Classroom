@@ -645,14 +645,14 @@ class RemoteServer:
             if self.profile == "shared":
                 async def load() -> dict[str, Any]:
                     async with self._shared_history_slots:
-                        return await run_in_threadpool(self.recordings.unnamed_activity, day)
+                        return await run_in_threadpool(self.recordings.unnamed_passages, day)
                 payload = await self._shared_cache.get(
                     ("attendance-unnamed", day),
                     ttl_seconds=15.0,
                     loader=load,
                 )
             else:
-                payload = await run_in_threadpool(self.recordings.unnamed_activity, day)
+                payload = await run_in_threadpool(self.recordings.unnamed_passages, day)
         except ValueError as exc:
             return self._json({"error": str(exc)}, status_code=400)
         if requested_revision and requested_revision == str(payload.get("revision") or ""):

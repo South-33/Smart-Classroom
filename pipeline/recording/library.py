@@ -730,7 +730,7 @@ class RecordingLibrary:
             "recorder": recorder,
         }
 
-    def unnamed_activity(self, day: str) -> dict[str, Any]:
+    def unnamed_passages(self, day: str) -> dict[str, Any]:
         """Return confirmed Passage crossings that still have no identity."""
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
@@ -2484,7 +2484,6 @@ class RecordingLibrary:
             "known_labels": known_labels,
             "known_presence": known_presence,
             "known_count": len(known_labels),
-            "unknown_track_count": int(review.get("unknown_track_count") or 0),
             "peak_people": int(review.get("peak_people") or 0),
             "has_people": bool(review.get("has_people")),
             "first_person_at_seconds": review.get("first_person_at_seconds"),

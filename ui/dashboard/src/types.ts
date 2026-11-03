@@ -251,7 +251,6 @@ export interface RecordingItem extends UnknownRecord {
     samples?: number;
   }>;
   known_count?: number;
-  unknown_track_count?: number;
   peak_people?: number;
   has_people?: boolean;
   first_person_at_seconds?: number | null;

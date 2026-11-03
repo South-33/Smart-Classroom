@@ -742,14 +742,14 @@ ordinary dashboard polls. Once per minute, when requested, they recheck file
 fingerprints so separate review-summary backfills cannot remain stale forever.
 Library-owned operator corrections still invalidate caches immediately.
 
-Recording review summaries may retain generic unknown-track activity for
-diagnostics, but Attendance does not use it. The Unnamed attendance view contains
-only confirmed Passage crossings that still have no identity after automatic
-endpoint resolution and operator corrections. The recording library deduplicates
-the same stable Passage event across background/context/event copies and links the
+Recording review summaries do not maintain a second generic unknown-track
+attendance projection. The Unnamed attendance view contains only confirmed
+Passage crossings that still have no identity after automatic endpoint
+resolution and operator corrections. The recording library deduplicates the
+same stable Passage event across background/context/event copies and links the
 best retained footage. The dashboard recording calendar uses unioned saved
-coverage seconds from the same manifest index; overlapping retention classes are
-not double-counted.
+coverage seconds from the same manifest index; overlapping retention classes
+are not double-counted.
 
 Manual passage identity corrections also belong to the attendance journal. The recording browser writes one correction keyed by the stable passage event ID and applies it when reading recording or attendance evidence. A confirmed correction keeps enough passage facts to remain useful after footage retention removes the clip. Unconfirmed passages stay review-only and do not become attendance. Recording manifests keep the original automatic evidence; new operator edits are not copied across event/context manifests.
 

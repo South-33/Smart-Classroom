@@ -72,7 +72,6 @@ def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
             "version": 1,
             "known_labels": ["Alice"],
             "known_count": 1,
-            "unknown_track_count": 1,
             "peak_people": 2,
             "has_people": True,
             "first_person_at_seconds": 0.25,
@@ -690,7 +689,7 @@ def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_pa
     assert pending["occurred_at"] == pytest.approx(started + 1.25)
 
 
-def test_unnamed_activity_uses_confirmed_anonymous_passages_only(tmp_path) -> None:
+def test_unnamed_passages_uses_confirmed_anonymous_passages_only(tmp_path) -> None:
     session = _make_recording(tmp_path, "20260825_120000_current")
     manifest_path = session / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -718,11 +717,7 @@ def test_unnamed_activity_uses_confirmed_anonymous_passages_only(tmp_path) -> No
         "confidence": 0.52,
         "at_seconds": 1.5,
     }
-    manifest["review_summary"]["version"] = 9
-    manifest["review_summary"]["unknown_track_count"] = 99
-    manifest["review_summary"]["cameras"]["A"]["unnamed_activity"] = [
-        {"start_seconds": 0.0, "end_seconds": 2.0, "samples": 20},
-    ]
+    manifest["review_summary"]["version"] = REVIEW_SUMMARY_VERSION
     manifest["review_summary"]["passage_events"] = [anonymous, named, review]
     manifest["metadata"]["linked_event_ids"] = [
         "passage-anonymous",
@@ -734,7 +729,7 @@ def test_unnamed_activity_uses_confirmed_anonymous_passages_only(tmp_path) -> No
 
     library = RecordingLibrary(root=tmp_path)
     try:
-        payload = library.unnamed_activity("2026-08-25")
+        payload = library.unnamed_passages("2026-08-25")
     finally:
         library.close()
 
@@ -750,7 +745,7 @@ def test_unnamed_activity_uses_confirmed_anonymous_passages_only(tmp_path) -> No
     assert event["occurred_at"] == pytest.approx(started + 0.5)
 
 
-def test_unnamed_activity_dedupes_recording_copies_and_prefers_best_footage(tmp_path) -> None:
+def test_unnamed_passages_dedupes_recording_copies_and_prefers_best_footage(tmp_path) -> None:
     def make_copy(
         session_id: str,
         *,
@@ -772,7 +767,7 @@ def test_unnamed_activity_dedupes_recording_copies_and_prefers_best_footage(tmp_
         manifest["metadata"]["retention_class"] = retention_class
         manifest["metadata"]["linked_event_ids"] = [event["event_id"]]
         manifest["metadata"]["linked_events"] = [event]
-        manifest["review_summary"]["version"] = 9
+        manifest["review_summary"]["version"] = REVIEW_SUMMARY_VERSION
         manifest["review_summary"]["passage_events"] = [event]
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return session
@@ -790,7 +785,7 @@ def test_unnamed_activity_dedupes_recording_copies_and_prefers_best_footage(tmp_
 
     library = RecordingLibrary(root=tmp_path)
     try:
-        payload = library.unnamed_activity("2026-08-25")
+        payload = library.unnamed_passages("2026-08-25")
     finally:
         library.close()
 

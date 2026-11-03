@@ -502,7 +502,7 @@ def test_remote_bridge_exposes_day_attendance_with_exact_recording_links(tmp_pat
             server_thread.join(timeout=3.0)
 
 
-def test_remote_bridge_exposes_revisioned_unnamed_activity(tmp_path, monkeypatch) -> None:
+def test_remote_bridge_exposes_revisioned_unnamed_passages(tmp_path, monkeypatch) -> None:
     server = RemoteServer(
         host="127.0.0.1",
         port=0,
@@ -511,7 +511,7 @@ def test_remote_bridge_exposes_revisioned_unnamed_activity(tmp_path, monkeypatch
     )
     monkeypatch.setattr(
         server.recordings,
-        "unnamed_activity",
+        "unnamed_passages",
         lambda day: {
             "available": True,
             "date": day,
