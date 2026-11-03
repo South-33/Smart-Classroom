@@ -846,6 +846,16 @@ tool now accepts offset-aware `--review-start`/`--review-end` bounds so later
 windows route full history but render only incremental review evidence. See
 `jetson/receipts/half-enrollment-incremental-native-20261103-1606.json`.
 
+A follow-up harness audit found one evidence-accounting trap: reusing the old
+43-profile purity partition against the newer 1,452-capture history would count
+231 reviewed returns instead of the 229 that were actually reviewed in that
+frozen source. The two extra admissions arrived later on already-audited
+profiles. Future growing-history purity reviews therefore bind to exact return
+encounter IDs; profile-wide scope remains supported only for immutable frozen
+audits. The four afternoon returns reproduce as exactly four reviewed events in
+the new mode. See
+`jetson/receipts/half-enrollment-return-evidence-integrity-20261103.json`.
+
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1

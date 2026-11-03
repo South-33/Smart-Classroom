@@ -441,6 +441,10 @@ then counts automatic non-creation admissions and reports the exact one-sided
 zero-error binomial upper bound plus the independent sample needed for the
 configured wrong-admission target. Repeated visits from the same people are not
 guaranteed independent, so the bound must be reported with that caution.
+Profile-wide purity scope is only safe against the exact immutable history that
+was reviewed. On a growing history, use `audited_return_encounter_ids` and,
+when needed, `wrong_return_encounter_ids`; otherwise later admissions to an
+already-reviewed profile can be silently counted as reviewed evidence.
 
 For later native windows, add `--review-start` and `--review-end` with
 offset-aware ISO-8601 timestamps. Routing still consumes the complete frozen

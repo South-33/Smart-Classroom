@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Prevent reviewed half-return evidence from growing silently when an already-audited profile receives later admissions.",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "failure_reproduction": {
+    "baseline_frozen_history_captures": 1405,
+    "baseline_audited_profiles": 43,
+    "baseline_reviewed_return_admissions": 229,
+    "newer_history_captures": 1452,
+    "same_profile_partition_return_admissions": 231,
+    "silent_unreviewed_inflation": 2,
+    "cause": "Profile-wide audit scope includes every later non-creation admission that joins an already-audited profile."
+  },
+  "fix": {
+    "owner": "pipeline.recognition.half_lifecycle_review",
+    "rule": "Growing-history purity evidence binds to exact audited_return_encounter_ids. Optional wrong_return_encounter_ids must be a subset of those audited returns. Frozen immutable audits may continue to use audited_profile_ids for provenance.",
+    "guards": [
+      "Exactly one audit scope is accepted.",
+      "Exact return IDs must be unique and must resolve to real non-creation half admissions.",
+      "Exact wrong-return IDs must be unique and must be inside the audited-return set.",
+      "Later unreviewed admissions to the same profile do not change an exact-ID score."
+    ]
+  },
+  "real_window_check": {
+    "source": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/gallery-full.sqlite3",
+    "source_sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9",
+    "audited_return_encounter_ids": [
+      "889cf7dcc02d23d2",
+      "f9c18801a65f29f4",
+      "52b272aa809087ce",
+      "c024ce0cd4e193bc"
+    ],
+    "wrong_return_encounter_ids": [],
+    "reviewed_return_admissions": 4,
+    "audited_profiles": 4,
+    "action_counts": {
+      "match_locked": 3,
+      "match_provisional": 1
+    },
+    "observed_wrong_return_admissions": 0,
+    "audit_scope": "return_encounters"
+  },
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false
+  },
+  "decision": "Use exact return encounter IDs for all future incremental purity accumulation. This changes evidence accounting only; v2 routing, thresholds and lifecycle state are unchanged."
+}

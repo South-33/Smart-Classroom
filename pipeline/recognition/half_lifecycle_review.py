@@ -1032,18 +1032,22 @@ def score_third_visit_convergence(
 def score_reviewed_return_purity(
     profiles: list[Mapping[str, Any]],
     *,
-    audited_profile_ids: list[str],
-    wrong_return_admissions: int,
+    audited_profile_ids: list[str] | None = None,
+    audited_return_encounter_ids: list[str] | None = None,
+    wrong_return_admissions: int = 0,
+    wrong_return_encounter_ids: list[str] | None = None,
     confidence: float = 0.95,
     target_wrong_rate: float = 0.001,
 ) -> dict[str, Any]:
     """Count reviewed automatic returns and bound a zero-error wrong-join rate.
 
-    The caller supplies the profiles whose return admissions were source-bound
-    reviewed plus the observed wrong-admission count. This function never
-    infers identity truth. The exact one-sided binomial upper bound is reported
-    only for the zero-error case; repeated visits from the same people are not
-    guaranteed statistically independent and must be interpreted accordingly.
+    Frozen historical audits may identify complete reviewed profiles. Growing
+    histories should identify exact reviewed return encounter IDs so later
+    admissions to an already-reviewed profile cannot be counted silently.
+    This function never infers identity truth. The exact one-sided binomial
+    upper bound is reported only for the zero-error case; repeated visits from
+    the same people are not guaranteed statistically independent and must be
+    interpreted accordingly.
     """
     if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must be between zero and one")
@@ -1055,21 +1059,104 @@ def score_reviewed_return_purity(
     profile_by_id = {str(profile["profile_id"]): profile for profile in profiles}
     if len(profile_by_id) != len(profiles):
         raise ValueError("profile ids must be unique")
-    normalized_ids = [str(value) for value in audited_profile_ids]
-    if len(set(normalized_ids)) != len(normalized_ids):
-        raise ValueError("audited profile ids must be unique")
-    unknown = [profile_id for profile_id in normalized_ids if profile_id not in profile_by_id]
-    if unknown:
-        raise ValueError(f"audited profile ids contain unknown profiles: {unknown}")
 
-    return_admissions = 0
+    has_profile_scope = audited_profile_ids is not None
+    has_return_scope = audited_return_encounter_ids is not None
+    if has_profile_scope == has_return_scope:
+        raise ValueError(
+            "supply exactly one of audited_profile_ids or "
+            "audited_return_encounter_ids"
+        )
+
+    selected_returns: list[tuple[str, str, Mapping[str, Any]]] = []
+    audited_profile_count = 0
+    audit_scope = "profiles"
+    if audited_profile_ids is not None:
+        normalized_profiles = [str(value) for value in audited_profile_ids]
+        if len(set(normalized_profiles)) != len(normalized_profiles):
+            raise ValueError("audited profile ids must be unique")
+        unknown = [
+            profile_id
+            for profile_id in normalized_profiles
+            if profile_id not in profile_by_id
+        ]
+        if unknown:
+            raise ValueError(f"audited profile ids contain unknown profiles: {unknown}")
+        audited_profile_count = len(normalized_profiles)
+        for profile_id in normalized_profiles:
+            for index, admission in enumerate(
+                profile_by_id[profile_id].get("admissions") or []
+            ):
+                if bool(admission.get("created_here")):
+                    continue
+                encounter_id = str(
+                    admission.get("encounter_id") or f"legacy:{profile_id}:{index}"
+                )
+                selected_returns.append((encounter_id, profile_id, admission))
+    else:
+        audit_scope = "return_encounters"
+        return_by_encounter: dict[str, tuple[str, Mapping[str, Any]]] = {}
+        for profile_id, profile in profile_by_id.items():
+            for admission in profile.get("admissions") or []:
+                if bool(admission.get("created_here")):
+                    continue
+                encounter_id = str(admission.get("encounter_id") or "")
+                if not encounter_id:
+                    raise ValueError(
+                        f"profile {profile_id} has return without encounter id"
+                    )
+                if encounter_id in return_by_encounter:
+                    raise ValueError(
+                        f"return encounter appears in multiple profiles: {encounter_id}"
+                    )
+                return_by_encounter[encounter_id] = (profile_id, admission)
+        normalized_returns = [str(value) for value in audited_return_encounter_ids or []]
+        if len(set(normalized_returns)) != len(normalized_returns):
+            raise ValueError("audited return encounter ids must be unique")
+        unknown = [
+            encounter_id
+            for encounter_id in normalized_returns
+            if encounter_id not in return_by_encounter
+        ]
+        if unknown:
+            raise ValueError(
+                f"audited return encounter ids contain unknown returns: {unknown}"
+            )
+        selected_returns = [
+            (encounter_id, *return_by_encounter[encounter_id])
+            for encounter_id in normalized_returns
+        ]
+        audited_profile_count = len({profile_id for _eid, profile_id, _a in selected_returns})
+
+    normalized_wrong_ids: list[str] | None = None
+    if wrong_return_encounter_ids is not None:
+        if audited_return_encounter_ids is None:
+            raise ValueError(
+                "wrong_return_encounter_ids require audited_return_encounter_ids"
+            )
+        normalized_wrong_ids = [str(value) for value in wrong_return_encounter_ids]
+        if len(set(normalized_wrong_ids)) != len(normalized_wrong_ids):
+            raise ValueError("wrong return encounter ids must be unique")
+        audited_set = {encounter_id for encounter_id, _pid, _a in selected_returns}
+        outside = [
+            encounter_id
+            for encounter_id in normalized_wrong_ids
+            if encounter_id not in audited_set
+        ]
+        if outside:
+            raise ValueError(
+                f"wrong return encounter ids are not audited returns: {outside}"
+            )
+        if wrong_return_admissions:
+            raise ValueError(
+                "do not combine wrong_return_admissions with exact wrong return ids"
+            )
+        wrong_return_admissions = len(normalized_wrong_ids)
+
+    return_admissions = len(selected_returns)
     action_counts: dict[str, int] = defaultdict(int)
-    for profile_id in normalized_ids:
-        for admission in profile_by_id[profile_id].get("admissions") or []:
-            if bool(admission.get("created_here")):
-                continue
-            return_admissions += 1
-            action_counts[str(admission.get("action") or "unknown")] += 1
+    for _encounter_id, _profile_id, admission in selected_returns:
+        action_counts[str(admission.get("action") or "unknown")] += 1
     if wrong_return_admissions > return_admissions:
         raise ValueError("wrong admissions cannot exceed reviewed return admissions")
 
@@ -1086,7 +1173,8 @@ def score_reviewed_return_purity(
         math.log(alpha) / math.log(1.0 - target_wrong_rate)
     )
     return {
-        "audited_profiles": len(normalized_ids),
+        "audit_scope": audit_scope,
+        "audited_profiles": audited_profile_count,
         "reviewed_return_admissions": return_admissions,
         "wrong_return_admissions": wrong_return_admissions,
         "observed_wrong_rate": observed_wrong_rate,
@@ -1158,12 +1246,23 @@ def main() -> None:
             minimum_visits=int(partition.get("minimum_visits", 3)),
         )
         audited_profile_ids = partition.get("audited_profile_ids")
-        if audited_profile_ids is not None:
+        audited_return_ids = partition.get("audited_return_encounter_ids")
+        if audited_profile_ids is not None or audited_return_ids is not None:
             acceptance["reviewed_return_purity"] = score_reviewed_return_purity(
                 result["profiles"],
-                audited_profile_ids=list(audited_profile_ids),
+                audited_profile_ids=(
+                    None if audited_profile_ids is None else list(audited_profile_ids)
+                ),
+                audited_return_encounter_ids=(
+                    None if audited_return_ids is None else list(audited_return_ids)
+                ),
                 wrong_return_admissions=int(
                     partition.get("wrong_return_admissions", 0)
+                ),
+                wrong_return_encounter_ids=(
+                    None
+                    if partition.get("wrong_return_encounter_ids") is None
+                    else list(partition["wrong_return_encounter_ids"])
                 ),
                 confidence=float(partition.get("purity_confidence", 0.95)),
                 target_wrong_rate=float(

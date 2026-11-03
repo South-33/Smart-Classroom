@@ -322,6 +322,76 @@ def test_reviewed_return_purity_counts_returns_and_zero_error_bound() -> None:
     }
 
 
+def test_reviewed_return_purity_exact_encounters_do_not_grow_with_profile() -> None:
+    profiles = [
+        {
+            "profile_id": "half:0001",
+            "admissions": [
+                {
+                    "encounter_id": "root",
+                    "created_here": True,
+                    "action": "create_provisional",
+                },
+                {
+                    "encounter_id": "reviewed-return",
+                    "created_here": False,
+                    "action": "match_locked",
+                },
+                {
+                    "encounter_id": "later-unreviewed-return",
+                    "created_here": False,
+                    "action": "match_locked",
+                },
+            ],
+        }
+    ]
+
+    result = score_reviewed_return_purity(
+        profiles,
+        audited_return_encounter_ids=["reviewed-return"],
+        wrong_return_encounter_ids=[],
+    )
+
+    assert result["audit_scope"] == "return_encounters"
+    assert result["audited_profiles"] == 1
+    assert result["reviewed_return_admissions"] == 1
+    assert result["wrong_return_admissions"] == 0
+    assert result["action_counts"] == {"match_locked": 1}
+
+
+def test_reviewed_return_purity_exact_encounters_validate_scope() -> None:
+    profiles = [
+        {
+            "profile_id": "half:0001",
+            "admissions": [
+                {
+                    "encounter_id": "return-a",
+                    "created_here": False,
+                    "action": "match_locked",
+                }
+            ],
+        }
+    ]
+
+    with pytest.raises(ValueError, match="exactly one"):
+        score_reviewed_return_purity(
+            profiles,
+            audited_profile_ids=["half:0001"],
+            audited_return_encounter_ids=["return-a"],
+        )
+    with pytest.raises(ValueError, match="unknown returns"):
+        score_reviewed_return_purity(
+            profiles,
+            audited_return_encounter_ids=["return-missing"],
+        )
+    with pytest.raises(ValueError, match="not audited returns"):
+        score_reviewed_return_purity(
+            profiles,
+            audited_return_encounter_ids=["return-a"],
+            wrong_return_encounter_ids=["return-missing"],
+        )
+
+
 def test_review_window_filters_full_history_without_changing_routing() -> None:
     rows = [
         _row(1, 0, encounter="root"),
