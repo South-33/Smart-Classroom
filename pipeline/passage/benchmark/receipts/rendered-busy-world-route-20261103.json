@@ -213,6 +213,86 @@
     "world_id": "rendered-busy-qualified-dev-0038"
   },
   "decision": "Keep P065 in production. The causally complete 1920x1080 close-pair run confirms a neural same-direction multiplicity collapse: one broad exit response for two exits 688 ms apart. Stop observer/threshold/settlement rescue for this mechanism; test a fresh multiplicity-aware exit-backbone adaptation with broad preservation before any reviewed-real replay.",
+    "exact_prefix_1080_close_pair": {
+      "purpose": "Causally complete full-resolution confirmation of the surviving 688 ms same-direction exit pair before any new Passage model experiment.",
+      "world_id": "rendered-busy-qualified-dev-0038",
+      "world_seed": 13943182521238839284,
+      "window_world_ms": [
+        11800.0,
+        14600.0
+      ],
+      "truth_exits_ms": [
+        12489.009603344068,
+        13177.471453126407
+      ],
+      "truth_gap_ms": 688.4618497823386,
+      "causal_history": "exact_owned_world_prefix_from_zero",
+      "synthetic_only": true,
+      "model_selection_evidence": false,
+      "consumed_diagnostic_world": true,
+      "render": {
+        "resolution": [
+          1920,
+          1080
+        ],
+        "fps": 15.0,
+        "duration_seconds": 17.6,
+        "source_frames": 265,
+        "spec_sha256": "ddd9d9b227299a5f0b76baa1553ce0a2aeeed503701952f4e76912e5531b4eb6",
+        "manifest_sha256": "e3b03948cafc119a5a72f2f82fe23427169d8c170ec9728c5a6756e82a751a8c",
+        "decoded_frame_set_sha256": "6f593c8c1e804f27caedf228c1dc7886fa0006339613175cea690684f8a2a46d",
+        "worker_sha256": "43ac2a997ddfa605f25300cd226782d09ade48bac0d66bb42d84c4eebae5bc9f",
+        "render_seconds": 1439.771173000001,
+        "steady_frame_pair_seconds_p50": 5.530507400000715,
+        "steady_frame_pair_seconds_p95": 6.226377680002407,
+        "peak_process_tree_rss_bytes": 1912856576,
+        "peak_process_tree_private_bytes": 4509966336
+      },
+      "perception": {
+        "analysis_observations": 273,
+        "boundary_count": 4,
+        "inside_track_ids": 10,
+        "outside_track_ids": 2,
+        "inside_max_active_tracks": 7,
+        "outside_max_active_tracks": 2,
+        "runtime_tape_sha256": "d52fbd1cd81e59c6d64a2f0ecf173cc5a946d3d5c8c408cdcf4f22c41c757b33",
+        "perception_detail_sha256": "2190baeca798793c20ab434c9242f8584385d06d3108be2e568d9e9dafaf4b47",
+        "steady_pair_seconds_p50": 0.1069890500020847,
+        "steady_pair_seconds_p95": 0.1262914200004161,
+        "peak_process_rss_bytes": 1694982144
+      },
+      "p065": {
+        "model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+        "thresholds": {
+          "primary_exit": 0.55,
+          "overflow_exit": 0.35
+        },
+        "confusion": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 1
+        },
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "emitted_exit": {
+          "timestamp_ms": 13166.667,
+          "emitted_at_ms": 13933.333,
+          "confidence": 0.592514
+        },
+        "missed_exit_truth_ms": 12489.009603344068,
+        "neural_trace": {
+          "first_exit_local_primary_peak": 0.184713,
+          "first_exit_local_overflow_peak": 0.076918,
+          "later_primary_peak": 0.592514,
+          "later_overflow_peak": 0.313064,
+          "overflow_peak_below_frozen_threshold": true
+        }
+      },
+      "diagnosis": "The first exit does not form a qualifying neural peak. The later exit makes the single primary response while overflow remains below the frozen threshold. Full-resolution production perception exposes two outside tracks, and settlement confirms the available primary event normally. Treat this as learned close-event multiplicity undercount, not resolution or settlement failure.",
+      "decision": "Do not tune thresholds or rescue settlement on this consumed world. Keep P065 in production. Any multiplicity-aware model experiment must train/select on fresh synthetic seeds and pass broad no-regression gates before reviewed-real veto replay.",
+      "report": "pipeline/passage/output/tmp/rendered-busy-phase-1080-close-exit-pair-causal-2026110711-0038/report.json",
+      "report_sha256": "6e33ec40ff304460e5ae8993a892bfcfb1bf245018b273f95362070381d4d599"
+    },
   "first_busy_route": {
     "actor_count": 8,
     "base_seed": 2026110701,
