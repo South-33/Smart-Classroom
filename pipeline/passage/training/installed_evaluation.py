@@ -10,6 +10,11 @@ from typing import Any, Mapping, Sequence
 import torch
 from pipeline.passage.scene_crossing import (
     DECISION_DELAY_MS,
+    EVENT_SUPPORT_LOOKBACK_MS,
+    EVENT_SUPPORT_MAX_DELAY_MS,
+    EVENT_SUPPORT_ROLE_QUANTIZATION_MS,
+    EVENT_SUPPORT_ROLE_SLACK_MS,
+    SAMPLE_PERIOD_MS,
     SceneCrossingDirectionalModel,
     SceneCrossingRuntime,
 )
@@ -611,10 +616,32 @@ def evaluate_installed_scene_crossing(
         run_id=str(truth.get("session_id", "installed-scene-crossing")),
     )
     score_trace: list[dict[str, Any]] = []
+    support_decision_trace: list[dict[str, Any]] = []
+    support_edge_trace: list[dict[str, Any]] = []
+    previous_support_decisions: list[dict[str, Any]] = []
+    previous_support_edges: list[dict[str, Any]] = []
     last_sample_total = -1
 
     def capture_scores(_timestamp_ms: float, snapshot: Mapping[str, Any]) -> None:
-        nonlocal last_sample_total
+        nonlocal last_sample_total, previous_support_decisions, previous_support_edges
+        current_decisions = [
+            dict(row) for row in snapshot.get("recent_support_decisions") or ()
+        ]
+        current_edges = [
+            dict(row) for row in snapshot.get("recent_support_edges") or ()
+        ]
+        _extend_bounded_history(
+            support_decision_trace,
+            previous_support_decisions,
+            current_decisions,
+        )
+        _extend_bounded_history(
+            support_edge_trace,
+            previous_support_edges,
+            current_edges,
+        )
+        previous_support_decisions = current_decisions
+        previous_support_edges = current_edges
         sample_total = int(snapshot.get("sample_total", 0))
         latest = snapshot.get("latest_scores")
         if sample_total == last_sample_total or not isinstance(latest, Mapping):
@@ -638,6 +665,12 @@ def evaluate_installed_scene_crossing(
         stream_id=str(truth.get("session_id", "installed-scene-crossing")),
     )
     require_stable_source_binding(runtime_source_sha256, scored_runtime_only=True)
+    metrics = _score_settled_events(events, truth)
+    score_diagnostics = _scene_crossing_score_diagnostics(
+        score_trace,
+        truth=truth,
+        thresholds=runtime.thresholds,
+    )
     return {
         "schema_version": 1,
         "purpose": "Evaluate complete anonymous joint-scene Passage runtime on reviewed installed traces",
@@ -679,11 +712,13 @@ def evaluate_installed_scene_crossing(
             "active_track_buffers": snapshot.get("active_track_buffers", 0),
             "emitted_event_diagnostics": list(snapshot.get("events") or ()),
         },
-        "metrics": _score_settled_events(events, truth),
-        "score_diagnostics": _scene_crossing_score_diagnostics(
-            score_trace,
-            truth=truth,
-            thresholds=runtime.thresholds,
+        "metrics": metrics,
+        "score_diagnostics": score_diagnostics,
+        "support_diagnostics": _scene_crossing_support_diagnostics(
+            support_decision_trace,
+            support_edge_trace,
+            score_diagnostics=score_diagnostics,
+            missed_truth_event_ids=metrics.get("missed_truth_event_ids") or (),
         ),
         "observation_diagnostics": _scene_crossing_observation_diagnostics(
             tape,
@@ -699,6 +734,104 @@ def evaluate_installed_scene_crossing(
             ),
             "Events outside reviewed positive or hard-negative intervals remain explicitly unlabelled.",
         ],
+    }
+
+
+def _extend_bounded_history(
+    output: list[dict[str, Any]],
+    previous: Sequence[Mapping[str, Any]],
+    current: Sequence[Mapping[str, Any]],
+) -> None:
+    """Recover newly appended rows from a bounded runtime history snapshot."""
+    overlap = min(len(previous), len(current))
+    while overlap and list(previous[-overlap:]) != list(current[:overlap]):
+        overlap -= 1
+    output.extend(dict(row) for row in current[overlap:])
+
+
+def _scene_crossing_support_diagnostics(
+    decisions: Sequence[Mapping[str, Any]],
+    edges: Sequence[Mapping[str, Any]],
+    *,
+    score_diagnostics: Mapping[str, Any],
+    missed_truth_event_ids: Sequence[str],
+) -> dict[str, Any]:
+    """Retain causal support evidence for reviewed misses without tuning on it."""
+    missed = {str(event_id) for event_id in missed_truth_event_ids}
+    role_slack_ms = float(EVENT_SUPPORT_ROLE_SLACK_MS + EVENT_SUPPORT_ROLE_QUANTIZATION_MS)
+    rows: list[dict[str, Any]] = []
+    for score_row in score_diagnostics.get("truth_events") or ():
+        event_id = str(score_row.get("event_id") or "")
+        if event_id not in missed:
+            continue
+        direction = str(score_row.get("direction") or "")
+        peak = score_row.get("peak")
+        if not isinstance(peak, Mapping):
+            rows.append(
+                {
+                    "event_id": event_id,
+                    "direction": direction,
+                    "peak": None,
+                    "matching_decisions": [],
+                    "competing_decisions": [],
+                    "source_departures": [],
+                    "destination_arrivals": [],
+                }
+            )
+            continue
+
+        evidence_ms = float(peak["evidence_timestamp_ms"])
+        source_role = "outside" if direction == "entry" else "inside"
+        destination_role = "inside" if direction == "entry" else "outside"
+        matching_decisions = [
+            dict(row)
+            for row in decisions
+            if str(row.get("direction") or "") == direction
+            and abs(float(row.get("evidence_timestamp_ms", math.inf)) - evidence_ms)
+            <= float(SAMPLE_PERIOD_MS) + 1e-6
+        ]
+        competing_decisions = [
+            dict(row)
+            for row in decisions
+            if str(row.get("direction") or "") == direction
+            and evidence_ms - float(EVENT_SUPPORT_MAX_DELAY_MS) - 1e-9
+            <= float(row.get("evidence_timestamp_ms", math.inf))
+            <= evidence_ms + float(EVENT_SUPPORT_MAX_DELAY_MS) + 1e-9
+            and row not in matching_decisions
+        ]
+        source_departures = [
+            dict(row)
+            for row in edges
+            if str(row.get("role") or "") == source_role
+            and str(row.get("kind") or "") == "departure"
+            and evidence_ms - float(EVENT_SUPPORT_LOOKBACK_MS) - 1e-9
+            <= float(row.get("timestamp_ms", math.inf))
+            <= evidence_ms + role_slack_ms + 1e-9
+        ]
+        destination_arrivals = [
+            dict(row)
+            for row in edges
+            if str(row.get("role") or "") == destination_role
+            and str(row.get("kind") or "") == "arrival"
+            and evidence_ms - role_slack_ms - 1e-9
+            <= float(row.get("timestamp_ms", math.inf))
+            <= evidence_ms + float(EVENT_SUPPORT_MAX_DELAY_MS) + 1e-9
+        ]
+        rows.append(
+            {
+                "event_id": event_id,
+                "direction": direction,
+                "peak": dict(peak),
+                "matching_decisions": matching_decisions,
+                "competing_decisions": competing_decisions,
+                "source_departures": source_departures,
+                "destination_arrivals": destination_arrivals,
+            }
+        )
+    return {
+        "evidence_scope": "diagnostic_only_reviewed_misses",
+        "history_capture": "full_replay_recovered_from_bounded_runtime_snapshots",
+        "truth_events": rows,
     }
 
 

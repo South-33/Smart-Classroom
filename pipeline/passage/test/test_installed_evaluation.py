@@ -7,11 +7,13 @@ import pytest
 
 from pipeline.passage.scene_crossing import DECISION_DELAY_MS
 from pipeline.passage.training.installed_evaluation import (
+    _extend_bounded_history,
     _legacy_master_aligned_rows,
     _require_complete_source_trace,
     _require_replay_report_binding,
     _score_settled_events,
     _scene_crossing_score_diagnostics,
+    _scene_crossing_support_diagnostics,
 )
 from pipeline.passage.training.runtime_tape import SettledEvent
 
@@ -397,3 +399,70 @@ def test_scene_crossing_score_diagnostics_aligns_scores_to_evidence_delay() -> N
     assert peak["overflow_peak"]["probability"] == 0.7
     assert peak["overflow_peak"]["threshold"] == 0.65
     assert peak["overflow_peak"]["evidence_timestamp_ms"] == 2_300.0
+
+
+def test_extend_bounded_history_recovers_rows_across_rollover() -> None:
+    output = [{"edge_id": 0}]
+    previous = [{"edge_id": 1}, {"edge_id": 2}, {"edge_id": 3}]
+    current = [{"edge_id": 2}, {"edge_id": 3}, {"edge_id": 4}, {"edge_id": 5}]
+
+    _extend_bounded_history(output, previous, current)
+
+    assert output == [{"edge_id": 0}, {"edge_id": 4}, {"edge_id": 5}]
+
+
+def test_scene_crossing_support_diagnostics_keeps_miss_causal_window() -> None:
+    score_diagnostics = {
+        "truth_events": [
+            {
+                "event_id": "entry-miss",
+                "direction": "entry",
+                "peak": {
+                    "evidence_timestamp_ms": 2_000.0,
+                    "probability": 0.8,
+                    "threshold": 0.45,
+                },
+            },
+            {
+                "event_id": "exit-hit",
+                "direction": "exit",
+                "peak": {
+                    "evidence_timestamp_ms": 8_000.0,
+                    "probability": 0.9,
+                    "threshold": 0.45,
+                },
+            },
+        ]
+    }
+    decisions = [
+        {
+            "direction": "entry",
+            "evidence_timestamp_ms": 1_950.0,
+            "status": "deferred",
+        },
+        {
+            "direction": "entry",
+            "evidence_timestamp_ms": 500.0,
+            "status": "confirmed",
+        },
+    ]
+    edges = [
+        {"role": "outside", "kind": "departure", "timestamp_ms": 1_700.0},
+        {"role": "inside", "kind": "arrival", "timestamp_ms": 2_200.0},
+        {"role": "outside", "kind": "arrival", "timestamp_ms": 2_100.0},
+    ]
+
+    diagnostics = _scene_crossing_support_diagnostics(
+        decisions,
+        edges,
+        score_diagnostics=score_diagnostics,
+        missed_truth_event_ids=["entry-miss"],
+    )
+
+    assert len(diagnostics["truth_events"]) == 1
+    row = diagnostics["truth_events"][0]
+    assert row["event_id"] == "entry-miss"
+    assert row["matching_decisions"] == [decisions[0]]
+    assert row["competing_decisions"] == [decisions[1]]
+    assert row["source_departures"] == [edges[0]]
+    assert row["destination_arrivals"] == [edges[1]]

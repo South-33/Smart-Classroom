@@ -276,6 +276,7 @@ def benchmark_installed_scene_crossing_suite(
             "runtime": report.get("runtime"),
             "observation_diagnostics": report.get("observation_diagnostics"),
             "score_diagnostics": report.get("score_diagnostics"),
+            "support_diagnostics": report.get("support_diagnostics"),
             "missed_truth_event_ids": list(metrics.get("missed_truth_event_ids") or []),
         })
 
