@@ -515,6 +515,119 @@ def perception_endpoint_summary(
     }
 
 
+def perception_source_edge_timeline(
+    tape: RuntimeTape,
+    perception: Mapping[str, Any],
+    truth: Mapping[str, Any],
+    *,
+    lookback_ms: float = 1500.0,
+    lookahead_ms: float = 300.0,
+) -> dict[str, Any]:
+    """Expose detector candidates and TrackTrack ownership near source loss.
+
+    This is observation-fidelity evidence only. It never modifies the runtime
+    tape or the inputs consumed by Passage. Keeping detector candidates separate
+    from tracker output makes candidate-set mismatch visible instead of
+    collapsing it into one endpoint box.
+    """
+    if (
+        not math.isfinite(lookback_ms)
+        or not math.isfinite(lookahead_ms)
+        or lookback_ms < 0.0
+        or lookahead_ms < 0.0
+    ):
+        raise ValueError("timeline lookback/lookahead must be finite and non-negative")
+    direction = str(truth["direction"])
+    source_role = "outside" if direction == "entry" else "inside"
+    crossing_ms = float(truth["timestamp_ms"])
+    lower_ms = crossing_ms - float(lookback_ms)
+    upper_ms = crossing_ms + float(lookahead_ms)
+
+    source_stats = ((perception.get("roles") or {}).get(source_role) or {})
+    detector_by_frame = {
+        int(row["frame_index"]): row
+        for row in (source_stats.get("raw_detector_timeline") or ())
+        if lower_ms - 1e-9 <= float(row["timestamp_ms"]) <= upper_ms + 1e-9
+    }
+    lifecycle_by_frame = {
+        int(row["frame_index"]): row
+        for row in (source_stats.get("tracker_lifecycle_timeline") or ())
+        if lower_ms - 1e-9 <= float(row["timestamp_ms"]) <= upper_ms + 1e-9
+    }
+    tracks_by_frame: dict[int, list[dict[str, Any]]] = {}
+    for row in tape.observations:
+        if str(row.get("camera_role")) != source_role:
+            continue
+        timestamp_ms = float(row["timestamp_ms"])
+        if not lower_ms - 1e-9 <= timestamp_ms <= upper_ms + 1e-9:
+            continue
+        bbox = [float(value) for value in row["bbox"]]
+        width, height = [float(value) for value in row["frame_size"]]
+        tracks_by_frame.setdefault(int(row["frame_index"]), []).append(
+            {
+                "local_track_id": int(row["local_track_id"]),
+                "bbox_px": [int(round(value)) for value in bbox],
+                "bbox_width_fraction": round(
+                    max(0.0, bbox[2] - bbox[0]) / max(width, 1.0),
+                    6,
+                ),
+                "bbox_height_fraction": round(
+                    max(0.0, bbox[3] - bbox[1]) / max(height, 1.0),
+                    6,
+                ),
+                "detection_confidence": round(
+                    float(row["detection_confidence"]),
+                    6,
+                ),
+                "association": dict(row.get("association") or {}),
+            }
+        )
+
+    frames = []
+    for sample in tape.camera_samples:
+        if str(sample.camera_role) != source_role:
+            continue
+        timestamp_ms = float(sample.timestamp_ms)
+        if not lower_ms - 1e-9 <= timestamp_ms <= upper_ms + 1e-9:
+            continue
+        frame_index = int(sample.frame_index)
+        detector = detector_by_frame.get(frame_index)
+        lifecycle = lifecycle_by_frame.get(frame_index)
+        frames.append(
+            {
+                "frame_index": frame_index,
+                "timestamp_ms": round(timestamp_ms, 3),
+                "from_crossing_ms": round(timestamp_ms - crossing_ms, 3),
+                "candidates": (
+                    list(detector.get("candidates") or ())
+                    if detector is not None
+                    else []
+                ),
+                "tracks": sorted(
+                    tracks_by_frame.get(frame_index, ()),
+                    key=lambda value: int(value["local_track_id"]),
+                ),
+                "active_track_ids": (
+                    list(lifecycle.get("active_track_ids") or ())
+                    if lifecycle is not None
+                    else []
+                ),
+                "lost_track_ids": (
+                    list(lifecycle.get("lost_track_ids") or ())
+                    if lifecycle is not None
+                    else []
+                ),
+            }
+        )
+    return {
+        "source_role": source_role,
+        "crossing_ms": round(crossing_ms, 3),
+        "lookback_ms": float(lookback_ms),
+        "lookahead_ms": float(lookahead_ms),
+        "frames": frames,
+    }
+
+
 def _blender_version(blender: Path) -> str:
     result = subprocess.run(
         [str(blender), "--version"],
@@ -664,6 +777,8 @@ def _production_tape(
             "track_ids": set(),
             "raw_detector_first": None,
             "raw_detector_last": None,
+            "raw_detector_timeline": [],
+            "tracker_lifecycle_timeline": [],
         }
         for role, _, _ in roles
     }
@@ -729,6 +844,27 @@ def _production_tape(
                     frame_index=frame_index,
                     timestamp_ms=timestamp_ms,
                     original_shape=originals[stream_index].shape[:2],
+                )
+                stats[role]["raw_detector_timeline"].append(
+                    detector_snapshot
+                    if detector_snapshot is not None
+                    else {
+                        "frame_index": int(frame_index),
+                        "timestamp_ms": round(float(timestamp_ms), 3),
+                        "candidates": [],
+                    }
+                )
+                stats[role]["tracker_lifecycle_timeline"].append(
+                    {
+                        "frame_index": int(frame_index),
+                        "timestamp_ms": round(float(timestamp_ms), 3),
+                        "active_track_ids": sorted(
+                            int(value) for value in result.tracker_active_ids
+                        ),
+                        "lost_track_ids": sorted(
+                            int(value) for value in result.tracker_lost_ids
+                        ),
+                    }
                 )
                 if detector_snapshot is not None:
                     stats[role]["detected_frames"].append(frame_index)
@@ -878,6 +1014,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         fps=float(render_manifest["fps"]),
     )
     endpoints = perception_endpoint_summary(tape, truth)
+    source_edge_timeline = perception_source_edge_timeline(
+        tape,
+        perception,
+        truth,
+    )
     tape_path = output_dir / "runtime-tape.json"
     _write_tape(tape_path, tape)
 
@@ -904,6 +1045,20 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         else None
     )
     require_stable_source_binding(sources_before)
+    perception_report = {
+        **perception,
+        "roles": {
+            role: {
+                key: value
+                for key, value in role_stats.items()
+                if key not in {
+                    "raw_detector_timeline",
+                    "tracker_lifecycle_timeline",
+                }
+            }
+            for role, role_stats in (perception.get("roles") or {}).items()
+        },
+    }
 
     limitations = [
         "Camera placement follows the active recording-constrained synthetic profile; FOV, tilt and lens distortion are not calibrated intrinsics.",
@@ -963,9 +1118,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 6,
             ),
         },
-        "perception": perception,
+        "perception": perception_report,
         "perception_handoff": handoff,
         "perception_endpoints": endpoints,
+        "perception_source_edge_timeline": source_edge_timeline,
         "runtime_tape": {"path": tape_path.name, "sha256": sha256_file(tape_path)},
         "passage": {
             "seconds": passage_seconds,

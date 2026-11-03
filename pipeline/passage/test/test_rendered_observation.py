@@ -366,6 +366,111 @@ def test_perception_endpoint_summary_reports_edge_fragment_shape() -> None:
     assert summary["destination_first"]["clipped_edges"]["bottom"] is True
 
 
+def test_perception_source_edge_timeline_keeps_candidates_and_tracker_lifecycle() -> None:
+    tape = rendered.RuntimeTape(
+        observations=(
+            {
+                "slot_id": "A",
+                "camera_role": "inside",
+                "local_track_id": 7,
+                "timestamp_ms": 200.0,
+                "frame_index": 2,
+                "bbox": [0, 676, 39, 963],
+                "frame_size": [1920, 1080],
+                "detection_confidence": 0.199951,
+                "association": {
+                    "stage": "main",
+                    "cost": 0.3,
+                    "margin": 0.5,
+                    "reciprocal": True,
+                },
+                "pose_keypoints": [[0.0, 0.0, 0.0]] * 17,
+            },
+        ),
+        camera_samples=(
+            rendered.CameraSample(
+                slot_id="A",
+                camera_role="inside",
+                timestamp_ms=100.0,
+                frame_index=1,
+            ),
+            rendered.CameraSample(
+                slot_id="A",
+                camera_role="inside",
+                timestamp_ms=200.0,
+                frame_index=2,
+            ),
+        ),
+    )
+    perception = {
+        "roles": {
+            "inside": {
+                "raw_detector_timeline": [
+                    {
+                        "frame_index": 1,
+                        "timestamp_ms": 100.0,
+                        "candidates": [],
+                    },
+                    {
+                        "frame_index": 2,
+                        "timestamp_ms": 200.0,
+                        "candidates": [
+                            {
+                                "bbox_px": [0, 678, 39, 964],
+                                "confidence": 0.2,
+                            }
+                        ],
+                    },
+                ],
+                "tracker_lifecycle_timeline": [
+                    {
+                        "frame_index": 1,
+                        "timestamp_ms": 100.0,
+                        "active_track_ids": [],
+                        "lost_track_ids": [7],
+                    },
+                    {
+                        "frame_index": 2,
+                        "timestamp_ms": 200.0,
+                        "active_track_ids": [7],
+                        "lost_track_ids": [],
+                    },
+                ],
+            }
+        }
+    }
+
+    timeline = rendered.perception_source_edge_timeline(
+        tape,
+        perception,
+        {"direction": "exit", "timestamp_ms": 300.0},
+        lookback_ms=250.0,
+        lookahead_ms=0.0,
+    )
+
+    assert timeline["source_role"] == "inside"
+    assert [row["frame_index"] for row in timeline["frames"]] == [1, 2]
+    assert timeline["frames"][0]["candidates"] == []
+    assert timeline["frames"][0]["lost_track_ids"] == [7]
+    assert timeline["frames"][1]["active_track_ids"] == [7]
+    assert timeline["frames"][1]["candidates"][0]["confidence"] == 0.2
+    assert timeline["frames"][1]["tracks"] == [
+        {
+            "local_track_id": 7,
+            "bbox_px": [0, 676, 39, 963],
+            "bbox_width_fraction": 0.020313,
+            "bbox_height_fraction": 0.265741,
+            "detection_confidence": 0.199951,
+            "association": {
+                "stage": "main",
+                "cost": 0.3,
+                "margin": 0.5,
+                "reciprocal": True,
+            },
+        }
+    ]
+
+
 def test_raw_detector_snapshot_maps_to_original_pixels_and_keeps_candidates() -> None:
     result = SimpleNamespace(
         detection_rows=np.array(
@@ -507,6 +612,34 @@ def test_production_tape_uses_production_pose_enricher_output(
     assert stats["roles"]["inside"]["pose_matched_frames"] == [0]
     assert stats["roles"]["inside"]["raw_detector_first"] is not None
     assert stats["roles"]["inside"]["raw_detector_last"] is not None
+    assert stats["roles"]["inside"]["raw_detector_timeline"] == [
+        {
+            "frame_index": 0,
+            "timestamp_ms": 0.0,
+            "candidates": [
+                {
+                    "bbox_px": [1, 1, 1, 1],
+                    "bbox_width_fraction": 0.0,
+                    "bbox_height_fraction": 0.0,
+                    "bbox_center_x_fraction": 0.001563,
+                    "bbox_center_y_fraction": 0.002778,
+                    "confidence": 1.0,
+                    "class_id": 1,
+                }
+            ],
+        }
+    ]
+    assert stats["roles"]["outside"]["raw_detector_timeline"] == [
+        {"frame_index": 0, "timestamp_ms": 0.0, "candidates": []}
+    ]
+    assert stats["roles"]["inside"]["tracker_lifecycle_timeline"] == [
+        {
+            "frame_index": 0,
+            "timestamp_ms": 0.0,
+            "active_track_ids": [7],
+            "lost_track_ids": [],
+        }
+    ]
     assert stats["pose"] == {"fresh_instances": 0, "cached_instances": 1}
 
 

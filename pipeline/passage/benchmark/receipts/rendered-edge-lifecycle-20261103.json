@@ -1,0 +1,754 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Bind the source-edge candidate and TrackTrack lifecycle mismatch exposed after the current P037 low-score rendered transfer, and add the diagnostic harness needed to measure that mismatch directly.",
+  "scope": "Diagnosis only. Real recorded observations remain evaluation evidence. The rendered timeline is diagnostic metadata and never enters RuntimeTape or Passage inputs.",
+  "reviewed_real_reference": {
+    "session_id": "20261102_154149_abbea579",
+    "ground_truth_sha256": "70d6f4cc7d5b94d2d0fe6aefe47563a2d70b39cb7bec8645ae1b1cb7784a5363",
+    "camera_A_samples_sha256": "adef5c5d6711d8df841ab94d7af93892250b8808c5e43639a0a2ed2f4847f255",
+    "p065_peak_exit_probability": 0.227435,
+    "source_sequence_frames": [
+      100,
+      114
+    ],
+    "track_id": 970,
+    "gap_frames": [
+      108,
+      109
+    ],
+    "same_id_reacquired": true,
+    "final_track": {
+      "bbox_px": [
+        0,
+        676,
+        39,
+        963
+      ],
+      "width_px": 39,
+      "height_px": 287,
+      "confidence": 0.199951
+    },
+    "sequence": [
+      {
+        "frame_index": 100,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          159.281
+        ],
+        "subject_candidate_height_px": [
+          312.0
+        ],
+        "subject_candidate_confidence": [
+          0.787598
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          159
+        ],
+        "tracked_height_px": [
+          312
+        ],
+        "tracked_confidence": [
+          0.787598
+        ]
+      },
+      {
+        "frame_index": 101,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          135.797
+        ],
+        "subject_candidate_height_px": [
+          308.625
+        ],
+        "subject_candidate_confidence": [
+          0.760742
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          138
+        ],
+        "tracked_height_px": [
+          308
+        ],
+        "tracked_confidence": [
+          0.760742
+        ]
+      },
+      {
+        "frame_index": 102,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          159.562
+        ],
+        "subject_candidate_height_px": [
+          309.0
+        ],
+        "subject_candidate_confidence": [
+          0.80957
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          160
+        ],
+        "tracked_height_px": [
+          308
+        ],
+        "tracked_confidence": [
+          0.80957
+        ]
+      },
+      {
+        "frame_index": 103,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          142.125
+        ],
+        "subject_candidate_height_px": [
+          309.75
+        ],
+        "subject_candidate_confidence": [
+          0.860352
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          143
+        ],
+        "tracked_height_px": [
+          309
+        ],
+        "tracked_confidence": [
+          0.860352
+        ]
+      },
+      {
+        "frame_index": 104,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          137.156
+        ],
+        "subject_candidate_height_px": [
+          312.0
+        ],
+        "subject_candidate_confidence": [
+          0.873047
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          137
+        ],
+        "tracked_height_px": [
+          311
+        ],
+        "tracked_confidence": [
+          0.873047
+        ]
+      },
+      {
+        "frame_index": 105,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          122.906
+        ],
+        "subject_candidate_height_px": [
+          312.0
+        ],
+        "subject_candidate_confidence": [
+          0.849121
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          123
+        ],
+        "tracked_height_px": [
+          312
+        ],
+        "tracked_confidence": [
+          0.849121
+        ]
+      },
+      {
+        "frame_index": 106,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          108.234
+        ],
+        "subject_candidate_height_px": [
+          312.375
+        ],
+        "subject_candidate_confidence": [
+          0.79834
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          108
+        ],
+        "tracked_height_px": [
+          312
+        ],
+        "tracked_confidence": [
+          0.79834
+        ]
+      },
+      {
+        "frame_index": 107,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          94.594
+        ],
+        "subject_candidate_height_px": [
+          310.875
+        ],
+        "subject_candidate_confidence": [
+          0.702148
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          95
+        ],
+        "tracked_height_px": [
+          311
+        ],
+        "tracked_confidence": [
+          0.702148
+        ]
+      },
+      {
+        "frame_index": 108,
+        "subject_candidate_count": 0,
+        "subject_candidate_width_px": [],
+        "subject_candidate_height_px": [],
+        "subject_candidate_confidence": [],
+        "active_track_ids": [],
+        "lost_track_ids": [
+          970
+        ],
+        "tracked_width_px": [],
+        "tracked_height_px": [],
+        "tracked_confidence": []
+      },
+      {
+        "frame_index": 109,
+        "subject_candidate_count": 0,
+        "subject_candidate_width_px": [],
+        "subject_candidate_height_px": [],
+        "subject_candidate_confidence": [],
+        "active_track_ids": [],
+        "lost_track_ids": [
+          970
+        ],
+        "tracked_width_px": [],
+        "tracked_height_px": [],
+        "tracked_confidence": []
+      },
+      {
+        "frame_index": 110,
+        "subject_candidate_count": 2,
+        "subject_candidate_width_px": [
+          67.406,
+          65.109
+        ],
+        "subject_candidate_height_px": [
+          315.75,
+          234.0
+        ],
+        "subject_candidate_confidence": [
+          0.085083,
+          0.058563
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          67
+        ],
+        "tracked_height_px": [
+          315
+        ],
+        "tracked_confidence": [
+          0.085083
+        ]
+      },
+      {
+        "frame_index": 111,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          57.75
+        ],
+        "subject_candidate_height_px": [
+          307.5
+        ],
+        "subject_candidate_confidence": [
+          0.613281
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          58
+        ],
+        "tracked_height_px": [
+          309
+        ],
+        "tracked_confidence": [
+          0.613281
+        ]
+      },
+      {
+        "frame_index": 112,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          52.312
+        ],
+        "subject_candidate_height_px": [
+          307.875
+        ],
+        "subject_candidate_confidence": [
+          0.548828
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          52
+        ],
+        "tracked_height_px": [
+          309
+        ],
+        "tracked_confidence": [
+          0.548828
+        ]
+      },
+      {
+        "frame_index": 113,
+        "subject_candidate_count": 1,
+        "subject_candidate_width_px": [
+          47.32
+        ],
+        "subject_candidate_height_px": [
+          300.0
+        ],
+        "subject_candidate_confidence": [
+          0.424561
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          47
+        ],
+        "tracked_height_px": [
+          300
+        ],
+        "tracked_confidence": [
+          0.424561
+        ]
+      },
+      {
+        "frame_index": 114,
+        "subject_candidate_count": 2,
+        "subject_candidate_width_px": [
+          38.695,
+          34.354
+        ],
+        "subject_candidate_height_px": [
+          285.75,
+          199.125
+        ],
+        "subject_candidate_confidence": [
+          0.199951,
+          0.111694
+        ],
+        "active_track_ids": [
+          970
+        ],
+        "lost_track_ids": [],
+        "tracked_width_px": [
+          39
+        ],
+        "tracked_height_px": [
+          287
+        ],
+        "tracked_confidence": [
+          0.199951
+        ]
+      }
+    ],
+    "interpretation": "The real source track narrows over many frames, is lost for two frames, then the same ID 970 reacquires for five more frames and stays attached through the final tall-narrow low-confidence sliver."
+  },
+  "rendered_transfer_context": {
+    "selection_rule": "Select all current 64-world P037 misses that are family-observable, below both lane thresholds near truth, and have a procedural outside destination-arrival support edge.",
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "fps": 15.0,
+    "aggregate": {
+      "rendered_exits": 4,
+      "total": 4,
+      "misses": 0
+    },
+    "rendered_peak_range": [
+      0.659664,
+      0.728115
+    ],
+    "cases": [
+      {
+        "index": 12,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:12:2109437967576170372",
+        "rendered_exit_peak": 0.688302,
+        "rendered_exit_event_count": 1,
+        "source_last_track": {
+          "timestamp_ms": 3200.0,
+          "from_crossing_ms": -400.862,
+          "frame_index": 48,
+          "local_track_id": 2,
+          "bbox_px": [
+            0,
+            879,
+            278,
+            1080
+          ],
+          "bbox_width_fraction": 0.144792,
+          "bbox_height_fraction": 0.186111,
+          "bbox_center_x_fraction": 0.072396,
+          "bbox_center_y_fraction": 0.906944,
+          "detection_confidence": 0.542451,
+          "pose_keypoints_at_025": 0,
+          "clipped_edges": {
+            "left": true,
+            "top": false,
+            "right": false,
+            "bottom": true
+          }
+        },
+        "raw_inside_last": {
+          "frame_index": 49,
+          "timestamp_ms": 3266.667,
+          "candidates": [
+            {
+              "bbox_px": [
+                1,
+                960,
+                61,
+                1077
+              ],
+              "bbox_width_fraction": 0.03092,
+              "bbox_height_fraction": 0.108643,
+              "bbox_center_x_fraction": 0.016139,
+              "bbox_center_y_fraction": 0.9428,
+              "confidence": 0.258478,
+              "class_id": 0
+            }
+          ]
+        },
+        "track_gap_ms": 733.333,
+        "lifecycle": "original inside ID 1 goes lost; a new inside ID 2 forms and tracks the later edge sequence",
+        "late_behavior": "fragmentation to a new local ID, not same-ID reacquisition"
+      },
+      {
+        "index": 21,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:21:6983790382558027703",
+        "rendered_exit_peak": 0.728115,
+        "rendered_exit_event_count": 1,
+        "source_last_track": {
+          "timestamp_ms": 2133.333,
+          "from_crossing_ms": -534.014,
+          "frame_index": 32,
+          "local_track_id": 4,
+          "bbox_px": [
+            0,
+            601,
+            523,
+            1080
+          ],
+          "bbox_width_fraction": 0.272396,
+          "bbox_height_fraction": 0.443519,
+          "bbox_center_x_fraction": 0.136198,
+          "bbox_center_y_fraction": 0.778241,
+          "detection_confidence": 0.733679,
+          "pose_keypoints_at_025": 2,
+          "clipped_edges": {
+            "left": true,
+            "top": false,
+            "right": false,
+            "bottom": true
+          }
+        },
+        "raw_inside_last": {
+          "frame_index": 36,
+          "timestamp_ms": 2400.0,
+          "candidates": [
+            {
+              "bbox_px": [
+                0,
+                990,
+                267,
+                1076
+              ],
+              "bbox_width_fraction": 0.13885,
+              "bbox_height_fraction": 0.079037,
+              "bbox_center_x_fraction": 0.069425,
+              "bbox_center_y_fraction": 0.956472,
+              "confidence": 0.195896,
+              "class_id": 0
+            }
+          ]
+        },
+        "track_gap_ms": 600.0,
+        "lifecycle": "inside ID 4 goes lost after frame 32 and never returns while detector candidates continue through frame 36",
+        "late_behavior": "late narrow/squat candidates remain untracked"
+      },
+      {
+        "index": 41,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:41:16677685811443025428",
+        "rendered_exit_peak": 0.659664,
+        "rendered_exit_event_count": 1,
+        "source_last_track": {
+          "timestamp_ms": 1733.333,
+          "from_crossing_ms": -278.454,
+          "frame_index": 26,
+          "local_track_id": 7,
+          "bbox_px": [
+            0,
+            680,
+            617,
+            1077
+          ],
+          "bbox_width_fraction": 0.321354,
+          "bbox_height_fraction": 0.367593,
+          "bbox_center_x_fraction": 0.160677,
+          "bbox_center_y_fraction": 0.813426,
+          "detection_confidence": 0.616003,
+          "pose_keypoints_at_025": 1,
+          "clipped_edges": {
+            "left": true,
+            "top": false,
+            "right": false,
+            "bottom": false
+          }
+        },
+        "raw_inside_last": {
+          "frame_index": 27,
+          "timestamp_ms": 1800.0,
+          "candidates": [
+            {
+              "bbox_px": [
+                1,
+                721,
+                98,
+                1025
+              ],
+              "bbox_width_fraction": 0.050858,
+              "bbox_height_fraction": 0.281242,
+              "bbox_center_x_fraction": 0.025818,
+              "bbox_center_y_fraction": 0.808221,
+              "confidence": 0.202169,
+              "class_id": 0
+            }
+          ]
+        },
+        "track_gap_ms": 266.667,
+        "lifecycle": "inside ID 7 goes lost after frame 26; frame 27 still has a 98x304 px 0.202 candidate but no active track",
+        "late_behavior": "near-envelope raw fragment arrives after TrackTrack loss and is not reacquired"
+      },
+      {
+        "index": 47,
+        "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:47:391125452416101032",
+        "rendered_exit_peak": 0.692102,
+        "rendered_exit_event_count": 1,
+        "source_last_track": {
+          "timestamp_ms": 2000.0,
+          "from_crossing_ms": -360.371,
+          "frame_index": 30,
+          "local_track_id": 11,
+          "bbox_px": [
+            0,
+            113,
+            680,
+            1075
+          ],
+          "bbox_width_fraction": 0.354167,
+          "bbox_height_fraction": 0.890741,
+          "bbox_center_x_fraction": 0.177083,
+          "bbox_center_y_fraction": 0.55,
+          "detection_confidence": 0.313359,
+          "pose_keypoints_at_025": 2,
+          "clipped_edges": {
+            "left": true,
+            "top": false,
+            "right": false,
+            "bottom": false
+          }
+        },
+        "raw_inside_last": {
+          "frame_index": 32,
+          "timestamp_ms": 2133.333,
+          "candidates": [
+            {
+              "bbox_px": [
+                1,
+                715,
+                337,
+                1073
+              ],
+              "bbox_width_fraction": 0.175069,
+              "bbox_height_fraction": 0.331716,
+              "bbox_center_x_fraction": 0.088206,
+              "bbox_center_y_fraction": 0.827989,
+              "confidence": 0.08172,
+              "class_id": 0
+            }
+          ]
+        },
+        "track_gap_ms": 200.0,
+        "lifecycle": "inside ID 11 goes lost after frame 30 and never returns while detector candidates continue through frame 32",
+        "late_behavior": "late edge candidates remain untracked"
+      }
+    ],
+    "interpretation": "All four selected procedural low-score misses become correct rendered exits. None reproduces the reviewed same-ID lost-then-reacquired narrow tail. Endpoint-only comparisons would miss this distinction."
+  },
+  "harness": {
+    "rendered_observation_sha256": "3747aacf6f9b4bf5de3c7ee401a798f8e642fdd30aa63023250df87a53abfa9e",
+    "test_sha256": "e05e1d7f6e17b8d119510fd3a332d614362e2777c0db0f309d79c4f1f660a40b",
+    "change": "Retain per-frame raw detector candidates and TrackTrack active/lost IDs, then report a compact source-edge timeline around physical crossing.",
+    "runtime_contract": "Diagnostic only; RuntimeTape observations, detector/tracker configuration, pose enrichment, Passage features and settlement are unchanged.",
+    "verification": {
+      "focused_render_tests": "23 passed",
+      "passage_test_suite": "268 passed"
+    },
+    "cached_full_resolution_replay": "p037-supported-low-score-41 report regenerated with the current harness; timeline contains 27 source frames and exposes frame 27 as candidate-present/track-lost."
+  },
+  "decision": "Keep P065. Do not train from P037 or the left-jamb diagonal probe. The diagonal crossing has a clean matched no-crossing control, but its source lifecycle is still wrong. The next RGB reconstruction must produce a gradual tall-narrow source sequence, a short detection gap, and same-ID TrackTrack reacquisition through the late fragment, plus its matched no-crossing control. Judge it by the candidate/track timeline before any model or representation work.",
+  "independent_left_jamb_probe": {
+    "status": "rejected_mechanism_mismatch",
+    "render_spec_sha256": "cb6917f9bcc53f1175619de2fc520bed097e95700128f7c6c4cd41ebaffab233",
+    "runtime_tape_sha256": "d2f89337d12b8d75653c995fc20863f6c36e0accb4ca9ad20c3679c134582a2e",
+    "result_sha256": "7e27c1084dd22237eedb388905e1564d2f6d78bc21148509e75bb58ef483d57e",
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "truth": {
+      "direction": "exit",
+      "timestamp_ms": 3492.110982,
+      "before_frame": 52,
+      "after_frame": 53
+    },
+    "peak_exit_probability": 0.193344,
+    "exit_event_count": 0,
+    "track_gap_ms": 800.0,
+    "source_last_track": {
+      "timestamp_ms": 3266.667,
+      "from_crossing_ms": -225.444,
+      "frame_index": 49,
+      "local_track_id": 1,
+      "bbox_px": [
+        1,
+        607,
+        656,
+        1077
+      ],
+      "bbox_width_fraction": 0.341146,
+      "bbox_height_fraction": 0.435185,
+      "bbox_center_x_fraction": 0.171094,
+      "bbox_center_y_fraction": 0.77963,
+      "detection_confidence": 0.905442,
+      "pose_keypoints_at_025": 6,
+      "clipped_edges": {
+        "left": true,
+        "top": false,
+        "right": false,
+        "bottom": false
+      }
+    },
+    "destination_first_track": {
+      "timestamp_ms": 4066.667,
+      "from_crossing_ms": 574.556,
+      "frame_index": 61,
+      "local_track_id": 3,
+      "bbox_px": [
+        1863,
+        667,
+        1919,
+        1067
+      ],
+      "bbox_width_fraction": 0.029167,
+      "bbox_height_fraction": 0.37037,
+      "bbox_center_x_fraction": 0.984896,
+      "bbox_center_y_fraction": 0.802778,
+      "detection_confidence": 0.363402,
+      "pose_keypoints_at_025": 0,
+      "clipped_edges": {
+        "left": false,
+        "top": false,
+        "right": true,
+        "bottom": false
+      }
+    },
+    "raw_inside_last": {
+      "frame_index": 50,
+      "timestamp_ms": 3333.333,
+      "candidates": [
+        {
+          "bbox_px": [
+            0,
+            838,
+            132,
+            1078
+          ],
+          "bbox_width_fraction": 0.068666,
+          "bbox_height_fraction": 0.222313,
+          "bbox_center_x_fraction": 0.034564,
+          "bbox_center_y_fraction": 0.887281,
+          "confidence": 0.430549,
+          "class_id": 0
+        }
+      ]
+    },
+    "tracked_width_fraction_start": 0.205,
+    "tracked_width_fraction_end": 0.341,
+    "tracked_height_fraction_start": 0.413,
+    "tracked_height_fraction_end": 0.435,
+    "interpretation": "This independent diagonal route does produce a P065 low-score exit miss while an outside destination track forms, but it is not the reviewed mechanism. The tracked inside body widens toward crossing (0.205 to 0.341 frame width), then TrackTrack drops it before the later 132x240 px 0.431 raw edge fragment. The reviewed source narrows over time and reacquires the same ID after a two-frame gap through a much taller narrow tail.",
+    "matched_no_crossing_control": {
+      "render_spec_sha256": "6e38a0b297db67eb049ede681c39c6a8ed3825b92ee88ea0c3b97acfe77d4d3a",
+      "runtime_tape_sha256": "f83369773735c0cb12ab34ccbbe22e8333efb427f98cdd1b8348cad4b2ee37e4",
+      "result_sha256": "b4321a2efee7e8997c630a62c0101455196da0b83d564e72fab78b68ccc91ec7",
+      "min_root_y_m": 0.30151859,
+      "max_root_y_m": 1.0,
+      "shared_prefix_until_ms": 3271.984204713469,
+      "peak_exit_probability": 0.142045,
+      "exit_event_count": 0,
+      "interpretation": "The matched route shares the positive path through the final inside waypoint, then turns back without crossing. It remains quiet, so the positive miss is not a blanket left-jamb firing ambiguity; however the positive still fails the reviewed narrowing/reacquisition lifecycle match."
+    }
+  }
+}
