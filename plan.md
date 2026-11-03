@@ -680,6 +680,17 @@ failure mode, and the sample is too small and non-human-attested to justify
 threshold tuning. See
 `jetson/receipts/half-enrollment-natural-native-20261103.json`.
 
+The weakest v2 lock boundary has also been stress-checked across the retained
+history instead of only the morning returns. Every one of the 14 lock events
+below 0.70 was inspected after routing using the exact frozen references and a
+native representative from every admitted encounter. No obvious mixed-person
+profile was found, including the lowest 0.462 mature-profile confirmation and
+the audited profiles that later accumulated 12 or 20 encounters. This is useful
+falsification evidence for the one-time 0.40 mature confirmation path, not
+independent identity truth. Keep the v2 thresholds unchanged and do not use this
+model-assisted audit to claim the <=0.1% wrong-admission target. See
+`jetson/receipts/half-enrollment-v2-lock-risk-audit-20261103.json`.
+
 The evaluation contract for this first useful native test remains:
 
 1. Freeze the native candidate store, runtime status and matching telemetry before

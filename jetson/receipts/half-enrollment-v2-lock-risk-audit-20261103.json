@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Stress the frozen v2 half-enrollment lock rule at its weakest accepted boundary before any production half-profile state is enabled.",
+  "status": "no_obvious_low_margin_lock_mix_found_identity_rate_not_established",
+  "source_commit": "4d29d3d856e541302c843140d201fc8445123620",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "finding": {
+    "scope": "Every lock event below 0.70 in the frozen 1,405-capture full-history v2 replay was visually audited after routing. Exact frozen references were compared with one native representative crop from every admitted encounter in each profile.",
+    "audited_lock_events": 14,
+    "lowest_lock_score": 0.4617904722690582,
+    "highest_audited_lock_score": 0.6797213554382324,
+    "obvious_mixed_profiles": 0,
+    "decision": "Keep v2 unchanged. This audit does not expose a structural low-margin lock failure, so there is no evidence-driven reason to raise the mature confirmation threshold. It is still model-assisted development evidence and does not justify production activation or establish the <=0.1% wrong-person-admission target."
+  },
+  "audited_profiles": [
+    {"profile_id": "half:0022", "lock_score": 0.4617904722690582, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 6},
+    {"profile_id": "half:0039", "lock_score": 0.5364149808883667, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 2},
+    {"profile_id": "half:0004", "lock_score": 0.5422325134277344, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 2},
+    {"profile_id": "half:0071", "lock_score": 0.6233205795288086, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 2},
+    {"profile_id": "half:0010", "lock_score": 0.6321967840194702, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 2},
+    {"profile_id": "half:0026", "lock_score": 0.6404293775558472, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 20},
+    {"profile_id": "half:0033", "lock_score": 0.645535945892334, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 3},
+    {"profile_id": "half:0080", "lock_score": 0.6519702672958374, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 3},
+    {"profile_id": "half:0068", "lock_score": 0.6539287567138672, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 3},
+    {"profile_id": "half:0006", "lock_score": 0.6562055349349976, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 12},
+    {"profile_id": "half:0032", "lock_score": 0.6715770363807678, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 7},
+    {"profile_id": "half:0024", "lock_score": 0.6763151288032532, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 4},
+    {"profile_id": "half:0031", "lock_score": 0.6764733791351318, "lock_reason": "independent_return_confirms_mature_profile", "final_encounter_count": 3},
+    {"profile_id": "half:0016", "lock_score": 0.6797213554382324, "lock_reason": "strict_return_supplies_mature_reference", "final_encounter_count": 3}
+  ],
+  "sources": {
+    "full_history_shadow": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/v2-full-history-through-window-shadow.json",
+      "sha256": "54a5d5a41cf3e4bcfaa2b20195715e3f8ff685cae8294ed7283469355bb5e528"
+    },
+    "model_assisted_audit": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/v2-low-margin-lock-visual-audit.json",
+      "sha256": "84ad3313a6b0801d8569bcc5c96b0401533ff7586c3040e15c50ad40fab69edc"
+    }
+  },
+  "limits": [
+    "The visual audit is model-assisted and has no human attestation.",
+    "The audit intentionally targets the weakest lock events; it is a falsification pass, not an exhaustive population review.",
+    "No identity label, person name or visual judgment routed the frozen lifecycle decisions.",
+    "This result cannot establish a production identity-error rate or the <=0.1% wrong-person-admission target."
+  ]
+}
