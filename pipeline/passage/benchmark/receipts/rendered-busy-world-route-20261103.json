@@ -212,7 +212,7 @@
     "truth_event_count": 8,
     "world_id": "rendered-busy-qualified-dev-0038"
   },
-  "decision": "Keep P065 in production. Accept the multi-actor rendered route and seeded phase-diversity correction. The matched procedural observer misses the same two close exits, so do not blame those misses on RGB-versus-procedural fidelity or reopen threshold/post-hoc rescue tuning. Confirm phase-corrected edge-sensitive slices at 1920x1080, improve generic fragmentation realism from rendered evidence, and only then test a joint event-ownership/multiplicity mechanism on fresh synthetic development.",
+  "decision": "Keep P065 in production. The causally complete 1920x1080 close-pair run confirms a neural same-direction multiplicity collapse: one broad exit response for two exits 688 ms apart. Stop observer/threshold/settlement rescue for this mechanism; test a fresh multiplicity-aware exit-backbone adaptation with broad preservation before any reviewed-real replay.",
   "first_busy_route": {
     "actor_count": 8,
     "base_seed": 2026110701,
