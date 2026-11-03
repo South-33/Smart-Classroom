@@ -12,7 +12,7 @@
     "synthetic_only": true
   },
   "date": "2026-11-04",
-  "helper_sha256": "891aeff86827073ad34e66b8274c8730fbd82a6e968e616d78ee57288f08e98b",
+  "helper_sha256": "d3950dd940038522fb8c388fca9f2a8b240c3fbac58891f0a70a68a2342efdb7",
   "historical_distinction": {
     "P074": "Historical P074 adapted already-pooled exit temporal blocks/head. This probe leaves those frozen and changes only pre-pooling per-track temporal representation.",
     "identity": "This is not ReID or persistent identity: route labels are arbitrary, renumber-invariant, camera-local, and never learned values.",
@@ -48,7 +48,33 @@
     "feature_tensor_parity": true,
     "person_permutation_max_abs_error": 1.430511474609375e-06,
     "route_renumber_max_abs_error": 0.0,
+    "track_birth_shift_max_abs_error": 0.0,
     "worlds": 15
+  },
+  "pre_scored_run_harness_repair": {
+    "action": "Stopped the run before any result receipt. Corrected the encoder to process contiguous represented route segments only and reset across absence. Fresh 1501/1502/1503 seeds are frozen before regeneration.",
+    "corrected_routing_smoke": {
+      "epoch0_max_abs_error_vs_p065_exit": 0.0,
+      "feature_tensor_parity": true,
+      "person_permutation_max_abs_error": 1.430511474609375e-06,
+      "route_renumber_max_abs_error": 0.0,
+      "track_birth_shift_max_abs_error": 0.0,
+      "worlds": 15
+    },
+    "diagnostic": {
+      "same_visible_max_abs_due_only_to_birth_shift": 3.4717633724212646,
+      "zero_history_nonzero_max_abs": 3.2979164123535156
+    },
+    "invalid_protocol_seeds": {
+      "dev": 2026111402,
+      "model": 2026111403,
+      "train": 2026111401
+    },
+    "invalid_seeds_consumed": true,
+    "issue": "The first batched TCN representation evolved not-yet-born routes through zero-filled timesteps. Identical visible track content changed solely with absolute birth time, so it was not faithful ephemeral tracklet state.",
+    "kind": "abort_invalid_phantom_history_before_scored_result",
+    "reviewed_real_used": false,
+    "scored_result_produced": false
   },
   "production_baseline": {
     "changed": false,
@@ -78,10 +104,10 @@
       "tangential_edge_transfer": 24
     },
     "dev_scale": 0.001,
-    "dev_seed": 2026111402,
+    "dev_seed": 2026111502,
     "epochs": 8,
     "learning_rate": 0.0003,
-    "model_seed": 2026111403,
+    "model_seed": 2026111503,
     "source_fps": [
       15.0,
       20.0,
@@ -103,7 +129,7 @@
       "tangential_edge_transfer": 32
     },
     "train_scale": 0.001,
-    "train_seed": 2026111401,
+    "train_seed": 2026111501,
     "weight_decay": 0.0001
   },
   "question": "Can camera-local ephemeral TrackTrack continuity, used only to route a shared causal hidden state before anonymous pooling, separate close same-direction exits without exposing numeric identity or regressing crowd/control traffic?",
@@ -113,7 +139,7 @@
     "feature_contract": "The routing sidecar must leave production people, people_mask and camera_meta tensors exactly unchanged.",
     "key_scope": "camera-local ephemeral tracker key; no key is linked across cameras",
     "key_value_policy": "numeric key values are Python routing metadata only and never enter a learned tensor",
-    "model": "Freeze P065 exit person encoder, set pool, camera/joint pooling, temporal stack and event head. A shared 32-D causal track TCN processes each routed local track before ordinary anonymous pooling; a zero-initialized projection adds only a per-person embedding residual."
+    "model": "Freeze P065 exit person encoder, set pool, camera/joint pooling, temporal stack and event head. A shared 32-D causal track TCN processes each contiguous camera-local route segment before ordinary anonymous pooling; route state resets whenever the unchanged P065 feature stream no longer represents that track. A zero-initialized projection adds only a per-person embedding residual."
   },
   "schema_version": 1,
   "source_binding": {
@@ -121,5 +147,5 @@
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
-  "status": "frozen_before_train_or_dev_generation_after_pre_data_contract_repair"
+  "status": "frozen_corrected_tracklet_state_before_fresh_train_or_dev_generation"
 }

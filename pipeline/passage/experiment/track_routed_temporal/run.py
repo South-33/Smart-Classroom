@@ -45,9 +45,9 @@ CHECKPOINT = OUT / 'track-routed-temporal-smoke-20261104.pt'
 
 DEBUG_SEED = 2026111390
 PROTOCOL = {
-    'train_seed': 2026111401,
-    'dev_seed': 2026111402,
-    'model_seed': 2026111403,
+    'train_seed': 2026111501,
+    'dev_seed': 2026111502,
+    'model_seed': 2026111503,
     'train_scale': 0.001,
     'dev_scale': 0.001,
     'train_counts': {
@@ -278,24 +278,33 @@ class TrackRoutedBranch(nn.Module):
 
     def _temporalized(self, encoded: torch.Tensor, routes: torch.Tensor) -> torch.Tensor:
         output = encoded.clone()
-        batch = encoded.shape[0]
-        for batch_index in range(batch):
+        for batch_index in range(encoded.shape[0]):
             route = routes[batch_index]
-            valid = route >= 0
-            if not bool(valid.any()):
-                continue
-            coordinates = valid.nonzero(as_tuple=False)
-            route_values = route[valid]
-            route_count = int(route_values.max().item()) + 1
-            steps = encoded.shape[1]
-            tracks = encoded.new_zeros((route_count, live.PERSON_EMBED_DIM, steps))
-            values = encoded[batch_index][valid]
-            tracks[route_values, :, coordinates[:, 0]] = values
-            for block in self.track_temporal:
-                tracks = block(tracks)
-            traces = tracks[route_values, :, coordinates[:, 0]]
-            residual = self.track_project(traces)
-            output[batch_index][valid] = values + residual
+            route_values = torch.unique(route[route >= 0], sorted=True)
+            for route_value in route_values.tolist():
+                coordinates = (route == int(route_value)).nonzero(as_tuple=False)
+                if not len(coordinates):
+                    continue
+                # A local route has state only while it is represented by the
+                # unchanged P065 feature stream. Split gaps so a missing track
+                # cannot accumulate learned "phantom" history from zero rows.
+                starts = [0]
+                for index in range(1, len(coordinates)):
+                    if int(coordinates[index, 0]) != int(coordinates[index - 1, 0]) + 1:
+                        starts.append(index)
+                starts.append(len(coordinates))
+                for start, end in zip(starts[:-1], starts[1:], strict=True):
+                    segment = coordinates[start:end]
+                    values = torch.stack([
+                        encoded[batch_index, int(t), int(c), int(p)]
+                        for t, c, p in segment.tolist()
+                    ])
+                    trace = values.transpose(0, 1).unsqueeze(0)
+                    for block in self.track_temporal:
+                        trace = block(trace)
+                    residual = self.track_project(trace.squeeze(0).transpose(0, 1))
+                    for row, (t, c, p) in enumerate(segment.tolist()):
+                        output[batch_index, int(t), int(c), int(p)] = values[row] + residual[row]
         return output
 
     def forward_encoded(self, encoded, people_mask, camera_meta, route_ids):
@@ -484,7 +493,7 @@ def _technical_smoke() -> dict[str, Any]:
     if not isinstance(base, live.SceneCrossingDirectionalModel):
         raise TypeError('P065 directional source required')
     branch = TrackRoutedBranch(base.exit_expert).eval()
-    max_epoch0 = max_renumber = max_person_permutation = 0.0
+    max_epoch0 = max_renumber = max_person_permutation = max_birth_shift = 0.0
     with torch.inference_mode():
         for index, row in enumerate(routed):
             ex = row.example
@@ -501,11 +510,28 @@ def _technical_smoke() -> dict[str, Any]:
             permutation = torch.randperm(live.MAX_PEOPLE, generator=torch.Generator().manual_seed(DEBUG_SEED + 100 + index))
             permuted = branch(people[..., permutation, :], mask[..., permutation], meta, routes[..., permutation])[0]
             max_person_permutation = max(max_person_permutation, float((actual - permuted).abs().max()))
+        # Expose the new path and prove that identical track content does not
+        # change solely because the route was born later in the sequence.
+        branch.track_project.weight.normal_(std=0.01)
+        branch.track_project.bias.normal_(std=0.01)
+        signal = torch.randn((1, 2, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_EMBED_DIM))
+        early = torch.full((1, 8, len(live.CAMERA_ROLES), live.MAX_PEOPLE), -1, dtype=torch.long)
+        late = early.clone()
+        early[:, :2, 0, 0] = 0
+        late[:, 5:7, 0, 0] = 0
+        early_encoded = torch.zeros((1, 8, len(live.CAMERA_ROLES), live.MAX_PEOPLE, live.PERSON_EMBED_DIM))
+        late_encoded = torch.zeros_like(early_encoded)
+        early_encoded[:, :2] = signal
+        late_encoded[:, 5:7] = signal
+        early_value = branch._temporalized(early_encoded, early)[:, :2, 0, 0]
+        late_value = branch._temporalized(late_encoded, late)[:, 5:7, 0, 0]
+        max_birth_shift = float((early_value - late_value).abs().max())
     return {
         'worlds': len(routed),
         'epoch0_max_abs_error_vs_p065_exit': max_epoch0,
         'route_renumber_max_abs_error': max_renumber,
         'person_permutation_max_abs_error': max_person_permutation,
+        'track_birth_shift_max_abs_error': max_birth_shift,
         'feature_tensor_parity': True,
         'identity_policy': 'camera-local numeric track IDs are routing keys only; values never enter learned tensors and are never linked across cameras',
     }
