@@ -31,6 +31,7 @@ from pipeline.passage.training.source_binding import (
     sha256_file,
     source_bindings,
 )
+from pipeline.passage.training.worlds import Actor, actor_state
 from pipeline.runtime.backends import create_person_tracker
 from pipeline.runtime.config import load_production_config, preferred_runtime_artifact
 
@@ -126,6 +127,100 @@ def route_start_y(direction: str) -> float:
     raise ValueError("direction must be entry or exit")
 
 
+def sampled_actor_trajectory(
+    actor: Actor,
+    *,
+    fps: float,
+    post_actor_tail_ms: float = MIN_POST_CROSSING_DECISION_MS,
+) -> dict[str, Any]:
+    """Sample one owned synthetic actor path for offline RGB rendering.
+
+    ``actor_state`` remains the physical path owner. The extra tail does not
+    extend or rewrite the path: it holds the actor's final physical state so a
+    delayed Passage decision can still be observed after the crossing.
+    """
+    if not math.isfinite(fps) or fps < 5.0 or fps > 60.0:
+        raise ValueError("fps must be finite and in [5, 60]")
+    if not math.isfinite(post_actor_tail_ms) or post_actor_tail_ms < 0.0:
+        raise ValueError("post_actor_tail_ms must be finite and non-negative")
+    lifetime_ms = float(actor.end_ms) - float(actor.start_ms)
+    if lifetime_ms <= 0.0:
+        raise ValueError("rendered actor trajectory requires positive lifetime")
+    final_state = actor_state(actor, float(actor.end_ms))
+    if final_state is None:
+        raise ValueError("actor_state must exist at actor.end_ms")
+    duration_ms = lifetime_ms + float(post_actor_tail_ms)
+    intervals = int(math.ceil(duration_ms * float(fps) / 1000.0 - 1e-12))
+    duration_seconds = intervals / float(fps)
+    samples: list[dict[str, Any]] = []
+    previous_heading = tuple(float(value) for value in final_state[1])
+    for source_frame in range(intervals + 1):
+        relative_ms = source_frame / float(fps) * 1000.0
+        actor_ms = min(float(actor.end_ms), float(actor.start_ms) + relative_ms)
+        state = actor_state(actor, actor_ms)
+        if state is None:
+            raise RuntimeError(f"actor_state missing inside owned lifetime at {actor_ms:.3f} ms")
+        position, heading = state
+        heading_xy = (float(heading[0]), float(heading[1]))
+        if math.hypot(*heading_xy) <= 1e-9:
+            heading_xy = previous_heading
+        else:
+            previous_heading = heading_xy
+        samples.append(
+            {
+                "source_frame": source_frame,
+                "timestamp_ms": round(relative_ms, 6),
+                "actor_timestamp_ms": round(actor_ms, 6),
+                "position_m": [round(float(value), 8) for value in position],
+                "heading_xy": [round(float(value), 8) for value in heading_xy],
+                "held_after_actor_end": relative_ms > lifetime_ms + 1e-9,
+            }
+        )
+    return {
+        "source": "pipeline.passage.training.worlds.actor_state",
+        "world_actor_id": str(actor.actor_id),
+        "scenario": str(actor.scenario),
+        "actor_start_ms": round(float(actor.start_ms), 6),
+        "actor_end_ms": round(float(actor.end_ms), 6),
+        "post_actor_tail_ms": round(float(post_actor_tail_ms), 6),
+        "duration_seconds": duration_seconds,
+        "samples": samples,
+    }
+
+
+def _validated_trajectory(
+    trajectory: Mapping[str, Any],
+    *,
+    fps: float,
+    duration_seconds: float,
+) -> dict[str, Any]:
+    payload = dict(trajectory)
+    samples = [dict(row) for row in payload.get("samples") or ()]
+    expected = int(round(float(duration_seconds) * float(fps))) + 1
+    if len(samples) != expected:
+        raise ValueError(
+            f"render trajectory must contain {expected} samples for duration/fps; got {len(samples)}"
+        )
+    for index, row in enumerate(samples):
+        if int(row.get("source_frame", -1)) != index:
+            raise ValueError("render trajectory source_frame values must be contiguous from zero")
+        expected_ms = index / float(fps) * 1000.0
+        if abs(float(row.get("timestamp_ms", math.nan)) - expected_ms) > 1e-3:
+            raise ValueError("render trajectory timestamps must follow the render source clock")
+        position = tuple(float(value) for value in row.get("position_m") or ())
+        heading = tuple(float(value) for value in row.get("heading_xy") or ())
+        if len(position) != 3 or not all(math.isfinite(value) for value in position):
+            raise ValueError("render trajectory position_m must contain three finite values")
+        if (
+            len(heading) != 2
+            or not all(math.isfinite(value) for value in heading)
+            or math.hypot(*heading) <= 1e-9
+        ):
+            raise ValueError("render trajectory heading_xy must contain a non-zero finite direction")
+    payload["samples"] = samples
+    return payload
+
+
 def build_render_spec(
     *,
     output_dir: Path,
@@ -136,6 +231,7 @@ def build_render_spec(
     height: int,
     route_x_m: float,
     clip: str,
+    trajectory: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if direction not in {"entry", "exit"}:
         raise ValueError("direction must be entry or exit")
@@ -147,7 +243,7 @@ def build_render_spec(
         raise ValueError("render size must be between 320x240 and 3840x2160")
     if not math.isfinite(route_x_m):
         raise ValueError("route x must be finite")
-    return {
+    spec = {
         "schema_version": 1,
         "scene_glb": str(SCENE_GLb.resolve()),
         "animation_glb": str(MOTION_GLb.resolve()),
@@ -172,6 +268,13 @@ def build_render_spec(
         },
         "cameras": active_camera_payload(),
     }
+    if trajectory is not None:
+        spec["trajectory"] = _validated_trajectory(
+            trajectory,
+            fps=fps,
+            duration_seconds=duration_seconds,
+        )
+    return spec
 
 
 def physical_crossing(manifest: Mapping[str, Any], direction: str) -> dict[str, Any]:

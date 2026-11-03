@@ -82,6 +82,7 @@ def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vec
     scene = bpy.context.scene
     direction = str(spec["direction"])
     expected_sign = 1.0 if direction == "entry" else -1.0
+    trajectory = spec.get("trajectory")
     route_root.location = (0.0, 0.0, 0.0)
     route_root.rotation_euler[2] = 0.0
     bpy.context.view_layer.update()
@@ -90,7 +91,7 @@ def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vec
     _frame_set(scene, end_frame)
     root_end = _root_position(armature, root_bone).copy()
     stride = root_end - root_start
-    if stride.y * expected_sign <= 0.05:
+    if trajectory is None and stride.y * expected_sign <= 0.05:
         route_root.rotation_euler[2] = math.pi
         bpy.context.view_layer.update()
         _frame_set(scene, start_frame)
@@ -98,16 +99,45 @@ def _build_actor(spec: dict) -> tuple[object, object, object, object, float, Vec
         _frame_set(scene, end_frame)
         root_end = _root_position(armature, root_bone).copy()
         stride = root_end - root_start
-    if stride.y * expected_sign <= 0.05:
+    if trajectory is None and stride.y * expected_sign <= 0.05:
         raise RuntimeError(
             f"{spec['clip']} root motion does not travel in requested {direction} direction: "
             f"delta_y={stride.y:.4f}"
         )
+    if trajectory is not None and math.hypot(float(stride.x), float(stride.y)) <= 0.05:
+        raise RuntimeError(f"{spec['clip']} has insufficient root stride for trajectory following")
 
     route_x = float(spec["route_x_m"])
     start_y = float(spec["start_y_m"])
     base_location = Vector((route_x - root_start.x, start_y - root_start.y, 0.0))
     return route_root, armature, root_bone, action, clip_frames, stride, base_location
+
+
+def _place_actor_on_trajectory(
+    *,
+    route_root,
+    armature,
+    root_bone,
+    stride: Vector,
+    phase: float,
+    sample: dict,
+) -> Vector:
+    target = Vector(tuple(float(value) for value in sample["position_m"]))
+    heading = Vector((float(sample["heading_xy"][0]), float(sample["heading_xy"][1])))
+    if heading.length <= 1e-9:
+        raise RuntimeError("render trajectory heading cannot be zero")
+    source_angle = math.atan2(float(stride.y), float(stride.x))
+    target_angle = math.atan2(float(heading.y), float(heading.x))
+    route_root.rotation_euler[2] = target_angle - source_angle
+    route_root.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    _frame_set(bpy.context.scene, phase)
+    root_world = _root_position(armature, root_bone)
+    route_root.location.x += target.x - root_world.x
+    route_root.location.y += target.y - root_world.y
+    bpy.context.view_layer.update()
+    _frame_set(bpy.context.scene, phase)
+    return _root_position(armature, root_bone)
 
 
 def _build_cameras(spec: dict) -> dict[str, object]:
@@ -199,6 +229,13 @@ def render(spec_path: Path) -> dict:
     fps = float(spec["fps"])
     clip_fps = float(spec["clip_fps"])
     source_frames = int(round(float(spec["duration_seconds"]) * fps)) + 1
+    trajectory_samples = None
+    if spec.get("trajectory") is not None:
+        trajectory_samples = list(spec["trajectory"].get("samples") or ())
+        if len(trajectory_samples) != source_frames:
+            raise RuntimeError(
+                f"render trajectory has {len(trajectory_samples)} samples; expected {source_frames}"
+            )
     action_start = float(action.frame_range[0])
     samples: list[dict] = []
     images: list[dict] = []
@@ -209,9 +246,19 @@ def render(spec_path: Path) -> dict:
         animation_frame = source_frame / fps * clip_fps
         cycle = int(math.floor(animation_frame / clip_frames))
         phase = action_start + (animation_frame - cycle * clip_frames)
-        route_root.location = base_location + stride * cycle
-        _frame_set(scene, phase)
-        root_world = _root_position(armature, root_bone)
+        if trajectory_samples is None:
+            route_root.location = base_location + stride * cycle
+            _frame_set(scene, phase)
+            root_world = _root_position(armature, root_bone)
+        else:
+            root_world = _place_actor_on_trajectory(
+                route_root=route_root,
+                armature=armature,
+                root_bone=root_bone,
+                stride=stride,
+                phase=phase,
+                sample=trajectory_samples[source_frame],
+            )
         samples.append(
             {
                 "source_frame": source_frame,
@@ -247,6 +294,15 @@ def render(spec_path: Path) -> dict:
         "clip_fps": clip_fps,
         "clip_frame_range": [float(action.frame_range[0]), float(action.frame_range[1])],
         "root_stride_m": [round(float(value), 8) for value in stride],
+        "trajectory": (
+            None
+            if spec.get("trajectory") is None
+            else {
+                key: value
+                for key, value in spec["trajectory"].items()
+                if key != "samples"
+            }
+        ),
         "samples": samples,
         "images": images,
         "render_seconds": time.perf_counter() - render_started,

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from pipeline.passage.training import rendered_observation as rendered
+from pipeline.passage.training.worlds import Actor
 from pipeline.runtime.types import PersonTrack
 
 
@@ -38,6 +39,85 @@ def test_active_render_spec_uses_current_camera_profile(tmp_path: Path) -> None:
             "are qualitative, not measured calibration"
         ),
     }
+
+
+def test_sampled_actor_trajectory_uses_owned_path_and_holds_only_tail() -> None:
+    actor = Actor(
+        actor_id="render-trajectory",
+        scenario="inside_camera_approach_then_exit_left",
+        x=2.92,
+        height=1.75,
+        start_ms=200.0,
+        end_ms=2_200.0,
+        near_y_m=0.36,
+        sweep_width_m=0.8,
+        sweep_depth_m=0.1,
+        retreat_x_m=0.42,
+        retreat_y_m=0.72,
+        exit_crossing_offset_x_m=0.14,
+    )
+
+    trajectory = rendered.sampled_actor_trajectory(
+        actor,
+        fps=10.0,
+        post_actor_tail_ms=800.0,
+    )
+
+    assert trajectory["source"] == "pipeline.passage.training.worlds.actor_state"
+    assert trajectory["duration_seconds"] == pytest.approx(2.8)
+    assert len(trajectory["samples"]) == 29
+    assert trajectory["samples"][0]["held_after_actor_end"] is False
+    assert trajectory["samples"][20]["held_after_actor_end"] is False
+    assert trajectory["samples"][21]["held_after_actor_end"] is True
+    assert trajectory["samples"][-1]["position_m"] == trajectory["samples"][20]["position_m"]
+    assert trajectory["samples"][0]["position_m"][1] > 0.0
+    assert trajectory["samples"][17]["position_m"][1] > 0.0
+    assert trajectory["samples"][18]["position_m"][1] < 0.0
+    assert trajectory["samples"][20]["position_m"][1] < 0.0
+
+
+def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Path) -> None:
+    actor = Actor(
+        actor_id="render-trajectory",
+        scenario="inside_camera_approach_then_exit_left",
+        x=2.92,
+        height=1.75,
+        start_ms=200.0,
+        end_ms=1_200.0,
+    )
+    trajectory = rendered.sampled_actor_trajectory(
+        actor,
+        fps=10.0,
+        post_actor_tail_ms=800.0,
+    )
+    spec = rendered.build_render_spec(
+        output_dir=tmp_path,
+        direction="exit",
+        fps=10.0,
+        duration_seconds=trajectory["duration_seconds"],
+        width=640,
+        height=360,
+        route_x_m=2.9,
+        clip="Walk_Loop",
+        trajectory=trajectory,
+    )
+
+    assert spec["trajectory"]["scenario"] == "inside_camera_approach_then_exit_left"
+    assert len(spec["trajectory"]["samples"]) == 19
+    bad = dict(trajectory)
+    bad["samples"] = list(trajectory["samples"][:-1])
+    with pytest.raises(ValueError, match="trajectory must contain"):
+        rendered.build_render_spec(
+            output_dir=tmp_path,
+            direction="exit",
+            fps=10.0,
+            duration_seconds=trajectory["duration_seconds"],
+            width=640,
+            height=360,
+            route_x_m=2.9,
+            clip="Walk_Loop",
+            trajectory=bad,
+        )
 
 
 def test_physical_crossing_interpolates_rendered_root_clock() -> None:
