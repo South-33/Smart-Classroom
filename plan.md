@@ -760,6 +760,17 @@ windows without routing from review. Persistent half-profile state and the
 admin-facing half-to-full continuity step remain deferred until independent
 review supports those purity and coverage claims.
 
+The operator read path can still advance without crossing that evidence boundary.
+`candidate_review_payload` now computes the same frozen v2 routing as a separate
+shadow lifecycle whenever the sibling enrollment registry is present. Full
+enrollments compete before shadow half profiles are emitted, lifecycle state is
+non-persistent, and registry changes invalidate the cached/revisioned result.
+Actionable review cards keep their explicit Same person/Separate semantics and do
+not route the automatic shadow state. The existing exact-source naming action
+remains the authority that turns a reviewed anonymous source snapshot into a full
+enrollment. This makes live v2 behavior continuously observable without claiming
+that automatic half identities are production-authoritative.
+
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1

@@ -851,6 +851,21 @@ it("shows exact profile sources and quality without treating suggestions as conf
   expect(host.querySelector<HTMLImageElement>("img.candidate-face")?.src).toContain("data:image/png");
 });
 
+it("shows the automatic lifecycle only as a read-only preview", async () => {
+  const report = candidateReport();
+  report.lifecycle = {
+    candidate_id: "adaface-staged-provisional-v2",
+    full_profiles_loaded: 6,
+    half_profiles: 87,
+    locked_half_profiles: 37,
+    persisted: false,
+  };
+  vi.mocked(apiGet).mockResolvedValue(report);
+  await act(async () => root.render(<CandidateProfilesPage active />));
+  expect(host.textContent).toContain("Automatic lifecycle preview: 87 half profiles, 37 locked, 6 full enrollments competing.");
+  expect(host.textContent).toContain("Read-only; review groups below remain operator-controlled.");
+});
+
 it("names only explicitly included encounters and the displayed source faces", async () => {
   vi.mocked(apiGet).mockResolvedValue(candidateReport());
   vi.mocked(sendControl).mockResolvedValue({ ok: true });

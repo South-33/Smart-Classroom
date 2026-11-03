@@ -73,6 +73,10 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
   const lastPage = Math.max(0, Math.ceil(profiles.length / 24) - 1);
   const currentPage = Math.min(page, lastPage);
   const capacity = number(record(record(status?.health).face_gallery).max_captures);
+  const lifecycle = record(report?.lifecycle);
+  const lifecycleHalfProfiles = number(lifecycle.half_profiles);
+  const lifecycleLockedProfiles = number(lifecycle.locked_half_profiles);
+  const lifecycleFullProfiles = number(lifecycle.full_profiles_loaded);
 
   function select(profileId: string) {
     const profile = profiles.find((item) => item.profile_id === profileId);
@@ -174,6 +178,9 @@ export function CandidateProfilesPage({ active, status }: { active: boolean; sta
     </header>
     {error && <div className="row row--note is-warn" role="alert"><span>{error}</span></div>}
     {message && <div className="row row--note" role="status"><span>{message}</span></div>}
+    {report?.lifecycle && <div className="row row--note" role="status"><span>
+      Automatic lifecycle preview: {lifecycleHalfProfiles} half profile{lifecycleHalfProfiles === 1 ? "" : "s"}, {lifecycleLockedProfiles} locked, {lifecycleFullProfiles} full enrollment{lifecycleFullProfiles === 1 ? "" : "s"} competing. Read-only; review groups below remain operator-controlled.
+    </span></div>}
     <div className="candidate-profile-tools">
     {excludedProfiles > 0 && <button className="btn btn--ghost" onClick={() => setShowExcluded((value) => !value)}>
       {showExcluded ? "Hide excluded profiles" : `Show excluded profiles (${excludedProfiles})`}

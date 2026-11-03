@@ -79,6 +79,114 @@ def _store(path) -> CandidateFaceStore:
     )
 
 
+def _write_registry(path, vectors: list[list[float]]) -> None:
+    path.write_text(
+        json.dumps({
+            "stores": [{
+                "embedding_backend": "adaface-test-rgb-v1",
+                "identities": [
+                    {
+                        "label": f"known-{index}",
+                        "enabled": True,
+                        "embeddings": [vector],
+                    }
+                    for index, vector in enumerate(vectors)
+                ],
+            }],
+        }),
+        encoding="utf-8",
+    )
+
+
+def test_review_uses_v2_full_and_half_competition_without_persisting_links(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    registry = tmp_path / "enrollment_registry.json"
+    _write_registry(registry, [[1.0, 0.0]])
+    store = _store(path)
+
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=1,
+            frame_index=index,
+            timestamp_ms=index * 1000,
+            vector=[1.0, 0.0],
+            face_value=20 + index,
+        )
+    for index in (1, 2, 3):
+        assert _record(
+            store,
+            track_id=2,
+            frame_index=10 + index,
+            timestamp_ms=10000 + index * 1000,
+            vector=[0.0, 1.0],
+            face_value=40 + index,
+        )
+    assert _record(
+        store,
+        track_id=3,
+        frame_index=30,
+        timestamp_ms=20000,
+        vector=[0.0, 1.0],
+        face_value=60,
+    )
+    store.flush()
+    store.close()
+
+    report = candidate_review_payload(path)
+    assert report["grouping_role"] == "suggestion_only"
+    assert report["automatic_linking"] is False
+    assert report["lifecycle"] == {
+        "candidate_id": "adaface-staged-provisional-v2",
+        "full_profiles_loaded": 1,
+        "half_profiles": 1,
+        "locked_half_profiles": 1,
+        "persisted": False,
+    }
+    assert len(report["lifecycle_profiles"]) == 1
+    profile = report["lifecycle_profiles"][0]
+    assert profile["lifecycle_state"] == "locked"
+    assert profile["capture_count"] == 4
+    assert len(profile["encounter_ids"]) == 2
+    assert report["review_store"]["review_actions"] == 0
+    assert report["review_store"]["linked_profiles"] == 0
+
+    # The first encounter clearly matches the full enrollment and therefore
+    # never appears as an anonymous card. Adding the half person's full
+    # enrollment must also invalidate the cached view without touching the DB.
+    _write_registry(registry, [[1.0, 0.0], [0.0, 1.0]])
+    refreshed = candidate_review_payload(path)
+    assert refreshed["lifecycle"]["full_profiles_loaded"] == 2
+    assert refreshed["lifecycle"]["half_profiles"] == 0
+    assert refreshed["lifecycle_profiles"] == []
+
+
+def test_review_v2_allows_registry_before_first_full_enrollment(tmp_path) -> None:
+    path = tmp_path / "candidate_faces.sqlite3"
+    (tmp_path / "enrollment_registry.json").write_text(
+        json.dumps({"stores": []}),
+        encoding="utf-8",
+    )
+    store = _store(path)
+    for index in (1, 2):
+        assert _record(
+            store,
+            track_id=1,
+            frame_index=index,
+            timestamp_ms=index * 1000,
+            vector=[0.0, 1.0],
+            face_value=70 + index,
+        )
+    store.flush()
+    store.close()
+
+    report = candidate_review_payload(path)
+    assert report["grouping_role"] == "suggestion_only"
+    assert report["lifecycle"]["full_profiles_loaded"] == 0
+    assert report["lifecycle"]["half_profiles"] == 1
+    assert len(report["lifecycle_profiles"]) == 1
+
+
 def test_saved_scene_is_shared_exported_and_released_with_its_last_capture(tmp_path, monkeypatch):
     import weakref
     from pipeline.recognition.live import CaptureScene

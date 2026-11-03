@@ -90,11 +90,36 @@ export interface FaceGalleryReviewPayload extends UnknownRecord {
     created_at: number;
     last_seen_at: number;
     suggested_group: boolean;
+    lifecycle_state?: "provisional" | "mature" | "locked";
     current_crop_contract: boolean;
     coverage_complete: boolean;
     ready_to_review: boolean;
     slots: Array<{ view: string; label: string; capture_id: string | null; selection_score: number | null }>;
   }>;
+  lifecycle_profiles?: Array<{
+    profile_id: string;
+    display_name: string;
+    encounter_id: string;
+    encounter_ids: string[];
+    capture_count: number;
+    usable_capture_count: number;
+    selected_capture_ids: string[];
+    created_at: number;
+    last_seen_at: number;
+    suggested_group: boolean;
+    lifecycle_state?: "provisional" | "mature" | "locked";
+    current_crop_contract: boolean;
+    coverage_complete: boolean;
+    ready_to_review: boolean;
+    slots: Array<{ view: string; label: string; capture_id: string | null; selection_score: number | null }>;
+  }>;
+  lifecycle?: {
+    candidate_id?: string;
+    full_profiles_loaded?: number;
+    half_profiles?: number;
+    locked_half_profiles?: number;
+    persisted?: boolean;
+  };
   review_store?: UnknownRecord | null;
   privacy?: string;
   error?: string;

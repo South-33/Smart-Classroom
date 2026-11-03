@@ -1,15 +1,16 @@
-"""Shared evidence rules for the staged automatic half-enrollment lifecycle.
+"""Shared evidence and routing for the staged automatic half-enrollment lifecycle.
 
-This module owns source-bound encounter evidence and the tracked candidate rule
-contract. Identity routing and scoring remain in ``staged_half_eval``. The live
-candidate store uses only the conservative retention helper below; it does not
-publish or persist an automatic identity decision.
+This module owns source-bound encounter evidence, the tracked candidate rule
+contract and truth-free full/half routing. ``staged_half_eval`` adds evaluation
+truth only after this routing. Live owners may read the same derived shadow state
+or use the conservative retention helper; neither path publishes or persists an
+automatic identity decision.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -36,6 +37,15 @@ class StagedRules:
     mature_min: int
 
 
+@dataclass(slots=True)
+class HalfProfile:
+    profile_id: str
+    references: list[np.ndarray]
+    reference_capture_ids: list[str]
+    state: str = "provisional"
+    encounter_ids: list[str] = field(default_factory=list)
+
+
 def unit_vector(values: Any, *, dimension: int | None = None) -> np.ndarray:
     vector = np.asarray(values, dtype=np.float32).reshape(-1)
     if not len(vector) or not np.all(np.isfinite(vector)):
@@ -56,6 +66,63 @@ def row_vector(row: Mapping[str, Any]) -> np.ndarray:
             count=int(row["embedding_dim"]),
         )
     )
+
+
+def gallery_embedding_namespace(
+    datasets: list[list[Mapping[str, Any]]],
+) -> tuple[str, int]:
+    namespaces = {
+        (str(row["backend_id"]), int(row["embedding_dim"]))
+        for rows in datasets
+        for row in rows
+    }
+    if len(namespaces) != 1:
+        raise ValueError("staged replay requires one embedding namespace")
+    return next(iter(namespaces))
+
+
+def load_full_registry_references(
+    registry_path: Path,
+    *,
+    backend_id: str,
+    embedding_dim: int,
+    allow_missing: bool = False,
+) -> dict[str, list[np.ndarray]]:
+    """Load enabled compatible full identities using opaque route IDs."""
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    stores = [
+        item
+        for item in registry.get("stores", [])
+        if item.get("embedding_backend") == backend_id
+    ]
+    if not stores and allow_missing:
+        return {}
+    if len(stores) != 1:
+        raise ValueError(
+            "registry must resolve exactly one compatible enrollment backend"
+        )
+    result: dict[str, list[np.ndarray]] = {}
+    for index, identity in enumerate(stores[0].get("identities") or []):
+        if not bool(identity.get("enabled", True)):
+            continue
+        embeddings = identity.get("embeddings") or []
+        samples = identity.get("samples") or []
+        indices = list(range(len(embeddings)))
+        templates = [
+            sample_index
+            for sample_index, sample in enumerate(samples)
+            if bool(sample.get("is_template"))
+        ]
+        if len(templates) >= 2:
+            indices = templates
+        vectors = [
+            unit_vector(embeddings[reference_index], dimension=embedding_dim)
+            for reference_index in indices
+        ]
+        if not vectors:
+            raise ValueError("enabled full identity has no usable references")
+        result[f"registry:{index:04d}"] = vectors
+    return result
 
 
 def rules_from_candidate(path: Path) -> tuple[str, StagedRules]:
@@ -151,6 +218,207 @@ def build_staged_encounters(
         )
     )
     return result
+
+
+def _score(query: np.ndarray, references: list[np.ndarray]) -> float:
+    return float((query @ np.stack(references).T).max())
+
+
+def route_half_lifecycle(
+    datasets: list[list[Mapping[str, Any]]],
+    full_references: Mapping[str, list[np.ndarray]],
+    *,
+    rules: StagedRules,
+    creation_min: int | None = None,
+    candidate_id: str = "staged-half",
+) -> dict[str, Any]:
+    """Derive anonymous lifecycle state without labels or persistent identity state."""
+    creation_min = (
+        rules.provisional_creation_min
+        if creation_min is None
+        else int(creation_min)
+    )
+    if creation_min < rules.provisional_creation_min:
+        raise ValueError(
+            "creation minimum cannot be looser than the frozen candidate"
+        )
+
+    encounters = build_staged_encounters(datasets, rules=rules)
+    half: dict[str, HalfProfile] = {}
+    next_half = 1
+    trace: list[dict[str, Any]] = []
+
+    for encounter in encounters:
+        strong = encounter["strong"]
+        query = (
+            np.stack([vector for _row, vector in strong])
+            if strong
+            else None
+        )
+        target = None
+        action = "unresolved"
+        reason = "no_identity_grade_capture"
+        full_ranked: list[tuple[str, float]] = []
+        half_ranked: list[tuple[str, float]] = []
+        created_here = False
+
+        if query is not None:
+            full_ranked = sorted(
+                (
+                    (route_id, _score(query, refs))
+                    for route_id, refs in full_references.items()
+                ),
+                key=lambda item: (-item[1], item[0]),
+            )
+            half_ranked = sorted(
+                (
+                    (profile_id, _score(query, profile.references))
+                    for profile_id, profile in half.items()
+                ),
+                key=lambda item: (-item[1], item[0]),
+            )
+            competitors = [
+                (f"full:{route_id}", value, rules.full_match)
+                for route_id, value in full_ranked
+            ] + [
+                (
+                    profile_id,
+                    value,
+                    (
+                        rules.locked_match
+                        if half[profile_id].state == "locked"
+                        else rules.mature_match
+                        if half[profile_id].state == "mature"
+                        else rules.provisional_match
+                    ),
+                )
+                for profile_id, value in half_ranked
+            ]
+            competitors.sort(key=lambda item: (-item[1], item[0]))
+            if competitors:
+                best_id, best_value, best_threshold = competitors[0]
+                second_value = (
+                    competitors[1][1] if len(competitors) > 1 else -1.0
+                )
+                if (
+                    best_value >= best_threshold
+                    and best_value - second_value >= rules.margin
+                ):
+                    target = best_id
+                    if target.startswith("full:"):
+                        action = "match_full"
+                        reason = "clear_full_match"
+                    else:
+                        profile = half[target]
+                        action = (
+                            "match_locked"
+                            if profile.state == "locked"
+                            else "match_mature"
+                            if profile.state == "mature"
+                            else "match_provisional"
+                        )
+                        reason = "clear_half_match"
+                        if profile.state == "mature":
+                            profile.state = "locked"
+                            action = "lock_half"
+                            reason = "independent_return_confirms_mature_profile"
+                        elif (
+                            profile.state == "provisional"
+                            and len(strong) >= rules.mature_min
+                        ):
+                            profile.references = [
+                                vector
+                                for _row, vector in strong[: rules.mature_min]
+                            ]
+                            profile.reference_capture_ids = [
+                                str(row["capture_id"])
+                                for row, _vector in strong[: rules.mature_min]
+                            ]
+                            profile.state = "locked"
+                            action = "lock_half"
+                            reason = "strict_return_supplies_mature_reference"
+                        profile.encounter_ids.append(encounter["encounter_id"])
+
+            if target is None:
+                full_best = full_ranked[0][1] if full_ranked else -1.0
+                half_best = half_ranked[0][1] if half_ranked else -1.0
+                if full_best > rules.novelty_ceiling:
+                    reason = "full_identity_gray_zone"
+                elif half_best >= rules.mature_match:
+                    reason = "half_identity_gray_zone"
+                elif len(strong) < creation_min:
+                    reason = "insufficient_creation_evidence"
+                else:
+                    profile_id = f"half:{next_half:04d}"
+                    next_half += 1
+                    profile = HalfProfile(
+                        profile_id=profile_id,
+                        references=[
+                            vector
+                            for _row, vector in strong[: rules.mature_min]
+                        ],
+                        reference_capture_ids=[
+                            str(row["capture_id"])
+                            for row, _vector in strong[: rules.mature_min]
+                        ],
+                        state=(
+                            "mature"
+                            if len(strong) >= rules.mature_min
+                            else "provisional"
+                        ),
+                        encounter_ids=[encounter["encounter_id"]],
+                    )
+                    half[profile_id] = profile
+                    target = profile_id
+                    created_here = True
+                    action = "create_provisional"
+                    reason = "consistent_novel_capture_bundle"
+
+        trace.append(
+            {
+                "dataset_index": int(encounter["dataset_index"]),
+                "encounter_id": encounter["encounter_id"],
+                "strong": len(strong),
+                "action": action,
+                "target": target,
+                "created_here": created_here,
+                "reason": reason,
+                "full_best": full_ranked[:2],
+                "half_best": half_ranked[:2],
+            }
+        )
+
+    return {
+        "candidate_id": candidate_id,
+        "constants": {
+            "full_match": rules.full_match,
+            "provisional_match": rules.provisional_match,
+            "mature_match": rules.mature_match,
+            "locked_match": rules.locked_match,
+            "margin": rules.margin,
+            "novelty_ceiling": rules.novelty_ceiling,
+            "norm_floor": rules.norm_floor,
+            "creation_consistency": rules.consistency,
+            "creation_min": creation_min,
+            "mature_min": rules.mature_min,
+        },
+        "routing_input_captures": sum(len(rows) for rows in datasets),
+        "full_profiles_loaded": len(full_references),
+        "half_profiles": len(half),
+        "half_profile_states": [
+            {
+                "profile_id": profile.profile_id,
+                "state": profile.state,
+                "encounter_ids": list(profile.encounter_ids),
+                "reference_capture_ids": list(profile.reference_capture_ids),
+            }
+            for profile in sorted(half.values(), key=lambda item: item.profile_id)
+        ],
+        "locked_half_profiles": sum(
+            profile.state == "locked" for profile in half.values()
+        ),
+        "trace": trace,
+    }
 
 
 def retention_evidence_encounters(

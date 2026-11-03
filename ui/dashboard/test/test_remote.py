@@ -801,6 +801,40 @@ def test_remote_bridge_exposes_exact_candidate_faces_without_vectors(tmp_path) -
         finally:
             connection.close()
 
+        # Full-enrollment changes also affect derived anonymous cards. The
+        # HTTP revision must change even when candidate SQLite bytes do not.
+        (tmp_path / "enrollment_registry.json").write_text(
+            json.dumps({
+                "stores": [{
+                    "embedding_backend": "adaface-test-rgb-v1",
+                    "identities": [{
+                        "label": "other-known-person",
+                        "enabled": True,
+                        "embeddings": [[0.0, 1.0, 0.0]],
+                    }],
+                }],
+            }),
+            encoding="utf-8",
+        )
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", server.httpd.server_port, timeout=5.0,
+        )
+        try:
+            connection.request(
+                "GET",
+                "/api/v1/face-gallery/review"
+                f"?revision={payload['revision']}",
+            )
+            response = connection.getresponse()
+            changed = json.loads(response.read())
+            assert response.status == 200
+            assert changed.get("unchanged") is not True
+            assert changed["revision"] != payload["revision"]
+            assert changed["grouping_role"] == "suggestion_only"
+            assert changed["lifecycle"]["full_profiles_loaded"] == 1
+        finally:
+            connection.close()
+
         image_bytes = client.get_face_gallery_capture_image(capture["capture_id"])
         decoded = cv2.imdecode(
             np.frombuffer(image_bytes, dtype=np.uint8),

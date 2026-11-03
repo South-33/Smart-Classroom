@@ -96,7 +96,12 @@ def _path_revision(path: Path) -> str:
 
 def _candidate_review_revision(path: Path) -> str:
     source = Path(path).resolve()
-    return f"{_path_revision(source)}:{_path_revision(Path(str(source) + '-wal'))}"
+    registry = source.with_name("enrollment_registry.json")
+    return (
+        f"{_path_revision(source)}:"
+        f"{_path_revision(Path(str(source) + '-wal'))}:"
+        f"{_path_revision(registry)}"
+    )
 
 
 class _ServerHandle:

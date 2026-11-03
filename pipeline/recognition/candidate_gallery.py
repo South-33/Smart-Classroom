@@ -28,11 +28,19 @@ import numpy as np
 
 from pipeline.recognition.gallery_ids import candidate_encounter_id
 from pipeline.recognition.face_diagnostics import measure_aligned_face
-from pipeline.recognition.half_lifecycle import retention_evidence_encounters
+from pipeline.recognition.half_lifecycle import (
+    DEFAULT_CANDIDATE_PATH,
+    gallery_embedding_namespace,
+    load_full_registry_references,
+    retention_evidence_encounters,
+    route_half_lifecycle,
+    rules_from_candidate,
+)
 from pipeline.recognition.candidate_profiles import (
     PROFILE_MATCH_THRESHOLD,
     CAPTURE_CONTRACT,
     SAMPLE_IMPROVEMENT,
+    VIEWS,
     build_candidate_profiles,
     capture_quality,
     capture_view,
@@ -1096,17 +1104,134 @@ def _capture_rows(database: sqlite3.Connection) -> list[sqlite3.Row]:
     ).fetchall()
 
 
-def candidate_review_payload(path: Path) -> dict[str, Any]:
+def _lifecycle_review_profiles(
+    rows: list[sqlite3.Row],
+    lifecycle: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Present derived half identities without persisting their routing state."""
+    by_encounter: dict[str, list[sqlite3.Row]] = {}
+    for row in rows:
+        by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
+
+    profiles: list[dict[str, Any]] = []
+    for state in lifecycle.get("half_profile_states") or []:
+        encounter_ids = [str(value) for value in state.get("encounter_ids") or []]
+        captures = [
+            row
+            for encounter_id in encounter_ids
+            for row in by_encounter.get(encounter_id, [])
+        ]
+        if not captures:
+            continue
+        qualities = {
+            str(row["capture_id"]): capture_quality(row)
+            for row in captures
+        }
+        selected = select_capture_ids(captures, maximum=5)
+        slots = []
+        slot_capture_ids: list[str] = []
+        for view, label in VIEWS:
+            candidates = [
+                row
+                for row in captures
+                if qualities[str(row["capture_id"])]["eligible"]
+                and qualities[str(row["capture_id"])]["view"] == view
+            ]
+            best = (
+                max(
+                    candidates,
+                    key=lambda row: qualities[str(row["capture_id"])][
+                        "selection_score"
+                    ],
+                )
+                if candidates
+                else None
+            )
+            capture_id = None if best is None else str(best["capture_id"])
+            slots.append({
+                "view": view,
+                "label": label,
+                "capture_id": capture_id,
+                "selection_score": (
+                    None
+                    if best is None
+                    else qualities[capture_id]["selection_score"]
+                ),
+            })
+            if capture_id is not None:
+                slot_capture_ids.append(capture_id)
+        if not selected:
+            selected = slot_capture_ids[:1]
+        usable = [
+            row
+            for row in captures
+            if qualities[str(row["capture_id"])]["eligible"]
+        ]
+        profile_id = str(state["profile_id"])
+        first_encounter = encounter_ids[0]
+        profiles.append({
+            "profile_id": profile_id,
+            "display_name": "Unnamed " + profile_id.split(":", 1)[-1],
+            "encounter_id": first_encounter,
+            "encounter_ids": encounter_ids,
+            "capture_count": len(captures),
+            "usable_capture_count": len(usable),
+            "selected_capture_ids": selected,
+            "created_at": min(float(row["created_at"]) for row in captures),
+            "last_seen_at": max(float(row["created_at"]) for row in captures),
+            "suggested_group": len(encounter_ids) > 1,
+            "lifecycle_state": str(state["state"]),
+            "current_crop_contract": all(
+                str(json.loads(str(row["quality_json"] or "{}")).get("capture_contract") or "")
+                == CAPTURE_CONTRACT
+                for row in captures
+            ),
+            "slots": slots,
+            "coverage_complete": all(
+                slot["selection_score"] is not None
+                and float(slot["selection_score"]) >= _COMPLETE_VIEW_SCORE
+                for slot in slots
+            ),
+            "ready_to_review": len({str(row["face_sha256"]) for row in usable}) >= 2,
+        })
+    return sorted(
+        profiles,
+        key=lambda item: (float(item["last_seen_at"]), str(item["profile_id"])),
+        reverse=True,
+    )
+
+
+def candidate_review_payload(
+    path: Path,
+    *,
+    registry_path: Path | None = None,
+) -> dict[str, Any]:
     """Read one shared analysis per database revision; callers own their copy."""
     source = Path(path).resolve()
+    registry = (
+        source.with_name("enrollment_registry.json")
+        if registry_path is None
+        else Path(registry_path).resolve()
+    )
     signature = (_file_signature(source), _file_signature(Path(str(source) + "-wal")))
+    registry_signature = _file_signature(registry)
     with _REVIEW_CACHE_LOCK:
-        report = _candidate_review_payload(source, signature)
+        report = _candidate_review_payload(
+            source,
+            signature,
+            registry,
+            registry_signature,
+        )
     return deepcopy(report)
 
 
 @lru_cache(maxsize=2)
-def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[str, Any]:
+def _candidate_review_payload(
+    path: Path,
+    signature: tuple[Any, ...],
+    registry_path: Path,
+    registry_signature: tuple[int, int] | None,
+) -> dict[str, Any]:
     """Return source metadata and provisional profiles, never vectors or pixels."""
     source = Path(path)
     if not source.is_file():
@@ -1183,17 +1308,57 @@ def _candidate_review_payload(path: Path, signature: tuple[Any, ...]) -> dict[st
         key=lambda item: (float(item["created_at"]), str(item["encounter_id"])),
         reverse=True,
     )
+    registry = registry_path
+    lifecycle = None
+    lifecycle_profiles = None
+    if rows and registry.is_file():
+        backend_id, embedding_dim = gallery_embedding_namespace([rows])
+        candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+        full_references = load_full_registry_references(
+            registry,
+            backend_id=backend_id,
+            embedding_dim=embedding_dim,
+            allow_missing=True,
+        )
+        lifecycle = route_half_lifecycle(
+            [rows],
+            full_references,
+            rules=rules,
+            candidate_id=candidate_id,
+        )
+        lifecycle_profiles = _lifecycle_review_profiles(rows, lifecycle)
+    profiles = build_candidate_profiles(rows, topology)
+
     return {
         "available": bool(encounter_rows),
         "mode": "capture_review",
         "automatic_linking": False,
         "grouping_role": "suggestion_only",
         "reason": (
-            "Profile groups are suggestions. Confirm the exact saved faces "
+            "Profile groups are suggestions. A separate frozen-v2 lifecycle "
+            "preview routes full and half identities read-only; review actions "
+            "do not change that automatic shadow result. Confirm the exact "
+            "saved faces before naming or combining people."
+            if lifecycle is not None
+            else "Profile groups are suggestions. Confirm the exact saved faces "
             "before naming or combining people."
         ),
         "encounters": encounter_rows,
-        "profiles": build_candidate_profiles(rows, topology),
+        "profiles": profiles,
+        **(
+            {
+                "lifecycle": {
+                    "candidate_id": lifecycle["candidate_id"],
+                    "full_profiles_loaded": lifecycle["full_profiles_loaded"],
+                    "half_profiles": lifecycle["half_profiles"],
+                    "locked_half_profiles": lifecycle["locked_half_profiles"],
+                    "persisted": False,
+                },
+                "lifecycle_profiles": lifecycle_profiles,
+            }
+            if lifecycle is not None
+            else {}
+        ),
         "review_store": {
             "captures": len(rows),
             "encounters": len(encounter_rows),
