@@ -691,6 +691,23 @@ independent identity truth. Keep the v2 thresholds unchanged and do not use this
 model-assisted audit to claim the <=0.1% wrong-admission target. See
 `jetson/receipts/half-enrollment-v2-lock-risk-audit-20261103.json`.
 
+The bounded candidate store also had a separate continuity failure near its
+1,500-capture cap. Its storage cleanup still used the older 0.50 suggestion
+groups, so a simulated next cleanup on the 1,405-capture freeze would delete
+the October 20 reference encounter for locked `half:0017` even though v2 reused
+that profile three times on November 3. Deleting single-crop encounters first
+is not safe either: 14 of the 37 locked v2 profiles use a one-strong-crop
+independent confirmation encounter. Retention now shares the staged evidence
+rules only to protect a conservative superset of mature/locked state evidence;
+it still does not publish an identity, use reviewer truth or replace full/half
+routing. On the deployed 1,407-capture store, all 74 encounters required to
+reconstruct the 37 locked profiles are protected. A temporary-copy cleanup
+removes 151 captures, restores 1,256 rows and removes none of those 74
+encounters. The selector costs about 0.41 s median on the Jetson and runs only
+when the cap is exceeded; existing 10% cleanup headroom amortizes that work.
+Ordinary provisional evidence may still age out. See
+`jetson/receipts/half-enrollment-retention-continuity-20261103.json`.
+
 The evaluation contract for this first useful native test remains:
 
 1. Freeze the native candidate store, runtime status and matching telemetry before

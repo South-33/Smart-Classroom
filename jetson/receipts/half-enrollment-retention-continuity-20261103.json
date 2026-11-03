@@ -1,0 +1,96 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Prevent bounded candidate-gallery retention from erasing mature or locked half-enrollment evidence before production half-profile persistence is enabled.",
+  "status": "deployed_and_verified",
+  "source_commits": {
+    "retention_fix": "cfaa1c3f",
+    "natural_native_evidence": "4d29d3d8",
+    "weak_lock_audit": "a7a0afe9"
+  },
+  "problem": {
+    "candidate_gallery_cap": 1500,
+    "captures_at_frozen_analysis": 1405,
+    "captures_at_deployed_probe": 1407,
+    "old_cleanup_behavior": "Retention grouped the oldest unreviewed evidence with the legacy 0.50 suggestion model and removed whole suggestion groups until roughly 10% headroom was restored.",
+    "observed_failure": "Simulating the next 151-row cleanup on the frozen 1,405-capture corpus removed the October 20 reference encounter ec7dc52c2560fd6d for locked v2 half:0017, even though that profile was reused naturally three times on November 3.",
+    "why_singleton_first_is_unsafe": "Fourteen of the 37 full-history v2 locked profiles use a one-strong-crop independent confirmation encounter. Deleting low-count encounters first can therefore erase lock evidence even when mature references survive.",
+    "decision": "Do not raise the cap or add a second persistent identity store. Preserve only a conservative superset of evidence that could define mature or locked v2 state, while allowing ordinary provisional evidence to age out."
+  },
+  "implementation": {
+    "shared_owner": "pipeline/recognition/half_lifecycle.py",
+    "candidate_id": "adaface-staged-provisional-v2",
+    "retention_guard": [
+      "Protect every encounter with at least the mature three-strong evidence bundle.",
+      "Protect a later lower-evidence encounter when it could independently confirm an earlier mature root at the frozen 0.40 mature threshold.",
+      "Protect a two-strong provisional root only when a later mature-sized bundle could strict-match it at the frozen 0.64 provisional threshold and therefore lock it.",
+      "Keep explicit human review protection independent and unchanged."
+    ],
+    "non_goals": [
+      "The retention guard does not create, name, publish, link or persist an automatic identity.",
+      "It does not read reviewer truth or replace full-versus-half identity competition.",
+      "It intentionally over-protects possible state evidence instead of guessing exact identity routing without the full enrollment gallery."
+    ]
+  },
+  "frozen_corpus_validation": {
+    "source": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/gallery-full.sqlite3",
+    "captures": 1405,
+    "full_history_v2_locked_profiles": 37,
+    "state_defining_locked_encounters": 74,
+    "retention_protected_encounters": 397,
+    "retention_protected_captures": 856,
+    "removable_captures": 549,
+    "missing_state_defining_encounters": 0,
+    "simulated_cleanup": {
+      "target_removed_captures": 151,
+      "removed_captures": 151,
+      "removed_legacy_profiles": 116,
+      "removed_encounters": 117,
+      "remaining_captures": 1254,
+      "state_defining_locked_encounters_removed": 0
+    }
+  },
+  "deployed_jetson_probe": {
+    "scope": "Read the live 1,407-capture store, make a SQLite backup under /tmp, reconstruct exact v2 state with the full enrollment registry, apply the deployed retention guard, and execute the legacy deletion order only on the temporary copy.",
+    "captures": 1407,
+    "half_profiles": 87,
+    "locked_half_profiles": 37,
+    "state_defining_locked_encounters": 74,
+    "retention_protected_encounters": 397,
+    "retention_protected_captures": 856,
+    "missing_state_defining_encounters": [],
+    "selector_ms": [
+      407.32220601057634,
+      381.97671697707847,
+      439.8006519768387,
+      858.7428400060162,
+      403.36531098000705
+    ],
+    "selector_median_ms": 407.32220601057634,
+    "selector_max_ms": 858.7428400060162,
+    "legacy_grouping_ms": 399.66455596731976,
+    "simulated_removed_captures": 151,
+    "simulated_removed_encounters": 117,
+    "simulated_remaining_captures": 1256,
+    "state_defining_encounters_removed": [],
+    "interpretation": "The added work is off the inference path and runs only when retention exceeds the cap. The existing cleanup already leaves about 10% headroom, so this sub-second selector cost is amortized rather than paid for every capture."
+  },
+  "verification": {
+    "focused_retention_and_lifecycle_tests": "60 passed",
+    "recognition_tests": "314 passed",
+    "repository_verify": "PASS; all local verification checks passed",
+    "engine_deploy": "PASS; only smartcampus-engine.service restarted and recorder PID/restart count were preserved",
+    "post_deploy_health": "PASS; both cameras settled at 30.0 FPS and recorder returned to background 2 FPS",
+    "alignment_note": "A narrow engine deploy intentionally keeps the prior full-deploy source manifest. The alignment command therefore reports candidate_gallery.py as changed relative to recorded full-deploy commit c5e3f9f91f5b; this is expected for a selective deploy and is not used to claim a new full-deployment receipt. Engine-deploy verified the selected Python hashes directly."
+  },
+  "deployed_hashes": {
+    "pipeline/recognition/candidate_gallery.py": "420512bcdb3fd3089857fea5b4ebcf146f80e33bab989b957d59208d758db4d1",
+    "pipeline/recognition/half_lifecycle.py": "d1c1ba26ba5fd758b1d5caeb14bbadf53f2d09c3b8dd5ac050d819fa155a027d",
+    "pipeline/recognition/staged_half_candidate_v2.json": "abe3f118e73cecb97843050988e3fb4199d05f26c0b72fba34a14d932129b389"
+  },
+  "limits": [
+    "This protects replayable mature/locked evidence; it does not make automatic half profiles persistent product identities.",
+    "Ordinary provisional evidence can still age out by design. If protected lifecycle and reviewed evidence eventually consume the full cap, new admissions can still be dropped rather than violating the privacy bound.",
+    "The retention result is a continuity/storage correctness result, not additional evidence for identity accuracy or the <=0.1% wrong-person-admission target.",
+    "A later normal full deployment will replace the prior source manifest and make deployment alignment exact again; selective deployment intentionally does not rewrite that historical receipt."
+  ]
+}
