@@ -1,0 +1,467 @@
+{
+  "date": "2026-11-04",
+  "decision": "reject_before_model_experiment",
+  "kind": "passage_event_conditioned_route_ablation_census",
+  "lesson": "Frozen-P065 counterfactual route ablation sometimes exposes a second causal contributor, but the multiplicity ranking and extra-route attribution are not stable across fresh seeds. Do not tune a threshold or build a route-ablation splitter from 2901/2902.",
+  "production_action": "none_P065_retained",
+  "question": "Does frozen P065 itself contain two separable causal inside-route contributions when close exits collapse into one settled event?",
+  "reviewed_real_used": false,
+  "rows": [
+    {
+      "attribution": {
+        "base_and_extra_both_top2": 0.7,
+        "complete_extra_route_coverage": 1.0,
+        "extra_route_top1": 0.5,
+        "extra_route_top2": 0.9,
+        "extra_truth_events": 12,
+        "extra_truth_represented": 12,
+        "extra_truth_route_coverage": 1.0,
+        "positive_events": 11,
+        "positive_events_all_extra_represented": 11,
+        "single_extra_rank_eligible": 10
+      },
+      "by_family": {
+        "archive_failure": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "continuous_stream": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 3,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 3,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 3,
+            "positives": 0
+          }
+        },
+        "crowded": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "dense_crowd": {
+          "raw_route_count": {
+            "ap": 0.34722222222222215,
+            "auc": 0.5625,
+            "events": 11,
+            "positives": 3
+          },
+          "second_primary_delta": {
+            "ap": 0.7000000000000001,
+            "auc": 0.8333333333333334,
+            "events": 11,
+            "positives": 3
+          },
+          "second_route_influence": {
+            "ap": 1.0,
+            "auc": 1.0,
+            "events": 11,
+            "positives": 3
+          }
+        },
+        "handoff_robustness": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "local_multiplicity": {
+          "raw_route_count": {
+            "ap": 0.13247863247863248,
+            "auc": 0.5507246376811594,
+            "events": 26,
+            "positives": 3
+          },
+          "second_primary_delta": {
+            "ap": 0.6,
+            "auc": 0.8695652173913043,
+            "events": 26,
+            "positives": 3
+          },
+          "second_route_influence": {
+            "ap": 0.2342171717171717,
+            "auc": 0.6521739130434783,
+            "events": 26,
+            "positives": 3
+          }
+        },
+        "mirrored_crowded": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "multi_crossing": {
+          "raw_route_count": {
+            "ap": 0.25,
+            "auc": 0.6875,
+            "events": 29,
+            "positives": 5
+          },
+          "second_primary_delta": {
+            "ap": 0.20399413388543824,
+            "auc": 0.5,
+            "events": 29,
+            "positives": 5
+          },
+          "second_route_influence": {
+            "ap": 0.7142857142857142,
+            "auc": 0.8416666666666667,
+            "events": 29,
+            "positives": 5
+          }
+        },
+        "slow_out_and_back": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "tangential_edge_transfer": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          }
+        }
+      },
+      "events": 78,
+      "policy": "Counterfactual diagnostic only. Each score removes one camera-local inside route from frozen-P065 input during the fixed 3 s causal cache and measures the same pre-emission exit evidence window. Synthetic actor identity is scorer-only after all counterfactual scores are built. No threshold, training, runtime change, holdout or reviewed-real evidence is used.",
+      "positives": 11,
+      "scores": {
+        "raw_route_count": {
+          "ap": 0.2551528801528802,
+          "auc": 0.7143826322930801,
+          "events": 78,
+          "positives": 11
+        },
+        "second_primary_delta": {
+          "ap": 0.37991224848932353,
+          "auc": 0.7313432835820896,
+          "events": 78,
+          "positives": 11
+        },
+        "second_route_influence": {
+          "ap": 0.5791904588475153,
+          "auc": 0.8548168249660787,
+          "events": 78,
+          "positives": 11
+        }
+      },
+      "seed": 2026112901,
+      "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "worlds": 131
+    },
+    {
+      "attribution": {
+        "base_and_extra_both_top2": 0.375,
+        "complete_extra_route_coverage": 0.8,
+        "extra_route_top1": 0.125,
+        "extra_route_top2": 0.5,
+        "extra_truth_events": 10,
+        "extra_truth_represented": 8,
+        "extra_truth_route_coverage": 0.8,
+        "positive_events": 10,
+        "positive_events_all_extra_represented": 8,
+        "single_extra_rank_eligible": 8
+      },
+      "by_family": {
+        "continuous_stream": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          }
+        },
+        "crowded": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "dense_crowd": {
+          "raw_route_count": {
+            "ap": 0.75,
+            "auc": 0.7333333333333333,
+            "events": 13,
+            "positives": 3
+          },
+          "second_primary_delta": {
+            "ap": 0.43333333333333335,
+            "auc": 0.6666666666666666,
+            "events": 13,
+            "positives": 3
+          },
+          "second_route_influence": {
+            "ap": 0.40277777777777773,
+            "auc": 0.7,
+            "events": 13,
+            "positives": 3
+          }
+        },
+        "handoff_robustness": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 2,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 2,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 2,
+            "positives": 0
+          }
+        },
+        "local_multiplicity": {
+          "raw_route_count": {
+            "ap": 0.07407407407407407,
+            "auc": 0.46,
+            "events": 27,
+            "positives": 2
+          },
+          "second_primary_delta": {
+            "ap": 0.6,
+            "auc": 0.84,
+            "events": 27,
+            "positives": 2
+          },
+          "second_route_influence": {
+            "ap": 0.29166666666666663,
+            "auc": 0.86,
+            "events": 27,
+            "positives": 2
+          }
+        },
+        "multi_crossing": {
+          "raw_route_count": {
+            "ap": 0.18660589060308555,
+            "auc": 0.5615384615384615,
+            "events": 31,
+            "positives": 5
+          },
+          "second_primary_delta": {
+            "ap": 0.21991596638655464,
+            "auc": 0.5884615384615385,
+            "events": 31,
+            "positives": 5
+          },
+          "second_route_influence": {
+            "ap": 0.2888095238095238,
+            "auc": 0.7076923076923077,
+            "events": 31,
+            "positives": 5
+          }
+        },
+        "slow_out_and_back": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 1,
+            "positives": 0
+          }
+        },
+        "tangential_edge_transfer": {
+          "raw_route_count": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          },
+          "second_primary_delta": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          },
+          "second_route_influence": {
+            "ap": null,
+            "auc": null,
+            "events": 4,
+            "positives": 0
+          }
+        }
+      },
+      "events": 83,
+      "policy": "Counterfactual diagnostic only. Each score removes one camera-local inside route from frozen-P065 input during the fixed 3 s causal cache and measures the same pre-emission exit evidence window. Synthetic actor identity is scorer-only after all counterfactual scores are built. No threshold, training, runtime change, holdout or reviewed-real evidence is used.",
+      "positives": 10,
+      "scores": {
+        "raw_route_count": {
+          "ap": 0.340029415029415,
+          "auc": 0.6753424657534246,
+          "events": 83,
+          "positives": 10
+        },
+        "second_primary_delta": {
+          "ap": 0.28518964345977693,
+          "auc": 0.7280821917808219,
+          "events": 83,
+          "positives": 10
+        },
+        "second_route_influence": {
+          "ap": 0.21241284081415662,
+          "auc": 0.7273972602739726,
+          "events": 83,
+          "positives": 10
+        }
+      },
+      "seed": 2026112902,
+      "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+      "worlds": 131
+    }
+  ],
+  "schema_version": 1,
+  "seed_policy": "2901/2902 are consumed diagnostics and must not be reused for model/threshold selection.",
+  "seeds": [
+    2026112901,
+    2026112902
+  ],
+  "synthetic_only": true,
+  "technical_provenance": {
+    "2026112991": "stdin multiprocessing harness failure before usable world generation; retired technical seed",
+    "2026112992": "same stdin multiprocessing harness failure; retired technical seed",
+    "2026112993": "single-process mechanics smoke only; 24 worlds and zero positive split events; no selection use"
+  }
+}
