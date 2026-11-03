@@ -1,0 +1,98 @@
+{
+  "analysis_perception": {
+    "boundary_count": 4,
+    "inside_max_active_tracks": 7,
+    "inside_max_detector_candidates": 11,
+    "inside_track_ids": 10,
+    "observation_count": 273,
+    "outside_max_active_tracks": 2,
+    "outside_max_detector_candidates": 3,
+    "outside_track_ids": 2
+  },
+  "data_policy": {
+    "consumed_diagnostic_world": true,
+    "model_selection_evidence": false,
+    "reviewed_real_used": false,
+    "synthetic_only": true,
+    "threshold_rescue_allowed": false
+  },
+  "date": "2026-11-04",
+  "decision": "Keep P065 and installed thresholds in production. Do not tune on this consumed world. The next clean experiment is synthetic-only, P065-initialized, exit-only temporal/readout adaptation with P048 entry and exit spatial/person encoding frozen, followed by fresh strict no-regression synthetic gates before any reviewed-real replay.",
+  "diagnosis": "Full-resolution production detector/TrackTrack/pose exposes two outside tracks in the analysis interval, but frozen P065 still emits only one exit. The earlier exit never forms a qualifying neural proposal; the pair later becomes one broad primary response and overflow remains subthreshold. This is neural temporal multiplicity undercount, not a 640p observer or settlement-only failure.",
+  "kind": "passage_rendered_busy_close_pair_1080_confirmation",
+  "p065_result": {
+    "confirmed_exit": {
+      "confidence": 0.592514,
+      "emitted_at_ms": 13933.333,
+      "timestamp_ms": 13166.667
+    },
+    "confusion": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 1
+    },
+    "duplicates": 0,
+    "missed_truth_ms": 12489.009603344068,
+    "neural_trace": {
+      "earlier_exit_overflow_local_peak": 0.0769,
+      "earlier_exit_primary_local_peak": 0.1869,
+      "later_broad_primary_peak": 0.5925,
+      "later_overflow_peak": 0.3131,
+      "overflow_threshold": 0.35,
+      "primary_threshold": 0.55
+    },
+    "wrong_direction": 0
+  },
+  "production_baseline": {
+    "changed": false,
+    "checkpoint": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "purpose": "Confirm the 688 ms same-direction exit multiplicity failure at production resolution with exact raw-RGB causal history before any new model experiment.",
+  "render": {
+    "duration_seconds": 17.6,
+    "first_frame_pair_seconds": 6.351815699999861,
+    "fps": 15.0,
+    "peak_process_tree_rss_bytes": 1912856576,
+    "render_seconds": 1439.771173000001,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "source_frames": 265,
+    "steady_frame_pair_seconds_p50": 5.530507400000715,
+    "steady_frame_pair_seconds_p95": 6.226377680002407
+  },
+  "schema_version": 1,
+  "source": {
+    "analysis_world_ms": [
+      11800.0,
+      14600.0
+    ],
+    "causal_history_mode": "exact_owned_world_prefix_from_zero",
+    "decoded_frame_set_sha256": "6f593c8c1e804f27caedf228c1dc7886fa0006339613175cea690684f8a2a46d",
+    "pattern": "dense_shuttle",
+    "perception_detail_sha256": "2190baeca798793c20ab434c9242f8584385d06d3108be2e568d9e9dafaf4b47",
+    "render_manifest_sha256": "e3b03948cafc119a5a72f2f82fe23427169d8c170ec9728c5a6756e82a751a8c",
+    "render_spec_sha256": "ddd9d9b227299a5f0b76baa1553ce0a2aeeed503701952f4e76912e5531b4eb6",
+    "report_sha256": "6e33ec40ff304460e5ae8993a892bfcfb1bf245018b273f95362070381d4d599",
+    "runtime_tape_sha256": "d52fbd1cd81e59c6d64a2f0ecf173cc5a946d3d5c8c408cdcf4f22c41c757b33",
+    "truth_gap_ms": 688.4618497823386,
+    "truth_pair_ms": [
+      12489.009603344068,
+      13177.471453126407
+    ],
+    "world_id": "rendered-busy-qualified-dev-0038",
+    "world_seed": 13943182521238839284
+  }
+}
