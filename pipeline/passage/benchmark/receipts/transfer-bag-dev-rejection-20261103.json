@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "kind": "passage_transfer_bag_dev_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_runtime_candidate_or_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "runtime_candidate_run": false,
+    "fresh_holdout_run": false,
+    "scorer_identity_use": "same-actor any-source bag label only; never a model feature or Passage input"
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "source_snapshot": {
+    "repo_commit": "04c02a7f",
+    "embedded_snapshot_commit": "050ede9d",
+    "experiment_source_sha256": "589c20b2c3e3f4d52bcaed816834f07c3e40beba64cd72bd7d7465b6365f933f",
+    "report_sha256": "db23c51206d7b0e5c40d6249f66a3e0b5d7d4e152ca44656feb78d5eacacb73d",
+    "checkpoint_sha256": "7e8d4bc96e54c2e802a27fd9e72128ad117637c6dd0b61f26bd68caef40e4bd1"
+  },
+  "protocol": {
+    "question": "Can fragment-tolerant transfer existence recover P065 residual exits safely without selecting one exact source track?",
+    "candidate": "one P065-unowned outside-birth destination plus the unordered set of inside-loss source tracklets in the existing 3 s support horizon",
+    "features": "causal anonymous 93-D Passage token histories summarized over the source-final 750 ms and destination-initial 700 ms",
+    "ownership": "normal P065 settlement claims arrivals first; only residual destinations are scored",
+    "models": "compare a soft max over independent source/destination history relations with a DeepSets-style relation aggregator",
+    "selection": "threshold selected only on synthetic validation and required zero false positives; independent dev was generated only after the frozen fit/validation population census passed",
+    "runtime_effect": "none; no Passage event or rescue pulse was emitted"
+  },
+  "provenance": {
+    "prior_population_gate_seeds": [2026110551, 2026110552],
+    "discarded_weakened_gate_attempt": {
+      "seeds": [2026110561, 2026110562, 2026110563],
+      "reason": "A transient exploratory retry lowered the required tangential-positive validation census from three to two after the prior census failure. That protocol was stopped and its seeds are consumed; no result from it is used here."
+    },
+    "clean_train_seed": 2026110571,
+    "clean_dev_seed": 2026110572,
+    "model_seeds": {
+      "max": 2026110573,
+      "set": 2026110574
+    }
+  },
+  "population": {
+    "train_worlds": 384,
+    "dev_worlds": 272,
+    "fit": {"bags": 321, "positive": 43, "negative": 278, "source_fragments": 4167},
+    "validation": {
+      "bags": 121,
+      "positive": 16,
+      "negative": 105,
+      "source_fragments": 2332,
+      "positive_by_family": {
+        "tangential_edge_transfer": 3,
+        "local_multiplicity": 2,
+        "dense_crowd": 4,
+        "multi_crossing": 4,
+        "continuous_stream": 1,
+        "handoff_robustness": 2
+      }
+    },
+    "dev": {"bags": 250, "positive": 48, "negative": 202, "source_fragments": 3452}
+  },
+  "predeclared_viability_rule": "The set variant must have a validation-selected zero-FP threshold, zero dev FP, at least 25% overall positive-bag recall, and at least 30% recall with four or more TP across tangential, dense-crowd and local-multiplicity residual destinations.",
+  "results": {
+    "max": {
+      "validation_threshold": 0.98,
+      "validation": {"tp": 10, "fp": 0, "fn": 6, "recall": 0.625},
+      "dev": {"tp": 41, "fp": 4, "fn": 7, "precision": 0.9111111111111111, "recall": 0.8541666666666666, "auc": 0.9420379537953796}
+    },
+    "set": {
+      "validation_threshold": 0.88,
+      "validation": {"tp": 13, "fp": 0, "fn": 3, "recall": 0.8125},
+      "dev": {
+        "tp": 42,
+        "fp": 3,
+        "fn": 6,
+        "precision": 0.9333333333333333,
+        "recall": 0.875,
+        "auc": 0.933993399339934,
+        "by_family": {
+          "tangential_edge_transfer": {"tp": 5, "fp": 0, "fn": 1},
+          "local_multiplicity": {"tp": 3, "fp": 0, "fn": 0},
+          "dense_crowd": {"tp": 7, "fp": 1, "fn": 5},
+          "multi_crossing": {"tp": 25, "fp": 2, "fn": 0},
+          "continuous_stream": {"tp": 2, "fp": 0, "fn": 0}
+        }
+      }
+    }
+  },
+  "reason": "Fragment-tolerant set aggregation recovers substantially more residual transfer signal than exact one-to-one correspondence, including 5/6 tangential and 7/12 dense-crowd positive bags. However, the frozen zero-FP validation operating point produces three false transfers on independent dev, including one dense-crowd and two multi-crossing errors. This fails the predeclared zero-dev-FP gate, so no runtime candidate, holdout, or reviewed-real replay is allowed.",
+  "lesson": "The anonymous histories contain strong transfer-existence information, but a standalone post-hoc transfer threshold is still not safe enough to decide Passage events. This closes the current post-hoc correspondence/rescue family. A future relation mechanism should combine transfer supervision with full temporal event context in one causal model rather than thresholding an auxiliary matcher.",
+  "consumed_development_seeds": [2026110551, 2026110552, 2026110561, 2026110562, 2026110563, 2026110571, 2026110572, 2026110573, 2026110574],
+  "promotion": "none_P065_retained"
+}
+
