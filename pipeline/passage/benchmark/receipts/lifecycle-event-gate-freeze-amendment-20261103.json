@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "kind": "passage_lifecycle_event_gate_freeze_amendment",
+  "date": "2026-11-03",
+  "reason": "The originally frozen evaluator could not dynamically import the frozen training helper under Python 3.12 because dataclasses requires the module in sys.modules. A loader-only fix was applied. Two successful tangential reports were then produced before the evaluator hash was durably re-frozen, so those seeds are consumed but invalid for qualification.",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "new_qualification_holdout_scored_before_amendment": false
+  },
+  "original_freeze": {
+    "path": "pipeline/passage/benchmark/receipts/lifecycle-event-gate-freeze-20261103.json",
+    "sha256": "d0da79a853949d39651008963089eeb795786e1554bee53a70e236996b33ebbc",
+    "evaluator_sha256": "d81315ee6ae4ba5d122d28902b5a87e787f06b4e85c9147b42e2308c71e1bb75"
+  },
+  "candidate": {
+    "checkpoint": "pipeline/passage/output/tmp/lifecycle-event-gate-full.pt",
+    "checkpoint_sha256": "1d084e1c23a2463a7c081054c1703df9ec9dacdfc9e62b75e87886d416671c16",
+    "source": "pipeline/passage/experiment/lifecycle_event_gate/train.py",
+    "source_sha256": "c61d820ecb2c3ff082fd54526497fc10b19cf708a36a98a7f1eceaf32f755a63",
+    "development_report": "pipeline/passage/output/tmp/lifecycle-event-gate-full.json",
+    "development_report_sha256": "05889d6efda166749fda21ef3c6c507398b913597100153658d55de8b26857f3",
+    "train_worlds": 638,
+    "dev_worlds": 302,
+    "train_candidates": 463,
+    "train_positive": 80,
+    "dev_candidates": 218,
+    "dev_positive": 29,
+    "feature_dim": 31,
+    "selected_epoch": 124,
+    "classifier_threshold": 0.95,
+    "rescue_score": 0.55,
+    "pair_window_ms": 3000.0,
+    "development_baseline": {
+      "truth_events": 391,
+      "observable_truth_events": 371,
+      "tp": 308,
+      "fp": 33,
+      "fn": 83,
+      "duplicates": 15,
+      "wrong_direction": 2,
+      "precision": 0.9032258064516129,
+      "recall": 0.7877237851662404,
+      "f1": 0.8415300546448087,
+      "by_family": {
+        "archive_failure": {
+          "tp": 8,
+          "fp": 1,
+          "fn": 0
+        },
+        "continuous_stream": {
+          "tp": 42,
+          "fp": 2,
+          "fn": 6
+        },
+        "crowded": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 4
+        },
+        "dense_crowd": {
+          "tp": 64,
+          "fp": 16,
+          "fn": 43
+        },
+        "handoff_robustness": {
+          "tp": 8,
+          "fp": 6,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 56,
+          "fp": 3,
+          "fn": 8
+        },
+        "mirrored_crowded": {
+          "tp": 17,
+          "fp": 1,
+          "fn": 1
+        },
+        "multi_crossing": {
+          "tp": 60,
+          "fp": 1,
+          "fn": 12
+        },
+        "ordinary": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 6,
+          "fp": 2,
+          "fn": 2
+        },
+        "tangential_edge_transfer": {
+          "tp": 25,
+          "fp": 0,
+          "fn": 7
+        }
+      }
+    },
+    "development_candidate": {
+      "truth_events": 391,
+      "observable_truth_events": 371,
+      "tp": 313,
+      "fp": 33,
+      "fn": 78,
+      "duplicates": 15,
+      "wrong_direction": 2,
+      "precision": 0.9046242774566474,
+      "recall": 0.8005115089514067,
+      "f1": 0.8493894165535956,
+      "by_family": {
+        "archive_failure": {
+          "tp": 8,
+          "fp": 1,
+          "fn": 0
+        },
+        "continuous_stream": {
+          "tp": 42,
+          "fp": 2,
+          "fn": 6
+        },
+        "crowded": {
+          "tp": 15,
+          "fp": 0,
+          "fn": 3
+        },
+        "dense_crowd": {
+          "tp": 65,
+          "fp": 16,
+          "fn": 42
+        },
+        "handoff_robustness": {
+          "tp": 8,
+          "fp": 6,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 57,
+          "fp": 3,
+          "fn": 7
+        },
+        "mirrored_crowded": {
+          "tp": 17,
+          "fp": 1,
+          "fn": 1
+        },
+        "multi_crossing": {
+          "tp": 60,
+          "fp": 1,
+          "fn": 12
+        },
+        "ordinary": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 6,
+          "fp": 2,
+          "fn": 2
+        },
+        "tangential_edge_transfer": {
+          "tp": 27,
+          "fp": 0,
+          "fn": 5
+        }
+      }
+    }
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "candidate_unchanged_after_invalidated_results": {
+    "checkpoint": true,
+    "classifier_threshold": true,
+    "rescue_score": true,
+    "pair_window_ms": true,
+    "features": true,
+    "training_source": true
+  },
+  "invalidated_seen_holdouts": {
+    "72303": {
+      "report_sha256": "913613760972405e1451f1d274c465640a934dc7a774833e4334d07cea64c9d3",
+      "baseline": {
+        "truth_events": 24,
+        "observable_truth_events": 24,
+        "tp": 17,
+        "fp": 1,
+        "fn": 7,
+        "duplicates": 1,
+        "wrong_direction": 0,
+        "precision": 0.9444444444444444,
+        "recall": 0.7083333333333334,
+        "f1": 0.8095238095238096,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 17,
+            "fp": 1,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 24,
+        "observable_truth_events": 24,
+        "tp": 21,
+        "fp": 1,
+        "fn": 3,
+        "duplicates": 1,
+        "wrong_direction": 0,
+        "precision": 0.9545454545454546,
+        "recall": 0.875,
+        "f1": 0.9130434782608695,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 21,
+            "fp": 1,
+            "fn": 3
+          }
+        }
+      },
+      "gate_pass_as_computed": true,
+      "turnback_events": 0
+    },
+    "72403": {
+      "report_sha256": "d85e36e235ce0e2dced227bb07299ab7962ed4ef9840d4e7a800a534c3ee13db",
+      "baseline": {
+        "truth_events": 24,
+        "observable_truth_events": 22,
+        "tp": 19,
+        "fp": 1,
+        "fn": 5,
+        "duplicates": 1,
+        "wrong_direction": 0,
+        "precision": 0.95,
+        "recall": 0.7916666666666666,
+        "f1": 0.8636363636363635,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 19,
+            "fp": 1,
+            "fn": 5
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 24,
+        "observable_truth_events": 22,
+        "tp": 20,
+        "fp": 1,
+        "fn": 4,
+        "duplicates": 1,
+        "wrong_direction": 0,
+        "precision": 0.9523809523809523,
+        "recall": 0.8333333333333334,
+        "f1": 0.888888888888889,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 4
+          }
+        }
+      },
+      "gate_pass_as_computed": true,
+      "turnback_events": 0
+    },
+    "selection_use": "none; both seeds are permanently consumed because successful scoring occurred under evaluator hash drift"
+  },
+  "evaluator": {
+    "path": "pipeline/passage/experiment/lifecycle_event_gate/evaluate_v2.py",
+    "sha256": "7c6d76711593d1639f48d845a55ec4cdcc6a561f7e30cf3734ebd22c6ce789ed",
+    "dataset_workers": 1,
+    "change": "loader-only sys.modules registration plus self-hash validation; candidate scoring logic is otherwise copied from the originally frozen evaluator"
+  },
+  "fresh_holdout_protocol": {
+    "tangential_seeds": [
+      72503,
+      72603
+    ],
+    "tangential_worlds_per_seed": 48,
+    "tangential_gate": "Per seed candidate TP >= P065 TP; FP, FN, duplicates and wrong-direction <= P065; zero candidate turnback events. Combined TP across both seeds must be strictly greater than P065.",
+    "close_seed": 93503,
+    "close_worlds": {
+      "local_multiplicity": 180,
+      "multi_crossing": 120
+    },
+    "close_gate": "Aggregate FP+FN <= P065, duplicates <= P065, wrong-direction <= P065, F1 >= P065; each family TP >= P065, FP <= P065 and FN <= P065.",
+    "broad_seed": 97103,
+    "broad_counts": {
+      "scale": 0.03,
+      "multi_crossing": 48,
+      "continuous_stream": 48,
+      "local_multiplicity": 72,
+      "handoff_robustness": 24,
+      "dense_crowd": 96,
+      "tangential_edge_transfer": 48
+    },
+    "broad_gate": "Aggregate FP+FN <= P065, duplicates <= P065, wrong-direction <= P065, F1 >= P065; every family TP >= P065, FP <= P065 and FN <= P065.",
+    "reviewed_real": "Only if every new synthetic qualification gate passes. Reviewed real may veto and may not tune classifier, threshold, rescue score, features or P065."
+  },
+  "no_rescue_tuning_after_holdout": true,
+  "production_before_gate": "P065 unchanged"
+}
