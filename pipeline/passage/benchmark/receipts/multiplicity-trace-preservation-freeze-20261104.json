@@ -1,0 +1,103 @@
+{
+  "acceptance": {
+    "failure": "Any failed check rejects before fresh holdout. Do not retune these dev seeds.",
+    "family_veto": "dense_crowd, continuous_stream, local_multiplicity, multi_crossing and tangential_edge_transfer each require FP+FN <= P065.",
+    "overall": "TP>=P065, FP<=P065, FN<=P065, duplicates<=P065, wrong_direction<=P065.",
+    "target_gain": "Combined multi_crossing+local_multiplicity TP or tangential_edge_transfer TP must strictly improve."
+  },
+  "architecture_proof_before_freeze": {
+    "epoch0_max_abs_error": 0.0,
+    "frozen_parameter_gradients": 0,
+    "person_permutation_max_abs_error": 9.5367431640625e-07,
+    "step2_trace_gradient_present": true,
+    "zero_projection_step1_trace_grad_sum": 0.0
+  },
+  "data_policy": {
+    "consumed_rendered_world_used_for_selection": false,
+    "no_rescue_tuning_after_failed_gate": true,
+    "reviewed_real_used": false,
+    "synthetic_only": true
+  },
+  "dataset": {
+    "dev": {
+      "continuous_stream": 16,
+      "dense_crowd": 40,
+      "handoff_robustness": 8,
+      "local_multiplicity": 48,
+      "multi_crossing": 24,
+      "scale": 0.001,
+      "tangential_edge_transfer": 32
+    },
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 16,
+      "local_multiplicity": 96,
+      "multi_crossing": 48,
+      "scale": 0.002,
+      "tangential_edge_transfer": 48
+    }
+  },
+  "date": "2026-11-04",
+  "historical_distinction": {
+    "P074": "Rejected temporal/head-only adaptation operated after pooled frame encoding; this experiment instead preserves anonymous slot traces before scene pooling.",
+    "posthoc_rescue": "No new settlement, matcher, transfer threshold or post-logit rescue is introduced.",
+    "relation_temporal": "Rejected all-pairs relation branch pooled relations per frame before the existing TCN; this experiment learns temporal slot traces before global pooling and uses no cross-camera pair identity."
+  },
+  "if_passes": "Freeze the selected smoke architecture/optimizer/data recipe, then generate fresh holdout seeds. Reviewed real remains veto-only after synthetic holdout passes.",
+  "kind": "passage_multiplicity_trace_slot_preservation_smoke_freeze",
+  "mechanism": {
+    "entry": "P048/P065 entry function remains exact and frozen.",
+    "epoch_zero": "Zero trace projection must reproduce P065 logits exactly.",
+    "exit_source": "P065 exit person encoder, anonymous set-pool queries, pooled frame vector, temporal stack and head remain frozen.",
+    "identity_policy": "Input person order is permutation-invariant. Numeric tracker ID, actor ID, Recognition identity, persistent identity and cross-camera identity are not features.",
+    "new_path": "Each of 2 cameras x 4 existing anonymous learned set slots is processed by one shared 32-D causal TCN with dilations [1,2,4,8]. The eight temporal slot traces are projected into a zero-initialized 64-D residual added to the frozen exit frame vector before the frozen P065 exit temporal stack.",
+    "trainable_parameters": 37344
+  },
+  "optimization": {
+    "batch_size": 8,
+    "cache_policy": "Encode frozen P065 exit frame vectors, anonymous set slots and teacher logits once; optimize only the new trace path.",
+    "decoder": "Installed P065 thresholds and peak prominence; no calibration or threshold search.",
+    "epoch_zero_eligible": true,
+    "epochs": 10,
+    "learning_rate": 0.0003,
+    "preservation": "Full P065 source preservation everywhere except supervised exit-positive heatmap support in multi_crossing, local_multiplicity and tangential_edge_transfer. Negative/control and dense/continuous contexts remain fully preserved.",
+    "source_preservation_weight": 1.0,
+    "weight_decay": 0.0001
+  },
+  "production_baseline": {
+    "changed": false,
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "question": "Can temporalizing P065 existing anonymous camera-local set slots before global scene pooling separate close same-direction exits without broad crowd/control regression?",
+  "schema_version": 1,
+  "seeds": {
+    "dev": 2026111202,
+    "model": 2026111203,
+    "train": 2026111201
+  },
+  "source": {
+    "commit": "0cd5f2172305e2f9a02e5d48463c9002d5cd69bc",
+    "helper": "pipeline/passage/experiment/multiplicity_trace_preservation/run.py",
+    "helper_sha256": "86d6bcde93a336fbefbd661109d8ecc9e7dbf8f0dc71c6a7169090464a3611e7",
+    "owner_source_count": 52,
+    "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
+  },
+  "status": "frozen_before_fresh_synthetic_smoke"
+}
