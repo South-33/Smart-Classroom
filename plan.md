@@ -914,6 +914,18 @@ with zero observed wrong joins, but its 95% zero-error upper bound is still abou
 1.22%, so <=0.1% remains unestablished. See
 `jetson/receipts/half-enrollment-v4-provisional-consensus-20261103.json`.
 
+The frozen archive adds one more non-overlapping evidence source without changing
+the candidate. Deduplicating the November 2 frozen gallery with the current
+1,452-capture gallery yields 1,603 unique captures and 937 encounters; 151
+captures / 92 encounters exist only in the older snapshot. V4 produces 27
+automatic half returns on those archived-only encounters. Source-bound review of
+all 27, including expanded all-crop checks for four compact-sheet ambiguities,
+finds no visible wrong-person admission. The cumulative reviewed v4 return sample
+therefore grows from 245 to 272 with zero observed errors. The one-sided 95%
+zero-error upper bound improves only to about 1.10%, so the <=0.1% target remains
+far from statistically established and authoritative persistence stays deferred.
+See `jetson/receipts/half-enrollment-archive-return-purity-20261103.json`.
+
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
 `model-full-review/frozen-staged-candidate-v1.json` remains the immutable v1

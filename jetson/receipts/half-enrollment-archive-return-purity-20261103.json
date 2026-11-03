@@ -1,0 +1,85 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Expand v4 wrong-person return evidence with archived native encounters that are no longer present in the current retained gallery.",
+  "candidate_id": "adaface-staged-provisional-v4",
+  "review_authority": {
+    "kind": "user_authorized_assistant_source_bound_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false
+  },
+  "sources": {
+    "older_gallery": {
+      "path": "pipeline/recognition/output/half-enrollment-20261102-1400-1600/gallery-full.sqlite3",
+      "sha256": "d3053a3ada554bb8cd8768743b3e35686bcda5cee2005b9976cdb886d5372d95"
+    },
+    "current_gallery": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/gallery-full.sqlite3",
+      "sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9"
+    },
+    "deduplication": "Capture IDs are deduplicated across both frozen galleries before one chronological v4 replay. Only encounters absent from the current gallery are eligible to extend the reviewed purity sample."
+  },
+  "archive_union": {
+    "unique_captures": 1603,
+    "unique_encounters": 937,
+    "current_gallery_captures": 1452,
+    "archived_only_captures": 151,
+    "archived_only_encounters": 92,
+    "automatic_half_returns": 318,
+    "archived_only_automatic_half_returns": 27
+  },
+  "archived_only_review": {
+    "reviewed_returns": 27,
+    "observed_wrong_person_admissions": 0,
+    "ambiguous_returns_excluded": 0,
+    "method": "Each archived-only automatic half return was reviewed against its routed profile root. Four compact-sheet ambiguities were expanded to all retained face evidence before adjudication.",
+    "encounter_ids": [
+      "bda80c8a8cc87aae",
+      "b24fc537af728dc4",
+      "74b7989317e6d1c8",
+      "4025f2af2759d96e",
+      "17865956affab1de",
+      "50034c3cd590cfb6",
+      "c6398b53c0f649aa",
+      "f44f528d82cd4a48",
+      "83bf46b8de77b595",
+      "d3d815ed21abb7c4",
+      "fa89f98042e85fc5",
+      "46fdb1bbe691151a",
+      "730e7ac706aa579a",
+      "4b2cebae94efc8ee",
+      "e2fedc0a1375e1c1",
+      "2503f4b574e1753e",
+      "036087a26cf400ec",
+      "5892d3c640a8f405",
+      "d3ee255a7520b36b",
+      "ec1490d6475406a9",
+      "da0c29e942e1d187",
+      "77e641f03c22b233",
+      "87b5a9ecb9889fc9",
+      "00273c730c7b3233",
+      "3423a4175e6418a6",
+      "9362d6832a0e8f7f",
+      "425071815ea9a5bd"
+    ]
+  },
+  "cumulative_reviewed_return_purity": {
+    "prior_reviewed_v4_returns": 245,
+    "new_archived_only_reviewed_returns": 27,
+    "reviewed_returns": 272,
+    "observed_wrong_person_admissions": 0,
+    "observed_wrong_rate": 0.0,
+    "confidence": 0.95,
+    "one_sided_zero_error_upper_bound": 0.010953292615056509,
+    "target_wrong_rate": 0.001,
+    "target_statistically_established": false,
+    "independent_zero_error_admissions_needed": 2995,
+    "independence_caution": "Repeated visits from the same people can be correlated, so the binomial bound is optimistic unless independence is justified."
+  },
+  "limits": [
+    "Assistant review is user-authorized development/evaluation truth, not independent human attestation.",
+    "Archived replay uses the current compatible full registry for one current-state shadow reconstruction; it is not a claim about what an older runtime would have known at that time.",
+    "The expanded 272-return sample still does not establish the <=0.1% population wrong-admission target.",
+    "This receipt changes no routing rules and does not enable persistent automatic identity state."
+  ],
+  "decision": "Keep v4 as the read-only shadow candidate. Archive review adds useful purity evidence but does not justify authoritative half-profile persistence yet."
+}
