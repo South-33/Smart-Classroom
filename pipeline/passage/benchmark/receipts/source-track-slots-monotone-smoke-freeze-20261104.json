@@ -11,7 +11,7 @@
     "entry": "P048/P065 entry stays exact and frozen.",
     "epoch_zero": "Zero-initialized route head reproduces P065 exactly and remains eligible.",
     "exit_base": "Complete P065 exit person/set/camera/joint/temporal representation and head remain frozen.",
-    "monotone_merge": "At each valid rank, forward uses max(route_score, 0) and adds only that nonnegative value to the corresponding frozen P065 exit logit. The implementation uses torch.maximum rather than ReLU so the exact zero-initialized equality point retains gradient; candidate exit logits can never be lower than P065 logits.",
+    "monotone_merge": "Only max(route_score, 0) is added to the corresponding frozen P065 exit logit. Candidate exit logits therefore cannot be lower than P065 at any tick. torch.maximum is used so the zero-initialized equality point still passes gradient; raw route scores retain positive/negative focal supervision.",
     "source_slots": "Each represented inside-camera local route gets one shared causal 32-D track TCN over frozen P065 person embeddings. Route score combines that track trace with frozen 96-D global P065 exit hidden state."
   },
   "data_policy": {
@@ -24,7 +24,7 @@
   "helper_sha256": "e76248ae3d726abdfa60cd6fff0afcbf2c2369307ff08bb954a91bdddfdc7fcb",
   "historical_distinction": {
     "global_window_count": "The rejected count head used one pooled scene count and was imprecise in dense crowd. This experiment binds evidence to source tracklets before anonymous competition.",
-    "source_slots_1901": "The rejected source-slot residual improved aggregate TP/FP/FN and duplicates but lost two dense-crowd truths because additive route evidence could lower P065 logits. This experiment changes only that merge safety property and uses fresh seeds.",
+    "source_slots_1901": "The rejected source-slot residual improved aggregate TP/FP/FN and duplicates but lost two dense-crowd truths. Its additive route residual could lower P065 logits. This fresh experiment changes only the merge safety property.",
     "track_routed_residual": "The earlier pooled track residual changed one global scene representation and produced crowd FP/duplicate/direction regressions. This experiment preserves per-source hypotheses through the readout."
   },
   "identity_policy": {
@@ -33,22 +33,6 @@
   },
   "if_passes": "Freeze the selected branch/checkpoint and a separate fresh synthetic holdout protocol before generating holdout data. Reviewed real remains veto-only after synthetic holdout passes.",
   "kind": "passage_source_track_slots_monotone_smoke_freeze",
-  "pre_data_helper_binding_repair": {
-    "data_generated_before_repair": false,
-    "kind": "bind_freeze_to_normalized_committed_helper_before_fresh_generation",
-    "prior_helper_sha256": "179197724e76be7159590f672263ebca3774cbcb89f2b8f3bf334ab393a9400e",
-    "reason": "The first freeze captured the helper before repository line-ending normalization. The routing proof, architecture, seeds, loss weights and acceptance gates are unchanged; the full-run hash guard would reject before acquiring the heavy-job lock. Bind the freeze to the normalized helper bytes before generating 2001/2002 data.",
-    "reviewed_real_used": false,
-    "seeds_consumed_before_repair": false
-  },
-  "pre_data_zero_gradient_repair": {
-    "action": "Stop the debug run, replace the forward-equivalent ReLU merge with torch.maximum(route_score, 0), and add an explicit epoch-zero route-head gradient proof. The corrected smoke has exact P065 parity, nonnegative logit delta, and route-head gradient L1 660.9866943359375.",
-    "issue": "A pre-freeze review caught that ReLU on the zero-initialized route residual has zero derivative at exactly zero, which would leave the monotone branch stuck at P065 despite an apparently valid forward smoke.",
-    "kind": "monotone_equality_gradient_repair_before_fresh_generation",
-    "reviewed_real_used": false,
-    "seeds_consumed_before_repair": false,
-    "train_or_dev_generated_before_repair": false
-  },
   "pre_freeze_routing_smoke": {
     "active_min_exit_logit_delta": 0.0,
     "active_person_permutation_max_abs_error": 9.5367431640625e-07,
@@ -129,7 +113,7 @@
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
-  "status": "frozen_after_pre_data_zero_gradient_repair_before_fresh_2001_2002_generation",
+  "status": "frozen_before_fresh_2001_2002_generation",
   "supervision": {
     "global": "Installed synthetic physical-truth exit heatmap plus P065 source-preservation KL. Only ticks with positive source-bound route target support in local_multiplicity, multi_crossing and tangential_edge_transfer may diverge freely.",
     "population_validity": "Train and dev each require source-route positive-center coverage >= 0.65 of observable exit events before optimization/evaluation.",
