@@ -133,7 +133,7 @@
     "Balcony parapet height and exterior color are explicit photo-informed assumptions, not surveyed geometry or calibrated photometry.",
     "Exterior backdrop appearance materially changes outside track formation and remains an uncalibrated renderer uncertainty, even when the final Passage event is stable."
   ],
-  "decision": "Keep the rendered-observation harness and the photo-supported exterior geometry, with exterior appearance explicitly uncalibrated because it changes outside tracking timing. Use 1920x1080 as the observation-fidelity default and 640x360 only for coarse sweeps, with edge-sensitive findings reconfirmed at full resolution. Do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by route position, exterior geometry, or the current camera-pitch probe.",
+  "decision": "Keep the rendered-observation harness and the photo-supported exterior geometry, with exterior appearance explicitly uncalibrated because it changes outside tracking timing. Use 1920x1080 as the observation-fidelity default and 640x360 only for coarse sweeps, with edge-sensitive findings reconfirmed at full resolution. Do not train from the single-route pilot. The reviewed extreme-edge exit remains unreproduced by constant-x route position or exterior geometry; the earlier camera-pitch fit is invalidated and must not guide calibration.",
   "render_resolution_probe": {
     "same_exit_route": "direction=exit, route_x_m=2.90, 15 FPS, 3.2 s",
     "prepared_detector_input_difference": {
@@ -213,7 +213,7 @@
     "decision": "Keep the photo-supported parapet/backdrop as a scene-geometry correction, but treat exterior appearance as an uncertainty: on the same full-resolution exit it moves outside track formation from a 400 ms to a 200 ms handoff gap while the expected exit remains correct. It does not count as model progress and does not close the reviewed source-edge mismatch."
   },
   "inside_camera_pitch_probe": {
-    "status": "diagnostic_only_not_promoted",
+    "status": "invalidated_coordinate_fit_not_promoted",
     "evidence": {
       "reviewed_session_id": "20261102_154149_abbea579",
       "real_static_corner_y_px_1080_approx": [
@@ -268,6 +268,17 @@
         "source_last_detection_confidence": 0.199951
       }
     },
-    "conclusion": "About -5 degrees matches the static room framing much better than the historical +10-degree synthetic assumption and moves detector confidence toward the reviewed case, but it makes the retained edge box wider rather than reproducing the tiny real sliver. FOV and pitch remain coupled unknowns; do not promote a pitch change from this single diagnostic."
+    "conclusion": "The rendered -5 degree trial remains a raw sensitivity result only: it lowered detector confidence but widened the retained edge box. Discard the earlier claim that it matched real room geometry. Camera FOV/pitch remain uncalibrated and require verified scene-landmark correspondences in one coordinate system.",
+    "diagnostic_error": {
+      "recorded_media_size_px": [
+        960,
+        540
+      ],
+      "passage_source_coordinate_size_px": [
+        1920,
+        1080
+      ],
+      "error": "The original room-corner diagnostic mixed review-video pixels with Passage source coordinates and also used a visually picked feature that was not established as the recovered scene corner. The inferred pitch/HFOV fit is therefore not valid calibration evidence."
+    }
   }
 }
