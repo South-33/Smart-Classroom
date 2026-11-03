@@ -6,14 +6,14 @@
     "target_gain": "Combined local_multiplicity+multi_crossing TP must strictly improve."
   },
   "architecture": {
-    "competition": "At each tick the two highest anonymous inside source-route scores are ranked. The highest source hypothesis does not change output; only max(second_score,0) may supplement overflow when at least two inside routes are represented.",
+    "competition": "At each tick the strongest represented anonymous inside source-route score may supplement overflow. Primary is never modified.",
     "decoder": "Installed P065 thresholds, peak prominence, lane reuse, decision delay and settlement remain fixed.",
-    "entry": "P048/P065 entry stays exact and frozen.",
+    "entry": "P048/P065 entry remains exact and frozen.",
     "epoch_zero": "Zero-initialized route head reproduces P065 exactly and remains eligible.",
-    "exit_base": "Complete P065 exit person/set/camera/joint/temporal representation and head remain frozen.",
-    "overflow_merge": "Candidate overflow is P065 overflow plus a nonnegative second-source residual, so it can never suppress P065.",
+    "incremental_target": "A source exit is positive only if another observable exit occurred in the preceding 1500 ms. First/isolated exits are supervised route negatives.",
+    "overflow_merge": "Candidate overflow is P065 overflow plus max(strongest_source_score,0), so it can never suppress P065.",
     "primary_ownership": "Candidate primary exit logits are exactly P065 at every tick.",
-    "source_slots": "Each represented inside-camera local route gets one shared causal 32-D track TCN over frozen P065 person embeddings. Route score combines that track trace with frozen 96-D global P065 exit hidden state."
+    "source_slots": "Each represented inside-camera local route gets one shared causal 32-D track TCN over frozen P065 person embeddings; the route score also sees frozen 96-D P065 exit scene hidden state."
   },
   "data_policy": {
     "consumed_rendered_close_pair_used_for_selection": false,
@@ -22,38 +22,50 @@
     "synthetic_only": true
   },
   "date": "2026-11-04",
-  "helper_sha256": "3bbda884bbf3e797c7ae9c70ce910eacb5cbb910c625963d24d0c43f8d02566c",
+  "helper_sha256": "727477052d269c03b19c7bb355bcdf7e7941b6e80655880856f244183ea3537e",
   "historical_distinction": {
-    "monotone_source_slots_2001": "The monotone two-lane branch preserved dense crowd and gained two multi-crossing truths but added one tangential false/duplicate event because source evidence could still modify primary.",
-    "source_slots_1901": "The first source-slot branch improved close events but could lower P065 logits and lost two dense-crowd truths.",
-    "this_test": "Primary is byte-for-byte P065. Only the second-ranked concurrent source hypothesis can add a nonnegative residual to overflow; a single source hypothesis cannot create a second event."
+    "global_count_1701": "Rejected pooled count readout ranked multiplicity but lacked crowd precision. This branch keeps source binding and trains only incremental overflow responsibility.",
+    "monotone_source_slots_2001": "Rejected because source evidence could raise both primary and overflow, gaining two multi-crossing truths but adding one tangential false event and one duplicate.",
+    "source_slots_1901": "Rejected because unconstrained source residuals could suppress P065 and lost two dense-crowd truths.",
+    "this_test": "Primary is byte-for-byte P065. Unlike the rejected global trailing-count head, the 1.5 s incremental target is bound to the current anonymous source tracklet; unlike the rejected monotone two-lane branch, only overflow may change."
   },
   "identity_policy": {
-    "oracle": "Synthetic actor identity may only assign source-track training truth. It never enters model features, inference, selection or settlement.",
-    "runtime": "Local tracker IDs are ephemeral camera-local routing keys only; numeric values never enter tensors. No persistent identity, Recognition identity, appearance ReID or cross-camera matching is used."
+    "oracle": "Synthetic actor identity may assign source-route training truth only; it never enters model features, inference, selection or settlement.",
+    "runtime": "Local tracker IDs are ephemeral camera-local routing keys only. Numeric values never enter learned tensors and are never linked across cameras."
   },
   "if_passes": "Freeze the selected branch/checkpoint and a separate fresh synthetic holdout protocol before generating holdout data. Reviewed real remains veto-only after synthetic holdout passes.",
   "kind": "passage_source_track_overflow_slots_smoke_freeze",
+  "pre_data_contract_repair": {
+    "corrected_helper_sha256": "727477052d269c03b19c7bb355bcdf7e7941b6e80655880856f244183ea3537e",
+    "kind": "replace_concurrent_second_source_contract_with_incremental_overflow_contract_before_generation",
+    "prior_helper_sha256": "3bbda884bbf3e797c7ae9c70ce910eacb5cbb910c625963d24d0c43f8d02566c",
+    "reason": "The first committed freeze described a second-highest-concurrent-source design. Before any 2101/2102 generation, review showed that concurrent heatmap support is not guaranteed for the reproduced 688 ms sequential pair. The authoritative test instead keeps primary exact and binds overflow evidence to a source exit that is second-or-later within the already-studied 1.5 s window.",
+    "reviewed_real_used": false,
+    "seeds_consumed_before_repair": false,
+    "train_or_dev_generated_before_repair": false
+  },
   "pre_freeze_routing_smoke": {
+    "active_max_overflow_logit_delta": 0.9496431350708008,
     "active_min_overflow_logit_delta": 0.0,
     "active_person_permutation_max_abs_error": 9.5367431640625e-07,
     "active_primary_max_abs_error": 0.0,
     "active_route_renumber_max_abs_error": 0.0,
     "epoch0_max_abs_error_vs_p065_exit": 0.0,
-    "epoch0_route_head_grad_l1": 404.0224304199219,
+    "epoch0_route_head_grad_l1": 1264.7803955078125,
     "feature_tensor_parity": true,
-    "identity_policy": "camera-local numeric track IDs are routing keys only; values never enter learned tensors and are never linked across cameras",
+    "identity_policy": "camera-local tracker IDs are converted to arbitrary routing labels used only for equality/grouping; label values are never learned features and are never linked across cameras",
+    "incremental_multiplicity_events": 3,
     "observable_exit_events": 10,
     "person_permutation_max_abs_error": 9.5367431640625e-07,
     "route_renumber_max_abs_error": 0.0,
-    "source_route_positive_centers": 10,
+    "source_route_positive_centers": 3,
     "source_route_supervised_ticks": 6054,
     "track_birth_shift_max_abs_error": 0.0,
     "worlds": 15
   },
   "production_baseline": {
     "changed": false,
-    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "path": "pipeline\\passage\\scene_crossing_p065_frozen_direction_heads.pt",
     "peak_prominence": 0.25,
     "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
     "thresholds": [
@@ -84,6 +96,7 @@
     "learning_rate": 0.0003,
     "min_route_positive_center_coverage": 0.65,
     "model_seed": 2026112103,
+    "multiplicity_window_ms": 1500.0,
     "route_supervision_weight": 0.5,
     "source_fps": [
       15.0,
@@ -109,16 +122,17 @@
     "train_seed": 2026112101,
     "weight_decay": 0.0001
   },
-  "question": "Can a second-ranked anonymous inside source-track hypothesis raise only P065 overflow and recover close same-direction multiplicity while leaving primary event ownership exact?",
+  "question": "Can a source-bound second-or-later exit target raise only P065 overflow and recover close sequential multiplicity while leaving primary event ownership exact?",
   "schema_version": 1,
   "source_binding": {
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
-  "status": "frozen_before_fresh_2101_2102_generation",
+  "status": "frozen_after_pre_data_incremental_overflow_contract_repair_before_fresh_2101_2102_generation",
   "supervision": {
-    "global_preservation": "P065 source-preservation KL remains active. Global divergence is permitted only on positive route-target ticks in the predeclared local-multiplicity, multi-crossing and tangential-edge-transfer families.",
-    "population_validity": "Train and dev each require source-route positive-center coverage >=0.65 of observable exit events before optimization/evaluation.",
-    "source_route": "Every unambiguous inside source end-track is supervised as exit/non-exit using synthetic scorer truth; observable exits receive the existing delayed heatmap target. Missing target-window representation is left unsupervised rather than made negative."
+    "global_preservation": "P065 source-preservation KL is full except on positive incremental route-target ticks, where overflow is allowed to diverge. Primary is structurally exact regardless of preservation mode.",
+    "optimization": "Select minimum fresh synthetic dev objective = source-preservation KL + 0.5 * source-route focal. The old scene heatmap focal is not optimized by this branch.",
+    "population_validity": "Train and dev each require represented positive-center coverage >=0.65 of observable incremental-multiplicity exits before optimization/evaluation.",
+    "source_route": "Synthetic scorer truth labels unambiguous inside source end-tracks. Observable exits are positive only when another observable exit occurred during the preceding 1500 ms; first/isolated exits and non-exits are negatives. Incremental exits whose source token is absent from the delayed target window remain unsupervised."
   }
 }
