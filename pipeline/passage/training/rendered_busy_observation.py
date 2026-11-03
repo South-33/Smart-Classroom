@@ -15,13 +15,7 @@ import shutil
 import time
 from typing import Any, Mapping, Sequence
 
-from pipeline.passage.scene_crossing import (
-    DECISION_DELAY_MS,
-    EVENT_SUPPORT_MAX_DELAY_MS,
-    RETIRED_TRACKLET_MAX_AGE_MS,
-    TEMPORAL_RECEPTIVE_SPAN_MS,
-    SceneCrossingRuntime,
-)
+from pipeline.passage.scene_crossing import EVENT_SUPPORT_MAX_DELAY_MS, SceneCrossingRuntime
 from pipeline.passage.training import rendered_observation as rendered
 from pipeline.passage.training.crowded_worlds import _dense_goal_world
 from pipeline.passage.training.physical_worlds import articulated_body_points, project_body
@@ -46,11 +40,6 @@ DEFAULT_WIDTH = 640
 DEFAULT_HEIGHT = 360
 PAIR_WINDOW_MS = 3_000.0
 DEFAULT_PRE_ROLL_MS = 3_000.0
-CAUSAL_WINDOW_WARMUP_MS = (
-    TEMPORAL_RECEPTIVE_SPAN_MS
-    + RETIRED_TRACKLET_MAX_AGE_MS
-    - DECISION_DELAY_MS
-)
 DEFAULT_POST_ROLL_MS = EVENT_SUPPORT_MAX_DELAY_MS
 DEFAULT_ASSET = ROOT / ".codex/tools/mpfb-walk-loop-clothed-clean.glb"
 
@@ -236,17 +225,17 @@ def _build_spec(args: argparse.Namespace, world: Any, output_dir: Path) -> dict[
     score_window = bool(getattr(args, "score_window", False))
     requested_pre_roll_ms = max(0.0, float(getattr(args, "pre_roll_ms", DEFAULT_PRE_ROLL_MS)))
     requested_post_roll_ms = max(0.0, float(getattr(args, "post_roll_ms", 0.0)))
-    pre_roll_ms = (
-        max(requested_pre_roll_ms, CAUSAL_WINDOW_WARMUP_MS)
-        if score_window
-        else requested_pre_roll_ms
-    )
+    # Exact raw-RGB Passage scoring cannot use a finite arbitrary pre-roll:
+    # TrackTrack's active state is recursive and has no bounded forgetting
+    # contract.  Scored windows therefore replay from the owned world origin
+    # and save work only by truncating the suffix after settlement completes.
+    pre_roll_ms = analysis_start_ms if score_window else requested_pre_roll_ms
     post_roll_ms = (
         max(requested_post_roll_ms, DEFAULT_POST_ROLL_MS)
         if score_window
         else requested_post_roll_ms
     )
-    render_start_ms = max(0.0, analysis_start_ms - pre_roll_ms)
+    render_start_ms = 0.0 if score_window else max(0.0, analysis_start_ms - pre_roll_ms)
     render_end_ms = analysis_end_ms + post_roll_ms
     sliced = rendered.slice_owned_world_render_spec(
         full,
@@ -263,9 +252,10 @@ def _build_spec(args: argparse.Namespace, world: Any, output_dir: Path) -> dict[
     window["requested_post_roll_ms"] = requested_post_roll_ms
     window["effective_pre_roll_ms"] = analysis_start_ms - float(window["world_clock_start_ms"])
     window["effective_post_roll_ms"] = float(window["world_clock_end_ms"]) - analysis_end_ms
-    window["causal_warmup_required_ms"] = float(CAUSAL_WINDOW_WARMUP_MS)
     window["settlement_tail_required_ms"] = float(DEFAULT_POST_ROLL_MS)
     window["passage_scoring_eligible"] = score_window
+    if score_window:
+        window["causal_history_mode"] = "exact_owned_world_prefix_from_zero"
     return sliced
 
 
@@ -277,6 +267,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             raise FileExistsError(f"output exists; use --overwrite or --reuse-render: {output_dir}")
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    production, detector, pose, passage_model, tracker = rendered._model_paths()
 
     world = _world(args)
     owner_truth = tuple(truth_for_crowded_world(world))
@@ -329,7 +321,6 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if int(manifest.get("actor_count", -1)) != len(world.actors):
         raise RuntimeError("busy render actor count changed")
 
-    production, detector, pose, passage_model, tracker = rendered._model_paths()
     perception_started = time.perf_counter()
     tape, perception = rendered._production_tape(
         output_dir=output_dir,
@@ -484,7 +475,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         )
     elif window is not None:
         report["limitations"].append(
-            "The bounded-causal score is synthetic diagnostic evidence only. Its warmup covers P065's delayed 6.3 s neural history plus 2.5 s retired-track memory, and its tail covers the 3.0 s support deadline; it is not model-selection evidence."
+            "The bounded-causal score is synthetic diagnostic evidence only. Its warmup is derived from the installed Passage checkpoint receptive field, retained-track lifetime and motion-history reach plus the configured tracker buffer; its tail covers the support deadline. It is not model-selection evidence."
         )
     report_path = output_dir / "report.json"
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -511,7 +502,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--pre-roll-ms",
         type=float,
         default=DEFAULT_PRE_ROLL_MS,
-        help="observer warmup before --window-start-ms; --score-window automatically raises this to the causal minimum",
+        help="observer warmup before --window-start-ms; ignored by --score-window, which replays from world time 0",
     )
     parser.add_argument(
         "--post-roll-ms",

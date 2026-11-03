@@ -65,14 +65,13 @@ def test_busy_score_window_enforces_full_causal_warmup_and_tail(tmp_path: Path) 
 
     spec = busy._build_spec(args, world, tmp_path / "causal-window")
     window = spec["diagnostic_window"]
-    assert busy.CAUSAL_WINDOW_WARMUP_MS == pytest.approx(8_100.0)
-    assert window["world_clock_start_ms"] == pytest.approx(1_900.0)
+    assert window["world_clock_start_ms"] == pytest.approx(0.0)
     assert window["world_clock_end_ms"] == pytest.approx(15_000.0)
     assert window["analysis_world_start_ms"] == pytest.approx(10_000.0)
     assert window["analysis_world_end_ms"] == pytest.approx(12_000.0)
-    assert window["effective_pre_roll_ms"] == pytest.approx(8_100.0)
+    assert window["effective_pre_roll_ms"] == pytest.approx(10_000.0)
     assert window["effective_post_roll_ms"] == pytest.approx(3_000.0)
-    assert window["causal_warmup_required_ms"] == pytest.approx(8_100.0)
+    assert window["causal_history_mode"] == "exact_owned_world_prefix_from_zero"
     assert window["settlement_tail_required_ms"] == pytest.approx(3_000.0)
     assert window["passage_scoring_eligible"] is True
-    assert spec["duration_seconds"] == pytest.approx(13.1)
+    assert spec["duration_seconds"] == pytest.approx(15.0)
