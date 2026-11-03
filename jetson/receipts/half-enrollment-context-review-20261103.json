@@ -1,0 +1,166 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Make assistant-led half-profile review reproducible and determine whether the remaining fragmentation can be repaired safely without weakening purity.",
+  "status": "fragmentation_confirmed_no_safe_automatic_consolidation_rule",
+  "source_commit": "339b1a1c",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false,
+    "policy": "Review is downstream evaluation/development truth only. Uncertain pairs remain unresolved and never route lifecycle decisions."
+  },
+  "packet": {
+    "routing_input_captures": 1405,
+    "full_profiles_loaded": 6,
+    "half_profiles": 87,
+    "locked_half_profiles": 37,
+    "profile_sheets": 87,
+    "pair_risks": 3741,
+    "nearest_pair_sheets": 77,
+    "top_pair_sheets": 50,
+    "overview_sheets": 4,
+    "manifest_path": "pipeline/recognition/output/half-lifecycle-review-main-20261103/manifest.json",
+    "manifest_sha256": "151d9035976474a5ce05577e83f967332b2b10363c9b29a5d39dc4d523f7e32a"
+  },
+  "review_method": [
+    "Derive the frozen v2 lifecycle before any review decision.",
+    "Show exact frozen references and one deterministic representative per admitted encounter.",
+    "Where saved capture scenes exist, show exact same-exposure person context after validating the stored scene hash.",
+    "Rank every cross-profile AdaFace pair and show each profile's nearest rival.",
+    "Mark same-run/same-slot overlapping capture intervals as physically impossible same-person pairs.",
+    "Use an orthogonal embedding only as an audit ranker to surface low-AdaFace pairs; it never routes or merges profiles.",
+    "Force no decision when face/context/timing evidence remains ambiguous."
+  ],
+  "reviewed_examples": {
+    "high_confidence_fragmentation_candidates": [
+      {
+        "left": "half:0046",
+        "right": "half:0054",
+        "adaface_max_similarity": 0.186,
+        "review": "likely_same_person"
+      },
+      {
+        "left": "half:0008",
+        "right": "half:0065",
+        "adaface_max_similarity": 0.181,
+        "review": "likely_same_person",
+        "note": "Separate profiles recur seven minutes apart on 2026-10-26 with strongly consistent face appearance."
+      },
+      {
+        "left": "half:0070",
+        "right": "half:0072",
+        "adaface_max_similarity": 0.124,
+        "review": "likely_same_person",
+        "note": "Separate profiles occur on the same day several hours apart with strongly consistent face appearance."
+      },
+      {
+        "left": "half:0041",
+        "right": "half:0077",
+        "adaface_max_similarity": 0.373,
+        "review": "likely_same_person"
+      }
+    ],
+    "high_confidence_different_examples": [
+      {
+        "left": "half:0026",
+        "right": "half:0068",
+        "adaface_max_similarity": 0.633,
+        "review": "different_people"
+      },
+      {
+        "left": "half:0041",
+        "right": "half:0080",
+        "adaface_max_similarity": 0.418,
+        "review": "different_people"
+      },
+      {
+        "left": "half:0036",
+        "right": "half:0081",
+        "adaface_max_similarity": 0.356,
+        "review": "different_people"
+      },
+      {
+        "left": "half:0034",
+        "right": "half:0085",
+        "adaface_max_similarity": 0.347,
+        "review": "different_people",
+        "note": "Profiles occur only minutes apart on 2026-11-03 and source context shows different people/clothing."
+      },
+      {
+        "left": "half:0028",
+        "right": "half:0032",
+        "adaface_max_similarity": 0.348,
+        "review": "different_people"
+      },
+      {
+        "left": "half:0017",
+        "right": "half:0033",
+        "adaface_max_similarity": 0.343,
+        "review": "different_people"
+      }
+    ],
+    "uncertain_examples": [
+      ["half:0047", "half:0084"],
+      ["half:0016", "half:0075"],
+      ["half:0050", "half:0083"],
+      ["half:0056", "half:0059"],
+      ["half:0006", "half:0030"],
+      ["half:0005", "half:0019"]
+    ]
+  },
+  "rejected_repairs": [
+    {
+      "idea": "Lower or retune AdaFace similarity thresholds",
+      "result": "rejected",
+      "reason": "Reviewed different-person pairs reach about 0.633 while likely same-person split pairs can be as low as about 0.124. No scalar threshold can repair the splits while preserving purity."
+    },
+    {
+      "idea": "Refresh AdaFace references from later strict returns",
+      "result": "rejected",
+      "reason": "Adding prior strict bridge crops did not materially raise later split-creation similarities for tested profiles."
+    },
+    {
+      "idea": "AdaFace flip averaging / CLAHE normalization",
+      "result": "rejected",
+      "reason": "Some same-person scores improved, but hard different-person pairs remained as similar or more similar."
+    },
+    {
+      "idea": "SFace as a second routing model",
+      "result": "rejected",
+      "reason": "Useful as an audit ranker, but reviewed same/different profile scores overlap. It does not earn runtime complexity or a routing threshold."
+    },
+    {
+      "idea": "AuraFace-v1 as a replacement routing model",
+      "result": "rejected",
+      "model_sha256": "a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60",
+      "reason": "On the conservative reviewed set, same-person max similarity reached as low as 0.3844 while a clearly different pair reached 0.6772; every tested profile statistic had negative separation."
+    },
+    {
+      "idea": "CLAHE HOG / low-frequency DCT / landmark geometry consolidation",
+      "result": "rejected",
+      "reason": "A tiny reviewed subset could be fit conservatively, but the resulting all-pairs rule proposed 111 merges over 3741 profile pairs, including obvious unrelated people."
+    }
+  ],
+  "decision": "Keep staged candidate v2 unchanged and keep automatic half identities shadow/read-only. Accept the context-rich review harness as the durable evaluation tool. The remaining problem is representation-level fragmentation; do not trade purity for coverage by lowering thresholds or adding an unvalidated merge layer.",
+  "sources": {
+    "gallery": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/gallery-full.sqlite3",
+      "sha256": "b109d53f9332f90ac6d2723337070a97c4210407cadb4e76097c8517863bf796"
+    },
+    "registry": {
+      "path": "pipeline/recognition/output/half-enrollment-20261103-0955-1216/enrollment-registry.json",
+      "sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add"
+    },
+    "candidate": {
+      "path": "pipeline/recognition/staged_half_candidate_v2.json",
+      "sha256": "abe3f118e73cecb97843050988e3fb4199d05f26c0b72fba34a14d932129b389"
+    }
+  },
+  "limits": [
+    "Assistant review is explicitly authorized by the user but is not external human attestation.",
+    "Pair review establishes concrete fragmentation examples; it is not yet an exhaustive person-level partition of all 87 profiles.",
+    "The <=0.1% wrong-person-admission target still requires substantially more reviewed independent admissions/returns.",
+    "No rejected comparator was deployed or allowed to route lifecycle state."
+  ]
+}

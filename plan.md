@@ -751,14 +751,16 @@ The evaluation contract for this first useful native test remains:
 
 This closes natural acquisition as the immediate blocker and gives encouraging
 multi-day continuity evidence, but it does not justify persistent production
-half identities yet. The remaining acceptance gap is independent identity truth
-and sample size: the 13 apparent return events cannot establish the <=0.1%
-wrong-person-admission target, nor can this convenience sample establish that
-90% of people have one pure useful profile by the third clear visit. Keep v2
-frozen, keep collecting ordinary native traffic, and score later source-bound
-windows without routing from review. Persistent half-profile state and the
-admin-facing half-to-full continuity step remain deferred until independent
-review supports those purity and coverage claims.
+half identities yet. The user has explicitly authorized source-bound assistant
+visual review as development/evaluation truth; keep that provenance explicit
+and do not call it independent human attestation. The remaining acceptance gap
+is sample size plus representation-level fragmentation: the small reviewed
+return set cannot establish the <=0.1% wrong-person-admission target, nor can it
+establish that 90% of people have one pure useful profile by the third clear
+visit. Keep v2 frozen, keep collecting ordinary native traffic, and score later
+source-bound windows without routing from review. Persistent half-profile state
+and the admin-facing half-to-full continuity step remain deferred until the
+reviewed purity and coverage evidence supports those claims.
 
 The operator read path can still advance without crossing that evidence boundary.
 `candidate_review_payload` now computes the same frozen v2 routing as a separate
@@ -772,6 +774,19 @@ enrollment. This makes live v2 behavior continuously observable without claiming
 that automatic half identities are production-authoritative. The deployed
 full-alignment verification is recorded in
 `jetson/receipts/half-enrollment-shadow-view-20261103.json`.
+
+The review path is source-bound as well. Run
+`python -m pipeline.recognition.half_lifecycle_review` on a frozen gallery and
+registry to derive v2 first, then inspect exact references, deterministic
+encounter representatives, same-exposure person context where the frozen scene
+exists, every profile's nearest rival and physically impossible overlapping
+profile pairs. This broader review corrected several face-only false duplicate
+calls while also finding convincing split-profile candidates at AdaFace
+similarities far below any safe threshold. Reference refresh, AdaFace
+flip/CLAHE augmentation, SFace, AuraFace-v1 and simple HOG/DCT/landmark
+consolidation all fail to separate the reviewed same/different cases safely.
+Keep v2 unchanged rather than trading purity for coverage. See
+`jetson/receipts/half-enrollment-context-review-20261103.json`.
 
 The primary question was whether extra native identity-grade captures raise pure
 profile establishment and resolved-return coverage under those frozen rules.
