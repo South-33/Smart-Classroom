@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "passage_p063_balanced_tangential_experiment_freeze",
+  "date": "2026-11-03",
+  "status": "frozen_before_candidate_scoring",
+  "question": "Does a fresh strict P063-style exit model trained with the corrected matched tangential exits and turnbacks retain the target edge-exit gain without the positive-only candidate's broad false-event and duplicate cost?",
+  "data_policy": "Synthetic-only optimization, epoch selection, calibration and model-selection gates. Reviewed recordings are excluded until all synthetic gates are frozen and scored, and cannot change weights, epochs, thresholds or gate criteria.",
+  "production_baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "training": {
+    "helper": ".codex/tools/train-p063-tangential-strict.py",
+    "helper_sha256": "0a4bdf977fd3bf09de65240093785e55332d30370a0855b7f0be0a7388747e2d",
+    "command_policy": "--dataset-workers 1 --output-tag balanced-corrected; do not pass --tangential-exits-only",
+    "train_seed": 202611041,
+    "dev_seed": 202611042,
+    "expected_train_worlds": 784,
+    "expected_dev_worlds": 288,
+    "tangential_train_worlds": 128,
+    "tangential_dev_worlds": 48,
+    "matched_turnbacks_removed": false,
+    "initialization": "deterministic random / from scratch",
+    "learned_input_contract": "P063-style: direct detector confidence, pose and association columns [6,68) excluded; box geometry and causal motion/presence features retained"
+  },
+  "directional_composition": {
+    "entry": "Exact frozen P048 entry function",
+    "shared_peak_prominence": 0.25,
+    "calibration": "Vary only candidate exit primary/overflow thresholds on the exact matched synthetic development set after P048-entry composition. P048 entry thresholds remain fixed."
+  },
+  "fresh_synthetic_gates": {
+    "tangential": {
+      "base_seeds": [71603, 71703],
+      "worlds_per_seed": 48,
+      "paired_baseline": "Score P065 and candidate on the same generated observations for each seed.",
+      "acceptance": "On each seed candidate TP must be >= P065, FP <= P065, FN <= P065, duplicates <= P065 and wrong-direction <= P065. No candidate false event may occur on a matched turnback control. Combined candidate TP across both seeds must be strictly greater than P065."
+    },
+    "close_event": {
+      "base_seed": 89103,
+      "population": "180 local-multiplicity worlds plus 120 multi-crossing worlds; identical examples/support for P065 and candidate",
+      "acceptance": "Candidate FP+FN must be <= P065, duplicates <= P065, wrong-direction <= P065 and F1 >= P065."
+    },
+    "broad_runtime": {
+      "base_seed": 93103,
+      "population": {
+        "scale": 0.03,
+        "multi_crossing": 48,
+        "continuous_stream": 48,
+        "local_multiplicity": 72,
+        "handoff_robustness": 24,
+        "dense_crowd": 96,
+        "tangential_edge_transfer": 48
+      },
+      "acceptance": "Candidate FP+FN must be <= P065, duplicates <= P065, wrong-direction <= P065 and F1 >= P065. Dense-crowd, continuous-stream and local-multiplicity family FP+FN must each be <= their paired P065 baselines so target-family gains cannot hide a repeat of the known broad regression."
+    }
+  },
+  "reviewed_real_after_synthetic": "Only if every fresh synthetic gate passes, run one frozen reviewed-real replay for evaluation. Do not alter the candidate afterward. A reviewed-real regression can veto deployment but cannot trigger clip-specific tuning or threshold changes.",
+  "failure_policy": "If any fresh synthetic acceptance gate fails, reject the candidate and retain P065. Do not rescue it by tuning thresholds on a failed holdout."
+}
