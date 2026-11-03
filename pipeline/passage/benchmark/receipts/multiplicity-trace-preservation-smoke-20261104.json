@@ -173,6 +173,11 @@
   },
   "checkpoint": "pipeline\\passage\\output\\tmp\\multiplicity-trace-preservation-smoke-20261104.pt",
   "checkpoint_sha256": "b4031a6a1cf936d5fb822f58a0feb9a4f483de9ab5389f4c18b55c701c99b65f",
+  "cleanup": {
+    "branch_checkpoint_retained": false,
+    "experiment_helper_retained": false,
+    "reason": "Rejected before holdout under the frozen smoke rule; durable protocol/result receipts and owner summary are sufficient."
+  },
   "decision": "reject_before_holdout",
   "dev_summary": {
     "families": {
