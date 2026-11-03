@@ -1,0 +1,89 @@
+{
+  "acceptance": {
+    "close_family_dev_tp_min": 2,
+    "dense_crowd_dev_fp_max": 0,
+    "failure": "Reject before runtime splitting. Do not retune these dev seeds or the fixed 0.5 boundary.",
+    "fixed_boundary_dev_fp_max": 0,
+    "fixed_boundary_dev_tp_min": 3,
+    "overall_ap_min": 0.8,
+    "overall_auc_min": 0.95
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_training",
+  "failure": {
+    "frozen_min_positive_source_coverage": 0.8,
+    "message": "train positive source coverage 0.300 is below frozen minimum 0.800",
+    "observed_train_positive_source_coverage": 0.3,
+    "type": "RuntimeError"
+  },
+  "failure_stage": "frozen_train_population_gate",
+  "helper_sha256": "5480ad6fa4eafc7aa0299cee0a2e9f56d3d39356a62c0fe9de26c4c296fada59",
+  "kind": "passage_event_conditioned_multiplicity_population_rejection",
+  "lesson": "Conditioning multiplicity on an existing P065 event avoids free-standing residual clusters, but the proposed nearby source-end set is not reliably observable at the frozen decision contract. The broad fresh train population represented all extra source ends for only 30% of positive split events, far below the predeclared 80% gate. Stop before fitting a classifier. Do not lower the coverage gate or reuse 2501/2502.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 32,
+    "candidate_hidden_dim": 64,
+    "candidate_window_ms": 1800.0,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 40,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026112502,
+    "epochs": 10,
+    "event_hidden_dim": 64,
+    "learning_rate": 0.0003,
+    "min_dev_positive_events": 6,
+    "min_positive_source_coverage": 0.8,
+    "min_train_positive_events": 12,
+    "model_seed": 2026112503,
+    "multiplicity_window_ms": 1500.0,
+    "source_end_token_slack_ms": 350.0,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 24
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026112501,
+    "validation_modulus": 5,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed_disposition": {
+    "dev_seed_2026112502": "consumed_population_generation_do_not_reuse",
+    "model_seed_2026112503": "not_reached_but_retired_with_failed_protocol_do_not_reuse",
+    "train_seed_2026112501": "consumed_population_generation_do_not_reuse"
+  },
+  "selection_state": {
+    "class_weight_selected": false,
+    "classifier_training_started": false,
+    "epoch_selected": false,
+    "independent_dev_scored": false,
+    "runtime_split_built": false,
+    "threshold_selected": false
+  },
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true
+}
