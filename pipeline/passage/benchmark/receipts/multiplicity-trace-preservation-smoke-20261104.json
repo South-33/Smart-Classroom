@@ -172,6 +172,8 @@
     "wrong_direction": 3
   },
   "checkpoint": "pipeline\\passage\\output\\tmp\\multiplicity-trace-preservation-smoke-20261104.pt",
+  "checkpoint_cleanup_reason": "Selected epoch is 0/P065 and the frozen smoke failed target_strict_gain; rejected branch bytes are not retained.",
+  "checkpoint_retained": false,
   "checkpoint_sha256": "b4031a6a1cf936d5fb822f58a0feb9a4f483de9ab5389f4c18b55c701c99b65f",
   "cleanup": {
     "branch_checkpoint_retained": false,
@@ -340,6 +342,7 @@
     }
   ],
   "kind": "passage_anonymous_trace_slot_preservation_smoke",
+  "next": "Do not retune these seeds or rerun same anonymous set-slot residual. A distinct future representation may temporalize camera-local tracklets before anonymous pooling, using local tracker IDs only as ephemeral state keys and never as numeric features.",
   "policy": "Fresh synthetic smoke only. Installed decoder fixed. No threshold rescue, no holdout unless this predeclared gate passes, and no reviewed-real replay before all synthetic gates pass.",
   "production_action": "none_P065_retained",
   "reviewed_real_used": false,
