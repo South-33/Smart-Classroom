@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "kind": "passage_transfer_bag_population_gate",
+  "date": "2026-11-03",
+  "decision": "stop_before_training",
+  "data_policy": {
+    "synthetic_only": true,
+    "reviewed_real_used": false,
+    "model_trained": false,
+    "threshold_selected": false,
+    "holdout_used": false,
+    "scorer_identity_use": "same-actor bag census label only; never a runtime or model input"
+  },
+  "source_snapshot": {
+    "commit": "050ede9d",
+    "experiment_source_sha256": "d578590dd4eed63682b329ee553e4dc383c05770da983800c84795f5035121a8"
+  },
+  "seeds": {
+    "train": 2026110551,
+    "dev": 2026110552,
+    "model_reserved_but_unused": 2026110553
+  },
+  "population": {
+    "train_worlds": 384,
+    "dev_worlds": 272,
+    "fit_bags": {"total": 315, "positive": 43, "negative": 272},
+    "validation_bags": {
+      "total": 71,
+      "positive": 14,
+      "negative": 57,
+      "positive_by_family": {
+        "tangential_edge_transfer": 2,
+        "local_multiplicity": 2,
+        "dense_crowd": 5,
+        "multi_crossing": 4,
+        "continuous_stream": 1
+      }
+    },
+    "dev_bags": {"total": 266, "positive": 51, "negative": 215}
+  },
+  "predeclared_validation_gate": "at least 10 positive validation bags, including at least 3 tangential positives and at least 3 combined dense-crowd/local-multiplicity positives",
+  "failure": "The validation split had only two positive tangential residual bags, so the target-representative population gate failed before any model training or threshold selection.",
+  "harness_lesson": "The prototype generated the independent dev population before checking the validation census. Future attempts must gate fit/validation coverage first, then generate dev only after the selection population is accepted. Do not lower the validation requirement on these consumed seeds.",
+  "consumed_development_seeds": [2026110551, 2026110552],
+  "promotion": "none_P065_retained"
+}
