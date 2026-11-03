@@ -1,4 +1,4 @@
-﻿"""Fresh synthetic smoke for anonymous camera-local trace preservation.
+"""Fresh synthetic smoke for anonymous camera-local trace preservation.
 
 P065 pools people into camera/set summaries before learned temporal processing.
 This experiment keeps the frozen P065 person encoder and anonymous set pool, then
@@ -387,9 +387,9 @@ def main(argv: list[str] | None = None) -> None:
     if not FREEZE.is_file():
         raise FileNotFoundError(f"frozen protocol missing: {FREEZE}")
     freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
-    if freeze["helper"]["sha256"] != sha256_file(Path(__file__)):
+    if freeze["source"]["helper_sha256"] != sha256_file(Path(__file__)):
         raise RuntimeError("trace-preservation helper changed after protocol freeze")
-    if freeze["source_model"]["sha256"] != sha256_file(SOURCE):
+    if freeze["production_baseline"]["sha256"] != sha256_file(SOURCE):
         raise RuntimeError("P065 source changed after protocol freeze")
     if args.prepare_only:
         print(json.dumps(freeze, indent=2, sort_keys=True))

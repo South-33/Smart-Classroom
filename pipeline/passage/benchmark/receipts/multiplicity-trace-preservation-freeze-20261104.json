@@ -70,6 +70,7 @@
     "source_preservation_weight": 1.0,
     "weight_decay": 0.0001
   },
+  "pre_smoke_harness_fix": "Corrected freeze-schema lookup before any train/dev dataset generation; protocol, seeds, architecture and acceptance are unchanged.",
   "production_baseline": {
     "changed": false,
     "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
@@ -95,7 +96,7 @@
   "source": {
     "commit": "0cd5f2172305e2f9a02e5d48463c9002d5cd69bc",
     "helper": "pipeline/passage/experiment/multiplicity_trace_preservation/run.py",
-    "helper_sha256": "86d6bcde93a336fbefbd661109d8ecc9e7dbf8f0dc71c6a7169090464a3611e7",
+    "helper_sha256": "92f9ed68d4364eb680fbc3e9b38bf8b3534cd2504a03d4afbd51fbc8b770a269",
     "owner_source_count": 52,
     "owner_sources_sha256": "e7def44cafb508388b5273e680cf88ad9c4a4a2c3d872b3ce137d43607d078f1"
   },
