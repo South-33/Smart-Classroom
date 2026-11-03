@@ -252,10 +252,57 @@ def review_plan(
             str(row["profile_id"]),
         )
     )
+    unresolved_risks: list[dict[str, Any]] = []
+    profile_ids_set = {str(row["profile_id"]) for row in profiles}
+    for decision in lifecycle.get("trace") or []:
+        if decision.get("target") is not None:
+            continue
+        encounter_id = str(decision["encounter_id"])
+        encounter_rows = by_encounter.get(encounter_id, [])
+        if not encounter_rows:
+            continue
+        half_ranked = [
+            (str(candidate), float(score))
+            for candidate, score in decision.get("half_best") or []
+        ]
+        full_ranked = [
+            (str(candidate), float(score))
+            for candidate, score in decision.get("full_best") or []
+        ]
+        top_half = next(
+            (
+                (candidate, score)
+                for candidate, score in half_ranked
+                if candidate in profile_ids_set
+            ),
+            None,
+        )
+        representative = _representative(encounter_rows)
+        unresolved_risks.append(
+            {
+                "encounter_id": encounter_id,
+                "reason": str(decision["reason"]),
+                "strong": int(decision["strong"]),
+                "representative_capture_id": str(representative["capture_id"]),
+                "top_half_profile_id": None if top_half is None else top_half[0],
+                "top_half_score": None if top_half is None else top_half[1],
+                "half_best": half_ranked,
+                "full_best": full_ranked,
+            }
+        )
+    unresolved_risks.sort(
+        key=lambda row: (
+            row["top_half_score"] is None,
+            -float(row["top_half_score"] or -1.0),
+            -int(row["strong"]),
+            str(row["encounter_id"]),
+        )
+    )
     return {
         "profiles": profiles,
         "pair_risks": pair_risks,
         "nearest_pair_risks": nearest_pair_risks,
+        "unresolved_risks": unresolved_risks,
     }
 
 
@@ -448,6 +495,59 @@ def _pair_sheet(
     image.save(output, quality=92)
 
 
+def _unresolved_sheet(
+    database: sqlite3.Connection,
+    risk: Mapping[str, Any],
+    candidate: Mapping[str, Any],
+    output: Path,
+) -> None:
+    width, height = 150, 168
+    columns = 6
+    image = Image.new("RGB", (columns * width, 56 + 2 * height), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default()
+    score = risk.get("top_half_score")
+    score_text = "-" if score is None else f"{float(score):.3f}"
+    draw.text(
+        (8, 8),
+        (
+            f"unresolved {str(risk['encounter_id'])[:8]}  "
+            f"reason={risk['reason']}  half={score_text}"
+        ),
+        fill="black",
+        font=font,
+    )
+    capture_id = str(risk["representative_capture_id"])
+    query_items: list[tuple[str, Image.Image]] = [
+        ("QUERY", _load_face(database, capture_id))
+    ]
+    context = _load_person_context(database, capture_id)
+    if context is not None:
+        query_items.append(("CTX", context))
+    for column, (kind, face) in enumerate(query_items):
+        face.thumbnail((124, 124))
+        x = column * width + 8
+        y = 52
+        image.paste(face, (x, y))
+        draw.text((x, y + 128), kind, fill="black", font=font)
+    draw.text(
+        (8, 30 + height),
+        f"nearest {candidate['profile_id']} {candidate['state']}",
+        fill="black",
+        font=font,
+    )
+    for column, (kind, face) in enumerate(
+        _profile_images(database, candidate, maximum=columns)
+    ):
+        face.thumbnail((124, 124))
+        x = column * width + 8
+        y = 52 + height
+        image.paste(face, (x, y))
+        draw.text((x, y + 128), kind, fill="black", font=font)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output, quality=92)
+
+
 def _overview_sheets(
     database: sqlite3.Connection,
     profiles: list[Mapping[str, Any]],
@@ -520,6 +620,7 @@ def prepare_packet(
     overview_sheets = 0
     pair_sheets = 0
     nearest_pair_sheets = 0
+    unresolved_sheets = 0
     profiles_by_id = {row["profile_id"]: row for row in plan["profiles"]}
     with sqlite3.connect(gallery) as database:
         for profile in plan["profiles"]:
@@ -551,6 +652,19 @@ def prepare_packet(
                 output / "nearest" / f"pair-{index:03d}.jpg",
             )
             nearest_pair_sheets += 1
+        for risk in plan["unresolved_risks"]:
+            profile_id = risk.get("top_half_profile_id")
+            if profile_id not in profiles_by_id:
+                continue
+            unresolved_sheets += 1
+            _unresolved_sheet(
+                database,
+                risk,
+                profiles_by_id[str(profile_id)],
+                output / "unresolved" / f"case-{unresolved_sheets:03d}.jpg",
+            )
+            if unresolved_sheets >= 50:
+                break
 
     manifest = {
         "candidate_id": candidate_id,
@@ -562,9 +676,11 @@ def prepare_packet(
         "profiles": plan["profiles"],
         "pair_risks": plan["pair_risks"],
         "nearest_pair_risks": plan["nearest_pair_risks"],
+        "unresolved_risks": plan["unresolved_risks"],
         "overview_sheets": overview_sheets,
         "pair_sheets": pair_sheets,
         "nearest_pair_sheets": nearest_pair_sheets,
+        "unresolved_sheets": unresolved_sheets,
         "source": {
             "gallery": str(gallery),
             "gallery_sha256": _sha256(gallery),
@@ -577,6 +693,7 @@ def prepare_packet(
             "Post-routing visual-review packet. Profile sheets contain exact frozen "
             "references plus one deterministic representative crop per admitted "
             "encounter. Cross-profile similarities rank possible splits/duplicates. "
+            "Unresolved encounters are ranked against their nearest half profile. "
             "Review never routes identity decisions."
         ),
     }
@@ -611,6 +728,7 @@ def main() -> None:
         "overview_sheets": result["overview_sheets"],
         "pair_sheets": result["pair_sheets"],
         "nearest_pair_sheets": result["nearest_pair_sheets"],
+        "unresolved_sheets": result["unresolved_sheets"],
     }, sort_keys=True))
 
 

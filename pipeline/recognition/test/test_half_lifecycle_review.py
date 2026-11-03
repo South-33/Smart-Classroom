@@ -161,3 +161,58 @@ def test_review_plan_marks_same_exposure_profiles_as_physically_different() -> N
             "slot_id": "A",
         }
     ]
+
+
+def test_review_plan_surfaces_unresolved_near_miss_without_routing_it() -> None:
+    rows = [
+        _row(1, 0, encounter="root"),
+        _row(2, 2, encounter="root"),
+        _row(3, 4, encounter="near-miss"),
+    ]
+    lifecycle = {
+        "half_profile_states": [
+            {
+                "profile_id": "half:0001",
+                "state": "locked",
+                "encounter_ids": ["root"],
+                "reference_capture_ids": ["S0001", "S0002"],
+            }
+        ],
+        "trace": [
+            {
+                "encounter_id": "root",
+                "target": "half:0001",
+                "created_here": True,
+                "action": "create_provisional",
+                "reason": "consistent_novel_capture_bundle",
+                "strong": 2,
+                "half_best": [],
+                "full_best": [],
+            },
+            {
+                "encounter_id": "near-miss",
+                "target": None,
+                "created_here": False,
+                "action": "unresolved",
+                "reason": "half_identity_gray_zone",
+                "strong": 1,
+                "half_best": [["half:0001", 0.61]],
+                "full_best": [["registry:0000", 0.12]],
+            },
+        ],
+    }
+
+    plan = review_plan(rows, lifecycle)
+
+    assert plan["unresolved_risks"] == [
+        {
+            "encounter_id": "near-miss",
+            "reason": "half_identity_gray_zone",
+            "strong": 1,
+            "representative_capture_id": "S0003",
+            "top_half_profile_id": "half:0001",
+            "top_half_score": 0.61,
+            "half_best": [("half:0001", 0.61)],
+            "full_best": [("registry:0000", 0.12)],
+        }
+    ]

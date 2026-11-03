@@ -422,10 +422,12 @@ gallery plus its enrollment registry. The tool derives the frozen lifecycle
 before review, emits exact reference/encounter sheets, includes verified
 same-exposure person context when saved scenes exist, ranks all cross-profile
 risks and each profile's nearest rival, and marks same-run/same-slot overlapping
-profiles as physically impossible same-person pairs. It never writes review
-labels or feeds visual judgments back into routing. Assistant visual review is
-allowed when the user explicitly authorizes it, but its provenance remains
-model-assisted and uncertain pairs stay unresolved.
+profiles as physically impossible same-person pairs. It also ranks unresolved
+encounters against their nearest half profile so safe false negatives can be
+reviewed without changing routing. It never writes review labels or feeds visual
+judgments back into routing. Assistant visual review is allowed when the user
+explicitly authorizes it, but its provenance remains model-assisted and
+uncertain pairs stay unresolved.
 
 Keypoint confidence and sharpness do not certify that a hand or glasses glare
 leaves the face visible; marginal crops still need review. Two distinct eligible

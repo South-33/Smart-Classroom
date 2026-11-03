@@ -680,6 +680,21 @@ failure mode, and the sample is too small and non-human-attested to justify
 threshold tuning. See
 `jetson/receipts/half-enrollment-natural-native-20261103.json`.
 
+A second independent natural window from 12:16-14:21 on November 3 adds 23
+accepted crops across 14 encounters. Four encounters retain at least two strong
+consistent crops and two retain at least three. Replaying the full 1,428-capture
+history keeps all six full identities in competition and produces 88 half
+profiles, 37 locked. In the new window, three encounters clearly reuse existing
+half profiles, one creates a new mature three-crop profile, and ten stay
+unresolved. Source-bound assistant review finds all three resolved reuses
+visually consistent and no observed wrong join. Two additional observations are
+high-confidence same-person returns to locked `half:0013` but remain unresolved
+at about 0.626 and 0.481; a later observation in the same sequence clears the
+locked threshold at about 0.796. The remaining gray-zone cases stay uncertain.
+This is the desired purity-first failure mode, not evidence to lower 0.64:
+reviewed different-person profile pairs elsewhere reach about 0.633. See
+`jetson/receipts/half-enrollment-afternoon-native-20261103.json`.
+
 The weakest v2 lock boundary has also been stress-checked across the retained
 history instead of only the morning returns. Every one of the 14 lock events
 below 0.70 was inspected after routing using the exact frozen references and a

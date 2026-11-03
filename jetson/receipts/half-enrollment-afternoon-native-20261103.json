@@ -1,0 +1,151 @@
+{
+  "date": "2026-11-03",
+  "window_local": {
+    "start_inclusive": "2026-11-03T12:16:00+07:00",
+    "end_exclusive": "2026-11-03T14:21:00+07:00"
+  },
+  "purpose": "Score a second independent natural native-camera window after the morning acquisition result, using the frozen v2 lifecycle and user-authorized source-bound assistant review after routing.",
+  "status": "pure_resolved_reuse_observed_with_safe_false_negatives",
+  "candidate_id": "adaface-staged-provisional-v2",
+  "review_authority": {
+    "kind": "user_authorized_assistant_visual_review",
+    "human_attestation": false,
+    "truth_used_for_routing": false
+  },
+  "freeze": {
+    "captures": 23,
+    "encounters": 14,
+    "scene_frames": 23,
+    "slots": {
+      "A": 5,
+      "B": 18
+    },
+    "captures_per_encounter": {
+      "1": 8,
+      "2": 4,
+      "3": 1,
+      "4": 1
+    },
+    "freeze_manifest_sha256": "91bc4493c33b68605656f756720123fed88ea8dadc10f1ccc1698b5462fbc0ea",
+    "gallery_sample_sha256": "ab782709803db2245278818dbeae0f5550a7b2df20ed87e6e4707e5108ed0e63",
+    "gallery_full_sha256": "2584d1c83186f989265817c496ddb743d64f6494ba4b4facac02df65b857337b",
+    "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add"
+  },
+  "acquisition": {
+    "encounters_with_at_least_two_norm20_crops": 5,
+    "encounters_with_at_least_three_norm20_crops": 2,
+    "encounters_with_at_least_two_strong_consistent_crops": 4,
+    "encounters_with_at_least_three_strong_consistent_crops": 2,
+    "strong_capture_histogram": {
+      "0": 2,
+      "1": 8,
+      "2": 2,
+      "3": 2
+    }
+  },
+  "full_history_shadow": {
+    "routing_input_captures": 1428,
+    "full_profiles_loaded": 6,
+    "half_profiles": 88,
+    "locked_half_profiles": 37,
+    "shadow_sha256": "f949ee4027dd9cbdea55928c91f41c9147d7ed83e416ae277d117c9b847b9b55"
+  },
+  "new_window_routing": {
+    "resolved_existing_half_reuses": 3,
+    "new_half_profiles": 1,
+    "full_identity_matches": 0,
+    "unresolved": 10,
+    "actions": {
+      "match_locked": 2,
+      "match_provisional": 1,
+      "create_provisional": 1,
+      "unresolved": 10
+    },
+    "unresolved_reasons": {
+      "half_identity_gray_zone": 5,
+      "no_identity_grade_capture": 2,
+      "insufficient_creation_evidence": 3
+    }
+  },
+  "post_routing_review": {
+    "resolved_reuses": [
+      {
+        "encounter_id": "52b272aa809087ce",
+        "target": "half:0009",
+        "score": 0.8236653804779053,
+        "review": "visually_consistent"
+      },
+      {
+        "encounter_id": "889cf7dcc02d23d2",
+        "target": "half:0013",
+        "score": 0.796391487121582,
+        "review": "visually_consistent"
+      },
+      {
+        "encounter_id": "f9c18801a65f29f4",
+        "target": "half:0075",
+        "score": 0.6718752384185791,
+        "review": "visually_consistent"
+      }
+    ],
+    "observed_wrong_joins": 0,
+    "new_profile": {
+      "profile_id": "half:0088",
+      "state": "mature",
+      "strong_crops": 3,
+      "review": "internally_consistent_and_visually_novel"
+    },
+    "high_confidence_safe_false_negatives": [
+      {
+        "encounter_id": "564b3ab1c11817c7",
+        "nearest_profile": "half:0013",
+        "score": 0.6260242462158203,
+        "review": "same_person_as_nearest_profile",
+        "note": "Same face and red-clothing context as the later 0.796 clear match in the same sequence."
+      },
+      {
+        "encounter_id": "c9600cdbae07b5a2",
+        "nearest_profile": "half:0013",
+        "score": 0.4812034070491791,
+        "review": "same_person_as_nearest_profile",
+        "note": "Same face and red-clothing context as the later 0.796 clear match in the same sequence."
+      }
+    ],
+    "remaining_gray_zone_cases": [
+      {
+        "encounter_id": "4d202097bba194ac",
+        "nearest_profile": "half:0023",
+        "score": 0.6084837913513184,
+        "review": "uncertain"
+      },
+      {
+        "encounter_id": "6b9491924dc29662",
+        "nearest_profile": "half:0049",
+        "score": 0.5824642181396484,
+        "review": "uncertain"
+      },
+      {
+        "encounter_id": "11e9e698ace4d92b",
+        "nearest_profile": "half:0049",
+        "score": 0.5047010779380798,
+        "review": "uncertain"
+      }
+    ]
+  },
+  "review_packet": {
+    "path": "pipeline/recognition/output/half-lifecycle-review-afternoon-20261103/manifest.json",
+    "sha256": "7ae31a394c61c60777426267f02acdbd6b6dceb3718a1384d5bdc22952103fc7",
+    "profile_sheets": 88,
+    "pair_risks": 3828,
+    "nearest_pair_sheets": 78,
+    "unresolved_cases_ranked": true,
+    "unresolved_sheets_written": 50
+  },
+  "decision": "Keep v2 thresholds unchanged. The second natural window contains three visually correct automatic reuses and no observed wrong join. The two clearest additional same-person observations fail safely as unresolved, including one at 0.626 just below the locked 0.64 threshold. Hard different-person evidence elsewhere reaches about 0.633, so lowering the locked threshold to recover this miss would violate the purity-first contract.",
+  "limits": [
+    "This is a small convenience window, not a population error-rate estimate.",
+    "Assistant review is explicitly authorized by the user but is not external human attestation.",
+    "Several gray-zone encounters remain uncertain and stay unresolved in scoring.",
+    "The <=0.1% wrong-person-admission target still needs substantially more independent reviewed evidence."
+  ]
+}
