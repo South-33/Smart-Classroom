@@ -192,8 +192,10 @@ does not yet earn a dependency plus geometry/reconnect handling; it has no
 full-appliance throughput qualification.
 
 The private LCD panel controls screen power through `/api/v1/display` (GET,
-POST `{ "mode": "daytime"|"auto"|"on"|"off" }`). It polls only while visible
-and displays the API's schedule and X11 state, not measured backlight power.
+POST `{ "mode": "daytime"|"on"|"off" }`). It polls only while visible. The
+three operator choices are On, Off and Daytime; Daytime is always on from
+07:00–19:00 campus time and wakes only for outside-person activity after hours.
+The API's `on` field is X11 DPMS state, not measured physical backlight power.
 Remote viewing does not wake the screen. The [terminal owner](../terminal/terminal.md)
 owns rendering, saved power policy and sleep/wake behavior; the dashboard
 reuses that owner rather than keeping another timer or schedule.

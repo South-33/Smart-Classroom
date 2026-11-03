@@ -25,19 +25,19 @@ keeps that rejection. Qualify against actual fullscreen geometry; launch
 dimensions are only requests.
 
 The existing status poll owns the power policy; no separate scheduler is needed.
-Auto wakes for any admitted outside person detection and sleeps five source
-seconds after the last detection. Brief detections are latched by the engine;
-identity, gaze and tracker confirmation are unnecessary. Inside detections do
-not extend the timer. Missing/stale outside inference keeps the panel awake,
-including the five-second startup/recovery grace. Selecting Auto again does not
-wake an already sleeping screen.
+The operator has three modes: On, Off and Daytime. Daytime keeps the panel on
+07:00–19:00 campus time. After 19:00 and before 07:00, only an admitted outside
+person detection wakes it, with a five-source-second hold after the last
+detection. Brief detections are latched by the engine; identity, gaze and tracker
+confirmation are unnecessary. Inside detections do not extend the timer.
+Missing, stale or unusable outside inference does not wake the panel.
 
-Daytime keeps the panel on 07:00–19:00 campus time, then follows Auto. Recording
-dates and this schedule share the campus-clock owner. Manual On/Off persists
-until another mode is selected. Saved choices remain in
+Recording dates and this schedule share the campus-clock owner. Manual On/Off
+persists until another mode is selected. Saved choices remain in
 `~/.config/smartcampus/display.json`; legacy booleans retain manual meaning and
-new installs default to Auto. Automatic transitions do not write files. X11 idle
-timers remain disabled. Reported power is X11 state, not backlight measurement.
+legacy Auto is read as Daytime. New installs default to Daytime. Automatic
+transitions do not write files. X11 idle timers remain disabled. Reported power
+is X11 state, not a physical backlight measurement.
 
 Awake/unknown power keeps the configured redraw rate. While X11 reports sleep,
 redraws match the remote LCD capture's 4 FPS; one power read per second restores

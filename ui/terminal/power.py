@@ -55,10 +55,12 @@ class DisplayPower:
         try:
             payload = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return "auto"
+            return "daytime"
         if isinstance(payload, dict):
-            if payload.get("mode") in ("auto", "daytime", "on", "off"):
+            if payload.get("mode") in ("daytime", "on", "off"):
                 return payload["mode"]
+            if payload.get("mode") == "auto":
+                return "daytime"
             if "mode" not in payload and type(payload.get("on")) is bool:
                 return "on" if payload["on"] else "off"
         raise ValueError("Saved screen power setting is invalid")
@@ -68,19 +70,17 @@ class DisplayPower:
         if mode != "daytime":
             return mode
         hour = datetime.fromtimestamp(time.time(), SITE_TIME_ZONE).hour
-        return "on" if LCD_DAYTIME_START_HOUR <= hour < LCD_DAYTIME_END_HOUR else "auto"
+        return "on" if LCD_DAYTIME_START_HOUR <= hour < LCD_DAYTIME_END_HOUR else "activity"
 
     def follow_activity(self, status: dict[str, Any] | None) -> None:
-        """Use source-time person activity; a stale/failed camera stays visible."""
+        """Apply manual power or Daytime's outside-activity policy."""
         with self._lock:
             mode = self._effective_mode(self._requested_mode())
-            if mode != "auto":
+            if mode != "activity":
                 self._awake_until = None
                 on = mode == "on"
             else:
                 now = time.monotonic()
-                if self._awake_until is None:
-                    self._awake_until = now if self._refresh_on is False else now + LCD_IDLE_SECONDS
                 outside = next((stream for stream in (status or {}).get("streams", {}).values()
                                 if "outside" in str(stream.get("camera", {}).get("role", "")).casefold()), None)
                 captured_at = (outside or {}).get("captured_at_ns")
@@ -91,11 +91,12 @@ class DisplayPower:
                     and type(captured_at) is int and 0 <= now - captured_at / 1e9 <= 2.0
                     and type(last_person) is int and 0 <= last_person <= captured_at
                 )
-                if not usable:
-                    self._awake_until = now + LCD_IDLE_SECONDS
-                elif last_person:
-                    self._awake_until = max(self._awake_until, last_person / 1e9 + LCD_IDLE_SECONDS)
-                on = now < self._awake_until
+                if usable and last_person:
+                    detected_until = last_person / 1e9 + LCD_IDLE_SECONDS
+                    self._awake_until = max(self._awake_until or 0.0, detected_until)
+                on = self._awake_until is not None and now < self._awake_until
+                if not on:
+                    self._awake_until = None
             if self._refresh_on is not on:
                 self._apply(on)
                 self._refresh_on = on
@@ -126,7 +127,7 @@ class DisplayPower:
         mode = self._requested_mode()
         return {
             "mode": mode,
-            "requested_on": None if mode in ("auto", "daytime") else mode == "on",
+            "requested_on": None if mode == "daytime" else mode == "on",
             "on": match.group(1) == "On" if match else None,
             "idle_seconds": LCD_IDLE_SECONDS,
             "schedule": {
@@ -148,19 +149,25 @@ class DisplayPower:
 
     def restore(self) -> None:
         with self._lock:
-            on = self._effective_mode(self._requested_mode()) != "off"
+            on = self._effective_mode(self._requested_mode()) == "on"
             self._apply(on)
             self._refresh_on = on
             self._refresh_checked_at = time.monotonic()
 
     def set_mode(self, mode: str) -> dict[str, Any]:
-        if mode not in ("auto", "daytime", "on", "off"):
-            raise ValueError("mode must be auto, daytime, on or off")
+        if mode not in ("daytime", "on", "off"):
+            raise ValueError("mode must be daytime, on or off")
         with self._lock:
             self._snapshot()  # Do not save an unsupported display command as success.
             effective_mode = self._effective_mode(mode)
-            if effective_mode != "auto":
+            if effective_mode != "activity":
                 self._apply(effective_mode == "on")
+                self._refresh_on = effective_mode == "on"
+            else:
+                self._apply(False)
+                self._refresh_on = False
+                self._awake_until = None
+            self._refresh_checked_at = time.monotonic()
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary: str | None = None
             try:
