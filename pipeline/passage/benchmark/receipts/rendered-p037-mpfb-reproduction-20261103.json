@@ -161,7 +161,7 @@
     "The P037/P038 procedural synthetic regression remains valid and independently source-bound; only the fixed-height rendered-transfer interpretation is retracted.",
     "Body height is therefore a first-order observation variable for this edge case and must be transferred before a rendered cohort can qualify training or representation changes."
   ],
-  "decision": "Keep P037/P038 as the procedural exit-miss/control regression and keep the rendered-observation harness. Retract the claim that the fixed-height MPFB world is an exact rendered P037 miss. Do not train from the fixed-height rendered cohorts. Qualification renders must transfer each world's owned Actor.height and Actor lifetime into RGB, then require both misses/successes and P038 controls before any model/representation change.",
+  "decision": "Keep P037/P038 as the procedural exit-miss/control regression and keep the rendered-observation harness. Fixed-height/frozen-tail cohorts remain sensitivity evidence only. The corrected 2+2 height/lifetime-aware cohort preserves P037 events and P038 event suppression but has overlapping neural exit scores, so settlement/support is the decisive discriminator. Do not start another exit-expert adaptation from this rendered cohort. Next diagnose support timing on the procedural P037 misses and render a small predetermined subset of those misses with owned height/lifetime until the rendered harness can expose both a true miss and matched no-crossing controls under the corrected physical contract.",
   "fresh_family_control_gate": {
     "base_seed": 38038,
     "worlds": 128,
@@ -431,7 +431,70 @@
     "render_owner_sha256": "fc85e627dc6ee08ffffa5a42ae69d7e6731233fd5c552c6d641fb848b67a06ec",
     "blender_worker_sha256": "10d896f490fbb8d294152f151396af03683eafaa4bb159305a53727f75cb2cae",
     "focused_tests": "22 passed",
-    "passage_regression_tests": "264 passed",
-    "interpretation": "The camera clock may continue for delayed Passage settlement, but the physical actor no longer remains frozen in RGB after Actor.end_ms. The full-resolution verification kept the expected P037 exit while the absent tail produced no runtime person observations."
+    "interpretation": "The camera clock may continue for delayed Passage settlement, but the physical actor no longer remains frozen in RGB after Actor.end_ms. The full-resolution verification kept the expected P037 exit while the absent tail produced no runtime person observations.",
+    "focused_render_tests": "21 passed",
+    "focused_render_reconstruction_synthetic_tests": "83 passed"
+  },
+  "height_and_lifetime_aware_independent_cohort": {
+    "protocol": {
+      "base_seed": 39039,
+      "split": "rendered-observation-independent-20261103",
+      "resolution_px": [
+        1920,
+        1080
+      ],
+      "fps": 15.0,
+      "selection_policy": "Same predetermined two P037 and two P038 indices used by the earlier fixed-height cohort; rerendered after owned actor height and lifetime transfer were implemented.",
+      "actor_asset_sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907"
+    },
+    "cases": {
+      "p037-00": {
+        "world_id": "rendered-observation-independent-20261103:p037-inside-camera-approach-then-exit-left:0:1026650749641941913",
+        "actor_height_m": 1.8391127248394044,
+        "rendered_height_m": 1.83911274,
+        "peak_exit_probability": 0.646889,
+        "exit_event_count": 1,
+        "actor_present_frames": 41,
+        "actor_absent_tail_frames": 12,
+        "root_xy_max_error_m": 3.67695526289174e-07
+      },
+      "p037-01": {
+        "world_id": "rendered-observation-independent-20261103:p037-inside-camera-approach-then-exit-left:1:4982497718503529490",
+        "actor_height_m": 1.79639208075976,
+        "rendered_height_m": 1.79639213,
+        "peak_exit_probability": 0.578064,
+        "exit_event_count": 1,
+        "actor_present_frames": 35,
+        "actor_absent_tail_frames": 12,
+        "root_xy_max_error_m": 3.601388621405506e-07
+      },
+      "p038-00": {
+        "world_id": "rendered-observation-independent-20261103:p038-inside-camera-approach-return-left-control:0:16647706434611593838",
+        "actor_height_m": 1.574887593225937,
+        "rendered_height_m": 1.57488777,
+        "peak_exit_probability": 0.596221,
+        "exit_event_count": 0,
+        "actor_present_frames": 22,
+        "actor_absent_tail_frames": 13,
+        "root_xy_max_error_m": 3.413209634647628e-07
+      },
+      "p038-01": {
+        "world_id": "rendered-observation-independent-20261103:p038-inside-camera-approach-return-left-control:1:3134282189742198158",
+        "actor_height_m": 1.6024815223689155,
+        "rendered_height_m": 1.60248156,
+        "peak_exit_probability": 0.615614,
+        "exit_event_count": 0,
+        "actor_present_frames": 32,
+        "actor_absent_tail_frames": 12,
+        "root_xy_max_error_m": 3.4058772747174983e-07
+      }
+    },
+    "aggregate": {
+      "p037_detected": 2,
+      "p037_total": 2,
+      "p038_false_exits": 0,
+      "p038_total": 2
+    },
+    "interpretation": "With owned height and lifetime transferred, both independent P037 exits emit and both P038 controls remain event-quiet. However the neural exit peaks overlap strongly: P037 peaks are 0.647/0.578 while P038 peaks are 0.596/0.616. The matched no-crossing distinction is therefore supplied by physical support/settlement, not by a clean neural-score separation. This cohort contains no rendered miss and is not a basis for another model adaptation."
   }
 }
