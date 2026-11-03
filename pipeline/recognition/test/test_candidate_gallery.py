@@ -98,7 +98,7 @@ def _write_registry(path, vectors: list[list[float]]) -> None:
     )
 
 
-def test_review_uses_v2_full_and_half_competition_without_persisting_links(tmp_path) -> None:
+def test_review_uses_default_full_and_half_competition_without_persisting_links(tmp_path) -> None:
     path = tmp_path / "candidate_faces.sqlite3"
     registry = tmp_path / "enrollment_registry.json"
     _write_registry(registry, [[1.0, 0.0]])
@@ -137,7 +137,7 @@ def test_review_uses_v2_full_and_half_competition_without_persisting_links(tmp_p
     assert report["grouping_role"] == "suggestion_only"
     assert report["automatic_linking"] is False
     assert report["lifecycle"] == {
-        "candidate_id": "adaface-staged-provisional-v2",
+        "candidate_id": "adaface-staged-provisional-v3",
         "full_profiles_loaded": 1,
         "half_profiles": 1,
         "locked_half_profiles": 1,

@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Promote a narrowly scoped multi-crop locked-profile rescue to the default read-only shadow candidate after fresh native return review showed v2 below the visit-reuse target.",
+  "candidate": {
+    "candidate_id": "adaface-staged-provisional-v3",
+    "path": "pipeline/recognition/staged_half_candidate_v3.json",
+    "sha256": "be99e8fcb0acd9918dd39d7e5dea12244bc41276d7013c6bfa40551facab25aa",
+    "status": "shadow_only_not_authoritative",
+    "base_locked_threshold": 0.64,
+    "locked_consensus_rescue": {
+      "min_strong": 2,
+      "peak_threshold": 0.6,
+      "per_crop_threshold": 0.54,
+      "rival_margin": 0.06,
+      "full_gray_zone_preserved": true,
+      "scope": "Only an already-locked top half profile, only after the ordinary strict route declines the encounter. Every strong crop must independently clear the per-crop floor."
+    }
+  },
+  "provenance_candidate": {
+    "candidate_id": "adaface-staged-provisional-v2",
+    "path": "pipeline/recognition/staged_half_candidate_v2.json",
+    "sha256": "abe3f118e73cecb97843050988e3fb4199d05f26c0b72fba34a14d932129b389",
+    "note": "v2 remains tracked and explicit for historical replay; its 0.64 locked return behavior is unchanged."
+  },
+  "source": {
+    "gallery": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/gallery-full.sqlite3",
+    "gallery_sha256": "e24751ee00e91f46706ea4ec971c0198aa79d9ba5cc39b5d8149291f975e8bd9",
+    "registry": "pipeline/recognition/output/half-enrollment-20261103-1216-1606/enrollment-registry.json",
+    "registry_sha256": "7e43444ac59fe46456c1d5f7df0decf2def2ed38becdf9747a02901742ce2add",
+    "routing_input_captures": 1452,
+    "full_profiles_loaded": 6
+  },
+  "v2_to_v3_trace_diff": {
+    "changed_encounters": 6,
+    "all_other_routing_decisions_identical": true,
+    "half_profiles_v2": 88,
+    "half_profiles_v3": 88,
+    "locked_half_profiles_v2": 37,
+    "locked_half_profiles_v3": 37,
+    "v2_match_locked": 157,
+    "v3_match_locked": 163,
+    "v2_unresolved": 446,
+    "v3_unresolved": 440,
+    "changes": [
+      {"encounter_id": "f33ba075719ad697", "target": "half:0023", "peak_score": 0.6312772035598755, "minimum_strong_crop_score": 0.6017, "review": "same person"},
+      {"encounter_id": "1c1fcb1940c2bc40", "target": "half:0017", "peak_score": 0.6156746745109558, "minimum_strong_crop_score": 0.5928, "review": "same person"},
+      {"encounter_id": "2207363e6ddc34e6", "target": "half:0004", "peak_score": 0.6372379660606384, "minimum_strong_crop_score": 0.5766, "review": "same person"},
+      {"encounter_id": "334b7600ea617167", "target": "half:0057", "peak_score": 0.6098965406417847, "minimum_strong_crop_score": 0.6045, "review": "same person"},
+      {"encounter_id": "564b3ab1c11817c7", "target": "half:0013", "peak_score": 0.6260242462158203, "minimum_strong_crop_score": 0.6208, "review": "same person"},
+      {"encounter_id": "4d202097bba194ac", "target": "half:0023", "peak_score": 0.6084837913513184, "minimum_strong_crop_score": 0.5443, "review": "same person"}
+    ]
+  },
+  "fresh_physical_visit_review": {
+    "window": "2026-11-03T12:16:00+07:00/2026-11-03T16:06:00+07:00",
+    "review_authority": "user-authorized assistant source-bound visual review",
+    "human_attestation": false,
+    "scored_half_return_visits": 5,
+    "uncertain_visit_excluded": "Two cap-wearing encounters near half:0049; relation to the historical profile remains unresolved.",
+    "success_definition": "At least one correct reuse of the expected half profile during the reviewed physical visit and no wrong automatic identity target during that visit.",
+    "v2": {"successful_visits": 4, "rate": 0.8, "failure": "half:0023 encounter 4d202097bba194ac remained gray-zone unresolved"},
+    "v3": {"successful_visits": 5, "rate": 1.0, "wrong_targets": 0, "note": "Small reviewed cohort; candidate-selection evidence, not a population accuracy estimate."}
+  },
+  "reviewed_regression": {
+    "october_28": {"routing_inputs": 252, "correct_returns": 36, "return_events": 54, "unresolved_returns": 18, "duplicate_people": 0, "mixed_half_profiles": 0, "change_from_v2": "none"},
+    "november_2_two_window": {"routing_inputs": 60, "correct_returns": 9, "return_events": 13, "unresolved_returns": 4, "duplicate_people": 0, "mixed_half_profiles": 0, "change_from_v2": "none"},
+    "recognition_tests": "331 passed"
+  },
+  "retention": {
+    "v2_protected_encounters": 411,
+    "v3_protected_encounters": 411,
+    "sets_identical": true,
+    "reason": "The existing conservative retention guard already protects a superset of the evidence needed by the locked consensus rescue."
+  },
+  "person_convergence": {
+    "latest_partition_v2": "37/40 = 92.5%",
+    "latest_partition_v3": "38/41 = 92.7%",
+    "caution": "The denominator changes because rescued evidence makes one additional reviewed standalone profile reach the three-visit eligibility threshold; do not present this as a fixed-cohort percentage-point gain."
+  },
+  "limits": [
+    "Assistant review is explicitly authorized by the user but is not independent human attestation.",
+    "The six new v3 admissions are source-bound visually consistent, but they do not establish a <=0.1% population wrong-admission rate.",
+    "V3 remains read-only shadow identity state. It does not persist automatic half identities, write attendance, or replace exact-source naming authority.",
+    "The ordinary 0.64 locked threshold remains the primary path. The lower floors apply only when multiple strong crops agree on an already locked profile and the existing rival/full gray-zone protections pass."
+  ],
+  "decision": "Use v3 as the default shadow candidate and keep v2 explicit for provenance. Collect post-change native traffic before considering any authoritative persistent half-profile state."
+}

@@ -748,8 +748,12 @@ The evaluation contract for this first useful native test remains:
    reference-mature only when one clean encounter itself supplies at least three
    such crops. A mature profile may use the frozen 0.40 return threshold, but it
    enters `half enrolled locked` only after a later independent clear match. Once
-   locked, automatic returns go back to the strict 0.64 threshold; the lower
-   threshold is only the one-time mature-profile confirmation path. If a
+   locked, automatic returns use the strict 0.64 threshold on the ordinary path;
+   the lower 0.40 threshold is only the one-time mature-profile confirmation
+   path. The v3 shadow candidate adds one reviewed rescue after that ordinary
+   locked route declines: an already-locked top profile needs at least two strong
+   crops, peak >=0.60, every strong crop >=0.54, the unchanged 0.06 rival margin
+   and a clear full-identity gray zone. If a
    two-crop provisional profile receives a strict clear return whose new encounter
    itself supplies three strong crops, that later three-crop bundle becomes the
    mature reference and the independent return may lock the profile. The 0.06
@@ -775,28 +779,30 @@ on one automatic profile through the first three clear visits. This clears the
 >=90% convergence target on that adjudicated cohort, but six additional people
 with at least three visits remain explicitly unresolved and are excluded rather
 than counted as successes. The current evidence still cannot establish the
-<=0.1% wrong-person-admission target. Keep v2 frozen, keep collecting ordinary
-native traffic, and score later source-bound windows without routing from
-review. Persistent half-profile state and the admin-facing half-to-full
+<=0.1% wrong-person-admission target. Keep v2 frozen for provenance and use v3
+only as the current read-only shadow candidate while collecting ordinary native
+traffic and scoring later source-bound windows without routing from review.
+Persistent half-profile state and the admin-facing half-to-full
 continuity step remain deferred until the remaining purity evidence is strong
 enough.
 
 The operator read path can still advance without crossing that evidence boundary.
-`candidate_review_payload` now computes the same frozen v2 routing as a separate
+`candidate_review_payload` now computes the current frozen staged routing as a separate
 shadow lifecycle whenever the sibling enrollment registry is present. Full
 enrollments compete before shadow half profiles are emitted, lifecycle state is
 non-persistent, and registry changes invalidate the cached/revisioned result.
 Actionable review cards keep their explicit Same person/Separate semantics and do
 not route the automatic shadow state. The existing exact-source naming action
 remains the authority that turns a reviewed anonymous source snapshot into a full
-enrollment. This makes live v2 behavior continuously observable without claiming
-that automatic half identities are production-authoritative. The deployed
+enrollment. This makes the current staged behavior continuously observable without
+claiming that automatic half identities are production-authoritative. V3 is the
+current default shadow candidate; v2 remains explicit for historical replay. The deployed
 full-alignment verification is recorded in
 `jetson/receipts/half-enrollment-shadow-view-20261103.json`.
 
 The review path is source-bound as well. Run
 `python -m pipeline.recognition.half_lifecycle_review` on a frozen gallery and
-registry to derive v2 first, then inspect exact references, deterministic
+registry to derive the default staged candidate first, then inspect exact references, deterministic
 encounter representatives, same-exposure person context where the frozen scene
 exists, every profile's nearest rival and physically impossible overlapping
 profile pairs. This broader review corrected several face-only false duplicate
@@ -804,7 +810,9 @@ calls while also finding convincing split-profile candidates at AdaFace
 similarities far below any safe threshold. Reference refresh, AdaFace
 flip/CLAHE augmentation, SFace, AuraFace-v1 and simple HOG/DCT/landmark
 consolidation all fail to separate the reviewed same/different cases safely.
-Keep v2 unchanged rather than trading purity for coverage. See
+Those representation/consolidation branches remain rejected. A later native
+visit review instead justified the narrower v3 locked multi-crop rescue; v2
+stays unchanged for provenance. See
 `jetson/receipts/half-enrollment-context-review-20261103.json`.
 
 The review owner can now consume an explicit downstream person partition and
@@ -845,6 +853,24 @@ requires physical-visit labels rather than raw tracker encounters. The review
 tool now accepts offset-aware `--review-start`/`--review-end` bounds so later
 windows route full history but render only incremental review evidence. See
 `jetson/receipts/half-enrollment-incremental-native-20261103-1606.json`.
+
+Source-bound physical-visit review of that same afternoon window identifies five
+clear half-identity return visits and leaves one cap-wearing identity relation
+explicitly unresolved. V2 reuses the correct profile in four of those five clear
+visits; the `half:0023` visit remains gray-zone unresolved. The v3 candidate
+keeps the ordinary 0.64 locked path but adds one multi-crop rescue only after
+that path declines: at least two strong crops, peak >=0.60, every strong crop
+>=0.54, the unchanged 0.06 rival margin and a clear full-identity gray zone. On
+the 1,452-capture history this changes exactly six decisions, all from unresolved
+to source-bound visually correct locked-profile returns; every previously
+resolved decision, all 88 profile IDs and all 37 lock states remain unchanged.
+The fresh five-visit cohort becomes 5/5 correct reuse, while October and November
+reviewed truth metrics remain exactly 36/54 and 9/13 with no reviewed mixed or
+duplicate profiles. The full recognition suite passes 331 tests and the v2/v3
+retention-protection sets are identical at 411 encounters. This is enough to make
+v3 the default read-only shadow candidate, not to claim a population error rate
+or enable persistent automatic identity state. See
+`jetson/receipts/half-enrollment-v3-locked-consensus-20261103.json`.
 
 A follow-up harness audit found one evidence-accounting trap: reusing the old
 43-profile purity partition against the newer 1,452-capture history would count
@@ -908,10 +934,10 @@ six full identities and creating five anonymous half profiles in either case.
 correction. Future registry additions therefore compete automatically even when
 review metadata has not yet been prepared.
 The active rule contract is mirrored into the tracked, non-personal
-`pipeline/recognition/staged_half_candidate_v2.json` so shadow replay does not
+`pipeline/recognition/staged_half_candidate_v3.json` so shadow replay does not
 depend on an ignored research packet being present. The maintained evaluator
-uses v2 by default, while an explicit v1 candidate still replays the old 0.40
-locked behavior for provenance. Shadow output reports each anonymous half
+uses v3 by default. Explicit v2 and v1 candidates preserve the earlier strict
+locked and legacy 0.40-locked behaviors for provenance. Shadow output reports each anonymous half
 profile's state, encounter IDs and exact reference capture IDs. This is still
 read-only research state: it does not publish identities, mutate the candidate
 gallery or add persistent production lifecycle fields.

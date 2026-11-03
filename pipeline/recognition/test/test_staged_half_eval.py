@@ -211,6 +211,141 @@ def test_locked_profile_returns_to_strict_match_threshold() -> None:
     assert result["trace"][2]["reason"] == "half_identity_gray_zone"
 
 
+def test_v3_locked_consensus_rescue_requires_multiple_moderate_crops() -> None:
+    rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-1"),
+        _row(4, 55, encounter="visit-2"),
+        _row(5, 53, encounter="visit-3"),
+        _row(6, 56, encounter="visit-3"),
+    ]
+    _v2_id, v2_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v2.json")
+    )
+    v3_id, v3_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+
+    v2 = replay_staged_half_enrollment([rows], {}, rules=v2_rules)
+    v3 = replay_staged_half_enrollment([rows], {}, rules=v3_rules)
+
+    assert v2["trace"][2]["target"] is None
+    assert v2["trace"][2]["reason"] == "half_identity_gray_zone"
+    assert v3_id == "adaface-staged-provisional-v3"
+    assert v3_rules.locked_consensus_min_strong == 2
+    assert v3_rules.locked_consensus_peak == 0.60
+    assert v3_rules.locked_consensus_per_crop == 0.54
+    assert v3["trace"][2]["target"] == "half:0001"
+    assert v3["trace"][2]["action"] == "match_locked"
+    assert v3["trace"][2]["reason"] == "locked_multi_crop_consensus"
+
+
+def test_v3_locked_consensus_rescue_rejects_single_crop_and_provisional_profile() -> None:
+    _candidate_id, v3_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+
+    single_crop_rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-1"),
+        _row(4, 55, encounter="visit-2"),
+        _row(5, 53, encounter="visit-3"),
+    ]
+    single_crop = replay_staged_half_enrollment(
+        [single_crop_rows],
+        {},
+        rules=v3_rules,
+    )
+
+    assert single_crop["trace"][2]["target"] is None
+    assert single_crop["trace"][2]["reason"] == "half_identity_gray_zone"
+
+    provisional_rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 53, encounter="visit-2"),
+        _row(4, 56, encounter="visit-2"),
+    ]
+    provisional = replay_staged_half_enrollment(
+        [provisional_rows],
+        {},
+        rules=v3_rules,
+    )
+
+    assert provisional["trace"][1]["target"] is None
+    assert provisional["trace"][1]["reason"] == "half_identity_gray_zone"
+
+
+def test_v3_locked_consensus_rescue_preserves_full_identity_gray_zone() -> None:
+    rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-1"),
+        _row(4, 55, encounter="visit-2"),
+        _row(5, 53, encounter="visit-3"),
+        _row(6, 56, encounter="visit-3"),
+    ]
+    _candidate_id, v3_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+    full_reference = np.array(
+        [
+            math.cos(math.radians(125)),
+            math.sin(math.radians(125)),
+        ],
+        dtype=np.float32,
+    )
+
+    result = replay_staged_half_enrollment(
+        [rows],
+        {"registry:0000": [full_reference]},
+        rules=v3_rules,
+    )
+
+    assert result["trace"][2]["target"] is None
+    assert result["trace"][2]["reason"] == "full_identity_gray_zone"
+
+
+def test_v3_locked_consensus_rescue_requires_peak_and_per_crop_floor() -> None:
+    _candidate_id, v3_rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v3.json")
+    )
+
+    below_peak_rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-1"),
+        _row(4, 55, encounter="visit-2"),
+        _row(5, 55, encounter="visit-3"),
+        _row(6, 56, encounter="visit-3"),
+    ]
+    below_peak = replay_staged_half_enrollment(
+        [below_peak_rows],
+        {},
+        rules=v3_rules,
+    )
+    assert below_peak["trace"][2]["target"] is None
+    assert below_peak["trace"][2]["reason"] == "half_identity_gray_zone"
+
+    below_floor_rows = [
+        _row(1, 0, encounter="visit-1"),
+        _row(2, 0, encounter="visit-1"),
+        _row(3, 0, encounter="visit-1"),
+        _row(4, 55, encounter="visit-2"),
+        _row(5, 53, encounter="visit-3"),
+        _row(6, 59, encounter="visit-3"),
+    ]
+    below_floor = replay_staged_half_enrollment(
+        [below_floor_rows],
+        {},
+        rules=v3_rules,
+    )
+    assert below_floor["trace"][2]["target"] is None
+    assert below_floor["trace"][2]["reason"] == "half_identity_gray_zone"
+
+
 def test_wrong_first_admission_is_a_purity_failure_not_establishment() -> None:
     rows = [
         _row(1, 0, encounter="wrong-full"),
@@ -356,6 +491,22 @@ def test_full_truth_binding_does_not_change_routing() -> None:
 
 def test_tracked_default_candidate_matches_frozen_rule_contract() -> None:
     candidate_id, rules = rules_from_candidate(DEFAULT_CANDIDATE_PATH)
+    assert candidate_id == "adaface-staged-provisional-v3"
+    assert rules.full_match == RULES.full_match
+    assert rules.provisional_match == RULES.provisional_match
+    assert rules.mature_match == RULES.mature_match
+    assert rules.locked_match == RULES.locked_match
+    assert rules.margin == RULES.margin
+    assert rules.locked_consensus_min_strong == 2
+    assert rules.locked_consensus_peak == 0.60
+    assert rules.locked_consensus_per_crop == 0.54
+
+
+def test_v2_candidate_keeps_locked_consensus_rescue_disabled() -> None:
+    candidate_id, rules = rules_from_candidate(
+        DEFAULT_CANDIDATE_PATH.with_name("staged_half_candidate_v2.json")
+    )
+
     assert candidate_id == "adaface-staged-provisional-v2"
     assert rules == RULES
 
