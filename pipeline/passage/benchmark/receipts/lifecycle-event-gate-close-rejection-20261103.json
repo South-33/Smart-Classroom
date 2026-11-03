@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "kind": "passage_lifecycle_event_gate_close_rejection",
+  "date": "2026-11-03",
+  "decision": "rejected_at_fresh_close_event_gate",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used_for_training": false,
+    "reviewed_real_used_for_selection": false,
+    "reviewed_real_replay_performed": false,
+    "candidate_blind_holdouts": true
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "candidate": {
+    "checkpoint_sha256": "1d084e1c23a2463a7c081054c1703df9ec9dacdfc9e62b75e87886d416671c16",
+    "development_report_sha256": "05889d6efda166749fda21ef3c6c507398b913597100153658d55de8b26857f3",
+    "training_source_sha256": "c61d820ecb2c3ff082fd54526497fc10b19cf708a36a98a7f1eceaf32f755a63",
+    "qualification_evaluator_sha256": "7c6d76711593d1639f48d845a55ec4cdcc6a561f7e30cf3734ebd22c6ce789ed",
+    "classifier_threshold": 0.95,
+    "rescue_score": 0.55,
+    "pair_window_ms": 3000.0
+  },
+  "freeze_chain": {
+    "original_commit": "3b5d60c2",
+    "original_receipt_sha256": "164fba04527c9e4ec1cafd2eb284e7a51947e90dd24a079d49edcce7a073b6ed",
+    "amendment_commit": "71290368",
+    "amendment_current_sha256": "2193b02e9e020405c1b0670588a52e1e5a22068c4812717123c0135c8aa3a4eb",
+    "diagnostic_append_commit": "cf760fc0",
+    "diagnostic_append_effect": "Recorded consumed old close seed 92503 only; candidate, evaluator, fresh seeds, and gate rules were unchanged.",
+    "invalidated_seen_seeds": [
+      72303,
+      72403,
+      92503
+    ],
+    "qualification_seeds": {
+      "tangential": [
+        72503,
+        72603
+      ],
+      "close": 93503,
+      "broad": 97103
+    }
+  },
+  "fresh_qualification": {
+    "tangential_72503": {
+      "report_sha256": "5107595698a2ad623a92953f1e1714611178e46256e0647082b54256ccf16f77",
+      "freeze_receipt_sha256_at_score": "130980d989485c3f16ad5563e1c98a8f8259f79a0590ce9f28ec0e788b9591ca",
+      "gate_pass": true,
+      "rescue_count": 1,
+      "turnback_events": 0,
+      "baseline": {
+        "truth_events": 24,
+        "observable_truth_events": 24,
+        "tp": 21,
+        "fp": 0,
+        "fn": 3,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333333333333333,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 21,
+            "fp": 0,
+            "fn": 3
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 24,
+        "observable_truth_events": 24,
+        "tp": 22,
+        "fp": 0,
+        "fn": 2,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "precision": 1.0,
+        "recall": 0.9166666666666666,
+        "f1": 0.9565217391304348,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 22,
+            "fp": 0,
+            "fn": 2
+          }
+        }
+      }
+    },
+    "tangential_72603": {
+      "report_sha256": "05d53f7ec63911eb8a69570a4013a130543d2462f47a0d216eae67f0a62cd601",
+      "freeze_receipt_sha256_at_score": "130980d989485c3f16ad5563e1c98a8f8259f79a0590ce9f28ec0e788b9591ca",
+      "gate_pass": true,
+      "rescue_count": 4,
+      "turnback_events": 0,
+      "baseline": {
+        "truth_events": 24,
+        "observable_truth_events": 22,
+        "tp": 18,
+        "fp": 1,
+        "fn": 6,
+        "duplicates": 1,
+        "wrong_direction": 0,
+        "precision": 0.9473684210526315,
+        "recall": 0.75,
+        "f1": 0.8372093023255814,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 18,
+            "fp": 1,
+            "fn": 6
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 24,
+        "observable_truth_events": 22,
+        "tp": 20,
+        "fp": 1,
+        "fn": 4,
+        "duplicates": 1,
+        "wrong_direction": 0,
+        "precision": 0.9523809523809523,
+        "recall": 0.8333333333333334,
+        "f1": 0.888888888888889,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 4
+          }
+        }
+      }
+    },
+    "close_93503": {
+      "report_sha256": "2286ac7336d45df2384d7fe77870ce8f38d0ebb74660e3dd6ab7beffe5ab63d9",
+      "freeze_receipt_sha256_at_score": "2193b02e9e020405c1b0670588a52e1e5a22068c4812717123c0135c8aa3a4eb",
+      "gate_pass": false,
+      "rescue_count": 16,
+      "baseline": {
+        "truth_events": 600,
+        "observable_truth_events": 567,
+        "tp": 511,
+        "fp": 22,
+        "fn": 89,
+        "duplicates": 20,
+        "wrong_direction": 1,
+        "precision": 0.9587242026266416,
+        "recall": 0.8516666666666667,
+        "f1": 0.9020300088261253,
+        "by_family": {
+          "local_multiplicity": {
+            "tp": 214,
+            "fp": 11,
+            "fn": 26
+          },
+          "multi_crossing": {
+            "tp": 297,
+            "fp": 11,
+            "fn": 63
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 600,
+        "observable_truth_events": 567,
+        "tp": 512,
+        "fp": 26,
+        "fn": 88,
+        "duplicates": 23,
+        "wrong_direction": 2,
+        "precision": 0.9516728624535316,
+        "recall": 0.8533333333333334,
+        "f1": 0.8998242530755711,
+        "by_family": {
+          "local_multiplicity": {
+            "tp": 215,
+            "fp": 15,
+            "fn": 25
+          },
+          "multi_crossing": {
+            "tp": 297,
+            "fp": 11,
+            "fn": 63
+          }
+        }
+      }
+    }
+  },
+  "combined_tangential": {
+    "baseline_tp": 39,
+    "candidate_tp": 42,
+    "strict_improvement": true
+  },
+  "close_gate_failure": {
+    "aggregate_delta": {
+      "tp": 1,
+      "fp": 4,
+      "fn": -1,
+      "duplicates": 3,
+      "wrong_direction": 1,
+      "f1": -0.0022057557505541503
+    },
+    "local_multiplicity_delta": {
+      "tp": 1,
+      "fp": 4,
+      "fn": -1
+    },
+    "multi_crossing_delta": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    "violations": [
+      "aggregate FP increased 22 -> 26",
+      "duplicates increased 20 -> 23",
+      "wrong_direction increased 1 -> 2",
+      "F1 decreased 0.90203 -> 0.89982",
+      "local_multiplicity FP increased 11 -> 15"
+    ]
+  },
+  "stopped_protocol": {
+    "broad_seed_97103_scored": false,
+    "reviewed_real_replay_run": false,
+    "post_holdout_tuning": false
+  },
+  "promotion": "none_P065_retained",
+  "lesson": "Event-gating and a high classifier threshold preserve broad synthetic development precision and recover tangential exits, but independent candidate decisions still over-fire in close local-multiplicity traffic. The next clean mechanism should model assignment/competition across simultaneous source and destination endpoints rather than add another per-candidate threshold or score rescue."
+}
