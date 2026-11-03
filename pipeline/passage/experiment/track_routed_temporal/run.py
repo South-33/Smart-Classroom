@@ -522,9 +522,13 @@ def _run_smoke() -> dict[str,Any]:
     if RESULT.exists() or CHECKPOINT.exists():
         raise FileExistsError('refusing to overwrite track-routed smoke artifacts')
     owners=source_bindings(scored_runtime_only=True)
-    if freeze.get('owner_sources') != owners:
+    owner_digest=hashlib.sha256(
+        json.dumps(owners,sort_keys=True,separators=(',',':')).encode()
+    ).hexdigest()
+    binding=freeze.get('source_binding') or {}
+    if int(binding.get('owner_source_count',-1))!=len(owners) or binding.get('owner_sources_sha256')!=owner_digest:
         raise RuntimeError('Passage scored sources changed after track-routed protocol freeze')
-    routing_proof=dict(freeze['routing_proof'])
+    routing_proof=dict(freeze['pre_freeze_routing_smoke'])
     if routing_proof['epoch0_max_abs_error_vs_p065_exit']!=0.0:
         raise RuntimeError('track-routed epoch-zero parity failed')
     if routing_proof['route_renumber_max_abs_error']!=0.0:
