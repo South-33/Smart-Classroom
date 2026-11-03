@@ -146,7 +146,7 @@ it("does not override a manually selected day when the month's calendar finishes
 });
 
 
-it("opens an unlinked journal observation through on-demand recording lookup", async () => {
+it("keeps a sighting-only student clickable and opens the saved outside evidence", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const occurredAt = new Date("2026-10-19T12:34:56+07:00").getTime() / 1000;
   const openRecording = vi.fn();
@@ -161,10 +161,10 @@ it("opens an unlinked journal observation through on-demand recording lookup", a
       events: [{
         event_id: "journal:alice",
         occurred_at: occurredAt,
-        kind: "seen_inside",
+        kind: "seen_outside",
         subject_id: "known:Alice",
         identity_label: "Alice",
-        camera_role: "inside",
+        camera_role: "outside",
       }],
       movement_summary: { entries: 0, exits: 0, needs_review: 0 },
       review_events: [],
@@ -179,9 +179,11 @@ it("opens an unlinked journal observation through on-demand recording lookup", a
   ));
   const student = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")]
     .find((button) => button.textContent?.includes("Alice"))!;
+  expect(student.disabled).toBe(false);
   await act(async () => student.click());
+  expect(host.textContent).toContain("Sighting only");
   const moment = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")]
-    .find((button) => button.textContent?.includes("Inside"))!;
+    .find((button) => button.textContent?.includes("Outside"))!;
   expect(moment.disabled).toBe(false);
   await act(async () => moment.click());
   expect(openRecording).toHaveBeenCalledWith("Alice", occurredAt, undefined);
@@ -222,7 +224,7 @@ it("does not treat a null recording offset as an exact link to the start of the 
   expect(openRecording).toHaveBeenLastCalledWith("", occurredAt, undefined);
 });
 
-it("drills unnamed activity by hour, block, and period without treating tracks as people", async () => {
+it("drills unnamed Passage crossings by hour and block", async () => {
   vi.setSystemTime(new Date("2026-10-19T06:00:00Z"));
   const openRecording = vi.fn();
   const crossing = new Date("2026-10-19T12:59:50+07:00").getTime() / 1000;
@@ -235,12 +237,10 @@ it("drills unnamed activity by hour, block, and period without treating tracks a
         available: true,
         date: "2026-10-19",
         revision: "unnamed-r1",
-        complete: false,
-        legacy_sessions_without_timing: 1,
-        episodes: [
-          { episode_id: "crossing", session_id: "session-crossing", camera: "A", occurred_at: crossing, ended_at: crossing + 30, recording_at_seconds: 1, duration_seconds: 30 },
-          { episode_id: "a", session_id: "session-a", camera: "A", occurred_at: first, ended_at: first + 30, recording_at_seconds: 4, duration_seconds: 30 },
-          { episode_id: "b", session_id: "session-b", camera: "B", occurred_at: second, ended_at: second + 75, recording_at_seconds: 9, duration_seconds: 75 },
+        events: [
+          { event_id: "crossing", session_id: "session-crossing", occurred_at: crossing, recording_at_seconds: 1, direction: "entry", confidence: 0.82 },
+          { event_id: "a", session_id: "session-a", occurred_at: first, recording_at_seconds: 4, direction: "entry", confidence: 0.91 },
+          { event_id: "b", session_id: "session-b", occurred_at: second, recording_at_seconds: 9, direction: "exit", confidence: 0.76 },
         ],
       };
     }
@@ -264,17 +264,15 @@ it("drills unnamed activity by hour, block, and period without treating tracks a
   const hour = [...host.querySelectorAll<HTMLButtonElement>(".slot:first-child .item")].find((button) => button.textContent?.includes("1 PM"))!;
   await act(async () => hour.click());
   expect(host.textContent).toContain("1:00 PM");
-  expect(host.textContent).toContain("3 periods");
+  expect(host.textContent).toContain("2 crossings");
   const block = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(2) .item")].find((button) => button.textContent?.includes("1:00 PM"))!;
   await act(async () => block.click());
-  expect(host.textContent).toContain("Inside");
-  expect(host.textContent).toContain("Outside");
-  expect(host.textContent).toContain("Unnamed timing is incomplete for 1 older recording session");
-  const outside = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(3) .item")].find((button) => button.textContent?.includes("Outside"))!;
-  await act(async () => outside.click());
+  expect(host.textContent).toContain("Entry");
+  expect(host.textContent).toContain("Exit");
+  const exit = [...host.querySelectorAll<HTMLButtonElement>(".slot:nth-child(3) .item")].find((button) => button.textContent?.includes("Exit"))!;
+  await act(async () => exit.click());
   expect(openRecording).toHaveBeenLastCalledWith("", second, { sessionId: "session-b", atSeconds: 9 });
 });
-
 it("opens attendance evidence at its exact wall-clock time instead of a nearby recording marker", async () => {
   const recordingStart = new Date("2026-09-25T14:16:35.197+07:00").getTime();
   const evidenceTime = new Date("2026-09-25T14:17:49.352+07:00").getTime();

@@ -215,7 +215,7 @@ def test_site_day_is_phnom_penh_for_python_and_sqlite_calendar(tmp_path) -> None
                 event_id, occurred_at, monotonic_ms, kind, subject_id,
                 identity_label, camera_role, track_id, confidence, certainty,
                 passage_event_id, detail
-            ) VALUES (?, ?, NULL, 'seen_inside', ?, ?, 'inside', 1, 0.9, 'observed', NULL, '')
+            ) VALUES (?, ?, NULL, 'entered', ?, ?, 'inside', 1, 0.9, 'confirmed', NULL, '')
             """,
             (
                 ("before-midnight", before_midnight, "known:Alice", "Alice"),
@@ -269,6 +269,46 @@ def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) ->
     assert [event["kind"] for event in payload["events"]] == ["seen_inside", "seen_outside"]
     assert {event["subject_id"] for event in payload["events"]} == {"known:Alice"}
     assert [event["track_id"] for event in payload["events"]] == [7, 9]
+
+
+def test_confirmed_named_passage_is_persisted_as_attendance(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    now_ms = time.monotonic() * 1000.0
+    event = {
+        "event_id": "passage:test-run:4",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": now_ms,
+        "identity_label": "Visal",
+        "identity_confidence": 0.87,
+        "confidence": 0.71,
+        "source": {
+            "slot_id": "B",
+            "camera_role": "outside",
+            "track_id": 7,
+            "timestamp_ms": now_ms - 300,
+        },
+        "arrival": {
+            "slot_id": "A",
+            "camera_role": "inside",
+            "track_id": 12,
+            "timestamp_ms": now_ms + 200,
+        },
+    }
+
+    assert store.record_passage(event)
+    assert not store.record_passage(event)
+    assert store.flush() == 1
+
+    [saved] = read_attendance_events(path=path)["events"]
+    assert saved["event_id"] == event["event_id"]
+    assert saved["passage_event_id"] == event["event_id"]
+    assert saved["kind"] == "entered"
+    assert saved["identity_label"] == "Visal"
+    assert saved["camera_role"] == "inside"
+    assert saved["track_id"] == 12
+    assert saved["confidence"] == pytest.approx(0.87)
 
 
 def test_attendance_rebases_current_run_after_wall_clock_correction(tmp_path, monkeypatch) -> None:

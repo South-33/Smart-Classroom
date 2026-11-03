@@ -2,6 +2,12 @@
 
 Passage detects anonymous entry/exit events from the existing two-camera perception stream. It is enabled in production; named attendance and live room presence have independent owners. The development rule is **train and calibrate on synthetic data; review and benchmark on real recordings**.
 
+The model and settlement stay identity-free. A confirmed event can carry the
+camera-local source/arrival track IDs that supplied its causal support. The
+runtime owner may join accepted face identity to those exact tracks after the
+Passage decision. That enrichment is downstream metadata only; it is not a
+Passage input, cross-camera ReID feature, score adjustment or calibration rule.
+
 ## Runtime decision rules
 
 The model and shared `scene_crossing.py` runtime own these decisions. This section

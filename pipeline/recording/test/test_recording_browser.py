@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 import json
 from pathlib import Path
 import shutil
@@ -690,24 +690,47 @@ def test_attendance_evidence_reports_anonymous_crossings_and_review_queue(tmp_pa
     assert pending["occurred_at"] == pytest.approx(started + 1.25)
 
 
-def test_unnamed_activity_uses_manifest_intervals_and_flags_legacy_gaps(tmp_path) -> None:
-    current = _make_recording(tmp_path, "20260825_120000_current")
-    current_path = current / "manifest.json"
-    current_manifest = json.loads(current_path.read_text(encoding="utf-8"))
-    current_manifest["review_summary"]["version"] = 9
-    current_manifest["review_summary"]["unknown_track_count"] = 2
-    current_manifest["review_summary"]["cameras"]["A"]["unnamed_activity"] = [
-        {"start_seconds": 0.25, "end_seconds": 1.0, "samples": 4},
+def test_unnamed_activity_uses_confirmed_anonymous_passages_only(tmp_path) -> None:
+    session = _make_recording(tmp_path, "20260825_120000_current")
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    anonymous = {
+        "event_id": "passage-anonymous",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": None,
+        "confidence": 0.91,
+        "at_seconds": 0.5,
+    }
+    named = {
+        "event_id": "passage-named",
+        "direction": "exit",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "confidence": 0.88,
+        "at_seconds": 1.0,
+    }
+    review = {
+        "event_id": "passage-review",
+        "direction": "entry",
+        "status": "ambiguous",
+        "identity_label": None,
+        "confidence": 0.52,
+        "at_seconds": 1.5,
+    }
+    manifest["review_summary"]["version"] = 9
+    manifest["review_summary"]["unknown_track_count"] = 99
+    manifest["review_summary"]["cameras"]["A"]["unnamed_activity"] = [
+        {"start_seconds": 0.0, "end_seconds": 2.0, "samples": 20},
     ]
-    current_manifest["review_summary"]["cameras"]["B"]["unnamed_activity"] = []
-    current_path.write_text(json.dumps(current_manifest), encoding="utf-8")
-
-    legacy = _make_recording(tmp_path, "20260825_121000_legacy")
-    legacy_path = legacy / "manifest.json"
-    legacy_manifest = json.loads(legacy_path.read_text(encoding="utf-8"))
-    legacy_manifest["review_summary"]["version"] = 8
-    legacy_manifest["review_summary"]["unknown_track_count"] = 1
-    legacy_path.write_text(json.dumps(legacy_manifest), encoding="utf-8")
+    manifest["review_summary"]["passage_events"] = [anonymous, named, review]
+    manifest["metadata"]["linked_event_ids"] = [
+        "passage-anonymous",
+        "passage-named",
+        "passage-review",
+    ]
+    manifest["metadata"]["linked_events"] = [anonymous, named, review]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     library = RecordingLibrary(root=tmp_path)
     try:
@@ -716,93 +739,53 @@ def test_unnamed_activity_uses_manifest_intervals_and_flags_legacy_gaps(tmp_path
         library.close()
 
     assert payload["available"] is True
-    assert payload["complete"] is False
-    assert payload["legacy_sessions_without_timing"] == 1
-    assert len(payload["episodes"]) == 1
-    episode = payload["episodes"][0]
-    assert episode["session_id"] == current.name
-    assert episode["camera"] == "A"
-    assert episode["recording_at_seconds"] == pytest.approx(0.25)
-    assert episode["duration_seconds"] == pytest.approx(0.75)
-    started = datetime.fromisoformat(current_manifest["started_at"]).timestamp()
-    assert episode["occurred_at"] == pytest.approx(started + 0.25)
+    assert len(payload["events"]) == 1
+    event = payload["events"][0]
+    assert event["event_id"] == "passage-anonymous"
+    assert event["session_id"] == session.name
+    assert event["direction"] == "entry"
+    assert event["recording_at_seconds"] == pytest.approx(0.5)
+    assert event["confidence"] == pytest.approx(0.91)
+    started = datetime.fromisoformat(manifest["started_at"]).timestamp()
+    assert event["occurred_at"] == pytest.approx(started + 0.5)
 
 
-def test_unnamed_activity_coalesces_storage_boundaries_and_brief_sample_gaps(tmp_path) -> None:
-    def make_interval(
+def test_unnamed_activity_dedupes_recording_copies_and_prefers_best_footage(tmp_path) -> None:
+    def make_copy(
         session_id: str,
         *,
-        started_at: str,
-        camera: str,
-        start_seconds: float,
-        end_seconds: float,
-        samples: int,
-        fps: float = 2.0,
+        retention_class: str,
+        fps: float,
     ) -> Path:
         session = _make_recording(tmp_path, session_id)
         manifest_path = session / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        start = datetime.fromisoformat(started_at)
-        manifest["started_at"] = started_at
-        manifest["finished_at"] = (start + timedelta(seconds=30)).isoformat()
-        manifest["duration_seconds"] = 30.0
+        event = {
+            "event_id": "shared-passage",
+            "direction": "exit",
+            "status": "confirmed",
+            "identity_label": None,
+            "confidence": 0.8,
+            "at_seconds": 0.75,
+        }
         manifest["target_fps"] = fps
+        manifest["metadata"]["retention_class"] = retention_class
+        manifest["metadata"]["linked_event_ids"] = [event["event_id"]]
+        manifest["metadata"]["linked_events"] = [event]
         manifest["review_summary"]["version"] = 9
-        manifest["review_summary"]["unknown_track_count"] = 1
-        for slot in ("A", "B"):
-            manifest["review_summary"]["cameras"].setdefault(slot, {})
-            manifest["review_summary"]["cameras"][slot]["unnamed_activity"] = []
-        manifest["review_summary"]["cameras"][camera]["unnamed_activity"] = [{
-            "start_seconds": start_seconds,
-            "end_seconds": end_seconds,
-            "samples": samples,
-        }]
+        manifest["review_summary"]["passage_events"] = [event]
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return session
 
-    first = make_interval(
-        "20260825_120000_first",
-        started_at="2026-08-25T05:00:00+00:00",
-        camera="A",
-        start_seconds=0.0,
-        end_seconds=29.5,
-        samples=60,
+    background = make_copy(
+        "20260825_120000_background",
+        retention_class="background",
+        fps=2.0,
     )
-    second = make_interval(
-        "20260825_120030_second",
-        started_at="2026-08-25T05:00:30+00:00",
-        camera="A",
-        start_seconds=0.0,
-        end_seconds=10.0,
-        samples=21,
-    )
-    # A 29 second lull is still one review period. This is an anonymous
-    # activity-window rule, not a claim that the same person persisted.
-    third = make_interval(
-        "20260825_120109_third",
-        started_at="2026-08-25T05:01:09+00:00",
-        camera="A",
-        start_seconds=0.0,
-        end_seconds=2.0,
-        samples=5,
-    )
-    # Different cameras never merge automatically.
-    outside = make_interval(
-        "20260825_120030_outside",
-        started_at="2026-08-25T05:00:30+00:00",
-        camera="B",
-        start_seconds=0.0,
-        end_seconds=3.0,
-        samples=7,
-    )
-    # Thirty seconds or more without unnamed evidence starts a new period.
-    later = make_interval(
-        "20260825_120141_later",
-        started_at="2026-08-25T05:01:41+00:00",
-        camera="A",
-        start_seconds=0.0,
-        end_seconds=1.0,
-        samples=3,
+    event_copy = make_copy(
+        "20260825_120000_event",
+        retention_class="event",
+        fps=15.0,
     )
 
     library = RecordingLibrary(root=tmp_path)
@@ -811,20 +794,10 @@ def test_unnamed_activity_coalesces_storage_boundaries_and_brief_sample_gaps(tmp
     finally:
         library.close()
 
-    episodes = payload["episodes"]
-    assert len(episodes) == 3
-    inside = [episode for episode in episodes if episode["camera"] == "A"]
-    assert len(inside) == 2
-    merged, separate = inside
-    assert merged["session_id"] == first.name
-    assert merged["recording_at_seconds"] == pytest.approx(0.0)
-    assert merged["samples"] == 86
-    assert merged["duration_seconds"] == pytest.approx(71.0)
-    assert separate["session_id"] == later.name
-    assert [episode["camera"] for episode in episodes].count("B") == 1
-    assert outside.name in {episode["session_id"] for episode in episodes}
-    assert second.exists() and third.exists()
-
+    assert len(payload["events"]) == 1
+    assert payload["events"][0]["event_id"] == "shared-passage"
+    assert payload["events"][0]["session_id"] == event_copy.name
+    assert payload["events"][0]["session_id"] != background.name
 
 @pytest.mark.parametrize("summary_version", [3, 8])
 def test_source_timed_passages_survive_without_retired_group_flags(tmp_path, summary_version) -> None:
@@ -1774,6 +1747,7 @@ def test_catalog_and_calendar_refresh_manifest_rewritten_without_new_session(tmp
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["review_summary"]["known_labels"].append("Charlie")
         manifest["review_summary"]["cameras"]["A"]["known_labels"].append("Charlie")
+        manifest["metadata"]["linked_events"][0]["identity_label"] = "Charlie"
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         assert root.stat().st_mtime_ns == root_mtime_ns
 
@@ -1783,7 +1757,7 @@ def test_catalog_and_calendar_refresh_manifest_rewritten_without_new_session(tmp
 
         clock[0] += 60.0
         assert library.list_day("2026-08-25", include_days=False)["recordings"][0]["known_labels"] == ["Alice", "Charlie"]
-        assert calendar.month("2026-08")["days"][0]["labels"] == ["Alice", "Charlie"]
+        assert calendar.month("2026-08")["days"][0]["labels"] == ["Charlie"]
     finally:
         library.close()
 
@@ -1902,7 +1876,7 @@ def test_compact_calendar_joins_journal_without_event_details_and_recovers_corru
     AttendanceStore(journal)
     with sqlite3.connect(journal) as db:
         db.execute("INSERT INTO attendance_events (event_id, occurred_at, kind, subject_id, identity_label, certainty) VALUES (?,?,?,?,?,?)",
-                   ("one", datetime(2026, 8, 25, 14).timestamp(), "seen_inside", "known:Bob", "Bob", "observed"))
+                   ("one", datetime(2026, 8, 25, 14).timestamp(), "entered", "known:Bob", "Bob", "confirmed"))
         db.execute("INSERT INTO attendance_events (event_id, occurred_at, kind, subject_id, identity_label, certainty) VALUES (?,?,?,?,?,?)",
                    ("two", datetime(2026, 8, 25, 14).timestamp(), "seen_outside", "known:Outside", "Outside", "observed"))
     library = RecordingLibrary(root=root)

@@ -59,8 +59,9 @@ the header details, with a link to Health. Profiles owns reviewed source cards
 and naming; the shared dashboard has no profile controls.
 
 Attendance and recording dates and event/footage clocks use campus `Asia/Phnom_Penh` time, not the browser's local timezone. A remote viewer therefore sees the same day boundary and evidence time as the Jetson.
-Attendance's month cells are daily student-activity evidence, not scheduled
-classes. The dashboard shows the selected campus weekday explicitly and rejects
+Attendance's month cells count students with a confirmed named Passage crossing,
+not generic face sightings and not scheduled classes. The dashboard shows the
+selected campus weekday explicitly and rejects
 an attendance response whose returned day differs from the requested day. A
 formal Friday/Monday class distinction needs a real timetable owner; it must not
 be inferred from sightings.
@@ -262,9 +263,9 @@ Do not add another attendance ledger, video archive or per-viewer model owner.
 | Live camera pixels | Shared H.264/fMP4 packets at `/api/v1/stream/{slot}` | Source identity/freshness; independent camera arrival is not synchronization. |
 | Camera/model state | `/api/v1/status` | Capture and processed rates, tracks, recognition decisions/quality/PAD, exposure, model and queue health; latest state, not complete history. |
 | Current presence | `status.presence` from usable inside tracks | Availability, named/anonymous counts; not an entry-minus-exit ledger. Unavailable is not empty. |
-| Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...`; exact moment lookup through `/api/v1/recordings/locate?at=...` | Sighting times/camera/source/certainty. Footage is resolved only on demand and only when that timestamp remains covered. Outside sightings do not establish entry. |
-| Month calendar | `/api/v1/attendance/calendar?month=...` | Distinct inside-evidence labels per day; no formal schedule or historical roster. |
-| Unnamed attendance activity | `/api/v1/attendance/unnamed?date=...` | Recording-owner periods where at least one unnamed track was present, with exact saved-footage links. Same-camera intervals are coalesced with a 30-second inactivity boundary before this API is returned, absorbing file rotation and short detector/tracker holes. These are activity periods, not people; cameras are never joined and legacy recordings without interval timing are reported incomplete rather than guessed. |
+| Named attendance | Journal plus recording recovery through `/api/v1/attendance?date=...`; exact moment lookup through `/api/v1/recordings/locate?at=...` | Confirmed named Passage crossings are attendance truth. Accepted inside/outside face sightings remain browseable supporting evidence, so a sighting-only student can still be opened without being counted as attended. |
+| Month calendar | `/api/v1/attendance/calendar?month=...` | Distinct student labels with confirmed named Passage crossings per day; no formal schedule or historical roster. |
+| Unnamed attendance | `/api/v1/attendance/unnamed?date=...` | Confirmed Passage crossings whose identity remains unresolved, deduplicated by stable Passage event ID across retained recording copies and linked to the best saved footage. Generic unknown-track activity is not attendance. |
 | Saved footage coverage | `/api/v1/recordings?date=...&include_days=false`; optional `view=review` | Sessions, source coverage, gaps, video availability, acquisition reasons and predictions. Compact view reduces payload after full catalog construction. |
 | Recording calendar | `/api/v1/recordings/calendar` | Revisioned per-day unioned saved coverage seconds from the manifest index. Overlapping retention classes are not double-counted; the selected-day evidence request is independent so a cold calendar scan does not block review. |
 | Saved moment | `/api/v1/recordings/{session}/frame/{slot}?at=...` | Jetson MP4 decode/overlay/JPEG; source-indexed timing and skew headers. Current output is at most 640 pixels wide, JPEG 70. |
@@ -364,10 +365,9 @@ banner that changes rail height; nearest-frame scrubbing semantics are
 unchanged. Retained coverage uses the stronger green band so it remains legible
 without adding another legend or status surface.
 
-Unnamed Attendance uses recording-library activity periods rather than physical
-file/session rows. Same-camera intervals stay in one period until there has
-been 30 seconds without unnamed evidence; this is continuity of anonymous
-activity evidence, not an inferred persistent person identity.
+Unnamed Attendance groups anonymous confirmed Passage crossings by hour and
+ten-minute block for navigation. The rows are crossing events, not persistent
+people, tracker fragments or generic unknown-presence periods.
 
 The production DOM drives the approved reference's motion hooks directly:
 startup camera wipe, staggered screen/calendar entry, live Health number/ring
@@ -385,16 +385,13 @@ React state; only the ring/bar geometry transitions in CSS. There is no separate
 numeric tween state that can overshoot, restart from zero, or chase an obsolete
 one-second sample.
 
-Attendance Unnamed mode means periods of unnamed saved activity, not unknown
-people. Recording summary version 9 stores low-level per-camera intervals while
-the recorder is already walking saved tracks. The recording library resolves
-those intervals into logical same-camera activity periods with a 30-second
-inactivity boundary. The dashboard does not stitch track IDs, join cameras, or
-infer anonymous identity. Older recordings that predate
-the timing summary remain explicitly incomplete instead of being reconstructed
-from track fragments. The recording month calendar uses unioned saved coverage
-seconds from the existing manifest pass, so overlapping retention classes are
-not double-counted.
+Attendance Unnamed mode means anonymous confirmed Passage crossings, not unknown
+tracks or inferred people. Generic per-camera unknown-track intervals can remain
+in recording summaries for diagnostics, but this page does not consume them.
+The recording library deduplicates stable Passage event IDs across retained
+copies and returns the best saved-footage link. The recording month calendar
+uses unioned saved coverage seconds from the existing manifest pass, so
+overlapping retention classes are not double-counted.
 
 ## Access, browser security and distribution
 

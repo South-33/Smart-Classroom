@@ -45,6 +45,7 @@ from pipeline.runtime.passage_publish import (
     PassageWorker,
     PassageStreamObservation,
 )
+from pipeline.runtime.passage_identity import PassageIdentityResolver
 from pipeline.runtime.runtime_metrics import MetricSet, RollingMetric, RollingRate
 from pipeline.preview.publish import (
     PreviewItem,
@@ -591,6 +592,8 @@ class ProductionEngine:
         self.recording_preview: RecordingPublisher | None = None
         self.passage: Any | None = None
         self.passage_worker: PassageWorker | None = None
+        self.passage_identity = PassageIdentityResolver()
+        self._attendance_passage_ids: set[str] = set()
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -1384,6 +1387,11 @@ class ProductionEngine:
                     snapshots,
                 )
                 snapshot_tuple = tuple(snapshots)
+                self.passage_identity.observe(
+                    packet.slot_id,
+                    snapshot_tuple,
+                    now_ms=packet.captured_at * 1_000.0,
+                )
                 _sync_exposure_if_capture_changed(stream)
                 exposure_started = time.perf_counter()
                 stream.exposure.update(
@@ -1764,6 +1772,23 @@ class ProductionEngine:
                 timestamp_ms=timestamp_ms,
                 confidence=confidence,
             )
+
+    def _resolved_passage_snapshot(self) -> dict[str, Any]:
+        if self.passage is None:
+            return {"enabled": False, "mode": "disabled"}
+        passage = self.passage_identity.resolve_snapshot(self.passage.snapshot())
+        if self.attendance is not None:
+            raw_events = passage.get("events")
+            events = raw_events if isinstance(raw_events, list) else []
+            for event in events:
+                if not isinstance(event, dict):
+                    continue
+                event_id = str(event.get("event_id") or "").strip()
+                if not event_id or event_id in self._attendance_passage_ids:
+                    continue
+                if self.attendance.record_passage(event):
+                    self._attendance_passage_ids.add(event_id)
+        return passage
 
     def _service_enrollment_gpu(self, *, force_progress_only: bool = False) -> bool:
         if self.face_embedder is None:
@@ -2199,11 +2224,7 @@ class ProductionEngine:
             health=health,
             enrollment=enrollment,
             presence=live_room_presence(streams),
-            passage=(
-                {"enabled": False, "mode": "disabled"}
-                if self.passage is None
-                else self.passage.snapshot()
-            ),
+            passage=self._resolved_passage_snapshot(),
             engine_run_id=self.run_id,
             error=error,
         )

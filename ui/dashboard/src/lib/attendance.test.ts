@@ -75,7 +75,7 @@ describe("attendance state", () => {
     expect(subject.review).toBe(false);
   });
 
-  it("uses observation labels instead of claiming absence without evidence", () => {
+  it("keeps sightings visible without counting them as attendance", () => {
     const [subject] = deriveAttendanceSubjects(
       [],
       { enrollment: { identities: ["Alice"] } } as SmartCampusStatus,
@@ -86,9 +86,14 @@ describe("attendance state", () => {
       statusLabel: "No observation",
     });
     expect(attendanceDayState(subject, [event("seen_inside", 100)], false)).toMatchObject({
+      seen: false,
+      status: "sighting",
+      statusLabel: "Sighting only",
+    });
+    expect(attendanceDayState(subject, [event("entered", 100)], false)).toMatchObject({
       seen: true,
       status: "seen",
-      statusLabel: "Seen today",
+      statusLabel: "Passage recorded",
     });
   });
 
@@ -120,10 +125,10 @@ describe("attendance state", () => {
     expect(attendanceDayState(subject, events, false)).toMatchObject({
       seen: false,
       insideNow: false,
-      status: "outside",
-      statusLabel: "Seen outside",
+      status: "sighting",
+      statusLabel: "Sighting only",
     });
-    expect(attendanceDayState(subject, events, false, false).status).toBe("outside");
+    expect(attendanceDayState(subject, events, false, false).status).toBe("sighting");
     expect(attendanceTimelineMoments(events)).toHaveLength(1);
   });
 

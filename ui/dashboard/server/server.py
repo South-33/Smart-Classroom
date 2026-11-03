@@ -661,8 +661,6 @@ class RemoteServer:
                 "date": payload.get("date"),
                 "revision": payload.get("revision"),
                 "unchanged": True,
-                "complete": payload.get("complete"),
-                "legacy_sessions_without_timing": payload.get("legacy_sessions_without_timing"),
             })
         return self._json(payload)
 

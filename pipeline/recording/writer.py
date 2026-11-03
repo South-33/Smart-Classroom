@@ -400,12 +400,30 @@ class RecordingReviewSummary:
                         if event.get("identity_label") in (None, "")
                         else str(event.get("identity_label"))
                     ),
+                    "identity_source": (
+                        None
+                        if event.get("identity_source") in (None, "")
+                        else str(event.get("identity_source"))
+                    ),
+                    "identity_confidence": _safe_float(event.get("identity_confidence")),
                     "confidence": _safe_float(event.get("confidence")),
                     "reason": str(event.get("reason") or ""),
                     "source_camera": str(source.get("slot_id") or "").upper() or None,
                     "source_role": str(source.get("camera_role") or "") or None,
+                    "source_track_id": (
+                        None if source.get("track_id") is None else int(source.get("track_id"))
+                    ),
+                    "source_evidence_timestamp_ms": _safe_float(
+                        source.get("evidence_timestamp_ms")
+                    ),
                     "arrival_camera": str(arrival.get("slot_id") or "").upper() or None,
                     "arrival_role": str(arrival.get("camera_role") or "") or None,
+                    "arrival_track_id": (
+                        None if arrival.get("track_id") is None else int(arrival.get("track_id"))
+                    ),
+                    "arrival_evidence_timestamp_ms": _safe_float(
+                        arrival.get("evidence_timestamp_ms")
+                    ),
                     "sample_index": first_sample_index,
                     "at_seconds": first_at_seconds,
                 }

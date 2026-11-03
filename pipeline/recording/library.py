@@ -48,58 +48,7 @@ TIMING_CACHE_SIZE = 8
 # Day snapshots already retain these manifest objects, so this primarily adds
 # bounded lookup entries rather than another copy of the metadata payload.
 SESSION_CACHE_SIZE = 4096
-CATALOG_SEMANTICS_VERSION = 3
-UNNAMED_ACTIVITY_IDLE_SECONDS = 30.0
-
-
-def _coalesce_unnamed_activity(
-    episodes: Sequence[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    """Merge same-camera low-level intervals into logical activity periods.
-
-    This deliberately does not infer person identity. Two different unnamed
-    people separated by a short lull can share one review period; different
-    cameras and 30-second inactivity gaps remain separate.
-    """
-
-    merged: list[dict[str, Any]] = []
-    for source in sorted(
-        episodes,
-        key=lambda item: (str(item["camera"]), float(item["occurred_at"])),
-    ):
-        current = merged[-1] if merged else None
-        if (
-            current is not None
-            and str(current["camera"]) == str(source["camera"])
-            and float(source["occurred_at"]) - float(current["ended_at"])
-            < UNNAMED_ACTIVITY_IDLE_SECONDS
-        ):
-            current["ended_at"] = max(
-                float(current["ended_at"]),
-                float(source["ended_at"]),
-            )
-            current["samples"] = int(current.get("samples") or 0) + int(
-                source.get("samples") or 0
-            )
-            current["_minimum_duration"] = max(
-                float(current["_minimum_duration"]),
-                float(source["_minimum_duration"]),
-            )
-            if current.get("timing_quality") != source.get("timing_quality"):
-                current["timing_quality"] = "mixed"
-            continue
-        merged.append(dict(source))
-
-    for item in merged:
-        item["duration_seconds"] = max(
-            float(item.pop("_minimum_duration")),
-            float(item["ended_at"]) - float(item["occurred_at"]),
-        )
-
-    return sorted(
-        merged,
-        key=lambda item: (float(item["occurred_at"]), str(item["camera"])),
-    )
+CATALOG_SEMANTICS_VERSION = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -782,12 +731,14 @@ class RecordingLibrary:
         }
 
     def unnamed_activity(self, day: str) -> dict[str, Any]:
-        """Project saved anonymous-presence intervals without treating tracks as people."""
+        """Return confirmed Passage crossings that still have no identity."""
         normalized_day = self._validate_day(day)
         snapshot = self._day_snapshot(normalized_day)
         day_start, day_end = self.day_bounds(normalized_day)
-        day_intervals: list[dict[str, Any]] = []
-        legacy_without_timing = 0
+        corrections, correction_revision = self._manual_identity_state()
+        revision = f"{snapshot.revision}:{correction_revision}"
+        priorities = {"background": 0, "context": 1, "event": 2}
+        selected: dict[str, tuple[tuple[int, int, float], dict[str, Any]]] = {}
         for session_dir, manifest in snapshot.manifests:
             started_at = self._epoch_from_iso(self._coverage_started_at(manifest))
             duration = max(0.0, self._coverage_duration(manifest))
@@ -795,53 +746,56 @@ class RecordingLibrary:
                 continue
             if started_at + duration <= day_start or started_at >= day_end:
                 continue
-            review = manifest.get("review_summary")
-            review = review if isinstance(review, Mapping) else {}
-            version = max(0, int(_number(review.get("version"), 0.0)))
-            if version < 9 and int(_number(review.get("unknown_track_count"), 0.0)) > 0:
-                legacy_without_timing += 1
-                continue
-            cameras = review.get("cameras")
-            cameras = cameras if isinstance(cameras, Mapping) else {}
-            for slot in ("A", "B"):
-                camera = cameras.get(slot)
-                camera = camera if isinstance(camera, Mapping) else {}
-                camera_intervals = camera.get("unnamed_activity")
-                camera_intervals = camera_intervals if isinstance(camera_intervals, list) else []
-                for index, raw in enumerate(camera_intervals):
-                    if not isinstance(raw, Mapping):
-                        continue
-                    start_seconds = _optional_number(raw.get("start_seconds"))
-                    end_seconds = _optional_number(raw.get("end_seconds"))
-                    samples = max(0, int(_number(raw.get("samples"), 0.0)))
-                    if start_seconds is None or end_seconds is None:
-                        continue
-                    start_seconds = max(0.0, min(duration, start_seconds))
-                    end_seconds = max(start_seconds, min(duration, end_seconds))
-                    occurred_at = started_at + start_seconds
-                    ended_at = started_at + end_seconds
-                    if ended_at < day_start or occurred_at >= day_end:
-                        continue
-                    target_fps = max(1.0, _number(manifest.get("target_fps"), 1.0))
-                    day_intervals.append({
-                        "episode_id": f"{session_dir.name}:{slot}:{index}",
-                        "session_id": session_dir.name,
-                        "camera": slot,
-                        "occurred_at": max(day_start, occurred_at),
-                        "ended_at": min(day_end, ended_at),
-                        "recording_at_seconds": start_seconds,
-                        "samples": samples,
-                        "timing_quality": self._timing_quality(manifest),
-                        "_minimum_duration": 1.0 / target_fps,
-                    })
-        episodes = _coalesce_unnamed_activity(day_intervals)
+            metadata = manifest.get("metadata")
+            metadata = metadata if isinstance(metadata, Mapping) else {}
+            timing_quality = self._timing_quality(manifest)
+            rank = (
+                1 if timing_quality == "source_indexed" else 0,
+                priorities.get(str(metadata.get("retention_class") or "background"), 0),
+                max(0.0, _number(manifest.get("target_fps"), 0.0)),
+            )
+            for event in self._recording_passage_events(
+                manifest,
+                manual_corrections=corrections,
+            ):
+                event_id = str(event.get("event_id") or "").strip()
+                direction = str(event.get("direction") or "").casefold()
+                status = str(event.get("status") or "").casefold()
+                identity_label = str(event.get("identity_label") or "").strip()
+                at_seconds = _optional_number(event.get("at_seconds"))
+                if (
+                    not event_id
+                    or status != "confirmed"
+                    or direction not in {"entry", "exit"}
+                    or identity_label
+                    or at_seconds is None
+                ):
+                    continue
+                at_seconds = max(0.0, min(duration, at_seconds))
+                occurred_at = started_at + at_seconds
+                if occurred_at < day_start or occurred_at >= day_end:
+                    continue
+                payload = {
+                    "event_id": event_id,
+                    "session_id": session_dir.name,
+                    "occurred_at": occurred_at,
+                    "recording_at_seconds": at_seconds,
+                    "direction": direction,
+                    "confidence": event.get("confidence"),
+                    "timing_quality": timing_quality,
+                }
+                previous = selected.get(event_id)
+                if previous is None or rank > previous[0]:
+                    selected[event_id] = (rank, payload)
+        events = sorted(
+            (item[1] for item in selected.values()),
+            key=lambda item: (float(item["occurred_at"]), str(item["event_id"])),
+        )
         return {
             "available": snapshot.root_available,
             "date": normalized_day,
-            "revision": snapshot.revision,
-            "complete": legacy_without_timing == 0,
-            "legacy_sessions_without_timing": legacy_without_timing,
-            "episodes": episodes,
+            "revision": revision,
+            "events": events,
         }
 
     @staticmethod
@@ -2367,6 +2321,7 @@ class RecordingLibrary:
                 "status",
                 "identity_label",
                 "identity_source",
+                "identity_confidence",
                 "identity_labeled_at",
                 "confidence",
                 "reason",
@@ -2396,20 +2351,7 @@ class RecordingLibrary:
         *,
         manual_corrections: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> list[str]:
-        """Project one recording manifest onto calendar-worthy inside labels."""
-
-        cameras = manifest.get("cameras")
-        cameras = cameras if isinstance(cameras, Mapping) else {}
-        inside_slots = {
-            slot
-            for slot in ("A", "B")
-            if "inside" in str(
-                (cameras.get(slot) if isinstance(cameras.get(slot), Mapping) else {}).get("role")
-                or ""
-            ).casefold()
-        }
-        review = manifest.get("review_summary")
-        review = review if isinstance(review, Mapping) else {}
+        """Project one recording manifest onto confirmed named Passage labels."""
         labels: set[str] = set()
 
         for event in RecordingLibrary._recording_passage_events(
@@ -2426,24 +2368,6 @@ class RecordingLibrary:
                 and direction in {"entry", "exit"}
             ):
                 labels.add(label)
-
-        for raw_presence in review.get("known_presence") or []:
-            if not isinstance(raw_presence, Mapping):
-                continue
-            label = str(raw_presence.get("identity_label") or "").strip()
-            slot = str(raw_presence.get("camera") or "").upper()
-            if label and not label.casefold().startswith("unknown") and slot in inside_slots:
-                labels.add(label)
-
-        review_cameras = review.get("cameras")
-        review_cameras = review_cameras if isinstance(review_cameras, Mapping) else {}
-        for slot in inside_slots:
-            camera_review = review_cameras.get(slot)
-            camera_review = camera_review if isinstance(camera_review, Mapping) else {}
-            for raw_label in camera_review.get("known_labels") or []:
-                label = str(raw_label).strip()
-                if label and not label.casefold().startswith("unknown"):
-                    labels.add(label)
         return sorted(labels)
 
     @staticmethod
@@ -2596,6 +2520,11 @@ class RecordingLibrary:
             "identity_source": (
                 None if event.get("identity_source") in (None, "") else str(event.get("identity_source"))
             ),
+            "identity_confidence": (
+                None
+                if event.get("identity_confidence") in (None, "")
+                else _number(event.get("identity_confidence"), 0.0)
+            ),
             "identity_labeled_at": (
                 None
                 if event.get("identity_labeled_at") in (None, "")
@@ -2609,10 +2538,30 @@ class RecordingLibrary:
                 str(event.get("source_camera") or source.get("slot_id") or "").upper() or None
             ),
             "source_role": str(event.get("source_role") or source.get("camera_role") or "") or None,
+            "source_track_id": (
+                event.get("source_track_id")
+                if event.get("source_track_id") is not None
+                else source.get("track_id")
+            ),
+            "source_evidence_timestamp_ms": (
+                event.get("source_evidence_timestamp_ms")
+                if event.get("source_evidence_timestamp_ms") is not None
+                else source.get("evidence_timestamp_ms")
+            ),
             "arrival_camera": (
                 str(event.get("arrival_camera") or arrival.get("slot_id") or "").upper() or None
             ),
             "arrival_role": str(event.get("arrival_role") or arrival.get("camera_role") or "") or None,
+            "arrival_track_id": (
+                event.get("arrival_track_id")
+                if event.get("arrival_track_id") is not None
+                else arrival.get("track_id")
+            ),
+            "arrival_evidence_timestamp_ms": (
+                event.get("arrival_evidence_timestamp_ms")
+                if event.get("arrival_evidence_timestamp_ms") is not None
+                else arrival.get("evidence_timestamp_ms")
+            ),
             "sample_index": event.get("sample_index"),
             "at_seconds": event.get("at_seconds"),
         }

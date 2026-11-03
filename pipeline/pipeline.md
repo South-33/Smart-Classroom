@@ -592,16 +592,32 @@ Convex subscriptions use the async Python iterator. Its synchronous iterator can
 - **Real replay:** fixed recording windows apply anonymous tracks, lifecycle and source times through the same production batch application and Passage runtime. Saved pairs run synchronously; live queue drops are excluded. Review scores cover complete labeled intervals only; empty initial history and clipped endings limit interpretation.
 - **Other attempts:** see [Passage](passage/passage.md) for model decisions, tested alternatives and open questions. Train and calibrate on synthetic data only; real recordings are review and evaluation evidence.
 
-Names stay out of model features. An anonymous crossing does not identify a student. Do not assign a crossing to the nearest known person by time or silently add cross-camera identity.
+Names stay out of model features and Passage settlement. After a crossing is
+confirmed, the engine may attach an accepted face identity only from the exact
+camera-local endpoint track that supplied that crossing's causal support. One
+named endpoint is sufficient when the other camera has no usable identity; two
+named endpoints must agree. A nearby person on another track never names the
+crossing. This post-decision join changes attendance classification, not Passage
+scores, thresholds, direction or event count.
 
 ## Attendance and presence
 
-- **Current:** `status.presence` describes usable inside vision now. The attendance journal preserves accepted named observations and one operator identity correction per passage event. Recording sidecars preserve exact-frame evidence. Inside observations count for attendance; outside-only sightings remain visible without proving entry.
+- **Current:** `status.presence` describes usable inside vision now. Attendance
+  truth is a confirmed Passage crossing with a known student identity, automatic
+  or operator-corrected. The journal persists those named crossings. Accepted
+  face sightings remain saved evidence and can be opened in the dashboard, but
+  a sighting by itself does not increment attendance or the calendar. Recording
+  sidecars preserve exact-frame evidence.
 - **Why:** keep current occupancy, historical identity and anonymous crossings distinct. Unavailable vision is unknown, not an empty room.
 - **Measured cost:** the benchmark runs real local journal writes and API queries with isolated synthetic identities. It does not measure cloud transport.
 - **Other attempts:** archived shadow predictions remain research evidence and do not enter attendance totals. Historical named `entered` journal records remain supported.
 
-Journal observations take precedence. Recording evidence can fill missing facts but cannot replace a journal timestamp for the same fact. Dashboard clients display that resolved stream rather than applying another merge rule. A person recognized while leaving may have entered earlier; a late sighting cannot establish that arrival time. Missing retained footage remains unknown.
+Journal crossings take precedence. Recording evidence can fill missing facts
+but cannot replace a journal timestamp for the same fact. Sightings are merged
+as supporting evidence, not attendance truth. Dashboard clients display that
+resolved stream rather than applying another merge rule. A person recognized
+while leaving may have entered earlier; a late sighting cannot establish that
+arrival time. Missing retained footage remains unknown.
 
 Unnamed attendance is activity evidence, not a person identity. Review-summary
 intervals are written per physical recorder file, but the recording library
@@ -717,19 +733,14 @@ ordinary dashboard polls. Once per minute, when requested, they recheck file
 fingerprints so separate review-summary backfills cannot remain stale forever.
 Library-owned operator corrections still invalidate caches immediately.
 
-Recording review summaries also persist per-camera unnamed-activity intervals
-while the recorder is already walking saved tracks. These intervals are periods
-of unnamed evidence, not distinct people, and the dashboard groups them for
-Attendance review without rescanning `samples.jsonl`. The recording library
-coalesces same-camera intervals into review periods with a 30-second inactivity
-boundary before exposing the Attendance API. This absorbs physical file
-rotation and short detector/tracker holes without claiming anonymous identity.
-It never joins cameras or infers that two periods belong to the same person;
-recorder sessions and local track IDs remain storage/perception details rather
-than Attendance boundaries. Older summaries that
-contain unknown tracks but predate interval timing remain explicitly incomplete.
-The dashboard recording calendar uses unioned saved coverage seconds from the
-same manifest index; overlapping retention classes are not double-counted.
+Recording review summaries may retain generic unknown-track activity for
+diagnostics, but Attendance does not use it. The Unnamed attendance view contains
+only confirmed Passage crossings that still have no identity after automatic
+endpoint resolution and operator corrections. The recording library deduplicates
+the same stable Passage event across background/context/event copies and links the
+best retained footage. The dashboard recording calendar uses unioned saved
+coverage seconds from the same manifest index; overlapping retention classes are
+not double-counted.
 
 Manual passage identity corrections also belong to the attendance journal. The recording browser writes one correction keyed by the stable passage event ID and applies it when reading recording or attendance evidence. A confirmed correction keeps enough passage facts to remain useful after footage retention removes the clip. Unconfirmed passages stay review-only and do not become attendance. Recording manifests keep the original automatic evidence; new operator edits are not copied across event/context manifests.
 

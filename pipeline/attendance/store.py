@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 import hashlib
 import itertools
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -179,6 +180,65 @@ class AttendanceStore:
                 "detail": "Accepted face identity on the current camera track",
             }
             self._queue_locked(payload)
+        return True
+
+    def record_passage(self, event: Mapping[str, Any]) -> bool:
+        """Persist one confirmed Passage crossing when its identity is known."""
+
+        event_id = str(event.get("event_id") or "").strip()
+        label = str(event.get("identity_label") or "").strip()
+        direction = str(event.get("direction") or "").strip().casefold()
+        status = str(event.get("status") or "").strip().casefold()
+        if (
+            not event_id
+            or not label
+            or direction not in {"entry", "exit"}
+            or status != "confirmed"
+        ):
+            return False
+        try:
+            timestamp_ms = float(event.get("timestamp_ms"))
+        except (TypeError, ValueError):
+            return False
+        if not math.isfinite(timestamp_ms):
+            return False
+        confidence = event.get("identity_confidence")
+        if confidence is None:
+            confidence = event.get("confidence")
+        try:
+            confidence_value = None if confidence is None else float(confidence)
+        except (TypeError, ValueError):
+            confidence_value = None
+        source = event.get("source")
+        source = source if isinstance(source, Mapping) else {}
+        arrival = event.get("arrival")
+        arrival = arrival if isinstance(arrival, Mapping) else {}
+        endpoint = arrival if direction == "entry" else source
+        camera_role = str(endpoint.get("camera_role") or "").strip().casefold() or None
+        track_id = endpoint.get("track_id")
+        try:
+            track_id_value = None if track_id is None else int(track_id)
+        except (TypeError, ValueError):
+            track_id_value = None
+        with self._lock:
+            if event_id in self._event_cache:
+                return False
+            self._queue_locked(
+                {
+                    "event_id": event_id,
+                    "occurred_at": self._epoch_seconds(timestamp_ms),
+                    "monotonic_ms": timestamp_ms,
+                    "kind": "entered" if direction == "entry" else "exited",
+                    "subject_id": f"known:{label}",
+                    "identity_label": label,
+                    "camera_role": camera_role,
+                    "track_id": track_id_value,
+                    "confidence": confidence_value,
+                    "certainty": "confirmed",
+                    "passage_event_id": event_id,
+                    "detail": "Confirmed Passage crossing with accepted endpoint identity",
+                }
+            )
         return True
 
     def flush(self) -> int:

@@ -19,7 +19,7 @@ import type {
   AttendanceEvent,
   AttendanceDayPayload,
   AttendanceCalendarPayload,
-  AttendanceUnnamedEpisode,
+  AttendanceUnnamedEvent,
   AttendanceUnnamedPayload,
   SmartCampusStatus,
 } from "../types";
@@ -45,12 +45,12 @@ interface RecordingLink {
 
 interface UnnamedBlock {
   startMinute: number;
-  episodes: AttendanceUnnamedEpisode[];
+  events: AttendanceUnnamedEvent[];
 }
 
 interface UnnamedHour {
   hour: number;
-  episodes: AttendanceUnnamedEpisode[];
+  events: AttendanceUnnamedEvent[];
   blocks: UnnamedBlock[];
 }
 
@@ -169,11 +169,6 @@ function minuteClock(hour: number, minute: number): string {
 function blockEndClock(hour: number, startMinute: number): string {
   const totalMinutes = hour * 60 + startMinute + 10;
   return minuteClock(Math.floor(totalMinutes / 60) % 24, totalMinutes % 60);
-}
-
-function unnamedDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 60) return "<1 min";
-  return `${Math.max(1, Math.round(seconds / 60))} min`;
 }
 
 export function AttendancePage({
@@ -319,7 +314,7 @@ export function AttendancePage({
       for (const label of day.labels) add(day.date, label);
     }
     for (const event of events) {
-      if (event.kind !== "entered" && event.kind !== "seen_inside") continue;
+      if (event.kind !== "entered" && event.kind !== "exited") continue;
       const label = String(event.identity_label ?? "").trim();
       if (!label) continue;
       add(siteDayKey(number(event.occurred_at)), label);
@@ -352,51 +347,45 @@ export function AttendancePage({
   }, [calendar.data, calendar.error, selectedDay, selectedMonth, studentLabels, today]);
 
   const dataError = day.error || calendar.error;
-  const unnamedEpisodes = useMemo(
-    () => unnamed.data?.episodes ?? [],
-    [unnamed.data?.episodes],
+  const unnamedEvents = useMemo(
+    () => unnamed.data?.events ?? [],
+    [unnamed.data?.events],
   );
   const unnamedHours = useMemo<UnnamedHour[]>(() => {
     const dayStartMs = siteDayStartMs(selectedDay);
     if (dayStartMs == null) return [];
     const dayStart = dayStartMs / 1000;
-    const periodEnd = (episode: AttendanceUnnamedEpisode) => Math.max(
-      episode.ended_at,
-      episode.occurred_at + Math.max(0, episode.duration_seconds),
-    );
-    const overlaps = (
-      episode: AttendanceUnnamedEpisode,
-      start: number,
-      end: number,
-    ) => episode.occurred_at < end && periodEnd(episode) > start;
-
     const groups: UnnamedHour[] = [];
     for (let hour = 0; hour < 24; hour += 1) {
       const hourStart = dayStart + hour * 3600;
       const hourEnd = hourStart + 3600;
-      const episodes = unnamedEpisodes.filter((episode) => overlaps(episode, hourStart, hourEnd));
-      if (!episodes.length) continue;
+      const events = unnamedEvents.filter((event) => (
+        event.occurred_at >= hourStart && event.occurred_at < hourEnd
+      ));
+      if (!events.length) continue;
       const blocks: UnnamedBlock[] = [];
       for (let startMinute = 0; startMinute < 60; startMinute += 10) {
         const blockStart = hourStart + startMinute * 60;
         const blockEnd = blockStart + 10 * 60;
-        const blockEpisodes = episodes.filter((episode) => overlaps(episode, blockStart, blockEnd));
-        if (blockEpisodes.length) blocks.push({ startMinute, episodes: blockEpisodes });
+        const blockEvents = events.filter((event) => (
+          event.occurred_at >= blockStart && event.occurred_at < blockEnd
+        ));
+        if (blockEvents.length) blocks.push({ startMinute, events: blockEvents });
       }
-      groups.push({ hour, episodes, blocks });
+      groups.push({ hour, events, blocks });
     }
     return groups;
-  }, [selectedDay, unnamedEpisodes]);
+  }, [selectedDay, unnamedEvents]);
   const activeUnnamedHour = unnamedHours.find((group) => group.hour === selectedUnnamedHour) ?? null;
   const activeUnnamedBlock = activeUnnamedHour?.blocks.find((block) => block.startMinute === selectedUnnamedBlock) ?? null;
 
-  const openUnnamedEpisode = (episode: AttendanceUnnamedEpisode) => {
+  const openUnnamedEvent = (event: AttendanceUnnamedEvent) => {
     onOpenRecording?.(
       "",
-      episode.occurred_at,
+      event.occurred_at,
       {
-        sessionId: episode.session_id,
-        atSeconds: episode.recording_at_seconds,
+        sessionId: event.session_id,
+        atSeconds: event.recording_at_seconds,
       },
     );
   };
@@ -466,7 +455,7 @@ export function AttendancePage({
       observer?.disconnect();
     };
   }, [
-    activeUnnamedBlock?.episodes.length,
+    activeUnnamedBlock?.events.length,
     activeUnnamedHour?.blocks.length,
     expandedTimelineMoment,
     mode,
@@ -487,13 +476,13 @@ export function AttendancePage({
         onDayChange={changeSelectedDay}
         loading={calendarLoading}
         ariaLabel="Student activity calendar"
-        meta={<span title={dataError ?? undefined}>{siteDayWeekday(selectedDay)} · {formatDayValue(selectedDay)} · {dayLoading ? "checking…" : dayEvidenceAvailable ? `${presentCount} of ${subjects.length} seen · ${entries} in · ${exits} out` : "evidence unavailable"}</span>}
+        meta={<span title={dataError ?? undefined}>{siteDayWeekday(selectedDay)} · {formatDayValue(selectedDay)} · {dayLoading ? "checking…" : dayEvidenceAvailable ? `${presentCount} of ${subjects.length} attended · ${entries} in · ${exits} out` : "evidence unavailable"}</span>}
         cell={(cellDay) => {
           const count = cellDay === selectedDay && !dayLoading ? presentCount : monthStudentCounts.get(cellDay) ?? 0;
           const ratio = subjects.length ? count / subjects.length : 0;
           return {
             tone: count > 0 ? (ratio >= .75 ? "tone-2" : "tone-1") : "",
-            aria: `${count} of ${subjects.length} students seen`,
+            aria: `${count} of ${subjects.length} students with confirmed passage`,
             content: <em className={count ? "" : "is-zero"}>{calendarLoading ? "…" : count}<small>/{subjects.length}</small></em>,
           };
         }}
@@ -508,7 +497,7 @@ export function AttendancePage({
                 <button
                   type="button"
                   aria-pressed={mode === "unnamed"}
-                  title="Periods of unnamed activity, not people"
+                  title="Confirmed Passage crossings without a student identity"
                   onClick={() => {
                     setMode("unnamed");
                     setSelectedUnnamedHour(null);
@@ -530,7 +519,7 @@ export function AttendancePage({
                     type="button"
                     key={row.subject.id}
                     aria-pressed={selectedId === row.subject.id}
-                    disabled={dayLoading || !row.seen}
+                    disabled={dayLoading || !row.events.some((event) => number(event.occurred_at) > 0)}
                     onClick={() => setSelectedId((current) => current === row.subject.id ? null : row.subject.id)}
                   >
                     <b>{row.subject.label}</b>
@@ -541,7 +530,7 @@ export function AttendancePage({
                   </button>
                 );
               }) : unnamedHours.map((group) => {
-                const max = Math.max(1, ...unnamedHours.map((item) => item.episodes.length));
+                const max = Math.max(1, ...unnamedHours.map((item) => item.events.length));
                 return (
                   <button
                     className="item"
@@ -551,21 +540,21 @@ export function AttendancePage({
                     onClick={() => {
                       setSelectedUnnamedHour(group.hour);
                       setSelectedUnnamedBlock(null);
-                      if (group.episodes[0]) openUnnamedEpisode(group.episodes[0]);
+                      if (group.events[0]) openUnnamedEvent(group.events[0]);
                     }}
                   >
                     <b>{hourLabel(group.hour)}</b>
                     <span className="presence" aria-hidden="true">
-                      <i className="span" style={{ left: 0, width: `${group.episodes.length / max * 100}%` }} />
+                      <i className="span" style={{ left: 0, width: `${group.events.length / max * 100}%` }} />
                     </span>
-                    <span className="mono muted">{group.episodes.length}</span>
+                    <span className="mono muted">{group.events.length}</span>
                   </button>
                 );
               })}
               {mode === "students" && !subjects.length ? <div className="empty">No students assigned</div> : null}
-              {mode === "unnamed" && unnamed.loading ? <div className="empty">Loading unnamed activity...</div> : null}
+              {mode === "unnamed" && unnamed.loading ? <div className="empty">Loading unnamed passages...</div> : null}
               {mode === "unnamed" && unnamed.error ? <div className="empty">{unnamed.error}</div> : null}
-              {mode === "unnamed" && !unnamed.loading && !unnamed.error && !unnamedHours.length ? <div className="empty">No unnamed activity saved for this day.</div> : null}
+              {mode === "unnamed" && !unnamed.loading && !unnamed.error && !unnamedHours.length ? <div className="empty">No unnamed Passage crossings saved for this day.</div> : null}
             </div>
           </section>
         </div>
@@ -610,12 +599,12 @@ export function AttendancePage({
             <section className="card">
               <header className="card-h">
                 <b>{hourLabel(activeUnnamedHour.hour)}</b>
-                <span className="card-m">{activeUnnamedHour.episodes.length} periods</span>
+                <span className="card-m">{activeUnnamedHour.events.length} crossings</span>
               </header>
               <div className="list">
                 <SelectionBar index={secondarySelectionIndex} />
                 {activeUnnamedHour.blocks.map((block) => {
-                  const max = Math.max(1, ...activeUnnamedHour.blocks.map((item) => item.episodes.length));
+                  const max = Math.max(1, ...activeUnnamedHour.blocks.map((item) => item.events.length));
                   return (
                     <button
                       className="item"
@@ -624,14 +613,14 @@ export function AttendancePage({
                       aria-pressed={selectedUnnamedBlock === block.startMinute}
                       onClick={() => {
                         setSelectedUnnamedBlock(block.startMinute);
-                        if (block.episodes[0]) openUnnamedEpisode(block.episodes[0]);
+                        if (block.events[0]) openUnnamedEvent(block.events[0]);
                       }}
                     >
                       <span className="mono">{minuteClock(activeUnnamedHour.hour, block.startMinute)}</span>
                       <span className="presence" aria-hidden="true">
-                        <i className="span" style={{ left: 0, width: `${block.episodes.length / max * 100}%` }} />
+                        <i className="span" style={{ left: 0, width: `${block.events.length / max * 100}%` }} />
                       </span>
-                      <span className="mono muted">{block.episodes.length}</span>
+                      <span className="mono muted">{block.events.length}</span>
                     </button>
                   );
                 })}
@@ -677,23 +666,23 @@ export function AttendancePage({
             <section className="card">
               <header className="card-h">
                 <b>{minuteClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)} - {blockEndClock(activeUnnamedHour.hour, activeUnnamedBlock.startMinute)}</b>
-                <span className="card-m">{activeUnnamedBlock.episodes.length} periods</span>
+                <span className="card-m">{activeUnnamedBlock.events.length} crossings</span>
               </header>
               <div className="list">
-                {activeUnnamedBlock.episodes.map((episode) => (
+                {activeUnnamedBlock.events.map((event) => (
                   <button
                     className="item"
                     type="button"
-                    key={episode.episode_id}
-                    onClick={() => openUnnamedEpisode(episode)}
-                    title="Open the first retained frame from this unnamed activity period"
+                    key={event.event_id}
+                    onClick={() => openUnnamedEvent(event)}
+                    title="Open this unnamed Passage crossing"
                   >
-                    <span className="mono">{clock(episode.occurred_at)}</span>
+                    <span className="mono">{clock(event.occurred_at)}</span>
                     <span className="where">
-                      <i className={`dot ${episode.camera === "B" ? "dot--muted" : ""}`} />
-                      {episode.camera === "A" ? "Inside" : "Outside"}
+                      <i className={`dot ${event.direction === "exit" ? "dot--muted" : ""}`} />
+                      {event.direction === "entry" ? "Entry" : "Exit"}
                     </span>
-                    <span className="mono muted">{unnamedDuration(episode.duration_seconds)}</span>
+                    <span className="mono muted">{typeof event.confidence === "number" ? `${Math.round(event.confidence * 100)}%` : ""}</span>
                   </button>
                 ))}
               </div>
@@ -721,11 +710,6 @@ export function AttendancePage({
                 ? <button className="text-button" type="button" key={event.event_id || occurredAt} onClick={() => onOpenRecording?.("", occurredAt, link ?? undefined)}>Open {clock(occurredAt)}</button>
                 : null;
             })}
-          </div>
-        ) : null}
-        {mode === "unnamed" && unnamed.data?.complete === false ? (
-          <div className="tree-note">
-            Unnamed timing is incomplete for {unnamed.data.legacy_sessions_without_timing ?? 0} older recording session{unnamed.data.legacy_sessions_without_timing === 1 ? "" : "s"}. Those recordings are not guessed from general person activity.
           </div>
         ) : null}
       </div>

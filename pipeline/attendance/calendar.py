@@ -70,7 +70,7 @@ class AttendanceCalendar:
                     rows = db.execute(
                         "SELECT DISTINCT date(occurred_at, 'unixepoch', ?), TRIM(identity_label) "
                         "FROM attendance_events WHERE occurred_at >= ? AND occurred_at < ? "
-                        "AND kind IN ('entered', 'seen_inside') AND TRIM(identity_label) != ''",
+                        "AND kind IN ('entered', 'exited') AND TRIM(identity_label) != ''",
                         (f"{SITE_UTC_OFFSET_HOURS:+d} hours", start, end),
                     )
                     for day, label in rows:

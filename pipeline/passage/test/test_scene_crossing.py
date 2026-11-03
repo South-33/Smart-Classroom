@@ -965,6 +965,54 @@ def test_scene_crossing_runtime_defers_until_cross_camera_support(tmp_path: Path
     assert len(runtime.snapshot()["events"]) == 1
 
 
+def test_scene_crossing_event_keeps_unambiguous_endpoint_track_ids(tmp_path: Path) -> None:
+    runtime = SceneCrossingRuntime(
+        checkpoint_path=_checkpoint(tmp_path / "scene-crossing.pt"),
+        run_id="endpoint-tracks",
+    )
+    _record_runtime_support(runtime, 900.0, inside_people=0, outside_people=1)
+    runtime._record_support_endpoint_lifecycle((
+        _endpoint_lifecycle_edge(
+            kind="loss",
+            camera_role="outside",
+            track_id=7,
+            timestamp_ms=1_000.0,
+        ),
+    ))
+    _record_runtime_support(runtime, 1_000.0, inside_people=0, outside_people=0)
+    runtime._record_support_endpoint_lifecycle((
+        _endpoint_lifecycle_edge(
+            kind="birth",
+            camera_role="inside",
+            track_id=12,
+            timestamp_ms=1_100.0,
+        ),
+    ))
+    _record_runtime_support(runtime, 1_100.0, inside_people=1, outside_people=0)
+    decoded = DecodedCrossing(
+        direction="entry",
+        evidence_timestamp_ms=1_050.0,
+        decision_timestamp_ms=1_750.0,
+        confidence=0.9,
+    )
+
+    runtime._accept_or_defer(lane_index=0, decoded=decoded, now_ms=1_750.0)
+
+    event = runtime.snapshot()["events"][0]
+    assert event["source"] == {
+        "camera_role": "outside",
+        "evidence_timestamp_ms": 1_000.0,
+        "slot_id": "B",
+        "track_id": 7,
+    }
+    assert event["arrival"] == {
+        "camera_role": "inside",
+        "evidence_timestamp_ms": 1_100.0,
+        "slot_id": "A",
+        "track_id": 12,
+    }
+
+
 def test_scene_crossing_support_tolerates_one_sample_role_edge_quantization(
     tmp_path: Path,
 ) -> None:

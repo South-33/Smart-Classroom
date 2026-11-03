@@ -30,7 +30,7 @@ export interface AttendanceDayState {
   seen: boolean;
   review: boolean;
   insideNow: boolean;
-  status: "inside" | "seen" | "outside" | "not-seen" | "review" | "unavailable";
+  status: "inside" | "seen" | "sighting" | "not-seen" | "review" | "unavailable";
   statusLabel: string;
 }
 
@@ -176,11 +176,11 @@ export function attendanceDayState(
   isToday: boolean,
   evidenceAvailable = true,
 ): AttendanceDayState {
-  const hasInsideEvidence = dayEvents.some(
-    (event) => event.kind === "entered" || event.kind === "seen_inside",
+  const hasPassageEvidence = dayEvents.some(
+    (event) => event.kind === "entered" || event.kind === "exited",
   );
   const insideNow = isToday && subject.state === "inside";
-  const seen = hasInsideEvidence || insideNow;
+  const seen = hasPassageEvidence;
   const review = !seen && (
     dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
     || (isToday && subject.review)
@@ -189,13 +189,13 @@ export function attendanceDayState(
     return { seen, review, insideNow, status: "inside", statusLabel: "Currently seen inside" };
   }
   if (seen) {
-    return { seen, review, insideNow, status: "seen", statusLabel: "Seen today" };
+    return { seen, review, insideNow, status: "seen", statusLabel: "Passage recorded" };
   }
   if (review) {
     return { seen, review, insideNow, status: "review", statusLabel: "Needs review" };
   }
-  if (dayEvents.some((event) => event.kind === "seen_outside" || event.kind === "exited")) {
-    return { seen, review, insideNow, status: "outside", statusLabel: "Seen outside" };
+  if (dayEvents.some((event) => event.kind === "seen_inside" || event.kind === "seen_outside")) {
+    return { seen, review, insideNow, status: "sighting", statusLabel: "Sighting only" };
   }
   if (!evidenceAvailable) {
     return { seen, review, insideNow, status: "unavailable", statusLabel: "Evidence unavailable" };

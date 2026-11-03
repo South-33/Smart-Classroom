@@ -516,17 +516,13 @@ def test_remote_bridge_exposes_revisioned_unnamed_activity(tmp_path, monkeypatch
             "available": True,
             "date": day,
             "revision": "unnamed-r1",
-            "complete": False,
-            "legacy_sessions_without_timing": 2,
-            "episodes": [{
-                "episode_id": "session:A:0",
+            "events": [{
+                "event_id": "passage:run:1",
                 "session_id": "session",
-                "camera": "A",
                 "occurred_at": 10.0,
-                "ended_at": 12.0,
                 "recording_at_seconds": 1.0,
-                "duration_seconds": 2.0,
-                "samples": 4,
+                "direction": "entry",
+                "confidence": 0.9,
                 "timing_quality": "source_indexed",
             }],
         },
@@ -541,8 +537,7 @@ def test_remote_bridge_exposes_revisioned_unnamed_activity(tmp_path, monkeypatch
         connection.close()
         assert response.status == 200
         assert payload["revision"] == "unnamed-r1"
-        assert payload["complete"] is False
-        assert len(payload["episodes"]) == 1
+        assert len(payload["events"]) == 1
 
         connection = http.client.HTTPConnection("127.0.0.1", server.httpd.server_port, timeout=3.0)
         connection.request(
@@ -558,8 +553,6 @@ def test_remote_bridge_exposes_revisioned_unnamed_activity(tmp_path, monkeypatch
             "date": "2026-08-25",
             "revision": "unnamed-r1",
             "unchanged": True,
-            "complete": False,
-            "legacy_sessions_without_timing": 2,
         }
     finally:
         if server_thread.ident is not None:

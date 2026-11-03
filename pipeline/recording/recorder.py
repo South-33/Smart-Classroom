@@ -144,6 +144,8 @@ PASSAGE_EVENT_FIELDS = (
     "status",
     "timestamp_ms",
     "identity_label",
+    "identity_source",
+    "identity_confidence",
     "confidence",
     "reason",
 )
@@ -1971,7 +1973,7 @@ class AutomaticRecorder:
                 continue
             compact = {
                 key: value[key]
-                for key in ("slot_id", "camera_role")
+                for key in ("slot_id", "camera_role", "track_id", "evidence_timestamp_ms")
                 if key in value and value[key] not in (None, "")
             }
             if compact:

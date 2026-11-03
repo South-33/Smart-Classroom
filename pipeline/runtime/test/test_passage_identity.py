@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from pipeline.runtime.passage_identity import PassageIdentityResolver
+
+
+def _snapshot(track_id: int, label: str, timestamp_ms: float, score: float = 0.9):
+    return SimpleNamespace(
+        track_id=track_id,
+        timestamp_ms=timestamp_ms,
+        decision_status="accepted",
+        decision_label=label,
+        decision_score=score,
+    )
+
+
+def _event(*, source_track: int | None, arrival_track: int | None) -> dict:
+    source = {"slot_id": "B", "camera_role": "outside", "evidence_timestamp_ms": 1_000.0}
+    arrival = {"slot_id": "A", "camera_role": "inside", "evidence_timestamp_ms": 1_500.0}
+    if source_track is not None:
+        source["track_id"] = source_track
+    if arrival_track is not None:
+        arrival["track_id"] = arrival_track
+    return {
+        "event_id": "passage:run:1",
+        "direction": "entry",
+        "status": "confirmed",
+        "timestamp_ms": 1_250.0,
+        "identity_label": None,
+        "source": source,
+        "arrival": arrival,
+    }
+
+
+def test_resolves_from_one_exact_endpoint_track_when_other_camera_has_no_identity() -> None:
+    resolver = PassageIdentityResolver()
+    resolver.observe("B", [_snapshot(7, "Visal", 950.0)], now_ms=1_000.0)
+
+    resolved = resolver.resolve_event(_event(source_track=7, arrival_track=None))
+
+    assert resolved["identity_label"] == "Visal"
+    assert resolved["identity_source"] == "passage_endpoint_tracks"
+    assert resolved["identity_confidence"] == 0.9
+
+
+def test_agreeing_endpoint_identities_resolve_one_passage() -> None:
+    resolver = PassageIdentityResolver()
+    resolver.observe("B", [_snapshot(7, "Vimol", 950.0, 0.88)], now_ms=1_000.0)
+    resolver.observe("A", [_snapshot(12, "Vimol", 1_520.0, 0.84)], now_ms=1_520.0)
+
+    resolved = resolver.resolve_event(_event(source_track=7, arrival_track=12))
+
+    assert resolved["identity_label"] == "Vimol"
+    assert resolved["identity_confidence"] == 0.84
+
+
+def test_conflicting_endpoint_identities_stay_unnamed() -> None:
+    resolver = PassageIdentityResolver()
+    resolver.observe("B", [_snapshot(7, "Visal", 950.0)], now_ms=1_000.0)
+    resolver.observe("A", [_snapshot(12, "Vimol", 1_520.0)], now_ms=1_520.0)
+
+    resolved = resolver.resolve_event(_event(source_track=7, arrival_track=12))
+
+    assert resolved["identity_label"] is None
+    assert "identity_source" not in resolved
+
+
+def test_nearby_but_different_track_does_not_name_passage() -> None:
+    resolver = PassageIdentityResolver()
+    resolver.observe("B", [_snapshot(99, "Visal", 950.0)], now_ms=1_000.0)
+
+    resolved = resolver.resolve_event(_event(source_track=7, arrival_track=12))
+
+    assert resolved["identity_label"] is None
+
+
+def test_count_only_support_without_endpoint_track_stays_unnamed() -> None:
+    resolver = PassageIdentityResolver()
+    resolver.observe("B", [_snapshot(7, "Visal", 950.0)], now_ms=1_000.0)
+
+    resolved = resolver.resolve_event(_event(source_track=None, arrival_track=None))
+
+    assert resolved["identity_label"] is None

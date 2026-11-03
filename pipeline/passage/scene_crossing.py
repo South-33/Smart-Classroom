@@ -1504,6 +1504,7 @@ class SceneCrossingSettlement:
             for kind in ("arrival", "departure")
         }
         self._support_edge_endpoint: dict[int, _EndpointTrackSnapshot] = {}
+        self._support_edge_lifecycle: dict[int, _EndpointLifecycleEdge] = {}
         self._support_edge_history: deque[dict[str, Any]] = deque(maxlen=64)
         self._consumed_support_edge_count = [dict() for _ in DIRECTIONS]
         self._pending_support_events: deque[tuple[int, DecodedCrossing]] = deque()
@@ -1522,6 +1523,7 @@ class SceneCrossingSettlement:
         timestamp_ms: float,
         capacity: int,
         endpoint_snapshot: _EndpointTrackSnapshot | None = None,
+        endpoint_edge: _EndpointLifecycleEdge | None = None,
         masked_replacement: bool = False,
         birth_backed: bool = False,
     ) -> None:
@@ -1557,6 +1559,11 @@ class SceneCrossingSettlement:
         if birth_backed:
             self._birth_backed_arrival_edge_ids.add(int(edge_id))
             row["birth_backed"] = True
+        if endpoint_edge is not None:
+            endpoint_snapshot = endpoint_edge.snapshot
+            self._support_edge_lifecycle[int(edge_id)] = endpoint_edge
+            row["endpoint_slot_id"] = endpoint_edge.slot_id
+            row["endpoint_track_id"] = int(endpoint_edge.local_track_id)
         if endpoint_snapshot is not None:
             self._support_edge_endpoint[int(edge_id)] = endpoint_snapshot
             row["endpoint_observed_span_ms"] = round(
@@ -1574,6 +1581,7 @@ class SceneCrossingSettlement:
             self._masked_replacement_edge_ids.discard(int(stale_edge_id))
             self._birth_backed_arrival_edge_ids.discard(int(stale_edge_id))
             self._support_edge_endpoint.pop(int(stale_edge_id), None)
+            self._support_edge_lifecycle.pop(int(stale_edge_id), None)
             for consumed in self._consumed_support_edge_count:
                 consumed.pop(int(stale_edge_id), None)
 
@@ -1624,15 +1632,15 @@ class SceneCrossingSettlement:
         return drained["arrival"], drained["departure"]
 
     @staticmethod
-    def _unambiguous_support_endpoint(
+    def _unambiguous_support_edge(
         *,
         capacity: int,
         matching: Sequence[_EndpointLifecycleEdge],
         opposing: Sequence[_EndpointLifecycleEdge],
-    ) -> _EndpointTrackSnapshot | None:
+    ) -> _EndpointLifecycleEdge | None:
         if int(capacity) != 1 or len(matching) != 1 or opposing:
             return None
-        return matching[0].snapshot
+        return matching[0]
 
     def _record_support(self, frame: SceneCrossingFrame) -> None:
         """Record anonymous live-count transitions, not persistent occupancy.
@@ -1663,7 +1671,7 @@ class SceneCrossingSettlement:
                     timestamp_ms=timestamp_ms,
                     capacity=delta,
                     birth_backed=(len(arrivals) == int(delta) and not departures),
-                    endpoint_snapshot=self._unambiguous_support_endpoint(
+                    endpoint_edge=self._unambiguous_support_edge(
                         capacity=delta,
                         matching=arrivals,
                         opposing=departures,
@@ -1675,7 +1683,7 @@ class SceneCrossingSettlement:
                     kind="departure",
                     timestamp_ms=timestamp_ms,
                     capacity=-delta,
-                    endpoint_snapshot=self._unambiguous_support_endpoint(
+                    endpoint_edge=self._unambiguous_support_edge(
                         capacity=-delta,
                         matching=departures,
                         opposing=arrivals,
@@ -1694,7 +1702,7 @@ class SceneCrossingSettlement:
                     kind="departure",
                     timestamp_ms=timestamp_ms,
                     capacity=1,
-                    endpoint_snapshot=departures[0].snapshot,
+                    endpoint_edge=departures[0],
                     masked_replacement=True,
                 )
             self._last_live_count[role_index] = live_count
@@ -1897,12 +1905,27 @@ class SceneCrossingSettlement:
         decoded: DecodedCrossing,
         emitted_at_ms: float,
         event_timestamp_ms: float | None = None,
+        support_pair: tuple[float, int, float, int] | None = None,
     ) -> None:
         resolved_timestamp_ms = (
             float(decoded.evidence_timestamp_ms)
             if event_timestamp_ms is None
             else float(event_timestamp_ms)
         )
+        source: dict[str, Any] | None = None
+        arrival: dict[str, Any] | None = None
+        if support_pair is not None:
+            source_role, destination_role = self._support_roles(decoded.direction)
+            source = self._support_endpoint_payload(
+                role_index=source_role,
+                edge_id=int(support_pair[1]),
+                timestamp_ms=float(support_pair[0]),
+            )
+            arrival = self._support_endpoint_payload(
+                role_index=destination_role,
+                edge_id=int(support_pair[3]),
+                timestamp_ms=float(support_pair[2]),
+            )
         payload = {
             "event_id": f"passage:{self.run_id}:{self._event_count}",
             "revision": 1,
@@ -1915,8 +1938,8 @@ class SceneCrossingSettlement:
             "reason": "joint_scene_crossing",
             "settlement": "joint_scene",
             "corroborating_evidence_ids": [],
-            "source": None,
-            "arrival": None,
+            "source": source,
+            "arrival": arrival,
             "evidence_ids": [
                 f"{self.run_id}:joint-scene:{EVENT_LANES[lane_index]}:"
                 f"{self._event_count}:0"
@@ -1924,6 +1947,23 @@ class SceneCrossingSettlement:
         }
         self._events.append(payload)
         self._event_count += 1
+
+    def _support_endpoint_payload(
+        self,
+        *,
+        role_index: int,
+        edge_id: int,
+        timestamp_ms: float,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "camera_role": CAMERA_ROLES[int(role_index)],
+            "evidence_timestamp_ms": round(float(timestamp_ms), 3),
+        }
+        lifecycle = self._support_edge_lifecycle.get(int(edge_id))
+        if lifecycle is not None:
+            payload["slot_id"] = lifecycle.slot_id
+            payload["track_id"] = int(lifecycle.local_track_id)
+        return payload
 
     @staticmethod
     def _support_event_timestamp_ms(
@@ -2011,6 +2051,7 @@ class SceneCrossingSettlement:
                     event_timestamp_ms=self._support_event_timestamp_ms(
                         decoded, support_pair
                     ),
+                    support_pair=support_pair,
                 )
                 self._consume_support_pair(
                     direction=decoded.direction,
@@ -2117,6 +2158,7 @@ class SceneCrossingSettlement:
                 lane_index=lane_index,
                 decoded=decoded,
                 emitted_at_ms=decoded.decision_timestamp_ms,
+                support_pair=support_pair,
             )
             self._consume_support_pair(
                 direction=decoded.direction,
