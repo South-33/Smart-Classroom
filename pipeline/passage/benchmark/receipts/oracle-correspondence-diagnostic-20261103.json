@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "kind": "passage_oracle_cross_camera_correspondence_diagnostic",
+  "date": "2026-11-03",
+  "data_policy": {
+    "development": "synthetic_only",
+    "reviewed_real_used": false,
+    "holdout_used": false,
+    "scorer_identity_runtime_use": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "development": {
+    "seed": 2026110401,
+    "worlds": 272,
+    "family_worlds": {
+      "tangential_edge_transfer": 64,
+      "local_multiplicity": 64,
+      "dense_crowd": 64,
+      "multi_crossing": 32,
+      "continuous_stream": 32,
+      "handoff_robustness": 16
+    },
+    "report_sha256": "eff491b5dfb4ae118ccb55a24b505d04c902766f299d012695c8ac5d7fda1ef6",
+    "script_sha256": "b2a02d5c17bb8989e8e6db4c3c647a91a532f436a7653c531544773658acc23b"
+  },
+  "oracle_contract": "Use scorer-only synthetic actor identity solely to decide whether a recent inside loss and outside birth are the same actor. Wait the installed 700 ms decision delay; skip candidates normal P065 owns; then issue one ordinary exit pulse through production decoder/settlement. No truth event label is consulted by the oracle rule.",
+  "oracle_counters": {
+    "birth_without_same_actor_loss": 411,
+    "same_actor_pairs": 153,
+    "normal_p065_owned": 144,
+    "source_already_scheduled": 15,
+    "rescue_pulses": 9
+  },
+  "baseline_metrics": {
+    "truth_events": 377,
+    "observable_truth_events": 353,
+    "tp": 305,
+    "fp": 33,
+    "fn": 72,
+    "duplicates": 19,
+    "wrong_direction": 8,
+    "precision": 0.9023668639053254,
+    "recall": 0.8090185676392573,
+    "f1": 0.8531468531468531,
+    "by_family": {
+      "continuous_stream": {
+        "tp": 57,
+        "fp": 3,
+        "fn": 7
+      },
+      "dense_crowd": {
+        "tp": 57,
+        "fp": 20,
+        "fn": 34
+      },
+      "handoff_robustness": {
+        "tp": 8,
+        "fp": 1,
+        "fn": 0
+      },
+      "local_multiplicity": {
+        "tp": 78,
+        "fp": 4,
+        "fn": 8
+      },
+      "multi_crossing": {
+        "tp": 80,
+        "fp": 5,
+        "fn": 16
+      },
+      "tangential_edge_transfer": {
+        "tp": 25,
+        "fp": 0,
+        "fn": 7
+      }
+    }
+  },
+  "oracle_metrics": {
+    "truth_events": 377,
+    "observable_truth_events": 353,
+    "tp": 313,
+    "fp": 33,
+    "fn": 64,
+    "duplicates": 19,
+    "wrong_direction": 8,
+    "precision": 0.9046242774566474,
+    "recall": 0.830238726790451,
+    "f1": 0.8658367911479945,
+    "by_family": {
+      "continuous_stream": {
+        "tp": 57,
+        "fp": 3,
+        "fn": 7
+      },
+      "dense_crowd": {
+        "tp": 59,
+        "fp": 20,
+        "fn": 32
+      },
+      "handoff_robustness": {
+        "tp": 8,
+        "fp": 1,
+        "fn": 0
+      },
+      "local_multiplicity": {
+        "tp": 78,
+        "fp": 4,
+        "fn": 8
+      },
+      "multi_crossing": {
+        "tp": 80,
+        "fp": 5,
+        "fn": 16
+      },
+      "tangential_edge_transfer": {
+        "tp": 31,
+        "fp": 0,
+        "fn": 1
+      }
+    }
+  },
+  "aggregate_delta": {
+    "tp": 8,
+    "fp": 0,
+    "fn": -8,
+    "duplicates": 0,
+    "wrong_direction": 0,
+    "f1": 0.012689938001141376
+  },
+  "decision": "cross_camera_correspondence_is_a_high_value_missing_representation",
+  "interpretation": "Exact ephemeral correspondence recovers 8 additional exits with zero added FP, duplicates, or wrong-direction events. Six gains are tangential and two are dense-crowd. This isolates assignment ambiguity as a real information gap. Do not put scorer identity or persistent recognition identity into Passage; next test whether existing anonymous numeric observations can predict short-lived same-actor correspondence well enough to approach this oracle bound.",
+  "promotion": "none_P065_retained"
+}
