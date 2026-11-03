@@ -81,6 +81,6 @@
   "trigger": {
     "finding": "Exact-prefix 1920x1080 still collapses two exits 688 ms apart into one P065 event.",
     "rendered_receipt": "pipeline/passage/benchmark/receipts/rendered-busy-close-pair-1080-confirmation-20261104.json",
-    "tracker_counterfactual": "Lowering TrackTrack high/new-track thresholds to 0.10 on identical bound RGB still misses the earlier exit and adds one false/wrong-direction event; tracker admission is not a clean rescue."
+    "tracker_counterfactual": "On identical bound RGB, lowering TrackTrack high/new admission to 0.10 still leaves the first close exit missed and the second outside track first becomes active at the same 14.4 s. All-eight-truth rescore is 6 TP / 0 FP / 2 FN versus the baseline prefix 6 / 1 / 2; this is diagnostic only and does not justify tracker tuning."
   }
 }

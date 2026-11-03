@@ -17,8 +17,8 @@
     "threshold_rescue_allowed": false
   },
   "date": "2026-11-04",
-  "decision": "Keep P065 and installed thresholds in production. Do not tune on this consumed world and do not repeat the historically rejected P074 frozen-frame exit temporal/readout adaptation. The next clean experiment is fresh synthetic trace preservation: keep P048 entry exact and P065 input privacy unchanged, preserve several anonymous camera-local person/set traces through learned temporal processing before global scene pooling, and require strict close/crowd no-regression gates before any reviewed-real replay.",
-  "diagnosis": "Full-resolution production detector/TrackTrack/pose exposes two outside tracks in the analysis interval, but frozen P065 still emits only one exit. The earlier exit never forms a qualifying neural proposal; the pair later becomes one broad primary response and overflow remains subthreshold. This is neural temporal multiplicity undercount, not a 640p observer or settlement-only failure.",
+  "decision": "Keep P065 and installed thresholds/tracker settings in production. Do not tune on this consumed world, do not repeat P074 temporal-only adaptation, and do not lower production TrackTrack admission as a rescue. The next clean experiment is fresh synthetic anonymous trace preservation: temporalize several camera-local set slots before global scene pooling, with epoch-0 exact P065 and strict close/crowd no-regression gates before any reviewed-real replay.",
+  "diagnosis": "Full-resolution production perception still yields one event for the 688 ms exit pair. The second outside body is already present as a low-confidence detector candidate before TrackTrack exposes a second active ID, while P065 forms only one broad exit response. A fixed offline TrackTrack admission counterfactual does not recover the first exit or make the second track appear earlier, so neither coarse resolution, settlement, nor a simple tracker-threshold rescue explains the failure. The remaining target is anonymous pre-pooling temporal multiplicity representation.",
   "historical_veto": {
     "experiment": "P074 convoy temporal adaptation",
     "outcome": "Rejected after reviewed-real evaluation: 3 gained truths, 16 lost truths, recall 0.822314 versus P065 0.876033.",
@@ -107,5 +107,42 @@
     ],
     "world_id": "rendered-busy-qualified-dev-0038",
     "world_seed": 13943182521238839284
+  },
+  "tracker_admission_counterfactual": {
+    "all_eight_truth_rescore": {
+      "duplicates": 0,
+      "fn": 2,
+      "fp": 0,
+      "tp": 6,
+      "wrong_direction": 0
+    },
+    "baseline_exact_prefix_all_eight_truth_rescore": {
+      "duplicates": 1,
+      "fn": 2,
+      "fp": 1,
+      "tp": 6,
+      "wrong_direction": 0
+    },
+    "counterfactual": {
+      "new_track_thresh": 0.1,
+      "track_high_thresh": 0.1,
+      "track_low_thresh": 0.05
+    },
+    "counterfactual_exit_overflow_peak": 0.199488,
+    "counterfactual_exit_primary_peak": 0.599903,
+    "counterfactual_first_two_active_outside_ms": 14400.0,
+    "decision": "Do not change production TrackTrack thresholds. Relaxed admission does not create an earlier second outside track and does not recover the close exit; it changes unrelated event behavior, so it is diagnostic only.",
+    "detector_evidence": {
+      "second_candidate_confidence": 0.104,
+      "timestamp_ms": 13133.333
+    },
+    "first_close_exit_recovered": false,
+    "production": {
+      "new_track_thresh": 0.3,
+      "track_high_thresh": 0.25,
+      "track_low_thresh": 0.05
+    },
+    "production_first_two_active_outside_ms": 14400.0,
+    "purpose": "Synthetic mechanism diagnostic only on the exact bound 1920x1080 RGB; not a production tracker candidate or model-selection result."
   }
 }
