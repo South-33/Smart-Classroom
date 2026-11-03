@@ -199,5 +199,13 @@
     "epoch": "Minimum source-hypothesis BCE on deterministic train-world internal validation; independent dev is not used for epoch selection.",
     "threshold": "Internal-validation threshold immediately above the highest negative score, fixed before independent dev; no dev threshold search."
   },
-  "status": "frozen_before_fresh_synthetic_train_or_dev_generation"
+  "status": "superseded_before_fresh_data_generation",
+  "superseded_pre_data": {
+    "date": "2026-11-04",
+    "reason": "The broad all-exit source-end label does not target the duplicate mechanism established by the fresh 2201 route-balanced rejection. The next probe labels only P065-missed second-or-later exits.",
+    "reviewed_real_used": false,
+    "scored_result_produced": false,
+    "seed_policy": "2301/2302/2303 remain unused but are retired from new experiments to keep the audit trail unambiguous.",
+    "train_or_dev_generated": false
+  }
 }
