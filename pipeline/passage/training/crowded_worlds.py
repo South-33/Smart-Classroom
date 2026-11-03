@@ -71,6 +71,8 @@ CrowdPattern = Literal[
     "dense_no_crossing",
     "dense_shuttle",
     "dense_turnback",
+    "tangential_edge_exit",
+    "tangential_edge_turnback",
 ]
 
 

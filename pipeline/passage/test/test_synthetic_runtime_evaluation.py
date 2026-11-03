@@ -1,10 +1,12 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from pipeline.passage.training.runtime_tape import CameraSample, RuntimeTape, TrackBoundary
 from pipeline.passage.training.synthetic_runtime_evaluation import (
     _PreparedWorld,
+    _iter_prepared_worlds,
     _load_prepared,
     _save_prepared,
 )
@@ -36,6 +38,138 @@ def test_worker_timing_counts_budget_overruns():
     assert summary["mean"] == 6.0
     assert summary["p95"] == 9.0
     assert summary["max"] == 9.0
+
+
+def test_batched_preparation_preserves_world_order_and_bounds_chunks(monkeypatch):
+    from pipeline.passage.training import synthetic_runtime_evaluation as evaluator
+
+    tape = RuntimeTape(observations=())
+    items = tuple(
+        SimpleNamespace(
+            family="dense_crowd",
+            world=SimpleNamespace(world_id=f"world-{index}"),
+        )
+        for index in range(5)
+    )
+    built = []
+
+    def fake_samples(item, *, start_observe_seconds):
+        built.append((item.world.world_id, start_observe_seconds))
+        return SimpleNamespace(tape=tape, observable_event_keys=frozenset())
+
+    monkeypatch.setattr(evaluator, "samples_for_world", fake_samples)
+    monkeypatch.setattr(evaluator, "_truth_events", lambda _item: ())
+    stats = {}
+    prepared = list(
+        _iter_prepared_worlds(
+            items,
+            batch_size=2,
+            dataset_workers=1,
+            start_observe_seconds=1.25,
+            stats=stats,
+        )
+    )
+
+    assert [world.world_id for world in prepared] == [
+        "world-0",
+        "world-1",
+        "world-2",
+        "world-3",
+        "world-4",
+    ]
+    assert built == [(f"world-{index}", 1.25) for index in range(5)]
+    assert stats["batches"] == 3
+    assert float(stats["prepare_seconds"]) >= 0.0
+
+
+def test_direct_batched_main_records_preparation_bounds(tmp_path: Path, monkeypatch):
+    import json
+    from pipeline.passage.training import synthetic_runtime_evaluation as evaluator
+
+    sources = {"runtime.py": "abc"}
+    report = tmp_path / "report.json"
+    items = (object(), object(), object())
+    tape = RuntimeTape(observations=())
+
+    monkeypatch.setattr(evaluator, "source_bindings", lambda: sources)
+    monkeypatch.setattr(
+        evaluator,
+        "artifact_bindings",
+        lambda **_kwargs: {
+            "scene_crossing_model": {"sha256": "model"},
+            "prepared_dataset": None,
+        },
+    )
+    monkeypatch.setattr(evaluator, "require_stable_source_binding", lambda _: None)
+    monkeypatch.setattr(evaluator, "require_stable_artifact_bindings", lambda _: None)
+    monkeypatch.setattr(
+        evaluator,
+        "_requested_dataset",
+        lambda _args, _parser: (
+            items,
+            {
+                "data_origin": "synthetic_only",
+                "worlds": len(items),
+                "counts": {},
+                "base_seed": 1,
+                "family_specs": [],
+            },
+        ),
+    )
+
+    def fake_batches(
+        received_items,
+        *,
+        batch_size,
+        dataset_workers,
+        start_observe_seconds,
+        stats,
+    ):
+        assert received_items == items
+        assert batch_size == 2
+        assert dataset_workers == 1
+        assert start_observe_seconds > 0
+        stats["prepare_seconds"] = 1.234
+        stats["batches"] = 2
+        for index in range(3):
+            yield _PreparedWorld(
+                f"world-{index}",
+                "dense_crowd",
+                tape,
+                (),
+                frozenset(),
+            )
+
+    monkeypatch.setattr(evaluator, "_iter_prepared_worlds", fake_batches)
+    monkeypatch.setattr(
+        evaluator,
+        "_evaluate_worlds",
+        lambda prepared, **_kwargs: {
+            "event": {"worlds_seen": len(list(prepared))}
+        },
+    )
+
+    evaluator.main(
+        [
+            "--scene-crossing-model",
+            "unused.pt",
+            "--scale",
+            "0",
+            "--dataset-workers",
+            "1",
+            "--evaluation-batch-size",
+            "2",
+            "--dense-crowd",
+            "3",
+            "--report",
+            str(report),
+        ]
+    )
+    result = json.loads(report.read_text())
+    assert result["evaluation"]["event"]["worlds_seen"] == 3
+    assert result["dataset"]["preparation_batch_size"] == 2
+    assert result["dataset"]["preparation_batches"] == 2
+    assert result["dataset"]["prepare_seconds"] == 1.234
 
 
 def test_prepared_benchmark_main_records_actual_environment(tmp_path: Path, monkeypatch):

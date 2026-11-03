@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from bisect import bisect_right
 import math
+import random
 
 from pipeline.passage.training.crowded_worlds import (
     CrowdedWorld,
@@ -30,6 +31,7 @@ from pipeline.passage.training.physical_worlds import (
     World,
     _StressState,
     _tracker_args,
+    _world_seed,
     actor_state as _legacy_actor_state,
     generate_inside_edge_entry_worlds,
     generate_near_jamb_worlds,
@@ -76,6 +78,176 @@ class Actor:
     floor_distance_m: tuple[float, ...] = ()
     floor_headings: tuple[tuple[float, float], ...] = ()
     seated: bool = False
+
+
+def _tangential_edge_point(
+    *,
+    camera_xy: tuple[float, float],
+    forward_xy: tuple[float, float],
+    radius_m: float,
+    bearing_deg: float,
+) -> tuple[float, float]:
+    """Return one floor point at a camera-relative range and bearing."""
+
+    right_xy = (forward_xy[1], -forward_xy[0])
+    angle = math.radians(float(bearing_deg))
+    depth = float(radius_m) * math.cos(angle)
+    lateral = float(radius_m) * math.sin(angle)
+    return (
+        camera_xy[0] + depth * forward_xy[0] + lateral * right_xy[0],
+        camera_xy[1] + depth * forward_xy[1] + lateral * right_xy[1],
+    )
+
+
+def _timed_goal_walk_route(
+    points: tuple[tuple[float, float], ...],
+    *,
+    speed_m_s: float,
+    duration_ms: float,
+) -> tuple[tuple[float, float, float], ...]:
+    """Parameterize a physical route at constant travel speed, then wait."""
+
+    if len(points) < 2 or speed_m_s <= 0.0 or duration_ms <= 0.0:
+        raise ValueError("goal-walk route requires points, speed and duration")
+    rows: list[tuple[float, float, float]] = [(0.0, *points[0])]
+    elapsed_ms = 0.0
+    for before, after in zip(points, points[1:]):
+        elapsed_ms += math.dist(before, after) / float(speed_m_s) * 1000.0
+        if elapsed_ms >= duration_ms - 1e-6:
+            raise ValueError("goal-walk duration must exceed physical travel time")
+        rows.append((elapsed_ms / duration_ms, *after))
+    rows.append((1.0, *points[-1]))
+    return tuple(rows)
+
+
+def generate_tangential_edge_transfer_worlds(
+    count: int,
+    *,
+    split: str,
+    base_seed: int = 20261103,
+) -> list[CrowdedWorld]:
+    """Generate matched source-edge exits and same-side turnback controls.
+
+    Each adjacent pair shares actor height, speed, timing and a camera-relative
+    constant-range tangential prefix. The positive then crosses the physical
+    doorway and moves into Camera B's hall-side view. The control turns back
+    inside. Parameters are synthetic physical ranges selected before model
+    scoring; detector confidence, dropout, boxes and tracker identity are not
+    authored by this family.
+    """
+
+    if count < 0:
+        raise ValueError("count must be non-negative")
+    if not split.strip():
+        raise ValueError("split must not be empty")
+    if count == 0:
+        return []
+
+    # Use the same nominal camera owner as active synthetic training. Import
+    # lazily to avoid a module cycle through geometry -> physical_worlds.
+    from pipeline.passage.training.geometry import recording_constrained_cameras
+
+    inside = recording_constrained_cameras()["inside"]
+    fx, fy = float(inside.forward[0]), float(inside.forward[1])
+    norm = math.hypot(fx, fy)
+    if norm <= 1e-12:
+        raise RuntimeError("inside camera horizontal direction is degenerate")
+    forward_xy = (fx / norm, fy / norm)
+    camera_xy = (float(inside.origin[0]), float(inside.origin[1]))
+    scene = Scene()
+    worlds: list[CrowdedWorld] = []
+
+    for index in range(count):
+        pair_index = index // 2
+        branch = "exit" if index % 2 == 0 else "turnback"
+        pair_seed = _world_seed(
+            base_seed,
+            f"{split}:tangential-edge-pair",
+            pair_index,
+        )
+        rng = random.Random(pair_seed)
+        radius_m = rng.uniform(1.30, 1.80)
+        start_bearing_deg = rng.uniform(-37.0, -30.0)
+        end_bearing_deg = rng.uniform(-59.0, -55.0)
+        bearings = tuple(
+            start_bearing_deg
+            + (end_bearing_deg - start_bearing_deg) * step / 5.0
+            for step in range(6)
+        )
+        prefix = tuple(
+            _tangential_edge_point(
+                camera_xy=camera_xy,
+                forward_xy=forward_xy,
+                radius_m=radius_m,
+                bearing_deg=bearing,
+            )
+            for bearing in bearings
+        )
+        if min(y for _, y in prefix) <= 0.0:
+            raise RuntimeError("tangential source prefix crossed the partition")
+
+        speed_m_s = rng.uniform(0.75, 1.25)
+        crossing_x = rng.uniform(1.68, 2.12)
+        if not scene.doorway_min_x <= crossing_x <= scene.doorway_max_x:
+            raise RuntimeError("tangential exit crossing escaped the doorway")
+        outside_end = (
+            rng.uniform(2.35, 2.85),
+            rng.uniform(-1.60, -1.10),
+        )
+        turn = (
+            rng.uniform(1.70, 2.18),
+            rng.uniform(0.28, 0.48),
+        )
+        retreat = (
+            rng.uniform(2.35, 2.85),
+            rng.uniform(0.85, 1.35),
+        )
+        exit_points = (*prefix, (crossing_x, 0.0), outside_end)
+        control_points = (*prefix, turn, retreat)
+        max_distance_m = max(
+            sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+            for points in (exit_points, control_points)
+        )
+        duration_ms = (
+            max_distance_m / speed_m_s * 1000.0
+            + rng.uniform(650.0, 1050.0)
+        )
+        start_ms = rng.uniform(250.0, 650.0)
+        height_m = rng.uniform(1.55, 1.90)
+        points = exit_points if branch == "exit" else control_points
+        actor = Actor(
+            actor_id=f"tangential-edge-{pair_index:04d}-{branch}",
+            scenario="goal_walk",
+            x=float(points[0][0]),
+            height=height_m,
+            start_ms=start_ms,
+            end_ms=start_ms + duration_ms,
+            floor_trajectory=_timed_goal_walk_route(
+                tuple(points),
+                speed_m_s=speed_m_s,
+                duration_ms=duration_ms,
+            ),
+        )
+        world_seed = _world_seed(
+            base_seed + 1,
+            f"{split}:tangential-edge-{branch}",
+            pair_index,
+        )
+        worlds.append(
+            CrowdedWorld(
+                world_id=f"{split}-tangential-edge-{index:04d}",
+                split=split,
+                seed=world_seed,
+                pattern=(
+                    "tangential_edge_exit"
+                    if branch == "exit"
+                    else "tangential_edge_turnback"
+                ),
+                actors=(actor,),
+                scene=scene,
+            )
+        )
+    return worlds
 
 
 _INSIDE_EDGE_EXIT_SCENARIOS = {
@@ -579,6 +751,7 @@ __all__ = [
     "generate_near_jamb_worlds",
     "generate_reverse_edge_linger_worlds",
     "generate_slow_passage_worlds",
+    "generate_tangential_edge_transfer_worlds",
     "generate_worlds",
     "ideal_detection",
     "installed_research_cameras",

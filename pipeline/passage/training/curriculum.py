@@ -30,6 +30,7 @@ from pipeline.passage.training.worlds import (
     generate_multi_crossing_worlds,
     generate_reverse_edge_linger_worlds,
     generate_slow_passage_worlds,
+    generate_tangential_edge_transfer_worlds,
     truth_for_crowded_world,
 )
 from pipeline.passage.training.worlds import (
@@ -86,6 +87,7 @@ class CurriculumCounts:
     local_multiplicity: int = 0
     handoff_robustness: int = 0
     dense_crowd: int = 0
+    tangential_edge_transfer: int = 0
 
     def scaled(self, factor: float) -> "CurriculumCounts":
         if factor <= 0.0:
@@ -118,6 +120,11 @@ class CurriculumCounts:
                 0 if self.handoff_robustness == 0 else scale(self.handoff_robustness)
             ),
             dense_crowd=(0 if self.dense_crowd == 0 else scale(self.dense_crowd)),
+            tangential_edge_transfer=(
+                0
+                if self.tangential_edge_transfer == 0
+                else scale(self.tangential_edge_transfer)
+            ),
         )
 
 
@@ -443,6 +450,15 @@ def build_curriculum(
                 base_seed=base_seed + 89,
             ),
         )
+    if counts.tangential_edge_transfer:
+        add(
+            "tangential_edge_transfer",
+            generate_tangential_edge_transfer_worlds(
+                counts.tangential_edge_transfer,
+                split=_family_split(split, "tangential-edge-transfer"),
+                base_seed=base_seed + 97,
+            ),
+        )
 
     from pipeline.passage.training.failure_reconstruction import generate_family
 
@@ -568,6 +584,7 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
         "continuous_stream": args.continuous_stream,
         "local_multiplicity": args.local_multiplicity,
         "handoff_robustness": args.handoff_robustness,
+        "tangential_edge_transfer": args.tangential_edge_transfer,
     }
     values = asdict(counts)
     for key, value in overrides.items():
@@ -579,9 +596,12 @@ def _counts_from_args(args: argparse.Namespace) -> CurriculumCounts:
                 "continuous_stream",
                 "local_multiplicity",
                 "handoff_robustness",
+                "tangential_edge_transfer",
             }:
                 if value < 0:
-                    raise SystemExit("--near-jamb-transfer must be non-negative")
+                    raise SystemExit(
+                        f"--{key.replace('_', '-')} must be non-negative"
+                    )
             elif value <= 0:
                 raise SystemExit(f"--{key.replace('_', '-')} must be positive")
             values[key] = int(value)
@@ -604,6 +624,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--continuous-stream", type=int)
     parser.add_argument("--local-multiplicity", type=int)
     parser.add_argument("--handoff-robustness", type=int)
+    parser.add_argument("--tangential-edge-transfer", type=int)
     parser.add_argument("--archive-failure-per-pattern", type=int)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--family-spec", type=Path, action="append", default=[], help="reconstruction JSON or folder of accumulated regression families")

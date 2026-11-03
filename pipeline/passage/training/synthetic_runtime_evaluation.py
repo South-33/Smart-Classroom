@@ -13,7 +13,7 @@ import os
 import platform
 from pathlib import Path
 import time
-from typing import Sequence
+from typing import Iterator, Sequence
 
 from pipeline.runtime.runtime_env import configure_inference_process_environment
 
@@ -106,6 +106,14 @@ def _timing_summary(values):
     }}
 
 
+def _prepared_worlds(items, builds):
+    if any(build.tape is None for build in builds):
+        raise RuntimeError("synthetic preparation did not retain its observation tape")
+    return [_PreparedWorld(str(item.world.world_id), item.family, build.tape,
+                           tuple(_truth_events(item)), frozenset(build.observable_event_keys))
+            for item, build in zip(items, builds, strict=True)]
+
+
 def _prepare_worlds(items, *, dataset_workers: int, start_observe_seconds: float):
     worker = partial(samples_for_world, start_observe_seconds=start_observe_seconds)
     if dataset_workers > 1:
@@ -113,11 +121,53 @@ def _prepare_worlds(items, *, dataset_workers: int, start_observe_seconds: float
             builds = list(pool.map(worker, items, chunksize=1))
     else:
         builds = list(map(worker, items))
-    if any(build.tape is None for build in builds):
-        raise RuntimeError("synthetic preparation did not retain its observation tape")
-    return [_PreparedWorld(str(item.world.world_id), item.family, build.tape,
-                           tuple(_truth_events(item)), frozenset(build.observable_event_keys))
-            for item, build in zip(items, builds, strict=True)]
+    return _prepared_worlds(items, builds)
+
+
+def _iter_prepared_worlds(
+    items,
+    *,
+    batch_size: int,
+    dataset_workers: int,
+    start_observe_seconds: float,
+    stats: dict[str, float | int] | None = None,
+) -> Iterator[_PreparedWorld]:
+    """Prepare a bounded number of large RuntimeTapes before evaluating them."""
+
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    ordered = tuple(items)
+    worker = partial(samples_for_world, start_observe_seconds=start_observe_seconds)
+    stats = {} if stats is None else stats
+    stats.setdefault("prepare_seconds", 0.0)
+    stats.setdefault("batches", 0)
+
+    def chunks():
+        for start in range(0, len(ordered), batch_size):
+            yield ordered[start : start + batch_size]
+
+    if dataset_workers > 1:
+        with ProcessPoolExecutor(
+            max_workers=dataset_workers,
+            initializer=initialize_cpu_worker,
+        ) as pool:
+            for chunk in chunks():
+                started = time.perf_counter()
+                builds = list(pool.map(worker, chunk, chunksize=1))
+                stats["prepare_seconds"] = float(stats["prepare_seconds"]) + (
+                    time.perf_counter() - started
+                )
+                stats["batches"] = int(stats["batches"]) + 1
+                yield from _prepared_worlds(chunk, builds)
+    else:
+        for chunk in chunks():
+            started = time.perf_counter()
+            builds = list(map(worker, chunk))
+            stats["prepare_seconds"] = float(stats["prepare_seconds"]) + (
+                time.perf_counter() - started
+            )
+            stats["batches"] = int(stats["batches"]) + 1
+            yield from _prepared_worlds(chunk, builds)
 
 
 def _save_prepared(path, worlds, *, dataset, sources):
@@ -244,25 +294,78 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--scale", type=float, default=.02)
     parser.add_argument("--base-seed", type=int, default=20260917)
     parser.add_argument("--dataset-workers", type=int, default=recommended_dataset_workers())
+    parser.add_argument(
+        "--evaluation-batch-size",
+        type=int,
+        default=0,
+        help=(
+            "prepare and evaluate at most this many worlds at once; "
+            "0 retains the existing all-world preparation path"
+        ),
+    )
     parser.add_argument("--family-spec", type=Path, action="append", default=[])
     parser.add_argument("--family-count", type=int, default=100)
     parser.add_argument("--world-id", action="append", default=[])
-    for name in ("multi-crossing", "continuous-stream", "local-multiplicity", "handoff-robustness", "dense-crowd"):
+    for name in (
+        "multi-crossing",
+        "continuous-stream",
+        "local-multiplicity",
+        "handoff-robustness",
+        "dense-crowd",
+        "tangential-edge-transfer",
+    ):
         parser.add_argument(f"--{name}", type=int, default=0)
     parser.add_argument("--report", type=Path, required=True)
     preparation = parser.add_mutually_exclusive_group()
     preparation.add_argument("--prepare-only", type=Path, help=argparse.SUPPRESS)
     preparation.add_argument("--prepared-dataset", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if not math.isfinite(args.scale) or args.scale < 0 or args.dataset_workers < 1:
-        parser.error("scale must be finite and nonnegative; dataset-workers must be positive")
+    if (
+        not math.isfinite(args.scale)
+        or args.scale < 0
+        or args.dataset_workers < 1
+        or args.evaluation_batch_size < 0
+    ):
+        parser.error(
+            "scale must be finite and nonnegative; dataset-workers must be positive; "
+            "evaluation-batch-size must be nonnegative"
+        )
+    if args.evaluation_batch_size and (args.prepare_only or args.prepared_dataset):
+        parser.error(
+            "--evaluation-batch-size is for direct evaluation only; "
+            "prepared dataset export/load retains its existing behavior"
+        )
     sources = source_bindings()
     artifacts = artifact_bindings(scene_crossing_model=args.scene_crossing_model, prepared_dataset=args.prepared_dataset)
+    evaluation = None
     if args.prepared_dataset:
         prepared, dataset = _load_prepared(args.prepared_dataset, sources)
         dataset = {**dataset, "prepared_dataset": artifacts["prepared_dataset"]}
+        world_count = len(prepared)
+    elif args.evaluation_batch_size:
+        items, dataset = _requested_dataset(args, parser)
+        world_count = len(items)
+        preparation_stats: dict[str, float | int] = {}
+        prepared = _iter_prepared_worlds(
+            items,
+            batch_size=args.evaluation_batch_size,
+            dataset_workers=args.dataset_workers,
+            start_observe_seconds=DEFAULT_START_OBSERVE_SECONDS,
+            stats=preparation_stats,
+        )
+        evaluation = _evaluate_worlds(
+            prepared,
+            scene_crossing_model=args.scene_crossing_model,
+        )
+        dataset["prepare_seconds"] = round(
+            float(preparation_stats.get("prepare_seconds", 0.0)),
+            3,
+        )
+        dataset["preparation_batch_size"] = int(args.evaluation_batch_size)
+        dataset["preparation_batches"] = int(preparation_stats.get("batches", 0))
     else:
         prepared, dataset = _build_requested_dataset(args, parser)
+        world_count = len(prepared)
     if args.prepare_only:
         require_stable_source_binding(sources)
         require_stable_artifact_bindings(artifacts)
@@ -274,19 +377,22 @@ def main(argv: Sequence[str] | None = None) -> None:
               "benchmark_environment": {"machine": platform.machine(), "torch_version": str(torch.__version__),
                   "torch_threads": torch.get_num_threads(),
                   "process_nice": os.getpriority(os.PRIO_PROCESS, 0) if hasattr(os, "getpriority") else None},
-              "evaluation": _evaluate_worlds(prepared, scene_crossing_model=args.scene_crossing_model)}
+              "evaluation": (evaluation if evaluation is not None else
+                             _evaluate_worlds(prepared, scene_crossing_model=args.scene_crossing_model))}
     require_stable_source_binding(sources)
     require_stable_artifact_bindings(artifacts)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(result, indent=2) + "\n")
-    print(json.dumps({"report": str(args.report), "worlds": len(prepared), "event": result["evaluation"]["event"]}, indent=2))
+    print(json.dumps({"report": str(args.report), "worlds": world_count,
+                      "event": result["evaluation"]["event"]}, indent=2))
 
 
-def _build_requested_dataset(args, parser):
+def _requested_dataset(args, parser):
     counts = (DEFAULT_COUNTS.scaled(args.scale) if args.scale else
               replace(DEFAULT_COUNTS, **{name: 0 for name in asdict(DEFAULT_COUNTS)}))
     overrides = {name: getattr(args, name) for name in
-                 ("multi_crossing", "continuous_stream", "local_multiplicity", "handoff_robustness", "dense_crowd")
+                 ("multi_crossing", "continuous_stream", "local_multiplicity",
+                  "handoff_robustness", "dense_crowd", "tangential_edge_transfer")
                  if getattr(args, name)}
     counts = replace(counts, **overrides)
     specs = load_family_specs(args.family_spec)
@@ -296,13 +402,17 @@ def _build_requested_dataset(args, parser):
         items = tuple(item for item in items if item.world.world_id in args.world_id)
     if not items:
         parser.error("the request selected no synthetic worlds")
+    return items, {"data_origin": "synthetic_only", "worlds": len(items), "counts": asdict(counts),
+                   "base_seed": args.base_seed, "family_specs": specs}
+
+
+def _build_requested_dataset(args, parser):
+    items, dataset = _requested_dataset(args, parser)
     started = time.perf_counter()
     prepared = _prepare_worlds(items, dataset_workers=args.dataset_workers,
                                start_observe_seconds=DEFAULT_START_OBSERVE_SECONDS)
     prepare_seconds = time.perf_counter() - started
-    return prepared, {"data_origin": "synthetic_only", "worlds": len(items), "counts": asdict(counts),
-                      "base_seed": args.base_seed, "family_specs": specs,
-                      "prepare_seconds": round(prepare_seconds, 3)}
+    return prepared, {**dataset, "prepare_seconds": round(prepare_seconds, 3)}
 
 
 if __name__ == "__main__":

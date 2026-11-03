@@ -601,6 +601,7 @@ def build_examples(
     handoff_robustness: int,
     dataset_workers: int,
     dense_crowd: int = 0,
+    tangential_edge_transfer: int = 0,
     source_fps_values: Sequence[float] = (),
     supervision_policy: str = DEFAULT_SUPERVISION_POLICY,
     family_specs: Sequence[Mapping[str, Any]] = (),
@@ -621,6 +622,11 @@ def build_examples(
         counts = replace(counts, handoff_robustness=int(handoff_robustness))
     if dense_crowd:
         counts = replace(counts, dense_crowd=int(dense_crowd))
+    if tangential_edge_transfer:
+        counts = replace(
+            counts,
+            tangential_edge_transfer=int(tangential_edge_transfer),
+        )
     if dataset_workers < 1:
         raise ValueError("dataset_workers must be positive")
     if family_specs and family_count < 1:
@@ -708,6 +714,7 @@ def build_examples(
             handoff_robustness=handoff_robustness,
             dataset_workers=dataset_workers,
             dense_crowd=dense_crowd,
+            tangential_edge_transfer=tangential_edge_transfer,
             source_fps_values=resolved_source_fps_values,
             supervision_policy=supervision_policy,
         )
@@ -1681,6 +1688,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--dev-handoff-robustness", type=int, default=0)
     parser.add_argument("--train-dense-crowd", type=int, default=0)
     parser.add_argument("--dev-dense-crowd", type=int, default=0)
+    parser.add_argument("--train-tangential-edge-transfer", type=int, default=0)
+    parser.add_argument("--dev-tangential-edge-transfer", type=int, default=0)
     parser.add_argument(
         "--source-fps",
         type=float,
@@ -1787,6 +1796,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("handoff-robustness counts must be non-negative")
     if min(args.train_dense_crowd, args.dev_dense_crowd) < 0:
         parser.error("dense-crowd counts must be non-negative")
+    if min(
+        args.train_tangential_edge_transfer,
+        args.dev_tangential_edge_transfer,
+    ) < 0:
+        parser.error("tangential-edge-transfer counts must be non-negative")
     if any(not math.isfinite(value) or value <= 0.0 for value in args.source_fps):
         parser.error("--source-fps values must be finite and positive")
     if args.family_spec and min(args.train_family_count, args.dev_family_count) < 1:
@@ -1824,6 +1838,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             handoff_robustness=args.train_handoff_robustness,
             dataset_workers=args.dataset_workers,
             dense_crowd=args.train_dense_crowd,
+            tangential_edge_transfer=args.train_tangential_edge_transfer,
             source_fps_values=args.source_fps,
             supervision_policy=args.supervision_policy,
             family_specs=family_specs,
@@ -1839,6 +1854,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         handoff_robustness=args.dev_handoff_robustness,
         dataset_workers=args.dataset_workers,
         dense_crowd=args.dev_dense_crowd,
+        tangential_edge_transfer=args.dev_tangential_edge_transfer,
         source_fps_values=args.source_fps,
         supervision_policy=args.supervision_policy,
         family_specs=family_specs,
@@ -1920,6 +1936,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "dev_handoff_robustness": args.dev_handoff_robustness,
             "train_dense_crowd": args.train_dense_crowd,
             "dev_dense_crowd": args.dev_dense_crowd,
+            "train_tangential_edge_transfer": args.train_tangential_edge_transfer,
+            "dev_tangential_edge_transfer": args.dev_tangential_edge_transfer,
             "source_fps_domain_randomization": {
                 "policy": (
                     "deterministic_world_assignment_v1"
@@ -2007,6 +2025,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             "decoder_calibration_dev_local_multiplicity": args.dev_local_multiplicity,
             "decoder_calibration_dev_handoff_robustness": args.dev_handoff_robustness,
             "decoder_calibration_dev_dense_crowd": args.dev_dense_crowd,
+            "decoder_calibration_dev_tangential_edge_transfer": (
+                args.dev_tangential_edge_transfer
+            ),
             "decoder_calibration_source_fps": [
                 float(value) for value in args.source_fps
             ],

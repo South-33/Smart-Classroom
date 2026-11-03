@@ -21,10 +21,64 @@ from pipeline.passage.training.worlds import (
     generate_dense_crowd_worlds,
     generate_handoff_robustness_worlds,
     generate_local_multiplicity_worlds,
+    generate_tangential_edge_transfer_worlds,
     installed_research_cameras,
     synthetic_observation_stress,
     truth_for_crowded_world,
 )
+
+
+def test_tangential_edge_transfer_worlds_keep_matched_physical_prefix() -> None:
+    worlds = generate_tangential_edge_transfer_worlds(
+        8,
+        split="unit-tangential-edge",
+        base_seed=24680,
+    )
+
+    assert [world.pattern for world in worlds] == [
+        "tangential_edge_exit",
+        "tangential_edge_turnback",
+    ] * 4
+    assert len({world.seed for world in worlds}) == len(worlds)
+    assert worlds == generate_tangential_edge_transfer_worlds(
+        8,
+        split="unit-tangential-edge",
+        base_seed=24680,
+    )
+    for positive, control in zip(worlds[::2], worlds[1::2], strict=True):
+        exit_actor = positive.actors[0]
+        control_actor = control.actors[0]
+        assert exit_actor.height == control_actor.height
+        assert exit_actor.start_ms == control_actor.start_ms
+        assert exit_actor.end_ms == control_actor.end_ms
+        assert exit_actor.floor_trajectory[:6] == control_actor.floor_trajectory[:6]
+        assert all(row[2] > 0.0 for row in exit_actor.floor_trajectory[:6])
+        assert [truth.direction for truth in truth_for_crowded_world(positive)] == ["exit"]
+        assert truth_for_crowded_world(control) == []
+        assert min(row[2] for row in control_actor.floor_trajectory) > 0.0
+
+
+def test_tangential_edge_transfer_is_optional_curriculum_family() -> None:
+    from dataclasses import fields
+
+    counts = CurriculumCounts(
+        **{
+            field.name: 6 if field.name == "tangential_edge_transfer" else 0
+            for field in fields(CurriculumCounts)
+        }
+    )
+    items = build_curriculum(
+        split="unit-tangential-curriculum",
+        counts=counts,
+        base_seed=13579,
+    )
+
+    assert len(items) == 6
+    assert {item.family for item in items} == {"tangential_edge_transfer"}
+    assert [item.world.pattern for item in items] == [
+        "tangential_edge_exit",
+        "tangential_edge_turnback",
+    ] * 3
 
 
 def test_dense_crowd_worlds_reach_model_capacity_and_include_controls() -> None:

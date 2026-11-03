@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "kind": "passage_tangential_edge_independent_family_checkpoint",
+  "recorded_at_date": "2026-11-03",
+  "decision": "Retain the tangential-edge transfer family as an opt-in synthetic training/evaluation mechanism and use its independent runtime baselines as the first model-selection gate. Do not change production P065 yet.",
+  "policy": {
+    "data_origin": "synthetic_only",
+    "real_use": "Reviewed and rendered evidence selected the generic mechanism to reconstruct. Family parameters, seeds, detector output, tracker behavior, truth and model selection remain synthetic.",
+    "selection": "Matched exit/turnback pairs are generated before model evaluation and every world is retained. Adjacent pairs share height, speed, timing and tangential source prefix; only the post-prefix physical branch differs.",
+    "camera_calibration": "No reviewed pixel coordinates, detector confidence, tracker IDs, FOV or pitch calibration are copied into the family.",
+    "production_change": false
+  },
+  "mechanism": {
+    "family": "tangential_edge_transfer",
+    "patterns": [
+      "tangential_edge_exit",
+      "tangential_edge_turnback"
+    ],
+    "count_policy": "Alternating matched pairs; default curriculum count is zero.",
+    "physical_ranges": {
+      "inside_camera_radius_m": [1.3, 1.8],
+      "start_bearing_deg": [-37.0, -30.0],
+      "end_bearing_deg": [-59.0, -55.0],
+      "speed_m_s": [0.75, 1.25],
+      "height_m": [1.55, 1.9],
+      "doorway_crossing_x_m": [1.68, 2.12],
+      "outside_endpoint_x_m": [2.35, 2.85],
+      "outside_endpoint_y_m": [-1.6, -1.1]
+    },
+    "observer": "Existing synthetic observer and goal_walk owner. Detector confidence, visibility/dropout, boxes, tracker identity and settlement are not hand-authored by this family."
+  },
+  "baseline_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "runtime_baselines": [
+    {
+      "base_seed": 71403,
+      "report": "pipeline/passage/output/tmp/tangential-edge-transfer-baseline-71403.json",
+      "report_sha256": "807f64a95cb5085732a69d35a7bba5f3aca54aedca966f01dd8a64a480d12db2",
+      "worlds": 48,
+      "truth_events": 24,
+      "observable_truth_events": 24,
+      "tp": 19,
+      "fp": 1,
+      "fn": 5,
+      "duplicates": 1,
+      "wrong_direction": 0,
+      "precision": 0.95,
+      "recall": 0.7916666666666666,
+      "f1": 0.8636363636363635,
+      "matched_turnback_false_events": 0,
+      "note": "The only false event is world index 0044, an even-index positive branch; it is an extra/duplicate exit, not a turnback-control false crossing."
+    },
+    {
+      "base_seed": 71503,
+      "report": "pipeline/passage/output/tmp/tangential-edge-transfer-baseline-71503.json",
+      "report_sha256": "d3094249fa6f9f8fad184d6499befdcff6fc1a9c96ba66301ca11265720282a5",
+      "worlds": 48,
+      "truth_events": 24,
+      "observable_truth_events": 21,
+      "unobservable_truth_events": 3,
+      "tp": 15,
+      "fp": 0,
+      "fn": 9,
+      "duplicates": 0,
+      "wrong_direction": 0,
+      "precision": 1.0,
+      "recall": 0.625,
+      "observable_recall": 0.7142857142857143,
+      "f1": 0.7692307692307693,
+      "matched_turnback_false_events": 0
+    }
+  ],
+  "exploratory_independent_precheck": {
+    "purpose": "Establish that the procedural observer can reproduce the rendered low-score plus source/destination-support mechanism before promoting the generator.",
+    "seed_71203": {
+      "positive_worlds": 24,
+      "confirmed_exits": 17,
+      "misses": 7,
+      "low_score_source_and_destination_supported_misses": 2,
+      "turnback_controls": 24,
+      "turnback_false_events": 0
+    },
+    "seed_71303": {
+      "positive_worlds": 24,
+      "confirmed_exits": 15,
+      "misses": 9,
+      "low_score_source_and_destination_supported_misses": 5,
+      "turnback_controls": 24,
+      "turnback_false_events": 0
+    },
+    "scope": "Exploratory local diagnostic. The retained family and the two runtime baselines above are the reproducible normal-owner evidence."
+  },
+  "recovered_exit_training_contract": {
+    "source": "pipeline/passage/benchmark/receipts/passage-box-streams-20261005.json",
+    "source_model": "P063",
+    "source_model_sha256": "49b9f547b9231bf70744b7bc811876395978986d1a787ef26e3538ae669fe039",
+    "architecture": "Existing causal SceneCrossingModel TCN, trained from scratch.",
+    "learned_input_exclusions": {
+      "person_columns": [6, 68],
+      "interval_semantics": "half-open [6,68)",
+      "fields": [
+        "detector confidence",
+        "pose coordinates/confidences",
+        "association diagnostics"
+      ],
+      "note": "Confidence-change motion remains outside the excluded interval."
+    },
+    "training_worlds": 656,
+    "development_worlds": 240,
+    "epochs": 48,
+    "selected_epoch": 12,
+    "batch_size": 16,
+    "learning_rate": 0.0008,
+    "initialization": "deterministic random / from scratch",
+    "epoch_selection": "minimum synthetic development focal loss",
+    "decoder_selection": "minimum synthetic full-runtime FP+FN, then early/wrong-direction/duplicate tie-breakers",
+    "next_experiment": "Recreate this current-source exit-only contract with fresh strict-world generation and the opt-in tangential-edge family as the substantive data change; keep P048 entry frozen when composing a candidate."
+  },
+  "verification": {
+    "focused_synthetic_tests": "43 passed",
+    "synthetic_runtime_evaluation_tests": "5 passed",
+    "full_passage_test_suite": "272 passed, 94 warnings",
+    "cli_smoke": [
+      "--train-tangential-edge-transfer",
+      "--dev-tangential-edge-transfer",
+      "--tangential-edge-transfer"
+    ]
+  }
+}
