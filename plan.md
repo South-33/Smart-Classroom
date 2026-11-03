@@ -110,8 +110,17 @@ owner. A registry change invalidates and rebuilds anonymous state, so the named
 full identity supersedes its old half profile. Half IDs are not written to
 attendance or projected onto live tracks as a second recognition result; tracker
 continuity remains tracker-local while v4 identity remains encounter-evidence
-derived. The investigation history below is chronological; earlier pilot and
-shadow descriptions are retained as historical evidence, not current behavior.
+derived. Engineering acceptance is complete for persistence, source-exact naming,
+supersession, recovery boundaries and loaded-system integration. The remaining
+product-acceptance blocker is evidence: 272 reviewed automatic return admissions
+contain zero observed wrong-person admissions, but the one-sided 95% zero-error
+upper bound is about 1.095%, not the <=0.1% target. Ordinary future native traffic
+is already captured by the deployed system; no safe offline replay, synthetic
+population or additional threshold tuning can replace independent visit-level
+evidence. Final naming acceptance also requires an operator-authorized real label
+and a later held-out return of that person. The investigation history below is
+chronological; earlier pilot and shadow descriptions are retained as historical
+evidence, not current behavior.
 
 Before lifecycle integration, the pilot collected anonymous evidence even for
 known people, grouped encounters against fixed original references, and did not
@@ -1011,8 +1020,10 @@ before the acquisition question is answered.
 - Target wrong-person admissions at most 0.1%, with sufficient independent evidence
   and an uncertainty estimate. A small reviewed sample cannot establish that rate.
 - Preserve source integrity, bounded retention, recovery, naming continuity and
-  loaded camera/recording throughput. These are acceptance targets, not current
-  measured achievements.
+  loaded camera/recording throughput. Those engineering constraints are currently
+  implemented and verified; population-level identity accuracy and the real
+  operator naming/held-out-return acceptance remain open until new native evidence
+  exists.
 
 [Pipeline](pipeline/pipeline.md#candidate-review-and-promotion) owns implementation
 and the review tools. Historical private evidence stays under its existing

@@ -1402,7 +1402,7 @@ def _lifecycle_review_profiles(
     rows: list[sqlite3.Row],
     lifecycle: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
-    """Present derived half identities without persisting their routing state."""
+    """Present lifecycle half identities as source-bound dashboard cards."""
     by_encounter: dict[str, list[sqlite3.Row]] = {}
     for row in rows:
         by_encounter.setdefault(str(row["encounter_id"]), []).append(row)
