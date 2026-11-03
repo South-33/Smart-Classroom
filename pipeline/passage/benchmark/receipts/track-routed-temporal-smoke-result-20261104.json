@@ -1,0 +1,466 @@
+{
+  "acceptance": {
+    "checks": {
+      "continuous_stream_fp_plus_fn_nonregression": true,
+      "dense_crowd_fp_plus_fn_nonregression": true,
+      "duplicates_nonregression": false,
+      "handoff_robustness_fp_plus_fn_nonregression": true,
+      "local_multiplicity_strict_error_gain": true,
+      "multi_crossing_fp_plus_fn_nonregression": true,
+      "overall_fn_nonregression": true,
+      "overall_fp_nonregression": false,
+      "overall_tp_nonregression": true,
+      "tangential_edge_transfer_fp_plus_fn_nonregression": true,
+      "wrong_direction_nonregression": false
+    },
+    "pass": false
+  },
+  "baseline_dev": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 1,
+        "tp": 21
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 39,
+        "fp": 9,
+        "tp": 49
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 4
+      },
+      "local_multiplicity": {
+        "fn": 12,
+        "fp": 3,
+        "tp": 74
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 14,
+        "fp": 4,
+        "tp": 82
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 6,
+        "fp": 0,
+        "tp": 6
+      }
+    },
+    "duplicates": 8,
+    "f1": 0.8433734939759036,
+    "fn": 74,
+    "fp": 17,
+    "tp": 245,
+    "wrong_direction": 3
+  },
+  "candidate_dev": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 1,
+        "tp": 21
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 35,
+        "fp": 12,
+        "tp": 53
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 4
+      },
+      "local_multiplicity": {
+        "fn": 7,
+        "fp": 3,
+        "tp": 79
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 12,
+        "fp": 4,
+        "tp": 84
+      },
+      "ordinary": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 1
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 9
+      }
+    },
+    "duplicates": 9,
+    "f1": 0.866220735785953,
+    "fn": 60,
+    "fp": 20,
+    "tp": 259,
+    "wrong_direction": 4
+  },
+  "checkpoint": "pipeline\\passage\\output\\tmp\\track-routed-temporal-smoke-20261104.pt",
+  "checkpoint_sha256": "e34081af0bb73604dbbc8f0ceaefa36e2a5f647e2aaffdcd24f4c5a7cdd7c6f1",
+  "cleanup": {
+    "checkpoint_removed": true,
+    "production_changed": false,
+    "reason": "Synthetic development failed predeclared overall FP, duplicate and wrong-direction nonregression gates. No holdout or reviewed-real replay is permitted.",
+    "rejected_branch_removed": true,
+    "routing_proof_scratch_removed": true
+  },
+  "date": "2026-11-04",
+  "decision": "reject_before_holdout",
+  "dev_summary": {
+    "families": {
+      "archive_failure": 2,
+      "continuous_stream": 12,
+      "crowded": 1,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "mirrored_crowded": 1,
+      "multi_crossing": 32,
+      "ordinary": 1,
+      "reverse_edge_negative": 1,
+      "slow_out_and_back": 1,
+      "tangential_edge_transfer": 24
+    },
+    "ignored_supervision_values": 0,
+    "input_coverage": {
+      "cameras": {
+        "inside": {
+          "joint_rows": 27,
+          "live_rows": 126828,
+          "lost_rows": 32346,
+          "near_means": {
+            "detector_confidence": 0.5810545486082267,
+            "height": 0.5566227856219689,
+            "hip_confidence": 0.4993484995641488,
+            "usable_750ms_history": 0.7478524507326932,
+            "width": 0.16647612257941075
+          },
+          "near_rows": 3958,
+          "worlds_with_at_least_5_joint_rows": 2
+        },
+        "outside": {
+          "joint_rows": 0,
+          "live_rows": 26086,
+          "lost_rows": 13532,
+          "near_means": {
+            "detector_confidence": 0.5341441513984281,
+            "height": 0.5781271349330499,
+            "hip_confidence": 0.3868501225491655,
+            "usable_750ms_history": 0.7912489459383492,
+            "width": 0.17260381551615628
+          },
+          "near_rows": 10673,
+          "worlds_with_at_least_5_joint_rows": 0
+        }
+      },
+      "joint_condition": "Near height>=0.5 and bottom>=0.9; width>=0.5, height>=0.75, detector confidence>=0.75, mean hip confidence<=0.05.",
+      "population": "Admitted live people, including non-crossing controls. Rows are model-clock person samples; five joint rows need not be consecutive or belong to one person.",
+      "sample_hz": 20.0
+    },
+    "observable_truth_events": 296,
+    "peak_targets": {
+      "overflow": {
+        "entry": 14,
+        "exit": 16
+      },
+      "primary": {
+        "entry": 144,
+        "exit": 145
+      }
+    },
+    "supervised_truth_events": 319,
+    "ticks": 49941,
+    "truth_events": 319,
+    "unobservable_truth_by_family": {
+      "continuous_stream": 1,
+      "dense_crowd": 12,
+      "local_multiplicity": 5,
+      "multi_crossing": 5
+    },
+    "unobservable_truth_events": 23,
+    "unsupervised_truth_events": 0,
+    "worlds": 195
+  },
+  "device": "cuda",
+  "helper_sha256": "d3950dd940038522fb8c388fca9f2a8b240c3fbac58891f0a70a68a2342efdb7",
+  "history": [
+    {
+      "epoch": 0,
+      "focal": 0.013193397944298933,
+      "objective": 0.013193397869421588,
+      "preservation": -7.487734501487025e-11
+    },
+    {
+      "epoch": 1,
+      "focal": 0.012485709670950107,
+      "objective": 0.012782879221420592,
+      "preservation": 0.0002971695504704851,
+      "train_objective": 0.011508911150208998
+    },
+    {
+      "epoch": 2,
+      "focal": 0.0123607673782057,
+      "objective": 0.012909384973570514,
+      "preservation": 0.0005486175953648148,
+      "train_objective": 0.010545621632406002
+    },
+    {
+      "epoch": 3,
+      "focal": 0.012768341907851246,
+      "objective": 0.013129538659995887,
+      "preservation": 0.0003611967521446415,
+      "train_objective": 0.010141427014984758
+    },
+    {
+      "epoch": 4,
+      "focal": 0.011532367154841825,
+      "objective": 0.012322358345008238,
+      "preservation": 0.0007899911901664122,
+      "train_objective": 0.010323162586681301
+    },
+    {
+      "epoch": 5,
+      "focal": 0.01186822573606837,
+      "objective": 0.012446325830046125,
+      "preservation": 0.0005781000939777539,
+      "train_objective": 0.01008287407888059
+    },
+    {
+      "epoch": 6,
+      "focal": 0.011683680406980673,
+      "objective": 0.012505490509246724,
+      "preservation": 0.0008218101022660504,
+      "train_objective": 0.010086638736538589
+    },
+    {
+      "epoch": 7,
+      "focal": 0.012882194248959422,
+      "objective": 0.01390803094397356,
+      "preservation": 0.001025836695014138,
+      "train_objective": 0.01064213601437033
+    },
+    {
+      "epoch": 8,
+      "focal": 0.011269014314463248,
+      "objective": 0.012189423476971866,
+      "preservation": 0.0009204091625086184,
+      "train_objective": 0.009337363626084129
+    }
+  ],
+  "kind": "passage_track_routed_temporal_smoke",
+  "policy": "Fresh synthetic smoke only. Local tracker IDs are routing keys, never learned values. Installed decoder fixed. Reject without rescue tuning on any failed predeclared check.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4,
+    "dataset_workers": 2,
+    "dev_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 24
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026111502,
+    "epochs": 8,
+    "learning_rate": 0.0003,
+    "model_seed": 2026111503,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "source_preservation_weight": 1.0,
+    "track_dilations": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "train_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "multi_crossing": 64,
+      "tangential_edge_transfer": 32
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026111501,
+    "weight_decay": 0.0001
+  },
+  "reviewed_real_used": false,
+  "routing_proof": {
+    "debug_seed": 2026111390,
+    "epoch0_max_abs_error_vs_p065_exit": 0.0,
+    "feature_tensor_parity": true,
+    "person_permutation_max_abs_error": 1.430511474609375e-06,
+    "route_renumber_max_abs_error": 0.0,
+    "track_birth_shift_max_abs_error": 0.0,
+    "worlds": 15
+  },
+  "schema_version": 1,
+  "seconds": 2109.7860478000002,
+  "selected_dev_objective": 0.012189423476971866,
+  "selected_epoch": 8,
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "train_summary": {
+    "families": {
+      "archive_failure": 2,
+      "continuous_stream": 24,
+      "crowded": 1,
+      "dense_crowd": 96,
+      "handoff_robustness": 16,
+      "local_multiplicity": 128,
+      "mirrored_crowded": 1,
+      "multi_crossing": 64,
+      "ordinary": 1,
+      "reverse_edge_negative": 1,
+      "slow_out_and_back": 1,
+      "tangential_edge_transfer": 32
+    },
+    "ignored_supervision_values": 0,
+    "input_coverage": {
+      "cameras": {
+        "inside": {
+          "joint_rows": 9,
+          "live_rows": 255761,
+          "lost_rows": 59208,
+          "near_means": {
+            "detector_confidence": 0.58993069538092,
+            "height": 0.5812433038858267,
+            "hip_confidence": 0.41639078544721037,
+            "usable_750ms_history": 0.8269401709401709,
+            "width": 0.18036096698453283
+          },
+          "near_rows": 14625,
+          "worlds_with_at_least_5_joint_rows": 0
+        },
+        "outside": {
+          "joint_rows": 2,
+          "live_rows": 50071,
+          "lost_rows": 26342,
+          "near_means": {
+            "detector_confidence": 0.5243354203639686,
+            "height": 0.5849636132525817,
+            "hip_confidence": 0.38786450718051524,
+            "usable_750ms_history": 0.7609062547946607,
+            "width": 0.1695515346461255
+          },
+          "near_rows": 19553,
+          "worlds_with_at_least_5_joint_rows": 0
+        }
+      },
+      "joint_condition": "Near height>=0.5 and bottom>=0.9; width>=0.5, height>=0.75, detector confidence>=0.75, mean hip confidence<=0.05.",
+      "population": "Admitted live people, including non-crossing controls. Rows are model-clock person samples; five joint rows need not be consecutive or belong to one person.",
+      "sample_hz": 20.0
+    },
+    "observable_truth_events": 580,
+    "peak_targets": {
+      "overflow": {
+        "entry": 34,
+        "exit": 34
+      },
+      "primary": {
+        "entry": 282,
+        "exit": 272
+      }
+    },
+    "supervised_truth_events": 622,
+    "ticks": 95549,
+    "truth_events": 622,
+    "unobservable_truth_by_family": {
+      "continuous_stream": 3,
+      "dense_crowd": 24,
+      "local_multiplicity": 5,
+      "multi_crossing": 9,
+      "tangential_edge_transfer": 1
+    },
+    "unobservable_truth_events": 42,
+    "unsupervised_truth_events": 0,
+    "worlds": 367
+  },
+  "trainable_parameter_names": [
+    "track_temporal.0.conv.weight",
+    "track_temporal.0.conv.bias",
+    "track_temporal.0.norm.weight",
+    "track_temporal.0.norm.bias",
+    "track_temporal.1.conv.weight",
+    "track_temporal.1.conv.bias",
+    "track_temporal.1.norm.weight",
+    "track_temporal.1.norm.bias",
+    "track_temporal.2.conv.weight",
+    "track_temporal.2.conv.bias",
+    "track_temporal.2.norm.weight",
+    "track_temporal.2.norm.bias",
+    "track_temporal.3.conv.weight",
+    "track_temporal.3.conv.bias",
+    "track_temporal.3.norm.weight",
+    "track_temporal.3.norm.bias",
+    "track_project.weight",
+    "track_project.bias"
+  ],
+  "trainable_parameters": 13728
+}
