@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "kind": "passage_deferred_endpoint_rescue_freeze",
+  "date": "2026-11-03",
+  "data_policy": {
+    "development": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_holdout_scored_before_freeze": false,
+    "raw_lifecycle_holdouts_reused": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "supersedes_for_new_experiment": {
+    "receipt": "pipeline/passage/benchmark/receipts/lifecycle-exit-cue-rejection-20261103.json",
+    "note": "The rejected raw lifecycle score boost remains rejected. This probe uses count-backed endpoint geometry plus deferred ownership and does not reuse its holdout seeds."
+  },
+  "development": {
+    "seed": 71813,
+    "worlds": 324,
+    "population": "scale 0.02 plus multi=32 continuous=32 local=48 handoff=16 dense=64 tangential=48",
+    "baseline": {
+      "tp": 334,
+      "fp": 39,
+      "fn": 102,
+      "duplicates": 23,
+      "wrong_direction": 7,
+      "f1": 0.8257107540173052,
+      "tangential": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 12
+      }
+    },
+    "candidate": {
+      "tp": 337,
+      "fp": 39,
+      "fn": 99,
+      "duplicates": 23,
+      "wrong_direction": 7,
+      "f1": 0.8300492610837439,
+      "tangential": {
+        "tp": 15,
+        "fp": 0,
+        "fn": 9
+      },
+      "rescue_confirmed": 3,
+      "normal_owner_skips": 5
+    },
+    "lesson": "A 500 ms ownership delay lets normal P065 proposals settle first; only three missing-proposal tangential exits remain eligible, removing the duplicate/FP cost of immediate rescue."
+  },
+  "frozen_contract": {
+    "delay_ms": 500.0,
+    "recent_score_window_ms": 3000.0,
+    "min_recent_exit_primary": 0.12,
+    "max_source_destination_gap_ms": 1500.0,
+    "max_source_cx": 0.3,
+    "max_source_normalized_vx": -0.05,
+    "min_destination_height": 0.25,
+    "max_destination_cy": 0.72,
+    "destination_requires_birth_backed_unambiguous_count_arrival": true,
+    "source_requires_unambiguous_count_departure_endpoint": true,
+    "ownership": "after delay, emit rescue only if the exact support edges remain unconsumed and no normal exit event or pending exit proposal owns the episode",
+    "model_weights_thresholds_peak_prominence": "unchanged P065"
+  },
+  "evaluator": {
+    "path": ".codex/tools/eval-deferred-endpoint-rescue.py",
+    "sha256": "55df9dff14edf91ff10812186e72d1353f1525c6606e3a5178491f9325165a4c"
+  },
+  "smoke": {
+    "seed": 71803,
+    "status": "consumed development-only smoke",
+    "baseline": {
+      "tp": 19,
+      "fp": 0,
+      "fn": 5,
+      "duplicates": 0,
+      "wrong_direction": 0
+    },
+    "candidate": {
+      "tp": 21,
+      "fp": 0,
+      "fn": 3,
+      "duplicates": 0,
+      "wrong_direction": 0
+    }
+  },
+  "fresh_holdout_protocol": {
+    "tangential_seeds": [
+      72103,
+      72203
+    ],
+    "tangential_worlds_per_seed": 48,
+    "tangential_gate": "Per seed candidate TP >= P065, FP/FN/duplicates/wrong-direction no worse, zero candidate turnback false events; combined TP must strictly improve.",
+    "close_seed": 91103,
+    "close_worlds": "180 local multiplicity + 120 multi-crossing",
+    "close_gate": "FP+FN no worse, duplicates/wrong-direction no worse, F1 no worse.",
+    "broad_seed": 95103,
+    "broad_counts": {
+      "scale": 0.03,
+      "multi_crossing": 48,
+      "continuous_stream": 48,
+      "local_multiplicity": 72,
+      "handoff_robustness": 24,
+      "dense_crowd": 96,
+      "tangential_edge_transfer": 48
+    },
+    "broad_gate": "Aggregate TP strictly better; FP/FN/duplicates/wrong-direction no worse; F1 no worse; for every family TP may not fall and FP/FN may not increase.",
+    "real_replay": "Only after every fresh synthetic gate passes. Reviewed real may veto and may not tune the rescue."
+  },
+  "no_rescue_tuning_after_holdout": true
+}
