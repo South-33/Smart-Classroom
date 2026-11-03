@@ -7,6 +7,7 @@ and installed Passage runtime. Physical truth stays separate from RuntimeTape.
 from __future__ import annotations
 
 import argparse
+import copy
 from dataclasses import asdict
 import hashlib
 import json
@@ -499,6 +500,82 @@ def build_owned_world_render_spec(
     }
 
 
+def slice_owned_world_render_spec(
+    spec: Mapping[str, Any],
+    *,
+    output_dir: Path,
+    world_start_ms: float,
+    world_end_ms: float,
+    width: int | None = None,
+    height: int | None = None,
+) -> dict[str, Any]:
+    """Create an exact source-clock window from one schema-v2 world render spec.
+
+    Path distance, physical world timestamps, actor lifetime and seeded animation
+    phase are preserved. Only the local render frame/timestamp indices are
+    rebased. This is for observer-fidelity slices; it does not create new truth.
+    """
+    if int(spec.get("schema_version", -1)) != 2 or not spec.get("actors"):
+        raise ValueError("world render slicing requires a schema-v2 multi-actor spec")
+    fps = float(spec["fps"])
+    duration_seconds = float(spec["duration_seconds"])
+    if not math.isfinite(world_start_ms) or not math.isfinite(world_end_ms):
+        raise ValueError("world render window bounds must be finite")
+    if world_start_ms < 0.0 or world_end_ms <= world_start_ms:
+        raise ValueError("world render window requires 0 <= start < end")
+    max_ms = duration_seconds * 1000.0
+    if world_end_ms > max_ms + 1e-6:
+        raise ValueError(f"world render window ends after source spec: {world_end_ms} > {max_ms}")
+    target_width = int(spec["width"] if width is None else width)
+    target_height = int(spec["height"] if height is None else height)
+    if target_width < 320 or target_height < 240 or target_width > 3840 or target_height > 2160:
+        raise ValueError("render size must be between 320x240 and 3840x2160")
+
+    first_frame = int(math.floor(world_start_ms * fps / 1000.0 + 1e-12))
+    last_frame = int(math.ceil(world_end_ms * fps / 1000.0 - 1e-12))
+    source_frames = int(round(duration_seconds * fps)) + 1
+    first_frame = max(0, min(first_frame, source_frames - 2))
+    last_frame = max(first_frame + 1, min(last_frame, source_frames - 1))
+    window_frames = last_frame - first_frame + 1
+    snapped_start_ms = first_frame / fps * 1000.0
+    snapped_end_ms = last_frame / fps * 1000.0
+
+    sliced = copy.deepcopy(dict(spec))
+    sliced["output_dir"] = str(output_dir.resolve())
+    sliced["width"] = target_width
+    sliced["height"] = target_height
+    sliced["duration_seconds"] = (window_frames - 1) / fps
+    sliced["diagnostic_window"] = {
+        "purpose": "observer_fidelity_window_only",
+        "requested_world_start_ms": float(world_start_ms),
+        "requested_world_end_ms": float(world_end_ms),
+        "world_source_frame_first": first_frame,
+        "world_source_frame_last": last_frame,
+        "world_clock_start_ms": round(snapped_start_ms, 6),
+        "world_clock_end_ms": round(snapped_end_ms, 6),
+    }
+    for actor in sliced["actors"]:
+        trajectory = actor["trajectory"]
+        source_samples = list(trajectory.get("samples") or ())
+        if len(source_samples) != source_frames:
+            raise ValueError("source world actor trajectory length does not match source spec")
+        samples = copy.deepcopy(source_samples[first_frame : last_frame + 1])
+        for local_frame, row in enumerate(samples):
+            row["world_source_frame"] = first_frame + local_frame
+            row["source_frame"] = local_frame
+            row["timestamp_ms"] = round(local_frame / fps * 1000.0, 6)
+        trajectory["samples"] = samples
+        trajectory["clock_start_ms"] = round(snapped_start_ms, 6)
+        trajectory["duration_seconds"] = sliced["duration_seconds"]
+        actor["start_y_m"] = float(samples[0]["position_m"][1])
+        _validated_trajectory(
+            trajectory,
+            fps=fps,
+            duration_seconds=sliced["duration_seconds"],
+        )
+    return sliced
+
+
 def physical_crossing(manifest: Mapping[str, Any], direction: str) -> dict[str, Any]:
     samples = list(manifest.get("samples") or ())
     expected_sign = 1.0 if direction == "entry" else -1.0
@@ -814,30 +891,102 @@ def _blender_version(blender: Path) -> str:
     return " | ".join(line.strip() for line in result.stdout.splitlines()[:2] if line.strip())
 
 
-def _run_blender(blender: Path, spec_path: Path) -> None:
-    result = subprocess.run(
-        [
-            str(blender),
-            "--background",
-            "--factory-startup",
-            "--python-exit-code",
-            "1",
-            "--python",
-            str(BLENDER_WORKER),
-            "--",
-            "--spec",
-            str(spec_path),
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
+def _run_blender(blender: Path, spec_path: Path) -> dict[str, Any]:
+    """Run Blender with bounded logs and best-effort process-tree telemetry."""
+    command = [
+        str(blender),
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        str(BLENDER_WORKER),
+        "--",
+        "--spec",
+        str(spec_path),
+    ]
+    log_path = spec_path.parent / "blender.log"
+    metrics_path = spec_path.parent / "blender-process.json"
+    started = time.perf_counter()
+    peak_rss_bytes = 0
+    peak_private_bytes = 0
+    samples = 0
+    memory_available = False
+    psutil_module = None
+    try:
+        import psutil as psutil_module  # type: ignore[import-not-found]
+    except ImportError:
+        psutil_module = None
+
+    with log_path.open("w", encoding="utf-8", errors="replace") as log_file:
+        process = subprocess.Popen(
+            command,
+            cwd=ROOT,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        root_process = None
+        if psutil_module is not None:
+            try:
+                root_process = psutil_module.Process(process.pid)
+                memory_available = True
+            except psutil_module.Error:
+                root_process = None
+        while process.poll() is None:
+            if root_process is not None:
+                rss_bytes = 0
+                private_bytes = 0
+                try:
+                    process_tree = [root_process, *root_process.children(recursive=True)]
+                except psutil_module.Error:
+                    process_tree = [root_process]
+                for item in process_tree:
+                    try:
+                        memory = item.memory_info()
+                        rss_bytes += int(getattr(memory, "rss", 0))
+                        private_value = getattr(memory, "private", None)
+                        if private_value is None:
+                            try:
+                                private_value = getattr(item.memory_full_info(), "uss", 0)
+                            except psutil_module.Error:
+                                private_value = 0
+                        private_bytes += int(private_value or 0)
+                    except psutil_module.Error:
+                        continue
+                peak_rss_bytes = max(peak_rss_bytes, rss_bytes)
+                peak_private_bytes = max(peak_private_bytes, private_bytes)
+                samples += 1
+            time.sleep(0.10)
+        returncode = int(process.wait())
+
+    wall_seconds = time.perf_counter() - started
+    log_lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    metrics = {
+        "schema_version": 1,
+        "spec_sha256": sha256_file(spec_path),
+        "blender_path": str(blender.resolve()),
+        "wall_seconds": wall_seconds,
+        "returncode": returncode,
+        "memory_sampling_available": memory_available,
+        "memory_sample_period_ms": 100,
+        "memory_samples": samples,
+        "peak_process_tree_rss_bytes": peak_rss_bytes if memory_available else None,
+        "peak_process_tree_private_bytes": (
+            peak_private_bytes if memory_available and peak_private_bytes else None
+        ),
+        "log_path": log_path.name,
+        "log_tail": log_lines[-20:],
+    }
+    metrics_path.write_text(
+        json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    if result.returncode:
-        output = "\n".join((result.stdout + "\n" + result.stderr).splitlines()[-40:])
+    if returncode:
+        output = "\n".join(log_lines[-40:])
         raise RuntimeError(f"Blender rendered-observation worker failed:\n{output}")
+    return metrics
 
 
 def _validate_reused_spec(existing: Mapping[str, Any], requested: Mapping[str, Any]) -> None:
@@ -876,6 +1025,34 @@ def _model_paths() -> tuple[Any, Path, Path, Path, Path]:
         if not path.is_file():
             raise FileNotFoundError(path)
     return production, detector, pose, passage, tracker
+
+
+def rendered_frame_set_sha256(output_dir: Path, manifest: Mapping[str, Any]) -> str:
+    """Bind decoded RGB pixels, not unstable PNG container bytes."""
+    digest = hashlib.sha256()
+    rows = sorted(
+        manifest.get("images") or (),
+        key=lambda row: (int(row["source_frame"]), str(row["role"])),
+    )
+    if not rows:
+        raise ValueError("render manifest contains no images")
+    for row in rows:
+        path = output_dir / str(row["path"])
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        image = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if image is None:
+            raise RuntimeError(f"could not decode rendered frame for binding: {path}")
+        pixel_digest = hashlib.sha256()
+        pixel_digest.update(
+            f"{image.shape[0]}x{image.shape[1]}x{image.shape[2]}:{image.dtype}\n".encode("ascii")
+        )
+        pixel_digest.update(image.tobytes(order="C"))
+        binding = (
+            f"{int(row['source_frame'])}:{row['role']}:{pixel_digest.hexdigest()}\n"
+        )
+        digest.update(binding.encode("utf-8"))
+    return digest.hexdigest()
 
 
 def _frame_map(output_dir: Path, manifest: Mapping[str, Any]) -> dict[tuple[str, int], Path]:
@@ -925,6 +1102,21 @@ def _raw_detector_snapshot(
     }
 
 
+def _percentile(values: Sequence[float], fraction: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(float(value) for value in values)
+    if len(ordered) == 1:
+        return ordered[0]
+    position = max(0.0, min(1.0, float(fraction))) * (len(ordered) - 1)
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] * (1.0 - weight) + ordered[upper] * weight
+
+
 def _production_tape(
     *,
     output_dir: Path,
@@ -937,7 +1129,20 @@ def _production_tape(
     roles = (("inside", "A", 0), ("outside", "B", 1))
     input_width, input_height = tuple(int(value) for value in production.app.model.topdown_pose_input)
     detector_shape = (input_height, input_width)
+    tracker_setup_started = time.perf_counter()
     tracker = create_person_tracker(production.app, frame_rates=[fps, fps])
+    tracker_setup_seconds = time.perf_counter() - tracker_setup_started
+    pair_seconds: list[float] = []
+    peak_process_rss_bytes = 0
+    memory_sampling_available = False
+    process_memory = None
+    try:
+        import psutil  # type: ignore[import-not-found]
+
+        process_memory = psutil.Process(os.getpid())
+        memory_sampling_available = True
+    except (ImportError, Exception):
+        process_memory = None
     observations: list[dict[str, Any]] = []
     samples: list[CameraSample] = []
     boundaries: list[TrackBoundary] = []
@@ -964,6 +1169,7 @@ def _production_tape(
     last_timestamp_ms = 0.0
     try:
         for frame_index in range(frame_count):
+            pair_started = time.perf_counter()
             timestamp_ms = frame_index / fps * 1000.0
             originals = [
                 cv2.imread(str(frame_paths[("inside", frame_index)])),
@@ -1079,6 +1285,14 @@ def _production_tape(
                         }
                     )
             last_timestamp_ms = timestamp_ms
+            pair_seconds.append(time.perf_counter() - pair_started)
+            if process_memory is not None:
+                try:
+                    peak_process_rss_bytes = max(
+                        peak_process_rss_bytes, int(process_memory.memory_info().rss)
+                    )
+                except Exception:
+                    pass
     finally:
         tracker.close()
 
@@ -1107,8 +1321,16 @@ def _production_tape(
         }
         for role, role_stats in stats.items()
     }
+    steady_pair_seconds = pair_seconds[1:] if len(pair_seconds) > 1 else []
     return tape, {
         "seconds": time.perf_counter() - started,
+        "tracker_setup_seconds": tracker_setup_seconds,
+        "first_pair_seconds": pair_seconds[0] if pair_seconds else None,
+        "steady_pair_seconds_p50": _percentile(steady_pair_seconds, 0.50),
+        "steady_pair_seconds_p95": _percentile(steady_pair_seconds, 0.95),
+        "steady_pair_seconds_max": max(steady_pair_seconds) if steady_pair_seconds else None,
+        "memory_sampling_available": memory_sampling_available,
+        "peak_process_rss_bytes": (peak_process_rss_bytes if memory_sampling_available else None),
         "observation_count": len(observations),
         "boundary_count": len(boundaries),
         "censored_births": [list(value) for value in sorted(censored_births)],
@@ -1153,6 +1375,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     )
     spec_path = output_dir / "render-spec.json"
     render_manifest_path = output_dir / "render-manifest.json"
+    blender_process_metrics: dict[str, Any] | None = None
     if args.reuse_render:
         if not spec_path.is_file() or not render_manifest_path.is_file():
             raise FileNotFoundError("--reuse-render requires render-spec.json and render-manifest.json")
@@ -1168,7 +1391,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             },
         }
         spec_path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        _run_blender(blender, spec_path)
+        blender_process_metrics = _run_blender(blender, spec_path)
     if not render_manifest_path.is_file():
         raise FileNotFoundError(f"render manifest missing: {render_manifest_path}")
     render_manifest = json.loads(render_manifest_path.read_text(encoding="utf-8"))
@@ -1284,6 +1507,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "version": (render_manifest.get("renderer") or {}).get("blender_version"),
             "worker": _relative(BLENDER_WORKER),
             "worker_sha256": (render_manifest.get("renderer") or {}).get("worker_sha256"),
+            "frame_set_sha256": rendered_frame_set_sha256(output_dir, render_manifest),
             "render_seconds": float(render_manifest.get("render_seconds", 0.0)),
             "total_seconds": float(render_manifest.get("total_seconds", 0.0)),
             "useful_seconds_per_wall_second": round(
@@ -1291,6 +1515,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 / max(float(render_manifest.get("render_seconds", 0.0)), 1e-9),
                 6,
             ),
+            "process": blender_process_metrics,
         },
         "perception": perception_report,
         "perception_handoff": handoff,

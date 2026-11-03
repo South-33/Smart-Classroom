@@ -24,6 +24,7 @@ COMMANDS = {
     "status": (None, "Show the configured model and reviewed-real benchmark inventory"),
     "bench": ("installed_benchmark", "Audit or score the canonical reviewed-real benchmark"),
     "render": ("rendered_observation", "Render one synthetic route through production perception"),
+    "render-busy": ("rendered_busy_observation", "Render a source-bound busy world or observer-only window"),
     "train": ("scene_crossing", "Train the current model from synthetic data only"),
 }
 
@@ -47,7 +48,7 @@ def _status() -> None:
             "session_count": len(sessions),
             "aggregate_session_count": len(aggregate),
         },
-        "workflow": ["jetson passage-review", "bench", "render", "train", "jetson deploy"],
+        "workflow": ["jetson passage-review", "bench", "render", "render-busy", "train", "jetson deploy"],
     }, indent=2))
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -312,6 +313,59 @@ def test_owned_world_render_spec_binds_multiple_actors_to_one_clock(tmp_path: Pa
     assert spec["actors"][1]["trajectory"]["samples"][26]["actor_present"] is False
 
 
+def test_owned_world_render_spec_slice_preserves_world_clock_and_phase(tmp_path: Path) -> None:
+    actor_glb = tmp_path / "actor.glb"
+    actor_glb.write_bytes(b"diagnostic actor")
+    actors = (
+        Actor("world-entry", "entry", 2.1, 1.68, start_ms=500.0, end_ms=2_000.0),
+        Actor("world-exit", "exit", 2.6, 1.84, start_ms=1_000.0, end_ms=2_500.0),
+    )
+    full = rendered.build_owned_world_render_spec(
+        output_dir=tmp_path / "world",
+        actors=actors,
+        fps=10.0,
+        width=640,
+        height=360,
+        clip="Walk_Loop",
+        animation_phase_seed=12345,
+        animation_glb=actor_glb,
+        post_world_tail_ms=800.0,
+    )
+
+    sliced = rendered.slice_owned_world_render_spec(
+        full,
+        output_dir=tmp_path / "window",
+        world_start_ms=950.0,
+        world_end_ms=1_760.0,
+        width=1920,
+        height=1080,
+    )
+
+    assert sliced["width"] == 1920
+    assert sliced["height"] == 1080
+    assert sliced["duration_seconds"] == pytest.approx(0.9)
+    assert sliced["diagnostic_window"]["world_source_frame_first"] == 9
+    assert sliced["diagnostic_window"]["world_source_frame_last"] == 18
+    assert sliced["diagnostic_window"]["world_clock_start_ms"] == pytest.approx(900.0)
+    assert sliced["diagnostic_window"]["world_clock_end_ms"] == pytest.approx(1_800.0)
+    assert [row["animation_phase_offset_fraction"] for row in sliced["actors"]] == [
+        row["animation_phase_offset_fraction"] for row in full["actors"]
+    ]
+    for full_actor, sliced_actor in zip(full["actors"], sliced["actors"], strict=True):
+        samples = sliced_actor["trajectory"]["samples"]
+        assert len(samples) == 10
+        assert samples[0]["source_frame"] == 0
+        assert samples[0]["world_source_frame"] == 9
+        assert samples[0]["timestamp_ms"] == pytest.approx(0.0)
+        assert samples[0]["world_timestamp_ms"] == pytest.approx(900.0)
+        assert samples[-1]["world_source_frame"] == 18
+        assert samples[-1]["timestamp_ms"] == pytest.approx(900.0)
+        assert samples[-1]["world_timestamp_ms"] == pytest.approx(1_800.0)
+        assert samples[0]["path_distance_m"] == pytest.approx(
+            full_actor["trajectory"]["samples"][9]["path_distance_m"]
+        )
+
+
 def test_owned_world_render_spec_rejects_duplicate_actor_ids(tmp_path: Path) -> None:
     actor_glb = tmp_path / "actor.glb"
     actor_glb.write_bytes(b"diagnostic actor")
@@ -349,6 +403,45 @@ def test_render_spec_rejects_invalid_actor_height(
             clip="Walk_Loop",
             actor_height_m=actor_height_m,
         )
+
+
+def test_rendered_frame_set_sha256_binds_decoded_pixels_in_frame_role_order(tmp_path: Path) -> None:
+    inside = tmp_path / "inside-0000.png"
+    outside = tmp_path / "outside-0001.png"
+    inside_pixels = np.zeros((4, 5, 3), dtype=np.uint8)
+    inside_pixels[:, :, 1] = 127
+    outside_pixels = np.zeros((3, 6, 3), dtype=np.uint8)
+    outside_pixels[:, :, 2] = 211
+    assert cv2.imwrite(str(inside), inside_pixels, [cv2.IMWRITE_PNG_COMPRESSION, 0])
+    assert cv2.imwrite(str(outside), outside_pixels, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    manifest = {
+        "images": [
+            {"role": "outside", "source_frame": 1, "path": outside.name},
+            {"role": "inside", "source_frame": 0, "path": inside.name},
+        ]
+    }
+
+    def pixel_digest(image: np.ndarray) -> str:
+        digest = hashlib.sha256()
+        digest.update(
+            f"{image.shape[0]}x{image.shape[1]}x{image.shape[2]}:{image.dtype}\n".encode("ascii")
+        )
+        digest.update(image.tobytes(order="C"))
+        return digest.hexdigest()
+
+    expected = hashlib.sha256(
+        (
+            f"0:inside:{pixel_digest(inside_pixels)}\n"
+            f"1:outside:{pixel_digest(outside_pixels)}\n"
+        ).encode("utf-8")
+    ).hexdigest()
+    first = rendered.rendered_frame_set_sha256(tmp_path, manifest)
+    assert first == expected
+
+    # Re-encoding the same pixels must not change the source binding.
+    assert cv2.imwrite(str(inside), inside_pixels, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    assert cv2.imwrite(str(outside), outside_pixels, [cv2.IMWRITE_PNG_COMPRESSION, 0])
+    assert rendered.rendered_frame_set_sha256(tmp_path, manifest) == first
 
 
 def test_physical_crossing_interpolates_rendered_root_clock() -> None:

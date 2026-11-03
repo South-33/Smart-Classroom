@@ -25,6 +25,21 @@ def _args() -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _percentile(values: list[float], fraction: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(float(value) for value in values)
+    if len(ordered) == 1:
+        return ordered[0]
+    position = max(0.0, min(1.0, float(fraction))) * (len(ordered) - 1)
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower == upper:
+        return ordered[lower]
+    weight = position - lower
+    return ordered[lower] * (1.0 - weight) + ordered[upper] * weight
+
+
 def _frame_set(scene, value: float) -> None:
     base = math.floor(float(value))
     scene.frame_set(base, subframe=float(value) - base)
@@ -252,21 +267,28 @@ def _configure_animated_action_time(
     armature,
     action,
     phases: list[float],
+    timeline_frames: list[int],
 ) -> None:
-    """Drive one imported action at independent per-source-frame phases."""
+    """Drive one imported action at phases keyed on the owned world timeline."""
+    if len(phases) != len(timeline_frames) or not phases:
+        raise RuntimeError("animation phases and timeline frames must be non-empty and aligned")
+    if any(b <= a for a, b in zip(timeline_frames, timeline_frames[1:])):
+        raise RuntimeError("animation timeline frames must be strictly increasing")
     armature.animation_data_create()
     armature.animation_data.action = None
     track = armature.animation_data.nla_tracks.new()
     track.name = f"PassagePhase_{armature.name}"
-    strip = track.strips.new(action.name, 0, action)
-    strip.frame_start = 0.0
-    strip.frame_end = float(max(1, len(phases) - 1))
+    start_frame = int(timeline_frames[0])
+    end_frame = int(timeline_frames[-1])
+    strip = track.strips.new(action.name, start_frame, action)
+    strip.frame_start = float(start_frame)
+    strip.frame_end = float(max(start_frame + 1, end_frame))
     strip.action_frame_start = float(action.frame_range[0])
     strip.action_frame_end = float(action.frame_range[1])
     strip.use_animated_time = True
-    for source_frame, phase in enumerate(phases):
+    for timeline_frame, phase in zip(timeline_frames, phases, strict=True):
         strip.strip_time = float(phase)
-        strip.keyframe_insert(data_path="strip_time", frame=float(source_frame))
+        strip.keyframe_insert(data_path="strip_time", frame=float(timeline_frame))
 
 
 def _place_actor_on_current_pose(
@@ -351,6 +373,9 @@ def _configure_scene(spec: dict) -> None:
     scene.render.resolution_y = int(spec["height"])
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
+    scene.render.use_persistent_data = bool(
+        (spec.get("render_options") or {}).get("persistent_data", False)
+    )
     scene.render.film_transparent = False
     world = scene.world or bpy.data.worlds.new("World")
     scene.world = world
@@ -422,10 +447,15 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
             )
             cycle = int(math.floor(animation_frame / clip_frames))
             phases.append(action_start + (animation_frame - cycle * clip_frames))
+        timeline_frames = [
+            int(sample.get("world_source_frame", sample["source_frame"]))
+            for sample in trajectory_samples
+        ]
         _configure_animated_action_time(
             armature=armature,
             action=action,
             phases=phases,
+            timeline_frames=timeline_frames,
         )
         actor_id = str(actor_spec.get("actor_id") or actor_index)
         actors.append(
@@ -438,6 +468,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
                 "trajectory_samples": trajectory_samples,
                 "renderable_actor_objects": renderable_actor_objects,
                 "phases": phases,
+                "timeline_frames": timeline_frames,
             }
         )
         actor_manifest.append(
@@ -469,9 +500,14 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
     samples: list[dict] = []
     images: list[dict] = []
     render_started = time.perf_counter()
+    frame_pair_seconds: list[float] = []
     for source_frame in range(source_frames):
+        frame_started = time.perf_counter()
         timestamp_ms = source_frame / fps * 1000.0
-        scene.frame_set(source_frame)
+        timeline_frame = int(actors[0]["timeline_frames"][source_frame])
+        if any(int(actor["timeline_frames"][source_frame]) != timeline_frame for actor in actors[1:]):
+            raise RuntimeError("multi-actor render world timeline is not shared")
+        scene.frame_set(timeline_frame)
         frame_actors = []
         for actor in actors:
             sample = actor["trajectory_samples"][source_frame]
@@ -497,6 +533,7 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         samples.append(
             {
                 "source_frame": source_frame,
+                "world_source_frame": timeline_frame,
                 "timestamp_ms": round(timestamp_ms, 6),
                 "actors": frame_actors,
             }
@@ -510,11 +547,14 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
                 {
                     "role": role,
                     "source_frame": source_frame,
+                    "world_source_frame": timeline_frame,
                     "timestamp_ms": round(timestamp_ms, 6),
                     "path": path.name,
                 }
             )
+        frame_pair_seconds.append(time.perf_counter() - frame_started)
 
+    steady_frame_pair_seconds = frame_pair_seconds[1:] if len(frame_pair_seconds) > 1 else []
     manifest = {
         "schema_version": 2,
         "spec_sha256": hashlib.sha256(spec_bytes).hexdigest(),
@@ -528,6 +568,10 @@ def _render_multi_actor(spec_bytes: bytes, spec: dict) -> dict:
         "samples": samples,
         "images": images,
         "render_seconds": time.perf_counter() - render_started,
+        "first_frame_pair_seconds": frame_pair_seconds[0] if frame_pair_seconds else None,
+        "steady_frame_pair_seconds_p50": _percentile(steady_frame_pair_seconds, 0.50),
+        "steady_frame_pair_seconds_p95": _percentile(steady_frame_pair_seconds, 0.95),
+        "steady_frame_pair_seconds_max": max(steady_frame_pair_seconds) if steady_frame_pair_seconds else None,
         "total_seconds": time.perf_counter() - started,
     }
     (output / "render-manifest.json").write_text(
@@ -588,7 +632,9 @@ def render(spec_path: Path) -> dict:
     images: list[dict] = []
     scene = bpy.context.scene
     render_started = time.perf_counter()
+    frame_pair_seconds: list[float] = []
     for source_frame in range(source_frames):
+        frame_started = time.perf_counter()
         timestamp_ms = source_frame / fps * 1000.0
         if trajectory_phase_from_distance:
             animation_frame = (
@@ -652,7 +698,9 @@ def render(spec_path: Path) -> dict:
                     "path": path.name,
                 }
             )
+        frame_pair_seconds.append(time.perf_counter() - frame_started)
 
+    steady_frame_pair_seconds = frame_pair_seconds[1:] if len(frame_pair_seconds) > 1 else []
     manifest = {
         "schema_version": 1,
         "spec_sha256": hashlib.sha256(spec_bytes).hexdigest(),
@@ -683,6 +731,10 @@ def render(spec_path: Path) -> dict:
         "samples": samples,
         "images": images,
         "render_seconds": time.perf_counter() - render_started,
+        "first_frame_pair_seconds": frame_pair_seconds[0] if frame_pair_seconds else None,
+        "steady_frame_pair_seconds_p50": _percentile(steady_frame_pair_seconds, 0.50),
+        "steady_frame_pair_seconds_p95": _percentile(steady_frame_pair_seconds, 0.95),
+        "steady_frame_pair_seconds_max": max(steady_frame_pair_seconds) if steady_frame_pair_seconds else None,
         "total_seconds": time.perf_counter() - started,
     }
     (output / "render-manifest.json").write_text(
