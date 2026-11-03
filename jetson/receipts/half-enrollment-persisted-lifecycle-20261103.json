@@ -1,0 +1,60 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Verify that qualified v4 anonymous half-lifecycle state is durably persisted with stable source-root IDs without changing named recognition, attendance or operator review authority.",
+  "implementation": {
+    "commit": "4856851f",
+    "candidate_id": "adaface-staged-provisional-v4",
+    "candidate_gallery_sha256": "9b9fa2dbb3b19f1e77929297f66915beb55659d0272f290b7d2a3ee318b1b07f",
+    "state_path": "data/runtime/half_lifecycle_state.json",
+    "stable_id_contract": "half:<root-encounter-id>",
+    "refresh": "Off-inference candidate-store refresh, throttled to 10 seconds; stale readers derive a fresh v4 result and report persisted=false until the writer catches up.",
+    "invalidation": [
+      "candidate gallery revision",
+      "enrollment registry SHA-256",
+      "v4 candidate SHA-256"
+    ],
+    "retention": "Each persisted profile root plus state-defining reference/lock evidence is protected from bounded gallery cleanup."
+  },
+  "verification": {
+    "recognition_tests": "339 passed",
+    "runtime_tests": "96 passed, 1 skipped",
+    "real_frozen_probe": {
+      "routing_input_captures": 1452,
+      "rebuild_seconds_laptop": 0.745,
+      "half_profiles": 88,
+      "locked_half_profiles": 37,
+      "full_profiles_loaded": 6,
+      "state_bytes": 50003
+    },
+    "jetson": {
+      "deployed_candidate_gallery_sha256": "9b9fa2dbb3b19f1e77929297f66915beb55659d0272f290b7d2a3ee318b1b07f",
+      "state_sha256": "f6792fc5d94cebd2ccef9d2d4deca48c37f75746d5c4f97384286b6b1b0689fc",
+      "state_mode": "0600",
+      "state_bytes": 50004,
+      "live_candidate_id": "adaface-staged-provisional-v4",
+      "live_full_profiles_loaded": 6,
+      "live_half_profiles": 88,
+      "live_locked_half_profiles": 37,
+      "api_persisted": true,
+      "engine_only_restart": true,
+      "recorder_restarted": false,
+      "steady_state_camera_a_fps": 30.0,
+      "steady_state_camera_b_fps": 30.0,
+      "post_deploy_health": "PASS"
+    }
+  },
+  "authority_boundaries": {
+    "review_actions_feed_automatic_routing": false,
+    "writes_attendance": false,
+    "writes_named_enrollment": false,
+    "stores_identity_names": false,
+    "exact_face_pixels_and_embeddings_remain_in_candidate_sqlite": true,
+    "full_enrollment_supersedes_anonymous_state": true
+  },
+  "limits": [
+    "Persistent half state is not yet a live per-frame recognition label and does not create attendance.",
+    "The Profiles UI still presents operator-controlled review groups separately; direct naming from persisted automatic half profiles is the next product step.",
+    "The cumulative 272 reviewed zero-error returns still do not establish the <=0.1% population wrong-admission target."
+  ],
+  "decision": "Accept stable local v4 lifecycle persistence as the automatic anonymous state owner. Keep named recognition and attendance unchanged while direct naming/continuity integration is completed."
+}
