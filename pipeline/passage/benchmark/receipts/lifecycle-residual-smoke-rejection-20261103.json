@@ -1,0 +1,949 @@
+{
+  "schema_version": 1,
+  "kind": "passage_lifecycle_residual_smoke_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_full_training_or_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_holdout_run": false
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "experiment": {
+    "source": "pipeline/passage/experiment/lifecycle_residual/train.py",
+    "source_sha256": "a6600af3db5d31d73e418303b8864ff32fc26620fe79859fa1c476832b71412a",
+    "train_worlds": 126,
+    "dev_worlds": 126,
+    "base_frozen": true,
+    "exit_only": true,
+    "thresholds_frozen": true,
+    "peak_prominence_frozen": true,
+    "zero_residual_initialization": true
+  },
+  "variants": {
+    "packed_physical": {
+      "report": "pipeline/passage/output/tmp/lifecycle-residual-smoke.json",
+      "report_sha256": "912350d14b06647d46df616da72fe9146a40afa65e8db592b5b25f571141e5ae",
+      "selected_epoch": 15,
+      "baseline": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 105,
+        "fp": 13,
+        "fn": 52,
+        "duplicates": 6,
+        "wrong_direction": 4,
+        "precision": 0.8898305084745762,
+        "recall": 0.6687898089171974,
+        "f1": 0.7636363636363636,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 16
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 108,
+        "fp": 15,
+        "fn": 49,
+        "duplicates": 7,
+        "wrong_direction": 4,
+        "precision": 0.8780487804878049,
+        "recall": 0.6878980891719745,
+        "f1": 0.7714285714285715,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 9,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 24,
+            "fp": 1,
+            "fn": 12
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 8
+          }
+        }
+      }
+    },
+    "packed_causal": {
+      "report": "pipeline/passage/output/tmp/lifecycle-residual-smoke-causal.json",
+      "report_sha256": "0538e9097c79774757040a19b6fe3cfd022349a7e83bde8e4f3b24fd512b6cca",
+      "selected_epoch": 14,
+      "baseline": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 105,
+        "fp": 13,
+        "fn": 52,
+        "duplicates": 6,
+        "wrong_direction": 4,
+        "precision": 0.8898305084745762,
+        "recall": 0.6687898089171974,
+        "f1": 0.7636363636363636,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 16
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 108,
+        "fp": 17,
+        "fn": 49,
+        "duplicates": 10,
+        "wrong_direction": 4,
+        "precision": 0.864,
+        "recall": 0.6878980891719745,
+        "f1": 0.7659574468085106,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 2,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 2,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 24,
+            "fp": 1,
+            "fn": 12
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 8
+          }
+        }
+      }
+    },
+    "endpoint_p1": {
+      "report": "pipeline/passage/output/tmp/lifecycle-residual-smoke-causal-endpoint.json",
+      "report_sha256": "7afc39b5e4a1c0c0f296580f3dd13bd788bfe6506b7a5e801a6fda87c6d49fc4",
+      "selected_epoch": 14,
+      "baseline": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 105,
+        "fp": 13,
+        "fn": 52,
+        "duplicates": 6,
+        "wrong_direction": 4,
+        "precision": 0.8898305084745762,
+        "recall": 0.6687898089171974,
+        "f1": 0.7636363636363636,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 16
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 112,
+        "fp": 26,
+        "fn": 45,
+        "duplicates": 18,
+        "wrong_direction": 4,
+        "precision": 0.8115942028985508,
+        "recall": 0.7133757961783439,
+        "f1": 0.7593220338983052,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 5,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 2,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 14,
+            "fp": 10,
+            "fn": 16
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 3,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 25,
+            "fp": 1,
+            "fn": 11
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 6
+          }
+        }
+      }
+    },
+    "endpoint_p4": {
+      "report": "pipeline/passage/output/tmp/lifecycle-residual-smoke-causal-endpoint-preserve4.json",
+      "report_sha256": "cdc8aab2a34c171dda47244c39b9a800d61b48516ace518bc0e1b7421533882f",
+      "selected_epoch": 13,
+      "baseline": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 105,
+        "fp": 13,
+        "fn": 52,
+        "duplicates": 6,
+        "wrong_direction": 4,
+        "precision": 0.8898305084745762,
+        "recall": 0.6687898089171974,
+        "f1": 0.7636363636363636,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 16
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 111,
+        "fp": 21,
+        "fn": 46,
+        "duplicates": 14,
+        "wrong_direction": 4,
+        "precision": 0.8409090909090909,
+        "recall": 0.7070063694267515,
+        "f1": 0.7681660899653979,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 4,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 2,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 25,
+            "fp": 1,
+            "fn": 11
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 6
+          }
+        }
+      }
+    },
+    "endpoint_p8": {
+      "report": "pipeline/passage/output/tmp/lifecycle-residual-smoke-causal-endpoint-preserve8.json",
+      "report_sha256": "a3e4b35b1def2e0b94dd92c9d8b9d83b84f158b45a75ff4c32033501a75db42d",
+      "selected_epoch": 14,
+      "baseline": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 105,
+        "fp": 13,
+        "fn": 52,
+        "duplicates": 6,
+        "wrong_direction": 4,
+        "precision": 0.8898305084745762,
+        "recall": 0.6687898089171974,
+        "f1": 0.7636363636363636,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 16
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 109,
+        "fp": 20,
+        "fn": 48,
+        "duplicates": 13,
+        "wrong_direction": 4,
+        "precision": 0.8449612403100775,
+        "recall": 0.6942675159235668,
+        "f1": 0.7622377622377622,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 3,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 2,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 2,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 24,
+            "fp": 1,
+            "fn": 12
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      }
+    },
+    "endpoint_p16": {
+      "report": "pipeline/passage/output/tmp/lifecycle-residual-smoke-causal-endpoint-preserve16.json",
+      "report_sha256": "3a46c71c89c68fce95fe5b451e021b8ee15bac8d7ca7fa07287f5ddac852bf54",
+      "selected_epoch": 13,
+      "baseline": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 105,
+        "fp": 13,
+        "fn": 52,
+        "duplicates": 6,
+        "wrong_direction": 4,
+        "precision": 0.8898305084745762,
+        "recall": 0.6687898089171974,
+        "f1": 0.7636363636363636,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 1,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 20,
+            "fp": 1,
+            "fn": 16
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 7
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 157,
+        "observable_truth_events": 135,
+        "tp": 106,
+        "fp": 18,
+        "fn": 51,
+        "duplicates": 11,
+        "wrong_direction": 4,
+        "precision": 0.8548387096774194,
+        "recall": 0.6751592356687898,
+        "f1": 0.7544483985765125,
+        "by_family": {
+          "archive_failure": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "continuous_stream": {
+            "tp": 23,
+            "fp": 2,
+            "fn": 1
+          },
+          "crowded": {
+            "tp": 5,
+            "fp": 1,
+            "fn": 4
+          },
+          "dense_crowd": {
+            "tp": 13,
+            "fp": 8,
+            "fn": 17
+          },
+          "handoff_robustness": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "local_multiplicity": {
+            "tp": 20,
+            "fp": 2,
+            "fn": 2
+          },
+          "mirrored_crowded": {
+            "tp": 6,
+            "fp": 1,
+            "fn": 3
+          },
+          "multi_crossing": {
+            "tp": 22,
+            "fp": 1,
+            "fn": 14
+          },
+          "ordinary": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          },
+          "tangential_edge_transfer": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 8
+          }
+        }
+      }
+    }
+  },
+  "conclusion": "Packed lifecycle context did not improve the target tangential family. Adding endpoint geometry plus causal-support timing recovered one tangential event at preservation weights 1 and 4, but caused large broad false-event and duplicate inflation. At weights 8 and 16 the target gain disappeared before the broad cost. Do not scale this continuous residual or score fresh holdouts.",
+  "next_clean_hypothesis": "Use an event-gated classifier only at outside-camera birth ticks with a recent inside-loss candidate. Let endpoint geometry and P065 score context decide whether to issue one rescue pulse, so unrelated lifecycle activity cannot continuously perturb exit scores.",
+  "promotion": "none_P065_retained"
+}
