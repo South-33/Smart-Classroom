@@ -1,0 +1,374 @@
+{
+  "acceptance": {
+    "checks": {
+      "dense_crowd_two_plus_ap": false,
+      "local_multiplicity_two_plus_ap": false,
+      "overall_any_exit_ap": false,
+      "overall_two_plus_ap": false,
+      "overall_two_plus_ap_gain": true,
+      "overall_two_plus_auc": true
+    },
+    "pass": false
+  },
+  "baseline_dev": {
+    "by_family": {
+      "archive_failure": {
+        "any_exit_ap": 0.7722018238108733,
+        "any_exit_auc": 0.9806076854334227,
+        "any_exit_ticks": 30,
+        "ticks": 403,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "continuous_stream": {
+        "any_exit_ap": 0.5001831778265279,
+        "any_exit_auc": 0.9512543878039209,
+        "any_exit_ticks": 118,
+        "ticks": 3271,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "crowded": {
+        "any_exit_ap": 0.8247180889537482,
+        "any_exit_auc": 0.969785575048733,
+        "any_exit_ticks": 27,
+        "ticks": 141,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "dense_crowd": {
+        "any_exit_ap": 0.4092981515485373,
+        "any_exit_auc": 0.8742156311907885,
+        "any_exit_ticks": 433,
+        "ticks": 11375,
+        "two_plus_ap": 0.00849640553764223,
+        "two_plus_auc": 0.8742847081609296,
+        "two_plus_ticks": 16
+      },
+      "handoff_robustness": {
+        "any_exit_ap": 0.19537877982245255,
+        "any_exit_auc": 0.8315347721822542,
+        "any_exit_ticks": 60,
+        "ticks": 1589,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "local_multiplicity": {
+        "any_exit_ap": 0.5865248739632865,
+        "any_exit_auc": 0.9515632422407929,
+        "any_exit_ticks": 367,
+        "ticks": 3952,
+        "two_plus_ap": 0.3006613090500107,
+        "two_plus_auc": 0.9433411621433542,
+        "two_plus_ticks": 120
+      },
+      "mirrored_crowded": {
+        "any_exit_ap": 0.782228179378378,
+        "any_exit_auc": 0.9496578690127078,
+        "any_exit_ticks": 22,
+        "ticks": 115,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "multi_crossing": {
+        "any_exit_ap": 0.7616766459544676,
+        "any_exit_auc": 0.9414811889436415,
+        "any_exit_ticks": 511,
+        "ticks": 2503,
+        "two_plus_ap": 0.3788944502703589,
+        "two_plus_auc": 0.9519661891602279,
+        "two_plus_ticks": 119
+      },
+      "ordinary": {
+        "any_exit_ap": null,
+        "any_exit_auc": null,
+        "any_exit_ticks": 0,
+        "ticks": 130,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "reverse_edge_negative": {
+        "any_exit_ap": null,
+        "any_exit_auc": null,
+        "any_exit_ticks": 0,
+        "ticks": 129,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "slow_out_and_back": {
+        "any_exit_ap": 0.6508156143853312,
+        "any_exit_auc": 0.9589235127478754,
+        "any_exit_ticks": 22,
+        "ticks": 375,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ap": 0.6125274032339119,
+        "any_exit_auc": 0.926185852666962,
+        "any_exit_ticks": 149,
+        "ticks": 1331,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      }
+    },
+    "overall": {
+      "any_exit_ap": 0.5561007556593072,
+      "any_exit_auc": 0.9244007568860347,
+      "any_exit_ticks": 1739,
+      "ticks": 25314,
+      "two_plus_ap": 0.20737046296055736,
+      "two_plus_auc": 0.9597060740573814,
+      "two_plus_ticks": 255
+    }
+  },
+  "candidate_dev": {
+    "by_family": {
+      "archive_failure": {
+        "any_exit_ap": 0.9989247311827957,
+        "any_exit_auc": 0.9999106344950849,
+        "any_exit_ticks": 30,
+        "ticks": 403,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "continuous_stream": {
+        "any_exit_ap": 0.9974752774739924,
+        "any_exit_auc": 0.9999005520703984,
+        "any_exit_ticks": 118,
+        "ticks": 3271,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "crowded": {
+        "any_exit_ap": 0.9764079715916633,
+        "any_exit_auc": 0.9938271604938271,
+        "any_exit_ticks": 27,
+        "ticks": 141,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "dense_crowd": {
+        "any_exit_ap": 0.7172221900951539,
+        "any_exit_auc": 0.9709811506650856,
+        "any_exit_ticks": 433,
+        "ticks": 11375,
+        "two_plus_ap": 0.00988471678972756,
+        "two_plus_auc": 0.9043434721366318,
+        "two_plus_ticks": 16
+      },
+      "handoff_robustness": {
+        "any_exit_ap": 0.41614130002428873,
+        "any_exit_auc": 0.9446152169173752,
+        "any_exit_ticks": 60,
+        "ticks": 1589,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "local_multiplicity": {
+        "any_exit_ap": 0.8823455334872634,
+        "any_exit_auc": 0.9918605755893273,
+        "any_exit_ticks": 367,
+        "ticks": 3952,
+        "two_plus_ap": 0.6321994721493295,
+        "two_plus_auc": 0.9858755219206681,
+        "two_plus_ticks": 120
+      },
+      "mirrored_crowded": {
+        "any_exit_ap": 0.9881273206372021,
+        "any_exit_auc": 0.9970674486803519,
+        "any_exit_ticks": 22,
+        "ticks": 115,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "multi_crossing": {
+        "any_exit_ap": 0.9664858912017145,
+        "any_exit_auc": 0.985720769575366,
+        "any_exit_ticks": 511,
+        "ticks": 2503,
+        "two_plus_ap": 0.756114561547642,
+        "two_plus_auc": 0.9853751903445942,
+        "two_plus_ticks": 119
+      },
+      "ordinary": {
+        "any_exit_ap": null,
+        "any_exit_auc": null,
+        "any_exit_ticks": 0,
+        "ticks": 130,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "reverse_edge_negative": {
+        "any_exit_ap": null,
+        "any_exit_auc": null,
+        "any_exit_ticks": 0,
+        "ticks": 129,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "slow_out_and_back": {
+        "any_exit_ap": 0.984187926697808,
+        "any_exit_auc": 0.9989698686582539,
+        "any_exit_ticks": 22,
+        "ticks": 375,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      },
+      "tangential_edge_transfer": {
+        "any_exit_ap": 0.6945786938251108,
+        "any_exit_auc": 0.9527021655935225,
+        "any_exit_ticks": 149,
+        "ticks": 1331,
+        "two_plus_ap": null,
+        "two_plus_auc": null,
+        "two_plus_ticks": 0
+      }
+    },
+    "overall": {
+      "any_exit_ap": 0.8669385640265698,
+      "any_exit_auc": 0.9824699535391984,
+      "any_exit_ticks": 1739,
+      "ticks": 25314,
+      "two_plus_ap": 0.5752353295668676,
+      "two_plus_auc": 0.9856750617562161,
+      "two_plus_ticks": 255
+    }
+  },
+  "class_weights": [
+    0.2110210359096527,
+    0.821678102016449,
+    1.9673008918762207
+  ],
+  "cleanup": {
+    "production_changed": false,
+    "reason": "Predeclared information gate failed overall/local/dense 2+ AP and overall any-exit AP. No rescue tuning, runtime decoder, holdout, or reviewed-real replay is allowed.",
+    "rejected_probe_removed": true,
+    "runtime_decoder_attempted": false
+  },
+  "date": "2026-11-04",
+  "decision": "reject_count_output_direction_before_runtime",
+  "dev_worlds": 103,
+  "helper_sha256": "a8ef34bd74ade89517ee986d66df3e480349eae819dad49bb279026f5cce4001",
+  "history": [
+    {
+      "dev_loss": 0.39841654896736145,
+      "epoch": 1,
+      "train_loss": 0.544182725250721
+    },
+    {
+      "dev_loss": 0.3389926254749298,
+      "epoch": 2,
+      "train_loss": 0.3904077137509982
+    },
+    {
+      "dev_loss": 0.3105047643184662,
+      "epoch": 3,
+      "train_loss": 0.34531987210114795
+    },
+    {
+      "dev_loss": 0.29083797335624695,
+      "epoch": 4,
+      "train_loss": 0.3193265025814374
+    },
+    {
+      "dev_loss": 0.27854347229003906,
+      "epoch": 5,
+      "train_loss": 0.3014126494526863
+    },
+    {
+      "dev_loss": 0.26872602105140686,
+      "epoch": 6,
+      "train_loss": 0.2871885448694229
+    },
+    {
+      "dev_loss": 0.26127731800079346,
+      "epoch": 7,
+      "train_loss": 0.27767204989989597
+    },
+    {
+      "dev_loss": 0.25649455189704895,
+      "epoch": 8,
+      "train_loss": 0.27039669702450436
+    }
+  ],
+  "kind": "passage_window_count_information_result",
+  "policy": "Information/output diagnostic only. No thresholds or decoder are selected here. A pass only authorizes a separately frozen fresh synthetic runtime experiment.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "batch_size": 4096,
+    "count_classes": 3,
+    "dataset_workers": 2,
+    "decision_lag_ms": 700.0,
+    "dev_counts": {
+      "continuous_stream": 8,
+      "dense_crowd": 24,
+      "handoff_robustness": 4,
+      "local_multiplicity": 32,
+      "multi_crossing": 16,
+      "tangential_edge_transfer": 12
+    },
+    "dev_scale": 0.001,
+    "dev_seed": 2026111702,
+    "epochs": 8,
+    "hidden_dim": 32,
+    "learning_rate": 0.001,
+    "model_seed": 2026111703,
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "train_counts": {
+      "continuous_stream": 12,
+      "dense_crowd": 48,
+      "handoff_robustness": 8,
+      "local_multiplicity": 64,
+      "multi_crossing": 32,
+      "tangential_edge_transfer": 16
+    },
+    "train_scale": 0.001,
+    "train_seed": 2026111701,
+    "weight_decay": 0.0001,
+    "window_ms": 1500.0
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "selected_dev_loss": 0.25649455189704895,
+  "selected_epoch": 8,
+  "source_model_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "synthetic_only": true,
+  "thresholds_unchanged": [
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.55,
+      0.35
+    ]
+  ],
+  "train_target_counts": [
+    44500,
+    2935,
+    512
+  ],
+  "train_worlds": 187
+}
