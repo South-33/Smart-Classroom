@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "kind": "passage_endpoint_pair_relation_smoke_rejection",
+  "date": "2026-11-03",
+  "decision": "reject_before_fresh_holdout",
+  "data_policy": {
+    "training_and_selection": "synthetic_only",
+    "reviewed_real_used": false,
+    "fresh_holdout_run": false
+  },
+  "hypothesis": "Learn whether one anonymous inside-loss/outside-birth endpoint pair represents the same synthetic actor; identity is used only to construct synthetic training labels and is excluded from runtime features.",
+  "experiment": {
+    "source_sha256": "d074a5581303f9b33e9e0f13077d593384eaf3df414d229426d0698f703ae2d5",
+    "report_sha256": "ad501a933071c910e56a29143f965d3cb21a8281b3c060938f6bcc97b2a5dcb4",
+    "checkpoint_sha256": "86a980a4947b95ef7e15bca010145fb73f827330bc8ae4f4132119ce4a1bbe50",
+    "train_worlds": 126,
+    "dev_worlds": 126,
+    "train_pairs": 425,
+    "train_positive": 52,
+    "dev_pairs": 520,
+    "dev_positive": 70,
+    "selected_epoch": 27,
+    "relation_threshold": 0.95
+  },
+  "baseline": {
+    "truth_events": 163,
+    "observable_truth_events": 148,
+    "tp": 130,
+    "fp": 18,
+    "fn": 33,
+    "duplicates": 7,
+    "wrong_direction": 2,
+    "precision": 0.8783783783783784,
+    "recall": 0.7975460122699386,
+    "f1": 0.8360128617363344,
+    "by_family": {
+      "archive_failure": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "continuous_stream": {
+        "tp": 19,
+        "fp": 3,
+        "fn": 5
+      },
+      "crowded": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 3
+      },
+      "dense_crowd": {
+        "tp": 20,
+        "fp": 10,
+        "fn": 16
+      },
+      "handoff_robustness": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "local_multiplicity": {
+        "tp": 19,
+        "fp": 0,
+        "fn": 3
+      },
+      "mirrored_crowded": {
+        "tp": 9,
+        "fp": 0,
+        "fn": 0
+      },
+      "multi_crossing": {
+        "tp": 31,
+        "fp": 3,
+        "fn": 5
+      },
+      "ordinary": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 0
+      },
+      "reverse_edge_negative": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "slow_out_and_back": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "tangential_edge_transfer": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 1
+      }
+    }
+  },
+  "candidate": {
+    "truth_events": 163,
+    "observable_truth_events": 148,
+    "tp": 132,
+    "fp": 20,
+    "fn": 31,
+    "duplicates": 9,
+    "wrong_direction": 2,
+    "precision": 0.868421052631579,
+    "recall": 0.8098159509202454,
+    "f1": 0.8380952380952381,
+    "by_family": {
+      "archive_failure": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0
+      },
+      "continuous_stream": {
+        "tp": 19,
+        "fp": 3,
+        "fn": 5
+      },
+      "crowded": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 3
+      },
+      "dense_crowd": {
+        "tp": 20,
+        "fp": 10,
+        "fn": 16
+      },
+      "handoff_robustness": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "local_multiplicity": {
+        "tp": 19,
+        "fp": 0,
+        "fn": 3
+      },
+      "mirrored_crowded": {
+        "tp": 9,
+        "fp": 0,
+        "fn": 0
+      },
+      "multi_crossing": {
+        "tp": 32,
+        "fp": 4,
+        "fn": 4
+      },
+      "ordinary": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 0
+      },
+      "reverse_edge_negative": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "slow_out_and_back": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 0
+      },
+      "tangential_edge_transfer": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "rescue_confirmed": 4,
+    "rescue_skipped_owned": 7
+  },
+  "reason": "The selected relation gate recovered 2 TP but added 2 FP and 2 duplicates on synthetic dev. It is less clean than the already-frozen lifecycle event-gate candidate and is rejected before holdout exposure.",
+  "promotion": "none_P065_retained"
+}
