@@ -108,7 +108,9 @@ enrollments in one identity space, protects state-defining evidence from
 retention, and supports source-exact admin naming into the existing full-enrollment
 owner. A registry change invalidates and rebuilds anonymous state, so the named
 full identity supersedes its old half profile. Half IDs are not written to
-attendance. The investigation history below is chronological; earlier pilot and
+attendance or projected onto live tracks as a second recognition result; tracker
+continuity remains tracker-local while v4 identity remains encounter-evidence
+derived. The investigation history below is chronological; earlier pilot and
 shadow descriptions are retained as historical evidence, not current behavior.
 
 Before lifecycle integration, the pilot collected anonymous evidence even for
