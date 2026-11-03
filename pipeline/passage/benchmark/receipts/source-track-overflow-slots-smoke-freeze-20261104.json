@@ -22,7 +22,7 @@
     "synthetic_only": true
   },
   "date": "2026-11-04",
-  "helper_sha256": "727477052d269c03b19c7bb355bcdf7e7941b6e80655880856f244183ea3537e",
+  "helper_sha256": "f6f5440df5161be8f94613e18225bdc150c32e23fa4d293b585857f7d3b365f9",
   "historical_distinction": {
     "global_count_1701": "Rejected pooled count readout ranked multiplicity but lacked crowd precision. This branch keeps source binding and trains only incremental overflow responsibility.",
     "monotone_source_slots_2001": "Rejected because source evidence could raise both primary and overflow, gaining two multi-crossing truths but adding one tangential false event and one duplicate.",
@@ -36,10 +36,19 @@
   "if_passes": "Freeze the selected branch/checkpoint and a separate fresh synthetic holdout protocol before generating holdout data. Reviewed real remains veto-only after synthetic holdout passes.",
   "kind": "passage_source_track_overflow_slots_smoke_freeze",
   "pre_data_contract_repair": {
-    "corrected_helper_sha256": "727477052d269c03b19c7bb355bcdf7e7941b6e80655880856f244183ea3537e",
+    "corrected_helper_sha256": "f6f5440df5161be8f94613e18225bdc150c32e23fa4d293b585857f7d3b365f9",
     "kind": "replace_concurrent_second_source_contract_with_incremental_overflow_contract_before_generation",
     "prior_helper_sha256": "3bbda884bbf3e797c7ae9c70ce910eacb5cbb910c625963d24d0c43f8d02566c",
     "reason": "The first committed freeze described a second-highest-concurrent-source design. Before any 2101/2102 generation, review showed that concurrent heatmap support is not guaranteed for the reproduced 688 ms sequential pair. The authoritative test instead keeps primary exact and binds overflow evidence to a source exit that is second-or-later within the already-studied 1.5 s window.",
+    "reviewed_real_used": false,
+    "seeds_consumed_before_repair": false,
+    "train_or_dev_generated_before_repair": false
+  },
+  "pre_data_helper_integrity_repair": {
+    "corrected_helper_sha256": "f6f5440df5161be8f94613e18225bdc150c32e23fa4d293b585857f7d3b365f9",
+    "kind": "bind_incremental_overflow_helper_after_contract_audit_before_generation",
+    "prior_receipt_helper_sha256": "727477052d269c03b19c7bb355bcdf7e7941b6e80655880856f244183ea3537e",
+    "reason": "Preflight audit found that the receipt described incremental second-or-later source supervision while the helper still marked every observable exit positive and referenced an undefined incremental summary helper. No 2101/2102 data or score existed. The helper now defines the 1.5 s incremental target explicitly, supervises first/isolated exits as route negatives, lets the strongest represented source raise overflow only, preserves P065 primary exactly, and passes the corrected routing smoke.",
     "reviewed_real_used": false,
     "seeds_consumed_before_repair": false,
     "train_or_dev_generated_before_repair": false

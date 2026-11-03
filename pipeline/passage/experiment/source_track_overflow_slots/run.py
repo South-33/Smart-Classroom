@@ -80,6 +80,7 @@ PROTOCOL = {
     'source_preservation_weight': 1.0,
     'route_supervision_weight': 0.5,
     'min_route_positive_center_coverage': 0.65,
+    'multiplicity_window_ms': 1500.0,
     'dataset_workers': 2,
 }
 
@@ -198,6 +199,30 @@ class RoutedCollector:
         return {'events': []}
 
 
+def _incremental_exit_keys(
+    truth_events: Sequence[Any],
+    observable_event_keys: frozenset[tuple[str, str, str, float]],
+) -> frozenset[tuple[str, str, str, float]]:
+    """Observable exits that are second-or-later within the frozen window."""
+    exits = sorted(
+        (
+            truth for truth in truth_events
+            if truth.direction == 'exit' and truth.key in observable_event_keys
+        ),
+        key=lambda truth: (float(truth.timestamp_ms), str(truth.actor_id)),
+    )
+    window_ms = float(PROTOCOL['multiplicity_window_ms'])
+    result: set[tuple[str, str, str, float]] = set()
+    for index, truth in enumerate(exits):
+        timestamp_ms = float(truth.timestamp_ms)
+        if any(
+            0.0 <= timestamp_ms - float(previous.timestamp_ms) <= window_ms + 1e-9
+            for previous in exits[:index]
+        ):
+            result.add(truth.key)
+    return frozenset(result)
+
+
 def _routed_example_for_item(item, *, prove_feature_parity: bool = False) -> RoutedExample:
     build = training.samples_for_world(item, start_observe_seconds=1.0)
     if build.tape is None:
@@ -238,6 +263,9 @@ def _routed_example_for_item(item, *, prove_feature_parity: bool = False) -> Rou
         event_supervision_mask=supervision, truth_events=truth,
         observable_event_keys=frozenset(build.observable_event_keys),
     )
+    incremental_exit_keys = _incremental_exit_keys(
+        truth, frozenset(build.observable_event_keys)
+    )
     route_ids = torch.stack(collector.routes)
     route_targets = torch.zeros_like(route_ids, dtype=torch.float32)
     route_supervision = torch.zeros_like(route_ids, dtype=torch.bool)
@@ -265,6 +293,9 @@ def _routed_example_for_item(item, *, prove_feature_parity: bool = False) -> Rou
             round(float(sample.crossing_event_ms), 6),
         )
         if event_key not in build.observable_event_keys:
+            continue
+        if event_key not in incremental_exit_keys:
+            route_supervision[positions] = True
             continue
         target_ms = float(sample.crossing_event_ms) + live.DECISION_DELAY_MS
         represented_indices = [
@@ -329,7 +360,7 @@ def _build(split: str, *, train: bool) -> list[RoutedExample]:
 
 
 class SourceTrackOverflowBranch(nn.Module):
-    """Use the second-highest concurrent source hypothesis for overflow only."""
+    """Use the strongest incremental source hypothesis for overflow only."""
     def __init__(self, exit_expert: live.SceneCrossingModel) -> None:
         super().__init__()
         self.person = deepcopy(exit_expert.person).requires_grad_(False)
@@ -456,9 +487,8 @@ def _preservation_mode(row: RoutedExample) -> torch.Tensor:
     example = row.example
     mode = torch.full((len(example.timestamps_ms),), training.SOURCE_PRESERVATION_FULL, dtype=torch.uint8)
     # Divergence from P065 is permitted only on scorer-truth ticks for an
-    # observable source-bound exit. The runtime merge still exposes only the
-    # second-highest concurrent hypothesis, so ordinary single-route evidence
-    # cannot alter the P065 output even though its route classifier is trained.
+    # observable incremental-multiplicity exit. First/isolated exits remain
+    # route negatives and P065 primary stays authoritative.
     editable = (row.route_targets[:, 0, :] > 0.0).any(dim=-1)
     mode[editable] = training.SOURCE_PRESERVATION_NONE
     return mode
@@ -695,9 +725,8 @@ def _technical_smoke() -> dict[str, Any]:
         late_value = branch._track_scores(late_encoded, late, context)[:, 5:7, 0, 0]
         max_birth_shift = float((early_value - late_value).abs().max())
 
-    # Exact epoch-zero parity is only useful if the monotone merge can still
-    # learn away from zero. Prove that at least the zero-initialized route head
-    # receives gradient through the equality point of the monotone merge.
+    # Exact epoch-zero parity is only useful if the monotone overflow merge can
+    # still learn away from zero. A single represented route is sufficient.
     gradient_row = next(row for row in routed if bool((row.route_ids[:, 0, :] >= 0).any()))
     gradient_branch = SourceTrackOverflowBranch(base.exit_expert).train()
     gradient_example = gradient_row.example
@@ -899,7 +928,7 @@ def _run_smoke() -> dict[str,Any]:
             'selected_epoch':best_epoch,'selected_dev_objective':best_objective,'history':history,'baseline_dev':baseline,'candidate_dev':candidate,
             'acceptance':acceptance,'trainable_parameters':sum(p.numel() for p in trainable),'trainable_parameter_names':trainable_names,
             'checkpoint':str(CHECKPOINT.relative_to(ROOT)),'checkpoint_sha256':sha256_file(CHECKPOINT),'seconds':time.perf_counter()-started,
-            'policy':'Fresh synthetic smoke only. P065 primary remains exact. Synthetic actor identity labels source exit truth but never enters model features. Local tracker IDs route state only and are never learned values. Only the second-highest concurrent source hypothesis may raise overflow. Installed decoder fixed. Reject without rescue tuning on any failed predeclared check.'}
+            'policy':'Fresh synthetic smoke only. P065 primary remains exact. Synthetic actor identity labels only incremental close-exit source truth and never enters model features. Local tracker IDs route state only and are never learned values. The strongest represented source hypothesis may only raise overflow. Installed decoder fixed. Reject without rescue tuning on any failed predeclared check.'}
     RESULT.write_text(json.dumps(result,indent=2,sort_keys=True)+'\n',encoding='utf-8')
     return result
 
