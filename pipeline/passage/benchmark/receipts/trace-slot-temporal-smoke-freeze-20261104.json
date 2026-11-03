@@ -1,0 +1,86 @@
+{
+  "acceptance": {
+    "failure": "Reject before holdout/reviewed-real on any failed check. No threshold, prominence, data or seed rescue.",
+    "overall": "TP>=P065, FN<=P065, FP<=P065, duplicates<=P065, wrong_direction<=P065.",
+    "preservation": "dense_crowd, continuous_stream, multi_crossing, local_multiplicity, tangential_edge_transfer and handoff_robustness FP+FN each <= P065.",
+    "target": "local_multiplicity FP+FN must strictly improve."
+  },
+  "architecture": {
+    "base": "All P065 parameters frozen; P048 entry remains exact.",
+    "identity_policy": "No numeric tracker ID, actor ID, Recognition identity, persistent identity or cross-camera identity feature.",
+    "injection": "Zero-initialized projection of temporally processed traces into the frozen P065 exit frame vector before its frozen temporal stack and head.",
+    "trace_processing": "Shared 32-D causal TCN over each of 2 cameras x 4 slots; dilations [1, 2, 4, 8].",
+    "trace_source": "Four existing P065 permutation-invariant learned set slots per camera."
+  },
+  "counts": {
+    "dev": {
+      "continuous_stream": 16,
+      "dense_crowd": 64,
+      "handoff_robustness": 8,
+      "local_multiplicity": 96,
+      "multi_crossing": 48,
+      "tangential_edge_transfer": 24
+    },
+    "train": {
+      "continuous_stream": 32,
+      "dense_crowd": 128,
+      "handoff_robustness": 16,
+      "local_multiplicity": 192,
+      "multi_crossing": 96,
+      "tangential_edge_transfer": 48
+    }
+  },
+  "data_policy": "Synthetic-only optimization, epoch selection and development. Reviewed real recordings are excluded. The consumed rendered close-pair world and tracker counterfactual are mechanism diagnostics only.",
+  "date": "2026-11-04",
+  "future_if_passes": "Freeze the selected branch and full qualification protocol before generating any new holdout seeds; reviewed real remains veto-only after all synthetic gates pass.",
+  "helper_sha256": "922cdb9ab9b121ae3e529c1dc40514d7616f37f96c48a76bd7c4b632631b600d",
+  "kind": "passage_trace_slot_temporal_smoke_freeze",
+  "production_unchanged": true,
+  "question": "Can the existing anonymous camera-local P065 set slots retain separate close-exit traces through time before global scene pooling without crowd/control regression?",
+  "schema_version": 1,
+  "seeds": {
+    "dev": 2026111212,
+    "model": 2026111213,
+    "train": 2026111211
+  },
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "peak_prominence": 0.25,
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ]
+  },
+  "status": "frozen_before_smoke_training",
+  "supersedes": {
+    "commit": "a78eff49",
+    "reason": "The removed plan repeats historical P074 (frozen frame encoder, trainable exit temporal blocks/readout), already rejected after 3 reviewed gains and 16 reviewed losses. It was frozen but never run.",
+    "removed_helper": "pipeline/passage/experiment/multiplicity_temporal_adaptation/run.py",
+    "removed_receipt": "pipeline/passage/benchmark/receipts/multiplicity-temporal-adaptation-freeze-20261104.json"
+  },
+  "training": {
+    "batch_size": 12,
+    "decoder": "Installed P065 thresholds/prominence fixed.",
+    "epoch_zero_eligible": true,
+    "epochs": 10,
+    "learning_rate": 0.0003,
+    "source_fps": [
+      15,
+      20,
+      30
+    ],
+    "source_preservation_weight": 1.0
+  },
+  "trigger": {
+    "finding": "Exact-prefix 1920x1080 still collapses two exits 688 ms apart into one P065 event.",
+    "rendered_receipt": "pipeline/passage/benchmark/receipts/rendered-busy-close-pair-1080-confirmation-20261104.json",
+    "tracker_counterfactual": "Lowering TrackTrack high/new-track thresholds to 0.10 on identical bound RGB still misses the earlier exit and adds one false/wrong-direction event; tracker admission is not a clean rescue."
+  }
+}
