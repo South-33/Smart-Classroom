@@ -1,0 +1,186 @@
+{
+  "acceptance": {
+    "checks": {
+      "continuous_stream_fp_plus_fn_nonregression": true,
+      "dense_crowd_fp_plus_fn_nonregression": false,
+      "duplicates_nonregression": false,
+      "handoff_robustness_fp_plus_fn_nonregression": true,
+      "local_multiplicity_fp_plus_fn_nonregression": true,
+      "multi_crossing_fp_plus_fn_nonregression": true,
+      "overall_fn_nonregression": true,
+      "overall_fp_nonregression": false,
+      "overall_tp_nonregression": true,
+      "tangential_edge_transfer_fp_plus_fn_nonregression": true,
+      "target_strict_gain": false,
+      "wrong_direction_nonregression": true
+    },
+    "close_tp": {
+      "baseline": 39,
+      "candidate": 39
+    },
+    "pass": false
+  },
+  "baseline": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 5
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 22,
+        "fp": 7,
+        "tp": 15
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 2,
+        "tp": 2
+      },
+      "local_multiplicity": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 19
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 4,
+        "fp": 0,
+        "tp": 20
+      },
+      "ordinary": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 0
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 1
+      }
+    },
+    "duplicates": 4,
+    "f1": 0.7526881720430108,
+    "fn": 36,
+    "fp": 10,
+    "settlement_counts": {
+      "joint_scene": 80
+    },
+    "tp": 70,
+    "wrong_direction": 2
+  },
+  "candidate": {
+    "by_family": {
+      "archive_failure": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "continuous_stream": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 5
+      },
+      "crowded": {
+        "fn": 0,
+        "fp": 1,
+        "tp": 2
+      },
+      "dense_crowd": {
+        "fn": 21,
+        "fp": 14,
+        "tp": 16
+      },
+      "handoff_robustness": {
+        "fn": 0,
+        "fp": 2,
+        "tp": 2
+      },
+      "local_multiplicity": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 19
+      },
+      "mirrored_crowded": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "multi_crossing": {
+        "fn": 4,
+        "fp": 0,
+        "tp": 20
+      },
+      "ordinary": {
+        "fn": 1,
+        "fp": 0,
+        "tp": 0
+      },
+      "reverse_edge_negative": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "slow_out_and_back": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 2
+      },
+      "tangential_edge_transfer": {
+        "fn": 3,
+        "fp": 0,
+        "tp": 1
+      }
+    },
+    "duplicates": 11,
+    "f1": 0.7319587628865978,
+    "fn": 35,
+    "fp": 17,
+    "settlement_counts": {
+      "joint_scene": 88
+    },
+    "tp": 71,
+    "wrong_direction": 2
+  },
+  "candidate_rule": {
+    "entry": "Entry settlement is byte-for-byte unchanged.",
+    "exit": "After one ordinary P065 decoded exit is confirmed, consume at most one additional support pair still available to the same decoded evidence and emit one extra exit at that support midpoint.",
+    "identity": "Support is anonymous camera-local count/lifecycle evidence only; no tracker ID value is learned or linked across cameras.",
+    "scope": "No extra event can exist without an ordinary P065 decoded exit and a second consumable source/destination support pair.",
+    "scores": "P065 logits are byte-for-byte unchanged."
+  },
+  "date": "2026-11-04",
+  "debug_seed": 2026112590,
+  "decision": "reject_before_frozen_dev",
+  "extra_exit_events": 8,
+  "kind": "passage_support_cardinality_replay_debug_rejection",
+  "lesson": "Existing anonymous support capacity does not target the close-multiplicity misses. Eight extra exits produced one dense-crowd TP plus seven dense-crowd FP and seven added duplicates, while local_multiplicity and multi_crossing TP were unchanged. Do not freeze or scale this rule.",
+  "production_action": "none_P065_retained",
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "synthetic_only": true
+}
