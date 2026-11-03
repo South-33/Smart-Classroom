@@ -1,0 +1,383 @@
+{
+  "schema_version": 1,
+  "kind": "passage_deferred_endpoint_rescue_broad_rejection",
+  "date": "2026-11-03",
+  "decision": "rejected_at_fresh_broad_synthetic_gate",
+  "data_policy": {
+    "development_and_selection": "synthetic_only",
+    "reviewed_real_used_for_training": false,
+    "reviewed_real_used_for_selection": false,
+    "reviewed_real_replay_performed": false,
+    "candidate_blind_holdouts": true
+  },
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "freeze": {
+    "path": "pipeline/passage/benchmark/receipts/deferred-endpoint-rescue-freeze-20261103.json",
+    "sha256": "89dc3f9720fbf134e3b362b6c688d4205a79eadc9325a7aa7d05466fb8007a86",
+    "contract": {
+      "delay_ms": 500.0,
+      "recent_score_window_ms": 3000.0,
+      "min_recent_exit_primary": 0.12,
+      "max_source_destination_gap_ms": 1500.0,
+      "max_source_cx": 0.3,
+      "max_source_normalized_vx": -0.05,
+      "min_destination_height": 0.25,
+      "max_destination_cy": 0.72,
+      "destination_requires_birth_backed_unambiguous_count_arrival": true,
+      "source_requires_unambiguous_count_departure_endpoint": true,
+      "ownership": "after delay, emit rescue only if the exact support edges remain unconsumed and no normal exit event or pending exit proposal owns the episode",
+      "model_weights_thresholds_peak_prominence": "unchanged P065"
+    }
+  },
+  "evaluator": {
+    "path": ".codex/tools/eval-deferred-endpoint-rescue.py",
+    "sha256": "55df9dff14edf91ff10812186e72d1353f1525c6606e3a5178491f9325165a4c"
+  },
+  "fresh_synthetic_gates": {
+    "tangential_72103": {
+      "report_sha256": "4e92db9f3187b07bf33ee61d519c376bca20ecaebf89f88021a7a5a9d9320f1e",
+      "baseline": {
+        "truth_events": 24,
+        "observable_truth_events": 22,
+        "tp": 17,
+        "fp": 0,
+        "fn": 7,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "precision": 1.0,
+        "recall": 0.7083333333333334,
+        "f1": 0.8292682926829268,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 7
+          }
+        },
+        "rescue_confirmed": 0,
+        "rescue_skipped_owned": 0
+      },
+      "candidate": {
+        "truth_events": 24,
+        "observable_truth_events": 22,
+        "tp": 18,
+        "fp": 0,
+        "fn": 6,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 18,
+            "fp": 0,
+            "fn": 6
+          }
+        },
+        "rescue_confirmed": 1,
+        "rescue_skipped_owned": 0
+      },
+      "result": "pass"
+    },
+    "tangential_72203": {
+      "report_sha256": "54db955bad02922f027155c6299737a7b715796eecee71d15b040d90ea2050a7",
+      "baseline": {
+        "truth_events": 24,
+        "observable_truth_events": 23,
+        "tp": 18,
+        "fp": 0,
+        "fn": 6,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 18,
+            "fp": 0,
+            "fn": 6
+          }
+        },
+        "rescue_confirmed": 0,
+        "rescue_skipped_owned": 0
+      },
+      "candidate": {
+        "truth_events": 24,
+        "observable_truth_events": 23,
+        "tp": 21,
+        "fp": 0,
+        "fn": 3,
+        "duplicates": 0,
+        "wrong_direction": 0,
+        "precision": 1.0,
+        "recall": 0.875,
+        "f1": 0.9333333333333333,
+        "by_family": {
+          "tangential_edge_transfer": {
+            "tp": 21,
+            "fp": 0,
+            "fn": 3
+          }
+        },
+        "rescue_confirmed": 3,
+        "rescue_skipped_owned": 0
+      },
+      "result": "pass"
+    },
+    "close_91103": {
+      "report_sha256": "c1c28b4830ddb67d72e11f95a65f3a2f9d7792a14b280ffe8eb9d094ff92f89a",
+      "baseline": {
+        "truth_events": 600,
+        "observable_truth_events": 566,
+        "tp": 507,
+        "fp": 31,
+        "fn": 93,
+        "duplicates": 30,
+        "wrong_direction": 1,
+        "precision": 0.9423791821561338,
+        "recall": 0.845,
+        "f1": 0.8910369068541301,
+        "by_family": {
+          "local_multiplicity": {
+            "tp": 200,
+            "fp": 13,
+            "fn": 40
+          },
+          "multi_crossing": {
+            "tp": 307,
+            "fp": 18,
+            "fn": 53
+          }
+        },
+        "rescue_confirmed": 0,
+        "rescue_skipped_owned": 0
+      },
+      "candidate": {
+        "truth_events": 600,
+        "observable_truth_events": 566,
+        "tp": 507,
+        "fp": 31,
+        "fn": 93,
+        "duplicates": 30,
+        "wrong_direction": 1,
+        "precision": 0.9423791821561338,
+        "recall": 0.845,
+        "f1": 0.8910369068541301,
+        "by_family": {
+          "local_multiplicity": {
+            "tp": 200,
+            "fp": 13,
+            "fn": 40
+          },
+          "multi_crossing": {
+            "tp": 307,
+            "fp": 18,
+            "fn": 53
+          }
+        },
+        "rescue_confirmed": 0,
+        "rescue_skipped_owned": 5
+      },
+      "result": "pass_exactly_neutral"
+    },
+    "broad_95103": {
+      "report_sha256": "3dd837b0588252b36a64a8ff3de349b575dfd49d874b9c8714382a32a56bd2f2",
+      "baseline": {
+        "truth_events": 635,
+        "observable_truth_events": 592,
+        "tp": 483,
+        "fp": 62,
+        "fn": 152,
+        "duplicates": 36,
+        "wrong_direction": 5,
+        "precision": 0.8862385321100917,
+        "recall": 0.7606299212598425,
+        "f1": 0.8186440677966101,
+        "by_family": {
+          "archive_failure": {
+            "tp": 12,
+            "fp": 0,
+            "fn": 6
+          },
+          "continuous_stream": {
+            "tp": 83,
+            "fp": 3,
+            "fn": 13
+          },
+          "crowded": {
+            "tp": 30,
+            "fp": 4,
+            "fn": 3
+          },
+          "dense_crowd": {
+            "tp": 81,
+            "fp": 30,
+            "fn": 65
+          },
+          "handoff_robustness": {
+            "tp": 10,
+            "fp": 0,
+            "fn": 2
+          },
+          "local_multiplicity": {
+            "tp": 78,
+            "fp": 5,
+            "fn": 18
+          },
+          "mirrored_crowded": {
+            "tp": 26,
+            "fp": 4,
+            "fn": 7
+          },
+          "multi_crossing": {
+            "tp": 117,
+            "fp": 13,
+            "fn": 27
+          },
+          "ordinary": {
+            "tp": 13,
+            "fp": 2,
+            "fn": 2
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 2
+          },
+          "tangential_edge_transfer": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 7
+          }
+        },
+        "rescue_confirmed": 0,
+        "rescue_skipped_owned": 0
+      },
+      "candidate": {
+        "truth_events": 635,
+        "observable_truth_events": 592,
+        "tp": 486,
+        "fp": 63,
+        "fn": 149,
+        "duplicates": 36,
+        "wrong_direction": 6,
+        "precision": 0.8852459016393442,
+        "recall": 0.7653543307086614,
+        "f1": 0.820945945945946,
+        "by_family": {
+          "archive_failure": {
+            "tp": 12,
+            "fp": 0,
+            "fn": 6
+          },
+          "continuous_stream": {
+            "tp": 83,
+            "fp": 3,
+            "fn": 13
+          },
+          "crowded": {
+            "tp": 30,
+            "fp": 4,
+            "fn": 3
+          },
+          "dense_crowd": {
+            "tp": 83,
+            "fp": 31,
+            "fn": 63
+          },
+          "handoff_robustness": {
+            "tp": 10,
+            "fp": 0,
+            "fn": 2
+          },
+          "local_multiplicity": {
+            "tp": 78,
+            "fp": 5,
+            "fn": 18
+          },
+          "mirrored_crowded": {
+            "tp": 26,
+            "fp": 4,
+            "fn": 7
+          },
+          "multi_crossing": {
+            "tp": 117,
+            "fp": 13,
+            "fn": 27
+          },
+          "ordinary": {
+            "tp": 13,
+            "fp": 2,
+            "fn": 2
+          },
+          "reverse_edge_negative": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0
+          },
+          "slow_out_and_back": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 2
+          },
+          "tangential_edge_transfer": {
+            "tp": 18,
+            "fp": 0,
+            "fn": 6
+          }
+        },
+        "rescue_confirmed": 4,
+        "rescue_skipped_owned": 8
+      },
+      "result": "fail"
+    }
+  },
+  "broad_gate_failure": {
+    "aggregate_delta": {
+      "tp": 3,
+      "fp": 1,
+      "fn": -3,
+      "duplicates": 0,
+      "wrong_direction": 1,
+      "f1": 0.002301878149335912
+    },
+    "family_regression": {
+      "dense_crowd": {
+        "baseline": {
+          "tp": 81,
+          "fp": 30,
+          "fn": 65
+        },
+        "candidate": {
+          "tp": 83,
+          "fp": 31,
+          "fn": 63
+        }
+      }
+    },
+    "violations": [
+      "aggregate FP increased 62 -> 63",
+      "aggregate wrong_direction increased 5 -> 6",
+      "dense_crowd FP increased 30 -> 31"
+    ]
+  },
+  "post_holdout_actions": {
+    "threshold_changes": false,
+    "weight_changes": false,
+    "rescue_rule_changes": false,
+    "later_synthetic_gates_run": false,
+    "reviewed_real_replay_run": false
+  },
+  "promotion": "none_P065_retained",
+  "lesson": "Deferred ownership removed the raw lifecycle cue close-event regression and recovered exits on fresh tangential gates, but endpoint geometry alone is still ambiguous in dense crowds. Do not tune this frozen rule on seed 95103; any next experiment must use a different representation/mechanism and fresh holdouts."
+}
