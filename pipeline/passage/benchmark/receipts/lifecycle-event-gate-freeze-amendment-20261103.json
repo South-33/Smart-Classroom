@@ -279,7 +279,60 @@
       "gate_pass_as_computed": true,
       "turnback_events": 0
     },
-    "selection_use": "none; both seeds are permanently consumed because successful scoring occurred under evaluator hash drift"
+    "selection_use": "none; seeds 72303, 72403, and close seed 92503 are permanently consumed diagnostics only; the candidate was not changed from them",
+    "close_92503": {
+      "report_sha256": "8a307d8a569ce986d12b658bc82ffd84342d939dcca2f0b13823382c531d4402",
+      "baseline": {
+        "truth_events": 600,
+        "observable_truth_events": 566,
+        "tp": 511,
+        "fp": 30,
+        "fn": 89,
+        "duplicates": 29,
+        "wrong_direction": 1,
+        "precision": 0.944547134935305,
+        "recall": 0.8516666666666667,
+        "f1": 0.8957055214723926,
+        "by_family": {
+          "local_multiplicity": {
+            "tp": 208,
+            "fp": 16,
+            "fn": 32
+          },
+          "multi_crossing": {
+            "tp": 303,
+            "fp": 14,
+            "fn": 57
+          }
+        }
+      },
+      "candidate": {
+        "truth_events": 600,
+        "observable_truth_events": 566,
+        "tp": 511,
+        "fp": 32,
+        "fn": 89,
+        "duplicates": 31,
+        "wrong_direction": 1,
+        "precision": 0.9410681399631676,
+        "recall": 0.8516666666666667,
+        "f1": 0.89413823272091,
+        "by_family": {
+          "local_multiplicity": {
+            "tp": 208,
+            "fp": 18,
+            "fn": 32
+          },
+          "multi_crossing": {
+            "tp": 303,
+            "fp": 14,
+            "fn": 57
+          }
+        }
+      },
+      "gate_pass_as_computed": false,
+      "selection_use": "none; scored through the pre-amendment evaluator path after the amendment was drafted but before it was durably committed, so this seed is permanently consumed and invalid for qualification"
+    }
   },
   "evaluator": {
     "path": "pipeline/passage/experiment/lifecycle_event_gate/evaluate_v2.py",
