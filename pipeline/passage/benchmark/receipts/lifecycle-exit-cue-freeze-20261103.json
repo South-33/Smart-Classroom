@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "kind": "passage_lifecycle_exit_cue_freeze",
+  "date": "2026-11-03",
+  "data_policy": {
+    "development": "synthetic_only",
+    "reviewed_real_used": false,
+    "holdout_scored_before_freeze": false
+  },
+  "hypothesis": "P065 can miss a physically supported exit when source evidence is subthreshold; a causal inside-loss then outside-birth lifecycle transition can rescue only proposals that already had moderate P065 exit evidence.",
+  "baseline": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "development": {
+    "report": "pipeline/passage/output/tmp/lifecycle-exit-cue-dev.json",
+    "report_sha256": "0d175646e33c78955a4f3e6eef5d1ab9a090ce71c64821d3fde976babe322b12",
+    "helper": ".codex/tools/probe-lifecycle-exit-cue.py",
+    "helper_sha256": "15ff39e3215de57a09f1e13ccac7ec29b10c9bef0425757c95f43191839c533e",
+    "seed": 71813,
+    "worlds": 324,
+    "baseline": {
+      "truth_events": 436,
+      "observable_truth_events": 408,
+      "tp": 334,
+      "fp": 39,
+      "fn": 102,
+      "duplicates": 23,
+      "wrong_direction": 7,
+      "precision": 0.8954423592493298,
+      "recall": 0.7660550458715596,
+      "f1": 0.8257107540173052,
+      "by_family": {
+        "archive_failure": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 4
+        },
+        "continuous_stream": {
+          "tp": 63,
+          "fp": 8,
+          "fn": 1
+        },
+        "crowded": {
+          "tp": 18,
+          "fp": 3,
+          "fn": 3
+        },
+        "dense_crowd": {
+          "tp": 59,
+          "fp": 19,
+          "fn": 45
+        },
+        "handoff_robustness": {
+          "tp": 8,
+          "fp": 3,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 59,
+          "fp": 0,
+          "fn": 5
+        },
+        "mirrored_crowded": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 5
+        },
+        "multi_crossing": {
+          "tp": 74,
+          "fp": 4,
+          "fn": 22
+        },
+        "ordinary": {
+          "tp": 9,
+          "fp": 1,
+          "fn": 1
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 4
+        },
+        "tangential_edge_transfer": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 12
+        }
+      }
+    },
+    "selected_metrics": {
+      "truth_events": 436,
+      "observable_truth_events": 408,
+      "tp": 341,
+      "fp": 42,
+      "fn": 95,
+      "duplicates": 25,
+      "wrong_direction": 7,
+      "precision": 0.8903394255874674,
+      "recall": 0.7821100917431193,
+      "f1": 0.8327228327228327,
+      "by_family": {
+        "archive_failure": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 4
+        },
+        "continuous_stream": {
+          "tp": 63,
+          "fp": 8,
+          "fn": 1
+        },
+        "crowded": {
+          "tp": 18,
+          "fp": 3,
+          "fn": 3
+        },
+        "dense_crowd": {
+          "tp": 65,
+          "fp": 22,
+          "fn": 39
+        },
+        "handoff_robustness": {
+          "tp": 8,
+          "fp": 3,
+          "fn": 0
+        },
+        "local_multiplicity": {
+          "tp": 59,
+          "fp": 0,
+          "fn": 5
+        },
+        "mirrored_crowded": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 5
+        },
+        "multi_crossing": {
+          "tp": 74,
+          "fp": 4,
+          "fn": 22
+        },
+        "ordinary": {
+          "tp": 9,
+          "fp": 1,
+          "fn": 1
+        },
+        "reverse_edge_negative": {
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        "slow_out_and_back": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 4
+        },
+        "tangential_edge_transfer": {
+          "tp": 13,
+          "fp": 0,
+          "fn": 11
+        }
+      }
+    }
+  },
+  "frozen_cue": {
+    "max_loss_birth_ms": 1000.0,
+    "rescue_score": 0.55,
+    "min_recent_primary": 0.35,
+    "recent_score_window_ms": 3000.0
+  },
+  "existing_runtime": {
+    "thresholds": [
+      [
+        0.45,
+        0.45
+      ],
+      [
+        0.55,
+        0.35
+      ]
+    ],
+    "peak_prominence": 0.25
+  },
+  "fresh_holdout_protocol": {
+    "tangential_seeds": [
+      71903,
+      72003
+    ],
+    "tangential_worlds_per_seed": 48,
+    "tangential_gate": "Per seed: candidate TP >= P065 TP, FP/FN/duplicates/wrong_direction no worse, zero candidate turnback false events; combined TP must strictly improve.",
+    "close_seed": 90103,
+    "close_worlds": "180 local multiplicity + 120 multi-crossing",
+    "close_gate": "FP+FN no worse, duplicates/wrong-direction no worse, F1 no worse.",
+    "broad_seed": 94103,
+    "broad_counts": {
+      "scale": 0.03,
+      "multi_crossing": 48,
+      "continuous_stream": 48,
+      "local_multiplicity": 72,
+      "handoff_robustness": 24,
+      "dense_crowd": 96,
+      "tangential_edge_transfer": 48
+    },
+    "broad_gate": "Aggregate FP+FN no worse, duplicates/wrong-direction no worse, F1 no worse, and no family may regress in both TP and FP/FN.",
+    "real_replay": "Only after every fresh synthetic gate passes. Real evaluation may veto; it may not tune the cue."
+  },
+  "no_rescue_tuning_after_holdout": true
+}
