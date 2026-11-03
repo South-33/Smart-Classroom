@@ -306,7 +306,9 @@ def test_display_control_is_authenticated_and_independent_of_engine(tmp_path, mo
         assert calls == [("q",)]
         assert request("POST", {"mode": "daytime", "extra": True})[0] == 400
         assert request("POST", {"mode": "invalid"})[0] == 400
-        assert request("POST", {"mode": "auto"})[0] == 400
+        assert request("POST", {"mode": "auto"}) == (200, {
+            "mode": "auto", "requested_on": None, "on": False, "idle_seconds": 5.0, "schedule": schedule,
+        })
         monkeypatch.setattr(DisplayPower, "_effective_mode", staticmethod(lambda mode: "on" if mode == "daytime" else mode))
         assert request("POST", {"mode": "daytime"}) == (200, {
             "mode": "daytime", "requested_on": None, "on": True, "idle_seconds": 5.0, "schedule": schedule,

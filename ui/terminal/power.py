@@ -57,10 +57,8 @@ class DisplayPower:
         except FileNotFoundError:
             return "daytime"
         if isinstance(payload, dict):
-            if payload.get("mode") in ("daytime", "on", "off"):
+            if payload.get("mode") in ("auto", "daytime", "on", "off"):
                 return payload["mode"]
-            if payload.get("mode") == "auto":
-                return "daytime"
             if "mode" not in payload and type(payload.get("on")) is bool:
                 return "on" if payload["on"] else "off"
         raise ValueError("Saved screen power setting is invalid")
@@ -70,13 +68,13 @@ class DisplayPower:
         if mode != "daytime":
             return mode
         hour = datetime.fromtimestamp(time.time(), SITE_TIME_ZONE).hour
-        return "on" if LCD_DAYTIME_START_HOUR <= hour < LCD_DAYTIME_END_HOUR else "activity"
+        return "on" if LCD_DAYTIME_START_HOUR <= hour < LCD_DAYTIME_END_HOUR else "auto"
 
     def follow_activity(self, status: dict[str, Any] | None) -> None:
-        """Apply manual power or Daytime's outside-activity policy."""
+        """Apply manual power or the selected outside-activity policy."""
         with self._lock:
             mode = self._effective_mode(self._requested_mode())
-            if mode != "activity":
+            if mode != "auto":
                 self._awake_until = None
                 on = mode == "on"
             else:
@@ -127,7 +125,7 @@ class DisplayPower:
         mode = self._requested_mode()
         return {
             "mode": mode,
-            "requested_on": None if mode == "daytime" else mode == "on",
+            "requested_on": None if mode in ("auto", "daytime") else mode == "on",
             "on": match.group(1) == "On" if match else None,
             "idle_seconds": LCD_IDLE_SECONDS,
             "schedule": {
@@ -155,12 +153,12 @@ class DisplayPower:
             self._refresh_checked_at = time.monotonic()
 
     def set_mode(self, mode: str) -> dict[str, Any]:
-        if mode not in ("daytime", "on", "off"):
-            raise ValueError("mode must be daytime, on or off")
+        if mode not in ("auto", "daytime", "on", "off"):
+            raise ValueError("mode must be auto, daytime, on or off")
         with self._lock:
             self._snapshot()  # Do not save an unsupported display command as success.
             effective_mode = self._effective_mode(mode)
-            if effective_mode != "activity":
+            if effective_mode != "auto":
                 self._apply(effective_mode == "on")
                 self._refresh_on = effective_mode == "on"
             else:

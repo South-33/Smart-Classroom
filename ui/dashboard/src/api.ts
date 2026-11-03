@@ -529,7 +529,7 @@ export const serviceAction = (action: "start" | "stop" | "restart") =>
   apiPost<JsonObject>("/api/v1/service", { action });
 
 export interface DisplayPowerState {
-  mode: "daytime" | "on" | "off";
+  mode: "auto" | "daytime" | "on" | "off";
   requested_on: boolean | null;
   on: boolean | null;
   idle_seconds: number;

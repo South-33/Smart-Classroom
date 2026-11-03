@@ -11,7 +11,7 @@ from ui.terminal.power import DisplayPower, LCD_IDLE_SECONDS
 
 
 def display_state(mode, on):
-    return {"mode": mode, "requested_on": None if mode == "daytime" else mode == "on",
+    return {"mode": mode, "requested_on": None if mode in ("auto", "daytime") else mode == "on",
             "on": on, "idle_seconds": LCD_IDLE_SECONDS,
             "schedule": {"start": "07:00", "end": "19:00", "timezone": "Asia/Phnom_Penh"}}
 
@@ -170,10 +170,13 @@ def _after_hours(monkeypatch):
     monkeypatch.setattr(time, "time", lambda: datetime(2026, 10, 19, 12, tzinfo=timezone.utc).timestamp())
 
 
-def test_daytime_after_hours_wakes_only_for_outside_detection_and_holds_briefly(tmp_path, monkeypatch):
+def test_auto_wakes_only_for_outside_detection_and_holds_briefly(tmp_path, monkeypatch):
     now = [100.0]
     changes = []
-    power = DisplayPower(tmp_path / "display.json")
+    path = tmp_path / "display.json"
+    path.write_text('{"mode": "auto"}')
+    original = path.read_bytes()
+    power = DisplayPower(path)
     _after_hours(monkeypatch)
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
     monkeypatch.setattr(power, "_apply", changes.append)
@@ -190,14 +193,16 @@ def test_daytime_after_hours_wakes_only_for_outside_detection_and_holds_briefly(
     now[0] = 110.8
     power.follow_activity(activity_status(now[0], last_person=105.8))
     assert changes == [False, True, False]
-    assert not power.path.exists()
+    assert path.read_bytes() == original
 
 
 @pytest.mark.parametrize("fault", ["offline", "missing", "stale", "unusable", "future", "old_contract"])
-def test_daytime_after_hours_camera_faults_never_wake_the_screen(tmp_path, monkeypatch, fault):
+def test_auto_camera_faults_never_wake_the_screen(tmp_path, monkeypatch, fault):
     now = [100.0]
     changes = []
-    power = DisplayPower(tmp_path / "display.json")
+    path = tmp_path / "display.json"
+    path.write_text('{"mode": "auto"}')
+    power = DisplayPower(path)
     _after_hours(monkeypatch)
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
     monkeypatch.setattr(power, "_apply", changes.append)
@@ -237,10 +242,10 @@ def test_manual_modes_override_daytime_activity(tmp_path, monkeypatch):
     assert changes == [False, True]
 
 
-def test_legacy_auto_choice_migrates_to_daytime_policy(tmp_path, monkeypatch):
+def test_auto_choice_is_a_first_class_saved_mode(tmp_path):
     path = tmp_path / "display.json"
     path.write_text('{"mode": "auto"}')
-    assert DisplayPower(path)._requested_mode() == "daytime"
+    assert DisplayPower(path)._requested_mode() == "auto"
 
 
 def test_selecting_daytime_after_hours_forces_screen_off(tmp_path, monkeypatch):
@@ -253,21 +258,26 @@ def test_selecting_daytime_after_hours_forces_screen_off(tmp_path, monkeypatch):
     assert any(args[-2:] == ("force", "off") for args in changes)
 
 
-def test_auto_is_no_longer_a_public_mode(tmp_path):
-    with pytest.raises(ValueError, match="daytime, on or off"):
-        DisplayPower(tmp_path / "display.json").set_mode("auto")
+def test_selecting_auto_does_not_wake_without_outside_activity(tmp_path, monkeypatch):
+    changes = []
+    power = DisplayPower(tmp_path / "display.json")
+    monkeypatch.setattr(power, "_xset", lambda *args: changes.append(args) or 'DPMS is Enabled\n Monitor is Off\n')
+    monkeypatch.setattr(time, "monotonic", lambda: 100.0)
+    assert power.set_mode("auto") == display_state("auto", False)
+    assert any(args[-2:] == ("force", "off") for args in changes)
 
 
 @pytest.mark.parametrize("utc_time, expected", [
-    ("2026-10-18T23:59:59+00:00", "activity"),
+    ("2026-10-18T23:59:59+00:00", "auto"),
     ("2026-10-19T00:00:00+00:00", "on"),
     ("2026-10-19T11:59:59+00:00", "on"),
-    ("2026-10-19T12:00:00+00:00", "activity"),
-    ("2026-10-19T16:59:59+00:00", "activity"),
+    ("2026-10-19T12:00:00+00:00", "auto"),
+    ("2026-10-19T16:59:59+00:00", "auto"),
 ])
 def test_daytime_window_uses_campus_time_and_exact_boundaries(monkeypatch, utc_time, expected):
     monkeypatch.setattr(time, "time", lambda: datetime.fromisoformat(utc_time).timestamp())
     assert DisplayPower._effective_mode("daytime") == expected
+    assert DisplayPower._effective_mode("auto") == "auto"
     assert DisplayPower._effective_mode("on") == "on"
     assert DisplayPower._effective_mode("off") == "off"
 
@@ -285,9 +295,9 @@ def test_daytime_stays_awake_without_people_then_resumes_activity_after_hours(tm
     monkeypatch.setattr(time, "time", lambda: wall[0])
     monkeypatch.setattr(power, "_apply", changes.append)
 
-    power.follow_activity(activity_status(now[0]))
+    power.follow_activity(None)
     now[0] += 60
-    power.follow_activity(activity_status(now[0]))
+    power.follow_activity(None)
     assert changes == [True]
 
     wall[0] = datetime(2026, 10, 19, 12, tzinfo=timezone.utc).timestamp()

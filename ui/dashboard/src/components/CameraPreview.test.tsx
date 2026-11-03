@@ -15,6 +15,16 @@ let root: Root;
 let pushFrame: ((packet: PreviewPacket) => void) | undefined;
 let markVideoReady: (() => void) | undefined;
 let videoSignal: AbortSignal | undefined;
+let drawImage: ReturnType<typeof vi.fn>;
+let clearRect: ReturnType<typeof vi.fn>;
+
+function bitmap(): ImageBitmap {
+  return {
+    width: 540,
+    height: 960,
+    close: vi.fn(),
+  } as unknown as ImageBitmap;
+}
 
 function frame(sequence: number): PreviewPacket {
   return {
@@ -35,9 +45,13 @@ beforeEach(() => {
   pushFrame = undefined;
   markVideoReady = undefined;
   videoSignal = undefined;
-  let nextUrl = 0;
-  vi.spyOn(URL, "createObjectURL").mockImplementation(() => `blob:preview-${++nextUrl}`);
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+  drawImage = vi.fn();
+  clearRect = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({
+    drawImage,
+    clearRect,
+  }) as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => bitmap()));
   vi.mocked(streamPreview).mockReset().mockImplementation(async (_slot, signal, onFrame) => {
     pushFrame = onFrame;
     await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
@@ -51,6 +65,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -88,36 +103,42 @@ it("does not claim a stale camera frame survives video decoder cleanup", async (
   expect(host.textContent).not.toContain("showing last frame");
 });
 
-it("keeps the displayed LCD frame visible until the replacement JPEG has loaded", async () => {
+it("keeps one persistent LCD canvas and draws decoded JPEGs into it", async () => {
   await act(async () => root.render(<CameraPreview slot="TERMINAL" active />));
-  const images = [...host.querySelectorAll<HTMLImageElement>("img")];
+  const canvas = host.querySelector<HTMLCanvasElement>("canvas");
+  expect(canvas).not.toBeNull();
+  expect(canvas!.hidden).toBe(true);
 
   await act(async () => pushFrame!(frame(1)));
-  await act(async () => images[1].dispatchEvent(new Event("load")));
-  expect(images[1].hidden).toBe(false);
-
-  await act(async () => pushFrame!(frame(2)));
-  expect(images[1].hidden).toBe(false);
-  expect(images[0].hidden).toBe(true);
-  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith("blob:preview-1");
-
-  await act(async () => images[0].dispatchEvent(new Event("load")));
-  expect(images[0].hidden).toBe(false);
-  expect(images[1].hidden).toBe(true);
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-1");
+  expect(canvas!.hidden).toBe(false);
+  expect(canvas!.width).toBe(540);
+  expect(canvas!.height).toBe(960);
+  expect(drawImage).toHaveBeenCalledTimes(1);
+  expect(host.querySelectorAll("img")).toHaveLength(0);
 });
 
-it("drops newer stream frames while one replacement JPEG is still decoding", async () => {
+it("keeps the previous LCD pixels while decoding and drops newer pending frames", async () => {
+  let finishDecode!: (value: ImageBitmap) => void;
+  const decode = vi.fn()
+    .mockResolvedValueOnce(bitmap())
+    .mockImplementationOnce(() => new Promise<ImageBitmap>((resolve) => {
+      finishDecode = resolve;
+    }));
+  vi.stubGlobal("createImageBitmap", decode);
   await act(async () => root.render(<CameraPreview slot="TERMINAL" active />));
-  const images = [...host.querySelectorAll<HTMLImageElement>("img")];
+  const canvas = host.querySelector<HTMLCanvasElement>("canvas")!;
 
   await act(async () => pushFrame!(frame(1)));
-  expect(images[1].src).toContain("blob:preview-1");
-  await act(async () => pushFrame!(frame(2)));
-  expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  expect(canvas.hidden).toBe(false);
+  expect(drawImage).toHaveBeenCalledTimes(1);
 
-  await act(async () => images[1].dispatchEvent(new Event("load")));
+  await act(async () => pushFrame!(frame(2)));
   await act(async () => pushFrame!(frame(3)));
-  expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
-  expect(images[0].src).toContain("blob:preview-2");
+  expect(canvas.hidden).toBe(false);
+  expect(drawImage).toHaveBeenCalledTimes(1);
+  expect(decode).toHaveBeenCalledTimes(2);
+
+  await act(async () => finishDecode(bitmap()));
+  expect(canvas.hidden).toBe(false);
+  expect(drawImage).toHaveBeenCalledTimes(2);
 });

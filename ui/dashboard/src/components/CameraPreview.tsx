@@ -28,31 +28,21 @@ export function CameraPreview({
   const [hasLiveFrame, setHasLiveFrame] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const liveUrls = useRef<[string | null, string | null]>([null, null]);
-  const liveImages = useRef<[HTMLImageElement | null, HTMLImageElement | null]>([null, null]);
   const liveVideo = useRef<HTMLVideoElement | null>(null);
-  const visibleBuffer = useRef<0 | 1>(0);
-  const pendingBuffer = useRef<0 | 1 | null>(null);
+  const terminalCanvas = useRef<HTMLCanvasElement | null>(null);
+  const terminalDecodePending = useRef(false);
   const loadGeneration = useRef(0);
   const supplied = suppliedSrc !== undefined;
 
   useEffect(() => {
     const clearFrame = () => {
       loadGeneration.current += 1;
-      for (const index of [0, 1] as const) {
-        const node = liveImages.current[index];
-        if (node && !supplied) {
-          node.onload = null;
-          node.onerror = null;
-          node.removeAttribute("src");
-          node.hidden = true;
-        }
-        const url = liveUrls.current[index];
-        if (url) URL.revokeObjectURL(url);
-        liveUrls.current[index] = null;
+      terminalDecodePending.current = false;
+      const canvas = terminalCanvas.current;
+      if (canvas) {
+        const context = canvas.getContext("2d");
+        context?.clearRect(0, 0, canvas.width, canvas.height);
       }
-      visibleBuffer.current = 0;
-      pendingBuffer.current = null;
       setHasLiveFrame(false);
       setError(null);
       setUnavailable(false);
@@ -101,45 +91,41 @@ export function CameraPreview({
         try {
           await streamPreview("TERMINAL", controller.signal, (packet) => {
             if (cancelled) return;
-            if (pendingBuffer.current !== null) return;
-            const nextBuffer = (visibleBuffer.current === 0 ? 1 : 0) as 0 | 1;
-            const nextImage = liveImages.current[nextBuffer];
-            if (!nextImage) return;
-            const nextUrl = URL.createObjectURL(new Blob([packet.jpeg.buffer], { type: "image/jpeg" }));
-            const pendingUrl = liveUrls.current[nextBuffer];
+            if (terminalDecodePending.current) return;
+            terminalDecodePending.current = true;
             const generation = ++loadGeneration.current;
-            if (pendingUrl) URL.revokeObjectURL(pendingUrl);
-            liveUrls.current[nextBuffer] = nextUrl;
-            pendingBuffer.current = nextBuffer;
-
-            nextImage.onload = () => {
-              if (cancelled || generation !== loadGeneration.current) return;
-              pendingBuffer.current = null;
-              const previousBuffer = visibleBuffer.current;
-              const previousImage = liveImages.current[previousBuffer];
-              nextImage.hidden = false;
-              if (previousImage && previousImage !== nextImage) previousImage.hidden = true;
-              visibleBuffer.current = nextBuffer;
-              const previousUrl = liveUrls.current[previousBuffer];
-              if (previousUrl) {
-                URL.revokeObjectURL(previousUrl);
-                liveUrls.current[previousBuffer] = null;
-                if (previousImage) previousImage.removeAttribute("src");
+            const blob = new Blob([packet.jpeg], { type: "image/jpeg" });
+            void createImageBitmap(blob).then((bitmap) => {
+              try {
+                if (cancelled || generation !== loadGeneration.current) return;
+                const canvas = terminalCanvas.current;
+                if (!canvas) return;
+                if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+                  canvas.width = bitmap.width;
+                  canvas.height = bitmap.height;
+                }
+                const context = canvas.getContext("2d");
+                if (!context) {
+                  setUnavailable(true);
+                  setError("Preview canvas is unavailable");
+                  return;
+                }
+                context.drawImage(bitmap, 0, 0);
+                setHasLiveFrame(true);
+                setUnavailable(false);
+                setError(null);
+              } finally {
+                bitmap.close();
+                if (generation === loadGeneration.current) {
+                  terminalDecodePending.current = false;
+                }
               }
-              setHasLiveFrame(true);
-              setUnavailable(false);
-              setError(null);
-            };
-            nextImage.onerror = () => {
-              if (generation !== loadGeneration.current) return;
-              pendingBuffer.current = null;
-              URL.revokeObjectURL(nextUrl);
-              liveUrls.current[nextBuffer] = null;
-              nextImage.removeAttribute("src");
+            }).catch(() => {
+              if (cancelled || generation !== loadGeneration.current) return;
+              terminalDecodePending.current = false;
               setUnavailable(true);
               setError("Preview frame could not be decoded");
-            };
-            nextImage.src = nextUrl;
+            });
           });
         } catch (reason) {
           if (cancelled || controller.signal.aborted) return;
@@ -187,10 +173,7 @@ export function CameraPreview({
             playsInline
           />
         ) : (
-          <>
-            <img ref={(node) => { liveImages.current[0] = node; }} alt="" aria-hidden="true" hidden decoding="async" />
-            <img ref={(node) => { liveImages.current[1] = node; }} alt="" aria-hidden="true" hidden decoding="async" />
-          </>
+          <canvas ref={terminalCanvas} aria-hidden="true" hidden={!hasFrame} />
         )}
         {!hasFrame && <div className="camera-empty">{displayEmpty}</div>}
         {!supplied && hasFrame && unavailable && <div className="camera-stale" role="status">Reconnecting - showing last frame</div>}

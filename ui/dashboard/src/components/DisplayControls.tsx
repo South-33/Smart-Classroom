@@ -1,12 +1,21 @@
 import { useState } from "react";
 import { apiGet, setDisplayPower, type DisplayPowerState } from "../api";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
+import { Switch } from "./Controls";
+
+const MODE_LABELS: Record<DisplayPowerState["mode"], string> = {
+  auto: "Auto",
+  daytime: "Daytime",
+  on: "Manual On",
+  off: "Manual Off",
+};
 
 export function DisplayControls({ active }: { active: boolean }) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const query = useRemoteQuery<DisplayPowerState>("/api/v1/display", apiGet, {
-    active: active && !working, intervalMs: 2000,
+    active: active && !working,
+    intervalMs: 2000,
   });
 
   async function changePower(mode: DisplayPowerState["mode"]) {
@@ -22,18 +31,56 @@ export function DisplayControls({ active }: { active: boolean }) {
     }
   }
 
-  const mode = query.error ? null : query.data?.mode;
+  const data = query.error ? undefined : query.data;
+  const mode = data?.mode;
+  const reportedOn = data?.on;
+  const modeLabel = working ? "Changing..." : mode ? MODE_LABELS[mode] : "Unknown";
+
   return (
     <section className="lcd-controls" aria-label="Physical screen power">
       <div className="lcd-power-row">
-        <span role="status">Mode: {working ? "Changing…" : mode === "daytime" ? "Daytime" : mode === "on" ? "On" : mode === "off" ? "Off" : "Unknown"}</span>
+        <span role="status">Mode: {modeLabel}</span>
         <div className="lcd-power-buttons">
-          <button type="button" className="text-button" disabled={!active || working} aria-pressed={mode === "on"} onClick={() => void changePower("on")}>On</button>
-          <button type="button" className="text-button" disabled={!active || working} aria-pressed={mode === "off"} onClick={() => void changePower("off")}>Off</button>
-          <button type="button" className="text-button" disabled={!active || working} aria-pressed={mode === "daytime"} onClick={() => void changePower("daytime")}>Daytime</button>
+          <Switch
+            checked={reportedOn === true}
+            onChange={(on) => void changePower(on ? "on" : "off")}
+            disabled={!active || working || reportedOn == null}
+            label={reportedOn == null ? "Screen unknown" : reportedOn ? "Screen On" : "Screen Off"}
+            ariaLabel="Screen power"
+          />
+          <button
+            type="button"
+            className="text-button"
+            disabled={!active || working}
+            aria-pressed={mode === "auto"}
+            onClick={() => {
+              if (mode !== "auto") void changePower("auto");
+            }}
+          >
+            Auto
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            disabled={!active || working}
+            aria-pressed={mode === "daytime"}
+            onClick={() => {
+              if (mode !== "daytime") void changePower("daytime");
+            }}
+          >
+            Daytime
+          </button>
         </div>
       </div>
-      {query.data?.schedule && <p>Daytime stays on {query.data.schedule.start}–{query.data.schedule.end} campus time. After that, outside activity wakes it{query.data ? ` for ${query.data.idle_seconds} seconds` : ""}.</p>}
+      <p>
+        Auto wakes for outside-person activity
+        {data ? ` and turns off ${data.idle_seconds} seconds after the last detection` : ""}.
+      </p>
+      {data?.schedule && (
+        <p>
+          Daytime stays on from {data.schedule.start} to {data.schedule.end} campus time, then uses Auto.
+        </p>
+      )}
       <p>The LCD preview is the Jetson&apos;s real X11/DisplayPort desktop. Cameras and recording keep running when the panel is off.</p>
       {(error || query.error) && <p role="alert">{error || query.error}</p>}
     </section>

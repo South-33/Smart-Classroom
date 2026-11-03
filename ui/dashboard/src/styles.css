@@ -39,7 +39,8 @@ p { margin-top: 0; }
   overflow: hidden;
 }
 .camera-image-wrap img,
-.camera-image-wrap video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.camera-image-wrap video,
+.camera-image-wrap canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 .camera-stale { position: absolute; inset: auto 8px 8px; padding: 8px; border-radius: 6px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
 .camera-notice { position: absolute; inset: auto 8px 8px; padding: 8px; background: rgba(20,20,20,.85); color: #fff; text-align: center; font-size: 12px; }
 .camera-empty { color: #85857f; font-size: 11px; }
@@ -249,4 +250,5 @@ input::placeholder { color: #a1a19b; }
   height: 100%;
   aspect-ratio: auto;
 }
-.lcd-modal .camera-image-wrap img { position: absolute; inset: 0; }
+.lcd-modal .camera-image-wrap img,
+.lcd-modal .camera-image-wrap canvas { position: absolute; inset: 0; }

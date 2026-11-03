@@ -175,11 +175,11 @@ window appeared in the remote stream.
 The physical terminal and the remote display preview have different jobs and
 cadences. The terminal continues to redraw at its configured 30 FPS while the
 remote whole-screen X11 capture is intentionally sampled at 4 FPS to bound
-screenshot/JPEG cost. The browser preview double-buffers those JPEGs: the
-currently displayed frame stays visible until the replacement image has
-decoded, then the old blob URL is released. Remote 4 FPS therefore looks less
-fluid than the physical LCD without exposing a blank decode interval between
-frames.
+screenshot/JPEG cost. The browser decodes each incoming JPEG and draws it into
+one persistent canvas. Existing pixels remain visible until the replacement is
+ready, so the viewer does not alternate or hide DOM image elements between
+frames. Remote 4 FPS therefore looks less fluid than the physical LCD without a
+blank frame-swap interval.
 
 Transport metrics expose the last successful LCD capture's native `source_size`,
 before thumbnail scaling. Fullscreen uses the actual screen geometry; launch
@@ -192,10 +192,11 @@ does not yet earn a dependency plus geometry/reconnect handling; it has no
 full-appliance throughput qualification.
 
 The private LCD panel controls screen power through `/api/v1/display` (GET,
-POST `{ "mode": "daytime"|"on"|"off" }`). It polls only while visible. The
-three operator choices are On, Off and Daytime; Daytime is always on from
-07:00–19:00 campus time and wakes only for outside-person activity after hours.
-The API's `on` field is X11 DPMS state, not measured physical backlight power.
+POST `{ "mode": "auto"|"daytime"|"on"|"off" }`). It polls only while visible.
+The UI has one manual Screen On/Off switch plus Auto and Daytime. Auto wakes only
+for outside-person activity. Daytime is unconditionally on from 07:00–19:00
+campus time and uses Auto outside that window. The API's `on` field is X11 DPMS
+state, not measured physical backlight power.
 Remote viewing does not wake the screen. The [terminal owner](../terminal/terminal.md)
 owns rendering, saved power policy and sleep/wake behavior; the dashboard
 reuses that owner rather than keeping another timer or schedule.

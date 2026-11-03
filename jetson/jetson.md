@@ -230,16 +230,18 @@ runtime changes, but it is no longer the current capacity snapshot. The [final w
 
 For a blank physical display with healthy services, check `xset q` in the terminal's
 X11 session. `configure_terminal_session.sh` owns the selected minimal GDM session
-and idle behavior; the fullscreen terminal restores the saved display-power
-mode on startup. Dashboard â†’ LCD has Auto and manual Screen on/off controls.
-Auto uses admitted outside person detections and a five-second hold; unavailable
-outside inference keeps the terminal visible. The saved choice
-lives in `~/.config/smartcampus/display.json`; `/api/v1/display` supports GET and
-POST `{ "mode": "daytime"|"auto"|"on"|"off" }` through the existing dashboard access boundary.
-Dashboard LCD also offers Daytime: keep the panel on 07:00â€“19:00 campus time
-(UTC+7), then follow outside-person Auto. This runs in the terminal's existing
-poll and survives restart; manual On/Off and all-day Auto remain explicit choices.
-Opening dashboard LCD only reads the display and should not be needed to wake it.
+and idle behavior; the fullscreen terminal restores the saved display-power mode
+on startup. Dashboard LCD exposes one manual Screen On/Off switch plus Auto and
+Daytime. The saved choice lives in `~/.config/smartcampus/display.json`;
+`/api/v1/display` supports GET and POST
+`{ "mode": "auto"|"daytime"|"on"|"off" }` through the existing dashboard access
+boundary. Auto wakes only for admitted outside-person detections and uses a
+five-second hold after the last detection. Missing, stale or unusable outside
+inference does not wake the panel. Daytime keeps the panel unconditionally on
+from 07:00 through 18:59:59 campus time (UTC+7), then follows exactly the same
+outside-person policy as Auto. The terminal's existing poll owns these
+transitions, and the saved mode survives restart. Opening the dashboard LCD only
+reads and streams the display; it does not wake the panel.
 If the custom session itself must be recovered over SSH, set both AccountsService
 `Session` and `XSession` back to `ubuntu`, then restart `gdm3`. Both properties are
 required on this image; changing only `XSession` did not change the GDM login in
