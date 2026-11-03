@@ -779,7 +779,7 @@ on one automatic profile through the first three clear visits. This clears the
 >=90% convergence target on that adjudicated cohort, but six additional people
 with at least three visits remain explicitly unresolved and are excluded rather
 than counted as successes. The current evidence still cannot establish the
-<=0.1% wrong-person-admission target. Keep v2 frozen for provenance and use v3
+<=0.1% wrong-person-admission target. Keep v2 and v3 frozen for provenance and use v4
 only as the current read-only shadow candidate while collecting ordinary native
 traffic and scoring later source-bound windows without routing from review.
 Persistent half-profile state and the admin-facing half-to-full
@@ -795,8 +795,8 @@ Actionable review cards keep their explicit Same person/Separate semantics and d
 not route the automatic shadow state. The existing exact-source naming action
 remains the authority that turns a reviewed anonymous source snapshot into a full
 enrollment. This makes the current staged behavior continuously observable without
-claiming that automatic half identities are production-authoritative. V3 is the
-current default shadow candidate; v2 remains explicit for historical replay. The deployed
+claiming that automatic half identities are production-authoritative. V4 is the
+current default shadow candidate; v3 and v2 remain explicit for historical replay. The deployed
 full-alignment verification is recorded in
 `jetson/receipts/half-enrollment-shadow-view-20261103.json`.
 

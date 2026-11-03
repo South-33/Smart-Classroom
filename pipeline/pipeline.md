@@ -211,8 +211,8 @@ person codes only after routing for scoring. The command therefore also runs
 without any binding as an anonymous shadow replay. It is read-only and does not
 publish half identities or change the live candidate store.
 The default shadow rule contract is the tracked
-`recognition/staged_half_candidate_v3.json`; callers may override it with
-`--candidate` for explicit research or provenance comparison, including frozen v2.
+`recognition/staged_half_candidate_v4.json`; callers may override it with
+`--candidate` for explicit research or provenance comparison, including frozen v3 and v2.
 Shadow output includes
 anonymous profile state, encounter IDs and the exact retained capture IDs used
 as references so a future native packet can be inspected without rebuilding

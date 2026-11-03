@@ -1,6 +1,6 @@
 {
   "candidate_id": "adaface-staged-provisional-v4",
-  "status": "research_candidate_shadow_only",
+  "status": "qualified_shadow_candidate",
   "rules": {
     "capture_admission_floor_live": 0.5,
     "full_identity": {

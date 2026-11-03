@@ -4,7 +4,7 @@
   "candidate": {
     "candidate_id": "adaface-staged-provisional-v4",
     "path": "pipeline/recognition/staged_half_candidate_v4.json",
-    "sha256": "4d200a8adcca49438f008e8b281db57422fb894a4992698baf1112bba8828201",
+    "sha256": "f0136de6d237b225c07dc65f736ed1eccb0ed959a986e8fb49f8b6d565990ba4",
     "status": "shadow_only_not_authoritative",
     "base_candidate": "adaface-staged-provisional-v3",
     "provisional_consensus_rescue": {
