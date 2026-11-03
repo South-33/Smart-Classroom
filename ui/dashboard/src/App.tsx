@@ -596,11 +596,11 @@ export default function App() {
 
       {lcdOpen && (
         <dialog ref={lcdDialog} className="lcd-modal" aria-label="Jetson screen" onClose={() => setLcdOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setLcdOpen(false); }}>
-          <header className="lcd-modal-header">
-            <span>LCD</span>
-            <button type="button" className="text-button" onClick={() => setLcdOpen(false)}>Close</button>
-          </header>
-          <DisplayControls key={connectionRevision} active={lcdOpen && visible && connectionReady} />
+          <DisplayControls
+            key={connectionRevision}
+            active={lcdOpen && visible && connectionReady}
+            onClose={() => setLcdOpen(false)}
+          />
           <div className="lcd-modal-body">
             <CameraPreview slot="TERMINAL" active={lcdOpen && visible} role="Jetson screen" showCaption={false} resetKey={connectionRevision} />
           </div>

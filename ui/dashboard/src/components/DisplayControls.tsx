@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { apiGet, setDisplayPower, type DisplayPowerState } from "../api";
 import { useRemoteQuery } from "../lib/useRemoteQuery";
-import { Switch } from "./Controls";
 
-const MODE_LABELS: Record<DisplayPowerState["mode"], string> = {
-  auto: "Auto",
-  daytime: "Daytime",
-  on: "Manual On",
-  off: "Manual Off",
-};
-
-export function DisplayControls({ active }: { active: boolean }) {
+export function DisplayControls({
+  active,
+  onClose,
+}: {
+  active: boolean;
+  onClose: () => void;
+}) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const query = useRemoteQuery<DisplayPowerState>("/api/v1/display", apiGet, {
@@ -34,55 +32,51 @@ export function DisplayControls({ active }: { active: boolean }) {
   const data = query.error ? undefined : query.data;
   const mode = data?.mode;
   const reportedOn = data?.on;
-  const modeLabel = working ? "Changing..." : mode ? MODE_LABELS[mode] : "Unknown";
 
   return (
     <section className="lcd-controls" aria-label="Physical screen power">
-      <div className="lcd-power-row">
-        <span role="status">Mode: {modeLabel}</span>
-        <div className="lcd-power-buttons">
-          <Switch
-            checked={reportedOn === true}
-            onChange={(on) => void changePower(on ? "on" : "off")}
-            disabled={!active || working || reportedOn == null}
-            label={reportedOn == null ? "Screen unknown" : reportedOn ? "Screen On" : "Screen Off"}
-            ariaLabel="Screen power"
-          />
-          <button
-            type="button"
-            className="text-button"
-            disabled={!active || working}
-            aria-pressed={mode === "auto"}
-            onClick={() => {
-              if (mode !== "auto") void changePower("auto");
-            }}
-          >
-            Auto
-          </button>
-          <button
-            type="button"
-            className="text-button"
-            disabled={!active || working}
-            aria-pressed={mode === "daytime"}
-            onClick={() => {
-              if (mode !== "daytime") void changePower("daytime");
-            }}
-          >
-            Daytime
-          </button>
-        </div>
-      </div>
-      <p>
-        Auto wakes for outside-person activity
-        {data ? ` and turns off ${data.idle_seconds} seconds after the last detection` : ""}.
-      </p>
-      {data?.schedule && (
-        <p>
-          Daytime stays on from {data.schedule.start} to {data.schedule.end} campus time, then uses Auto.
-        </p>
-      )}
-      <p>The LCD preview is the Jetson&apos;s real X11/DisplayPort desktop. Cameras and recording keep running when the panel is off.</p>
-      {(error || query.error) && <p role="alert">{error || query.error}</p>}
+      <label className="lcd-power-switch">
+        <span>{reportedOn === true ? "On" : "Off"}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="On/Off"
+          checked={reportedOn === true}
+          disabled={!active || working || reportedOn == null}
+          onChange={(event) => void changePower(event.target.checked ? "on" : "off")}
+        />
+        <i />
+      </label>
+
+      <button
+        type="button"
+        className="lcd-mode-button"
+        disabled={!active || working}
+        aria-pressed={mode === "auto"}
+        onClick={() => {
+          if (mode !== "auto") void changePower("auto");
+        }}
+      >
+        Auto
+      </button>
+
+      <button
+        type="button"
+        className="lcd-mode-button"
+        disabled={!active || working}
+        aria-pressed={mode === "daytime"}
+        onClick={() => {
+          if (mode !== "daytime") void changePower("daytime");
+        }}
+      >
+        Daytime
+      </button>
+
+      <button type="button" className="lcd-close-button" aria-label="Close" onClick={onClose}>
+        ×
+      </button>
+
+      {(error || query.error) && <span className="lcd-control-error" role="alert">{error || query.error}</span>}
     </section>
   );
 }

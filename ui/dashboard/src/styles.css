@@ -199,9 +199,9 @@ input::placeholder { color: #a1a19b; }
 .lcd-modal {
   margin: auto;
   padding: 0;
-  background: #141414;
-  border: 1px solid #333330;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  background: #000;
+  border: 0;
+  box-shadow: none;
   flex-direction: column;
   width: 420px;
   height: min(900px, 92dvh);
@@ -211,20 +211,6 @@ input::placeholder { color: #a1a19b; }
 }
 .lcd-modal[open] { display: flex; }
 .lcd-modal::backdrop { background: rgba(10, 10, 10, .72); }
-.lcd-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px;
-  background: #1c1c1b;
-  border-bottom: 1px solid #2e2e2c;
-  color: #dcdcd6;
-  font-size: 12px;
-  font-weight: 650;
-  flex-shrink: 0;
-}
-.lcd-modal .text-button { color: #c8c8c1; }
-.lcd-modal .text-button:hover:not(:disabled) { color: #fff; background: #383833; }
 .lcd-modal-body {
   background: #000;
   overflow: hidden;
@@ -233,18 +219,85 @@ input::placeholder { color: #a1a19b; }
 }
 .lcd-modal-body .camera-preview { height: 100%; }
 .lcd-controls {
-  padding: 10px 14px;
-  color: #dcdcd6;
-  border-bottom: 1px solid #2e2e2c;
-  font-size: 12px;
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: #151515;
   flex-shrink: 0;
 }
-.lcd-power-row, .lcd-power-buttons { display: flex; align-items: center; gap: 8px; }
-.lcd-power-row { justify-content: space-between; flex-wrap: wrap; }
-.lcd-controls p { margin: 6px 0 0; color: #aaa; font-size: 11px; line-height: 1.4; }
-.lcd-controls [role="alert"] { color: #ffb4a9; }
-.lcd-power-buttons [aria-pressed="true"] { background: #383833; color: #fff; }
-.lcd-power-buttons button:disabled { opacity: .5; cursor: wait; }
+.lcd-power-switch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 72px;
+  color: #d7d7d2;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.lcd-power-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.lcd-power-switch i {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #3a3a37;
+  transition: background .15s ease;
+}
+.lcd-power-switch i::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  top: 2px;
+  left: 2px;
+  border-radius: 50%;
+  background: #aaa;
+  transition: transform .15s ease, background .15s ease;
+}
+.lcd-power-switch input:checked + i { background: #315b4a; }
+.lcd-power-switch input:checked + i::after {
+  transform: translateX(16px);
+  background: #fff;
+}
+.lcd-power-switch:has(input:focus-visible) i {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lcd-power-switch:has(input:disabled) { opacity: .5; cursor: wait; }
+.lcd-mode-button,
+.lcd-close-button {
+  border: 0;
+  background: transparent;
+  color: #aaa;
+  min-height: 32px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.lcd-mode-button:hover:not(:disabled),
+.lcd-close-button:hover { background: #242422; color: #fff; }
+.lcd-mode-button[aria-pressed="true"] {
+  background: #333330;
+  color: #fff;
+}
+.lcd-mode-button:disabled { opacity: .45; cursor: wait; }
+.lcd-close-button {
+  font-size: 20px;
+  line-height: 1;
+}
+.lcd-control-error {
+  grid-column: 1 / -1;
+  color: #ffb4a9;
+  font-size: 11px;
+  padding: 0 2px 2px;
+}
 .lcd-modal .camera-image-wrap {
   width: 100%;
   height: 100%;

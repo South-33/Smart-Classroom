@@ -197,6 +197,11 @@ The UI has one manual Screen On/Off switch plus Auto and Daytime. Auto wakes onl
 for outside-person activity. Daytime is unconditionally on from 07:00–19:00
 campus time and uses Auto outside that window. The API's `on` field is X11 DPMS
 state, not measured physical backlight power.
+
+The LCD popup is intentionally minimal: one flat control row containing the
+manual On/Off switch, Auto, Daytime and close, followed immediately by the real
+terminal stream. It has no title row, explanatory copy, nested card border or
+shadow.
 Remote viewing does not wake the screen. The [terminal owner](../terminal/terminal.md)
 owns rendering, saved power policy and sleep/wake behavior; the dashboard
 reuses that owner rather than keeping another timer or schedule.
