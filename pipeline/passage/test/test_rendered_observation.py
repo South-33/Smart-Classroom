@@ -120,6 +120,37 @@ def test_render_spec_accepts_source_clock_aligned_owned_trajectory(tmp_path: Pat
         )
 
 
+def test_render_spec_binds_explicit_animation_asset(tmp_path: Path) -> None:
+    actor_glb = tmp_path / "actor.glb"
+    actor_glb.write_bytes(b"diagnostic actor")
+
+    spec = rendered.build_render_spec(
+        output_dir=tmp_path / "output",
+        direction="exit",
+        fps=15.0,
+        duration_seconds=3.2,
+        width=640,
+        height=360,
+        route_x_m=2.9,
+        clip="Walk_Loop",
+        animation_glb=actor_glb,
+    )
+
+    assert spec["animation_glb"] == str(actor_glb.resolve())
+    with pytest.raises(FileNotFoundError):
+        rendered.build_render_spec(
+            output_dir=tmp_path / "missing-output",
+            direction="exit",
+            fps=15.0,
+            duration_seconds=3.2,
+            width=640,
+            height=360,
+            route_x_m=2.9,
+            clip="Walk_Loop",
+            animation_glb=tmp_path / "missing.glb",
+        )
+
+
 def test_physical_crossing_interpolates_rendered_root_clock() -> None:
     manifest = {
         "samples": [

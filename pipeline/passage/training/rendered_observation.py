@@ -231,6 +231,7 @@ def build_render_spec(
     height: int,
     route_x_m: float,
     clip: str,
+    animation_glb: Path | None = None,
     trajectory: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if direction not in {"entry", "exit"}:
@@ -243,10 +244,13 @@ def build_render_spec(
         raise ValueError("render size must be between 320x240 and 3840x2160")
     if not math.isfinite(route_x_m):
         raise ValueError("route x must be finite")
+    selected_animation = (animation_glb or MOTION_GLb).resolve()
+    if not selected_animation.is_file():
+        raise FileNotFoundError(selected_animation)
     spec = {
         "schema_version": 1,
         "scene_glb": str(SCENE_GLb.resolve()),
-        "animation_glb": str(MOTION_GLb.resolve()),
+        "animation_glb": str(selected_animation),
         "output_dir": str(output_dir.resolve()),
         "direction": direction,
         "clip": str(clip),
@@ -779,6 +783,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     sources_before = source_bindings()
     production, detector_model, pose_model, passage_model, tracker_model = _model_paths()
+    animation_glb = getattr(args, "animation_glb", None)
     requested_spec = build_render_spec(
         output_dir=output_dir,
         direction=args.direction,
@@ -788,6 +793,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         height=args.height,
         route_x_m=args.route_x,
         clip=args.clip,
+        animation_glb=animation_glb,
     )
     spec_path = output_dir / "render-spec.json"
     render_manifest_path = output_dir / "render-manifest.json"
@@ -890,7 +896,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "assets": {
             "scene_glb": {"path": _relative(SCENE_GLb), "sha256": sha256_file(SCENE_GLb)},
             "scene_json": {"path": _relative(SCENE_JSON), "sha256": sha256_file(SCENE_JSON)},
-            "animation_glb": {"path": _relative(MOTION_GLb), "sha256": sha256_file(MOTION_GLb)},
+            "animation_glb": {
+                "path": _relative(Path(spec["animation_glb"])),
+                "sha256": sha256_file(Path(spec["animation_glb"])),
+            },
             "detector": {"path": _relative(detector_model), "sha256": sha256_file(detector_model)},
             "pose": {"path": _relative(pose_model), "sha256": sha256_file(pose_model)},
             "passage": {"path": _relative(passage_model), "sha256": sha256_file(passage_model)},
@@ -944,6 +953,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--height", type=int, default=DEFAULT_RENDER_HEIGHT)
     parser.add_argument("--route-x", type=float, default=2.90)
     parser.add_argument("--clip", default="Walk_Loop")
+    parser.add_argument(
+        "--animation-glb",
+        type=Path,
+        help="optional authored/retargeted actor GLB; its exact path and SHA are bound into the report",
+    )
     parser.add_argument("--blender", type=Path)
     parser.add_argument(
         "--output",
