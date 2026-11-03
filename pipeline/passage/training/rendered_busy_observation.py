@@ -475,7 +475,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         )
     elif window is not None:
         report["limitations"].append(
-            "The bounded-causal score is synthetic diagnostic evidence only. Its warmup is derived from the installed Passage checkpoint receptive field, retained-track lifetime and motion-history reach plus the configured tracker buffer; its tail covers the support deadline. It is not model-selection evidence."
+            "The bounded-causal score is synthetic diagnostic evidence only. Exact raw-RGB causal history is preserved by replaying from owned world time 0; only the suffix after the requested interval plus the support deadline is truncated. It is not model-selection evidence."
         )
     report_path = output_dir / "report.json"
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -513,7 +513,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--score-window",
         action="store_true",
-        help="score only the requested world-time window after enforcing causal warmup and settlement tail",
+        help="score only the requested world-time interval after replaying exact history from world time 0 and adding the settlement tail",
     )
     parser.add_argument("--require-all-visible", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--prepare-only", action="store_true")
