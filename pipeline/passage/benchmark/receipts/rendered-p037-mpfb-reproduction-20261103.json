@@ -1,0 +1,183 @@
+{
+  "date": "2026-11-03",
+  "purpose": "Verify that a frozen-P065 P037 synthetic miss survives offline RGB rendering and the production detector/TrackTrack/pose path without hand-authored confidence or dropout.",
+  "status": "diagnostic_reproduction_not_training_qualification",
+  "source_model": {
+    "path": "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt",
+    "sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3"
+  },
+  "reconstruction": {
+    "family_spec": "pipeline/passage/training/reconstructions/p037_inside_camera_approach_then_exit_left.json",
+    "family_spec_sha256": "52373f062d4fbcd093b93db7906baa07b4d1ca3d3a0b8d6dd3fe1abeea44378f",
+    "world_id": "production-runtime-synthetic-eval:p037-inside-camera-approach-then-exit-left:0:17813780220521072426",
+    "synthetic_runtime_baseline": "This exact world is an observable false negative in the retained 32-world P037 P065 baseline generated with base_seed=37037.",
+    "physical_actor": "Actor(actor_id='actor-0', scenario='inside_camera_approach_then_exit_left', x=2.9137526265990847, height=1.5419789683560474, start_ms=391.20678653244477, end_ms=3217.2585094122564, near_offset_x_m=0.55, near_y_m=0.18859448057001252, sweep_width_m=1.1484202432361237, sweep_depth_m=0.030053509075293323, exit_crossing_offset_x_m=0.22061691437684922, retreat_x_m=0.5598273481080706, retreat_y_m=0.535702034800223, entry_excursion_x_m=0.0, entry_excursion_y_m=0.0, entry_source_y_m=-1.45, floor_trajectory=(), floor_distance_m=(), floor_headings=(), seated=False)"
+  },
+  "rendered_observation": {
+    "render_harness_commit": "97f99d34",
+    "resolution_px": [
+      1920,
+      1080
+    ],
+    "fps": 15.0,
+    "actor_asset": {
+      "path": ".codex/tools/mpfb-walk-loop-clothed-clean.glb",
+      "sha256": "3b084a3ff101ea8e593ab8a0a57967baa04c35e1cacbb7b4c69a30fea4a44907",
+      "retained_in_repo": false,
+      "scope": "Off-path MPFB/MakeHuman diagnostic actor used to test body/clothing transfer; not a production dependency or retained training asset."
+    },
+    "root_xy_max_error_m": 3.4234485508201673e-07,
+    "physical_truth": {
+      "direction": "exit",
+      "timestamp_ms": 2467.949428,
+      "before_frame": 37,
+      "after_frame": 38
+    },
+    "source_last_track": {
+      "timestamp_ms": 2000.0,
+      "from_crossing_ms": -467.949,
+      "frame_index": 30,
+      "local_track_id": 2,
+      "bbox_px": [
+        0,
+        620,
+        412,
+        1074
+      ],
+      "bbox_width_fraction": 0.214583,
+      "bbox_height_fraction": 0.42037,
+      "bbox_center_x_fraction": 0.107292,
+      "bbox_center_y_fraction": 0.784259,
+      "detection_confidence": 0.467605,
+      "pose_keypoints_at_025": 1,
+      "clipped_edges": {
+        "left": true,
+        "top": false,
+        "right": false,
+        "bottom": false
+      }
+    },
+    "destination_first_track": {
+      "timestamp_ms": 2800.0,
+      "from_crossing_ms": 332.051,
+      "frame_index": 42,
+      "local_track_id": 4,
+      "bbox_px": [
+        1098,
+        660,
+        1629,
+        1080
+      ],
+      "bbox_width_fraction": 0.276562,
+      "bbox_height_fraction": 0.388889,
+      "bbox_center_x_fraction": 0.710156,
+      "bbox_center_y_fraction": 0.805556,
+      "detection_confidence": 0.906077,
+      "pose_keypoints_at_025": 6,
+      "clipped_edges": {
+        "left": false,
+        "top": false,
+        "right": false,
+        "bottom": true
+      }
+    },
+    "handoff": {
+      "source_role": "inside",
+      "destination_role": "outside",
+      "source_last_track_ms": 2000.0,
+      "destination_first_track_ms": 2800.0,
+      "track_gap_ms": 800.0,
+      "source_last_track_from_crossing_ms": -467.949,
+      "destination_first_track_from_crossing_ms": 332.051,
+      "source_last_detection_ms": 2000.0,
+      "destination_first_detection_ms": 2533.333,
+      "detection_gap_ms": 533.333,
+      "destination_track_formed": true
+    },
+    "raw_inside_last": {
+      "frame_index": 30,
+      "timestamp_ms": 2000.0,
+      "candidates": [
+        {
+          "bbox_px": [
+            1,
+            622,
+            412,
+            1073
+          ],
+          "bbox_width_fraction": 0.21395,
+          "bbox_height_fraction": 0.418009,
+          "bbox_center_x_fraction": 0.107555,
+          "bbox_center_y_fraction": 0.78475,
+          "confidence": 0.467605,
+          "class_id": 0
+        }
+      ]
+    },
+    "raw_outside_first": {
+      "frame_index": 38,
+      "timestamp_ms": 2533.333,
+      "candidates": [
+        {
+          "bbox_px": [
+            1825,
+            796,
+            1919,
+            1079
+          ],
+          "bbox_width_fraction": 0.049297,
+          "bbox_height_fraction": 0.262035,
+          "bbox_center_x_fraction": 0.974917,
+          "bbox_center_y_fraction": 0.868318,
+          "confidence": 0.058431,
+          "class_id": 0
+        }
+      ]
+    },
+    "peak_exit_probability": 0.439374,
+    "events": []
+  },
+  "reviewed_real_reference": {
+    "session_id": "20261102_154149_abbea579",
+    "truth": "exit",
+    "p065_peak_exit_probability": 0.227435,
+    "source_last_bbox_px": [
+      0,
+      676,
+      39,
+      963
+    ],
+    "source_last_width_fraction": 0.020313,
+    "source_last_height_fraction": 0.265741,
+    "source_last_detection_confidence": 0.199951,
+    "source_to_destination_first_observation_ms": 620.958
+  },
+  "interpretation": [
+    "The exact P037 world that frozen P065 misses in procedural runtime remains a miss after independently rendered RGB is processed by the configured detector, production TrackTrack, top-down pose owner and P065.",
+    "The rendered miss is therefore not an artifact of hand-authored detector dropout or confidence values.",
+    "The rendered endpoint is still materially larger and higher-confidence than the reviewed real 39-pixel sliver, so this is mechanism-level reproduction, not pixel-envelope calibration.",
+    "A different P037 MPFB world and a straight MPFB exit both emitted exits, so the realistic actor is not a blanket detector-off construction."
+  ],
+  "decision": "Retain P037/P038 and the rendered-observation route as the current exit-miss regression path. Do not train from this single rendered world. Next scale a small independent rendered P037/P038 cohort, preserve P038 no-crossing controls, and change model/representation only after the rendered cohort can expose regressions.",
+  "fresh_family_control_gate": {
+    "base_seed": 38038,
+    "worlds": 128,
+    "p037_exit": {
+      "worlds": 64,
+      "truth_events": 64,
+      "observable_truth_events": 58,
+      "tp": 20,
+      "fn": 44,
+      "fp": 0,
+      "recall": 0.3125,
+      "observable_recall": 0.3448275862068966
+    },
+    "p038_no_crossing": {
+      "worlds": 64,
+      "fp": 0
+    },
+    "duplicates": 0,
+    "wrong_direction": 0,
+    "interpretation": "P038 remains quiet while P037 recall stays low, so the paired family is not a blanket left-return firing ambiguity under the installed runtime."
+  }
+}
