@@ -24,6 +24,7 @@ from pipeline.passage.training.train import DEFAULT_EVENT_ASSOCIATION_MS, _match
 
 ROOT = Path(__file__).resolve().parents[4]
 RESULT = ROOT / "pipeline/passage/benchmark/receipts/burst-event-explained-route-census-v1-20261105.json"
+FREEZE = ROOT / "pipeline/passage/benchmark/receipts/burst-event-explained-route-census-v1-freeze-20261105.json"
 DIAGNOSIS = ROOT / "pipeline/passage/benchmark/receipts/burst-event-explained-route-failure-diagnosis-20261105.json"
 
 
@@ -186,6 +187,10 @@ def _diagnose_world(
 
 def main() -> None:
     lower_current_process_priority()
+    freeze = json.loads(FREEZE.read_text(encoding="utf-8"))
+    owner_sha = sha256_file(Path(owner.__file__))
+    if freeze.get("helper_sha256") != owner_sha:
+        raise RuntimeError("explained-route diagnosis owner helper does not match frozen census")
     targets = _failed_targets()
     items, _patterns = owner._selected_items(owner.SCIENTIFIC_SEED, owner.SOURCE_COUNTS)
     selected = {
@@ -242,6 +247,7 @@ def main() -> None:
         "consumed_scientific_seed": owner.SCIENTIFIC_SEED,
         "source_result_sha256": sha256_file(RESULT),
         "source_p065_sha256": source_sha,
+        "owner_helper_sha256": owner_sha,
         "helper_sha256": sha256_file(Path(__file__)),
         "summary": summary,
         "rows": rows,
