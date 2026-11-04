@@ -1513,8 +1513,8 @@ def _freeze_payload() -> dict[str, Any]:
         "target": (
             "At each frozen P065 burst readout, predict count 0/1/2 plus an unordered set "
             "of normalized event times only for observable physical exits not already matched "
-            "by the exact frozen-P065 event set inside the same conservative qualification "
-            "interval. Zero means no additive event. Burst ownership, 750 ms close gap, 1.5 s "
+            "by the exact frozen-P065 event set under the frozen scorer association. Zero means "
+            "no additive event. Burst ownership, 750 ms close gap, 1.5 s "
             "history and 1.5 s wait are fixed before train/dev generation. The close gap "
             "defines the qualified target family and is not a learned runtime feature. "
             "Argmax count has no tuned probability threshold."
@@ -1537,13 +1537,19 @@ def _freeze_payload() -> dict[str, Any]:
         ),
         "technical_smoke": str(SMOKE.relative_to(ROOT)).replace("\\", "/"),
         "residual_capacity_evidence": {
-            "receipt": (
+            "freeze": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-target-shape-census-v2-freeze-20261104.json"
+            ),
+            "result": (
                 "pipeline/passage/benchmark/receipts/"
                 "burst-residual-target-shape-census-v2-20261104.json"
             ),
             "seed": 2026118630,
-            "use": "frozen_design_only_before_v3_train_dev_freeze",
+            "use": "frozen_design_only_before_v4_train_dev_freeze",
             "max_additions": 2,
+            "overflow_bursts": 0,
+            "population": {"zero": 85, "one": 21, "two": 3},
         },
         "invalidated_capacity_provenance": {
             "receipt": (
@@ -1561,9 +1567,28 @@ def _freeze_payload() -> dict[str, Any]:
             "retired_seed_chain": [2026118621, 2026118622, 2026118623],
             "reason": (
                 "The prior capacity evidence reused seed 8581. Its scientific chain was retired "
-                "unused. Fresh frozen seed 8630 re-established capacity two before this v3 freeze."
+                "unused. Fresh frozen seed 8630 re-established capacity two before this v4 freeze."
             ),
-        },        "qualified_owner_evidence": {
+        },
+        "supersedes_pre_count2_v3": {
+            "freeze": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-event-set-information-v3-freeze-20261104.json"
+            ),
+            "technical_smoke": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-event-set-routing-smoke-v3-20261104.json"
+            ),
+            "technical_seed": 2026118640,
+            "retired_unused_scientific_chain": [2026118651, 2026118652, 2026118653],
+            "reason": (
+                "Fresh seed 8630 proved that count-two residual bursts are real. The v3 "
+                "population gate did not require that class in train/dev, so its untouched "
+                "scientific chain was retired before generation. V4 requires count two in "
+                "fresh train/dev and at least one count-two fit example."
+            ),
+        },
+        "qualified_owner_evidence": {
             "freeze": (
                 "pipeline/passage/benchmark/receipts/"
                 "pre-settlement-burst-stratified-census-serial-freeze-20261104.json"
@@ -1861,13 +1886,11 @@ def _run() -> dict[str, Any]:
     dev_pattern_population = None
     with exclusive_heavy_job(ROOT, action="burst-residual-event-set-information"):
         try:
-            train_raw, train_pattern_population = _build("train")
-            train_rows, train_overflow = _prepare_rows(
+            train_rows, train_overflow, train_pattern_population = _build_prepared(
+                "train",
                 base,
-                train_raw,
                 retain_example=False,
             )
-            del train_raw
             train_population = _population(train_rows, train_overflow)
             _require_train_population(train_population)
 
@@ -1961,9 +1984,11 @@ def _run() -> dict[str, Any]:
             model.load_state_dict(best_state)
             model.to(device).eval()
             stage = "dev_generation"
-            dev_raw, dev_pattern_population = _build("dev")
-            dev_rows, dev_overflow = _prepare_rows(base, dev_raw)
-            del dev_raw
+            dev_rows, dev_overflow, dev_pattern_population = _build_prepared(
+                "dev",
+                base,
+                retain_example=True,
+            )
             dev_population = _population(dev_rows, dev_overflow)
             _require_population(train_population, dev_population)
             if source_bindings(scored_runtime_only=True) != freeze["owner_sources"]:
