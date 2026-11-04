@@ -44,19 +44,19 @@ SOURCE = ROOT / "pipeline/passage/scene_crossing_p065_frozen_direction_heads.pt"
 TRAINING_SOURCE = ROOT / "pipeline/passage/training/train.py"
 FREEZE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-complete-route-owner-census-v3-freeze-20261104.json"
+    "burst-residual-complete-route-owner-census-v4-freeze-20261104.json"
 )
 SMOKE = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-complete-route-owner-census-v3-smoke-20261104.json"
+    "burst-residual-complete-route-owner-census-v4-smoke-20261104.json"
 )
 RESULT = ROOT / (
     "pipeline/passage/benchmark/receipts/"
-    "burst-residual-complete-route-owner-census-v3-20261104.json"
+    "burst-residual-complete-route-owner-census-v4-20261104.json"
 )
 
-TECHNICAL_SEED = 2026118900
-SCIENTIFIC_SEED = 2026118910
+TECHNICAL_SEED = 2026118920
+SCIENTIFIC_SEED = 2026118930
 PROTOCOL = {
     "seed": SCIENTIFIC_SEED,
     "source_counts": {
@@ -1054,6 +1054,21 @@ def _freeze_payload() -> dict[str, Any]:
                 "train.py. V3 binds that dependency explicitly and uses fresh seeds."
             ),
         },
+        "supersedes_late_lock_collision": {
+            "receipt": (
+                "pipeline/passage/benchmark/receipts/"
+                "burst-residual-complete-route-owner-census-v3-lock-"
+                "collision-abort-20261104.json"
+            ),
+            "technical_seed": 2026118900,
+            "consumed_scientific_seed": 2026118910,
+            "reason": (
+                "V3 selected its fresh scientific items before acquiring the "
+                "heavy Passage lock. A concurrently running older census caused "
+                "the lock acquisition to fail after item generation. V4 acquires "
+                "the lock before any scientific seed is used."
+            ),
+        },
         "prior_census_caveat": {
             "receipt": (
                 "pipeline/passage/benchmark/receipts/"
@@ -1237,26 +1252,26 @@ def _run() -> dict[str, Any]:
         != expected["training_source"]["sha256"]
     ):
         raise RuntimeError("route-owner technical smoke does not match helper")
-    base, metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
-    if source_sha != freeze["production_baseline"]["sha256"]:
-        raise RuntimeError("P065 changed after route-owner census freeze")
-    thresholds = tuple(
-        tuple(float(value) for value in row)
-        for row in metadata["thresholds"]
-    )
-    prominence = float(metadata["architecture"]["peak_prominence"])
-    items, pattern_population = _selected_items(
-        seed=SCIENTIFIC_SEED,
-        counts=PROTOCOL["source_counts"],
-    )
-    rows = []
-    excluded = 0
-    started = time.perf_counter()
-    owners = source_bindings(scored_runtime_only=True)
     with exclusive_heavy_job(
         ROOT,
         action="burst-residual-complete-route-owner-census",
     ):
+        base, metadata, source_sha = live.load_scene_crossing_checkpoint(SOURCE)
+        if source_sha != freeze["production_baseline"]["sha256"]:
+            raise RuntimeError("P065 changed after route-owner census freeze")
+        thresholds = tuple(
+            tuple(float(value) for value in row)
+            for row in metadata["thresholds"]
+        )
+        prominence = float(metadata["architecture"]["peak_prominence"])
+        items, pattern_population = _selected_items(
+            seed=SCIENTIFIC_SEED,
+            counts=PROTOCOL["source_counts"],
+        )
+        rows = []
+        excluded = 0
+        started = time.perf_counter()
+        owners = source_bindings(scored_runtime_only=True)
         for index, item in enumerate(items, start=1):
             world = _routed_world_for_item(item)
             burst_rows, row_excluded = _world_bursts(
@@ -1282,8 +1297,8 @@ def _run() -> dict[str, Any]:
                     ),
                     flush=True,
                 )
-    if source_bindings(scored_runtime_only=True) != owners:
-        raise RuntimeError("Passage scored sources changed during census")
+        if source_bindings(scored_runtime_only=True) != owners:
+            raise RuntimeError("Passage scored sources changed during census")
     summary = _summarize(
         rows,
         worlds=len(items),

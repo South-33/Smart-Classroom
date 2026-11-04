@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "passage_burst_residual_complete_route_owner_census_v2_late_launch_diagnostic",
+  "date": "2026-11-04",
+  "decision": "diagnostic_only_no_scientific_inference",
+  "synthetic_only": true,
+  "reviewed_real_used": false,
+  "production_action": "none_P065_retained",
+  "result": "pipeline/passage/benchmark/receipts/burst-residual-complete-route-owner-census-v2-20261104.json",
+  "seed": 2026118890,
+  "reason": "The older V2 process started concurrently before the V3 dependency-binding repair. While it was running, the helper file changed on disk, so its end-of-run helper hash does not identify the code loaded by that process. The V2 freeze also did not bind pipeline/passage/training/train.py.",
+  "diagnostic_summary": {
+    "overall_route_coverage": 0.8333333333333334,
+    "overall_unique_route_owner_fraction": 0.7666666666666667,
+    "multi_crossing_route_coverage": 0.7857142857142857,
+    "local_multiplicity_route_coverage": 0.6666666666666666,
+    "count2_complete_route_coverage": 1.0,
+    "candidate_set_p95": 11.0
+  },
+  "allowed_use": "May motivate one properly bound fresh census only. It cannot authorize model fitting, gate changes, holdout, or runtime integration."
+}

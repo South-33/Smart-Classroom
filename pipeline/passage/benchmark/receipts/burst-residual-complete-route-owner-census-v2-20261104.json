@@ -1,0 +1,954 @@
+{
+  "date": "2026-11-04",
+  "decision": "complete_route_ownership_reject",
+  "gate": {
+    "any_route_pass": false,
+    "checks": {
+      "candidate_set_p95": true,
+      "count2_bursts": true,
+      "count2_complete_route_coverage": true,
+      "count2_complete_unique_route_coverage": true,
+      "handoff_zero_residual_bursts": true,
+      "local_route_coverage": false,
+      "local_unique_route_ownership": false,
+      "multi_route_coverage": false,
+      "multi_unique_route_ownership": false,
+      "overall_route_coverage": false,
+      "overall_unique_route_ownership": false,
+      "overflow": true,
+      "positive_residual_bursts": true,
+      "residual_truth_events": true,
+      "route_last_canonical_association": true,
+      "supervised_bursts": true,
+      "triple_exit_close_positive_bursts": true,
+      "triple_route_coverage": false,
+      "triple_unique_route_ownership": false,
+      "zero_residual_bursts": true
+    },
+    "pass": false
+  },
+  "helper_sha256": "1a94d7ad2cc2de9d20151cdd3a7803cdba8cbfccaf2cc001487d3bd623e2a0c5",
+  "kind": "passage_burst_residual_complete_route_owner_census",
+  "pattern_population": {
+    "continuous_stream:continuous_counterflow": 6,
+    "continuous_stream:continuous_no_crossing": 6,
+    "continuous_stream:continuous_out_and_back": 6,
+    "continuous_stream:continuous_repeated_entry": 6,
+    "dense_crowd:dense_counterflow": 8,
+    "dense_crowd:dense_double_entry": 8,
+    "dense_crowd:dense_double_exit": 8,
+    "dense_crowd:dense_entry": 8,
+    "dense_crowd:dense_exit": 8,
+    "dense_crowd:dense_no_crossing": 8,
+    "dense_crowd:dense_shuttle": 8,
+    "dense_crowd:dense_turnback": 8,
+    "handoff_robustness:fragmented_exit_handoff": 1,
+    "handoff_robustness:inside_extreme_edge_churn_negative": 1,
+    "handoff_robustness:inside_fragmentation_negative": 1,
+    "handoff_robustness:inside_fragmented_retreat_negative": 1,
+    "handoff_robustness:inside_reacquisition_negative": 1,
+    "handoff_robustness:sparse_exit_extreme_edge_churn": 1,
+    "handoff_robustness:sparse_exit_handoff": 1,
+    "handoff_robustness:sparse_exit_reacquisition": 1,
+    "local_multiplicity:local_double_exit": 12,
+    "local_multiplicity:local_exit_single_confuser": 12,
+    "multi_crossing:triple_exit_close": 12,
+    "multi_crossing:triple_exit_staggered": 12,
+    "tangential_edge_transfer:tangential_edge_exit": 8,
+    "tangential_edge_transfer:tangential_edge_turnback": 8
+  },
+  "policy": "Structural census only. No learned model, probability threshold, event emission, runtime candidate, holdout, or reviewed-real evidence. Synthetic actor identity is scorer-only after runtime-visible route construction. The scorer ledger covers every aligned runtime observation and is never a runtime model input.",
+  "production_action": "none_P065_retained",
+  "protocol": {
+    "close_gap_ms": 750.0,
+    "history_ms": 1500.0,
+    "max_residual_events_per_burst": 2,
+    "seed": 2026118890,
+    "source_counts": {
+      "continuous_stream": 24,
+      "dense_crowd": 64,
+      "handoff_robustness": 8,
+      "local_multiplicity": 72,
+      "multi_crossing": 72,
+      "tangential_edge_transfer": 16
+    },
+    "source_fps": [
+      15.0,
+      20.0,
+      30.0
+    ],
+    "wait_ms": 1500.0
+  },
+  "reviewed_real_used": false,
+  "schema_version": 1,
+  "seed": 2026118890,
+  "seed_disposition": "consumed_scientific_do_not_reuse",
+  "source_p065_sha256": "77dd5dfa8ae9e2f34c614df9c659668f2cfdbee78c5c360da4d03056cb67faf3",
+  "summary": {
+    "by_family": {
+      "continuous_stream": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 2,
+          "median": 1.0,
+          "min": 1,
+          "p95": 2.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 11,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 11
+      },
+      "dense_crowd": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1639.6631607299514,
+          "median": 1115.2470362201748,
+          "p95": 1639.6631607299514
+        },
+        "candidate_set_size": {
+          "max": 13,
+          "median": 9.0,
+          "min": 1,
+          "p95": 12.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 199.688334371549,
+          "median": 23.562594495595476,
+          "p95": 199.688334371549
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 9,
+        "represented_residual_truth_events": 9,
+        "residual_truth_events": 9,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 40,
+        "unique_route_owner_fraction": 0.7777777777777778,
+        "uniquely_owned_residual_truth_events": 7,
+        "zero_residual_bursts": 31
+      },
+      "handoff_robustness": {
+        "best_route_last_observation_abs_ms": {
+          "max": 685.6927529702316,
+          "median": 685.6927529702316,
+          "p95": 685.6927529702316
+        },
+        "candidate_set_size": {
+          "max": 3,
+          "median": 2.0,
+          "min": 1,
+          "p95": 3.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 10.76076541029397,
+          "median": 10.76076541029397,
+          "p95": 10.76076541029397
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 1,
+        "represented_residual_truth_events": 1,
+        "residual_truth_events": 1,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 5,
+        "unique_route_owner_fraction": 1.0,
+        "uniquely_owned_residual_truth_events": 1,
+        "zero_residual_bursts": 4
+      },
+      "local_multiplicity": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1522.5800581358576,
+          "median": 1441.3347501732896,
+          "p95": 1522.5800581358576
+        },
+        "candidate_set_size": {
+          "max": 3,
+          "median": 2.0,
+          "min": 1,
+          "p95": 3.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 27.420645430731838,
+          "median": 11.770064126009856,
+          "p95": 27.420645430731838
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 6,
+        "represented_residual_truth_events": 4,
+        "residual_truth_events": 6,
+        "residual_truth_route_coverage": 0.6666666666666666,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 23,
+        "unique_route_owner_fraction": 0.6666666666666666,
+        "uniquely_owned_residual_truth_events": 4,
+        "zero_residual_bursts": 17
+      },
+      "multi_crossing": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1477.6889065658338,
+          "median": 1331.8193807549478,
+          "p95": 1477.6889065658338
+        },
+        "candidate_set_size": {
+          "max": 4,
+          "median": 3.0,
+          "min": 2,
+          "p95": 4.0
+        },
+        "count2_bursts": 3,
+        "count2_complete_route_bursts": 3,
+        "count2_complete_route_coverage": 1.0,
+        "count2_complete_unique_route_bursts": 3,
+        "count2_complete_unique_route_coverage": 1.0,
+        "nearest_route_observation_abs_ms": {
+          "max": 23.69002697082442,
+          "median": 8.429108824015657,
+          "p95": 23.69002697082442
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 11,
+        "represented_residual_truth_events": 11,
+        "residual_truth_events": 14,
+        "residual_truth_route_coverage": 0.7857142857142857,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 30,
+        "unique_route_owner_fraction": 0.7857142857142857,
+        "uniquely_owned_residual_truth_events": 11,
+        "zero_residual_bursts": 19
+      },
+      "tangential_edge_transfer": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 1,
+          "median": 1.0,
+          "min": 1,
+          "p95": 1.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 7,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 7
+      }
+    },
+    "by_pattern": {
+      "continuous_counterflow": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 1,
+          "median": 1.0,
+          "min": 1,
+          "p95": 1.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 6,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 6
+      },
+      "continuous_out_and_back": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 2,
+          "median": 2.0,
+          "min": 2,
+          "p95": 2.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 5,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 5
+      },
+      "dense_counterflow": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 11,
+          "median": 9.0,
+          "min": 6,
+          "p95": 11.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 8,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 8
+      },
+      "dense_double_entry": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 12,
+          "median": 7.0,
+          "min": 7,
+          "p95": 12.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 2,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 2
+      },
+      "dense_double_exit": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1514.4396960182285,
+          "median": 114.52306175027934,
+          "p95": 1514.4396960182285
+        },
+        "candidate_set_size": {
+          "max": 13,
+          "median": 10.0,
+          "min": 1,
+          "p95": 13.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 114.52306175027934,
+          "median": 35.06152702190957,
+          "p95": 114.52306175027934
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 2,
+        "represented_residual_truth_events": 2,
+        "residual_truth_events": 2,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 11,
+        "unique_route_owner_fraction": 1.0,
+        "uniquely_owned_residual_truth_events": 2,
+        "zero_residual_bursts": 9
+      },
+      "dense_exit": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1441.1316878890248,
+          "median": 1441.1316878890248,
+          "p95": 1441.1316878890248
+        },
+        "candidate_set_size": {
+          "max": 11,
+          "median": 8.0,
+          "min": 6,
+          "p95": 11.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 8.961356099629484,
+          "median": 8.961356099629484,
+          "p95": 8.961356099629484
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 1,
+        "represented_residual_truth_events": 1,
+        "residual_truth_events": 1,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 5,
+        "unique_route_owner_fraction": 1.0,
+        "uniquely_owned_residual_truth_events": 1,
+        "zero_residual_bursts": 4
+      },
+      "dense_no_crossing": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 5,
+          "median": 5.0,
+          "min": 5,
+          "p95": 5.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 1
+      },
+      "dense_shuttle": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1639.6631607299514,
+          "median": 199.688334371549,
+          "p95": 1639.6631607299514
+        },
+        "candidate_set_size": {
+          "max": 11,
+          "median": 9.0,
+          "min": 2,
+          "p95": 11.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 199.688334371549,
+          "median": 19.901932966397908,
+          "p95": 199.688334371549
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 6,
+        "represented_residual_truth_events": 6,
+        "residual_truth_events": 6,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 12,
+        "unique_route_owner_fraction": 0.6666666666666666,
+        "uniquely_owned_residual_truth_events": 4,
+        "zero_residual_bursts": 6
+      },
+      "dense_turnback": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 6,
+          "median": 6.0,
+          "min": 6,
+          "p95": 6.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 1
+      },
+      "fragmented_exit_handoff": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 1,
+          "median": 1.0,
+          "min": 1,
+          "p95": 1.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 1
+      },
+      "inside_fragmentation_negative": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 2,
+          "median": 2.0,
+          "min": 2,
+          "p95": 2.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 1
+      },
+      "local_double_exit": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1522.5800581358576,
+          "median": 1441.3347501732896,
+          "p95": 1522.5800581358576
+        },
+        "candidate_set_size": {
+          "max": 2,
+          "median": 2.0,
+          "min": 1,
+          "p95": 2.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 27.420645430731838,
+          "median": 11.770064126009856,
+          "p95": 27.420645430731838
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 6,
+        "represented_residual_truth_events": 4,
+        "residual_truth_events": 6,
+        "residual_truth_route_coverage": 0.6666666666666666,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 11,
+        "unique_route_owner_fraction": 0.6666666666666666,
+        "uniquely_owned_residual_truth_events": 4,
+        "zero_residual_bursts": 5
+      },
+      "local_exit_single_confuser": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 3,
+          "median": 2.0,
+          "min": 2,
+          "p95": 3.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 12,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 12
+      },
+      "sparse_exit_extreme_edge_churn": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 2,
+          "median": 2.0,
+          "min": 2,
+          "p95": 2.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 1
+      },
+      "sparse_exit_handoff": {
+        "best_route_last_observation_abs_ms": {
+          "max": 685.6927529702316,
+          "median": 685.6927529702316,
+          "p95": 685.6927529702316
+        },
+        "candidate_set_size": {
+          "max": 3,
+          "median": 3.0,
+          "min": 3,
+          "p95": 3.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 10.76076541029397,
+          "median": 10.76076541029397,
+          "p95": 10.76076541029397
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 1,
+        "represented_residual_truth_events": 1,
+        "residual_truth_events": 1,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": 1.0,
+        "uniquely_owned_residual_truth_events": 1,
+        "zero_residual_bursts": 0
+      },
+      "sparse_exit_reacquisition": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 3,
+          "median": 3.0,
+          "min": 3,
+          "p95": 3.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 1,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 1
+      },
+      "tangential_edge_exit": {
+        "best_route_last_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "candidate_set_size": {
+          "max": 1,
+          "median": 1.0,
+          "min": 1,
+          "p95": 1.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": null,
+          "median": null,
+          "p95": null
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 0,
+        "represented_residual_truth_events": 0,
+        "residual_truth_events": 0,
+        "residual_truth_route_coverage": null,
+        "route_last_canonical_association_coverage": null,
+        "supervised_bursts": 7,
+        "unique_route_owner_fraction": null,
+        "uniquely_owned_residual_truth_events": 0,
+        "zero_residual_bursts": 7
+      },
+      "triple_exit_close": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1477.6889065658338,
+          "median": 1262.0048708958366,
+          "p95": 1477.6889065658338
+        },
+        "candidate_set_size": {
+          "max": 4,
+          "median": 3.0,
+          "min": 3,
+          "p95": 4.0
+        },
+        "count2_bursts": 3,
+        "count2_complete_route_bursts": 3,
+        "count2_complete_route_coverage": 1.0,
+        "count2_complete_unique_route_bursts": 3,
+        "count2_complete_unique_route_coverage": 1.0,
+        "nearest_route_observation_abs_ms": {
+          "max": 23.69002697082442,
+          "median": 8.429108824015657,
+          "p95": 23.69002697082442
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 10,
+        "represented_residual_truth_events": 10,
+        "residual_truth_events": 13,
+        "residual_truth_route_coverage": 0.7692307692307693,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 11,
+        "unique_route_owner_fraction": 0.7692307692307693,
+        "uniquely_owned_residual_truth_events": 10,
+        "zero_residual_bursts": 1
+      },
+      "triple_exit_staggered": {
+        "best_route_last_observation_abs_ms": {
+          "max": 1339.3657470896105,
+          "median": 1339.3657470896105,
+          "p95": 1339.3657470896105
+        },
+        "candidate_set_size": {
+          "max": 4,
+          "median": 3.0,
+          "min": 2,
+          "p95": 3.0
+        },
+        "count2_bursts": 0,
+        "count2_complete_route_bursts": 0,
+        "count2_complete_route_coverage": null,
+        "count2_complete_unique_route_bursts": 0,
+        "count2_complete_unique_route_coverage": null,
+        "nearest_route_observation_abs_ms": {
+          "max": 4.415044957572718,
+          "median": 4.415044957572718,
+          "p95": 4.415044957572718
+        },
+        "overflow_bursts": 0,
+        "positive_residual_bursts": 1,
+        "represented_residual_truth_events": 1,
+        "residual_truth_events": 1,
+        "residual_truth_route_coverage": 1.0,
+        "route_last_canonical_association_coverage": 1.0,
+        "supervised_bursts": 19,
+        "unique_route_owner_fraction": 1.0,
+        "uniquely_owned_residual_truth_events": 1,
+        "zero_residual_bursts": 18
+      }
+    },
+    "excluded_unobservable_bursts": 5,
+    "overall": {
+      "best_route_last_observation_abs_ms": {
+        "max": 1639.6631607299514,
+        "median": 1331.8193807549478,
+        "p95": 1522.5800581358576
+      },
+      "candidate_set_size": {
+        "max": 13,
+        "median": 3.0,
+        "min": 1,
+        "p95": 11.0
+      },
+      "count2_bursts": 3,
+      "count2_complete_route_bursts": 3,
+      "count2_complete_route_coverage": 1.0,
+      "count2_complete_unique_route_bursts": 3,
+      "count2_complete_unique_route_coverage": 1.0,
+      "nearest_route_observation_abs_ms": {
+        "max": 199.688334371549,
+        "median": 11.770064126009856,
+        "p95": 114.52306175027934
+      },
+      "overflow_bursts": 0,
+      "positive_residual_bursts": 27,
+      "represented_residual_truth_events": 25,
+      "residual_truth_events": 30,
+      "residual_truth_route_coverage": 0.8333333333333334,
+      "route_last_canonical_association_coverage": 1.0,
+      "supervised_bursts": 116,
+      "unique_route_owner_fraction": 0.7666666666666667,
+      "uniquely_owned_residual_truth_events": 23,
+      "zero_residual_bursts": 89
+    },
+    "worlds": 160
+  },
+  "synthetic_only": true
+}
