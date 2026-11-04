@@ -463,13 +463,23 @@ For later native windows, add `--review-start` and `--review-end` with
 offset-aware ISO-8601 timestamps. Routing still consumes the complete frozen
 gallery and registry, but the tool renders only automatic half returns,
 unresolved cases and newly created half profiles whose encounter starts inside
-the half-open review window. Start with the bounded CLI counts and compact
-`window/overview/` pages; open an individual case sheet only when that coarse
-view is insufficient. The manifest keeps every window encounter in chronological
-`review_window.events` order with its routing action, score, campus timestamp and
-half-profile age. Unresolved encounters without a comparable half profile are
-still rendered with query/context evidence instead of disappearing from visual
-review. When the automatic recording archive is available, each window event
+the half-open review window. Start with the bounded CLI counts, the dedicated
+return-purity overview, then the cross-category visit overview; open an
+individual case sheet only when that coarse view is insufficient. For review
+navigation only, the manifest nominates nearby encounters that share the
+already-visible automatic target or nearest half profile and splits that
+inspection key after a 30-minute gap. These `Vnn` groups reduce clerical visit
+reconstruction and keep cross-category cases adjacent, but they explicitly do
+not assert same-person identity and never feed `score_physical_return_visits`.
+No-profile encounters remain visible and unassigned so the reviewer can add a
+missed relation manually. A different person can share a nomination key, and a
+real visit can be split if its nearest profile changes or its gap exceeds the
+review bound; only explicit reviewed visit labels are evaluation truth. The
+manifest keeps every window encounter in chronological `review_window.events`
+order with its routing action, score, campus timestamp and half-profile age.
+Unresolved encounters without a comparable half profile are still rendered
+with query/context evidence instead of disappearing from visual review. When
+the automatic recording archive is available, each window event
 also gets a source-bound `recording_context` when possible. The reviewer first
 uses the exact saved `engine_run_id:slot:source_frame_index`; older 2 FPS footage
 that thinned away that exact frame may fall back only to the nearest saved frame
